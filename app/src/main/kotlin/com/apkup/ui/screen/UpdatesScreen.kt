@@ -74,6 +74,7 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Search
@@ -209,7 +210,10 @@ import com.apkup.ui.component.updateGridColumnCount
 import com.apkup.util.getAppName
 import com.apkup.util.InstallLog
 import com.apkup.util.SourceHealthTracker
+import com.apkup.util.buildUninstallIntent
+import com.apkup.util.canUninstallPackage
 import com.apkup.util.openSafeHttpsUri
+import com.apkup.util.requestAppUninstall
 import com.apkup.viewmodel.AppsViewModel
 import com.apkup.viewmodel.UpdatesViewModel
 import com.apkup.viewmodel.partitionInstallQueueCandidates
@@ -374,6 +378,8 @@ fun UpdatesTopBar(
 	onClearSelection: (() -> Unit)? = null,
 	onToggleSelectAll: (() -> Unit)? = null,
 	onInstallSelected: (() -> Unit)? = null,
+	uninstallableSelectedCount: Int = 0,
+	onUninstallSelected: (() -> Unit)? = null,
 	searchExpanded: Boolean = false,
 	onToggleSearch: (() -> Unit)? = null,
 	sortOrder: UpdatesSortOrder = UpdatesSortOrder.NAME_ASC,
@@ -412,6 +418,25 @@ fun UpdatesTopBar(
 							style = MaterialTheme.typography.labelLarge,
 							fontWeight = FontWeight.SemiBold
 						)
+					}
+				}
+				if (onUninstallSelected != null && uninstallableSelectedCount > 0) {
+					val uninstallSelectedDesc = stringResource(R.string.updates_uninstall_selected, uninstallableSelectedCount)
+					TooltipBox(
+						positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+						tooltip = { PlainTooltip { Text(uninstallSelectedDesc) } },
+						state = rememberTooltipState()
+					) {
+						IconButton(
+							onClick = onUninstallSelected,
+							modifier = Modifier.minimumInteractiveComponentSize()
+						) {
+							Icon(
+								imageVector = Icons.Filled.Delete,
+								contentDescription = uninstallSelectedDesc,
+								tint = MaterialTheme.colorScheme.error
+							)
+						}
 					}
 				}
 				if (onInstallSelected != null) {
@@ -822,6 +847,55 @@ fun UpdatesScreenSuccess(
 		}
 	}
 
+	var pendingUninstallQueue by remember { mutableStateOf<List<String>>(emptyList()) }
+	lateinit var launchNextUninstall: (List<String>) -> Unit
+	val batchUninstallLauncher = rememberLauncherForActivityResult(
+		contract = ActivityResultContracts.StartActivityForResult()
+	) {
+		val remaining = pendingUninstallQueue
+		if (remaining.isNotEmpty()) {
+			launchNextUninstall(remaining)
+		}
+	}
+	launchNextUninstall = { queue ->
+		var launched = false
+		var rest = queue
+		while (rest.isNotEmpty() && !launched) {
+			val nextPkg = rest.first()
+			rest = rest.drop(1)
+			val intent = if (context.canUninstallPackage(nextPkg)) {
+				buildUninstallIntent(nextPkg, newTask = false)
+			} else null
+			if (intent != null) {
+				pendingUninstallQueue = rest
+				launched = runCatching {
+					batchUninstallLauncher.launch(intent)
+					true
+				}.getOrDefault(false)
+			}
+		}
+		if (!launched) {
+			pendingUninstallQueue = emptyList()
+		}
+	}
+
+	val uninstallableSelectedPackages = remember(selectedUpdates) {
+		selectedUpdates
+			.asSequence()
+			.filter { !it.isWatchedApp() && it.installOrigin != InstallOrigin.SYSTEM && context.canUninstallPackage(it.packageName) }
+			.map { it.packageName }
+			.distinct()
+			.toList()
+	}
+
+	val uninstallSelectedAction: () -> Unit = {
+		val queue = uninstallableSelectedPackages
+		selectedUpdateIds = emptySet()
+		if (queue.isNotEmpty()) {
+			launchNextUninstall(queue)
+		}
+	}
+
 	UpdatesTopBar(
 		viewModel = viewModel,
 		updatesCount = displayedUpdates.size,
@@ -834,6 +908,8 @@ fun UpdatesScreenSuccess(
 			selectedUpdateIds = if (allSelectableSelected) emptySet() else selectableIds
 		},
 		onInstallSelected = if (isSelectionMode) installSelectedAction else null,
+		uninstallableSelectedCount = uninstallableSelectedPackages.size,
+		onUninstallSelected = if (isSelectionMode && uninstallableSelectedPackages.isNotEmpty()) uninstallSelectedAction else null,
 		searchExpanded = searchExpanded,
 		onToggleSearch = if (updates.isNotEmpty()) {
 			{
@@ -3117,6 +3193,7 @@ private fun UpdatesList(
 			horizontalArrangement = Arrangement.spacedBy(NormalUpdateCardLayout.gridSpacingDp.dp)
 		) {
 			gridItemsIndexed(items = updates, key = { _, u -> u.id }) { index, update ->
+				val context = LocalContext.current
 				val liveTask = activeTasksMap[update.id]
 					?: activeTasksMap.values.firstOrNull { it.packageName == update.packageName }
 				val isCachedReady = update.id in readyUpdateIds || update.alternativeUpdates.any { it.id in readyUpdateIds }
@@ -3125,6 +3202,11 @@ private fun UpdatesList(
 				val effQueued = liveTask?.isQueued ?: update.isQueued
 				val isSelectable = !effInstalling && !effQueued
 				val isSelected = update.id in selectedUpdateIds
+				val canUninstall = remember(update.packageName, update.installOrigin, updates.size) {
+					!update.isWatchedApp() &&
+						update.installOrigin != InstallOrigin.SYSTEM &&
+						context.canUninstallPackage(update.packageName)
+				}
 				StaggeredCascadeItem(
 					index = index,
 					modifier = Modifier.animateItem()
@@ -3137,6 +3219,7 @@ private fun UpdatesList(
 						isSelectionMode = isSelectionMode,
 						isSelected = isSelected,
 						isSelectable = isSelectable,
+						canUninstall = canUninstall,
 						onSelect = {
 							if (isSelectionMode) {
 								if (isSelectable) onToggleSelection(update.id)
@@ -3152,6 +3235,9 @@ private fun UpdatesList(
 						},
 						onInstall = {
 							onRequestInstall(update)
+						},
+						onUninstall = {
+							context.requestAppUninstall(update.packageName)
 						}
 					)
 				}
@@ -3160,13 +3246,20 @@ private fun UpdatesList(
 	}
 
 	selectedUpdate?.let { update ->
+		val detailContext = LocalContext.current
 		val pinnedAppSources by viewModel.pinnedAppSourcesFlow.collectAsStateWithLifecycle()
+		val detailCanUninstall = remember(update.packageName, update.installOrigin) {
+			!update.isWatchedApp() &&
+				update.installOrigin != InstallOrigin.SYSTEM &&
+				detailContext.canUninstallPackage(update.packageName)
+		}
 		UpdateDetailsSheet(
 			update = update,
 			activeTasksMap = activeTasksMap,
 			isCachedReady = update.id in readyUpdateIds || update.alternativeUpdates.any { it.id in readyUpdateIds },
 			readyUpdateIds = readyUpdateIds,
 			pinnedSourceKey = pinnedAppSources[update.packageName],
+			canUninstall = detailCanUninstall,
 			onTogglePinSource = { key -> viewModel.pinAppSource(update.packageName, key) },
 			onDismiss = { selectedPackageName = null },
 			onInstallVariant = { chosen ->
@@ -3194,6 +3287,10 @@ private fun UpdatesList(
 			onSnoozeUpdate = { chosen, durationMillis ->
 				viewModel.snoozeUpdate(chosen, durationMillis)
 				selectedPackageName = null
+			},
+			onUninstallApp = { packageName ->
+				selectedPackageName = null
+				detailContext.requestAppUninstall(packageName)
 			}
 		)
 	}
@@ -3201,7 +3298,7 @@ private fun UpdatesList(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun UpdateCard(
+internal fun UpdateCard(
 	update: AppUpdate,
 	liveTask: DownloadTaskState? = null,
 	isCachedReady: Boolean = false,
@@ -3209,10 +3306,12 @@ private fun UpdateCard(
 	isSelectionMode: Boolean = false,
 	isSelected: Boolean = false,
 	isSelectable: Boolean = true,
+	canUninstall: Boolean = false,
 	modifier: Modifier = Modifier,
 	onSelect: () -> Unit,
 	onLongPress: () -> Unit = {},
-	onInstall: () -> Unit
+	onInstall: () -> Unit,
+	onUninstall: () -> Unit = {}
 ) {
 	val context = LocalContext.current
 	val appName = update.name.ifBlank {
@@ -3229,6 +3328,7 @@ private fun UpdateCard(
 		if (isSelected) R.string.a11y_deselect_item else R.string.a11y_select_item,
 		card.appName
 	)
+	val uninstallActionLabel = stringResource(R.string.a11y_uninstall_app, card.appName)
 	val cardShape = MaterialTheme.shapes.large
 	val highContrast = ApkUpTheme.isHighContrast
 	val isAccessibleUi = ApkUpTheme.isAccessibleUi
@@ -3241,13 +3341,26 @@ private fun UpdateCard(
 				onLongClick = onLongPress
 			)
 			.semantics {
-				if (isSelectable) {
-					customActions = listOf(
-						CustomAccessibilityAction(selectActionLabel) {
-							onLongPress()
-							true
-						}
-					)
+				val actions = buildList {
+					if (isSelectable) {
+						add(
+							CustomAccessibilityAction(selectActionLabel) {
+								onLongPress()
+								true
+							}
+						)
+					}
+					if (canUninstall && !effQueued && !effInstalling) {
+						add(
+							CustomAccessibilityAction(uninstallActionLabel) {
+								onUninstall()
+								true
+							}
+						)
+					}
+				}
+				if (actions.isNotEmpty()) {
+					customActions = actions
 				}
 				if (isSelectionMode && isSelectable) {
 					selected = isSelected
@@ -3600,7 +3713,7 @@ private fun UpdateCard(
 				}
 			}
 
-			// Bottom Actions: Details link & Install Button (hidden in selection mode)
+			// Bottom Actions: Details link (+ direct Uninstall in Standard mode) & Install Button (hidden in selection mode)
 			if (!isSelectionMode) {
 				val detailsActionText = stringResource(R.string.updates_detail_view)
 				val installActionText = stringResource(
@@ -3610,25 +3723,49 @@ private fun UpdateCard(
 						else -> R.string.update_action
 					}
 				)
+				val uninstallShortText = stringResource(R.string.action_uninstall_app)
+				val showCardUninstall = canUninstall && !effQueued && !effInstalling
 				Row(
 					modifier = Modifier.fillMaxWidth(),
 					verticalAlignment = Alignment.CenterVertically,
 					horizontalArrangement = Arrangement.SpaceBetween
 				) {
-					TextButton(
-						onClick = onSelect,
-						contentPadding = PaddingValues(horizontal = if (isAccessibleUi) 10.dp else 4.dp, vertical = 0.dp),
-						modifier = Modifier
-							.then(if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier)
-							.semantics {
-								contentDescription = "$detailsActionText ${card.appName}"
-							}
+					Row(
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.spacedBy(2.dp)
 					) {
-						Text(
-							text = detailsActionText,
-							style = if (isAccessibleUi) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
-							color = MaterialTheme.colorScheme.onSurfaceVariant
-						)
+						TextButton(
+							onClick = onSelect,
+							contentPadding = PaddingValues(horizontal = if (isAccessibleUi) 10.dp else 4.dp, vertical = 0.dp),
+							modifier = Modifier
+								.then(if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier)
+								.semantics {
+									contentDescription = "$detailsActionText ${card.appName}"
+								}
+						) {
+							Text(
+								text = detailsActionText,
+								style = if (isAccessibleUi) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+								color = MaterialTheme.colorScheme.onSurfaceVariant
+							)
+						}
+						if (showCardUninstall && !isAccessibleUi) {
+							IconButton(
+								onClick = onUninstall,
+								modifier = Modifier
+									.minimumInteractiveComponentSize()
+									.semantics {
+										contentDescription = uninstallActionLabel
+									}
+							) {
+								Icon(
+									imageVector = Icons.Filled.Delete,
+									contentDescription = null,
+									tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+									modifier = Modifier.size(18.dp)
+								)
+							}
+						}
 					}
 					if (card.canInstall && !effQueued && !effInstalling) {
 						Button(
@@ -3659,6 +3796,32 @@ private fun UpdateCard(
 						}
 					}
 				}
+				if (showCardUninstall && isAccessibleUi) {
+					OutlinedButton(
+						onClick = onUninstall,
+						shape = RoundedCornerShape(10.dp),
+						border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
+						modifier = Modifier
+							.fillMaxWidth()
+							.heightIn(min = 48.dp)
+							.semantics {
+								contentDescription = uninstallActionLabel
+							}
+					) {
+						Icon(
+							imageVector = Icons.Filled.Delete,
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.error,
+							modifier = Modifier.size(18.dp)
+						)
+						Spacer(Modifier.width(8.dp))
+						Text(
+							text = uninstallShortText,
+							style = MaterialTheme.typography.labelLarge,
+							color = MaterialTheme.colorScheme.error
+						)
+					}
+				}
 			}
 		}
 	}
@@ -3672,13 +3835,15 @@ private fun UpdateDetailsSheet(
 	isCachedReady: Boolean = false,
 	readyUpdateIds: Set<Int> = emptySet(),
 	pinnedSourceKey: String? = null,
+	canUninstall: Boolean = false,
 	onTogglePinSource: (String?) -> Unit = {},
 	onDismiss: () -> Unit,
 	onInstallVariant: (AppUpdate) -> Unit,
 	onSaveApkVariant: (AppUpdate) -> Unit = {},
 	onIgnoreVersion: (Int) -> Unit,
 	onIgnoreAppPermanently: (String) -> Unit,
-	onSnoozeUpdate: (AppUpdate, Long) -> Unit = { _, _ -> }
+	onSnoozeUpdate: (AppUpdate, Long) -> Unit = { _, _ -> },
+	onUninstallApp: (String) -> Unit = {}
 ) {
 	val context = LocalContext.current
 	val handler = com.apkup.ui.component.rememberCustomTabUriHandler()
@@ -4092,11 +4257,15 @@ private fun UpdateDetailsSheet(
 			}
 
 			val isVariantCachedReady = activeVariant.id in readyUpdateIds || (activeVariant.id == update.id && isCachedReady)
+			val compactButtonMinHeight = if (ApkUpTheme.isAccessibleUi) 48.dp else 40.dp
+			val compactButtonPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+
+			// Row 1: Primary full-width action
 			Button(
 				onClick = { onInstallVariant(activeVariant) },
 				enabled = !isUpdateBusy,
 				shape = CircleShape,
-				modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+				modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
 			) {
 				Icon(painterResource(R.drawable.ic_install), contentDescription = null)
 				Spacer(Modifier.width(8.dp))
@@ -4111,58 +4280,42 @@ private fun UpdateDetailsSheet(
 				)
 			}
 
-			if (activeVariant.link !is Link.Empty) {
-				FilledTonalButton(
-					onClick = { onSaveApkVariant(activeVariant) },
+			// Row 2: Skip | 24h | 3 days (3-chip row)
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				horizontalArrangement = Arrangement.spacedBy(8.dp),
+				verticalAlignment = Alignment.CenterVertically
+			) {
+				OutlinedButton(
+					onClick = { onIgnoreVersion(activeVariant.id) },
 					enabled = !isUpdateBusy,
 					shape = CircleShape,
-					modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+					contentPadding = compactButtonPadding,
+					modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
 				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_download),
-						contentDescription = null,
-						modifier = Modifier.size(18.dp)
-					)
-					Spacer(Modifier.width(8.dp))
 					Text(
-						text = when {
-							isSaveOnlyTask && effQueued && !effInstalling -> stringResource(R.string.queued_update)
-							isSaveOnlyTask && effInstalling -> stringResource(R.string.queue_status_saving)
-							else -> stringResource(R.string.action_save_apk)
-						}
+						text = if (activeVariant.isWatchedApp()) {
+							stringResource(R.string.watched_mark_seen_short)
+						} else {
+							stringResource(R.string.skip_this_version_short)
+						},
+						style = MaterialTheme.typography.labelMedium,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
 					)
 				}
-			}
-
-			OutlinedButton(
-				onClick = { onIgnoreVersion(activeVariant.id) },
-				enabled = !isUpdateBusy,
-				shape = CircleShape,
-				modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-			) {
-				Text(
-					if (activeVariant.isWatchedApp()) {
-						stringResource(R.string.watched_mark_seen_action)
-					} else {
-						stringResource(R.string.skip_this_version)
-					}
-				)
-			}
-
-			if (!activeVariant.isWatchedApp()) {
-				Row(
-					modifier = Modifier.fillMaxWidth(),
-					horizontalArrangement = Arrangement.spacedBy(8.dp)
-				) {
+				if (!activeVariant.isWatchedApp()) {
 					OutlinedButton(
 						onClick = { onSnoozeUpdate(activeVariant, 24L * 60L * 60L * 1000L) },
 						enabled = !isUpdateBusy,
 						shape = CircleShape,
-						modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+						contentPadding = compactButtonPadding,
+						modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
 					) {
 						Text(
-							text = "${stringResource(R.string.update_snooze_action)} · ${stringResource(R.string.update_snooze_24h)}",
-							maxLines = 2,
+							text = stringResource(R.string.update_snooze_24h_short),
+							style = MaterialTheme.typography.labelMedium,
+							maxLines = 1,
 							overflow = TextOverflow.Ellipsis
 						)
 					}
@@ -4170,27 +4323,98 @@ private fun UpdateDetailsSheet(
 						onClick = { onSnoozeUpdate(activeVariant, 3L * 24L * 60L * 60L * 1000L) },
 						enabled = !isUpdateBusy,
 						shape = CircleShape,
-						modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+						contentPadding = compactButtonPadding,
+						modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
 					) {
 						Text(
 							text = stringResource(R.string.update_snooze_3d),
-							maxLines = 2,
+							style = MaterialTheme.typography.labelMedium,
+							maxLines = 1,
 							overflow = TextOverflow.Ellipsis
 						)
 					}
 				}
 			}
 
-			TextButton(
-				onClick = { onIgnoreAppPermanently(activeVariant.packageName) },
-				enabled = !isUpdateBusy,
-				shape = CircleShape,
-				modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+			// Row 3: Save APK | Uninstall | Ignore
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				horizontalArrangement = Arrangement.spacedBy(8.dp),
+				verticalAlignment = Alignment.CenterVertically
 			) {
-				Text(
-					text = stringResource(R.string.ignore_app_permanently),
-					color = MaterialTheme.colorScheme.error
-				)
+				if (activeVariant.link !is Link.Empty) {
+					FilledTonalButton(
+						onClick = { onSaveApkVariant(activeVariant) },
+						enabled = !isUpdateBusy,
+						shape = CircleShape,
+						contentPadding = compactButtonPadding,
+						modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
+					) {
+						Icon(
+							painter = painterResource(R.drawable.ic_download),
+							contentDescription = null,
+							modifier = Modifier.size(15.dp)
+						)
+						Spacer(Modifier.width(4.dp))
+						Text(
+							text = when {
+								isSaveOnlyTask && effQueued && !effInstalling -> stringResource(R.string.queued_update)
+								isSaveOnlyTask && effInstalling -> stringResource(R.string.queue_status_saving)
+								else -> stringResource(R.string.action_save_apk_short)
+							},
+							style = MaterialTheme.typography.labelMedium,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis
+						)
+					}
+				}
+				if (canUninstall && !activeVariant.isWatchedApp()) {
+					OutlinedButton(
+						onClick = { onUninstallApp(activeVariant.packageName) },
+						enabled = !isUpdateBusy,
+						shape = CircleShape,
+						border = BorderStroke(
+							width = if (ApkUpTheme.isHighContrast) 1.5.dp else 1.dp,
+							color = MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
+						),
+						contentPadding = compactButtonPadding,
+						modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
+					) {
+						Icon(
+							imageVector = Icons.Filled.Delete,
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.error,
+							modifier = Modifier.size(15.dp)
+						)
+						Spacer(Modifier.width(4.dp))
+						Text(
+							text = stringResource(R.string.action_uninstall_app),
+							style = MaterialTheme.typography.labelMedium,
+							color = MaterialTheme.colorScheme.error,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis
+						)
+					}
+				}
+				OutlinedButton(
+					onClick = { onIgnoreAppPermanently(activeVariant.packageName) },
+					enabled = !isUpdateBusy,
+					shape = CircleShape,
+					border = BorderStroke(
+						width = if (ApkUpTheme.isHighContrast) 1.5.dp else 1.dp,
+						color = MaterialTheme.colorScheme.outlineVariant
+					),
+					contentPadding = compactButtonPadding,
+					modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
+				) {
+					Text(
+						text = stringResource(R.string.ignore_app_short),
+						style = MaterialTheme.typography.labelMedium,
+						color = MaterialTheme.colorScheme.error,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
 			}
 			if (ApkUpTheme.isAccessibleUi) {
 				OutlinedButton(

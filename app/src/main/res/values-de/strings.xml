@@ -716,4 +716,27 @@
     <string name="widget_updates_preview_badge">Preview</string>
     <string name="version_copied_snack">Version kopiert: %1$s</string>
     <string name="a11y_copy_version_action">Version und Build-Nummer kopieren</string>
+    <string name="action_uninstall_app">Deinstallieren</string>
+    <string name="a11y_uninstall_app">%1$s deinstallieren</string>
+    <string name="updates_uninstall_selected">Deinstallieren (%1$d)</string>
+    <string name="skip_this_version_short">Überspringen</string>
+    <string name="watched_mark_seen_short">Gesehen</string>
+    <string name="update_snooze_24h_short">24h</string>
+    <string name="action_save_apk_short">APK sichern</string>
+    <string name="ignore_app_short">Ignorieren</string>
+    <string name="onboarding_step_indicator">Schritt %1$d von %2$d</string>
+    <string name="onboarding_step_design_title">Darstellung wählen</string>
+    <string name="onboarding_step_sources_title">Update-Quellen wählen</string>
+    <string name="onboarding_step_permissions_title">Berechtigungen (optional)</string>
+    <string name="onboarding_step_permissions_desc">Erteile diese optionalen Berechtigungen, damit ApkUp Updates zuverlässig installieren und im Hintergrund benachrichtigen kann.</string>
+    <string name="onboarding_perm_install_title">Unbekannte Apps installieren</string>
+    <string name="onboarding_perm_install_desc">Erforderlich zum Installieren geladener APKs</string>
+    <string name="onboarding_perm_notifications_title">Benachrichtigungen</string>
+    <string name="onboarding_perm_notifications_desc">Informiert über verfügbare App-Updates</string>
+    <string name="onboarding_perm_battery_title">Akku-Optimierung ignorieren</string>
+    <string name="onboarding_perm_battery_desc">Hält Hintergrund-Checks zuverlässig aktiv</string>
+    <string name="onboarding_perm_granted">Erteilt</string>
+    <string name="onboarding_perm_allow">Erlauben</string>
+    <string name="onboarding_next">Weiter</string>
+    <string name="onboarding_back">Zurück</string>
 </resources>

@@ -140,6 +140,70 @@ fun Context.openAppSystemSettings(packageName: String) {
     }
 }
 
+internal fun isUninstallableAppFlags(
+    packageName: String,
+    selfPackageName: String,
+    applicationFlags: Int
+): Boolean {
+    if (!ApkIntegrityVerifier.isValidPackageName(packageName)) return false
+    if (packageName == selfPackageName) return false
+    val isSystem = (applicationFlags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+    return !isSystem
+}
+
+/**
+ * Returns true if [packageName] is currently installed as a removable non-system app
+ * and is not the host ApkUp application itself.
+ */
+fun Context.canUninstallPackage(packageName: String): Boolean {
+    if (!ApkIntegrityVerifier.isValidPackageName(packageName)) return false
+    if (packageName == this.packageName) return false
+    return runCatching {
+        val appInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getApplicationInfo(
+                packageName,
+                android.content.pm.PackageManager.ApplicationInfoFlags.of(0L)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getApplicationInfo(packageName, 0)
+        }
+        isUninstallableAppFlags(
+            packageName = packageName,
+            selfPackageName = this.packageName,
+            applicationFlags = appInfo.flags
+        )
+    }.getOrDefault(false)
+}
+
+/**
+ * Builds an [Intent.ACTION_DELETE] intent for the native Android uninstall confirmation dialog.
+ */
+fun buildUninstallIntent(packageName: String, newTask: Boolean = true): Intent? {
+    if (!ApkIntegrityVerifier.isValidPackageName(packageName)) return null
+    return Intent(Intent.ACTION_DELETE).apply {
+        data = android.net.Uri.fromParts("package", packageName, null)
+        if (newTask) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+}
+
+/**
+ * Launches the native Android uninstall confirmation dialog for [packageName].
+ */
+fun Context.requestAppUninstall(packageName: String): Boolean {
+    if (!canUninstallPackage(packageName)) return false
+    val intent = buildUninstallIntent(
+        packageName = packageName,
+        newTask = this !is android.app.Activity
+    ) ?: return false
+    return runCatching {
+        startActivity(intent)
+        true
+    }.getOrDefault(false)
+}
+
 /**
  * Reads UTF-8 text from [input] up to [maxBytes] in a loop, avoiding single-`read()` short-read
  * truncation on chunked streams and unbounded OOM on oversized responses.
