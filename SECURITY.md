@@ -16,9 +16,9 @@ We actively provide security patches for the following versions of ApkUp:
 
 | Version | Support Status | Scope |
 | :--- | :--- | :--- |
-| `1.46.x` (or newer) | ✅ **Full support** | Active bug fixes & security patches |
-| `1.45.x` | ⚠️ **Security fixes only** | Critical security patches until next minor release |
-| `< 1.45` | ❌ **Unsupported** | Please update to the latest release |
+| `1.47.x` (or newer) | ✅ **Full support** | Active bug fixes & security patches |
+| `1.46.x` | ⚠️ **Security fixes only** | Critical security patches until next minor release |
+| `< 1.46` | ❌ **Unsupported** | Please update to the latest release |
 
 ---
 
@@ -70,7 +70,7 @@ ApkUp enforces defense-in-depth verification across every stage of checking, dow
 If you discover a potential security vulnerability in ApkUp (especially regarding APK signature checks, `.apkm` extraction, Shizuku IPC / optional Root `su` execution, token storage, or network transport), please report it privately via **[GitHub Private Vulnerability Reporting](https://github.com/DurchEins/apkup/security/advisories/new)**.
 
 ### What to Include in a Report
-- **ApkUp version & Android OS version** (e.g., `1.45.2 (227)` on Android 15)
+- **ApkUp version & Android OS version** (e.g., `v1.47.0+239.14e95c5 (Build 239)` on Android 17)
 - **Affected component or update source** (e.g., `ApkIntegrityVerifier`, F-Droid index parser, Shizuku installer, Tink storage)
 - **Step-by-step reproduction** or Proof-of-Concept (PoC)
 - **Expected security impact** (e.g., signature bypass, arbitrary file write, credential leak)
@@ -89,9 +89,9 @@ If you discover a potential security vulnerability in ApkUp (especially regardin
 ### Unterstützte Versionen
 | Version | Status | Hinweis |
 | :--- | :--- | :--- |
-| `1.45.x` (oder neuer) | ✅ **Voller Support** | Aktive Bugfixes & Sicherheitsupdates |
-| `1.44.x` | ⚠️ **Nur Sicherheitsfixes** | Kritische Sicherheitsupdates bis zum nächsten Minor-Release |
-| `< 1.44` | ❌ **Nicht unterstützt** | Bitte auf die aktuellste Version aktualisieren |
+| `1.47.x` (oder neuer) | ✅ **Voller Support** | Aktive Bugfixes & Sicherheitsupdates |
+| `1.46.x` | ⚠️ **Nur Sicherheitsfixes** | Kritische Sicherheitsupdates bis zum nächsten Minor-Release |
+| `< 1.46` | ❌ **Nicht unterstützt** | Bitte auf die aktuellste Version aktualisieren |
 
 ### Offizieller Signatur-Fingerprint (SHA-256) & Single-Artifact-Prinzip
 Nur die über GitHub Actions signierten Release-APKs auf **GitHub Releases** sind kanonisch (identische Binärdatei & Prüfsumme auf allen offiziellen Mirrors). Offizieller Zertifikat-SHA-256-Fingerprint:
