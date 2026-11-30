@@ -3000,35 +3000,44 @@ fun Settings(
 						)
 					}
 
-					// 4. Dezenter rahmenloser Footer-Link für das rumboalla-Originalprojekt
+					var showOpenSourceLicensesSheet by rememberSaveable { mutableStateOf(false) }
+
+					// 4. Dezenter antippbarer Footer-Link für Open-Source-Lizenzen & GPL-3.0-or-later
 					Row(
 						modifier = Modifier
 							.fillMaxWidth()
+							.heightIn(min = 48.dp)
 							.clip(RoundedCornerShape(10.dp))
-							.clickable { openCustomTab("https://github.com/rumboalla/apkupdater") }
+							.clickable { showOpenSourceLicensesSheet = true }
 							.padding(horizontal = 8.dp, vertical = 6.dp),
 						verticalAlignment = CenterVertically,
 						horizontalArrangement = Arrangement.Center
 					) {
 						Icon(
-							painter = painterResource(R.drawable.ic_github),
+							painter = painterResource(R.drawable.ic_info),
 							contentDescription = null,
-							tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-							modifier = Modifier.size(12.dp)
+							tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+							modifier = Modifier.size(13.dp)
 						)
 						Spacer(modifier = Modifier.width(6.dp))
 						Text(
-							text = stringResource(R.string.about_original_project),
+							text = stringResource(R.string.about_oss_footer_link),
 							style = MaterialTheme.typography.labelSmall,
-							color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+							color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
 							textAlign = TextAlign.Center
 						)
 						Spacer(modifier = Modifier.width(4.dp))
 						Icon(
-							painter = painterResource(R.drawable.ic_open_in_new),
+							imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
 							contentDescription = null,
-							tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-							modifier = Modifier.size(11.dp)
+							tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+							modifier = Modifier.size(14.dp)
+						)
+					}
+
+					if (showOpenSourceLicensesSheet) {
+						com.apkup.ui.component.OpenSourceLicensesBottomSheet(
+							onDismiss = { showOpenSourceLicensesSheet = false }
 						)
 					}
 				}
