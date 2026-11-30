@@ -1,6 +1,10 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.File
 import java.io.StringReader
 import java.util.Properties
+import java.util.zip.ZipFile
+import javax.xml.parsers.DocumentBuilderFactory
+import groovy.json.JsonOutput
 
 plugins {
     alias(libs.plugins.android.application)
@@ -265,4 +269,189 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+abstract class GenerateOpenSourceLicensesTask : DefaultTask() {
+    @get:Input
+    abstract val componentMetadataLines: ListProperty<String>
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val projectLicenseFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputAssetsDir: DirectoryProperty
+
+    @get:OutputFile
+    abstract val markdownReportFile: RegularFileProperty
+
+    @TaskAction
+    fun generate() {
+        val outDir = outputAssetsDir.get().asFile.resolve("licenses")
+        outDir.mkdirs()
+
+        val gplText = projectLicenseFile.get().asFile.readText(Charsets.UTF_8)
+        outDir.resolve("gpl-3.0.txt").writeText(gplText, Charsets.UTF_8)
+
+        val entries = componentMetadataLines.get()
+            .mapNotNull { line ->
+                val parts = line.split("\t")
+                if (parts.size < 7) return@mapNotNull null
+                val artifactPath = parts[6]
+                val noticeText = if (artifactPath.isNotBlank() && File(artifactPath).isFile) {
+                    extractNoticeFromArchive(File(artifactPath))
+                } else ""
+                mapOf(
+                    "coordinate" to parts[0],
+                    "name" to parts[1],
+                    "version" to parts[2],
+                    "licenseName" to parts[3],
+                    "licenseUrl" to parts[4],
+                    "projectUrl" to parts[5],
+                    "notice" to noticeText
+                )
+            }
+            .sortedWith(compareBy<Map<String, String>> { it["name"]?.lowercase().orEmpty() }.thenBy { it["coordinate"].orEmpty() })
+
+        val json = JsonOutput.prettyPrint(JsonOutput.toJson(entries))
+        outDir.resolve("third_party_notices.json").writeText(json, Charsets.UTF_8)
+
+        val md = buildString {
+            appendLine("# Third-Party Software Notices")
+            appendLine()
+            appendLine("Generated automatically from ApkUp's resolved `releaseRuntimeClasspath` dependencies (${entries.size} libraries, including transitive dependencies).")
+            appendLine()
+            appendLine("ApkUp itself is licensed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see [`LICENSE`](LICENSE) and the [Licensing & Third-Party Notices guide](website/src/data/wiki/Licensing-and-Third-Party-Notices.md).")
+            appendLine()
+            appendLine("| Library | Coordinate | Version | License |")
+            appendLine("|---|---|---|---|")
+            entries.forEach { e ->
+                val name = e["name"].orEmpty().replace("|", "\\|")
+                val coord = e["coordinate"].orEmpty()
+                val ver = e["version"].orEmpty()
+                val lic = e["licenseName"].orEmpty().ifBlank { "See upstream project" }.replace("|", "\\|")
+                val url = e["projectUrl"].orEmpty()
+                val linkedName = if (url.startsWith("http")) "[$name]($url)" else name
+                appendLine("| $linkedName | `$coord` | `$ver` | $lic |")
+            }
+        }
+        markdownReportFile.get().asFile.writeText(md, Charsets.UTF_8)
+    }
+
+    private fun extractNoticeFromArchive(file: File): String {
+        return runCatching {
+            ZipFile(file).use { zip ->
+                val noticeEntries = zip.entries().asSequence()
+                    .filter { !it.isDirectory }
+                    .filter { entry ->
+                        val lower = entry.name.lowercase()
+                        lower.contains("notice") || lower.endsWith("license.txt") || lower.endsWith("license")
+                    }
+                    .take(2)
+                    .toList()
+                noticeEntries.joinToString("\n\n---\n\n") { entry ->
+                    zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { reader ->
+                        val text = reader.readText().trim()
+                        if (text.length > 4000) text.take(4000) + "\n…" else text
+                    }
+                }
+            }
+        }.getOrDefault("")
+    }
+}
+
+val generateOpenSourceLicenses = tasks.register<GenerateOpenSourceLicensesTask>("generateOpenSourceLicenses") {
+    projectLicenseFile.set(rootProject.layout.projectDirectory.file("LICENSE"))
+    outputAssetsDir.set(layout.buildDirectory.dir("generated/assets/openSourceLicenses"))
+    markdownReportFile.set(rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md"))
+
+    val releaseCp = configurations.named("releaseRuntimeClasspath")
+    componentMetadataLines.set(
+        releaseCp.map { cfg ->
+            val resolvedArtifacts = cfg.incoming.artifactView { }.artifacts.artifacts
+                .mapNotNull { art ->
+                    val id = art.id.componentIdentifier
+                    if (id is org.gradle.api.artifacts.component.ModuleComponentIdentifier) {
+                        "${id.group}:${id.module}" to Triple(id, art.file.absolutePath, id.version)
+                    } else null
+                }
+                .toMap()
+
+            val moduleIds = resolvedArtifacts.values.map { it.first }
+            val pomQuery = dependencies.createArtifactResolutionQuery()
+                .forComponents(moduleIds)
+                .withArtifacts(MavenModule::class.java, MavenPomArtifact::class.java)
+                .execute()
+
+            val pomByCoord = mutableMapOf<String, File>()
+            pomQuery.resolvedComponents.forEach { comp ->
+                val id = comp.id
+                if (id is org.gradle.api.artifacts.component.ModuleComponentIdentifier) {
+                    val pomArt = comp.getArtifacts(MavenPomArtifact::class.java)
+                        .filterIsInstance<ResolvedArtifactResult>()
+                        .firstOrNull()
+                    if (pomArt != null) {
+                        pomByCoord["${id.group}:${id.module}"] = pomArt.file
+                    }
+                }
+            }
+
+            val dbf = DocumentBuilderFactory.newInstance().apply {
+                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            }
+
+            resolvedArtifacts.entries.map { (coord, info) ->
+                val (_, artifactPath, version) = info
+                val pomFile = pomByCoord[coord]
+                var displayName = coord.substringAfter(":")
+                var licenseName = ""
+                var licenseUrl = ""
+                var projectUrl = ""
+                if (pomFile != null && pomFile.isFile) {
+                    runCatching {
+                        val doc = dbf.newDocumentBuilder().parse(pomFile)
+                        doc.documentElement.normalize()
+                        fun firstTagText(tag: String): String =
+                            doc.getElementsByTagName(tag).let { nodes ->
+                                (0 until nodes.length)
+                                    .map { nodes.item(it) }
+                                    .firstOrNull { it.parentNode?.nodeName == "project" }
+                                    ?.textContent?.trim().orEmpty()
+                            }
+                        firstTagText("name").takeIf { it.isNotBlank() }?.let { displayName = it }
+                        projectUrl = firstTagText("url")
+                        val licNodes = doc.getElementsByTagName("license")
+                        if (licNodes.length > 0) {
+                            val children = licNodes.item(0).childNodes
+                            for (i in 0 until children.length) {
+                                val c = children.item(i)
+                                when (c.nodeName) {
+                                    "name" -> if (licenseName.isBlank()) licenseName = c.textContent?.trim().orEmpty()
+                                    "url" -> if (licenseUrl.isBlank()) licenseUrl = c.textContent?.trim().orEmpty()
+                                }
+                            }
+                        }
+                    }
+                }
+                if (licenseName.isBlank() && coord.startsWith("androidx.")) {
+                    licenseName = "The Apache Software License, Version 2.0"
+                    licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0.txt"
+                } else if (licenseName.isBlank() && coord.startsWith("org.jetbrains.kotlin")) {
+                    licenseName = "The Apache Software License, Version 2.0"
+                    licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0.txt"
+                }
+                listOf(coord, displayName, version, licenseName, licenseUrl, projectUrl, artifactPath)
+                    .joinToString("\t") { it.replace("\t", " ").replace("\n", " ").replace("\r", "") }
+            }
+        }
+    )
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            generateOpenSourceLicenses,
+            GenerateOpenSourceLicensesTask::outputAssetsDir
+        )
+    }
 }

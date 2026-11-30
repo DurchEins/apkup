@@ -214,7 +214,7 @@
     <string name="theme_dark">Dunkel</string>
     <string name="theme_light">Hell</string>
     <string name="dynamic_color_title">Dynamic Color (Material You)</string>
-    <string name="about_copyright">Copyright &#169; 2026 DurchEins &#8226; GPL-3.0</string>
+    <string name="about_copyright">Copyright &#169; 2026 DurchEins</string>
     <string name="about_tribute">Mit viel Liebe von DurchEins von Grund auf neu gestaltet. ♥</string>
     <string name="about_original_project">Basierend auf dem Originalprojekt von rumboalla (GPL-3.0)</string>
     <string name="changelog_title">Was ist neu</string>
@@ -739,4 +739,16 @@
     <string name="onboarding_perm_allow">Erlauben</string>
     <string name="onboarding_next">Weiter</string>
     <string name="onboarding_back">Zurück</string>
+    <string name="about_oss_licenses_title">Open-Source-Lizenzen</string>
+    <string name="about_oss_licenses_subtitle">GPL-3.0-or-later &amp; Drittanbieter-Hinweise</string>
+    <string name="about_oss_licenses_count">GPL-3.0-or-later · %1$d enthaltene Bibliotheken</string>
+    <string name="about_oss_search_hint">Bibliotheken oder Lizenzen suchen…</string>
+    <string name="about_oss_project_title">ApkUp &amp; APKUpdater</string>
+    <string name="about_oss_project_desc">ApkUp basiert auf APKUpdater (rumboalla) und steht unter der GNU General Public License v3.0 oder neuer (GPL-3.0-or-later).</string>
+    <string name="about_oss_show_gpl">Vollständige GPL-3.0-Lizenz anzeigen</string>
+    <string name="about_oss_hide_gpl">GPL-3.0-Lizenz ausblenden</string>
+    <string name="about_oss_project_link">Projekt</string>
+    <string name="about_oss_license_link">Lizenz</string>
+    <string name="about_oss_footer_link">Open-Source-Lizenzen · GPL-3.0-or-later</string>
+    <string name="about_oss_original_link">Originalprojekt (APKUpdater)</string>
 </resources>
