@@ -38,6 +38,7 @@
     "privacy": "隐私政策",
     "security": "安全架构",
     "accessibility": "无障碍声明",
+    "openSourceLicenses": "开源许可证",
     "canonicalRelease": "官方正式版",
     "langPickerAria": "选择语言",
     "helpTranslate": "协助翻译 →"
@@ -51,7 +52,7 @@
     "dismissAria": "在本次会话中关闭警告横幅"
   },
   "hero": {
-    "openSourceBadge": "GPL-3.0 开源协议",
+    "openSourceBadge": "GPL-3.0-or-later 开源协议",
     "title": "所有 Android 应用更新，尽在一个隐私优先的中心。",
     "lead": "ApkUp 自动发现、校验并安装来自 Google Play、F-Droid Index V2、IzzyOnDroid、APKMirror、GitHub、GitLab 与 Codeberg 的应用更新 —— 零广告、零追踪，支持通过 Shizuku 或 Root 进行静默后台安装。",
     "downloadPrefix": "下载",
@@ -856,11 +857,11 @@
   },
   "wikiPage": {
     "title": "Wiki 与指南 — ApkUp",
-    "metaDesc": "涵盖更新源、F-Droid Index V2、PAT 令牌、Shizuku 与 Root、Obtainium 导入、侧载与故障排除的 12 章完整 ApkUp 文档。",
+    "metaDesc": "涵盖更新源、F-Droid Index V2、PAT 令牌、Shizuku 与 Root、Obtainium 导入、侧载与故障排除的 22 章完整 ApkUp 文档。",
     "h1": "ApkUp Wiki 与文档",
-    "lead": "全部 12 篇官方指南集中在一处并支持全文搜索 —— 在左侧切换章节或在下方搜索任意主题。",
+    "lead": "全部 22 篇官方指南集中在一处并支持全文搜索 —— 在左侧切换章节或在下方搜索任意主题。",
     "langNote": "说明：下方完整参考文章同步自英文 GitHub Wiki。各章节的摘要、快速步骤与对照表均已本地化为简体中文。",
-    "searchPlaceholder": "搜索全部 12 篇指南（例如 Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium）…",
+    "searchPlaceholder": "搜索全部 22 篇指南（例如 Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium）…",
     "searchAria": "搜索 Wiki 指南",
     "prevMatchAria": "上一个匹配",
     "nextMatchAria": "下一个匹配",
@@ -1271,6 +1272,10 @@
       "tech-i18n": {
         "title": "Tech: Localization, Weblate & Asset Pipeline",
         "lead": "Technical overview of 9-locale strings.xml & website i18n parity, Hosted Weblate, changelog asset parser, Fastlane metadata, and adaptive SVGs."
+      },
+      "licensing": {
+        "title": "许可证与第三方声明",
+        "lead": "说明 GPL-3.0-or-later 的含义、继承自 APKUpdater 的代码、弱 Copyleft 示例以及分发 APK 所需的依赖声明。"
       }
     }
   },

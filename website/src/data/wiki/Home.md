@@ -55,4 +55,5 @@ Comprehensive architectural and engineering documentation for developers, contri
 - 🐛 **[Report a Bug or Request a Feature](https://github.com/DurchEins/apkup/issues)**
 - 🛡️ **[Security Policy (`SECURITY.md`)](https://github.com/DurchEins/apkup/blob/main/SECURITY.md)**
 - ♿ **[Accessibility Statement (`ACCESSIBILITY.md`)](https://github.com/DurchEins/apkup/blob/main/ACCESSIBILITY.md)**
+- ⚖️ **[Licensing & Third-Party Notices](https://github.com/DurchEins/apkup/wiki/Licensing-and-Third-Party-Notices)** — GPL version choice, inherited code, dependency licenses, and distribution obligations.
 - 💡 **GitHub ProTip:** Append `.patch` or `.diff` to any commit or PR URL (e.g. [PR #29 Diff](https://github.com/DurchEins/apkup/pull/29.diff)) for Git's plaintext view.
