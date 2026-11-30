@@ -231,6 +231,7 @@ fun MainScreen(
 
     CheckNotificationIntent(mainViewModel, updatesViewModel, navController)
     IntentListener(mainViewModel, updatesViewModel, navController)
+    PackageRemovedListener(appsViewModel, updatesViewModel)
 
     val theme = themer.flow().collectAsStateWithLifecycle().value
     val dynamicColor = themer.dynamicColorFlow().collectAsStateWithLifecycle().value
@@ -367,11 +368,24 @@ fun MainScreen(
                 initialIzzy = initial.useIzzyOnDroid,
                 initialGitHub = initial.useGitHub,
                 initialGitLab = initial.useGitLab,
-                onConfirm = { play, apkMirror, izzy, gitHub, gitLab, accessibleMode ->
-                    if (accessibleMode) {
-                        settingsViewModel.setA11yAccessibleUi(true)
-                        settingsViewModel.setTheme(THEME_ACCESSIBILITY)
-                    }
+                initialAccessibleMode = effectiveAccessibleUi,
+                initialStandardTheme = if (themeMode == THEME_ACCESSIBILITY) com.apkup.ui.theme.THEME_DARK else themeMode,
+                initialA11ySubMode = a11ySubMode,
+                onSelectAccessibleMode = { enabled, standardTheme ->
+                    settingsViewModel.setA11yAccessibleUi(enabled)
+                    settingsViewModel.setTheme(
+                        if (enabled) THEME_ACCESSIBILITY else standardTheme
+                    )
+                },
+                onSelectStandardTheme = { standardTheme ->
+                    settingsViewModel.setA11yAccessibleUi(false)
+                    settingsViewModel.setTheme(standardTheme)
+                },
+                onSelectA11ySubMode = { subMode ->
+                    settingsViewModel.setA11yThemeSubMode(subMode)
+                },
+                onConfirm = { play, apkMirror, izzy, gitHub, gitLab ->
+                    mainViewModel.markInstallPermissionPromptSeen()
                     mainViewModel.confirmOnboardingConsent(
                         usePlay = play,
                         useApkMirror = apkMirror,
@@ -381,7 +395,6 @@ fun MainScreen(
                         appsViewModel = appsViewModel,
                         updatesViewModel = updatesViewModel
                     )
-                    mainViewModel.checkAndMarkInstallPermissionPrompt(updatesViewModel)
                 }
             )
         }
@@ -458,26 +471,102 @@ private fun OnboardingSourceConsentDialog(
     initialIzzy: Boolean,
     initialGitHub: Boolean,
     initialGitLab: Boolean,
-    onConfirm: (Boolean, Boolean, Boolean, Boolean, Boolean, Boolean) -> Unit
+    initialAccessibleMode: Boolean,
+    initialStandardTheme: Int,
+    initialA11ySubMode: Int,
+    onSelectAccessibleMode: (Boolean, Int) -> Unit,
+    onSelectStandardTheme: (Int) -> Unit,
+    onSelectA11ySubMode: (Int) -> Unit,
+    onConfirm: (Boolean, Boolean, Boolean, Boolean, Boolean) -> Unit
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var currentStep by rememberSaveable { mutableStateOf(0) }
+    var useAccessibleMode by rememberSaveable { mutableStateOf(initialAccessibleMode) }
+    var selectedStandardTheme by rememberSaveable { mutableStateOf(initialStandardTheme) }
+    var selectedSubMode by rememberSaveable { mutableStateOf(initialA11ySubMode) }
     var usePlay by rememberSaveable { mutableStateOf(initialPlay) }
     var useApkMirror by rememberSaveable { mutableStateOf(initialApkMirror) }
     var useIzzy by rememberSaveable { mutableStateOf(initialIzzy) }
     var useGitHub by rememberSaveable { mutableStateOf(initialGitHub) }
     var useGitLab by rememberSaveable { mutableStateOf(initialGitLab) }
-    var useAccessibleMode by rememberSaveable { mutableStateOf(false) }
+
+    fun readPermissionStates(): Triple<Boolean, Boolean, Boolean> {
+        val canInstall = runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+        val notifGranted = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        } else {
+            true
+        }
+        val batteryIgnored = runCatching {
+            val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? PowerManager
+            pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+        }.getOrDefault(false)
+        return Triple(canInstall, notifGranted, batteryIgnored)
+    }
+
+    var permStates by remember { mutableStateOf(readPermissionStates()) }
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permStates = readPermissionStates()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+
+    val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) {
+        permStates = readPermissionStates()
+    }
+
+    val stepTitle = when (currentStep) {
+        0 -> stringResource(R.string.onboarding_step_design_title)
+        1 -> stringResource(R.string.onboarding_step_sources_title)
+        else -> stringResource(R.string.onboarding_step_permissions_title)
+    }
 
     AlertDialog(
-        onDismissRequest = { /* Mandatory consent before first package scan (F-07) */ },
+        onDismissRequest = { /* Mandatory setup wizard before first package scan */ },
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
         shape = RoundedCornerShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
-            Text(
-                text = stringResource(R.string.onboarding_consent_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.onboarding_step_indicator, currentStep + 1, 3),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(3) { idx ->
+                            Box(
+                                modifier = Modifier
+                                    .width(if (idx == currentStep) 22.dp else 10.dp)
+                                    .height(6.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (idx <= currentStep) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outlineVariant
+                                    )
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = stepTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         },
         text = {
             Column(
@@ -486,90 +575,322 @@ private fun OnboardingSourceConsentDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.onboarding_consent_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                when (currentStep) {
+                    0 -> {
+                        Text(
+                            text = stringResource(R.string.onboarding_mode_title),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectableGroup(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OnboardingModeOptionRow(
+                                title = stringResource(R.string.onboarding_mode_standard_title),
+                                subtitle = stringResource(R.string.onboarding_mode_standard_desc),
+                                selected = !useAccessibleMode,
+                                onClick = {
+                                    useAccessibleMode = false
+                                    onSelectAccessibleMode(false, selectedStandardTheme)
+                                }
+                            )
+                            OnboardingModeOptionRow(
+                                title = stringResource(R.string.onboarding_mode_a11y_title),
+                                subtitle = stringResource(R.string.onboarding_mode_a11y_desc),
+                                selected = useAccessibleMode,
+                                onClick = {
+                                    useAccessibleMode = true
+                                    onSelectAccessibleMode(true, selectedStandardTheme)
+                                }
+                            )
+                        }
+                        if (!useAccessibleMode) {
+                            val standardThemes = listOf(
+                                com.apkup.ui.theme.THEME_DARK to R.string.theme_dark,
+                                com.apkup.ui.theme.THEME_LIGHT to R.string.theme_light,
+                                com.apkup.ui.theme.THEME_SYSTEM to R.string.theme_system
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                standardThemes.forEach { (themeVal, labelRes) ->
+                                    val isChosen = selectedStandardTheme == themeVal
+                                    Surface(
+                                        onClick = {
+                                            selectedStandardTheme = themeVal
+                                            onSelectStandardTheme(themeVal)
+                                        },
+                                        shape = CircleShape,
+                                        color = if (isChosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                        border = BorderStroke(
+                                            width = if (isChosen) 1.5.dp else 1.dp,
+                                            color = if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 44.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = stringResource(labelRes),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isChosen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            val subModes = listOf(
+                                SolarScheduleCalculator.SUBMODE_AUTO_SUN to R.string.a11y_submode_auto_sun,
+                                SolarScheduleCalculator.SUBMODE_LIGHT_AAA to R.string.a11y_submode_light,
+                                SolarScheduleCalculator.SUBMODE_DARK_AAA to R.string.a11y_submode_dark
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                subModes.forEach { (mode, labelRes) ->
+                                    val isChosen = selectedSubMode == mode
+                                    Surface(
+                                        onClick = {
+                                            selectedSubMode = mode
+                                            onSelectA11ySubMode(mode)
+                                        },
+                                        shape = CircleShape,
+                                        color = if (isChosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                        border = BorderStroke(
+                                            width = if (isChosen) 1.5.dp else 1.dp,
+                                            color = if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 44.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = stringResource(labelRes),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isChosen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectableGroup(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.onboarding_mode_title),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    OnboardingModeOptionRow(
-                        title = stringResource(R.string.onboarding_mode_standard_title),
-                        subtitle = stringResource(R.string.onboarding_mode_standard_desc),
-                        selected = !useAccessibleMode,
-                        onClick = { useAccessibleMode = false }
-                    )
-                    OnboardingModeOptionRow(
-                        title = stringResource(R.string.onboarding_mode_a11y_title),
-                        subtitle = stringResource(R.string.onboarding_mode_a11y_desc),
-                        selected = useAccessibleMode,
-                        onClick = { useAccessibleMode = true }
-                    )
+                    1 -> {
+                        Text(
+                            text = stringResource(R.string.onboarding_consent_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OnboardingSourceToggleRow(
+                            iconRes = R.drawable.ic_play,
+                            title = stringResource(R.string.source_play),
+                            subtitle = stringResource(R.string.onboarding_consent_play_desc),
+                            checked = usePlay,
+                            onCheckedChange = { usePlay = it }
+                        )
+                        OnboardingSourceToggleRow(
+                            iconRes = R.drawable.ic_apkmirror,
+                            title = stringResource(R.string.source_apkmirror),
+                            subtitle = stringResource(R.string.onboarding_consent_apkmirror_desc),
+                            checked = useApkMirror,
+                            onCheckedChange = { useApkMirror = it }
+                        )
+                        OnboardingSourceToggleRow(
+                            iconRes = R.drawable.ic_izzy,
+                            title = stringResource(R.string.source_izzyondroid),
+                            subtitle = stringResource(R.string.onboarding_consent_fdroid_desc),
+                            checked = useIzzy,
+                            onCheckedChange = { useIzzy = it }
+                        )
+                        OnboardingSourceToggleRow(
+                            iconRes = R.drawable.ic_github,
+                            title = stringResource(R.string.source_github),
+                            subtitle = stringResource(R.string.onboarding_consent_git_desc),
+                            checked = useGitHub,
+                            onCheckedChange = { useGitHub = it }
+                        )
+                        OnboardingSourceToggleRow(
+                            iconRes = R.drawable.ic_gitlab,
+                            title = stringResource(R.string.source_gitlab),
+                            subtitle = stringResource(R.string.onboarding_consent_git_desc),
+                            checked = useGitLab,
+                            onCheckedChange = { useGitLab = it }
+                        )
+                    }
+
+                    else -> {
+                        val (canInstall, notifGranted, batteryIgnored) = permStates
+                        Text(
+                            text = stringResource(R.string.onboarding_step_permissions_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OnboardingPermissionRow(
+                            title = stringResource(R.string.onboarding_perm_install_title),
+                            subtitle = stringResource(R.string.onboarding_perm_install_desc),
+                            granted = canInstall,
+                            onRequest = {
+                                runCatching {
+                                    val intent = Intent(
+                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:${context.packageName}")
+                                    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                                    context.startActivity(intent)
+                                }
+                            }
+                        )
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                            OnboardingPermissionRow(
+                                title = stringResource(R.string.onboarding_perm_notifications_title),
+                                subtitle = stringResource(R.string.onboarding_perm_notifications_desc),
+                                granted = notifGranted,
+                                onRequest = {
+                                    notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            )
+                        }
+                        OnboardingPermissionRow(
+                            title = stringResource(R.string.onboarding_perm_battery_title),
+                            subtitle = stringResource(R.string.onboarding_perm_battery_desc),
+                            granted = batteryIgnored,
+                            onRequest = {
+                                runCatching {
+                                    val intent = Intent(
+                                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        Uri.parse("package:${context.packageName}")
+                                    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                                    context.startActivity(intent)
+                                }
+                            }
+                        )
+                    }
                 }
-
-                OnboardingSourceToggleRow(
-                    iconRes = R.drawable.ic_play,
-                    title = stringResource(R.string.source_play),
-                    subtitle = stringResource(R.string.onboarding_consent_play_desc),
-                    checked = usePlay,
-                    onCheckedChange = { usePlay = it }
-                )
-                OnboardingSourceToggleRow(
-                    iconRes = R.drawable.ic_apkmirror,
-                    title = stringResource(R.string.source_apkmirror),
-                    subtitle = stringResource(R.string.onboarding_consent_apkmirror_desc),
-                    checked = useApkMirror,
-                    onCheckedChange = { useApkMirror = it }
-                )
-                OnboardingSourceToggleRow(
-                    iconRes = R.drawable.ic_izzy,
-                    title = stringResource(R.string.source_izzyondroid),
-                    subtitle = stringResource(R.string.onboarding_consent_fdroid_desc),
-                    checked = useIzzy,
-                    onCheckedChange = { useIzzy = it }
-                )
-                OnboardingSourceToggleRow(
-                    iconRes = R.drawable.ic_github,
-                    title = stringResource(R.string.source_github),
-                    subtitle = stringResource(R.string.onboarding_consent_git_desc),
-                    checked = useGitHub,
-                    onCheckedChange = { useGitHub = it }
-                )
-                OnboardingSourceToggleRow(
-                    iconRes = R.drawable.ic_gitlab,
-                    title = stringResource(R.string.source_gitlab),
-                    subtitle = stringResource(R.string.onboarding_consent_git_desc),
-                    checked = useGitLab,
-                    onCheckedChange = { useGitLab = it }
-                )
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onConfirm(usePlay, useApkMirror, useIzzy, useGitHub, useGitLab, useAccessibleMode) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-                shape = CircleShape
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.onboarding_consent_confirm),
-                    fontWeight = FontWeight.Bold
-                )
+                if (currentStep > 0) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { currentStep -= 1 },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = CircleShape
+                    ) {
+                        Text(text = stringResource(R.string.onboarding_back))
+                    }
+                }
+                Button(
+                    onClick = {
+                        if (currentStep < 2) {
+                            currentStep += 1
+                        } else {
+                            onConfirm(usePlay, useApkMirror, useIzzy, useGitHub, useGitLab)
+                        }
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    shape = CircleShape
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (currentStep < 2) R.string.onboarding_next else R.string.onboarding_consent_confirm
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     )
+}
+
+@Composable
+private fun OnboardingPermissionRow(
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    onRequest: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (granted) {
+                Surface(
+                    shape = CircleShape,
+                    color = ApkUpTheme.colors.successContainer
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = ApkUpTheme.colors.success,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.onboarding_perm_granted),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = ApkUpTheme.colors.success
+                        )
+                    }
+                }
+            } else {
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = onRequest,
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.heightIn(min = 40.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.onboarding_perm_allow),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -808,6 +1129,38 @@ fun CheckNotificationIntent(
     val activity = LocalActivity.current as? ComponentActivity ?: return
     LaunchedEffect(Unit) {
         mainViewModel.processIntent(activity.intent, updatesViewModel, navController)
+    }
+}
+
+@Composable
+private fun PackageRemovedListener(
+    appsViewModel: AppsViewModel,
+    updatesViewModel: UpdatesViewModel
+) {
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(ctx: android.content.Context?, intent: Intent?) {
+                if (intent?.action != Intent.ACTION_PACKAGE_REMOVED) return
+                if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+                val pkg = intent.data?.schemeSpecificPart?.trim().orEmpty()
+                if (pkg.isEmpty()) return
+                updatesViewModel.onPackageUninstalled(pkg)
+                appsViewModel.refresh(false)
+            }
+        }
+        val filter = android.content.IntentFilter(Intent.ACTION_PACKAGE_REMOVED).apply {
+            addDataScheme("package")
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+        )
+        onDispose {
+            runCatching { context.unregisterReceiver(receiver) }
+        }
     }
 }
 

@@ -769,7 +769,20 @@ class UpdatesViewModel(
 
 	fun ignoreAppPermanently(packageName: String) = viewModelScope.launchWithMutex(uiStateMutex, Dispatchers.IO) {
 		prefs.addIgnoredApp(packageName)
+		removeUninstalledOrIgnoredPackage(packageName)
+	}
+
+	/**
+	 * Removes [packageName] from the active updates list, snapshot cache, badge, and widget
+	 * immediately after the package is uninstalled from the device.
+	 */
+	fun onPackageUninstalled(packageName: String) = viewModelScope.launchWithMutex(uiStateMutex, Dispatchers.IO) {
+		removeUninstalledOrIgnoredPackage(packageName)
+	}
+
+	private suspend fun removeUninstalledOrIgnoredPackage(packageName: String) {
 		rawLatestUpdates = rawLatestUpdates.filterNot { it.packageName == packageName }
+		retainedUpdatesDuringCheck = retainedUpdatesDuringCheck.filterNot { it.packageName == packageName }
 		val updatedList = state.value.mutableUpdates().removePackageName(packageName)
 		setSuccess(
 			updates = updatedList,

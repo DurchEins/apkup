@@ -727,4 +727,27 @@
     <string name="widget_updates_preview_badge">Preview</string>
     <string name="version_copied_snack">Version copied: %1$s</string>
     <string name="a11y_copy_version_action">Copy version and build number</string>
+    <string name="action_uninstall_app">Uninstall</string>
+    <string name="a11y_uninstall_app">Uninstall %1$s</string>
+    <string name="updates_uninstall_selected">Uninstall (%1$d)</string>
+    <string name="skip_this_version_short">Skip</string>
+    <string name="watched_mark_seen_short">Seen</string>
+    <string name="update_snooze_24h_short">24h</string>
+    <string name="action_save_apk_short">Save APK</string>
+    <string name="ignore_app_short">Ignore</string>
+    <string name="onboarding_step_indicator">Step %1$d of %2$d</string>
+    <string name="onboarding_step_design_title">Choose appearance</string>
+    <string name="onboarding_step_sources_title">Choose update sources</string>
+    <string name="onboarding_step_permissions_title">Permissions (optional)</string>
+    <string name="onboarding_step_permissions_desc">Grant these optional permissions so ApkUp can install updates reliably and notify you in the background.</string>
+    <string name="onboarding_perm_install_title">Install unknown apps</string>
+    <string name="onboarding_perm_install_desc">Required for APK downloads inside ApkUp</string>
+    <string name="onboarding_perm_notifications_title">Notifications</string>
+    <string name="onboarding_perm_notifications_desc">Alert when new app updates are available</string>
+    <string name="onboarding_perm_battery_title">Ignore battery optimization</string>
+    <string name="onboarding_perm_battery_desc">Keeps background update checks reliable</string>
+    <string name="onboarding_perm_granted">Granted</string>
+    <string name="onboarding_perm_allow">Allow</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_back">Back</string>
 </resources>

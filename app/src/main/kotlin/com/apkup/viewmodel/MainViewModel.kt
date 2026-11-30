@@ -113,6 +113,10 @@ class MainViewModel(
         }
     }
 
+    fun markInstallPermissionPromptSeen() {
+        prefs.hasSeenInstallPermissionPrompt.put(true)
+    }
+
     fun dismissSelfUpdate() {
         _selfUpdateState.value = SelfUpdateState.Idle
     }

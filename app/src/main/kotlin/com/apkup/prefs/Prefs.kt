@@ -308,7 +308,7 @@ class Prefs(
 
     val enableBackgroundChecks: PrefSlot<Boolean> = booleanSlot("enableAlarm", defValue = true)
     val backgroundCheckIntervalHours: PrefSlot<Int> = intSlot("backgroundCheckIntervalHours", defValue = 24)
-    val theme: PrefSlot<Int> = intSlot("theme", defValue = 0)
+    val theme: PrefSlot<Int> = intSlot("theme", defValue = 1)
     val a11yThemeSubMode: PrefSlot<Int> = intSlot("a11yThemeSubMode", defValue = SolarScheduleCalculator.SUBMODE_AUTO_SUN)
     val a11ySunriseMinutes: PrefSlot<Int> = intSlot("a11ySunriseMinutes", defValue = SolarScheduleCalculator.UNSET_MINUTES)
     val a11ySunsetMinutes: PrefSlot<Int> = intSlot("a11ySunsetMinutes", defValue = SolarScheduleCalculator.UNSET_MINUTES)

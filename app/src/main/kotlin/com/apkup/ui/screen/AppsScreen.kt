@@ -181,9 +181,11 @@ import com.apkup.ui.component.LoadingImageApp
 import com.apkup.ui.component.UpdateHistoryBottomSheet
 import com.apkup.ui.component.rememberCollapsibleHeaderState
 import com.apkup.util.SnackBar
+import com.apkup.util.canUninstallPackage
 import com.apkup.util.openAppInPlayStore
 import com.apkup.util.openAppSystemSettings
 import com.apkup.util.openUrl
+import com.apkup.util.requestAppUninstall
 import com.apkup.viewmodel.AppsViewModel
 import com.apkup.viewmodel.AppsViewModel.ScopeTab
 import com.apkup.viewmodel.UpdatesViewModel
@@ -1383,34 +1385,6 @@ private fun AppListItem(
 						horizontalArrangement = Arrangement.spacedBy(4.dp)
 					) {
 						val appDisplayName = app.name.ifBlank { app.packageName }
-						if (!app.isWatchedOnly) {
-							Box(
-								modifier = Modifier
-									.minimumInteractiveComponentSize()
-									.clip(CircleShape)
-									.clickable(
-										role = Role.Button,
-										onClick = { launchAppOrSettings(context, app.packageName) }
-									),
-								contentAlignment = Alignment.Center
-							) {
-								Box(
-									modifier = Modifier
-										.size(32.dp)
-										.clip(CircleShape)
-										.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-									contentAlignment = Alignment.Center
-								) {
-									Icon(
-										imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-										contentDescription = "${stringResource(R.string.apps_launch_action)} $appDisplayName",
-										tint = MaterialTheme.colorScheme.primary,
-										modifier = Modifier.size(16.dp)
-									)
-								}
-							}
-						}
-
 						Box(
 							modifier = Modifier
 								.minimumInteractiveComponentSize()
@@ -1586,32 +1560,6 @@ private fun AppGridItem(
 					verticalAlignment = Alignment.CenterVertically
 				) {
 					val appDisplayName = app.name.ifBlank { app.packageName }
-					if (!app.isWatchedOnly) {
-						Box(
-							modifier = (if (enlargedTouchTargets) Modifier.minimumInteractiveComponentSize() else Modifier)
-								.clip(CircleShape)
-								.clickable(
-									role = Role.Button,
-									onClick = { launchAppOrSettings(context, app.packageName) }
-								),
-							contentAlignment = Alignment.Center
-						) {
-							Surface(
-								shape = CircleShape,
-								color = MaterialTheme.colorScheme.surfaceContainerHigh,
-								modifier = Modifier.size(30.dp)
-							) {
-								Box(contentAlignment = Alignment.Center) {
-									Icon(
-										imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-										contentDescription = "${stringResource(R.string.apps_launch_action)} $appDisplayName",
-										tint = MaterialTheme.colorScheme.primary,
-										modifier = Modifier.size(15.dp)
-									)
-								}
-							}
-						}
-					}
 					Box(
 						modifier = (if (enlargedTouchTargets) Modifier.minimumInteractiveComponentSize() else Modifier)
 							.clip(CircleShape)
@@ -1999,6 +1947,26 @@ private fun AppActionsBottomSheet(
 							context.openAppSystemSettings(app.packageName)
 						}
 					)
+
+					// 2b. Direct Uninstall (Issue #34)
+					if (!app.isSystemApp && context.canUninstallPackage(app.packageName)) {
+						AppSheetActionRow(
+							title = stringResource(R.string.action_uninstall_app),
+							titleColor = MaterialTheme.colorScheme.error,
+							icon = {
+								Icon(
+									imageVector = Icons.Filled.Delete,
+									contentDescription = null,
+									tint = MaterialTheme.colorScheme.error,
+									modifier = Modifier.size(20.dp)
+								)
+							},
+							onClick = {
+								onDismiss()
+								context.requestAppUninstall(app.packageName)
+							}
+						)
+					}
 				}
 
 				// 3. View on GitHub / GitLab / Codeberg (or Play Store)
