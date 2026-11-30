@@ -38,6 +38,7 @@
     "privacy": "Privacy",
     "security": "Security",
     "accessibility": "Accessibility",
+    "openSourceLicenses": "Open-source licenses",
     "canonicalRelease": "Canonical Release",
     "langPickerAria": "Select language",
     "helpTranslate": "Help translate →"
@@ -51,7 +52,7 @@
     "dismissAria": "Dismiss warning banner for this session"
   },
   "hero": {
-    "openSourceBadge": "GPL-3.0 Open Source",
+    "openSourceBadge": "GPL-3.0-or-later Open Source",
     "title": "Every Android app update. One privacy-first hub.",
     "lead": "ApkUp discovers, verifies, and autonomously installs app updates across Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab, and Codeberg — with zero ads, zero tracking, and silent Shizuku or Root background installs.",
     "downloadPrefix": "Download",
@@ -856,11 +857,11 @@
   },
   "wikiPage": {
     "title": "Wiki & Guides — ApkUp",
-    "metaDesc": "Complete 12-chapter ApkUp reference documentation covering update sources, F-Droid Index V2, PAT tokens, Shizuku & Root silent updates, Obtainium JSON import, sideloading, Google's 24h lock, and troubleshooting.",
+    "metaDesc": "Complete 22-chapter ApkUp reference documentation covering update sources, F-Droid Index V2, PAT tokens, Shizuku & Root silent updates, Obtainium JSON import, sideloading, Google's 24h lock, and troubleshooting.",
     "h1": "ApkUp Wiki & Documentation",
-    "lead": "All 21 official guides in one searchable place — switch chapters on the left or search across every topic below.",
+    "lead": "All 22 official guides in one searchable place — switch chapters on the left or search across every topic below.",
     "langNote": "Note: The complete reference articles below are synced from the English GitHub Wiki. Chapter summaries, quick-start steps, and tables are localized in your language.",
-    "searchPlaceholder": "Search all 12 guides (e.g. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchPlaceholder": "Search all 22 guides (e.g. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
     "searchAria": "Search wiki guides",
     "prevMatchAria": "Previous match",
     "nextMatchAria": "Next match",
@@ -1271,6 +1272,10 @@
       "tech-i18n": {
         "title": "Tech: Localization, Weblate & Asset Pipeline",
         "lead": "Technical overview of 9-locale strings.xml & website i18n parity, Hosted Weblate, changelog asset parser, Fastlane metadata, and adaptive SVGs."
+      },
+      "licensing": {
+        "title": "Licensing & Third-Party Notices",
+        "lead": "GPL-3.0-or-later, the inherited APKUpdater code, practical examples of weak copyleft licenses, and what distributors need to provide for dependencies."
       }
     }
   },

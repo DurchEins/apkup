@@ -38,6 +38,7 @@
     "privacy": "Confidentialité",
     "security": "Sécurité",
     "accessibility": "Accessibilité",
+    "openSourceLicenses": "Licences open source",
     "canonicalRelease": "Version officielle",
     "langPickerAria": "Choisir la langue",
     "helpTranslate": "Aider à traduire →"
@@ -51,7 +52,7 @@
     "dismissAria": "Masquer l'alerte pour cette session"
   },
   "hero": {
-    "openSourceBadge": "Open Source GPL-3.0",
+    "openSourceBadge": "Open Source GPL-3.0-or-later",
     "title": "Toutes vos mises à jour Android. Un seul hub privé.",
     "lead": "ApkUp détecte, vérifie et installe vos mises à jour depuis Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab et Codeberg — sans publicité, sans suivi, avec installation silencieuse via Shizuku ou Root.",
     "downloadPrefix": "Télécharger",
@@ -856,11 +857,11 @@
   },
   "wikiPage": {
     "title": "Wiki & Guides — ApkUp",
-    "metaDesc": "Documentation complète en 12 chapitres d'ApkUp : sources, F-Droid Index V2, jetons PAT, Shizuku & Root, import Obtainium, sideloading et dépannage.",
+    "metaDesc": "Documentation complète en 22 chapitres d'ApkUp : sources, F-Droid Index V2, jetons PAT, Shizuku & Root, import Obtainium, sideloading et dépannage.",
     "h1": "Wiki & Documentation ApkUp",
-    "lead": "Les 12 guides officiels réunis avec recherche — changez de chapitre à gauche ou recherchez un sujet ci-dessous.",
+    "lead": "Les 22 guides officiels réunis avec recherche — changez de chapitre à gauche ou recherchez un sujet ci-dessous.",
     "langNote": "Note : Les articles de référence complets ci-dessous sont synchronisés depuis le Wiki GitHub en anglais. Les résumés, étapes rapides et tableaux sont traduits dans votre langue.",
-    "searchPlaceholder": "Rechercher dans les 12 guides (ex. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchPlaceholder": "Rechercher dans les 22 guides (ex. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
     "searchAria": "Rechercher dans les guides Wiki",
     "prevMatchAria": "Résultat précédent",
     "nextMatchAria": "Résultat suivant",
@@ -1271,6 +1272,10 @@
       "tech-i18n": {
         "title": "Tech: Localization, Weblate & Asset Pipeline",
         "lead": "Technical overview of 9-locale strings.xml & website i18n parity, Hosted Weblate, changelog asset parser, Fastlane metadata, and adaptive SVGs."
+      },
+      "licensing": {
+        "title": "Licences et mentions de tiers",
+        "lead": "Ce que signifie GPL-3.0-or-later, le code hérité d'APKUpdater, le copyleft faible et les mentions requises pour les bibliothèques tierces."
       }
     }
   },

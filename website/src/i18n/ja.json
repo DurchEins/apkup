@@ -38,6 +38,7 @@
     "privacy": "プライバシー",
     "security": "セキュリティ",
     "accessibility": "アクセシビリティ",
+    "openSourceLicenses": "オープンソースライセンス",
     "canonicalRelease": "公式リリース",
     "langPickerAria": "言語を選択",
     "helpTranslate": "翻訳に協力する →"
@@ -51,7 +52,7 @@
     "dismissAria": "このセッションで警告バナーを閉じる"
   },
   "hero": {
-    "openSourceBadge": "GPL-3.0 オープンソース",
+    "openSourceBadge": "GPL-3.0-or-later オープンソース",
     "title": "すべてのAndroidアプリ更新を、1つの安全なハブで。",
     "lead": "ApkUpはGoogle Play、F-Droid Index V2、IzzyOnDroid、APKMirror、GitHub、GitLab、Codebergからアプリ更新を検出・検証・インストールします。広告ゼロ、トラッキングゼロ、ShizukuまたはRootによるサイレント更新に対応。",
     "downloadPrefix": "",
@@ -856,11 +857,11 @@
   },
   "wikiPage": {
     "title": "Wiki & ガイド — ApkUp",
-    "metaDesc": "更新ソース、F-Droid Index V2、PATトークン、Shizuku＆Root、Obtainiumインポート、サイドローディング、トラブルシューティングを網羅した全12章のApkUp公式ドキュメント。",
+    "metaDesc": "更新ソース、F-Droid Index V2、PATトークン、Shizuku＆Root、Obtainiumインポート、サイドローディング、トラブルシューティングを網羅した全22章のApkUp公式ドキュメント。",
     "h1": "ApkUp Wiki & ドキュメント",
-    "lead": "全12章の公式ガイドを検索可能な1ページに集約 — 左側で章を切り替えるか、下からキーワード検索できます。",
+    "lead": "全22章の公式ガイドを検索可能な1ページに集約 — 左側で章を切り替えるか、下からキーワード検索できます。",
     "langNote": "注：以下の詳細リファレンス記事は英語のGitHub Wikiから同期されています。各章の概要、クイックステップ、表は日本語で表示されています。",
-    "searchPlaceholder": "12のガイドを検索（例: Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium）…",
+    "searchPlaceholder": "22のガイドを検索（例: Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium）…",
     "searchAria": "Wikiガイドを検索",
     "prevMatchAria": "前の一致",
     "nextMatchAria": "次の一致",
@@ -1271,6 +1272,10 @@
       "tech-i18n": {
         "title": "Tech: Localization, Weblate & Asset Pipeline",
         "lead": "Technical overview of 9-locale strings.xml & website i18n parity, Hosted Weblate, changelog asset parser, Fastlane metadata, and adaptive SVGs."
+      },
+      "licensing": {
+        "title": "ライセンスとサードパーティ表記",
+        "lead": "GPL-3.0-or-later の意味、APKUpdater 由来のコード、弱いコピーレフトの例、および APK 配布時の依存ライブラリ表記について。"
       }
     }
   },

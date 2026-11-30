@@ -38,6 +38,7 @@
     "privacy": "Datenschutz",
     "security": "Sicherheit",
     "accessibility": "Barrierefreiheit",
+    "openSourceLicenses": "Open-Source-Lizenzen",
     "canonicalRelease": "Offizielles Release",
     "langPickerAria": "Sprache wählen",
     "helpTranslate": "Übersetzung verbessern →"
@@ -51,7 +52,7 @@
     "dismissAria": "Warnbanner für diese Sitzung schließen"
   },
   "hero": {
-    "openSourceBadge": "GPL-3.0 Open Source",
+    "openSourceBadge": "GPL-3.0-or-later Open Source",
     "title": "Alle Android-App-Updates. Eine sichere App.",
     "lead": "ApkUp findet, prüft und installiert App-Updates über Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab und Codeberg – komplett werbefrei, ohne Tracking und auf Wunsch lautlos im Hintergrund per Shizuku oder Root.",
     "downloadPrefix": "Download",
@@ -856,11 +857,11 @@
   },
   "wikiPage": {
     "title": "Wiki & Anleitungen — ApkUp",
-    "metaDesc": "Vollständige 12-Kapitel-Referenzdokumentation zu Update-Quellen, F-Droid Index V2, PAT-Tokens, Shizuku & Root, Obtainium-JSON-Import, Sideloading, Googles 24h-Sperre und Fehlerbehebung.",
+    "metaDesc": "22 ApkUp-Anleitungen zu Update-Quellen, Shizuku, Datenschutz, Barrierefreiheit, Sicherheit, Lizenzen und weiteren Themen.",
     "h1": "ApkUp-Wiki & Anleitungen",
-    "lead": "Alle 12 offiziellen Anleitungen an einem durchsuchbaren Ort – wähle links ein Kapitel oder durchsuche alle Themen.",
+    "lead": "Alle 22 offiziellen Anleitungen an einem durchsuchbaren Ort – wähle links ein Kapitel oder durchsuche alle Themen.",
     "langNote": "Hinweis: Das vollständige Referenz-Wiki stammt direkt aus dem englischen GitHub-Wiki und ist daher größtenteils auf Englisch. Die Kapitel-Übersichten, Kurzanleitungen, Tabellen und wichtigsten Erklärungen oben in jedem Kapitel sind vollständig auf Deutsch aufbereitet.",
-    "searchPlaceholder": "Alle 12 Anleitungen durchsuchen (englische Begriffe bevorzugt, z. B. Shizuku, 24h, Rollback, Verification, Token)…",
+    "searchPlaceholder": "Alle 22 Anleitungen durchsuchen (englische Begriffe bevorzugt, z. B. Shizuku, 24h, Rollback, Verification, Token)…",
     "searchAria": "Wiki-Anleitungen durchsuchen",
     "prevMatchAria": "Vorheriger Treffer",
     "nextMatchAria": "Nächster Treffer",
@@ -1271,6 +1272,10 @@
       "tech-i18n": {
         "title": "Technik: Lokalisierung, Weblate & Asset-Pipeline",
         "lead": "Technischer Überblick über 9-Sprachen-Synchronisation (strings.xml & website i18n), Hosted Weblate, Changelog-Parser, Fastlane und adaptive SVGs."
+      },
+      "licensing": {
+        "title": "Lizenzen & Hinweise zu Drittanbieter-Software",
+        "lead": "Was GPL-3.0-or-later bedeutet, welche Rechte aus dem übernommenen APKUpdater-Code gelten, wie schwache Copyleft-Lizenzen wirken und welche Hinweise zu Bibliotheken nötig sind."
       }
     }
   },

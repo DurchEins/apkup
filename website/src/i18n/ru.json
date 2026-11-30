@@ -38,6 +38,7 @@
     "privacy": "Приватность",
     "security": "Безопасность",
     "accessibility": "Доступность",
+    "openSourceLicenses": "Лицензии открытого ПО",
     "canonicalRelease": "Официальный релиз",
     "langPickerAria": "Выбрать язык",
     "helpTranslate": "Помочь с переводом →"
@@ -51,7 +52,7 @@
     "dismissAria": "Скрыть предупреждение на эту сессию"
   },
   "hero": {
-    "openSourceBadge": "Открытый код GPL-3.0",
+    "openSourceBadge": "Открытый код GPL-3.0-or-later",
     "title": "Все обновления Android. Один приватный центр.",
     "lead": "ApkUp находит, проверяет и устанавливает обновления из Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab и Codeberg — без рекламы, без слежки и с тихой фоновой установкой через Shizuku или Root.",
     "downloadPrefix": "Скачать",
@@ -856,11 +857,11 @@
   },
   "wikiPage": {
     "title": "Вики и руководства — ApkUp",
-    "metaDesc": "Полная документация ApkUp из 12 глав: источники, F-Droid Index V2, токены PAT, Shizuku и Root, импорт Obtainium, sideloading и устранение ошибок.",
+    "metaDesc": "Полная документация ApkUp из 22 глав: источники, F-Droid Index V2, токены PAT, Shizuku и Root, импорт Obtainium, sideloading и устранение ошибок.",
     "h1": "Вики и документация ApkUp",
-    "lead": "Все 12 официальных руководств в одном месте с поиском — переключайте главы слева или ищите нужную тему ниже.",
+    "lead": "Все 22 официальных руководств в одном месте с поиском — переключайте главы слева или ищите нужную тему ниже.",
     "langNote": "Примечание: полные справочные статьи ниже синхронизированы из англоязычной GitHub Wiki. Краткие обзоры глав, пошаговые инструкции и таблицы переведены на ваш язык.",
-    "searchPlaceholder": "Поиск по 12 руководствам (напр. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchPlaceholder": "Поиск по 22 руководствам (напр. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
     "searchAria": "Поиск по руководствам Вики",
     "prevMatchAria": "Предыдущее совпадение",
     "nextMatchAria": "Следующее совпадение",
@@ -1271,6 +1272,10 @@
       "tech-i18n": {
         "title": "Tech: Localization, Weblate & Asset Pipeline",
         "lead": "Technical overview of 9-locale strings.xml & website i18n parity, Hosted Weblate, changelog asset parser, Fastlane metadata, and adaptive SVGs."
+      },
+      "licensing": {
+        "title": "Лицензии и уведомления сторонних библиотек",
+        "lead": "Что означает GPL-3.0-or-later, унаследованный код APKUpdater, примеры слабого копилефта и требования к уведомлениям в APK."
       }
     }
   },

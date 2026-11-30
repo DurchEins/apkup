@@ -34,7 +34,7 @@
   <a href="https://github.com/DurchEins/apkup/releases/latest"><img src="https://img.shields.io/badge/Version-1.47.0%20(239)-A855F7?style=flat" alt="Current Version: 1.47.0 (239)" /></a>
   <img src="https://img.shields.io/badge/Min%20SDK-29%20(Android%2010%2B)-3DDC84?style=flat&logo=android" alt="Minimum Android SDK 29 (Android 10 or higher)" />
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Privacy-No%20Ads%20%7C%20No%20Tracking-2EA44F?style=flat" alt="Privacy: No Ads, No Tracking" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat" alt="License: GNU GPL-3.0" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue?style=flat" alt="License: GNU GPL-3.0-or-later" /></a>
 </p>
 
 <p align="center">
@@ -341,7 +341,7 @@ If ApkUp saves you time keeping your apps up to date, consider supporting its on
 
 ## 📜 License & Credits
 
-This project is licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** — see the [LICENSE](LICENSE) file for full details.
+This project is licensed under the **[GNU General Public License v3.0 or any later version (GPL-3.0-or-later)](LICENSE)**. The license notice below expressly gives recipients the option to use a later GPL version. See the [licensing and third-party notices guide](website/src/data/wiki/Licensing-and-Third-Party-Notices.md) for the scope of this license, inherited code, and dependency notices.
 
 ```text
 ApkUp – Copyright (C) 2026 DurchEins
