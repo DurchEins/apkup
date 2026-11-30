@@ -19,6 +19,7 @@ kotlin {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":core-rust-desktop"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
     implementation(compose.materialIconsExtended)

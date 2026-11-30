@@ -20,9 +20,13 @@ internal fun computeShortApkSha256(apkPath: String, lastUpdateTime: Long = 0L): 
 	if (!file.isFile || !file.canRead()) return ""
 
 	val digest = runCatching {
-		com.apkup.shared.platform.computeFileSha256Hex(file.absolutePath)
-			.sha256Hex
-			.take(ApkShortHashCache.SHORT_HASH_LENGTH)
+		val core = com.apkup.core.domain.CoreEngineHolder.engine?.takeIf { it.isNativeActive }
+		val hex = if (core != null && com.apkup.core.domain.EngineTelemetryRegistry.isRustSha256Enabled()) {
+			core.computeFileSha256(file.absolutePath).sha256Hex
+		} else {
+			com.apkup.shared.platform.computeFileSha256Hex(file.absolutePath).sha256Hex
+		}
+		hex.take(ApkShortHashCache.SHORT_HASH_LENGTH)
 	}.getOrDefault("")
 
 	if (digest.isNotEmpty()) {

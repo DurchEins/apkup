@@ -2338,7 +2338,7 @@ fun Settings(
 			}
 		}
 		item(key = "section_about") {
-			val engineSnapshot by com.apkup.shared.engine.KmpTelemetryRegistry.snapshot.collectAsStateWithLifecycle()
+			val engineSnapshot by com.apkup.core.domain.EngineTelemetryRegistry.snapshot.collectAsStateWithLifecycle()
 			val isLabBuild = BuildConfig.APPLICATION_ID == "com.apkup.rust" || BuildConfig.APPLICATION_ID == "com.apkup.kmp"
 			val benchmarkScope = rememberCoroutineScope()
 			var isRunningShaBenchmark by remember { mutableStateOf(false) }
@@ -2751,12 +2751,40 @@ fun Settings(
 								Text(
 									text = stringResource(
 										R.string.lab_benchmark_sha256,
+										engineSnapshot.sha256BackendLabel,
 										String.format(java.util.Locale.US, "%.2f", engineSnapshot.lastSha256DurationMs),
-										String.format(java.util.Locale.US, "%.1f", engineSnapshot.lastSha256ThroughputMbps)
+										String.format(java.util.Locale.US, "%.1f", engineSnapshot.selfTestThroughputMbps)
 									),
 									style = MaterialTheme.typography.labelSmall,
 									color = MaterialTheme.colorScheme.onSurfaceVariant
 								)
+								Row(
+									modifier = Modifier
+										.fillMaxWidth()
+										.padding(top = 2.dp),
+									verticalAlignment = CenterVertically,
+									horizontalArrangement = Arrangement.SpaceBetween
+								) {
+									Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+										Text(
+											text = stringResource(R.string.lab_sha256_toggle_title),
+											style = MaterialTheme.typography.labelMedium,
+											fontWeight = FontWeight.SemiBold,
+											color = MaterialTheme.colorScheme.onSurface
+										)
+										Text(
+											text = stringResource(R.string.lab_sha256_toggle_subtitle),
+											style = MaterialTheme.typography.labelSmall,
+											color = MaterialTheme.colorScheme.onSurfaceVariant
+										)
+									}
+									Switch(
+										checked = engineSnapshot.useRustForSha256,
+										onCheckedChange = { enabled ->
+											com.apkup.core.domain.EngineTelemetryRegistry.setUseRustForSha256(enabled)
+										}
+									)
+								}
 								FilledTonalButton(
 									onClick = {
 										if (!isRunningShaBenchmark) {

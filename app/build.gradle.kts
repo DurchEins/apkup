@@ -229,6 +229,8 @@ dependencies {
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)
     implementation(project(":shared"))
+    implementation(project(":core-domain"))
+    implementation(project(":core-android"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.compose.material3)

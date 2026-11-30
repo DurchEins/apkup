@@ -59,6 +59,7 @@ class UpdatesRepository(
 
     fun updates(installedAppsSnapshot: Result<List<AppInstalled>>? = null) = channelFlow<UpdateCheckResult<AppUpdate>> {
         val checkStartedAt = SystemClock.elapsedRealtime()
+        com.apkup.core.domain.EngineTelemetryRegistry.resetBatchScanCounters()
         com.apkup.shared.engine.KmpTelemetryRegistry.resetScanCounters()
         val appLoadStartedAt = SystemClock.elapsedRealtime()
         val installedAppsResult = installedAppsSnapshot ?: appsRepository.getApps()
@@ -263,9 +264,9 @@ class UpdatesRepository(
                 val isStillChecking = pending.isNotEmpty()
                 val nextResult = currentResult(isChecking = isStillChecking)
                 if (!isStillChecking) {
-                    com.apkup.shared.engine.KmpTelemetryRegistry.recordScanDuration(
-                        SystemClock.elapsedRealtime() - checkStartedAt
-                    )
+                    val scanDurationMs = SystemClock.elapsedRealtime() - checkStartedAt
+                    com.apkup.core.domain.EngineTelemetryRegistry.recordScanDuration(scanDurationMs)
+                    com.apkup.shared.engine.KmpTelemetryRegistry.recordScanDuration(scanDurationMs)
                     if (!nextResult.isCompleteFailure) {
                         saveSnapshotToCache(nextResult)
                     }

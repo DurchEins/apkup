@@ -98,8 +98,18 @@ object ApkIntegrityVerifier {
         }
     }
 
-    fun computeFileSha256(file: File): String =
-        com.apkup.shared.platform.computeFileSha256Hex(file.absolutePath).sha256Hex
+    fun computeFileSha256(file: File): String {
+        val core = com.apkup.core.domain.CoreEngineHolder.engine?.takeIf { it.isNativeActive }
+        if (core != null && com.apkup.core.domain.EngineTelemetryRegistry.isRustSha256Enabled()) {
+            val res = core.computeFileSha256(file.absolutePath)
+            com.apkup.core.domain.EngineTelemetryRegistry.recordSha256(res.elapsedMicros, res.bytesHashed)
+            com.apkup.shared.engine.KmpTelemetryRegistry.recordSha256(res.elapsedMicros, res.bytesHashed)
+            return res.sha256Hex
+        }
+        val res = com.apkup.shared.platform.computeFileSha256Hex(file.absolutePath)
+        com.apkup.core.domain.EngineTelemetryRegistry.recordSha256(res.elapsedMicros, res.bytesHashed)
+        return res.sha256Hex
+    }
 
     fun verifyFileSha256(file: File, expectedSha256Raw: String) {
         val normalizedExpected = normalizeSha256Hex(expectedSha256Raw)

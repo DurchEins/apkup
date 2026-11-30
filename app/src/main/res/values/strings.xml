@@ -1,6 +1,6 @@
 <resources>
 
-    <string name="app_name" translatable="false">ApkUp KMP</string>
+    <string name="app_name" translatable="false">ApkUp Krustline</string>
     <string name="tab_apps">Apps</string>
     <string name="tab_updates">Updates</string>
     <string name="tab_settings">Settings</string>
@@ -693,13 +693,15 @@
     <string name="backup_diff_skipped">Skipped versions: %1$d → %2$d</string>
     <string name="backup_diff_fdroid">Custom F-Droid repos: %1$d → %2$d</string>
     <string name="backup_diff_confirm">Import backup</string>
-    <string name="lab_engine_badge_title">Kotlin Multiplatform Core (:shared · Ktor)</string>
+    <string name="lab_engine_badge_title">True Krustline (Rust UniFFI + KMP :shared)</string>
     <string name="lab_self_update_disabled_title">Lab Build</string>
     <string name="lab_self_update_disabled_subtitle">Self-update disabled</string>
     <string name="lab_benchmark_title">Engine Telemetry &amp; Benchmark</string>
     <string name="lab_benchmark_scan">Last scan: %1$d ms · Batch: %2$d µs (%3$d checks)</string>
     <string name="lab_benchmark_fdroid">F-Droid JAR verify: %1$s ms · Index parse: %2$s ms (%3$d pkgs)</string>
-    <string name="lab_benchmark_sha256">Shared SHA-256: %1$s ms (%2$s MB/s)</string>
+    <string name="lab_benchmark_sha256">SHA-256 (%1$s): %2$s ms (%3$s MB/s)</string>
+    <string name="lab_sha256_toggle_title">Use Rust Native SHA-256 (sha2)</string>
+    <string name="lab_sha256_toggle_subtitle">Off = BoringSSL Hardware (default) · On = Rust sha2</string>
     <string name="lab_benchmark_run_button">Run APK Hash Benchmark</string>
     <!-- Accessible UI Mode (Barrierefrei-Modus) -->
     <string name="a11y_nav_badge_attention">Attention required</string>

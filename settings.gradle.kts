@@ -32,6 +32,10 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "apkup"
+include(":core-domain")
+include(":core-rust")
+include(":core-android")
+include(":core-rust-desktop")
 include(":shared")
 include(":app")
 include(":desktop-app")

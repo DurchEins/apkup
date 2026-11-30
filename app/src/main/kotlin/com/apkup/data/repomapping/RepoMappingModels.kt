@@ -253,14 +253,33 @@ object ReleaseAssetFilter {
         requiredSubstring: String? = null,
         assetFilterRegex: String? = null,
         preferFossFlavor: Boolean = false
-    ): T? = com.apkup.shared.engine.KmpAssetSelector.findBestApk(
-        assets = assets,
-        getFilename = getFilename,
-        supportedAbis = supportedAbis.toList(),
-        requiredSubstring = requiredSubstring,
-        assetFilterRegex = assetFilterRegex,
-        preferFossFlavor = preferFossFlavor
-    )
+    ): T? {
+        val core = com.apkup.core.domain.CoreEngineHolder.engine?.takeIf { it.isNativeActive }
+        if (core != null && assets.isNotEmpty()) {
+            val inputs = assets.mapIndexed { idx, item ->
+                com.apkup.core.domain.ApkAssetInput(index = idx, filename = getFilename(item))
+            }
+            val selectedIdx = core.selectBestApkAssetIndex(
+                assets = inputs,
+                supportedAbis = supportedAbis.toList(),
+                requiredSubstring = requiredSubstring,
+                assetFilterRegex = assetFilterRegex,
+                preferFossFlavor = preferFossFlavor
+            )
+            if (selectedIdx != null && selectedIdx in assets.indices) {
+                return assets[selectedIdx]
+            }
+            return null
+        }
+        return com.apkup.shared.engine.KmpAssetSelector.findBestApk(
+            assets = assets,
+            getFilename = getFilename,
+            supportedAbis = supportedAbis.toList(),
+            requiredSubstring = requiredSubstring,
+            assetFilterRegex = assetFilterRegex,
+            preferFossFlavor = preferFossFlavor
+        )
+    }
 
     data class ParsedSemVer(
         val segments: List<Long>,
@@ -335,11 +354,40 @@ object ReleaseAssetFilter {
 
     fun evaluateBatch(
         requests: List<com.apkup.shared.engine.KmpBatchVersionRequest>
-    ): List<com.apkup.shared.engine.KmpBatchVersionResult> =
-        com.apkup.shared.engine.KmpVersionEngine.evaluateBatch(requests)
+    ): List<com.apkup.shared.engine.KmpBatchVersionResult> {
+        val core = com.apkup.core.domain.CoreEngineHolder.engine?.takeIf { it.isNativeActive }
+        if (core != null && requests.isNotEmpty()) {
+            val startedNs = System.nanoTime()
+            val results = core.evaluateUpdateCandidatesBatch(
+                requests.map {
+                    com.apkup.core.domain.BatchVersionEvalInput(
+                        id = it.id,
+                        currentVersion = it.currentVersion,
+                        candidateTag = it.candidateTag
+                    )
+                }
+            )
+            val elapsedMicros = ((System.nanoTime() - startedNs) / 1000L).coerceAtLeast(1L)
+            com.apkup.core.domain.EngineTelemetryRegistry.recordVersionBatch(elapsedMicros, results.size)
+            com.apkup.shared.engine.KmpTelemetryRegistry.recordVersionBatch(elapsedMicros, results.size)
+            return results.map {
+                com.apkup.shared.engine.KmpBatchVersionResult(
+                    id = it.id,
+                    cleanedCandidate = it.cleanedCandidate,
+                    isNewer = it.isNewer,
+                    isPreRelease = it.isPreRelease,
+                    preReleaseChannel = it.preReleaseChannel
+                )
+            }
+        }
+        return com.apkup.shared.engine.KmpVersionEngine.evaluateBatch(requests)
+    }
 
-    fun isNewer(currentVersion: String, candidateTag: String): Boolean =
-        com.apkup.shared.engine.KmpVersionEngine.isNewer(currentVersion, candidateTag)
+    fun isNewer(currentVersion: String, candidateTag: String): Boolean {
+        val core = com.apkup.core.domain.CoreEngineHolder.engine?.takeIf { it.isNativeActive }
+        return core?.isNewerVersion(currentVersion, candidateTag)
+            ?: com.apkup.shared.engine.KmpVersionEngine.isNewer(currentVersion, candidateTag)
+    }
 
     internal fun comparePreRelease(candidate: String, current: String): Int {
         val candTokens = candidate.split('.', '-', '_').filter { it.isNotEmpty() }

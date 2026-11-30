@@ -150,8 +150,20 @@ private enum class DesktopTab(val label: String) {
 private const val IZZY_FINGERPRINT = "3BF0D6ABFEAE2F401707B6D966BE743BF0EEE49C2561B9BA39073711F628937A"
 
 fun main(args: Array<String>) {
+    val desktopRustLoaded = com.apkup.core.desktop.DesktopRustCoreProvider.init()
     if ("--headless-verify" in args) {
+        println("RUST_DESKTOP_NATIVE=$desktopRustLoaded ENGINE=${com.apkup.core.domain.EngineTelemetryRegistry.snapshot.value.engineLabel}")
         runBlocking {
+            val rustCore = com.apkup.core.domain.CoreEngineHolder.engine?.takeIf { it.isNativeActive }
+            if (rustCore != null) {
+                val rustBatch = rustCore.evaluateUpdateCandidatesBatch(
+                    listOf(
+                        com.apkup.core.domain.BatchVersionEvalInput("rust1", "1.46.0", "v1.47.0"),
+                        com.apkup.core.domain.BatchVersionEvalInput("rust2", "2.0.0", "v2.0.0")
+                    )
+                )
+                println("RUST_DESKTOP_BATCH_OK=${rustBatch.size}")
+            }
             val devices = AdbDeviceBridge.listDevices()
             println("APKUP_DESKTOP_ADB_DEVICES=${devices.size}")
             devices.forEach { d ->
