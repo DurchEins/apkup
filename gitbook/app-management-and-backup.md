@@ -49,11 +49,13 @@ This guide explains how to skip faulty updates, ignore apps, track uninstalled a
 ---
 
 <a id="12-search-sorting-watchlist--app-watcher-import"></a>
-### 1.2 Search, Sorting, Watchlist & App Watcher Import
-* **Instant Search & Sorting:** Both **Updates** and **Apps** offer live search and flexible sorting (*Name A–Z / Z–A*, *Source*, *Newest Release Date* in Updates, *Recently Updated* in Apps) with automatic scroll-to-top.
-* **Unified Multi-Select & In-App Browser (`Chrome Custom Tabs`):** Selecting multiple items in **Updates** or **Apps** switches to a unified `TopAppBar` selection bar for batch actions. External links (repositories, release notes, and clickable changelog links) open in matching native apps first or fall back seamlessly to **Chrome Custom Tabs**.
-* **Watchlist (Uninstalled Apps):** Tap **`+`** in the **Apps** top bar to follow an uninstalled app by package ID (and optional GitHub/GitLab/Codeberg URL). Tracked entries appear under the **Watched** chip and surface new releases in **Updates** with a **`Watched · New`** badge and a direct **Install** button.
-* **Import from App Watcher:** Open **Setup ➔ Import & Export ➔ Import from App Watcher** to import uninstalled apps (including their last-seen version) straight into your Watchlist.
+### 1.2 Search, Filters, Source Overrides, Watchlist & Browser Tracking
+* **Instant Search, Sorting & Compact Dropdown Filters:** Both **Updates** and **Apps** offer live search and flexible sorting (*Name A–Z / Z–A*, *Source*, *Newest Release Date* in Updates, *Recently Updated* in Apps). In **Apps**, compact **Source** and **Status** dropdown pills let you filter down to individual sources (GitHub, GitLab, Codeberg, F-Droid, IzzyOnDroid, Custom Repos, Google Play, APKMirror, Manufacturer / OEM, or Other) and states (**Watched**, **Recently updated**, **Ignored**); tapping an expandable group name (**F-Droid**, **Git**, **Other**) toggles all sub-sources at once.
+* **True Source Badges & One-Tap Overrides:** Inside any app's details sheet in **Apps**, tap the **source badge** to switch between *Automatic*, *Manual / Browser*, *OEM*, *ReVanced*, or any specific store/forge anytime.
+* **Unified Multi-Select & Browser Download Tracking:** Selecting multiple items in **Updates** or **Apps** switches to a unified `TopAppBar` selection bar for batch actions. External links open in matching native apps first or fall back to **Chrome Custom Tabs**; when completing an update through an external browser or installer, ApkUp tracks the pending update and clears it cleanly once the new version arrives.
+* **Watchlist (Uninstalled Apps):** Tap the eye-plus button in the **Apps** top bar to follow an uninstalled app by package ID (and optional GitHub/GitLab/Codeberg URL). Tracked entries appear under **Status: Watched** and surface new releases in **Updates** with a **`Watched · New`** badge and a direct **Install** button.
+* **Auto-Import from App Watcher, Obtainium & Starred Repos:** Open **Setup ➔ Advanced Settings ➔ Backups, Rollbacks & Diagnostics** to auto-import ApkUp, Obtainium, ObtainX, and App Watcher files in one flow, or import your starred GitHub, GitLab, and Codeberg repositories.
+* **Ignored Apps & Skipped Versions:** Manage permanently hidden apps and skipped single updates together under **Setup ➔ Advanced Settings ➔ App Management ➔ Ignored Apps & Versions**.
 
 [⬆️ Back to Table of Contents](#-table-of-contents)
 
@@ -63,7 +65,7 @@ This guide explains how to skip faulty updates, ignore apps, track uninstalled a
 ### 1.3 Saving APKs, Batch ETA & Offline Diagnostic Logs
 * **Save APK without Installing:** Tap **Save APK** inside any update card to export standalone `.apk` files or `.apks` split archives into `Download/ApkUp/` (or a custom SAF folder via **Setup ➔ Saved APK folder**). File/archive/SHA-256 integrity is verified even if the installed app has a different signing certificate.
 * **Overall Batch Progress & ETA:** Batch updates and exports display combined progress percentage, speed, and estimated time remaining.
-* **Offline Diagnostic & Update Log:** Under **Setup ➔ Advanced Settings ➔ Diagnostic & Update Log**, export (`.txt`) or share a sanitized report. Optional process `logcat` is **disabled by default (opt-in)** and all tokens/credentials (`Bearer`, `ghp_`, `glpat-`, `PRIVATE-TOKEN`, Aurora `Auth=`/`aas_et/`) are redacted automatically.
+* **Offline Diagnostic & Update Log:** Under **Setup ➔ Advanced Settings ➔ Backups, Rollbacks & Diagnostics ➔ Diagnostics**, export (`.txt`) or share a sanitized report. Optional process `logcat` is **disabled by default (opt-in)** and all tokens/credentials (`Bearer`, `ghp_`, `glpat-`, `PRIVATE-TOKEN`, Aurora `Auth=`/`aas_et/`) are redacted automatically.
 
 [⬆️ Back to Table of Contents](#-table-of-contents)
 
@@ -71,11 +73,10 @@ This guide explains how to skip faulty updates, ignore apps, track uninstalled a
 
 <a id="14-background-checks-time-window-pre-releases--rollbacks"></a>
 ### 1.4 Background Checks, Time Window, Pre-Releases & Rollbacks
-* **Background Check Interval:** Under **Setup ➔ Automatic Checks & Schedule**, choose **6 hours**, **12 hours**, **24 hours** (recommended), **48 hours**, or **7 days**.
-* **Background Update Time Window:** Enable **Background Update Time Window** to either pause checks & auto-updates during quiet hours (e.g. `22:00 – 07:00`) or restrict them to an active window. Any run that falls outside the window automatically schedules a one-time catch-up at the next window start.
+* **Automation & Installation Presets:** Under **Setup ➔ Automation & Installation**, pick one of three quick presets (**Manual**, **Balanced**, **Full Auto**) or fine-tune everything inside the two-tab sheet (**Checks & Network** | **Installation**, supporting **Shizuku ➔ Root (`su`) ➔ Standard** fallback plus mobile data controls). Choose intervals of **6h**, **12h**, **24h** (recommended), **48h**, or **7 days**, and configure the **Background Update Time Window** to either pause during quiet hours (e.g. `22:00 – 07:00`) or restrict checks/installs to an active window with automatic catch-up scheduling.
 * **Pre-Release Channels (Apps):** Open **Setup ➔ Include Pre-Releases** to enable **Beta**, **RC**, **Alpha**, or **Nightly** channels globally, or override pre-releases per app.
 * **ApkUp Self-Updater Beta Opt-In:** Under **Setup ➔ About ➔ Receive beta updates** (disabled by default), you can opt into pre-release builds of ApkUp itself. Pre-releases show a **Beta / Pre-Release** badge in the update dialog and enforce identical SHA-256 and certificate checks; turning it off automatically returns you to stable with the next regular release.
-* **Configurable Rollback Backups & Update History (`v1.46.0+`):** Keep safety copies of previous APKs in private storage before updating so you can roll back anytime from **Update History** (in-place via Root `-r -d`, or guided two-step rollback without Root). Under **Setup ➔ Rollback Backups**, configure the **Storage Limit** (`256 MB`, `512 MB`, `1 GB` default, or `2 GB`), **Retention Period / TTL** (`7`, `14` default, `30 days`, or `Never`), inspect live storage usage, or clear all stored backups manually with **Delete Rollback Backups**. Automatic LRU and TTL cleanup runs on startup, before updates, and in background workers.
+* **Configurable Rollback Backups & Update History (`v1.46.0+`):** Keep safety copies of previous APKs in private storage before updating so you can roll back anytime from **Update History** (in-place via Root `-r -d`, or guided two-step rollback without Root). Open **Setup ➔ Advanced Settings ➔ Backups, Rollbacks & Diagnostics ➔ Rollbacks** to configure the **Storage Limit** (`256 MB`, `512 MB`, `1 GB` default, or `2 GB`), **Retention Period / TTL** (`7`, `14` default, `30 days`, or `Never`), inspect live storage usage, or clear all stored backups manually. Automatic LRU and TTL cleanup runs on startup, before updates, and in background workers.
 
 [⬆️ Back to Table of Contents](#-table-of-contents)
 
@@ -90,9 +91,10 @@ ApkUp hides pre-installed system apps by default so your list stays clean. To in
 ---
 
 <a id="16-guide-backing-up-settings-and-restoring-them-on-a-new-phone"></a>
-### 1.6 Guide: Backing up settings and restoring them on a new phone
-* **📤 Export Configuration:** **ApkUp ➔ Setup ➔ Backup & Restore ➔ Export Configuration** ➔ save `apkup-backup.json` to Downloads or cloud storage.
-* **📥 Import Configuration:** **ApkUp ➔ Setup ➔ Backup & Restore ➔ Import Configuration** ➔ select your `.json` file. All sources, custom source priority, pinned apps, filters, pre-release settings, and repo links are restored immediately.
+### 1.6 Guide: Backing up settings, rollbacks, diagnostic logs & restoring on a new phone
+* **📤 Export Configuration:** **ApkUp ➔ Setup ➔ Advanced Settings ➔ Backups, Rollbacks & Diagnostics ➔ Import/Export ➔ ApkUp Backup** (or **Obtainium / ObtainX**) ➔ save `.json` to Downloads or cloud storage.
+* **📥 Unified Auto-Import:** In the same **Import/Export** tab, tap **From File** (ApkUp, Obtainium, ObtainX, or App Watcher with **Merge** or **Replace**) or **From Stars** to import starred GitHub, GitLab, and Codeberg repos. All sources, custom source priority, pinned apps, manual source overrides, filters, pre-release settings, and repo links are restored immediately.
+* **🩺 Diagnostics & Source Health:** Switch to **Diagnostics** inside the same three-tab hub sheet to save or share sanitized `.txt` logs, or open **Setup ➔ Update Sources ➔ Source Priority & Status** for source ordering and live rate-limit/cooldown telemetry.
 
 [⬆️ Back to Table of Contents](#-table-of-contents)
 

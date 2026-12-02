@@ -20,11 +20,12 @@ By default, ApkUp accesses public developer repositories on GitHub, GitLab, and 
 
 ## 1. Why Do I Need an Access Token?
 
-### GitHub Rate Limits: 60 vs. 5,000 Requests/Hour
+### GitHub Rate Limits: 60 vs. 5,000 Requests/Hour & Live Quotas
 GitHub strictly restricts anonymous API requests to **60 requests per hour per public IP address**.
 * If you track 15–20 apps hosted on GitHub, checking for updates twice quickly exhausts this quota.
 * If you use a VPN or public Wi-Fi, other users sharing that IP also consume your quota, leading to immediate `HTTP 403 API rate limit exceeded` errors.
 * Adding a **free** GitHub Personal Access Token raises your limit immediately to **5,000 requests per hour** **and enables batched GitHub GraphQL queries** (checking up to 20 repositories in a single API call instead of one REST request per app).
+* Starting with **v1.49.0+**, enabled **GitHub**, **GitLab**, and **Codeberg** cards under **Setup** show your **remaining API requests** with a live **reset countdown**, and unauthenticated GitHub checks automatically use `ETag` caching plus lightweight Web/Atom release fallbacks on rate limits. You can also open **Source Health & Cooldowns** directly under **Update Sources**.
 
 ### GitLab: Private Repositories & Subgroups
 While public GitLab projects can often be browsed anonymously, many developers and organizations host repositories under multi-level subgroups or private team workspaces. A GitLab token ensures ApkUp can query release tags and asset URLs reliably.
@@ -33,18 +34,17 @@ While public GitLab projects can often be browsed anonymously, many developers a
 
 ## 2. How to Generate a GitHub Personal Access Token
 
-You can generate a free token in less than 2 minutes:
+You can generate a free token in less than 2 minutes (GitHub recommends **Fine-grained personal access tokens**, while classic tokens remain fully supported):
 
 1. Sign in to your account at **[github.com](https://github.com)**.
 2. Click your profile avatar in the top right corner and open **Settings**.
 3. In the left sidebar, scroll to the bottom and click **Developer settings**.
-4. Select **Personal access tokens** ➔ **Tokens (classic)** (or *Fine-grained tokens*).
-5. Click **Generate new token (classic)**:
-   * **Note:** Enter a recognizable name (e.g., `ApkUp-Updater`).
-   * **Expiration:** Select *No expiration* (or 90/365 days if preferred).
-   * **Scopes:** For public repositories, **no scopes are required** (leave all checkboxes unchecked). If you want to track your own private repositories, check `repo`.
+4. Select **Personal access tokens** ➔ **Fine-grained tokens** (recommended) or **Tokens (classic)**.
+5. Generate the token:
+   * **Fine-grained token:** Name it (e.g., `ApkUp-Updater`) and set Repository access to **Public Repositories (read-only)** — zero write scopes required.
+   * **Classic token:** Enter a note (`ApkUp-Updater`), choose an expiration, and leave all permission checkboxes unchecked for public repositories (only check `repo` if you track private repositories).
 6. Click **Generate token** at the bottom of the page.
-7. **Important:** Copy the generated token string (`ghp_xxxxxxxxxxxxxxxxxxxx`) immediately. GitHub will never display it again.
+7. **Important:** Copy the generated token string immediately (`github_pat_...` or `ghp_...`). GitHub will never display it again. Existing tokens also power one-tap loading of your **Starred Repositories** inside **Setup ➔ Backup, Import & Diagnostics**.
 
 ---
 

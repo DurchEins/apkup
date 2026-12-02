@@ -48,14 +48,15 @@ ApkUp connects natively with major verified repositories inside a single unified
 
 ## 4. Managing Built-in & Custom F-Droid Repositories (v1.43.1+)
 
-Starting with **v1.43.1**, all built-in and custom F-Droid repositories are managed in one unified bottom sheet in the Setup tab (alongside automatic detection during Obtainium imports):
+Starting with **v1.43.1** and refined in **v1.49.0**, all built-in and custom F-Droid repositories are managed in one unified bottom sheet in the Setup tab (alongside automatic detection during Obtainium/ObtainX imports):
 1. In ApkUp, navigate to **Setup ➔ Update Sources ➔ F-Droid / IzzyOnDroid**.
 2. Toggle the source on and tap the row to open the unified **F-Droid Repositories** bottom sheet (`FDroidReposBottomSheet`).
-3. Toggle any of the **Built-in Repositories** (*IzzyOnDroid*, *Official F-Droid*, *microG Repo*, *Guardian Project*, or *NewPipe Repo*) or add your own custom HTTPS repository:
-   * **Display Name:** Label shown inside ApkUp
+3. **Smart Suggestions & Clean View:** Main catalogs (*IzzyOnDroid*, *Official F-Droid*), your custom repositories, and enabled project repos are shown up front, while remaining inactive official project presets (*NewPipe Repo*, *microG*, *Guardian Project*) stay neatly collapsed until needed. Whenever a matching app (such as NewPipe or microG) is already installed on your device, a banner at the top lets you enable its official repository in one tap. Tap any card to expand technical URLs and SHA-256 fingerprints, and rename custom repositories anytime using the edit icon.
+4. To add a custom repository:
+   * **Display Name:** Label shown inside ApkUp (optional)
    * **Repository URL:** `https://...` endpoint (supports `/repo`, `/archive`, `/fdroid/archive`, or `fdroidrepo://` links with `?fingerprint=…`)
    * **SHA-256 Fingerprint (Optional):** 64-character hex signing fingerprint of the repository index certificate
-4. Tap **Add Repository**. ApkUp validates the `https://` host and includes the repository in your next update scan.
+5. Tap **Save**. ApkUp validates the `https://` host and includes the repository in your next update scan.
 
 ---
 

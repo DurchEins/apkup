@@ -36,15 +36,24 @@ ApkUp features native integration with [Obtainium](https://github.com/ImranR98/O
 
 ---
 
-## 3. How to Import into ApkUp (Interactive Preview)
+## 3. How to Import into ApkUp (One-Tap Auto-Detect & Preview)
 
-1. Open **ApkUp ➔ Setup ➔ Backup & Restore ➔ Obtainium Import**.
-2. Select your `obtainium_export.json` file in Android's file picker.
-3. Review everything in the **Interactive Preview Sheet** before applying:
+1. Open **ApkUp ➔ Setup ➔ Backup, Import & Diagnostics**.
+2. Tap **Import file** — ApkUp automatically detects **ApkUp backups**, **Obtainium exports**, **ObtainX exports** (preserving `includePrereleases` and `invertAPKFilter` rules), and **App Watcher** files without asking you to pick a format manually.
+3. Choose **Merge** (keep existing settings & bindings) or **Replace**, and review everything in the **Interactive Preview Sheet**:
    * **Repo Links for Installed Apps:** Matches installed package IDs to GitHub, GitLab, Codeberg/Forgejo, and `apkFilterRegEx` rules.
    * **Third-Party F-Droid Repositories:** Detects custom HTTPS `/repo` or `/archive` URLs (including 64-character `?fingerprint=` pins) and imports them into ApkUp's unified F-Droid manager.
    * **Watch Uninstalled Apps (Opt-In):** Lists uninstalled apps from the export (unchecked by default so you only add what you explicitly select to your **Watchlist**).
 4. Tap **Import selected**, then pull to refresh on the **Updates** tab!
+
+---
+
+## 4. Importing Starred GitHub, GitLab & Codeberg Repositories (`v1.49.0+`)
+
+Inside **Setup ➔ Backup, Import & Diagnostics ➔ Starred Repos Import**, you can import your starred projects from **GitHub**, **GitLab**, and **Codeberg**:
+* Works with your configured Personal Access Token or simply with any public username.
+* Automatically matches against **180+ curated built-in app mappings** plus **3-stage package ID discovery** (offline cached F-Droid indexes, Gradle build configs, and bounded HTTP-Range APK manifest inspection).
+* Lets you filter specifically to repositories with real `.apk` releases and import them either as repo bindings for installed apps or directly into your watchlist.
 
 ---
 
