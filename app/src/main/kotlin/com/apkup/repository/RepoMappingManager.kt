@@ -229,6 +229,9 @@ class RepoMappingManager(
     fun getMappedPackages(): Set<String> =
         getCustomBindings().keys + knownReposMap.keys + harvestedReposMap.keys
 
+    fun getKnownBindings(): Map<String, RepoBinding> =
+        knownReposMap.toMap()
+
     fun getBinding(packageName: String): RepoBinding? {
         // 1. User manual binding has highest priority
         val custom = getCustomBindings()

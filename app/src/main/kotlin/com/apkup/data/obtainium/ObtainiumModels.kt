@@ -2,6 +2,7 @@ package com.apkup.data.obtainium
 
 import com.apkup.data.repomapping.RepoBinding
 import com.apkup.data.ui.CustomFDroidRepo
+import com.google.gson.JsonElement
 import com.google.gson.annotations.SerializedName
 
 /**
@@ -32,7 +33,7 @@ data class ObtainiumAppEntry(
     val preferredApkIndex: Int? = null,
 
     @SerializedName("additionalSettings")
-    val additionalSettings: String? = null
+    val additionalSettings: JsonElement? = null
 )
 
 /**
@@ -72,10 +73,15 @@ data class ObtainiumImportPreview(
     val matchedInstalledNames: Map<String, String> = emptyMap(),
     val uninstalledCandidateApps: List<ObtainiumWatchedCandidate> = emptyList(),
     val detectedFDroidRepos: List<CustomFDroidRepo> = emptyList(),
-    val skippedEntriesCount: Int = 0
+    val skippedEntriesCount: Int = 0,
+    val preReleasePackages: Set<String> = emptySet(),
+    val enableOfficialFDroid: Boolean = false,
+    val enableIzzyOnDroid: Boolean = false
 ) {
     val hasAnyImportableData: Boolean
         get() = matchedInstalledBindings.isNotEmpty() ||
             uninstalledCandidateApps.isNotEmpty() ||
-            detectedFDroidRepos.isNotEmpty()
+            detectedFDroidRepos.isNotEmpty() ||
+            enableOfficialFDroid ||
+            enableIzzyOnDroid
 }

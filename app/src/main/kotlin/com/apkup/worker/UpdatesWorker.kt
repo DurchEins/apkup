@@ -154,10 +154,8 @@ class UpdatesWorker(
                 return Result.success()
             }
             var finalResult: UpdateCheckResult<com.apkup.data.ui.AppUpdate>? = null
-            var lastEmission: UpdateCheckResult<com.apkup.data.ui.AppUpdate>? = null
             withTimeoutOrNull(90_000L) {
                 updatesRepository.updates().collect { emission ->
-                    lastEmission = emission
                     if (userInitiated && emission.isChecking) {
                         notification.showCheckProgressNotification(
                             checkedApps = emission.checkedApps,
@@ -170,11 +168,18 @@ class UpdatesWorker(
                     }
                 }
             }
-            val completed = finalResult ?: lastEmission ?: return Result.retry()
+            val completed = finalResult ?: run {
+                if (userInitiated) {
+                    notification.showUpdateCheckFailedNotification()
+                }
+                return if (runAttemptCount < 3) Result.retry() else Result.failure()
+            }
+            val versionsFilterActive = prefs.ignoreVersionsFilterActive.get()
             val notifiableUpdates = filterNotifiableUpdates(
                 result = completed,
-                ignoredVersionIds = if (prefs.ignoreVersionsFilterActive.get()) prefs.ignoredVersions.get() else emptyList(),
-                ignoredPackages = if (prefs.ignoreAppsFilterActive.get()) prefs.ignoredApps.get() else emptyList()
+                ignoredVersionIds = if (versionsFilterActive) prefs.ignoredVersions.get() else emptyList(),
+                ignoredPackages = if (prefs.ignoreAppsFilterActive.get()) prefs.ignoredApps.get() else emptyList(),
+                ignoredVersionEntries = if (versionsFilterActive) prefs.readIgnoredVersionEntriesSafe() else emptyList()
             ).filterNot { prefs.isUpdateSnoozed(it.packageName, it.versionCode, it.version) }
             if (notifiableUpdates.isNotEmpty()) {
                 val autoInstallEnabled = (prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get()) &&
@@ -182,9 +187,11 @@ class UpdatesWorker(
                 if (autoInstallEnabled) {
                     val wifiOnly = prefs.autoInstallWifiOnly.get()
                     val chargingOnly = prefs.autoInstallChargingOnly.get()
-                    if (areAutoInstallConstraintsMet(applicationContext, wifiOnly, chargingOnly)) {
+                    val storageDir = DownloadStorageManager.getDownloadDir(applicationContext)
+                    val safetyStatus = com.apkup.util.checkBatchSafetyStatus(applicationContext, storageDir)
+                    if (areAutoInstallConstraintsMet(applicationContext, wifiOnly, chargingOnly) && !safetyStatus.hasAnyWarning) {
                         val runner = ShizukuAutoUpdateRunner(
-                            storageBaseDir = DownloadStorageManager.getDownloadDir(applicationContext),
+                            storageBaseDir = storageDir,
                             prefs = prefs,
                             downloader = downloader,
                             apkMirrorResolver = apkMirrorResolver,
@@ -194,6 +201,8 @@ class UpdatesWorker(
                             context = applicationContext
                         )
                         runner.execute(notifiableUpdates)
+                    } else if (safetyStatus.hasAnyWarning) {
+                        notification.showUpdateNotification(notifiableUpdates.size)
                     } else {
                         if (userInitiated) {
                             notification.showUpdateNotification(notifiableUpdates.size)
@@ -228,7 +237,8 @@ class UpdatesWorker(
 internal fun filterNotifiableUpdates(
     result: UpdateCheckResult<com.apkup.data.ui.AppUpdate>,
     ignoredVersionIds: Collection<Int>,
-    ignoredPackages: Collection<String> = emptySet()
+    ignoredPackages: Collection<String> = emptySet(),
+    ignoredVersionEntries: Collection<com.apkup.data.ui.IgnoredVersionEntry> = emptyList()
 ): List<com.apkup.data.ui.AppUpdate> {
     if (result.isChecking) return emptyList()
     val ignoredIdSet = ignoredVersionIds.toSet()
@@ -242,7 +252,15 @@ internal fun filterNotifiableUpdates(
                 availableVersionCode = update.versionCode
             ) &&
             update.id !in ignoredIdSet &&
-            update.packageName !in ignoredPackageSet
+            update.packageName !in ignoredPackageSet &&
+            ignoredVersionEntries.none { entry ->
+                entry.matchesUpdate(
+                    targetPackageName = update.packageName,
+                    targetVersionCode = update.versionCode,
+                    targetVersion = update.version,
+                    targetId = update.id
+                )
+            }
     }
 }
 

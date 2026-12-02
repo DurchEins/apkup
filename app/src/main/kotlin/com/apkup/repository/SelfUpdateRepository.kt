@@ -5,7 +5,10 @@ import com.apkup.BuildConfig
 import com.apkup.data.selfupdate.GitHubAsset
 import com.apkup.data.selfupdate.GitHubRelease
 import com.apkup.data.selfupdate.SelfUpdateInfo
+import com.apkup.data.ui.GitHubSource
+import com.apkup.prefs.Prefs
 import com.apkup.util.ApkIntegrityVerifier
+import com.apkup.util.SourceHealthTracker
 import com.apkup.util.readUtf8Bounded
 import com.google.gson.Gson
 import com.google.gson.JsonElement
@@ -13,21 +16,31 @@ import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.jsoup.Jsoup
+import java.io.File
 import java.io.IOException
+import java.net.URI
 import java.util.Locale
 
 class SelfUpdateRepository(
     private val okHttpClient: OkHttpClient,
     private val gson: Gson,
-    private val releasesEndpointUrl: String = GITHUB_RELEASES_LIST_URL
+    private val releasesEndpointUrl: String = GITHUB_RELEASES_LIST_URL,
+    private val prefs: Prefs? = null,
+    private val webLatestReleaseUrl: String = GITHUB_LATEST_WEB_URL,
+    private val cacheDirectory: File? = null
 ) {
     companion object {
         const val GITHUB_RELEASES_LIST_URL =
             "https://api.github.com/repos/DurchEins/apkup/releases?per_page=20"
+        const val GITHUB_LATEST_WEB_URL =
+            "https://github.com/DurchEins/apkup/releases/latest"
         private const val MAX_SHA256_SIDECAR_BYTES = 4096
         private const val MAX_RELEASES_JSON_BYTES = 4 * 1024 * 1024 // 4 MB cap
+        private const val MAX_WEB_HTML_BYTES = 512 * 1024 // 512 KB cap
         private val ALLOWED_SELF_UPDATE_HOSTS = setOf(
             "github.com",
             "objects.githubusercontent.com",
@@ -35,52 +48,293 @@ class SelfUpdateRepository(
         )
     }
 
+    @Volatile
+    private var inMemoryCachedJson: String = ""
+
+    private fun resolveCacheFile(): File? =
+        cacheDirectory?.let { File(it, "self_update_releases_cache.json") }
+
+    private fun readCachedReleasesJson(): String {
+        val file = resolveCacheFile()
+        if (file != null) {
+            return runCatching {
+                if (file.isFile) file.readText(Charsets.UTF_8) else ""
+            }.getOrDefault("")
+        }
+        return inMemoryCachedJson
+    }
+
+    private fun writeCachedReleasesJson(rawJson: String, etag: String) {
+        prefs?.selfUpdateReleasesEtag?.put(etag)
+        val file = resolveCacheFile()
+        if (file != null) {
+            runCatching {
+                file.parentFile?.mkdirs()
+                val tmp = File(file.parentFile, "${file.name}.tmp")
+                tmp.writeText(rawJson, Charsets.UTF_8)
+                if (file.exists()) file.delete()
+                if (!tmp.renameTo(file)) {
+                    tmp.copyTo(file, overwrite = true)
+                    tmp.delete()
+                }
+            }
+        } else {
+            inMemoryCachedJson = rawJson
+        }
+    }
+
+    private fun clearReleasesCache() {
+        prefs?.selfUpdateReleasesEtag?.put("")
+        inMemoryCachedJson = ""
+        resolveCacheFile()?.let { runCatching { if (it.exists()) it.delete() } }
+    }
+
+    internal sealed interface WebFallbackOutcome {
+        data class UpdateAvailable(val info: SelfUpdateInfo) : WebFallbackOutcome
+        data object UpToDate : WebFallbackOutcome
+        data object Unavailable : WebFallbackOutcome
+    }
+
+    private fun getSanitizedGitHubToken(): String =
+        prefs?.githubToken?.get()?.trim()?.filter { it in '!'..'~' }.orEmpty()
+
+    private fun isApiGitHubHost(url: String): Boolean {
+        val parsed = runCatching { URI.create(url) }.getOrNull() ?: return false
+        val host = parsed.host?.lowercase(Locale.ROOT) ?: return false
+        return parsed.scheme.equals("https", ignoreCase = true) && host == "api.github.com"
+    }
+
+    private fun isLocalhostEndpoint(url: String): Boolean {
+        val parsed = runCatching { URI.create(url) }.getOrNull() ?: return false
+        val host = parsed.host?.lowercase(Locale.ROOT) ?: return false
+        return parsed.scheme.equals("http", ignoreCase = true) &&
+            (host == "localhost" || host == "127.0.0.1")
+    }
+
     suspend fun checkForUpdate(
         currentVersionName: String = BuildConfig.VERSION_NAME,
         includePreReleases: Boolean = false
     ): Result<SelfUpdateInfo?> = withContext(Dispatchers.IO) {
         try {
-            val request = Request.Builder()
-                .url(releasesEndpointUrl)
-                .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "ApkUp/${BuildConfig.VERSION_NAME}")
-                .build()
+            val token = getSanitizedGitHubToken()
+            val sendAuth = token.isNotBlank() &&
+                (isApiGitHubHost(releasesEndpointUrl) || isLocalhostEndpoint(releasesEndpointUrl))
 
-            okHttpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IOException("HTTP ${response.code} when checking GitHub releases")
-                }
-                val rawJson = response.body.byteStream().use { input ->
-                    readUtf8Bounded(input, MAX_RELEASES_JSON_BYTES)
-                }
-                val releases = parseReleasesPayload(rawJson)
-                val bestCandidate = selectNewestEligibleRelease(
-                    releases = releases,
-                    currentVersionName = currentVersionName,
-                    includePreReleases = includePreReleases
-                ) ?: return@withContext Result.success(null)
+            val rawJson = executeReleasesRequest(
+                currentVersionName = currentVersionName,
+                includePreReleases = includePreReleases,
+                authToken = if (sendAuth) token else null,
+                allowEtagCache = true
+            ) ?: return@withContext Result.success(null)
 
-                val (release, candidateTag, apkAsset) = bestCandidate
-                val sha256 = resolveAssetSha256(release, apkAsset)
-                val isPreRelease = isPreReleaseRelease(release, candidateTag)
+            val releases = parseReleasesPayload(rawJson)
+            val bestCandidate = selectNewestEligibleRelease(
+                releases = releases,
+                currentVersionName = currentVersionName,
+                includePreReleases = includePreReleases
+            ) ?: return@withContext Result.success(null)
 
-                Result.success(
-                    SelfUpdateInfo(
-                        versionName = candidateTag.trim().removePrefix("v").removePrefix("V"),
-                        tagName = candidateTag,
-                        releaseNotes = release.safeBody,
-                        downloadUrl = apkAsset.safeDownloadUrl,
-                        apkSize = apkAsset.size,
-                        expectedSha256 = sha256,
-                        isPreRelease = isPreRelease
-                    )
+            val (release, candidateTag, apkAsset) = bestCandidate
+            val sha256 = resolveAssetSha256(release, apkAsset)
+            val isPreRelease = isPreReleaseRelease(release, candidateTag)
+
+            Result.success(
+                SelfUpdateInfo(
+                    versionName = candidateTag.trim().removePrefix("v").removePrefix("V"),
+                    tagName = candidateTag,
+                    releaseNotes = release.safeBody,
+                    downloadUrl = apkAsset.safeDownloadUrl,
+                    apkSize = apkAsset.size,
+                    expectedSha256 = sha256,
+                    isPreRelease = isPreRelease
                 )
-            }
+            )
         } catch (cancellation: CancellationException) {
             throw cancellation
+        } catch (fallbackSuccess: WebFallbackOutcomeException) {
+            Result.success(fallbackSuccess.info)
         } catch (t: Throwable) {
             Result.failure(t)
         }
+    }
+
+    private class WebFallbackOutcomeException(val info: SelfUpdateInfo?) : Exception()
+
+    private fun executeReleasesRequest(
+        currentVersionName: String,
+        includePreReleases: Boolean,
+        authToken: String?,
+        allowEtagCache: Boolean
+    ): String? {
+        val requestBuilder = Request.Builder()
+            .url(releasesEndpointUrl)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "ApkUp/${BuildConfig.VERSION_NAME}")
+
+        if (!authToken.isNullOrBlank()) {
+            requestBuilder.header("Authorization", "Bearer $authToken")
+        }
+
+        val cachedEtag = if (allowEtagCache) prefs?.selfUpdateReleasesEtag?.get().orEmpty().trim() else ""
+        val cachedJson = if (allowEtagCache) readCachedReleasesJson() else ""
+        if (cachedEtag.isNotBlank() && cachedJson.isNotBlank()) {
+            requestBuilder.header("If-None-Match", cachedEtag)
+        }
+
+        return okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
+            val cooldownMs = SourceHealthTracker.recordRateLimitHeaders(
+                sourceName = GitHubSource.name,
+                remainingRaw = response.header("x-ratelimit-remaining"),
+                totalRaw = response.header("x-ratelimit-limit"),
+                resetEpochSecondsRaw = response.header("x-ratelimit-reset")
+            )
+
+            when {
+                response.code == 304 && cachedJson.isNotBlank() -> {
+                    val validCache = runCatching { parseReleasesPayload(cachedJson) }.isSuccess
+                    if (validCache) {
+                        cachedJson
+                    } else {
+                        clearReleasesCache()
+                        executeReleasesRequest(
+                            currentVersionName = currentVersionName,
+                            includePreReleases = includePreReleases,
+                            authToken = authToken,
+                            allowEtagCache = false
+                        )
+                    }
+                }
+                response.code == 401 && !authToken.isNullOrBlank() -> {
+                    SourceHealthTracker.recordError(
+                        sourceName = GitHubSource.name,
+                        message = "HTTP 401 (GitHub token rejected; retried anonymously)",
+                        cooldownDurationMillis = 0L
+                    )
+                    executeReleasesRequest(
+                        currentVersionName = currentVersionName,
+                        includePreReleases = includePreReleases,
+                        authToken = null,
+                        allowEtagCache = allowEtagCache
+                    )
+                }
+                response.code == 403 || response.code == 429 -> {
+                    SourceHealthTracker.recordError(
+                        sourceName = GitHubSource.name,
+                        message = "HTTP ${response.code} (GitHub API rate limit)",
+                        cooldownDurationMillis = cooldownMs
+                    )
+                    if (!includePreReleases && webLatestReleaseUrl.isNotBlank()) {
+                        when (val outcome = evaluateWebReleaseFallback(currentVersionName)) {
+                            is WebFallbackOutcome.UpdateAvailable -> throw WebFallbackOutcomeException(outcome.info)
+                            WebFallbackOutcome.UpToDate -> throw WebFallbackOutcomeException(null)
+                            WebFallbackOutcome.Unavailable -> Unit
+                        }
+                    }
+                    if (cachedJson.isNotBlank()) {
+                        cachedJson
+                    } else {
+                        throw IOException("HTTP ${response.code} when checking GitHub releases")
+                    }
+                }
+                !response.isSuccessful -> {
+                    throw IOException("HTTP ${response.code} when checking GitHub releases")
+                }
+                else -> {
+                    val freshJson = response.body.byteStream().use { input ->
+                        readUtf8Bounded(input, MAX_RELEASES_JSON_BYTES)
+                    }
+                    val freshEtag = response.header("ETag").orEmpty().trim()
+                    if (freshEtag.isNotBlank()) {
+                        writeCachedReleasesJson(freshJson, freshEtag)
+                    }
+                    freshJson
+                }
+            }
+        }
+    }
+
+    internal fun checkViaWebReleaseFallback(currentVersionName: String): SelfUpdateInfo? =
+        (evaluateWebReleaseFallback(currentVersionName) as? WebFallbackOutcome.UpdateAvailable)?.info
+
+    internal fun evaluateWebReleaseFallback(currentVersionName: String): WebFallbackOutcome {
+        return runCatching {
+            val latestReq = Request.Builder()
+                .url(webLatestReleaseUrl)
+                .header("User-Agent", "ApkUp/${BuildConfig.VERSION_NAME}")
+                .build()
+            val resolvedTag = okHttpClient.newCall(latestReq).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching WebFallbackOutcome.Unavailable
+                val finalUrl = resp.request.url
+                val segments = finalUrl.pathSegments.filter { it.isNotBlank() }
+                val tagIdx = segments.indexOf("tag")
+                val tag = if (tagIdx >= 0 && tagIdx + 1 < segments.size) {
+                    segments[tagIdx + 1]
+                } else {
+                    segments.lastOrNull().orEmpty()
+                }
+                tag.takeIf { it.isNotBlank() && !it.equals("latest", ignoreCase = true) }
+            } ?: return@runCatching WebFallbackOutcome.Unavailable
+
+            if (parseVersion(resolvedTag).preRelease != null) return@runCatching WebFallbackOutcome.Unavailable
+            if (!isNewerVersion(currentVersionName, resolvedTag)) return@runCatching WebFallbackOutcome.UpToDate
+
+            val webBase = webLatestReleaseUrl.substringBefore("/releases/latest")
+            val expandedUrl = webBase.toHttpUrlOrNull()?.newBuilder()
+                ?.addPathSegment("releases")
+                ?.addPathSegment("expanded_assets")
+                ?.addPathSegment(resolvedTag)
+                ?.build()
+                ?: return@runCatching WebFallbackOutcome.Unavailable
+            val assetsReq = Request.Builder()
+                .url(expandedUrl)
+                .header("User-Agent", "ApkUp/${BuildConfig.VERSION_NAME}")
+                .build()
+            val html = okHttpClient.newCall(assetsReq).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching WebFallbackOutcome.Unavailable
+                resp.body.byteStream().use { input -> readUtf8Bounded(input, MAX_WEB_HTML_BYTES) }
+            }
+
+            val doc = Jsoup.parse(html, webBase)
+            val assetLinks = doc.select("a[href]").mapNotNull { el ->
+                val absUrl = el.absUrl("href").trim()
+                if (!isTrustedDownloadUrl(absUrl)) return@mapNotNull null
+                val parsed = runCatching { URI.create(absUrl) }.getOrNull() ?: return@mapNotNull null
+                if (parsed.host?.equals("github.com", ignoreCase = true) == true &&
+                    !parsed.path.orEmpty().startsWith("/DurchEins/apkup/releases/download/", ignoreCase = true)
+                ) {
+                    return@mapNotNull null
+                }
+                val fileName = absUrl.substringAfterLast('/').substringBefore('?')
+                if (fileName.isBlank()) return@mapNotNull null
+                GitHubAsset(
+                    name = fileName,
+                    size = 0L,
+                    browser_download_url = absUrl
+                )
+            }
+            val apkAsset = assetLinks.filter { isEligibleApkAsset(it) }
+                .firstOrNull { it.safeName.startsWith("ApkUp-", ignoreCase = true) }
+                ?: assetLinks.firstOrNull { isEligibleApkAsset(it) }
+                ?: return@runCatching WebFallbackOutcome.Unavailable
+
+            val syntheticRelease = GitHubRelease(
+                tag_name = resolvedTag,
+                name = resolvedTag,
+                assets = assetLinks
+            )
+            val sha256 = resolveAssetSha256(syntheticRelease, apkAsset)
+            WebFallbackOutcome.UpdateAvailable(
+                SelfUpdateInfo(
+                    versionName = resolvedTag.trim().removePrefix("v").removePrefix("V"),
+                    tagName = resolvedTag,
+                    releaseNotes = "",
+                    downloadUrl = apkAsset.safeDownloadUrl,
+                    apkSize = apkAsset.size,
+                    expectedSha256 = sha256,
+                    isPreRelease = false
+                )
+            )
+        }.getOrElse { WebFallbackOutcome.Unavailable }
     }
 
     internal fun parseReleasesPayload(rawJson: String): List<GitHubRelease> {
@@ -147,11 +401,14 @@ class SelfUpdateRepository(
     private fun resolveAssetSha256(release: GitHubRelease, apkAsset: GitHubAsset): String? {
         ApkIntegrityVerifier.normalizeSha256Hex(apkAsset.digest)?.let { return it }
 
-        val sidecar = release.safeAssets.firstOrNull { asset ->
+        val exactSidecar = release.safeAssets.firstOrNull { asset ->
             asset.safeName.equals("${apkAsset.safeName}.sha256", ignoreCase = true) ||
                 asset.safeName.equals("${apkAsset.safeName}.sha256sum", ignoreCase = true)
-        } ?: release.safeAssets.firstOrNull { asset ->
-            asset.safeName.endsWith(".sha256", ignoreCase = true) ||
+        }
+        val sidecar = exactSidecar ?: release.safeAssets.firstOrNull { asset ->
+            asset.safeName.equals("SHA256SUMS", ignoreCase = true) ||
+                asset.safeName.equals("SHA256SUMS.txt", ignoreCase = true) ||
+                asset.safeName.endsWith(".sha256", ignoreCase = true) ||
                 asset.safeName.endsWith(".sha256sum", ignoreCase = true)
         } ?: return null
 
@@ -166,7 +423,22 @@ class SelfUpdateRepository(
                 val snippet = resp.body.byteStream().use { input ->
                     readUtf8Bounded(input, MAX_SHA256_SIDECAR_BYTES)
                 }
-                val token = Regex("\\b([0-9a-fA-F]{64})\\b").find(snippet)?.groupValues?.getOrNull(1)
+                val hashRegex = Regex("\\b([0-9a-fA-F]{64})\\b")
+                val matchingLine = snippet.lineSequence().firstOrNull { line ->
+                    val fileCol = line.trim()
+                        .split(Regex("\\s+"))
+                        .lastOrNull()
+                        ?.removePrefix("*")
+                        ?.substringAfterLast('/')
+                    fileCol != null && fileCol.equals(apkAsset.safeName, ignoreCase = true)
+                }
+                val token = matchingLine?.let { line ->
+                    hashRegex.find(line)?.groupValues?.getOrNull(1)
+                } ?: if (exactSidecar != null) {
+                    hashRegex.find(snippet)?.groupValues?.getOrNull(1)
+                } else {
+                    null
+                }
                 ApkIntegrityVerifier.normalizeSha256Hex(token)
             }
         }.getOrNull()

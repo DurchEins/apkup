@@ -1,10 +1,10 @@
 ApkUp is a modern, privacy-first open-source Android app updater built with Jetpack Compose and Material 3 Expressive design. It discovers, manages, and installs updates across multiple sources without ads or tracking.
 
 Key Features:
-* Multi-Source Discovery: Check updates across Google Play Store, APKMirror (with direct in-app downloads and .apkm split-bundle extraction), IzzyOnDroid, custom F-Droid repositories (Index V2 with presets), GitHub, GitLab, and Codeberg / self-hosted Forgejo.
-* Watch Uninstalled Apps: Track releases for apps that are not yet installed via your Watchlist and install newly discovered versions directly from Updates.
+* Multi-Source Discovery: Check updates across Google Play Store, APKMirror (with direct in-app downloads and .apkm split-bundle extraction), IzzyOnDroid, custom F-Droid repositories (Index V2 with smart project suggestions & presets), GitHub (with live API quota countdowns & rate-limit fallbacks), GitLab, and Codeberg / self-hosted Forgejo.
+* Watch Uninstalled Apps: Track releases for apps not yet installed, discover package IDs automatically when importing starred GitHub, GitLab & Codeberg repos, and install directly from Updates.
 * Search, Sorting & Save APK: Filter and sort both Updates and Apps (including newest release date), and export single APKs or split .apks bundles into Downloads or a custom SAF folder.
 * Autonomous Background Updates (Shizuku & Optional Root): Silently install updates in the background via Shizuku or an optional Root (su) fallback with Wi-Fi and charging guards, batch overall ETA progress, configurable pre-install rollback backups, and an Update History sheet with rollback links.
-* Obtainium Sync, Backup & Diagnostics: Interactive Obtainium JSON import preview and export, full JSON settings backup, and an offline sanitized diagnostic log export.
-* Signature Protection & Granular Filters: Pre-install certificate verification, FOSS flavor and asset regex filtering, per-version skipping, hidden apps, and Wi-Fi-only data saver mode.
+* Obtainium & ObtainX Sync, Backup & Diagnostics: One-button auto-detecting file importer for ApkUp, Obtainium, ObtainX, and App Watcher exports (Merge or Replace), full JSON settings backup, and offline sanitized diagnostic logs.
+* Signature Protection & Granular Filters: Pre-install certificate verification, combinable Source & Status dropdown pills with one-tap source overrides, FOSS flavor and ReDoS-hardened regex filtering, per-version skipping, hidden apps, and Wi-Fi-only data saver mode.
 * Accessible & Modern Android Experience: Supports Android 10.0 (API 29) through Android 17 with a dedicated high-contrast Accessible Mode (48 dp touch targets, single-column lists, reduced motion), Dynamic Color (Material You), a home screen updates widget (Preview), a built-in self-updater, and 9 languages.

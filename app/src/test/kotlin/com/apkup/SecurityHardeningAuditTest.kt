@@ -331,7 +331,7 @@ class SecurityHardeningAuditTest {
             val normalizedType = entry.type.lowercase(Locale.ROOT)
             assertTrue(
                 "Unsupported forge type '${entry.type}' for ${entry.`package`}",
-                normalizedType == "github" || normalizedType == "gitlab"
+                normalizedType == "github" || normalizedType == "gitlab" || normalizedType == "codeberg"
             )
             val segments = entry.repo.split('/').filter { it.isNotBlank() }
             assertTrue(

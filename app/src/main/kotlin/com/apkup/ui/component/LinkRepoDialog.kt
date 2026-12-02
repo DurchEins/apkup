@@ -99,6 +99,7 @@ fun LinkRepoDialog(
     var repoInput by remember { mutableStateOf(existingBinding?.repo.orEmpty()) }
     var hostInput by remember { mutableStateOf(existingBinding?.host.orEmpty()) }
     var assetFilterInput by remember { mutableStateOf(existingBinding?.assetFilterRegex.orEmpty()) }
+    var displayLabelInput by remember { mutableStateOf(existingBinding?.displayLabel.orEmpty()) }
     val isRegexValid = remember(assetFilterInput) { ReleaseAssetFilter.isValidRegex(assetFilterInput) }
 
     var isTesting by remember { mutableStateOf(false) }
@@ -367,9 +368,17 @@ fun LinkRepoDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    OutlinedTextField(
+                        value = displayLabelInput,
+                        onValueChange = { displayLabelInput = it },
+                        label = { Text(stringResource(R.string.repo_link_custom_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
                     OutlinedButton(
                         onClick = {
-                            val binding = buildBinding(repoMappingManager, selectedType, repoInput, hostInput, assetFilterInput)
+                            val binding = buildBinding(repoMappingManager, selectedType, repoInput, hostInput, assetFilterInput, displayLabelInput)
                             if (binding == null) {
                                 testResult = TestResult.Error(resources.getString(R.string.link_repo_invalid_format))
                                 return@OutlinedButton
@@ -452,7 +461,7 @@ fun LinkRepoDialog(
                 }
                 Button(
                     onClick = {
-                        val binding = buildBinding(repoMappingManager, selectedType, repoInput, hostInput, assetFilterInput)
+                        val binding = buildBinding(repoMappingManager, selectedType, repoInput, hostInput, assetFilterInput, displayLabelInput)
                         if (binding != null) {
                             repoMappingManager.setCustomBinding(packageName, binding)
                             snackBar.snackBar(
@@ -526,9 +535,11 @@ internal fun buildBinding(
     type: String,
     repoInput: String,
     hostInput: String,
-    assetFilterInput: String = ""
+    assetFilterInput: String = "",
+    displayLabelInput: String = ""
 ): RepoBinding? {
     val cleanRegex = assetFilterInput.trim().takeIf { it.isNotEmpty() }
+    val cleanDisplayLabel = displayLabelInput.trim().takeIf { it.isNotEmpty() }
     if (cleanRegex != null && !ReleaseAssetFilter.isValidRegex(cleanRegex)) {
         return null
     }
@@ -542,9 +553,14 @@ internal fun buildBinding(
             return null
         }
         val candidate = if (supportsCustomHost && hostInput.isNotBlank()) {
-            parsed.copy(type = type, host = hostInput.trim(), assetFilterRegex = cleanRegex)
+            parsed.copy(type = type, host = hostInput.trim(), assetFilterRegex = cleanRegex, displayLabel = cleanDisplayLabel)
         } else {
-            parsed.copy(type = type, host = if (supportsCustomHost) parsed.host else null, assetFilterRegex = cleanRegex)
+            parsed.copy(
+                type = type,
+                host = if (supportsCustomHost) parsed.host else null,
+                assetFilterRegex = cleanRegex,
+                displayLabel = cleanDisplayLabel
+            )
         }
         return candidate.takeIf { RepoHostValidator.isAllowedRepoHost(it.resolvedHost, allowLanHosts = true) }
     }
@@ -561,7 +577,8 @@ internal fun buildBinding(
             type = type,
             repo = cleanedParts.joinToString("/"),
             host = if (supportsCustomHost && hostInput.isNotBlank()) hostInput.trim() else null,
-            assetFilterRegex = cleanRegex
+            assetFilterRegex = cleanRegex,
+            displayLabel = cleanDisplayLabel
         )
         return candidate.takeIf { RepoHostValidator.isAllowedRepoHost(it.resolvedHost, allowLanHosts = true) }
     }

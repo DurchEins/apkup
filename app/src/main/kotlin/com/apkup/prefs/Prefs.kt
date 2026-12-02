@@ -7,6 +7,7 @@ import com.apkup.data.ui.CustomFDroidRepo
 import com.apkup.data.ui.IgnoredVersionEntry
 import com.apkup.data.ui.UpdateHistoryEntry
 import com.apkup.data.ui.WatchedAppEntry
+import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.SolarScheduleCalculator
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -166,7 +167,6 @@ class Prefs(
 
     val ignoreAppsFilterActive: PrefSlot<Boolean> = booleanSlot("ignoreAppsFilterActive", defValue = true)
     val ignoreVersionsFilterActive: PrefSlot<Boolean> = booleanSlot("ignoreVersionsFilterActive", defValue = true)
-    val autoCleanupDownloadsAfterInstall: PrefSlot<Boolean> = booleanSlot("autoCleanupDownloadsAfterInstall", defValue = true)
 
     val snoozedUpdates: PrefSlot<List<com.apkup.data.ui.SnoozedUpdateEntry>> = jsonSlot(
         key = "snoozedUpdates",
@@ -232,9 +232,46 @@ class Prefs(
         defProvider = { emptyMap() }
     )
 
-    val githubToken: PrefSlot<String> = stringSlot("githubToken", defValue = "")
-    val gitlabToken: PrefSlot<String> = stringSlot("gitlabToken", defValue = "")
-    val codebergToken: PrefSlot<String> = stringSlot("codebergToken", defValue = "")
+    val githubToken: PrefSlot<String> = stringSlot(
+        "githubToken",
+        defValue = "",
+        onChanged = { _githubTokenFlow.value = it }
+    )
+    private val _githubTokenFlow = MutableStateFlow(githubToken.get())
+    val githubTokenFlow: StateFlow<String> = _githubTokenFlow.asStateFlow()
+
+    val gitlabToken: PrefSlot<String> = stringSlot(
+        "gitlabToken",
+        defValue = "",
+        onChanged = { _gitlabTokenFlow.value = it }
+    )
+    private val _gitlabTokenFlow = MutableStateFlow(gitlabToken.get())
+    val gitlabTokenFlow: StateFlow<String> = _gitlabTokenFlow.asStateFlow()
+
+    val codebergToken: PrefSlot<String> = stringSlot(
+        "codebergToken",
+        defValue = "",
+        onChanged = { _codebergTokenFlow.value = it }
+    )
+    private val _codebergTokenFlow = MutableStateFlow(codebergToken.get())
+    val codebergTokenFlow: StateFlow<String> = _codebergTokenFlow.asStateFlow()
+
+    val selfUpdateReleasesEtag: PrefSlot<String> = stringSlot("selfUpdateReleasesEtag", defValue = "")
+
+    val pendingExternalUpdates: PrefSlot<Map<String, com.apkup.util.ExternalUpdateTracker.PendingExternalUpdate>> = jsonSlot(
+        key = "pendingExternalUpdates",
+        type = object : TypeToken<Map<String, com.apkup.util.ExternalUpdateTracker.PendingExternalUpdate>>() {}.type,
+        defProvider = { emptyMap() }
+    )
+
+    val lastInstalledUpdateSources: PrefSlot<Map<String, String>> = jsonSlot(
+        key = "lastInstalledUpdateSources",
+        type = object : TypeToken<Map<String, String>>() {}.type,
+        defProvider = { emptyMap() },
+        onChanged = { _lastInstalledUpdateSourcesFlow.value = it }
+    )
+    private val _lastInstalledUpdateSourcesFlow = MutableStateFlow(readLastInstalledUpdateSourcesSafe())
+    val lastInstalledUpdateSourcesFlow: StateFlow<Map<String, String>> = _lastInstalledUpdateSourcesFlow.asStateFlow()
 
     val customRepoBindings: PrefSlot<Map<String, RepoBinding>> = jsonSlot(
         key = "customRepoBindings",
@@ -262,6 +299,15 @@ class Prefs(
     )
     private val _pinnedAppSourcesFlow = MutableStateFlow(readPinnedAppSourcesSafe())
     val pinnedAppSourcesFlow: StateFlow<Map<String, String>> = _pinnedAppSourcesFlow.asStateFlow()
+
+    val manualAppSourceOverrides: PrefSlot<Map<String, String>> = jsonSlot(
+        key = "manualAppSourceOverrides",
+        type = object : TypeToken<Map<String, String>>() {}.type,
+        defProvider = { emptyMap() },
+        onChanged = { _manualAppSourceOverridesFlow.value = it }
+    )
+    private val _manualAppSourceOverridesFlow = MutableStateFlow(readManualAppSourceOverridesSafe())
+    val manualAppSourceOverridesFlow: StateFlow<Map<String, String>> = _manualAppSourceOverridesFlow.asStateFlow()
 
     val includePreReleasesGlobal: PrefSlot<Boolean> = booleanSlot("includePreReleasesGlobal", defValue = false)
     val includeSelfUpdatePreReleases: PrefSlot<Boolean> =
@@ -314,7 +360,6 @@ class Prefs(
     val a11ySunsetMinutes: PrefSlot<Int> = intSlot("a11ySunsetMinutes", defValue = SolarScheduleCalculator.UNSET_MINUTES)
     val a11yAccessibleUi: PrefSlot<Boolean> = booleanSlot("a11yAccessibleUi", defValue = true)
     val dynamicColor: PrefSlot<Boolean> = booleanSlot("dynamicColor", defValue = false)
-    val lastTab: PrefSlot<String> = stringSlot("lastTab", defValue = com.apkup.data.ui.Screen.Updates.route)
 
     val playAuthData: PrefSlot<StoredPlaySession> = jsonSlot(
         key = "playAuthData",
@@ -428,6 +473,24 @@ class Prefs(
             if (repo.id == repoId) repo.copy(enabled = enabled) else repo
         }
         fdroidRepos.put(updated)
+    }
+
+    fun renameCustomFDroidRepo(repoId: String, newName: String): Boolean = synchronized(lock) {
+        val cleanName = newName.trim()
+        if (cleanName.isEmpty()) return@synchronized false
+        var changed = false
+        val updated = readFDroidReposSafe().map { repo ->
+            if (!repo.isBuiltIn && repo.id == repoId) {
+                changed = true
+                repo.copy(name = cleanName)
+            } else {
+                repo
+            }
+        }
+        if (changed) {
+            fdroidRepos.put(updated)
+        }
+        changed
     }
 
     fun addCustomFDroidRepo(repo: FDroidRepoConfig): Boolean = synchronized(lock) {
@@ -574,6 +637,23 @@ class Prefs(
         runCatching { updateHistoryEntries.put(trimmed) }
         runCatching { successfulUpdatesCount.put(successfulUpdatesCount.get() + 1) }
         _updateHistoryFlow.value = trimmed
+        recordLastInstalledUpdateSource(entry.packageName, entry.sourceName)
+    }
+
+    fun readLastInstalledUpdateSourcesSafe(): Map<String, String> = synchronized(lock) {
+        runCatching { lastInstalledUpdateSources.get() }.getOrElse {
+            runCatching { lastInstalledUpdateSources.put(emptyMap()) }
+            emptyMap()
+        }
+    }
+
+    fun recordLastInstalledUpdateSource(packageName: String, sourceName: String) = synchronized(lock) {
+        val pkg = packageName.trim()
+        val src = sourceName.trim()
+        if (pkg.isBlank() || src.isBlank()) return@synchronized
+        val current = readLastInstalledUpdateSourcesSafe()
+        if (current[pkg] == src) return@synchronized
+        lastInstalledUpdateSources.put(current + (pkg to src))
     }
 
     fun ensureFirstLaunchTimestamp(nowMillis: Long = System.currentTimeMillis()): Long = synchronized(lock) {
@@ -716,10 +796,11 @@ class Prefs(
 
     fun addWatchedApp(entry: WatchedAppEntry) = synchronized(lock) {
         val pkg = entry.packageName.trim()
-        if (pkg.isBlank()) return@synchronized
+        if (!ApkIntegrityVerifier.isValidPackageName(pkg)) return@synchronized
         val normalizedEntry = entry.copy(
             packageName = pkg,
-            appName = entry.appName.trim().ifBlank { pkg }
+            appName = entry.appName.trim().take(200).ifBlank { pkg },
+            seenVersion = entry.seenVersion.trim().take(100)
         )
         val updated = readWatchedAppsSafe()
             .filterNot { it.packageName.equals(pkg, ignoreCase = true) } + normalizedEntry
@@ -827,6 +908,29 @@ class Prefs(
             current[pkg] = normalizedKey
         }
         pinnedAppSources.put(current)
+    }
+
+    fun readManualAppSourceOverridesSafe(): Map<String, String> = synchronized(lock) {
+        val validNames = com.apkup.data.ui.AppSourceSubFilter.entries.mapTo(HashSet()) { it.name }
+        runCatching { manualAppSourceOverrides.get() }
+            .getOrDefault(emptyMap())
+            .filter { (pkg, subName) ->
+                pkg.isNotBlank() && subName in validNames
+            }
+    }
+
+    fun setManualAppSourceOverride(packageName: String, subFilterName: String?) = synchronized(lock) {
+        val pkg = packageName.trim()
+        if (pkg.isBlank()) return@synchronized
+        val current = readManualAppSourceOverridesSafe().toMutableMap()
+        val validNames = com.apkup.data.ui.AppSourceSubFilter.entries.mapTo(HashSet()) { it.name }
+        val normalized = subFilterName?.trim()?.takeIf { it in validNames }
+        if (normalized == null) {
+            current.remove(pkg)
+        } else {
+            current[pkg] = normalized
+        }
+        manualAppSourceOverrides.put(current)
     }
 
     fun markWatchedAppSeen(packageName: String, versionName: String, versionCode: Long) = synchronized(lock) {
@@ -969,6 +1073,19 @@ class Prefs(
         if (key !in current) {
             incompatibleVersionKeys.put((current + key).takeLast(200))
         }
+    }
+
+    fun readPendingExternalUpdatesSafe(): Map<String, com.apkup.util.ExternalUpdateTracker.PendingExternalUpdate> =
+        synchronized(lock) {
+            runCatching { pendingExternalUpdates.get() }
+                .getOrDefault(emptyMap())
+                .filter { (pkg, entry) -> pkg.isNotBlank() && entry.packageName.isNotBlank() }
+        }
+
+    fun writePendingExternalUpdates(
+        entries: Map<String, com.apkup.util.ExternalUpdateTracker.PendingExternalUpdate>
+    ) = synchronized(lock) {
+        pendingExternalUpdates.put(entries.filter { (pkg, entry) -> pkg.isNotBlank() && entry.packageName.isNotBlank() })
     }
 
     fun isVersionMarkedIncompatible(packageName: String, versionCode: Long): Boolean = synchronized(lock) {

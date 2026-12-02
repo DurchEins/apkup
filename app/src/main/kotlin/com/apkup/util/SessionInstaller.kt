@@ -75,7 +75,8 @@ interface ShizukuBridge {
     fun executeShizukuInstall(
         id: Int,
         packageName: String,
-        parts: List<InstallPart>
+        parts: List<InstallPart>,
+        allowDowngrade: Boolean = false
     ): Boolean
 }
 
@@ -150,7 +151,7 @@ class SessionInstaller internal constructor(
     }
 
     private val rootInstaller: RootInstaller by lazy {
-        rootInstallerOverride ?: RootInstaller()
+        rootInstallerOverride ?: RootInstaller(context = context)
     }
 
     /**
@@ -676,8 +677,9 @@ class SessionInstaller internal constructor(
         override fun executeShizukuInstall(
             id: Int,
             packageName: String,
-            parts: List<InstallPart>
-        ): Boolean = installWithShizuku(id, packageName, parts)
+            parts: List<InstallPart>,
+            allowDowngrade: Boolean
+        ): Boolean = installWithShizuku(id, packageName, parts, allowDowngrade)
     }
 
     /**
@@ -704,7 +706,8 @@ class SessionInstaller internal constructor(
     private fun installWithShizuku(
         id: Int,
         packageName: String,
-        parts: List<InstallPart>
+        parts: List<InstallPart>,
+        allowDowngrade: Boolean = false
     ): Boolean {
         val ctx = requireNotNull(context) { "Android Context required for native Shizuku install" }
         if (!ApkIntegrityVerifier.isValidPackageName(packageName)) {
@@ -755,7 +758,8 @@ class SessionInstaller internal constructor(
             ApkIntegrityVerifier.verifyStagedApkFiles(
                 context = ctx,
                 expectedPackageName = packageName,
-                stagedFiles = stagedFiles.map { (_, f) -> f to null }
+                stagedFiles = stagedFiles.map { (_, f) -> f to null },
+                allowDowngrade = allowDowngrade
             )
 
             // Always bind session to `-p packageName` and preserve original installingPackageName (F-12a, HIGH-01)
@@ -763,11 +767,21 @@ class SessionInstaller internal constructor(
             val needsLowTargetBypass = stagedFiles.firstOrNull()?.second?.let { f ->
                 ApkCompatibilityChecker.checkStagedTarget(ctx, f.parentFile ?: f).needsLowTargetSdkBypass
             } ?: false
-            val createArgs = if (needsLowTargetBypass && Build.VERSION.SDK_INT >= 34) {
-                arrayOf("pm", "install-create", "-r", "--bypass-low-target-sdk-block", "-p", packageName, "-i", installerPkg)
-            } else {
-                arrayOf("pm", "install-create", "-r", "-p", packageName, "-i", installerPkg)
-            }
+            val createArgs = buildList {
+                add("pm")
+                add("install-create")
+                add("-r")
+                if (allowDowngrade) {
+                    add("-d")
+                }
+                if (needsLowTargetBypass && Build.VERSION.SDK_INT >= 34) {
+                    add("--bypass-low-target-sdk-block")
+                }
+                add("-p")
+                add(packageName)
+                add("-i")
+                add(installerPkg)
+            }.toTypedArray()
             val createOutput = runShizukuCommand(shizukuService, createArgs)
             val createdSessionId = Regex("\\[(\\d+)]").find(createOutput)?.groupValues?.getOrNull(1)
                 ?: throw IOException("Could not parse Shizuku install session ID from: $createOutput")
@@ -1338,11 +1352,13 @@ class SessionInstaller internal constructor(
         }
 
         val syntheticId = (packageName.hashCode() and 0x7FFFFFFF).coerceAtLeast(1)
+        var shizukuErr: String? = null
         if (prefs.useShizukuInstaller.get() && ensureShizukuReadyAndAuthorized() == ShizukuAvailability.READY) {
-            val shizukuOk = runCatching {
-                shizukuBridge.executeShizukuInstall(syntheticId, packageName, parts)
-            }.getOrDefault(false)
-            if (shizukuOk) {
+            val shizukuRes = runCatching {
+                shizukuBridge.executeShizukuInstall(syntheticId, packageName, parts, allowDowngrade = true)
+            }
+            shizukuErr = shizukuRes.exceptionOrNull()?.message
+            if (shizukuRes.getOrDefault(false)) {
                 return@withContext RollbackInstallResult(success = true, usedRoot = false)
             }
         }
@@ -1350,7 +1366,11 @@ class SessionInstaller internal constructor(
         val ok = kotlinx.coroutines.withTimeoutOrNull(120_000L) {
             installWithPackageInstaller(syntheticId, packageName, parts)
         } ?: false
-        RollbackInstallResult(success = ok, usedRoot = false)
+        RollbackInstallResult(
+            success = ok,
+            usedRoot = false,
+            details = if (!ok) shizukuErr.orEmpty() else ""
+        )
     }
 
     fun checkPermission(): Boolean {

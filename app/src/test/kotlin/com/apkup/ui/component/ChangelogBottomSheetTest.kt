@@ -166,12 +166,16 @@ class ChangelogBottomSheetTest {
             File("app/src/main/assets/changelog")
         ).first { it.exists() }
 
-        listOf("1.48_de.md", "1.48_en.md").forEach { fileName ->
+        listOf("1.49_de.md", "1.49_en.md").forEach { fileName ->
             val raw = File(assetDir, fileName).readText(Charsets.UTF_8)
-            val doc = parseChangelogDocument(raw, "1.48.0+245")
-            assertEquals("Expected 2 real month sections (November & October) in $fileName", 2, doc.monthSections.size)
-            assertTrue("Expected at least 3 November releases in $fileName", doc.monthSections[0].releases.size >= 3)
-            assertTrue("Expected at least 7 October releases in $fileName", doc.monthSections[1].releases.size >= 7)
+            val doc = parseChangelogDocument(raw, "1.49.0+263")
+            assertEquals("Expected 3 real month sections (December, November & October) in $fileName", 3, doc.monthSections.size)
+            assertTrue("Expected at least 1 December release in $fileName", doc.monthSections[0].releases.isNotEmpty())
+            val latestRelease = doc.monthSections[0].releases.first()
+            val expectedSideNote = if (fileName.endsWith("_de.md")) "Kleine Randnotiz" else "Quick Side Note"
+            assertEquals("Expected closing side note in $fileName", expectedSideNote, latestRelease.entries.last().title)
+            assertTrue("Expected at least 3 November releases in $fileName", doc.monthSections[1].releases.size >= 3)
+            assertTrue("Expected at least 7 October releases in $fileName", doc.monthSections[2].releases.size >= 7)
             doc.monthSections.flatMap { it.releases }.forEach { release ->
                 assertTrue(release.date.isNotBlank())
                 assertTrue(release.version.isNotBlank())

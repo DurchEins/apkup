@@ -38,6 +38,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -48,11 +51,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +91,106 @@ fun sourcePriorityLabel(key: String): String = when (key) {
     SourcePriorityKeys.GITLAB -> stringResource(R.string.source_gitlab)
     SourcePriorityKeys.APKMIRROR -> stringResource(R.string.source_apkmirror)
     else -> key
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SourcePriorityAndHealthBottomSheet(
+    order: List<String>,
+    onMove: (index: Int, delta: Int) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+    initialTabIndex: Int = 0
+) {
+    val sheetState = rememberExpandedModalSheetState()
+    val isAccessibleSheet = ApkUpTheme.isAccessibleUi
+    var selectedTab by rememberSaveable(initialTabIndex) {
+        mutableIntStateOf(initialTabIndex.coerceIn(0, 1))
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = if (isAccessibleSheet) null else {
+            { androidx.compose.material3.BottomSheetDefaults.DragHandle() }
+        },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_source_priority_status_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                if (selectedTab == 0) {
+                    TextButton(onClick = onReset) {
+                        Icon(
+                            imageVector = Icons.Rounded.RestartAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.settings_source_priority_reset))
+                    }
+                }
+            }
+
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                val tabs = listOf(
+                    stringResource(R.string.settings_source_tab_priority),
+                    stringResource(R.string.settings_source_tab_health)
+                )
+                tabs.forEachIndexed { idx, label ->
+                    SegmentedButton(
+                        selected = selectedTab == idx,
+                        onClick = { selectedTab = idx },
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabs.size),
+                        icon = {}
+                    ) {
+                        Text(
+                            text = label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            if (selectedTab == 0) {
+                SourcePriorityTabContent(
+                    order = order,
+                    onMove = onMove,
+                    onDismiss = onDismiss
+                )
+            } else {
+                SourceHealthTabContent()
+                if (isAccessibleSheet) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text(stringResource(R.string.a11y_close_action))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -135,27 +241,42 @@ fun SourcePriorityBottomSheet(
                 }
             }
 
-            Text(
-                text = stringResource(R.string.settings_source_priority_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            SourcePriorityTabContent(
+                order = order,
+                onMove = onMove,
+                onDismiss = onDismiss
             )
+        }
+    }
+}
 
-            val haptics = LocalHapticFeedback.current
-            val spacingPx = with(LocalDensity.current) { 8.dp.toPx() }
-            val currentOrder by rememberUpdatedState(order)
-            var draggingKey by remember { mutableStateOf<String?>(null) }
-            var dragOffsetY by remember { mutableFloatStateOf(0f) }
-            val itemHeights = remember { mutableStateMapOf<String, Int>() }
+@Composable
+fun SourcePriorityTabContent(
+    order: List<String>,
+    onMove: (index: Int, delta: Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Text(
+        text = stringResource(R.string.settings_source_priority_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 
-            val isAccessibleUi = com.apkup.ui.theme.ApkUpTheme.isAccessibleUi
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                order.forEachIndexed { index, key ->
+    val haptics = LocalHapticFeedback.current
+    val spacingPx = with(LocalDensity.current) { 8.dp.toPx() }
+    val currentOrder by rememberUpdatedState(order)
+    var draggingKey by remember { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val itemHeights = remember { mutableStateMapOf<String, Int>() }
+
+    val isAccessibleUi = com.apkup.ui.theme.ApkUpTheme.isAccessibleUi
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        order.forEachIndexed { index, key ->
                     key(key) {
                         val isDragging = !isAccessibleUi && draggingKey == key
                         Surface(
@@ -344,8 +465,6 @@ fun SourcePriorityBottomSheet(
                 }
             }
         }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -554,8 +673,6 @@ fun SourceHealthBottomSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberExpandedModalSheetState()
-    val entries = remember { com.apkup.util.SourceHealthTracker.snapshot() }
-    val nowMillis = remember { System.currentTimeMillis() }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -576,83 +693,155 @@ fun SourceHealthBottomSheet(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Text(
-                text = stringResource(R.string.settings_source_health_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            SourceHealthTabContent()
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+    }
+}
 
-            if (entries.isEmpty()) {
+@Composable
+fun SourceHealthTabContent() {
+    val entriesMap by com.apkup.util.SourceHealthTracker.entriesFlow.collectAsStateWithLifecycle()
+    val entries = remember(entriesMap) {
+        entriesMap.values.sortedBy { it.sourceName.lowercase() }
+    }
+    val initialNow = System.currentTimeMillis()
+    val hasActiveCountdown = entries.any {
+        it.isCooldownActive(initialNow) || it.remainingRateLimitResetSeconds(initialNow) > 0L
+    }
+    val nowMillis = rememberLiveClockMillis(highFrequency = hasActiveCountdown)
+    val hasHealthError = entries.any { it.hasRecentError }
+    val hasHealthLimit = entries.any {
+        it.isCooldownActive(nowMillis) ||
+            (it.rateLimitRemaining == 0 && it.remainingRateLimitResetSeconds(nowMillis) > 0L)
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.settings_source_health_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        val pillColor = when {
+            hasHealthError -> MaterialTheme.colorScheme.error
+            hasHealthLimit -> MaterialTheme.colorScheme.tertiary
+            else -> androidx.compose.ui.graphics.Color(0xFF4ADE80)
+        }
+        val pillLabel = when {
+            hasHealthError -> stringResource(R.string.settings_source_health_pill_error)
+            hasHealthLimit -> stringResource(R.string.settings_source_health_pill_limit)
+            else -> stringResource(R.string.settings_source_health_pill_ready)
+        }
+        Surface(
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = pillColor.copy(alpha = 0.14f)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(pillColor)
+                )
+                Text(
+                    text = pillLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pillColor,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+
+    if (entries.isEmpty()) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = stringResource(R.string.source_health_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp)
+            )
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            entries.forEach { entry ->
+                val cooldownSec = entry.remainingCooldownSeconds(nowMillis)
+                val resetSec = entry.remainingRateLimitResetSeconds(nowMillis)
+                val quotaSuffix = if (entry.rateLimitRemaining != null && entry.rateLimitTotal != null) {
+                    " · ${entry.rateLimitRemaining}/${entry.rateLimitTotal}"
+                } else ""
+                val statusText = when {
+                    cooldownSec > 0L -> stringResource(
+                        R.string.source_health_status_cooldown_live,
+                        formatLiveCountdown(cooldownSec)
+                    ) + quotaSuffix
+                    entry.rateLimitRemaining == 0 && resetSec > 0L -> stringResource(
+                        R.string.source_health_status_cooldown_live,
+                        formatLiveCountdown(resetSec)
+                    ) + quotaSuffix
+                    entry.hasRecentError -> stringResource(R.string.source_health_status_error, entry.lastErrorMessage) + quotaSuffix
+                    else -> stringResource(R.string.source_health_status_ok, entry.lastFoundUpdates, entry.lastDurationMillis) + quotaSuffix
+                }
+                val statusColor = when {
+                    cooldownSec > 0L -> MaterialTheme.colorScheme.tertiary
+                    entry.hasRecentError -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.primary
+                }
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = stringResource(R.string.source_health_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    entries.forEach { entry ->
-                        val cooldownSec = entry.remainingCooldownSeconds(nowMillis)
-                        val statusText = when {
-                            cooldownSec > 0L -> stringResource(R.string.source_health_status_cooldown, cooldownSec)
-                            entry.hasRecentError -> stringResource(R.string.source_health_status_error, entry.lastErrorMessage)
-                            else -> stringResource(R.string.source_health_status_ok, entry.lastFoundUpdates, entry.lastDurationMillis)
-                        }
-                        val statusColor = when {
-                            cooldownSec > 0L -> MaterialTheme.colorScheme.tertiary
-                            entry.hasRecentError -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.primary
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(resolveScanSourceIcon(entry.sourceName)),
-                                    contentDescription = null,
-                                    tint = statusColor,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = entry.sourceName,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = statusText,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = statusColor,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(resolveScanSourceIcon(entry.sourceName)),
+                            contentDescription = null,
+                            tint = statusColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = entry.sourceName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = statusColor,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(4.dp))
         }
     }
 }
@@ -993,10 +1182,6 @@ fun RollbackSettingsBottomSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberExpandedModalSheetState()
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val formattedSize = remember(context, backupTotalBytes) {
-        android.text.format.Formatter.formatShortFileSize(context, backupTotalBytes)
-    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1018,192 +1203,229 @@ fun RollbackSettingsBottomSheet(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Text(
-                text = stringResource(R.string.settings_rollback_sheet_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            RollbackSettingsContent(
+                enabled = enabled,
+                budgetMb = budgetMb,
+                maxAgeDays = maxAgeDays,
+                backupCount = backupCount,
+                backupTotalBytes = backupTotalBytes,
+                onToggleEnabled = onToggleEnabled,
+                onBudgetSelected = onBudgetSelected,
+                onMaxAgeSelected = onMaxAgeSelected,
+                onClearAllBackups = onClearAllBackups
             )
+        }
+    }
+}
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .toggleable(
-                            value = enabled,
-                            role = Role.Switch,
-                            onValueChange = onToggleEnabled
-                        )
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_rollback_backups_title),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(checked = enabled, onCheckedChange = null)
-                }
-            }
+@Composable
+fun RollbackSettingsContent(
+    enabled: Boolean,
+    budgetMb: Int,
+    maxAgeDays: Int,
+    backupCount: Int,
+    backupTotalBytes: Long,
+    onToggleEnabled: (Boolean) -> Unit,
+    onBudgetSelected: (Int) -> Unit,
+    onMaxAgeSelected: (Int) -> Unit,
+    onClearAllBackups: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val formattedSize = remember(context, backupTotalBytes) {
+        android.text.format.Formatter.formatShortFileSize(context, backupTotalBytes)
+    }
 
-            Text(
-                text = stringResource(R.string.settings_rollback_budget_title),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.settings_rollback_sheet_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                com.apkup.util.RollbackBackupManager.BUDGET_OPTIONS_MB.forEach { optionMb ->
-                    val selected = budgetMb == optionMb
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (selected && enabled) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .selectable(
-                                selected = selected,
-                                enabled = enabled,
-                                role = Role.RadioButton
-                            ) { onBudgetSelected(optionMb) }
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = rollbackBudgetLabel(optionMb),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = when {
-                                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                    selected -> MaterialTheme.colorScheme.onPrimaryContainer
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.settings_rollback_ttl_title),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                com.apkup.util.RollbackBackupManager.MAX_AGE_OPTIONS_DAYS.forEach { optionDays ->
-                    val selected = maxAgeDays == optionDays
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (selected && enabled) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .selectable(
-                                selected = selected,
-                                enabled = enabled,
-                                role = Role.RadioButton
-                            ) { onMaxAgeSelected(optionDays) }
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = rollbackMaxAgeLabel(optionDays),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = when {
-                                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                    selected -> MaterialTheme.colorScheme.onPrimaryContainer
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = if (backupCount > 0) {
-                            stringResource(R.string.settings_rollback_usage_summary, backupCount, formattedSize)
-                        } else {
-                            stringResource(R.string.settings_rollback_usage_empty)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    .clip(RoundedCornerShape(16.dp))
+                    .toggleable(
+                        value = enabled,
+                        role = Role.Switch,
+                        onValueChange = onToggleEnabled
                     )
-                    OutlinedButton(
-                        onClick = onClearAllBackups,
-                        enabled = backupCount > 0,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
-                        border = BorderStroke(
-                            1.dp,
-                            if (backupCount > 0) {
-                                MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                            }
-                        )
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_rollback_backups_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(checked = enabled, onCheckedChange = null)
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.settings_rollback_budget_title),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            com.apkup.util.RollbackBackupManager.BUDGET_OPTIONS_MB.forEach { optionMb ->
+                val selected = budgetMb == optionMb
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected && enabled) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .selectable(
+                            selected = selected,
+                            enabled = enabled,
+                            role = Role.RadioButton
+                        ) { onBudgetSelected(optionMb) }
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.settings_rollback_clear_all_btn),
+                            text = rollbackBudgetLabel(optionMb),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = when {
+                                !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.settings_rollback_ttl_title),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            com.apkup.util.RollbackBackupManager.MAX_AGE_OPTIONS_DAYS.forEach { optionDays ->
+                val selected = maxAgeDays == optionDays
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected && enabled) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .selectable(
+                            selected = selected,
+                            enabled = enabled,
+                            role = Role.RadioButton
+                        ) { onMaxAgeSelected(optionDays) }
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = rollbackMaxAgeLabel(optionDays),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = when {
+                                !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = if (backupCount > 0) {
+                        stringResource(R.string.settings_rollback_usage_summary, backupCount, formattedSize)
+                    } else {
+                        stringResource(R.string.settings_rollback_usage_empty)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = onClearAllBackups,
+                    enabled = backupCount > 0,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = if (ApkUpTheme.isAccessibleUi) 48.dp else 40.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (backupCount > 0) {
+                            MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        }
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.settings_rollback_clear_all_btn),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

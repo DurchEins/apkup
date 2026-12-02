@@ -189,11 +189,9 @@ object FDroidIndexEngine {
         targetFile: File,
         allowUnpinnedCert: Boolean = false
     ): String {
-        targetFile.parentFile?.mkdirs()
-        val tempFile = File(targetFile.parentFile, "${targetFile.name}.tmp")
-        val tempJar = File(targetFile.parentFile, "${targetFile.name}.jar.tmp")
-        if (tempFile.exists()) tempFile.delete()
-        if (tempJar.exists()) tempJar.delete()
+        val parentDir = targetFile.parentFile?.apply { mkdirs() }
+        val tempFile = File.createTempFile("${targetFile.name}_", ".tmp", parentDir)
+        val tempJar = File.createTempFile("${targetFile.name}_", ".jar.tmp", parentDir)
 
         try {
             val verifiedFp = verifyAndReadSignedJarEntry(
@@ -228,9 +226,9 @@ object FDroidIndexEngine {
                 tempFile.delete()
             }
             return verifiedFp
-        } catch (t: Throwable) {
-            runCatching { tempFile.delete() }
-            throw t
+        } finally {
+            runCatching { if (tempFile.exists()) tempFile.delete() }
+            runCatching { if (tempJar.exists()) tempJar.delete() }
         }
     }
 

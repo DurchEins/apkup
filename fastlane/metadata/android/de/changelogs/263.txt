@@ -1,0 +1,6 @@
+Neu in ApkUp v1.49.0:
+• Präzise Quellen- & Status-Dropdown-Filter im Apps-Tab plus 1-Tipp-Korrektur für erkannte Quellen
+• Einheitlicher Auto-Import für ApkUp, Obtainium, ObtainX & App Watcher (Zusammenführen/Ersetzen)
+• GitHub-, GitLab- & Codeberg-Stars samt automatischer Paket-Erkennung importieren
+• Live-API-Kontingente, schlaue F-Droid-Vorschläge & Browser-Download-Tracking
+• Aufgeräumtes Setup mit 3 Schnell-Modi (inkl. Root) & kompaktem 3-Tab-Hub

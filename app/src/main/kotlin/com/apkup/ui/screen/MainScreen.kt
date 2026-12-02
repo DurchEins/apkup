@@ -156,6 +156,7 @@ fun MainScreen(
     val context = LocalContext.current
     val badger = koinInject<Badger>()
     val themer = koinInject<Themer>()
+    val prefs = koinInject<com.apkup.prefs.Prefs>()
 
     val appsViewModel: AppsViewModel = koinViewModel()
     val updatesViewModel: UpdatesViewModel = koinViewModel()
@@ -182,6 +183,9 @@ fun MainScreen(
                     themer.refreshSolarTheme()
                     updatesViewModel.setAppInForeground(true)
                     settingsViewModel.refreshShizukuStatus()
+                    if (event == Lifecycle.Event.ON_RESUME && com.apkup.util.ExternalUpdateTracker.hasPending(prefs)) {
+                        appsViewModel.refresh(load = false)
+                    }
                     runCatching {
                         val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as? PowerManager
                         val isBatteryIgnoring = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
@@ -231,7 +235,7 @@ fun MainScreen(
 
     CheckNotificationIntent(mainViewModel, updatesViewModel, navController)
     IntentListener(mainViewModel, updatesViewModel, navController)
-    PackageRemovedListener(appsViewModel, updatesViewModel)
+    PackageChangeListener(appsViewModel, updatesViewModel)
 
     val theme = themer.flow().collectAsStateWithLifecycle().value
     val dynamicColor = themer.dynamicColorFlow().collectAsStateWithLifecycle().value
@@ -1133,7 +1137,7 @@ fun CheckNotificationIntent(
 }
 
 @Composable
-private fun PackageRemovedListener(
+private fun PackageChangeListener(
     appsViewModel: AppsViewModel,
     updatesViewModel: UpdatesViewModel
 ) {
@@ -1141,15 +1145,32 @@ private fun PackageRemovedListener(
     DisposableEffect(context) {
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(ctx: android.content.Context?, intent: Intent?) {
-                if (intent?.action != Intent.ACTION_PACKAGE_REMOVED) return
-                if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+                val action = intent?.action ?: return
                 val pkg = intent.data?.schemeSpecificPart?.trim().orEmpty()
                 if (pkg.isEmpty()) return
-                updatesViewModel.onPackageUninstalled(pkg)
-                appsViewModel.refresh(false)
+                val isReplacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+                when (action) {
+                    Intent.ACTION_PACKAGE_REMOVED -> {
+                        if (isReplacing) return
+                        updatesViewModel.onPackageUninstalled(pkg)
+                        appsViewModel.refresh(false)
+                    }
+                    Intent.ACTION_PACKAGE_REPLACED -> {
+                        updatesViewModel.onPackageExternallyUpdated(pkg)
+                        appsViewModel.refresh(false)
+                    }
+                    Intent.ACTION_PACKAGE_ADDED -> {
+                        if (!isReplacing) {
+                            appsViewModel.refresh(false)
+                        }
+                    }
+                }
             }
         }
-        val filter = android.content.IntentFilter(Intent.ACTION_PACKAGE_REMOVED).apply {
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
         }
         androidx.core.content.ContextCompat.registerReceiver(

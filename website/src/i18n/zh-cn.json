@@ -96,9 +96,9 @@
         "desc": "对照已安装应用验证 APK 签名证书，校验 SHA-256 摘要，检查 minSdk / ABI 兼容性，拦截降级，并使用 Google Tink AES-256-GCM 加密令牌。"
       },
       {
-        "badge": "JSON 同步",
-        "title": "Obtainium 与 App Watcher 迁移",
-        "desc": "通过交互式预览从 Obtainium 导入应用配置、自定义 F-Droid 仓库与关注列表，或将 ApkUp 绑定导出为 Obtainium JSON。"
+        "badge": "自动导入与星标",
+        "title": "Obtainium、ObtainX 与星标仓库导入",
+        "desc": "一键自动识别导入 ApkUp 备份及 Obtainium、ObtainX、App Watcher 文件，也可直接将 GitHub、GitLab 和 Codeberg 的星标仓库转为跟踪应用。"
       },
       {
         "badge": "回滚 + SAF",

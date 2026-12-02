@@ -17,12 +17,15 @@ import com.apkup.data.ui.SourceUpdateResult
 import com.apkup.data.ui.isMeaningfulVersionUpgrade
 import com.apkup.prefs.Prefs
 import com.apkup.util.ApkIntegrityVerifier
+import com.apkup.util.SourceHealthTracker
 import com.apkup.util.readUtf8Bounded
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
@@ -32,6 +35,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -52,6 +57,10 @@ class GitHubRepository(
         private const val CACHE_TTL_MS = 5L * 60L * 1_000L
         private const val WARM_CACHE_WINDOW_MS = 30_000L
         private const val MAX_SIDECAR_SHA256_BYTES = 4096
+        private const val MAX_PERSISTENT_CACHE_ENTRIES = 200
+        private const val MAX_ATOM_FALLBACK_PER_SCAN = 20
+        private const val ATOM_FALLBACK_STAGGER_MS = 250L
+        private const val MAX_ATOM_OR_HTML_BYTES = 512 * 1024
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val ALLOWED_GITHUB_ASSET_HOSTS = setOf(
             "github.com",
@@ -68,16 +77,74 @@ class GitHubRepository(
     )
 
     private val releaseCache = ConcurrentHashMap<String, CachedRelease>()
+    private val cachePersistLock = Any()
+    @Volatile
+    private var persistentCacheLoaded = false
+    @Volatile
+    private var cacheDirty = false
+
+    private fun resolveCacheFile(): File? {
+        val dir = cacheDirectory ?: context?.cacheDir ?: return null
+        return File(dir, "github_etag_cache.json")
+    }
+
+    private suspend fun ensurePersistentCacheLoaded() = withContext(Dispatchers.IO) {
+        if (persistentCacheLoaded) return@withContext
+        synchronized(cachePersistLock) {
+            if (persistentCacheLoaded) return@synchronized
+            persistentCacheLoaded = true
+            val file = resolveCacheFile() ?: return@synchronized
+            if (!file.isFile) return@synchronized
+            runCatching {
+                val type = object : TypeToken<Map<String, CachedRelease?>>() {}.type
+                val loaded: Map<String, CachedRelease?> = file.reader(Charsets.UTF_8).use {
+                    gson.fromJson(it, type)
+                } ?: emptyMap()
+                loaded.forEach { (k, v) ->
+                    val release = v?.release
+                    if (k.isNotBlank() && v != null && release != null) {
+                        releaseCache.putIfAbsent(k, v)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun persistCacheIfDirty() = withContext(Dispatchers.IO) {
+        if (!cacheDirty) return@withContext
+        val file = resolveCacheFile() ?: return@withContext
+        synchronized(cachePersistLock) {
+            if (!cacheDirty) return@synchronized
+            cacheDirty = false
+            runCatching {
+                file.parentFile?.mkdirs()
+                val snapshot = releaseCache.entries
+                    .sortedByDescending { it.value.timestamp }
+                    .take(MAX_PERSISTENT_CACHE_ENTRIES)
+                    .associate { it.key to it.value }
+                val tempFile = File(file.parentFile, "${file.name}.tmp")
+                tempFile.writer(Charsets.UTF_8).use { gson.toJson(snapshot, it) }
+                if (file.exists()) file.delete()
+                if (!tempFile.renameTo(file)) {
+                    tempFile.copyTo(file, overwrite = true)
+                    tempFile.delete()
+                }
+            }
+        }
+    }
 
     fun updates(
         apps: List<AppInstalled>,
         onBatchSuccess: suspend (List<String>) -> Unit = {}
     ): Flow<SourceUpdateResult<AppUpdate>> = flow {
         val startedAt = SystemClock.elapsedRealtime()
+        ensurePersistentCacheLoaded()
         val updates = mutableListOf<AppUpdate>()
         var successfulRequests = 0
         var failedRequests = 0
         var firstFailureReason: String? = null
+        var atomFallbackCount = 0
+        var atomFallbackBlocked = false
 
         val appBindings = apps.map { app ->
             app to repoMappingManager.getCompatibleBinding(app.packageName, app.signatureSha256)
@@ -147,17 +214,40 @@ class GitHubRepository(
                     } catch (ce: CancellationException) {
                         throw ce
                     } catch (e: Exception) {
-                        failedRequests++
-                        if (firstFailureReason == null) {
-                            firstFailureReason = e.message ?: e.javaClass.simpleName
+                        val isRateLimited = e.message?.contains("rate limit", ignoreCase = true) == true
+                        val fallbackRelease = if (isRateLimited && !atomFallbackBlocked &&
+                            atomFallbackCount < MAX_ATOM_FALLBACK_PER_SCAN && slugPair != null
+                        ) {
+                            if (atomFallbackCount > 0) delay(ATOM_FALLBACK_STAGGER_MS)
+                            atomFallbackCount++
+                            val allowPre = prefs.shouldAllowPreReleases(app.packageName)
+                            val atomRes = fetchReleaseViaAtomFallback(slugPair.first, slugPair.second, allowPre)
+                            if (atomRes.rateLimited) atomFallbackBlocked = true
+                            atomRes.release
+                        } else null
+
+                        if (fallbackRelease != null) {
+                            successfulRequests++
+                            val allowPre = prefs.shouldAllowPreReleases(app.packageName)
+                            if (!fallbackRelease.draft && (allowPre || !fallbackRelease.prerelease)) {
+                                buildAppUpdate(app, binding, fallbackRelease)?.let { update ->
+                                    updates.add(update)
+                                }
+                            }
+                        } else {
+                            failedRequests++
+                            if (firstFailureReason == null) {
+                                firstFailureReason = e.message ?: e.javaClass.simpleName
+                            }
+                            Log.w("GitHubRepository", "GitHub check failed for ${binding.repo}: ${e.javaClass.simpleName}")
                         }
-                        Log.w("GitHubRepository", "GitHub check failed for ${binding.repo}: ${e.javaClass.simpleName}")
                     }
                 }
             }
             onBatchSuccess(batch.map { it.first.packageName })
         }
 
+        persistCacheIfDirty()
         if (BuildConfig.DEBUG) {
             Log.d(
                 "GitHubRepository",
@@ -333,6 +423,12 @@ class GitHubRepository(
             .build()
 
         okHttpClient.newCall(req).execute().use { response ->
+            SourceHealthTracker.recordRateLimitHeaders(
+                sourceName = GitHubSource.name,
+                remainingRaw = response.header("x-ratelimit-remaining"),
+                totalRaw = response.header("x-ratelimit-limit"),
+                resetEpochSecondsRaw = response.header("x-ratelimit-reset")
+            )
             if (response.code == 401) {
                 throw IOException("HTTP 401 (Invalid GitHub Personal Access Token)")
             }
@@ -470,18 +566,25 @@ class GitHubRepository(
         }
 
         okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
+            val cooldownMs = SourceHealthTracker.recordRateLimitHeaders(
+                sourceName = GitHubSource.name,
+                remainingRaw = response.header("x-ratelimit-remaining"),
+                totalRaw = response.header("x-ratelimit-limit"),
+                resetEpochSecondsRaw = response.header("x-ratelimit-reset")
+            )
             if (response.code == 304 && cached != null) {
                 releaseCache[normalizedKey] = cached.copy(timestamp = System.currentTimeMillis())
+                cacheDirty = true
                 return@withContext cached.release
             }
 
             if (response.code == 403 || response.code == 429) {
                 val remaining = response.header("x-ratelimit-remaining")
                 Log.w("GitHubRepository", "GitHub rate limit / HTTP ${response.code} for $normalizedKey (remaining=$remaining)")
-                com.apkup.util.SourceHealthTracker.recordError(
+                SourceHealthTracker.recordError(
                     sourceName = GitHubSource.name,
                     message = "HTTP ${response.code} (GitHub API rate limit)",
-                    cooldownDurationMillis = 10 * 60_000L
+                    cooldownDurationMillis = cooldownMs
                 )
                 if (cached != null) return@withContext cached.release
                 throw IOException("HTTP ${response.code} (GitHub API rate limit)")
@@ -501,7 +604,7 @@ class GitHubRepository(
 
             val etag = response.header("ETag")
             val release = if (includePreReleases) {
-                val listType = object : com.google.gson.reflect.TypeToken<List<GitHubReleaseDto>>() {}.type
+                val listType = object : TypeToken<List<GitHubReleaseDto>>() {}.type
                 val list: List<GitHubReleaseDto> = runCatching {
                     gson.fromJson<List<GitHubReleaseDto>>(response.body.charStream(), listType)
                 }.getOrNull().orEmpty()
@@ -512,8 +615,116 @@ class GitHubRepository(
             }
             if (release != null) {
                 releaseCache[normalizedKey] = CachedRelease(etag, release, System.currentTimeMillis())
+                cacheDirty = true
             }
             release
+        }
+    }
+
+    private data class AtomFallbackResult(
+        val release: GitHubReleaseDto? = null,
+        val rateLimited: Boolean = false
+    )
+
+    private suspend fun fetchReleaseViaAtomFallback(
+        owner: String,
+        repoName: String,
+        includePreReleases: Boolean
+    ): AtomFallbackResult = withContext(Dispatchers.IO) {
+        return@withContext runCatching {
+            val atomHttpUrl = HttpUrl.Builder()
+                .scheme("https")
+                .host("github.com")
+                .addPathSegment(owner)
+                .addPathSegment(repoName)
+                .addPathSegment("releases.atom")
+                .build()
+            val atomUrl = atomHttpUrl.toString()
+            val atomReq = Request.Builder()
+                .url(atomHttpUrl)
+                .header("User-Agent", "ApkUp/${BuildConfig.VERSION_NAME}")
+                .build()
+            val atomXml = okHttpClient.newCall(atomReq).execute().use { resp ->
+                if (resp.code == 403 || resp.code == 429) {
+                    return@runCatching AtomFallbackResult(rateLimited = true)
+                }
+                if (!resp.isSuccessful) return@runCatching AtomFallbackResult()
+                resp.body.byteStream().use { readUtf8Bounded(it, MAX_ATOM_OR_HTML_BYTES) }
+            }
+
+            val feed = Jsoup.parse(atomXml, atomUrl, Parser.xmlParser())
+            val entries = feed.select("entry")
+            if (entries.isEmpty()) return@runCatching AtomFallbackResult()
+
+            var selectedTag: String? = null
+            var selectedTitle = ""
+            var selectedUpdated = ""
+            var selectedIsPre = false
+            for (entry in entries) {
+                val linkHref = entry.selectFirst("link[href]")?.attr("href").orEmpty()
+                val rawTag = linkHref.substringAfter("/releases/tag/", "").substringBefore('?').ifBlank {
+                    entry.selectFirst("id")?.text()?.substringAfterLast('/').orEmpty()
+                }.trim()
+                if (rawTag.isBlank()) continue
+                val clean = ReleaseAssetFilter.cleanVersionString(rawTag)
+                val isPre = ReleaseAssetFilter.isPreReleaseVersion(rawTag) ||
+                    ReleaseAssetFilter.isPreReleaseVersion(clean)
+                if (isPre && !includePreReleases) continue
+                selectedTag = rawTag
+                selectedTitle = entry.selectFirst("title")?.text()?.trim().orEmpty().ifBlank { rawTag }
+                selectedUpdated = entry.selectFirst("updated")?.text()?.trim().orEmpty()
+                selectedIsPre = isPre
+                break
+            }
+            val tag = selectedTag ?: return@runCatching AtomFallbackResult()
+
+            val expandedHttpUrl = HttpUrl.Builder()
+                .scheme("https")
+                .host("github.com")
+                .addPathSegment(owner)
+                .addPathSegment(repoName)
+                .addPathSegment("releases")
+                .addPathSegment("expanded_assets")
+                .addPathSegment(tag)
+                .build()
+            val assetsReq = Request.Builder()
+                .url(expandedHttpUrl)
+                .header("User-Agent", "ApkUp/${BuildConfig.VERSION_NAME}")
+                .build()
+            val html = okHttpClient.newCall(assetsReq).execute().use { resp ->
+                if (resp.code == 403 || resp.code == 429) {
+                    return@runCatching AtomFallbackResult(rateLimited = true)
+                }
+                if (!resp.isSuccessful) return@runCatching AtomFallbackResult()
+                resp.body.byteStream().use { readUtf8Bounded(it, MAX_ATOM_OR_HTML_BYTES) }
+            }
+
+            val htmlDoc = Jsoup.parse(html, "https://github.com")
+            val assets = htmlDoc.select("a[href]").mapNotNull { el ->
+                val absUrl = el.absUrl("href").trim()
+                if (!isAllowedGitHubAssetUrl(absUrl)) return@mapNotNull null
+                val fileName = absUrl.substringAfterLast('/').substringBefore('?')
+                if (fileName.isBlank()) return@mapNotNull null
+                GitHubAssetDto(
+                    name = fileName,
+                    size = 0L,
+                    browser_download_url = absUrl
+                )
+            }
+            if (assets.isEmpty()) return@runCatching AtomFallbackResult()
+
+            AtomFallbackResult(
+                release = GitHubReleaseDto(
+                    tag_name = tag,
+                    name = selectedTitle,
+                    published_at = selectedUpdated,
+                    prerelease = selectedIsPre,
+                    assets = assets
+                )
+            )
+        }.getOrElse { ce ->
+            if (ce is CancellationException) throw ce
+            AtomFallbackResult()
         }
     }
 }

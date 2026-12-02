@@ -36,6 +36,7 @@ class AppsRepository(
                         "Read ${apps.size} installed app(s) in ${SystemClock.elapsedRealtime() - startedAt} ms"
                     )
                 }
+                com.apkup.util.ExternalUpdateTracker.reconcileInstalledApps(apps, prefs)
                 Result.success(apps)
             } catch (cancellation: CancellationException) {
                 throw cancellation

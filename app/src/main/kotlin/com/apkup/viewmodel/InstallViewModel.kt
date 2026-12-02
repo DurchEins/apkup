@@ -54,6 +54,7 @@ abstract class InstallViewModel(
                         )
                     }
                     if (url.isNotBlank()) {
+                        com.apkup.util.ExternalUpdateTracker.markOpened(update, prefs = prefs)
                         uriHandler.openSafeHttpsUri(url)
                     }
                 }

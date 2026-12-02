@@ -593,6 +593,7 @@ class UpdatesViewModel(
 						TextSnack(stringer.get(R.string.apkmirror_cooldown_browser_fallback, update.name), visualType = com.apkup.data.snack.SnackVisualType.WARNING)
 					)
 				}
+				com.apkup.util.ExternalUpdateTracker.markOpened(update)
 				uriHandler.openSafeHttpsUri(url)
 			}
 			return
@@ -777,6 +778,14 @@ class UpdatesViewModel(
 	 * immediately after the package is uninstalled from the device.
 	 */
 	fun onPackageUninstalled(packageName: String) = viewModelScope.launchWithMutex(uiStateMutex, Dispatchers.IO) {
+		removeUninstalledOrIgnoredPackage(packageName)
+	}
+
+	/**
+	 * Immediately clears stale update entries for [packageName] when an external installer
+	 * (e.g. Play Store, browser download, or sideload) updates the app while ApkUp is running.
+	 */
+	fun onPackageExternallyUpdated(packageName: String) = viewModelScope.launchWithMutex(uiStateMutex, Dispatchers.IO) {
 		removeUninstalledOrIgnoredPackage(packageName)
 	}
 
