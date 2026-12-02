@@ -376,7 +376,12 @@ class CoreSecurityFixesTest {
         override fun requestPermission(requestCode: Int) = Unit
         override fun observeEvents(onPermissionResult: (Boolean) -> Unit, onBinderChanged: () -> Unit): () -> Unit = {}
         override suspend fun awaitPermissionResult(timeoutMs: Long): Boolean = ready
-        override fun executeShizukuInstall(id: Int, packageName: String, parts: List<InstallPart>): Boolean {
+        override fun executeShizukuInstall(
+            id: Int,
+            packageName: String,
+            parts: List<InstallPart>,
+            allowDowngrade: Boolean
+        ): Boolean {
             parts.forEach { it.openStream()?.use { stream -> stream.readBytes() } }
             return installHandler(packageName)
         }

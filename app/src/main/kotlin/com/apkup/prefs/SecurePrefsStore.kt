@@ -2,7 +2,6 @@ package com.apkup.prefs
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Base64
 import android.util.Log
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeyTemplates
@@ -12,6 +11,7 @@ import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
@@ -86,7 +86,7 @@ class InMemoryPrefsBackend : PrefsBackend {
  *    secret tokens (`githubToken`, `gitlabToken`, `playAuthData`, `apkMirrorCustomApiKey`) are kept strictly in
  *    volatile memory for the current process lifetime and are NEVER written in cleartext to disk.
  */
-class TinkSecurePrefsBackend private constructor(
+class TinkSecurePrefsBackend internal constructor(
     private val sharedPreferences: SharedPreferences,
     private val aead: Aead?
 ) : PrefsBackend {
@@ -95,10 +95,13 @@ class TinkSecurePrefsBackend private constructor(
     private val volatileSecretFallback = ConcurrentHashMap<String, String>()
 
     override fun getString(key: String, defValue: String?): String? = synchronized(lock) {
+        if (key in SECRET_KEYS) {
+            volatileSecretFallback[key]?.let { return it }
+        }
         val cipher = aead
         if (cipher == null) {
             return if (key in SECRET_KEYS) {
-                volatileSecretFallback[key] ?: defValue
+                defValue
             } else {
                 sharedPreferences.getString(fallbackPlainKey(key), defValue)
             }
@@ -106,7 +109,7 @@ class TinkSecurePrefsBackend private constructor(
         val storedKey = storageKey(key)
         val encoded = sharedPreferences.getString(storedKey, null) ?: return defValue
         return runCatching {
-            val ciphertext = Base64.decode(encoded, Base64.NO_WRAP)
+            val ciphertext = Base64.getDecoder().decode(encoded)
             val plaintext = cipher.decrypt(ciphertext, key.toByteArray(StandardCharsets.UTF_8))
             String(plaintext, StandardCharsets.UTF_8)
         }.getOrElse {
@@ -136,12 +139,14 @@ class TinkSecurePrefsBackend private constructor(
                 value.toByteArray(StandardCharsets.UTF_8),
                 key.toByteArray(StandardCharsets.UTF_8)
             )
-            val encoded = Base64.encodeToString(ciphertext, Base64.NO_WRAP)
+            val encoded = Base64.getEncoder().encodeToString(ciphertext)
             sharedPreferences.edit().putString(storageKey(key), encoded).apply()
+            volatileSecretFallback.remove(key)
         }.onFailure { e ->
             Log.e(TAG, "Failed to encrypt value for '$key'", e)
             if (key in SECRET_KEYS) {
                 volatileSecretFallback[key] = value
+                sharedPreferences.edit().remove(storageKey(key)).remove(fallbackPlainKey(key)).apply()
             }
         }
     }
@@ -165,8 +170,11 @@ class TinkSecurePrefsBackend private constructor(
         putString(key, value.toString())
 
     override fun contains(key: String): Boolean = synchronized(lock) {
+        if (key in SECRET_KEYS && volatileSecretFallback.containsKey(key)) {
+            return@synchronized true
+        }
         if (aead == null) {
-            if (key in SECRET_KEYS) volatileSecretFallback.containsKey(key)
+            if (key in SECRET_KEYS) false
             else sharedPreferences.contains(fallbackPlainKey(key))
         } else {
             sharedPreferences.contains(storageKey(key))
@@ -379,7 +387,7 @@ class TinkSecurePrefsBackend private constructor(
         }.getOrNull()
 
         private fun decryptLegacyAesGcm(key: java.security.Key, base64Payload: String): String? = runCatching {
-            val data = Base64.decode(base64Payload, Base64.NO_WRAP)
+            val data = Base64.getDecoder().decode(base64Payload)
             if (data.size <= 12) return null
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, data, 0, 12))
@@ -390,13 +398,13 @@ class TinkSecurePrefsBackend private constructor(
         private fun legacySha512Base64(text: String): String {
             val digest = MessageDigest.getInstance("SHA-512")
                 .digest(text.toByteArray(StandardCharsets.UTF_8))
-            return Base64.encodeToString(digest, Base64.NO_WRAP)
+            return Base64.getEncoder().encodeToString(digest)
         }
 
         private fun storageKey(key: String): String {
             val digest = MessageDigest.getInstance("SHA-256")
                 .digest(key.toByteArray(StandardCharsets.UTF_8))
-            return "enc_" + Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+            return "enc_" + Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
         }
 
         private fun fallbackPlainKey(key: String): String = "plain_$key"

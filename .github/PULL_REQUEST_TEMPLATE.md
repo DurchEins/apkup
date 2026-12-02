@@ -13,7 +13,7 @@
 - [ ] 📖 Documentation / website
 
 ## Testing Environment
-- **Tested on:** <!-- e.g. Physical device (Pixel 9, Android 16) / Emulator (API 35) -->
+- **Tested on:** <!-- e.g. Physical device (Pixel 9 Pro, Android 17) / Emulator (API 36) -->
 - **Install mode tested:** <!-- e.g. Standard / Shizuku / Root (su) -->
 
 ## Checklist

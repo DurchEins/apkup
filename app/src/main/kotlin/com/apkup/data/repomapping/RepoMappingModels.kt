@@ -9,7 +9,8 @@ data class RepoBinding(
     val repo: String = "",       // e.g. "TeamNewPipe/NewPipe" or "videolan/vlc-android"
     val host: String? = null,    // for custom GitLab/Forgejo instances, e.g. "gitlab.com", "codeberg.org"
     val assetFilter: String? = null,      // optional flavor substring filter, e.g. "k9mail" vs "thunderbird"
-    val assetFilterRegex: String? = null  // optional regex to match a specific APK flavor/name
+    val assetFilterRegex: String? = null, // optional regex to match a specific APK flavor/name
+    val displayLabel: String? = null      // optional user-defined label for custom instances/bindings
 ) {
     @Suppress("SENSELESS_COMPARISON")
     val isGitHub: Boolean
@@ -137,6 +138,10 @@ data class GitLabLinkDto(
 object ReleaseAssetFilter {
 
     const val MAX_REGEX_LENGTH = 256
+    const val MAX_MATCH_INPUT_LENGTH = 256
+    private const val MAX_UNBOUNDED_QUANTIFIERS = 4
+    private const val INVERTED_PREFIX = "^(?!.*(?:"
+    private const val INVERTED_SUFFIX = ")).*$"
 
     private val KNOWN_INCOMPATIBLE_ABIS = mapOf(
         "x86" to setOf("x86", "i386", "i686"),
@@ -145,9 +150,14 @@ object ReleaseAssetFilter {
         "arm64-v8a" to setOf("arm64-v8a", "arm64", "aarch64")
     )
 
+    private data class RegexGroupState(
+        var hasQuantifier: Boolean = false,
+        var hasAlternation: Boolean = false
+    )
+
     /**
      * Compiles [pattern] into a case-insensitive [Regex] after enforcing [MAX_REGEX_LENGTH] and
-     * rejecting nested unbounded quantifiers (e.g. `(a+)+`, `(.*)*`) that can trigger ReDoS.
+     * rejecting nested/alternating/chained unbounded quantifiers and backreferences that can trigger ReDoS.
      */
     fun compileSafeRegex(pattern: String?): Regex? {
         val trimmed = pattern?.trim()?.takeIf { it.isNotEmpty() } ?: return null
@@ -163,12 +173,26 @@ object ReleaseAssetFilter {
     }
 
     private fun hasNestedQuantifierRisk(pattern: String): Boolean {
-        val groupHasQuantifier = ArrayDeque<Boolean>()
+        // Unwrap Obtainium's known safe inverted wrapper so its inner expression is checked cleanly
+        val target = if (pattern.startsWith(INVERTED_PREFIX) && pattern.endsWith(INVERTED_SUFFIX) &&
+            pattern.length > INVERTED_PREFIX.length + INVERTED_SUFFIX.length
+        ) {
+            pattern.substring(INVERTED_PREFIX.length, pattern.length - INVERTED_SUFFIX.length)
+        } else {
+            pattern
+        }
+
+        val groupStack = ArrayDeque<RegexGroupState>()
         var inCharClass = false
+        var unboundedQuantifiers = 0
         var i = 0
-        while (i < pattern.length) {
-            val ch = pattern[i]
+        while (i < target.length) {
+            val ch = target[i]
             if (ch == '\\') {
+                val escaped = target.getOrNull(i + 1)
+                if (escaped != null && (escaped in '1'..'9' || escaped == 'k')) {
+                    return true
+                }
                 i += 2
                 continue
             }
@@ -179,23 +203,45 @@ object ReleaseAssetFilter {
             }
             when (ch) {
                 '[' -> inCharClass = true
-                '(' -> groupHasQuantifier.addLast(false)
+                '(' -> groupStack.addLast(RegexGroupState())
                 ')' -> {
-                    val innerQuantified = if (groupHasQuantifier.isEmpty()) false else groupHasQuantifier.removeLast()
-                    val (outerQuantified, nextIdx) = consumeQuantifier(pattern, i + 1)
-                    if (innerQuantified && outerQuantified) return true
-                    if (outerQuantified || innerQuantified) {
-                        markParentQuantified(groupHasQuantifier)
+                    val state = if (groupStack.isEmpty()) null else groupStack.removeLast()
+                    val (outerQuantified, outerUnbounded, nextIdx) = consumeQuantifier(target, i + 1)
+                    if (outerUnbounded) {
+                        unboundedQuantifiers++
+                        if (unboundedQuantifiers > MAX_UNBOUNDED_QUANTIFIERS) return true
+                    }
+                    if (outerQuantified && state != null && (state.hasQuantifier || state.hasAlternation)) {
+                        return true
+                    }
+                    if (outerQuantified || (state?.hasQuantifier == true)) {
+                        markParentQuantified(groupStack)
                     }
                     i = nextIdx
                     continue
                 }
-                '*', '+' -> markParentQuantified(groupHasQuantifier)
+                '|' -> {
+                    if (groupStack.isNotEmpty()) {
+                        groupStack[groupStack.lastIndex].hasAlternation = true
+                    }
+                }
+                '*', '+' -> {
+                    unboundedQuantifiers++
+                    if (unboundedQuantifiers > MAX_UNBOUNDED_QUANTIFIERS) return true
+                    markParentQuantified(groupStack)
+                    val nextIdx = skipQuantifierModifier(target, i + 1)
+                    i = nextIdx
+                    continue
+                }
                 '{' -> {
-                    val (boundedQuantified, nextIdx) = consumeBraceQuantifier(pattern, i)
+                    val (boundedQuantified, isUnbounded, nextIdx) = consumeBraceQuantifier(target, i)
                     if (boundedQuantified) {
-                        markParentQuantified(groupHasQuantifier)
-                        i = nextIdx
+                        if (isUnbounded) {
+                            unboundedQuantifiers++
+                            if (unboundedQuantifiers > MAX_UNBOUNDED_QUANTIFIERS) return true
+                        }
+                        markParentQuantified(groupStack)
+                        i = skipQuantifierModifier(target, nextIdx)
                         continue
                     }
                 }
@@ -205,38 +251,40 @@ object ReleaseAssetFilter {
         return false
     }
 
-    private fun markParentQuantified(stack: ArrayDeque<Boolean>) {
+    private fun markParentQuantified(stack: ArrayDeque<RegexGroupState>) {
         if (stack.isNotEmpty()) {
-            stack[stack.lastIndex] = true
+            stack[stack.lastIndex].hasQuantifier = true
         }
     }
 
-    private fun consumeQuantifier(pattern: String, startIndex: Int): Pair<Boolean, Int> {
-        if (startIndex >= pattern.length) return false to startIndex
+    private fun consumeQuantifier(pattern: String, startIndex: Int): Triple<Boolean, Boolean, Int> {
+        if (startIndex >= pattern.length) return Triple(false, false, startIndex)
         return when (pattern[startIndex]) {
-            '*', '+' -> true to skipQuantifierModifier(pattern, startIndex + 1)
+            '*', '+' -> Triple(true, true, skipQuantifierModifier(pattern, startIndex + 1))
             '{' -> {
-                val (isRepeat, nextIdx) = consumeBraceQuantifier(pattern, startIndex)
-                if (isRepeat) true to skipQuantifierModifier(pattern, nextIdx) else false to startIndex
+                val (isRepeat, isUnbounded, nextIdx) = consumeBraceQuantifier(pattern, startIndex)
+                if (isRepeat) Triple(true, isUnbounded, skipQuantifierModifier(pattern, nextIdx))
+                else Triple(false, false, startIndex)
             }
-            else -> false to startIndex
+            else -> Triple(false, false, startIndex)
         }
     }
 
-    private fun consumeBraceQuantifier(pattern: String, startIndex: Int): Pair<Boolean, Int> {
-        if (startIndex >= pattern.length || pattern[startIndex] != '{') return false to startIndex
+    private fun consumeBraceQuantifier(pattern: String, startIndex: Int): Triple<Boolean, Boolean, Int> {
+        if (startIndex >= pattern.length || pattern[startIndex] != '{') return Triple(false, false, startIndex)
         val close = pattern.indexOf('}', startIndex + 1)
-        if (close == -1) return false to startIndex
+        if (close == -1) return Triple(false, false, startIndex)
         val body = pattern.substring(startIndex + 1, close)
         val parts = body.split(',')
-        if (parts.size > 2) return false to startIndex
-        val min = parts[0].toIntOrNull() ?: return false to startIndex
+        if (parts.size > 2) return Triple(false, false, startIndex)
+        val min = parts[0].toIntOrNull() ?: return Triple(false, false, startIndex)
+        val isUnbounded = parts.size == 2 && parts[1].isEmpty()
         val max = if (parts.size == 2) {
-            if (parts[1].isEmpty()) Int.MAX_VALUE else parts[1].toIntOrNull() ?: return false to startIndex
+            if (parts[1].isEmpty()) Int.MAX_VALUE else parts[1].toIntOrNull() ?: return Triple(false, false, startIndex)
         } else {
             min
         }
-        return (max > 1) to (close + 1)
+        return Triple(max > 1, isUnbounded, close + 1)
     }
 
     private fun skipQuantifierModifier(pattern: String, index: Int): Int {
@@ -261,7 +309,7 @@ object ReleaseAssetFilter {
             val fname = getFilename(asset)
             fname.endsWith(".apk", ignoreCase = true) &&
                 (requiredLower == null || fname.lowercase(Locale.ROOT).contains(requiredLower)) &&
-                (compiledRegex == null || compiledRegex.containsMatchIn(fname))
+                (compiledRegex == null || (fname.length <= MAX_MATCH_INPUT_LENGTH && compiledRegex.containsMatchIn(fname)))
         }
         if (apkAssets.isEmpty()) return null
 

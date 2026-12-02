@@ -96,9 +96,9 @@
         "desc": "インストール済みアプリとAPK署名証明書を照合し、SHA-256ダイジェスト・minSdk・ABI互換性を確認。ダウングレードを阻止し、トークンをGoogle Tink AES-256-GCMで暗号化します。"
       },
       {
-        "badge": "JSON Sync",
-        "title": "Obtainium & App Watcherからの移行",
-        "desc": "対話型プレビュー付きでObtainiumからアプリ設定・カスタムF-Droidリポジトリ・ウォッチリストを取り込み、ApkUpの設定をObtainium JSONへ書き出すこともできます。"
+        "badge": "自動取込・Star連携",
+        "title": "Obtainium・ObtainX・Star リポジトリ取込",
+        "desc": "ApkUp バックアップや Obtainium / ObtainX / App Watcher ファイルを1タップで自動判別インポートし、GitHub・GitLab・Codeberg の Star リポジトリも直接取り込めます。"
       },
       {
         "badge": "Rollback + SAF",

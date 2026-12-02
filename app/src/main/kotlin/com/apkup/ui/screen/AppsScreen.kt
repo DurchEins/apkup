@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,7 +56,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -74,9 +77,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Check
@@ -85,6 +90,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -152,6 +158,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -164,11 +171,15 @@ import com.apkup.R
 import com.apkup.data.repomapping.RepoBinding
 import com.apkup.data.snack.TextSnack
 import com.apkup.data.ui.AppInstalled
-import com.apkup.data.ui.AppsQuickFilter
+import com.apkup.data.ui.AppSourceGroup
+import com.apkup.data.ui.AppSourceSubFilter
+import com.apkup.data.ui.AppStatusFilter
+import com.apkup.data.ui.AppsFilterState
 import com.apkup.data.ui.AppsSortOrder
 import com.apkup.data.ui.AppsUiState
 import com.apkup.data.ui.InstallOrigin
 import com.apkup.data.ui.filterAndSortInstalledApps
+import com.apkup.data.ui.resolveAppSourceSubFilter
 import com.apkup.repository.RepoMappingManager
 import com.apkup.ui.component.AppEmptyState
 import com.apkup.ui.component.CollapsibleScrollHeader
@@ -222,17 +233,20 @@ fun AppsScreenSuccess(
 	val searchQuery by viewModel.searchQuery().collectAsStateWithLifecycle()
 	val pinnedAppSources by viewModel.pinnedAppSources().collectAsStateWithLifecycle()
 	var pinTargetApp by remember { mutableStateOf<AppInstalled?>(null) }
-	val quickFilter by viewModel.quickFilter().collectAsStateWithLifecycle()
+	val filterState by viewModel.filterState().collectAsStateWithLifecycle()
 	val scopeTab by viewModel.scopeTab().collectAsStateWithLifecycle()
 	val viewMode by viewModel.viewMode().collectAsStateWithLifecycle()
 	val showSystemApps by viewModel.showSystemAppsFlow.collectAsStateWithLifecycle()
 	val customBindings by viewModel.customRepoBindingsFlow.collectAsStateWithLifecycle()
-	val mappedPackages = remember(customBindings, state.apps) { viewModel.getMappedPackages() }
+	val lastInstalledUpdateSources by viewModel.lastInstalledUpdateSourcesFlow.collectAsStateWithLifecycle()
+	val manualAppSourceOverrides by viewModel.manualAppSourceOverridesFlow().collectAsStateWithLifecycle()
+	val builtInBindings = remember(state.apps) { viewModel.getKnownBindings() }
 	var searchExpanded by rememberSaveable { mutableStateOf(false) }
 	var showHistorySheet by rememberSaveable { mutableStateOf(false) }
 	var showWatchAppSheet by rememberSaveable { mutableStateOf(false) }
+	var watchAddedEasterEggTick by remember { mutableIntStateOf(0) }
 	var showShareScopeDialog by rememberSaveable { mutableStateOf(false) }
-	var sortOrder by rememberSaveable { mutableStateOf(AppsSortOrder.NAME_ASC) }
+	var sortOrder by rememberSaveable { mutableStateOf(viewModel.getAppsSortOrder()) }
 	val snackBar: SnackBar = koinInject()
 	val themer: Themer = koinInject()
 	val configuredGridColumns by themer.appsGridColumnsFlow().collectAsStateWithLifecycle()
@@ -258,14 +272,65 @@ fun AppsScreenSuccess(
 		}
 	}
 
+	val (subFilterCounts, resolvedSubFilterByPkg) = remember(
+		scopedApps,
+		customBindings,
+		builtInBindings,
+		pinnedAppSources,
+		lastInstalledUpdateSources,
+		manualAppSourceOverrides
+	) {
+		val counts = mutableMapOf<AppSourceSubFilter, Int>()
+		val byPkg = HashMap<String, AppSourceSubFilter>(scopedApps.size)
+		for (app in scopedApps) {
+			val manualSub = manualAppSourceOverrides[app.packageName]?.let { raw ->
+				AppSourceSubFilter.entries.firstOrNull { it.name == raw }
+			}
+			val sub = resolveAppSourceSubFilter(
+				app = app,
+				customBinding = customBindings[app.packageName],
+				builtInBinding = builtInBindings[app.packageName],
+				pinnedSourceKey = pinnedAppSources[app.packageName],
+				lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
+				manualOverrideSubFilter = manualSub
+			)
+			byPkg[app.packageName] = sub
+			counts[sub] = (counts[sub] ?: 0) + 1
+		}
+		counts to byPkg
+	}
+
+	val statusCounts = remember(scopedApps) {
+		val recentCutoff = System.currentTimeMillis() - (30L * 24L * 60L * 60L * 1_000L)
+		mapOf(
+			AppStatusFilter.WATCHED to scopedApps.count { it.isWatchedOnly },
+			AppStatusFilter.RECENTLY_UPDATED to scopedApps.count { it.lastUpdateTime >= recentCutoff },
+			AppStatusFilter.IGNORED to scopedApps.count { it.ignored }
+		)
+	}
+
 	// Secondary filter chips, search & sorting
-	val filteredApps = remember(scopedApps, searchQuery, quickFilter, sortOrder, mappedPackages) {
+	val filteredApps = remember(
+		scopedApps,
+		searchQuery,
+		filterState,
+		sortOrder,
+		customBindings,
+		builtInBindings,
+		pinnedAppSources,
+		lastInstalledUpdateSources,
+		manualAppSourceOverrides
+	) {
 		filterAndSortInstalledApps(
 			apps = scopedApps,
 			searchQuery = searchQuery,
-			quickFilter = quickFilter,
+			filterState = filterState,
 			sortOrder = sortOrder,
-			mappedPackages = mappedPackages
+			customBindings = customBindings,
+			builtInBindings = builtInBindings,
+			pinnedSources = pinnedAppSources,
+			lastInstalledUpdateSources = lastInstalledUpdateSources,
+			manualSourceOverrides = manualAppSourceOverrides
 		)
 	}
 
@@ -273,6 +338,7 @@ fun AppsScreenSuccess(
 	val sourceLabelFdroid = stringResource(R.string.source_fdroid)
 	val sourceLabelApkMirror = stringResource(R.string.source_apkmirror)
 	val sourceLabelRevanced = stringResource(R.string.origin_revanced)
+	val sourceLabelOemStore = stringResource(R.string.origin_oem_store)
 	val sourceLabelSideload = stringResource(R.string.apps_filter_sideload)
 	val sourceLabelSystem = stringResource(R.string.apps_filter_system)
 
@@ -284,6 +350,7 @@ fun AppsScreenSuccess(
 		sourceLabelFdroid,
 		sourceLabelApkMirror,
 		sourceLabelRevanced,
+		sourceLabelOemStore,
 		sourceLabelSideload,
 		sourceLabelSystem
 	) {
@@ -305,6 +372,7 @@ fun AppsScreenSuccess(
 						InstallOrigin.FDROID -> sourceLabelFdroid
 						InstallOrigin.APKMIRROR -> sourceLabelApkMirror
 						InstallOrigin.REVANCED -> sourceLabelRevanced
+						InstallOrigin.OEM_STORE -> sourceLabelOemStore
 						InstallOrigin.SIDELOAD -> sourceLabelSideload
 						InstallOrigin.SYSTEM -> sourceLabelSystem
 					}
@@ -316,17 +384,19 @@ fun AppsScreenSuccess(
 		}
 	}
 
+	val isAccessibleUi = ApkUpTheme.isAccessibleUi
+	val effectiveViewMode = if (isAccessibleUi) "list" else viewMode
 	val listState = rememberLazyListState()
 	val gridState = rememberLazyGridState()
 	val coroutineScope = rememberCoroutineScope()
 	var lastScrollResetKey by remember {
-		mutableStateOf(Triple(sortOrder, quickFilter, scopeTab to searchQuery.trim()))
+		mutableStateOf(Triple(sortOrder, filterState, scopeTab to searchQuery.trim()))
 	}
-	LaunchedEffect(sortOrder, quickFilter, scopeTab, searchQuery, viewMode) {
-		val currentKey = Triple(sortOrder, quickFilter, scopeTab to searchQuery.trim())
+	LaunchedEffect(sortOrder, filterState, scopeTab, searchQuery, effectiveViewMode) {
+		val currentKey = Triple(sortOrder, filterState, scopeTab to searchQuery.trim())
 		if (lastScrollResetKey != currentKey) {
 			lastScrollResetKey = currentKey
-			if (viewMode == "list") {
+			if (effectiveViewMode == "list") {
 				listState.scrollToItem(0)
 			} else {
 				gridState.scrollToItem(0)
@@ -338,8 +408,8 @@ fun AppsScreenSuccess(
 	var prevOffset by remember { mutableIntStateOf(0) }
 
 	// Scroll tracker for floating button
-	LaunchedEffect(viewMode, listState, gridState) {
-		if (viewMode == "list") {
+	LaunchedEffect(effectiveViewMode, listState, gridState) {
+		if (effectiveViewMode == "list") {
 			snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
 				.collect { (index, offset) ->
 					val movedDown = index > prevIndex || (index == prevIndex && offset > prevOffset + 6)
@@ -370,9 +440,9 @@ fun AppsScreenSuccess(
 		}
 	}
 
-	val showFastScrollFab by remember(filteredApps.size, viewMode) {
+	val showFastScrollFab by remember(filteredApps.size, effectiveViewMode) {
 		derivedStateOf {
-			if (viewMode == "list") {
+			if (effectiveViewMode == "list") {
 				filteredApps.size > 12 &&
 					(listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 20)
 			} else {
@@ -382,8 +452,6 @@ fun AppsScreenSuccess(
 		}
 	}
 
-	val isAccessibleUi = ApkUpTheme.isAccessibleUi
-	val effectiveViewMode = if (isAccessibleUi) "list" else viewMode
 	val collapsibleHeaderState = rememberCollapsibleHeaderState(
 		pinned = isAccessibleUi || searchExpanded || searchQuery.isNotBlank() || filteredApps.isEmpty()
 	)
@@ -402,11 +470,15 @@ fun AppsScreenSuccess(
 			searchExpanded = !searchExpanded
 		},
 		onAddWatchApp = { showWatchAppSheet = true },
+		watchAddedEasterEggTick = watchAddedEasterEggTick,
 		onShareApps = if (state.apps.isNotEmpty()) {
 			{ showShareScopeDialog = true }
 		} else null,
 		sortOrder = sortOrder,
-		onSortOrderChange = { newOrder -> sortOrder = newOrder }
+		onSortOrderChange = { newOrder ->
+			sortOrder = newOrder
+			viewModel.setAppsSortOrder(newOrder)
+		}
 	)
 
 	// 2. Docked Search Bar
@@ -474,15 +546,23 @@ fun AppsScreenSuccess(
 				}
 			}
 
-			// 4. Sekundäre Filterchips
+			// 4. Kompakte Dropdown-Pills (Quelle & Status)
 			AppsQuickFilterRow(
-				selectedFilter = quickFilter,
-				onSelectFilter = { viewModel.setQuickFilter(it) }
+				filterState = filterState,
+				subFilterCounts = subFilterCounts,
+				statusCounts = statusCounts,
+				scopeResetKey = scopeTab,
+				onToggleSourceSub = { viewModel.toggleSourceSubFilter(it) },
+				onToggleSourceGroup = { grp, subs -> viewModel.toggleSourceGroup(grp, subs) },
+				onToggleStatus = { viewModel.toggleStatusFilter(it) },
+				onClearSources = { viewModel.clearSourceFilters() },
+				onClearStatuses = { viewModel.clearStatusFilters() },
+				onClearAll = { viewModel.clearFilters() }
 			)
 
 			// Information banner when Recently Updated filter is active
 			AnimatedVisibility(
-				visible = quickFilter == AppsQuickFilter.RECENTLY_UPDATED,
+				visible = AppStatusFilter.RECENTLY_UPDATED in filterState.selectedFlags,
 				enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
 				exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
 			) {
@@ -507,12 +587,33 @@ fun AppsScreenSuccess(
 		horizontalArrangement = Arrangement.SpaceBetween,
 		verticalAlignment = Alignment.CenterVertically
 	) {
-		Text(
-			text = stringResource(R.string.apps_sort_count_label, filteredApps.size, activeSortLabel),
-			style = MaterialTheme.typography.labelMedium,
-			fontWeight = FontWeight.SemiBold,
-			color = MaterialTheme.colorScheme.onSurfaceVariant
-		)
+		Row(
+			modifier = Modifier
+				.weight(1f)
+				.padding(end = 8.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(8.dp)
+		) {
+			Text(
+				text = stringResource(R.string.apps_sort_count_label, filteredApps.size, activeSortLabel),
+				style = MaterialTheme.typography.labelMedium,
+				fontWeight = FontWeight.SemiBold,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+				modifier = Modifier.weight(1f, fill = false)
+			)
+			if (!filterState.isEmpty || searchQuery.isNotBlank()) {
+				AppsFilterResetPill(
+					isAccessibleUi = isAccessibleUi,
+					onClick = {
+						viewModel.setSearchQuery("")
+						searchExpanded = false
+						viewModel.clearFilters()
+					}
+				)
+			}
+		}
 
 		if (isAccessibleUi) {
 			Text(
@@ -577,10 +678,24 @@ fun AppsScreenSuccess(
 
 	// 6. Content: 1-Spalten-Liste vs 2-Spalten-Grid
 	if (filteredApps.isEmpty()) {
+		val hasSearchOrFilter = searchQuery.isNotBlank() || !filterState.isEmpty
+		val isFilterOnly = searchQuery.isBlank() && !filterState.isEmpty
 		AppEmptyState(
-			title = stringResource(R.string.apps_search_empty_title),
-			message = stringResource(R.string.apps_search_empty_message),
+			title = stringResource(
+				if (isFilterOnly) R.string.apps_filter_empty_title else R.string.apps_search_empty_title
+			),
+			message = stringResource(
+				if (isFilterOnly) R.string.apps_filter_empty_message else R.string.apps_search_empty_message
+			),
 			icon = Icons.Filled.Search,
+			actionLabel = if (hasSearchOrFilter) stringResource(R.string.apps_filter_reset_action) else null,
+			onAction = if (hasSearchOrFilter) {
+				{
+					viewModel.setSearchQuery("")
+					searchExpanded = false
+					viewModel.clearFilters()
+				}
+			} else null,
 			modifier = Modifier.weight(1f)
 		)
 	} else {
@@ -612,6 +727,11 @@ fun AppsScreenSuccess(
 									AppListItem(
 										app = app,
 										pinnedSourceKey = pinnedAppSources[app.packageName],
+										resolvedSourceSubFilter = resolvedSubFilterByPkg[app.packageName],
+										hasManualSourceOverride = manualAppSourceOverrides.containsKey(app.packageName),
+										onSelectManualSourceOverride = { sub ->
+											viewModel.setManualAppSourceOverride(app.packageName, sub)
+										},
 										onOpenPinSource = { pinTargetApp = app },
 										onIgnore = { pkg ->
 											viewModel.ignore(pkg)
@@ -680,6 +800,11 @@ fun AppsScreenSuccess(
 										AppListItem(
 											app = app,
 											pinnedSourceKey = pinnedAppSources[app.packageName],
+											resolvedSourceSubFilter = resolvedSubFilterByPkg[app.packageName],
+											hasManualSourceOverride = manualAppSourceOverrides.containsKey(app.packageName),
+											onSelectManualSourceOverride = { sub ->
+												viewModel.setManualAppSourceOverride(app.packageName, sub)
+											},
 											onOpenPinSource = { pinTargetApp = app },
 											onIgnore = { pkg ->
 												viewModel.ignore(pkg)
@@ -722,6 +847,11 @@ fun AppsScreenSuccess(
 										AppGridItem(
 											app = app,
 											pinnedSourceKey = pinnedAppSources[app.packageName],
+											resolvedSourceSubFilter = resolvedSubFilterByPkg[app.packageName],
+											hasManualSourceOverride = manualAppSourceOverrides.containsKey(app.packageName),
+											onSelectManualSourceOverride = { sub ->
+												viewModel.setManualAppSourceOverride(app.packageName, sub)
+											},
 											enlargedTouchTargets = useLargeTouchTargets,
 											onOpenPinSource = { pinTargetApp = app },
 											onIgnore = { pkg ->
@@ -771,6 +901,11 @@ fun AppsScreenSuccess(
 											AppGridItem(
 												app = app,
 												pinnedSourceKey = pinnedAppSources[app.packageName],
+												resolvedSourceSubFilter = resolvedSubFilterByPkg[app.packageName],
+												hasManualSourceOverride = manualAppSourceOverrides.containsKey(app.packageName),
+												onSelectManualSourceOverride = { sub ->
+													viewModel.setManualAppSourceOverride(app.packageName, sub)
+												},
 												enlargedTouchTargets = useLargeTouchTargets,
 												onOpenPinSource = { pinTargetApp = app },
 												onIgnore = { pkg ->
@@ -971,6 +1106,7 @@ fun AppsScreenSuccess(
 			onConfirmWatch = { pkg, name, repo ->
 				val result = viewModel.addWatchedAppDetailed(pkg, name, repo)
 				if (result == AppsViewModel.WatchAppAddResult.SUCCESS) {
+					watchAddedEasterEggTick++
 					snackBar.snackBar(
 						coroutineScope,
 						TextSnack(resources.getString(R.string.apps_watch_added_snack, name.ifBlank { pkg }), visualType = com.apkup.data.snack.SnackVisualType.SUCCESS)
@@ -1178,6 +1314,9 @@ private fun rememberRepoLinkGlowBorder(
 private fun AppListItem(
 	app: AppInstalled,
 	pinnedSourceKey: String? = null,
+	resolvedSourceSubFilter: AppSourceSubFilter? = null,
+	hasManualSourceOverride: Boolean = false,
+	onSelectManualSourceOverride: (AppSourceSubFilter?) -> Unit = {},
 	onOpenPinSource: () -> Unit = {},
 	repoMappingManager: RepoMappingManager = koinInject(),
 	onIgnore: (String) -> Unit,
@@ -1187,6 +1326,7 @@ private fun AppListItem(
 	val haptics = LocalHapticFeedback.current
 	var showActionsSheet by remember { mutableStateOf(false) }
 	var showLinkRepoDialog by remember { mutableStateOf(false) }
+	var returnToActionsOnLinkDismiss by remember { mutableStateOf(false) }
 	val repoBinding = remember(app.packageName, showLinkRepoDialog) {
 		repoMappingManager.getBinding(app.packageName)
 	}
@@ -1320,7 +1460,7 @@ private fun AppListItem(
 								verticalAlignment = Alignment.CenterVertically,
 								horizontalArrangement = Arrangement.spacedBy(4.dp)
 							) {
-								val (originIcon, originLabel) = resolveOriginDisplay(app.installOrigin)
+								val (originIcon, originLabel) = resolveEffectiveSourceBadge(resolvedSourceSubFilter, app.installOrigin, hasManualSourceOverride)
 								Icon(
 									painter = painterResource(originIcon),
 									contentDescription = null,
@@ -1461,7 +1601,13 @@ private fun AppListItem(
 			app = app,
 			repoBinding = repoBinding,
 			pinnedSourceKey = pinnedSourceKey,
-			onOpenLinkRepoDialog = { showLinkRepoDialog = true },
+			resolvedSourceSubFilter = resolvedSourceSubFilter,
+			hasManualSourceOverride = hasManualSourceOverride,
+			onSelectManualSourceOverride = onSelectManualSourceOverride,
+			onOpenLinkRepoDialog = {
+				returnToActionsOnLinkDismiss = true
+				showLinkRepoDialog = true
+			},
 			onOpenPinSource = onOpenPinSource,
 			onIgnore = onIgnore,
 			onRemoveWatched = onRemoveWatched
@@ -1472,7 +1618,13 @@ private fun AppListItem(
 		LinkRepoDialog(
 			packageName = app.packageName,
 			appName = app.name.ifBlank { app.packageName },
-			onDismiss = { showLinkRepoDialog = false }
+			onDismiss = {
+				showLinkRepoDialog = false
+				if (returnToActionsOnLinkDismiss) {
+					returnToActionsOnLinkDismiss = false
+					showActionsSheet = true
+				}
+			}
 		)
 	}
 }
@@ -1485,6 +1637,9 @@ private fun AppListItem(
 private fun AppGridItem(
 	app: AppInstalled,
 	pinnedSourceKey: String? = null,
+	resolvedSourceSubFilter: AppSourceSubFilter? = null,
+	hasManualSourceOverride: Boolean = false,
+	onSelectManualSourceOverride: (AppSourceSubFilter?) -> Unit = {},
 	enlargedTouchTargets: Boolean = false,
 	onOpenPinSource: () -> Unit = {},
 	repoMappingManager: RepoMappingManager = koinInject(),
@@ -1495,6 +1650,7 @@ private fun AppGridItem(
 	val haptics = LocalHapticFeedback.current
 	var showActionsSheet by remember { mutableStateOf(false) }
 	var showLinkRepoDialog by remember { mutableStateOf(false) }
+	var returnToActionsOnLinkDismiss by remember { mutableStateOf(false) }
 	val repoBinding = remember(app.packageName, showLinkRepoDialog) {
 		repoMappingManager.getBinding(app.packageName)
 	}
@@ -1659,7 +1815,7 @@ private fun AppGridItem(
 								overflow = TextOverflow.Ellipsis
 							)
 						}
-						val (originIcon, _) = resolveOriginDisplay(app.installOrigin)
+						val (originIcon, _) = resolveEffectiveSourceBadge(resolvedSourceSubFilter, app.installOrigin, hasManualSourceOverride)
 						Icon(
 							painter = painterResource(originIcon),
 							contentDescription = null,
@@ -1699,7 +1855,13 @@ private fun AppGridItem(
 			app = app,
 			repoBinding = repoBinding,
 			pinnedSourceKey = pinnedSourceKey,
-			onOpenLinkRepoDialog = { showLinkRepoDialog = true },
+			resolvedSourceSubFilter = resolvedSourceSubFilter,
+			hasManualSourceOverride = hasManualSourceOverride,
+			onSelectManualSourceOverride = onSelectManualSourceOverride,
+			onOpenLinkRepoDialog = {
+				returnToActionsOnLinkDismiss = true
+				showLinkRepoDialog = true
+			},
 			onOpenPinSource = onOpenPinSource,
 			onIgnore = onIgnore,
 			onRemoveWatched = onRemoveWatched
@@ -1710,7 +1872,13 @@ private fun AppGridItem(
 		LinkRepoDialog(
 			packageName = app.packageName,
 			appName = app.name.ifBlank { app.packageName },
-			onDismiss = { showLinkRepoDialog = false }
+			onDismiss = {
+				showLinkRepoDialog = false
+				if (returnToActionsOnLinkDismiss) {
+					returnToActionsOnLinkDismiss = false
+					showActionsSheet = true
+				}
+			}
 		)
 	}
 }
@@ -1725,6 +1893,9 @@ private fun AppActionsBottomSheet(
 	app: AppInstalled,
 	repoBinding: RepoBinding?,
 	pinnedSourceKey: String? = null,
+	resolvedSourceSubFilter: AppSourceSubFilter? = null,
+	hasManualSourceOverride: Boolean = false,
+	onSelectManualSourceOverride: (AppSourceSubFilter?) -> Unit = {},
 	onOpenLinkRepoDialog: () -> Unit,
 	onOpenPinSource: () -> Unit = {},
 	onIgnore: (String) -> Unit,
@@ -1857,27 +2028,82 @@ private fun AppActionsBottomSheet(
 							)
 						}
 					}
-					val (originIcon, originLabel) = resolveOriginDisplay(app.installOrigin)
-					Surface(
-						shape = RoundedCornerShape(8.dp),
-						color = MaterialTheme.colorScheme.surfaceContainerHigh
-					) {
-						Row(
-							modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-							verticalAlignment = Alignment.CenterVertically,
-							horizontalArrangement = Arrangement.spacedBy(5.dp)
+					val (originIcon, originLabel) = resolveEffectiveSourceBadge(resolvedSourceSubFilter, app.installOrigin, hasManualSourceOverride)
+					var showSourceOverrideMenu by remember { mutableStateOf(false) }
+					val changeSourceDesc = stringResource(R.string.apps_source_override_a11y)
+					Box {
+						Surface(
+							onClick = { showSourceOverrideMenu = true },
+							shape = RoundedCornerShape(8.dp),
+							color = if (hasManualSourceOverride) {
+								MaterialTheme.colorScheme.secondaryContainer
+							} else {
+								MaterialTheme.colorScheme.surfaceContainerHigh
+							},
+							border = if (hasManualSourceOverride) {
+								BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+							} else null,
+							modifier = Modifier.semantics { contentDescription = changeSourceDesc }
 						) {
-							Icon(
-								painter = painterResource(originIcon),
-								contentDescription = null,
-								tint = MaterialTheme.colorScheme.onSurfaceVariant,
-								modifier = Modifier.size(13.dp)
-							)
+							Row(
+								modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+								verticalAlignment = Alignment.CenterVertically,
+								horizontalArrangement = Arrangement.spacedBy(5.dp)
+							) {
+								Icon(
+									painter = painterResource(originIcon),
+									contentDescription = null,
+									tint = if (hasManualSourceOverride) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+									modifier = Modifier.size(13.dp)
+								)
+								Text(
+									text = originLabel,
+									style = MaterialTheme.typography.labelMedium,
+									color = if (hasManualSourceOverride) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+								)
+								Icon(
+									imageVector = Icons.Outlined.Edit,
+									contentDescription = null,
+									tint = if (hasManualSourceOverride) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+									modifier = Modifier.size(11.dp)
+								)
+							}
+						}
+						DropdownMenu(
+							expanded = showSourceOverrideMenu,
+							onDismissRequest = { showSourceOverrideMenu = false }
+						) {
 							Text(
-								text = originLabel,
-								style = MaterialTheme.typography.labelMedium,
-								color = MaterialTheme.colorScheme.onSurfaceVariant
+								text = stringResource(R.string.apps_source_override_title),
+								style = MaterialTheme.typography.labelSmall,
+								fontWeight = FontWeight.Bold,
+								color = MaterialTheme.colorScheme.primary,
+								modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
 							)
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.apps_source_override_auto)) },
+								leadingIcon = if (!hasManualSourceOverride) {
+									{ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+								} else null,
+								onClick = {
+									showSourceOverrideMenu = false
+									onSelectManualSourceOverride(null)
+								}
+							)
+							HorizontalDivider()
+							AppSourceSubFilter.entries.forEach { sub ->
+								val isChosen = hasManualSourceOverride && resolvedSourceSubFilter == sub
+								DropdownMenuItem(
+									text = { Text(sourceSubFilterLabel(sub)) },
+									leadingIcon = if (isChosen) {
+										{ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+									} else null,
+									onClick = {
+										showSourceOverrideMenu = false
+										onSelectManualSourceOverride(sub)
+									}
+								)
+							}
 						}
 					}
 				}
@@ -2032,7 +2258,11 @@ private fun AppActionsBottomSheet(
 						if (repoBinding != null) R.string.repo_menu_linked
 						else R.string.repo_menu_link
 					),
-					subtitle = repoBinding?.let { "$providerLabel: ${it.repo}" },
+					subtitle = repoBinding?.let { binding ->
+						val customLabel = binding.displayLabel?.trim()?.takeIf { it.isNotEmpty() }
+						if (customLabel != null) "$customLabel ($providerLabel: ${binding.repo})"
+						else "$providerLabel: ${binding.repo}"
+					},
 					icon = {
 						Icon(
 							painter = painterResource(
@@ -2196,130 +2426,570 @@ private fun launchAppOrSettings(context: Context, packageName: String) {
 	}
 }
 
+internal fun resolveEffectiveSourceDisplay(
+	subFilter: AppSourceSubFilter?,
+	origin: InstallOrigin,
+	hasManualOverride: Boolean = false
+): Pair<Int, String> = when (subFilter) {
+	AppSourceSubFilter.PLAY_STORE -> R.drawable.ic_play to "Google Play"
+	AppSourceSubFilter.APKMIRROR -> R.drawable.ic_apkmirror to "APKMirror"
+	AppSourceSubFilter.FDROID_OFFICIAL -> R.drawable.ic_fdroid to "F-Droid"
+	AppSourceSubFilter.IZZY_ON_DROID -> R.drawable.ic_izzy to "IzzyOnDroid"
+	AppSourceSubFilter.FDROID_CUSTOM -> R.drawable.ic_fdroid to "F-Droid"
+	AppSourceSubFilter.GITHUB -> R.drawable.ic_github to "GitHub"
+	AppSourceSubFilter.GITLAB -> R.drawable.ic_gitlab to "GitLab"
+	AppSourceSubFilter.CODEBERG -> R.drawable.ic_codeberg to "Codeberg"
+	AppSourceSubFilter.REVANCED -> R.drawable.ic_system to "ReVanced"
+	AppSourceSubFilter.OEM_STORE -> R.drawable.ic_system to "OEM"
+	AppSourceSubFilter.MANUAL_SIDELOAD -> R.drawable.ic_install to if (hasManualOverride) "Manual / Browser" else "Sideload"
+	null -> resolveOriginDisplay(origin)
+}
+
+@Composable
+internal fun resolveEffectiveSourceBadge(
+	subFilter: AppSourceSubFilter?,
+	origin: InstallOrigin,
+	hasManualOverride: Boolean = false
+): Pair<Int, String> {
+	val (icon, fallbackLabel) = resolveEffectiveSourceDisplay(subFilter, origin, hasManualOverride)
+	val resolvedLabel = if (hasManualOverride && subFilter != null) {
+		sourceSubFilterLabel(subFilter)
+	} else {
+		fallbackLabel
+	}
+	return icon to resolvedLabel
+}
+
+@Composable
+internal fun AppSourceBadgeChip(
+	subFilter: AppSourceSubFilter?,
+	origin: InstallOrigin,
+	hasManualOverride: Boolean = false
+) {
+	val (originIcon, originLabel) = resolveEffectiveSourceBadge(subFilter, origin, hasManualOverride)
+	Surface(
+		shape = RoundedCornerShape(6.dp),
+		color = MaterialTheme.colorScheme.surfaceContainer
+	) {
+		Row(
+			modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(4.dp)
+		) {
+			Icon(
+				painter = painterResource(originIcon),
+				contentDescription = null,
+				tint = MaterialTheme.colorScheme.onSurfaceVariant,
+				modifier = Modifier.size(10.dp)
+			)
+			Text(
+				text = originLabel,
+				style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				maxLines = 1
+			)
+		}
+	}
+}
+
+@Composable
+internal fun AppsFilterResetPill(
+	isAccessibleUi: Boolean,
+	onClick: () -> Unit
+) {
+	Surface(
+		onClick = onClick,
+		shape = CircleShape,
+		color = MaterialTheme.colorScheme.secondaryContainer,
+		contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+		modifier = if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier
+	) {
+		Row(
+			modifier = Modifier.padding(
+				horizontal = if (isAccessibleUi) 12.dp else 8.dp,
+				vertical = if (isAccessibleUi) 8.dp else 4.dp
+			),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(4.dp)
+		) {
+			Icon(
+				imageVector = Icons.Filled.Clear,
+				contentDescription = null,
+				modifier = Modifier.size(14.dp)
+			)
+			Text(
+				text = stringResource(R.string.apps_filter_reset_action),
+				style = MaterialTheme.typography.labelSmall,
+				fontWeight = FontWeight.SemiBold,
+				maxLines = 1
+			)
+		}
+	}
+}
+
 private fun resolveOriginDisplay(origin: InstallOrigin): Pair<Int, String> = when (origin) {
 	InstallOrigin.PLAY_STORE -> R.drawable.ic_play to "Google Play"
 	InstallOrigin.FDROID -> R.drawable.ic_izzy to "F-Droid"
 	InstallOrigin.APKMIRROR -> R.drawable.ic_apkmirror to "APKMirror"
 	InstallOrigin.REVANCED -> R.drawable.ic_system to "ReVanced"
+	InstallOrigin.OEM_STORE -> R.drawable.ic_system to "OEM"
 	InstallOrigin.SIDELOAD -> R.drawable.ic_install to "Sideload"
 	InstallOrigin.SYSTEM -> R.drawable.ic_system to "System"
 }
 
+@Composable
+private fun sourceGroupLabel(group: AppSourceGroup): String = when (group) {
+	AppSourceGroup.PLAY_STORE -> stringResource(R.string.source_play)
+	AppSourceGroup.APKMIRROR -> stringResource(R.string.source_apkmirror)
+	AppSourceGroup.FDROID -> stringResource(R.string.source_fdroid)
+	AppSourceGroup.GIT -> stringResource(R.string.apps_filter_group_git)
+	AppSourceGroup.SIDELOAD -> stringResource(R.string.apps_filter_sideload)
+}
+
+@Composable
+private fun sourceSubFilterLabel(sub: AppSourceSubFilter): String = when (sub) {
+	AppSourceSubFilter.PLAY_STORE -> stringResource(R.string.source_play)
+	AppSourceSubFilter.APKMIRROR -> stringResource(R.string.source_apkmirror)
+	AppSourceSubFilter.FDROID_OFFICIAL -> stringResource(R.string.apps_filter_sub_fdroid_official)
+	AppSourceSubFilter.IZZY_ON_DROID -> stringResource(R.string.source_izzyondroid)
+	AppSourceSubFilter.FDROID_CUSTOM -> stringResource(R.string.apps_filter_sub_fdroid_custom)
+	AppSourceSubFilter.GITHUB -> stringResource(R.string.source_github)
+	AppSourceSubFilter.GITLAB -> stringResource(R.string.source_gitlab)
+	AppSourceSubFilter.CODEBERG -> stringResource(R.string.source_codeberg)
+	AppSourceSubFilter.MANUAL_SIDELOAD -> stringResource(R.string.apps_filter_sub_manual_sideload)
+	AppSourceSubFilter.REVANCED -> stringResource(R.string.origin_revanced)
+	AppSourceSubFilter.OEM_STORE -> stringResource(R.string.apps_filter_sub_oem_store)
+}
+
 // -------------------------------------------------------------
-// Quick Filter Chips Row
+// Alternative 1: Compact Dropdown Pills (Quelle + Status)
 // -------------------------------------------------------------
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AppsQuickFilterRow(
-	selectedFilter: AppsQuickFilter,
-	onSelectFilter: (AppsQuickFilter) -> Unit
+internal fun AppsQuickFilterRow(
+	filterState: AppsFilterState,
+	subFilterCounts: Map<AppSourceSubFilter, Int>,
+	statusCounts: Map<AppStatusFilter, Int> = emptyMap(),
+	scopeResetKey: Any = Unit,
+	initialExpandedGroup: AppSourceGroup? = null,
+	onToggleSourceSub: (AppSourceSubFilter) -> Unit,
+	onToggleSourceGroup: (AppSourceGroup, List<AppSourceSubFilter>) -> Unit,
+	onToggleStatus: (AppStatusFilter) -> Unit,
+	onClearSources: () -> Unit = {},
+	onClearStatuses: () -> Unit = {},
+	onClearAll: () -> Unit
 ) {
 	val isAccessibleUi = ApkUpTheme.isAccessibleUi
 	val isReducedMotion = ApkUpTheme.isReducedMotion
-	val filters = listOf(
-		AppsQuickFilter.ALL to stringResource(R.string.apps_filter_all),
-		AppsQuickFilter.SIDELOAD_ONLY to stringResource(R.string.apps_filter_sideload),
-		AppsQuickFilter.WATCHED to stringResource(R.string.apps_filter_watched),
-		AppsQuickFilter.RECENTLY_UPDATED to stringResource(R.string.apps_filter_recent),
-		AppsQuickFilter.IGNORED_ONLY to stringResource(R.string.apps_filter_ignored)
-	)
-	val chipContent: @Composable () -> Unit = {
-		filters.forEach { (filter, label) ->
-			val selected = selectedFilter == filter
-			val chipScale = remember { Animatable(1f) }
-			val iconRotation = remember { Animatable(0f) }
-			var wasSelected by remember { mutableStateOf(selected) }
-			LaunchedEffect(selected) {
-				if (selected && !wasSelected && !isReducedMotion) {
-					chipScale.snapTo(0.94f)
-					iconRotation.snapTo(-28f)
-					kotlinx.coroutines.coroutineScope {
-						launch {
-							chipScale.animateTo(
-								targetValue = 1f,
-								animationSpec = spring(dampingRatio = 0.52f, stiffness = 560f)
-							)
+	var sourceMenuExpanded by remember { mutableStateOf(false) }
+	var statusMenuExpanded by remember { mutableStateOf(false) }
+	var expandedMenuGroup by rememberSaveable { mutableStateOf<AppSourceGroup?>(initialExpandedGroup) }
+
+	var lastScopeResetKey by remember { mutableStateOf(scopeResetKey) }
+	LaunchedEffect(scopeResetKey) {
+		if (lastScopeResetKey != scopeResetKey) {
+			lastScopeResetKey = scopeResetKey
+			sourceMenuExpanded = false
+			statusMenuExpanded = false
+			expandedMenuGroup = null
+		}
+	}
+
+	val selectedSources = filterState.selectedSources
+	val singleFullGroup = AppSourceGroup.entries.firstOrNull { group ->
+		val subs = AppSourceSubFilter.entries.filter { it.group == group }
+		subs.size > 1 && selectedSources.size == subs.size && subs.all { it in selectedSources }
+	}
+	val sourceValueText = when {
+		selectedSources.isEmpty() -> stringResource(R.string.apps_filter_all_status)
+		singleFullGroup != null -> sourceGroupLabel(singleFullGroup)
+		selectedSources.size == 1 -> sourceSubFilterLabel(selectedSources.first())
+		else -> stringResource(R.string.apps_filter_count_selected, selectedSources.size)
+	}
+	val sourcePillLabel = stringResource(R.string.apps_filter_pill_source, sourceValueText)
+
+	val selectedFlags = filterState.selectedFlags
+	val statusValueText = when {
+		selectedFlags.isEmpty() -> stringResource(R.string.apps_filter_all_status)
+		selectedFlags.size == 1 -> when (selectedFlags.first()) {
+			AppStatusFilter.WATCHED -> stringResource(R.string.apps_filter_watched)
+			AppStatusFilter.RECENTLY_UPDATED -> stringResource(R.string.apps_filter_recent)
+			AppStatusFilter.IGNORED -> stringResource(R.string.apps_filter_ignored)
+		}
+		else -> stringResource(R.string.apps_filter_count_selected, selectedFlags.size)
+	}
+	val statusPillLabel = stringResource(R.string.apps_filter_pill_status, statusValueText)
+
+	val sourcePillBox: @Composable (Modifier) -> Unit = { boxModifier ->
+		Box(modifier = boxModifier) {
+			AppsStyledFilterChip(
+				label = sourcePillLabel,
+				selected = selectedSources.isNotEmpty(),
+				isAccessibleUi = isAccessibleUi,
+				isReducedMotion = isReducedMotion,
+				trailingIcon = if (sourceMenuExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+				stateDescriptionText = stringResource(if (sourceMenuExpanded) R.string.a11y_state_expanded else R.string.a11y_state_collapsed),
+				modifier = Modifier,
+				onClick = { sourceMenuExpanded = true }
+			)
+			DropdownMenu(
+				expanded = sourceMenuExpanded,
+				onDismissRequest = { sourceMenuExpanded = false },
+				modifier = Modifier
+					.widthIn(min = 250.dp)
+					.heightIn(max = 420.dp)
+			) {
+				DropdownMenuItem(
+					text = {
+						Text(
+							text = stringResource(R.string.apps_filter_all_sources),
+							fontWeight = if (selectedSources.isEmpty()) FontWeight.SemiBold else FontWeight.Normal
+						)
+					},
+					leadingIcon = if (selectedSources.isEmpty()) {
+						{ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+					} else null,
+					onClick = {
+						expandedMenuGroup = null
+						if (selectedFlags.isEmpty()) onClearAll() else onClearSources()
+						sourceMenuExpanded = false
+					}
+				)
+				HorizontalDivider()
+
+				AppSourceGroup.entries.forEach { group ->
+					val groupSubs = AppSourceSubFilter.entries.filter { it.group == group }
+					val groupCount = groupSubs.sumOf { subFilterCounts[it] ?: 0 }
+					val selectedInGroup = groupSubs.filter { it in selectedSources }
+					val isExpandable = group in setOf(AppSourceGroup.FDROID, AppSourceGroup.GIT, AppSourceGroup.SIDELOAD)
+
+					if (!isExpandable && groupSubs.size == 1) {
+						val sub = groupSubs.first()
+						val isSubSelected = sub in selectedSources
+						DropdownMenuItem(
+							text = {
+								Row(
+									modifier = Modifier.fillMaxWidth(),
+									horizontalArrangement = Arrangement.SpaceBetween,
+									verticalAlignment = Alignment.CenterVertically
+								) {
+									Text(
+										text = sourceGroupLabel(group),
+										color = if (groupCount == 0 && !isSubSelected) {
+											MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+										} else MaterialTheme.colorScheme.onSurface
+									)
+									Spacer(Modifier.width(12.dp))
+									Text(
+										text = "($groupCount)",
+										style = MaterialTheme.typography.labelSmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								}
+							},
+							leadingIcon = if (isSubSelected) {
+								{ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+							} else null,
+							onClick = { onToggleSourceSub(sub) }
+						)
+					} else {
+						val isGroupExpanded = expandedMenuGroup == group
+						val allGroupSelected = groupSubs.isNotEmpty() && groupSubs.all { it in selectedSources }
+						val someGroupSelected = selectedInGroup.isNotEmpty() && !allGroupSelected
+						val expandStateDesc = stringResource(
+							if (isGroupExpanded) R.string.a11y_state_expanded else R.string.a11y_state_collapsed
+						)
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.heightIn(min = 48.dp),
+							verticalAlignment = Alignment.CenterVertically
+						) {
+							Row(
+								modifier = Modifier
+									.weight(1f)
+									.heightIn(min = 48.dp)
+									.clickable { onToggleSourceGroup(group, groupSubs) }
+									.padding(start = 12.dp, end = 4.dp),
+								verticalAlignment = Alignment.CenterVertically
+							) {
+								Box(
+									modifier = Modifier.size(20.dp),
+									contentAlignment = Alignment.Center
+								) {
+									if (allGroupSelected) {
+										Icon(
+											imageVector = Icons.Filled.Check,
+											contentDescription = null,
+											modifier = Modifier.size(16.dp),
+											tint = MaterialTheme.colorScheme.primary
+										)
+									} else if (someGroupSelected) {
+										Icon(
+											imageVector = Icons.Filled.Remove,
+											contentDescription = null,
+											modifier = Modifier.size(16.dp),
+											tint = MaterialTheme.colorScheme.primary
+										)
+									}
+								}
+								Spacer(Modifier.width(10.dp))
+								Text(
+									text = sourceGroupLabel(group),
+									fontWeight = if (allGroupSelected || someGroupSelected || isGroupExpanded) FontWeight.SemiBold else FontWeight.Normal,
+									color = if (groupCount == 0 && selectedInGroup.isEmpty()) {
+										MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+									} else MaterialTheme.colorScheme.onSurface,
+									modifier = Modifier.weight(1f)
+								)
+								Spacer(Modifier.width(8.dp))
+								Text(
+									text = "($groupCount)",
+									style = MaterialTheme.typography.labelSmall,
+									color = MaterialTheme.colorScheme.onSurfaceVariant
+								)
+							}
+							IconButton(
+								onClick = { expandedMenuGroup = if (isGroupExpanded) null else group },
+								modifier = Modifier
+									.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+									.semantics { stateDescription = expandStateDesc }
+							) {
+								Icon(
+									imageVector = if (isGroupExpanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+									contentDescription = sourceGroupLabel(group),
+									modifier = Modifier.size(18.dp)
+								)
+							}
 						}
-						launch {
-							iconRotation.animateTo(
-								targetValue = 0f,
-								animationSpec = spring(dampingRatio = 0.65f, stiffness = 480f)
-							)
+						if (isGroupExpanded) {
+							groupSubs.forEach { sub ->
+								val subCount = subFilterCounts[sub] ?: 0
+								val isSubSelected = sub in selectedSources
+								DropdownMenuItem(
+									text = {
+										Row(
+											modifier = Modifier
+												.fillMaxWidth()
+												.padding(start = 16.dp),
+											horizontalArrangement = Arrangement.SpaceBetween,
+											verticalAlignment = Alignment.CenterVertically
+										) {
+											Text(
+												text = sourceSubFilterLabel(sub),
+												style = MaterialTheme.typography.bodyMedium,
+												color = if (subCount == 0 && !isSubSelected) {
+													MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+												} else MaterialTheme.colorScheme.onSurface
+											)
+											Spacer(Modifier.width(10.dp))
+											Text(
+												text = "($subCount)",
+												style = MaterialTheme.typography.labelSmall,
+												color = MaterialTheme.colorScheme.onSurfaceVariant
+											)
+										}
+									},
+									leadingIcon = if (isSubSelected) {
+										{ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+									} else null,
+									onClick = { onToggleSourceSub(sub) }
+								)
+							}
 						}
 					}
 				}
-				wasSelected = selected
 			}
-			FilterChip(
-				selected = selected,
-				onClick = { onSelectFilter(filter) },
-				modifier = Modifier
-					.then(if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier)
-					.graphicsLayer {
-						scaleX = chipScale.value
-						scaleY = chipScale.value
-					},
-				label = {
-					Text(
-						text = label,
-						style = if (isAccessibleUi) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
-						fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-					)
-				},
-				leadingIcon = if (selected) {
-					{
-						Icon(
-							imageVector = Icons.Filled.Check,
-							contentDescription = null,
-							modifier = Modifier
-								.size(FilterChipDefaults.IconSize)
-								.graphicsLayer { rotationZ = iconRotation.value }
-						)
-					}
-				} else null,
-				shape = CircleShape,
-				border = if (isAccessibleUi) {
-					FilterChipDefaults.filterChipBorder(
-						enabled = true,
-						selected = selected,
-						borderColor = MaterialTheme.colorScheme.outline,
-						selectedBorderColor = MaterialTheme.colorScheme.primary,
-						borderWidth = 1.5.dp,
-						selectedBorderWidth = 1.5.dp
-					)
-				} else null,
-				colors = FilterChipDefaults.filterChipColors(
-					selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-					selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-					selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-					containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-					labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-				)
+		}
+	}
+
+	val statusPillBox: @Composable (Modifier) -> Unit = { boxModifier ->
+		Box(modifier = boxModifier) {
+			AppsStyledFilterChip(
+				label = statusPillLabel,
+				selected = selectedFlags.isNotEmpty(),
+				isAccessibleUi = isAccessibleUi,
+				isReducedMotion = isReducedMotion,
+				trailingIcon = if (statusMenuExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+				stateDescriptionText = stringResource(if (statusMenuExpanded) R.string.a11y_state_expanded else R.string.a11y_state_collapsed),
+				modifier = Modifier,
+				onClick = { statusMenuExpanded = true }
 			)
+			DropdownMenu(
+				expanded = statusMenuExpanded,
+				onDismissRequest = { statusMenuExpanded = false },
+				modifier = Modifier.widthIn(min = 210.dp)
+			) {
+				DropdownMenuItem(
+					text = {
+						Text(
+							text = stringResource(R.string.apps_filter_all_status),
+							fontWeight = if (selectedFlags.isEmpty()) FontWeight.SemiBold else FontWeight.Normal
+						)
+					},
+					leadingIcon = if (selectedFlags.isEmpty()) {
+						{ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+					} else null,
+					onClick = {
+						if (selectedSources.isEmpty()) onClearAll() else onClearStatuses()
+						statusMenuExpanded = false
+					}
+				)
+				HorizontalDivider()
+				val statusItems = listOf(
+					AppStatusFilter.WATCHED to R.string.apps_filter_watched,
+					AppStatusFilter.RECENTLY_UPDATED to R.string.apps_filter_recent,
+					AppStatusFilter.IGNORED to R.string.apps_filter_ignored
+				)
+				statusItems.forEach { (flag, labelRes) ->
+					val isFlagSelected = flag in selectedFlags
+					val flagCount = statusCounts[flag]
+					DropdownMenuItem(
+						text = {
+							Row(
+								modifier = Modifier.fillMaxWidth(),
+								horizontalArrangement = Arrangement.SpaceBetween,
+								verticalAlignment = Alignment.CenterVertically
+							) {
+								Text(stringResource(labelRes))
+								if (flagCount != null) {
+									Spacer(Modifier.width(12.dp))
+									Text(
+										text = "($flagCount)",
+										style = MaterialTheme.typography.labelSmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								}
+							}
+						},
+						leadingIcon = if (isFlagSelected) {
+							{ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+						} else null,
+						onClick = { onToggleStatus(flag) }
+					)
+				}
+			}
 		}
 	}
-	if (isAccessibleUi) {
-		FlowRow(
-			modifier = Modifier
-				.fillMaxWidth()
-				.padding(horizontal = 14.dp, vertical = 4.dp),
-			horizontalArrangement = Arrangement.spacedBy(8.dp),
-			verticalArrangement = Arrangement.spacedBy(8.dp)
-		) {
-			chipContent()
-		}
-	} else {
-		Row(
-			modifier = Modifier
-				.fillMaxWidth()
-				.horizontalScroll(rememberScrollState())
-				.padding(horizontal = 14.dp, vertical = 2.dp),
-			horizontalArrangement = Arrangement.spacedBy(8.dp),
-			verticalAlignment = Alignment.CenterVertically
-		) {
-			chipContent()
-		}
+
+	FlowRow(
+		modifier = Modifier
+			.fillMaxWidth()
+			.padding(horizontal = 14.dp, vertical = 4.dp),
+		horizontalArrangement = Arrangement.spacedBy(8.dp),
+		verticalArrangement = Arrangement.spacedBy(8.dp)
+	) {
+		sourcePillBox(Modifier)
+		statusPillBox(Modifier)
 	}
+}
+
+@Composable
+private fun AppsStyledFilterChip(
+	label: String,
+	selected: Boolean,
+	isMuted: Boolean = false,
+	isAccessibleUi: Boolean,
+	isReducedMotion: Boolean,
+	trailingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+	stateDescriptionText: String? = null,
+	modifier: Modifier = Modifier,
+	onClick: () -> Unit
+) {
+	val chipScale = remember { Animatable(1f) }
+	val iconRotation = remember { Animatable(0f) }
+	var wasSelected by remember { mutableStateOf(selected) }
+	LaunchedEffect(selected) {
+		if (selected && !wasSelected && !isReducedMotion) {
+			chipScale.snapTo(0.94f)
+			iconRotation.snapTo(-28f)
+			kotlinx.coroutines.coroutineScope {
+				launch {
+					chipScale.animateTo(
+						targetValue = 1f,
+						animationSpec = spring(dampingRatio = 0.52f, stiffness = 560f)
+					)
+				}
+				launch {
+					iconRotation.animateTo(
+						targetValue = 0f,
+						animationSpec = spring(dampingRatio = 0.65f, stiffness = 480f)
+					)
+				}
+			}
+		}
+		wasSelected = selected
+	}
+	FilterChip(
+		selected = selected,
+		onClick = onClick,
+		modifier = modifier
+			.then(if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier)
+			.then(
+				if (stateDescriptionText != null) {
+					Modifier.semantics { stateDescription = stateDescriptionText }
+				} else Modifier
+			)
+			.graphicsLayer {
+				scaleX = chipScale.value
+				scaleY = chipScale.value
+			},
+		label = {
+			Text(
+				text = label,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+				style = if (isAccessibleUi) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+				fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+			)
+		},
+		leadingIcon = if (selected) {
+			{
+				Icon(
+					imageVector = Icons.Filled.Check,
+					contentDescription = null,
+					modifier = Modifier
+						.size(FilterChipDefaults.IconSize)
+						.graphicsLayer { rotationZ = iconRotation.value }
+				)
+			}
+		} else null,
+		trailingIcon = if (trailingIcon != null) {
+			{
+				Icon(
+					imageVector = trailingIcon,
+					contentDescription = null,
+					modifier = Modifier.size(FilterChipDefaults.IconSize)
+				)
+			}
+		} else null,
+		shape = CircleShape,
+		border = if (isAccessibleUi) {
+			FilterChipDefaults.filterChipBorder(
+				enabled = true,
+				selected = selected,
+				borderColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isMuted && !selected) 0.55f else 1f),
+				selectedBorderColor = MaterialTheme.colorScheme.primary,
+				borderWidth = 1.5.dp,
+				selectedBorderWidth = 1.5.dp
+			)
+		} else null,
+		colors = FilterChipDefaults.filterChipColors(
+			selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+			selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+			selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+			selectedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+			containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+			labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+				alpha = when {
+					selected -> 1f
+					isMuted && isAccessibleUi -> 0.78f
+					isMuted -> 0.65f
+					else -> 1f
+				}
+			)
+		)
+	)
 }
 
 @Composable
@@ -2352,13 +3022,15 @@ private fun RecentFilterSystemInfoRow(
 				color = MaterialTheme.colorScheme.onSurfaceVariant,
 				modifier = Modifier.weight(1f)
 			)
+			val accessibleUi = ApkUpTheme.isAccessibleUi
 			Surface(
 				onClick = onOpenHistory,
 				shape = CircleShape,
-				color = MaterialTheme.colorScheme.secondaryContainer
+				color = MaterialTheme.colorScheme.secondaryContainer,
+				modifier = if (accessibleUi) Modifier.heightIn(min = 48.dp) else Modifier
 			) {
 				Row(
-					modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+					modifier = Modifier.padding(horizontal = 11.dp, vertical = if (accessibleUi) 12.dp else 4.dp),
 					verticalAlignment = Alignment.CenterVertically,
 					horizontalArrangement = Arrangement.spacedBy(4.dp)
 				) {
@@ -2458,6 +3130,7 @@ fun AppsTopBar(
 	searchExpanded: Boolean = false,
 	onToggleSearch: (() -> Unit)? = null,
 	onAddWatchApp: (() -> Unit)? = null,
+	watchAddedEasterEggTick: Int = 0,
 	onShareApps: (() -> Unit)? = null,
 	sortOrder: AppsSortOrder = AppsSortOrder.NAME_ASC,
 	onSortOrderChange: ((AppsSortOrder) -> Unit)? = null
@@ -2506,10 +3179,12 @@ fun AppsTopBar(
 		}
 		if (onAddWatchApp != null) {
 			IconButton(onClick = onAddWatchApp) {
-				Icon(
-					imageVector = Icons.Filled.Add,
+				com.apkup.ui.component.WatchAddEyeIcon(
+					tint = MaterialTheme.colorScheme.onSurfaceVariant,
+					accentTint = MaterialTheme.colorScheme.primary,
+					watchAddedTick = watchAddedEasterEggTick,
 					contentDescription = stringResource(R.string.apps_watch_add_action),
-					tint = MaterialTheme.colorScheme.onSurfaceVariant
+					modifier = Modifier.size(24.dp)
 				)
 			}
 		}
@@ -2654,10 +3329,11 @@ private fun WatchAppBottomSheet(
 						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
 					contentAlignment = Alignment.Center
 				) {
-					Icon(
-						imageVector = Icons.Filled.Add,
-						contentDescription = null,
+					com.apkup.ui.component.WatchAddEyeIcon(
 						tint = MaterialTheme.colorScheme.primary,
+						accentTint = MaterialTheme.colorScheme.primary,
+						enablePeriodicBlink = false,
+						contentDescription = null,
 						modifier = Modifier.size(22.dp)
 					)
 				}

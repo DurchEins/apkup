@@ -669,7 +669,8 @@ fun UpdateHistoryBottomSheet(
                                         ).show()
                                         selectedRollbackPair = null
                                     } else {
-                                        rollbackStatusHint = resources.getString(R.string.rollback_failed_generic)
+                                        rollbackStatusHint = res.details.takeIf { it.isNotBlank() }
+                                            ?: resources.getString(R.string.rollback_failed_generic)
                                     }
                                 }
                             },
@@ -702,7 +703,8 @@ fun UpdateHistoryBottomSheet(
                                         ).show()
                                         selectedRollbackPair = null
                                     } else {
-                                        rollbackStatusHint = resources.getString(R.string.rollback_failed_generic)
+                                        rollbackStatusHint = res.details.takeIf { it.isNotBlank() }
+                                            ?: resources.getString(R.string.rollback_failed_generic)
                                     }
                                 }
                             },

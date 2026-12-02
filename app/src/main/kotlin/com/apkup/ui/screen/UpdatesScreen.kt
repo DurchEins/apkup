@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -44,6 +46,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -696,7 +699,12 @@ fun UpdatesScreenSuccess(
 	var selectedSourceFilter by rememberSaveable { mutableStateOf<String?>(null) }
 	var searchExpanded by rememberSaveable { mutableStateOf(false) }
 	var searchQuery by rememberSaveable { mutableStateOf("") }
-	var sortOrder by rememberSaveable { mutableStateOf(UpdatesSortOrder.NAME_ASC) }
+	var sortOrder by rememberSaveable {
+		mutableStateOf(
+			runCatching { UpdatesSortOrder.valueOf(viewModel.getUpdatesSortOrder()) }
+				.getOrDefault(UpdatesSortOrder.NAME_ASC)
+		)
+	}
 
 	val sourceCounts = remember(updates) {
 		val map = linkedMapOf<Source, Int>()
@@ -923,7 +931,10 @@ fun UpdatesScreenSuccess(
 		} else null,
 		sortOrder = sortOrder,
 		onSortOrderChange = if (updates.isNotEmpty()) {
-			{ newOrder -> sortOrder = newOrder }
+			{ newOrder ->
+				sortOrder = newOrder
+				viewModel.setUpdatesSortOrder(newOrder.name)
+			}
 		} else null
 	)
 
@@ -1232,15 +1243,26 @@ fun UpdatesScreenSuccess(
 			onRefresh = { viewModel.refresh() },
 			modifier = Modifier.weight(1f)
 		)
-		displayedUpdates.isEmpty() -> UpdatesMessage(
-			title = stringResource(
-				if (searchQuery.isNotBlank()) R.string.updates_search_empty_title else R.string.updates_empty_title
-			),
-			message = stringResource(
-				if (searchQuery.isNotBlank()) R.string.updates_search_empty_message else R.string.updates_empty_source_filter_message
-			),
-			modifier = Modifier.weight(1f)
-		)
+		displayedUpdates.isEmpty() -> {
+			val hasFilterOrSearch = selectedSourceFilter != null || searchQuery.isNotBlank()
+			UpdatesMessage(
+				title = stringResource(
+					if (searchQuery.isNotBlank()) R.string.updates_search_empty_title else R.string.updates_empty_title
+				),
+				message = stringResource(
+					if (searchQuery.isNotBlank()) R.string.updates_search_empty_message else R.string.updates_empty_source_filter_message
+				),
+				actionLabel = if (hasFilterOrSearch) stringResource(R.string.apps_filter_reset_action) else null,
+				onAction = if (hasFilterOrSearch) {
+					{
+						searchQuery = ""
+						searchExpanded = false
+						selectedSourceFilter = null
+					}
+				} else null,
+				modifier = Modifier.weight(1f)
+			)
+		}
 		else -> {
 			UpdatesPullToRefreshBox(
 				isChecking = isChecking,
@@ -3064,6 +3086,7 @@ private fun MissingPreDownloadHashBadge(
 	) {
 		Box(
 			modifier = Modifier
+				.then(if (ApkUpTheme.isAccessibleUi) Modifier.minimumInteractiveComponentSize() else Modifier)
 				.clip(CircleShape)
 				.clickable(role = Role.Button, onClickLabel = hint) {
 					scope.launch { tooltipState.show() }
@@ -3086,27 +3109,43 @@ private fun SourceIconWithCooldown(
 	source: Source,
 	modifier: Modifier = Modifier
 ) {
-	val isApkMirror = source == ApkMirrorSource
-	var remainingSeconds by remember(isApkMirror) { mutableIntStateOf(0) }
-	if (isApkMirror) {
-		LaunchedEffect(Unit) {
-			while (true) {
-				val entry = SourceHealthTracker.snapshot().firstOrNull {
-					it.sourceName.equals("ApkMirror", ignoreCase = true)
-				}
-				val rem = entry?.remainingCooldownSeconds()?.toInt() ?: 0
-				remainingSeconds = rem
-				kotlinx.coroutines.delay(if (rem > 0) 1000L else 2500L)
-			}
+	val isMonitoredSource = source == ApkMirrorSource ||
+		source == GitHubSource ||
+		source == GitLabSource ||
+		source == CodebergSource
+	val healthEntries by SourceHealthTracker.entriesFlow.collectAsStateWithLifecycle()
+	val trackerKey = when (source) {
+		ApkMirrorSource -> "ApkMirror"
+		GitHubSource -> GitHubSource.name
+		GitLabSource -> GitLabSource.name
+		CodebergSource -> CodebergSource.name
+		else -> null
+	}
+	val trackedEntry = if (isMonitoredSource && trackerKey != null) healthEntries[trackerKey] else null
+	val rawActive = trackedEntry != null && (
+		trackedEntry.isCooldownActive() ||
+			(trackedEntry.rateLimitRemaining == 0 && trackedEntry.remainingRateLimitResetSeconds() > 0L)
+		)
+	val nowMillis = com.apkup.ui.component.rememberLiveClockMillis(highFrequency = rawActive)
+	val remainingSeconds = remember(trackedEntry, nowMillis, source) {
+		if (trackedEntry == null) {
+			0
+		} else {
+			val cooldownSec = trackedEntry.remainingCooldownSeconds(nowMillis).toInt()
+			val resetSec = if (trackedEntry.rateLimitRemaining == 0) {
+				trackedEntry.remainingRateLimitResetSeconds(nowMillis).toInt()
+			} else 0
+			maxOf(cooldownSec, resetSec)
 		}
 	}
+	val maxWindowSeconds = if (source == ApkMirrorSource) 600f else 3600f
 	val ringColor = MaterialTheme.colorScheme.primary
 	Box(
 		modifier = modifier.size(if (remainingSeconds > 0) 15.dp else 11.dp),
 		contentAlignment = Alignment.Center
 	) {
 		if (remainingSeconds > 0) {
-			val fraction = (remainingSeconds / 600f).coerceIn(0.05f, 1f)
+			val fraction = (remainingSeconds / maxWindowSeconds).coerceIn(0.05f, 1f)
 			Canvas(modifier = Modifier.fillMaxSize()) {
 				drawArc(
 					color = ringColor.copy(alpha = 0.2f),
@@ -3827,6 +3866,569 @@ internal fun UpdateCard(
 	}
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun UpdateDetailsSheetContent(
+	appName: String,
+	packageName: String,
+	installedVersion: String,
+	availableVersion: String,
+	isWatchedApp: Boolean,
+	hasMissingHash: Boolean,
+	showSignatureWarning: Boolean,
+	originText: String,
+	sourceVariants: List<AppUpdate>,
+	selectedSourceIndex: Int,
+	onSelectSourceIndex: (Int) -> Unit,
+	pinnedSourceKey: String?,
+	onTogglePinSource: (String?) -> Unit,
+	activeVariant: AppUpdate,
+	whatsNew: String,
+	isUpdateBusy: Boolean,
+	effInstalling: Boolean,
+	effQueued: Boolean,
+	isSaveOnlyTask: Boolean,
+	isResolvingLink: Boolean,
+	effProgress: Long,
+	effTotal: Long,
+	isVariantCachedReady: Boolean,
+	canUninstall: Boolean,
+	isWideScreen: Boolean,
+	isAccessibleUi: Boolean,
+	isHighContrast: Boolean,
+	onOpenSignatureWiki: () -> Unit,
+	onInstallVariant: (AppUpdate) -> Unit,
+	onSaveApkVariant: (AppUpdate) -> Unit,
+	onIgnoreVersion: (Int) -> Unit,
+	onIgnoreAppPermanently: (String) -> Unit,
+	onSnoozeUpdate: (AppUpdate, Long) -> Unit,
+	onUninstallApp: (String) -> Unit,
+	onDismiss: () -> Unit,
+	iconContent: @Composable () -> Unit
+) {
+	val sourceRowMinHeight = if (isAccessibleUi) 48.dp else 40.dp
+	val compactButtonMinHeight = if (isAccessibleUi) 48.dp else 38.dp
+	val compactButtonPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+	val activeSourceKey = SourcePriorityKeys.fromSource(activeVariant.source)
+	val isPinnedToActive = pinnedSourceKey == activeSourceKey
+
+	Column(
+		modifier = Modifier
+			.fillMaxWidth()
+			.verticalScroll(rememberScrollState())
+			.padding(
+				start = 20.dp,
+				end = 20.dp,
+				top = if (isWideScreen || isAccessibleUi) 16.dp else 0.dp,
+				bottom = 20.dp
+			),
+		verticalArrangement = Arrangement.spacedBy(10.dp)
+	) {
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			Box(
+				modifier = Modifier
+					.size(52.dp)
+					.clip(RoundedCornerShape(14.dp))
+					.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+				contentAlignment = Alignment.Center
+			) {
+				iconContent()
+			}
+			Column(
+				modifier = Modifier.weight(1f).padding(start = 12.dp),
+				verticalArrangement = Arrangement.spacedBy(2.dp)
+			) {
+				Text(
+					text = appName,
+					style = if (isAccessibleUi) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+					fontWeight = FontWeight.Bold,
+					maxLines = 2,
+					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier.semantics { heading() }
+				)
+				Text(
+					text = packageName,
+					style = MaterialTheme.typography.bodySmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis
+				)
+				Row(
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(6.dp)
+				) {
+					Surface(
+						shape = CircleShape,
+						color = MaterialTheme.colorScheme.primaryContainer
+					) {
+						Text(
+							text = if (isWatchedApp) {
+								"${stringResource(R.string.updates_watched_new_badge)} · ${availableVersion.ifBlank { "—" }}"
+							} else {
+								"${installedVersion.ifBlank { "—" }} → ${availableVersion.ifBlank { "—" }}"
+							},
+							modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+							style = MaterialTheme.typography.labelMedium,
+							fontWeight = FontWeight.SemiBold,
+							color = MaterialTheme.colorScheme.onPrimaryContainer
+						)
+					}
+					if (hasMissingHash) {
+						MissingPreDownloadHashBadge()
+					}
+				}
+			}
+		}
+
+		// Compact 1-row source switcher / pill + Pin icon button
+		Row(
+			modifier = Modifier.fillMaxWidth(),
+			horizontalArrangement = Arrangement.spacedBy(8.dp),
+			verticalAlignment = Alignment.CenterVertically
+		) {
+			if (sourceVariants.size > 1) {
+				SingleChoiceSegmentedButtonRow(
+					modifier = Modifier
+						.weight(1f)
+						.heightIn(min = sourceRowMinHeight)
+				) {
+					sourceVariants.forEachIndexed { index, variant ->
+						val isSelected = index == selectedSourceIndex
+						SegmentedButton(
+							selected = isSelected,
+							onClick = { if (!isUpdateBusy) onSelectSourceIndex(index) },
+							enabled = !isUpdateBusy,
+							shape = SegmentedButtonDefaults.itemShape(
+								index = index,
+								count = sourceVariants.size
+							),
+							icon = {
+								Icon(
+									painter = painterResource(variant.source.resourceId),
+									contentDescription = null,
+									modifier = Modifier.size(15.dp)
+								)
+							},
+							label = {
+								Text(
+									text = sourceName(variant.source),
+									style = MaterialTheme.typography.labelMedium,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis
+								)
+							}
+						)
+					}
+				}
+			} else {
+				Surface(
+					shape = CircleShape,
+					color = MaterialTheme.colorScheme.surfaceContainerHigh,
+					modifier = Modifier
+						.weight(1f)
+						.heightIn(min = sourceRowMinHeight)
+				) {
+					Row(
+						modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.spacedBy(8.dp)
+					) {
+						Icon(
+							painter = painterResource(activeVariant.source.resourceId),
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.primary,
+							modifier = Modifier.size(15.dp)
+						)
+						Text(
+							text = sourceName(activeVariant.source),
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.Medium,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis
+						)
+					}
+				}
+			}
+			val pinDesc = if (isPinnedToActive) {
+				stringResource(R.string.pin_source_menu_pinned, sourcePriorityLabel(activeSourceKey))
+			} else {
+				stringResource(R.string.pin_source_menu_action)
+			}
+			TooltipBox(
+				positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+				tooltip = { PlainTooltip { Text(pinDesc) } },
+				state = rememberTooltipState()
+			) {
+				Surface(
+					onClick = { onTogglePinSource(if (isPinnedToActive) null else activeSourceKey) },
+					shape = CircleShape,
+					color = if (isPinnedToActive) {
+						MaterialTheme.colorScheme.secondaryContainer
+					} else {
+						MaterialTheme.colorScheme.surfaceContainerHigh
+					},
+					border = if (isPinnedToActive) {
+						BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+					} else null,
+					modifier = Modifier
+						.sizeIn(minWidth = sourceRowMinHeight, minHeight = sourceRowMinHeight)
+						.semantics {
+							contentDescription = pinDesc
+							role = Role.Switch
+							selected = isPinnedToActive
+						}
+				) {
+					Box(contentAlignment = Alignment.Center) {
+						Icon(
+							imageVector = Icons.Rounded.PushPin,
+							contentDescription = null,
+							tint = if (isPinnedToActive) {
+								MaterialTheme.colorScheme.primary
+							} else {
+								MaterialTheme.colorScheme.onSurfaceVariant
+							},
+							modifier = Modifier.size(18.dp)
+						)
+					}
+				}
+			}
+		}
+
+		// Compact single info strip: Size · Date (plus Installed via only when already installed)
+		val metaParts = buildList {
+			if (activeVariant.totalSize > 0L) add(formatSizeMegabytes(activeVariant.totalSize))
+			if (activeVariant.updatedOn.isNotBlank()) add(activeVariant.updatedOn)
+			if (!isWatchedApp) add(stringResource(R.string.origin_label, originText))
+		}
+		if (metaParts.isNotEmpty()) {
+			Surface(
+				shape = RoundedCornerShape(12.dp),
+				color = MaterialTheme.colorScheme.surfaceContainer,
+				modifier = Modifier.fillMaxWidth()
+			) {
+				Text(
+					text = metaParts.joinToString(" · "),
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(horizontal = 12.dp, vertical = 7.dp),
+					style = MaterialTheme.typography.bodySmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			}
+		}
+
+		if (showSignatureWarning) {
+			Surface(
+				onClick = onOpenSignatureWiki,
+				shape = RoundedCornerShape(14.dp),
+				color = MaterialTheme.colorScheme.tertiaryContainer
+			) {
+				Row(
+					modifier = Modifier.fillMaxWidth().padding(10.dp),
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(8.dp)
+				) {
+					Icon(
+						imageVector = Icons.Filled.Warning,
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.onTertiaryContainer,
+						modifier = Modifier.size(18.dp)
+					)
+					Text(
+						text = stringResource(
+							R.string.signature_conflict_warning,
+							originText,
+							sourceName(activeVariant.source)
+						),
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onTertiaryContainer,
+						modifier = Modifier.weight(1f)
+					)
+					Surface(
+						shape = CircleShape,
+						color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.14f)
+					) {
+						Text(
+							text = stringResource(R.string.error_banner_wiki_help),
+							style = MaterialTheme.typography.labelSmall,
+							fontWeight = FontWeight.SemiBold,
+							color = MaterialTheme.colorScheme.onTertiaryContainer,
+							modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+						)
+					}
+				}
+			}
+		}
+
+		val cleanDetailsChangelog = remember(whatsNew) { cleanChangelogText(whatsNew) }
+		val cleanDetailsSpeech = remember(whatsNew) { cleanChangelogSpeechText(whatsNew) }
+		Surface(
+			shape = RoundedCornerShape(16.dp),
+			border = BorderStroke(
+				if (isHighContrast) 1.5.dp else 1.dp,
+				if (isHighContrast) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+			),
+			color = MaterialTheme.colorScheme.surfaceContainer,
+			modifier = Modifier.fillMaxWidth()
+		) {
+			Column(
+				modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+				verticalArrangement = Arrangement.spacedBy(4.dp)
+			) {
+				Text(
+					text = stringResource(R.string.whats_new_title),
+					style = MaterialTheme.typography.titleSmall,
+					fontWeight = FontWeight.SemiBold,
+					color = MaterialTheme.colorScheme.primary,
+					modifier = Modifier.semantics { heading() }
+				)
+				Text(
+					text = cleanDetailsChangelog.ifBlank { stringResource(R.string.whats_new_empty) },
+					style = MaterialTheme.typography.bodySmall,
+					color = if (cleanDetailsChangelog.isNotBlank()) {
+						MaterialTheme.colorScheme.onSurface
+					} else {
+						MaterialTheme.colorScheme.onSurfaceVariant
+					},
+					modifier = Modifier.semantics {
+						if (cleanDetailsSpeech.isNotBlank()) {
+							contentDescription = cleanDetailsSpeech
+						}
+					}
+				)
+			}
+		}
+
+		if (isUpdateBusy) {
+			val detailStatusText = when {
+				effInstalling && isSaveOnlyTask -> stringResource(R.string.queue_status_saving)
+				effInstalling -> stringResource(R.string.queue_status_installing)
+				isResolvingLink && effProgress == 0L -> stringResource(R.string.queue_status_resolving_apkmirror)
+				effQueued && !effInstalling -> stringResource(R.string.queued_update)
+				effProgress > 0L -> stringResource(R.string.queue_status_downloading)
+				isSaveOnlyTask -> stringResource(R.string.queue_status_saving)
+				else -> stringResource(R.string.installing_update)
+			}
+			Surface(
+				shape = RoundedCornerShape(16.dp),
+				border = BorderStroke(
+					if (isHighContrast) 1.5.dp else 1.dp,
+					if (isHighContrast) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+				),
+				color = MaterialTheme.colorScheme.surfaceContainerHigh,
+				modifier = Modifier.fillMaxWidth()
+			) {
+				Column(
+					modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+					verticalArrangement = Arrangement.spacedBy(6.dp)
+				) {
+					Row(
+						modifier = Modifier.fillMaxWidth(),
+						horizontalArrangement = Arrangement.SpaceBetween,
+						verticalAlignment = Alignment.CenterVertically
+					) {
+						Text(
+							text = detailStatusText,
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.SemiBold,
+							color = MaterialTheme.colorScheme.primary
+						)
+						if (!effInstalling && effTotal > 0L && effProgress > 0L) {
+							val fraction = (effProgress.toFloat() / effTotal).coerceIn(0f, 1f)
+							val pct = (fraction * 100).toInt()
+							Text(
+								text = "$pct% (${formatSizeMegabytes(effProgress)} / ${formatSizeMegabytes(effTotal)})",
+								style = MaterialTheme.typography.labelMedium,
+								color = MaterialTheme.colorScheme.onSurfaceVariant
+							)
+						}
+					}
+					if (!effInstalling && effTotal > 0L && effProgress > 0L) {
+						LinearProgressIndicator(
+							progress = { (effProgress.toFloat() / effTotal).coerceIn(0f, 1f) },
+							modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+							color = MaterialTheme.colorScheme.primary,
+							trackColor = MaterialTheme.colorScheme.secondaryContainer
+						)
+					} else {
+						LinearProgressIndicator(
+							modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+							color = MaterialTheme.colorScheme.primary,
+							trackColor = MaterialTheme.colorScheme.secondaryContainer
+						)
+					}
+				}
+			}
+		}
+
+		// Row 1: Primary full-width action
+		Button(
+			onClick = { onInstallVariant(activeVariant) },
+			enabled = !isUpdateBusy,
+			shape = CircleShape,
+			modifier = Modifier.fillMaxWidth().heightIn(min = if (isAccessibleUi) 48.dp else 44.dp)
+		) {
+			Icon(painterResource(R.drawable.ic_install), contentDescription = null)
+			Spacer(Modifier.width(8.dp))
+			Text(
+				text = when {
+					!isSaveOnlyTask && effQueued && !effInstalling -> stringResource(R.string.queued_update)
+					!isSaveOnlyTask && effInstalling -> stringResource(R.string.installing_update)
+					isVariantCachedReady -> stringResource(R.string.install_cached_action)
+					activeVariant.isWatchedApp() -> stringResource(R.string.install_action)
+					else -> stringResource(R.string.update_action)
+				}
+			)
+		}
+
+		// Row 2: Skip | 24h | 3 days
+		Row(
+			modifier = Modifier.fillMaxWidth(),
+			horizontalArrangement = Arrangement.spacedBy(8.dp),
+			verticalAlignment = Alignment.CenterVertically
+		) {
+			OutlinedButton(
+				onClick = { onIgnoreVersion(activeVariant.id) },
+				enabled = !isUpdateBusy,
+				shape = CircleShape,
+				contentPadding = compactButtonPadding,
+				modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
+			) {
+				Text(
+					text = if (activeVariant.isWatchedApp()) {
+						stringResource(R.string.watched_mark_seen_short)
+					} else {
+						stringResource(R.string.skip_this_version_short)
+					},
+					style = MaterialTheme.typography.labelMedium,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis
+				)
+			}
+			if (!activeVariant.isWatchedApp()) {
+				OutlinedButton(
+					onClick = { onSnoozeUpdate(activeVariant, 24L * 60L * 60L * 1000L) },
+					enabled = !isUpdateBusy,
+					shape = CircleShape,
+					contentPadding = compactButtonPadding,
+					modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
+				) {
+					Text(
+						text = stringResource(R.string.update_snooze_24h_short),
+						style = MaterialTheme.typography.labelMedium,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+				OutlinedButton(
+					onClick = { onSnoozeUpdate(activeVariant, 3L * 24L * 60L * 60L * 1000L) },
+					enabled = !isUpdateBusy,
+					shape = CircleShape,
+					contentPadding = compactButtonPadding,
+					modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
+				) {
+					Text(
+						text = stringResource(R.string.update_snooze_3d),
+						style = MaterialTheme.typography.labelMedium,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+			}
+		}
+
+		// Row 3: Save APK | Uninstall | Ignore
+		Row(
+			modifier = Modifier.fillMaxWidth(),
+			horizontalArrangement = Arrangement.spacedBy(8.dp),
+			verticalAlignment = Alignment.CenterVertically
+		) {
+			if (activeVariant.link !is Link.Empty) {
+				FilledTonalButton(
+					onClick = { onSaveApkVariant(activeVariant) },
+					enabled = !isUpdateBusy,
+					shape = CircleShape,
+					contentPadding = compactButtonPadding,
+					modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_download),
+						contentDescription = null,
+						modifier = Modifier.size(15.dp)
+					)
+					Spacer(Modifier.width(4.dp))
+					Text(
+						text = when {
+							isSaveOnlyTask && effQueued && !effInstalling -> stringResource(R.string.queued_update)
+							isSaveOnlyTask && effInstalling -> stringResource(R.string.queue_status_saving)
+							else -> stringResource(R.string.action_save_apk_short)
+						},
+						style = MaterialTheme.typography.labelMedium,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+			}
+			if (canUninstall && !activeVariant.isWatchedApp()) {
+				OutlinedButton(
+					onClick = { onUninstallApp(activeVariant.packageName) },
+					enabled = !isUpdateBusy,
+					shape = CircleShape,
+					border = BorderStroke(
+						width = if (isHighContrast) 1.5.dp else 1.dp,
+						color = MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
+					),
+					contentPadding = compactButtonPadding,
+					modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
+				) {
+					Icon(
+						imageVector = Icons.Filled.Delete,
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.error,
+						modifier = Modifier.size(15.dp)
+					)
+					Spacer(Modifier.width(4.dp))
+					Text(
+						text = stringResource(R.string.action_uninstall_app),
+						style = MaterialTheme.typography.labelMedium,
+						color = MaterialTheme.colorScheme.error,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+			}
+			OutlinedButton(
+				onClick = { onIgnoreAppPermanently(activeVariant.packageName) },
+				enabled = !isUpdateBusy,
+				shape = CircleShape,
+				border = BorderStroke(
+					width = if (isHighContrast) 1.5.dp else 1.dp,
+					color = MaterialTheme.colorScheme.outlineVariant
+				),
+				contentPadding = compactButtonPadding,
+				modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
+			) {
+				Text(
+					text = stringResource(R.string.ignore_app_short),
+					style = MaterialTheme.typography.labelMedium,
+					color = MaterialTheme.colorScheme.error,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis
+				)
+			}
+		}
+		if (isAccessibleUi) {
+			OutlinedButton(
+				onClick = onDismiss,
+				shape = CircleShape,
+				modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+			) {
+				Text(text = stringResource(R.string.a11y_close_action))
+			}
+		}
+	}
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun UpdateDetailsSheet(
@@ -3846,7 +4448,6 @@ private fun UpdateDetailsSheet(
 	onUninstallApp: (String) -> Unit = {}
 ) {
 	val context = LocalContext.current
-	val handler = com.apkup.ui.component.rememberCustomTabUriHandler()
 	val sheetState = rememberExpandedModalSheetState()
 	val liveTask = activeTasksMap[update.id]
 		?: activeTasksMap.values.firstOrNull { it.packageName == update.packageName }
@@ -3876,556 +4477,51 @@ private fun UpdateDetailsSheet(
 	}
 	val card = activeVariant.toUpdateCardContent(appName)
 	val originText = installOriginLabel(activeVariant.installOrigin)
-	val showSignatureWarning = hasPotentialSignatureConflict(activeVariant.installOrigin, activeVariant.source)
+	val showSignatureWarning = !activeVariant.isWatchedApp() && hasPotentialSignatureConflict(activeVariant.installOrigin, activeVariant.source)
 	val isUpdateBusy = effInstalling || effQueued
-
+	val openCustomTab = com.apkup.ui.component.rememberCustomTabOpener()
 	val isWideScreen = LocalConfiguration.current.screenWidthDp >= 840
 	val sheetBody: @Composable () -> Unit = {
-		Column(
-			modifier = Modifier
-				.fillMaxWidth()
-				.verticalScroll(rememberScrollState())
-				.padding(start = 24.dp, end = 24.dp, top = if (isWideScreen || ApkUpTheme.isAccessibleUi) 20.dp else 0.dp, bottom = 28.dp),
-			verticalArrangement = Arrangement.spacedBy(14.dp)
-		) {
-			Row(verticalAlignment = Alignment.CenterVertically) {
-				Box(
-					modifier = Modifier
-						.size(60.dp)
-						.clip(RoundedCornerShape(16.dp))
-						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-					contentAlignment = Alignment.Center
-				) {
-					LoadingImageApp(activeVariant.packageName, Modifier.requiredSize(76.dp))
-				}
-				Column(
-					modifier = Modifier.weight(1f).padding(start = 16.dp),
-					verticalArrangement = Arrangement.spacedBy(3.dp)
-				) {
-					Text(
-						text = appName,
-						style = MaterialTheme.typography.titleLarge,
-						fontWeight = FontWeight.Bold,
-						modifier = Modifier.semantics { heading() }
-					)
-					Text(
-						text = activeVariant.packageName,
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-					Row(
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(6.dp)
-					) {
-						Surface(
-							shape = CircleShape,
-							color = MaterialTheme.colorScheme.primaryContainer
-						) {
-							Text(
-								text = if (activeVariant.isWatchedApp()) {
-									"${stringResource(R.string.updates_watched_new_badge)} · ${card.availableVersion.ifBlank { "—" }}"
-								} else {
-									"${card.installedVersion.ifBlank { "—" }} → ${card.availableVersion.ifBlank { "—" }}"
-								},
-								modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-								style = MaterialTheme.typography.labelMedium,
-								fontWeight = FontWeight.SemiBold,
-								color = MaterialTheme.colorScheme.onPrimaryContainer
-							)
-						}
-						if ((activeVariant.link as? Link.Url)?.expectedSha256.isNullOrBlank()) {
-							MissingPreDownloadHashBadge()
-						}
-					}
-				}
+		UpdateDetailsSheetContent(
+			appName = appName,
+			packageName = activeVariant.packageName,
+			installedVersion = card.installedVersion,
+			availableVersion = card.availableVersion,
+			isWatchedApp = activeVariant.isWatchedApp(),
+			hasMissingHash = (activeVariant.link as? Link.Url)?.expectedSha256.isNullOrBlank(),
+			showSignatureWarning = showSignatureWarning,
+			originText = originText,
+			sourceVariants = sourceVariants,
+			selectedSourceIndex = selectedSourceIndex,
+			onSelectSourceIndex = { selectedSourceIndex = it },
+			pinnedSourceKey = pinnedSourceKey,
+			onTogglePinSource = onTogglePinSource,
+			activeVariant = activeVariant,
+			whatsNew = activeVariant.whatsNew,
+			isUpdateBusy = isUpdateBusy,
+			effInstalling = liveTask?.isInstalling == true,
+			effQueued = effQueued,
+			isSaveOnlyTask = liveTask?.isSaveOnly == true,
+			isResolvingLink = liveTask?.isResolvingLink == true,
+			effProgress = effProgress,
+			effTotal = effTotal,
+			isVariantCachedReady = activeVariant.id in readyUpdateIds || (activeVariant.id == update.id && isCachedReady),
+			canUninstall = canUninstall,
+			isWideScreen = isWideScreen,
+			isAccessibleUi = ApkUpTheme.isAccessibleUi,
+			isHighContrast = ApkUpTheme.isHighContrast,
+			onOpenSignatureWiki = { openCustomTab(resolveWikiUrlForSourceError("signature")) },
+			onInstallVariant = onInstallVariant,
+			onSaveApkVariant = onSaveApkVariant,
+			onIgnoreVersion = onIgnoreVersion,
+			onIgnoreAppPermanently = onIgnoreAppPermanently,
+			onSnoozeUpdate = onSnoozeUpdate,
+			onUninstallApp = onUninstallApp,
+			onDismiss = onDismiss,
+			iconContent = {
+				LoadingImageApp(activeVariant.packageName, Modifier.requiredSize(66.dp))
 			}
-
-			if (sourceVariants.size > 1) {
-				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-					Text(
-						text = stringResource(R.string.update_source_select),
-						style = MaterialTheme.typography.labelLarge,
-						color = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-					Row(
-						modifier = Modifier.fillMaxWidth(),
-						horizontalArrangement = Arrangement.spacedBy(10.dp),
-						verticalAlignment = Alignment.CenterVertically
-					) {
-						sourceVariants.forEachIndexed { index, variant ->
-							val isSelected = index == selectedSourceIndex
-							Surface(
-								onClick = { if (!isUpdateBusy) selectedSourceIndex = index },
-								enabled = !isUpdateBusy,
-								modifier = Modifier
-									.weight(1f)
-									.heightIn(min = 48.dp)
-									.semantics {
-										role = Role.RadioButton
-										selected = isSelected
-									},
-								shape = CircleShape,
-								color = if (isSelected) {
-									MaterialTheme.colorScheme.secondaryContainer
-								} else {
-									MaterialTheme.colorScheme.surfaceContainerHigh
-								},
-								border = if (isSelected) {
-									androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
-								} else null
-							) {
-								Row(
-									modifier = Modifier
-										.fillMaxWidth()
-										.padding(horizontal = 12.dp, vertical = 10.dp),
-									horizontalArrangement = Arrangement.Center,
-									verticalAlignment = Alignment.CenterVertically
-								) {
-									Icon(
-										painter = painterResource(variant.source.resourceId),
-										contentDescription = null,
-										tint = if (isSelected) {
-											MaterialTheme.colorScheme.onSecondaryContainer
-										} else {
-											MaterialTheme.colorScheme.onSurfaceVariant
-										},
-										modifier = Modifier.size(16.dp)
-									)
-									Spacer(modifier = Modifier.width(8.dp))
-									Text(
-										text = sourceName(variant.source),
-										style = MaterialTheme.typography.labelLarge,
-										fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-										color = if (isSelected) {
-											MaterialTheme.colorScheme.onSecondaryContainer
-										} else {
-											MaterialTheme.colorScheme.onSurfaceVariant
-										},
-										maxLines = 1,
-										overflow = TextOverflow.Ellipsis
-									)
-								}
-							}
-						}
-					}
-				}
-			}
-
-			val activeSourceKey = SourcePriorityKeys.fromSource(activeVariant.source)
-			val isPinnedToActive = pinnedSourceKey == activeSourceKey
-			FilterChip(
-				selected = isPinnedToActive,
-				onClick = {
-					onTogglePinSource(if (isPinnedToActive) null else activeSourceKey)
-				},
-				label = {
-					Text(
-						text = if (isPinnedToActive) {
-							stringResource(R.string.pin_source_menu_pinned, sourcePriorityLabel(activeSourceKey))
-						} else {
-							stringResource(R.string.pin_source_menu_action)
-						}
-					)
-				},
-				leadingIcon = {
-					Icon(
-						imageVector = Icons.Rounded.PushPin,
-						contentDescription = null,
-						modifier = Modifier.size(16.dp)
-					)
-				}
-			)
-
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				horizontalArrangement = Arrangement.spacedBy(8.dp),
-				verticalAlignment = Alignment.CenterVertically
-			) {
-				Surface(
-					shape = CircleShape,
-					color = MaterialTheme.colorScheme.surfaceContainerHigh
-				) {
-					Row(
-						modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(6.dp)
-					) {
-						Icon(
-							painter = painterResource(activeVariant.source.resourceId),
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.primary,
-							modifier = Modifier.size(14.dp)
-						)
-						Text(
-							text = sourceName(activeVariant.source),
-							style = MaterialTheme.typography.labelMedium,
-							fontWeight = FontWeight.Medium
-						)
-					}
-				}
-				if (activeVariant.totalSize > 0L) {
-					Surface(
-						shape = CircleShape,
-						color = MaterialTheme.colorScheme.surfaceContainerHigh
-					) {
-						Text(
-							text = formatSizeMegabytes(activeVariant.totalSize),
-							modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-							style = MaterialTheme.typography.labelMedium,
-							color = MaterialTheme.colorScheme.onSurfaceVariant
-						)
-					}
-				}
-				if (activeVariant.updatedOn.isNotBlank()) {
-					Surface(
-						shape = CircleShape,
-						color = MaterialTheme.colorScheme.surfaceContainerHigh
-					) {
-						Text(
-							text = activeVariant.updatedOn,
-							modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-							style = MaterialTheme.typography.labelMedium,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis
-						)
-					}
-				}
-			}
-
-			Surface(
-				shape = RoundedCornerShape(12.dp),
-				color = MaterialTheme.colorScheme.surfaceContainer
-			) {
-				Text(
-					text = stringResource(R.string.origin_label, originText),
-					modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant
-				)
-			}
-
-			if (showSignatureWarning) {
-				val openCustomTab = com.apkup.ui.component.rememberCustomTabOpener()
-				Surface(
-					onClick = { openCustomTab(resolveWikiUrlForSourceError("signature")) },
-					shape = RoundedCornerShape(16.dp),
-					color = MaterialTheme.colorScheme.tertiaryContainer
-				) {
-					Row(
-						modifier = Modifier.fillMaxWidth().padding(12.dp),
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(10.dp)
-					) {
-						Icon(
-							imageVector = Icons.Filled.Warning,
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.onTertiaryContainer,
-							modifier = Modifier.size(20.dp)
-						)
-						Text(
-							text = stringResource(
-								R.string.signature_conflict_warning,
-								originText,
-								sourceName(activeVariant.source)
-							),
-							style = MaterialTheme.typography.bodySmall,
-							color = MaterialTheme.colorScheme.onTertiaryContainer,
-							modifier = Modifier.weight(1f)
-						)
-						Surface(
-							shape = CircleShape,
-							color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.14f)
-						) {
-							Text(
-								text = stringResource(R.string.error_banner_wiki_help),
-								style = MaterialTheme.typography.labelSmall,
-								fontWeight = FontWeight.SemiBold,
-								color = MaterialTheme.colorScheme.onTertiaryContainer,
-								modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-							)
-						}
-					}
-				}
-			}
-
-			val cleanDetailsChangelog = remember(activeVariant.whatsNew) {
-				cleanChangelogText(activeVariant.whatsNew)
-			}
-			val cleanDetailsSpeech = remember(activeVariant.whatsNew) {
-				cleanChangelogSpeechText(activeVariant.whatsNew)
-			}
-			val detailHighContrast = ApkUpTheme.isHighContrast
-			Surface(
-				shape = RoundedCornerShape(24.dp),
-				border = BorderStroke(
-					if (detailHighContrast) 1.5.dp else 1.dp,
-					if (detailHighContrast) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-				),
-				color = MaterialTheme.colorScheme.surfaceContainer,
-				modifier = Modifier.fillMaxWidth()
-			) {
-				Column(
-					modifier = Modifier.fillMaxWidth().padding(14.dp),
-					verticalArrangement = Arrangement.spacedBy(6.dp)
-				) {
-					Text(
-						text = stringResource(R.string.whats_new_title),
-						style = MaterialTheme.typography.titleSmall,
-						fontWeight = FontWeight.SemiBold,
-						color = MaterialTheme.colorScheme.primary,
-						modifier = Modifier.semantics { heading() }
-					)
-					Text(
-						text = cleanDetailsChangelog.ifBlank { stringResource(R.string.whats_new_empty) },
-						style = MaterialTheme.typography.bodyMedium,
-						color = if (cleanDetailsChangelog.isNotBlank()) {
-							MaterialTheme.colorScheme.onSurface
-						} else {
-							MaterialTheme.colorScheme.onSurfaceVariant
-						},
-						modifier = Modifier.semantics {
-							if (cleanDetailsSpeech.isNotBlank()) {
-								contentDescription = cleanDetailsSpeech
-							}
-						}
-					)
-				}
-			}
-
-			val isSaveOnlyTask = liveTask?.isSaveOnly == true
-			if (isUpdateBusy) {
-				val detailStatusText = when {
-					liveTask?.isInstalling == true && isSaveOnlyTask -> stringResource(R.string.queue_status_saving)
-					liveTask?.isInstalling == true -> stringResource(R.string.queue_status_installing)
-					liveTask?.isResolvingLink == true && effProgress == 0L -> stringResource(R.string.queue_status_resolving_apkmirror)
-					effQueued && !effInstalling -> stringResource(R.string.queued_update)
-					effProgress > 0L -> stringResource(R.string.queue_status_downloading)
-					isSaveOnlyTask -> stringResource(R.string.queue_status_saving)
-					else -> stringResource(R.string.installing_update)
-				}
-				Surface(
-					shape = RoundedCornerShape(24.dp),
-					border = BorderStroke(
-						if (detailHighContrast) 1.5.dp else 1.dp,
-						if (detailHighContrast) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-					),
-					color = MaterialTheme.colorScheme.surfaceContainerHigh,
-					modifier = Modifier.fillMaxWidth()
-				) {
-					Column(
-						modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-						verticalArrangement = Arrangement.spacedBy(8.dp)
-					) {
-						Row(
-							modifier = Modifier.fillMaxWidth(),
-							horizontalArrangement = Arrangement.SpaceBetween,
-							verticalAlignment = Alignment.CenterVertically
-						) {
-							Text(
-								text = detailStatusText,
-								style = MaterialTheme.typography.labelLarge,
-								fontWeight = FontWeight.SemiBold,
-								color = MaterialTheme.colorScheme.primary
-							)
-							if (liveTask?.isInstalling != true && effTotal > 0L && effProgress > 0L) {
-								val fraction = (effProgress.toFloat() / effTotal).coerceIn(0f, 1f)
-								val pct = (fraction * 100).toInt()
-								Text(
-									text = "$pct% (${formatSizeMegabytes(effProgress)} / ${formatSizeMegabytes(effTotal)})",
-									style = MaterialTheme.typography.labelMedium,
-									color = MaterialTheme.colorScheme.onSurfaceVariant
-								)
-							}
-						}
-						if (liveTask?.isInstalling != true && effTotal > 0L && effProgress > 0L) {
-							LinearProgressIndicator(
-								progress = { (effProgress.toFloat() / effTotal).coerceIn(0f, 1f) },
-								modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-								color = MaterialTheme.colorScheme.primary,
-								trackColor = MaterialTheme.colorScheme.secondaryContainer
-							)
-						} else {
-							LinearProgressIndicator(
-								modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-								color = MaterialTheme.colorScheme.primary,
-								trackColor = MaterialTheme.colorScheme.secondaryContainer
-							)
-						}
-					}
-				}
-			}
-
-			val isVariantCachedReady = activeVariant.id in readyUpdateIds || (activeVariant.id == update.id && isCachedReady)
-			val compactButtonMinHeight = if (ApkUpTheme.isAccessibleUi) 48.dp else 40.dp
-			val compactButtonPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-
-			// Row 1: Primary full-width action
-			Button(
-				onClick = { onInstallVariant(activeVariant) },
-				enabled = !isUpdateBusy,
-				shape = CircleShape,
-				modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-			) {
-				Icon(painterResource(R.drawable.ic_install), contentDescription = null)
-				Spacer(Modifier.width(8.dp))
-				Text(
-					text = when {
-						!isSaveOnlyTask && effQueued && !effInstalling -> stringResource(R.string.queued_update)
-						!isSaveOnlyTask && effInstalling -> stringResource(R.string.installing_update)
-						isVariantCachedReady -> stringResource(R.string.install_cached_action)
-						activeVariant.isWatchedApp() -> stringResource(R.string.install_action)
-						else -> stringResource(R.string.update_action)
-					}
-				)
-			}
-
-			// Row 2: Skip | 24h | 3 days (3-chip row)
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				horizontalArrangement = Arrangement.spacedBy(8.dp),
-				verticalAlignment = Alignment.CenterVertically
-			) {
-				OutlinedButton(
-					onClick = { onIgnoreVersion(activeVariant.id) },
-					enabled = !isUpdateBusy,
-					shape = CircleShape,
-					contentPadding = compactButtonPadding,
-					modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
-				) {
-					Text(
-						text = if (activeVariant.isWatchedApp()) {
-							stringResource(R.string.watched_mark_seen_short)
-						} else {
-							stringResource(R.string.skip_this_version_short)
-						},
-						style = MaterialTheme.typography.labelMedium,
-						maxLines = 1,
-						overflow = TextOverflow.Ellipsis
-					)
-				}
-				if (!activeVariant.isWatchedApp()) {
-					OutlinedButton(
-						onClick = { onSnoozeUpdate(activeVariant, 24L * 60L * 60L * 1000L) },
-						enabled = !isUpdateBusy,
-						shape = CircleShape,
-						contentPadding = compactButtonPadding,
-						modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
-					) {
-						Text(
-							text = stringResource(R.string.update_snooze_24h_short),
-							style = MaterialTheme.typography.labelMedium,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis
-						)
-					}
-					OutlinedButton(
-						onClick = { onSnoozeUpdate(activeVariant, 3L * 24L * 60L * 60L * 1000L) },
-						enabled = !isUpdateBusy,
-						shape = CircleShape,
-						contentPadding = compactButtonPadding,
-						modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
-					) {
-						Text(
-							text = stringResource(R.string.update_snooze_3d),
-							style = MaterialTheme.typography.labelMedium,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis
-						)
-					}
-				}
-			}
-
-			// Row 3: Save APK | Uninstall | Ignore
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				horizontalArrangement = Arrangement.spacedBy(8.dp),
-				verticalAlignment = Alignment.CenterVertically
-			) {
-				if (activeVariant.link !is Link.Empty) {
-					FilledTonalButton(
-						onClick = { onSaveApkVariant(activeVariant) },
-						enabled = !isUpdateBusy,
-						shape = CircleShape,
-						contentPadding = compactButtonPadding,
-						modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
-					) {
-						Icon(
-							painter = painterResource(R.drawable.ic_download),
-							contentDescription = null,
-							modifier = Modifier.size(15.dp)
-						)
-						Spacer(Modifier.width(4.dp))
-						Text(
-							text = when {
-								isSaveOnlyTask && effQueued && !effInstalling -> stringResource(R.string.queued_update)
-								isSaveOnlyTask && effInstalling -> stringResource(R.string.queue_status_saving)
-								else -> stringResource(R.string.action_save_apk_short)
-							},
-							style = MaterialTheme.typography.labelMedium,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis
-						)
-					}
-				}
-				if (canUninstall && !activeVariant.isWatchedApp()) {
-					OutlinedButton(
-						onClick = { onUninstallApp(activeVariant.packageName) },
-						enabled = !isUpdateBusy,
-						shape = CircleShape,
-						border = BorderStroke(
-							width = if (ApkUpTheme.isHighContrast) 1.5.dp else 1.dp,
-							color = MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
-						),
-						contentPadding = compactButtonPadding,
-						modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
-					) {
-						Icon(
-							imageVector = Icons.Filled.Delete,
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.error,
-							modifier = Modifier.size(15.dp)
-						)
-						Spacer(Modifier.width(4.dp))
-						Text(
-							text = stringResource(R.string.action_uninstall_app),
-							style = MaterialTheme.typography.labelMedium,
-							color = MaterialTheme.colorScheme.error,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis
-						)
-					}
-				}
-				OutlinedButton(
-					onClick = { onIgnoreAppPermanently(activeVariant.packageName) },
-					enabled = !isUpdateBusy,
-					shape = CircleShape,
-					border = BorderStroke(
-						width = if (ApkUpTheme.isHighContrast) 1.5.dp else 1.dp,
-						color = MaterialTheme.colorScheme.outlineVariant
-					),
-					contentPadding = compactButtonPadding,
-					modifier = Modifier.weight(1f).heightIn(min = compactButtonMinHeight)
-				) {
-					Text(
-						text = stringResource(R.string.ignore_app_short),
-						style = MaterialTheme.typography.labelMedium,
-						color = MaterialTheme.colorScheme.error,
-						maxLines = 1,
-						overflow = TextOverflow.Ellipsis
-					)
-				}
-			}
-			if (ApkUpTheme.isAccessibleUi) {
-				OutlinedButton(
-					onClick = onDismiss,
-					shape = CircleShape,
-					modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-				) {
-					Text(text = stringResource(R.string.a11y_close_action))
-				}
-			}
-		}
+		)
 	}
 	if (isWideScreen) {
 		val isReducedMotion = ApkUpTheme.isReducedMotion
@@ -4490,6 +4586,7 @@ private fun installOriginLabel(origin: InstallOrigin): String = when (origin) {
 	InstallOrigin.FDROID -> stringResource(R.string.origin_fdroid)
 	InstallOrigin.APKMIRROR -> stringResource(R.string.origin_apkmirror)
 	InstallOrigin.REVANCED -> stringResource(R.string.origin_revanced)
+	InstallOrigin.OEM_STORE -> stringResource(R.string.origin_oem_store)
 	InstallOrigin.SIDELOAD -> stringResource(R.string.origin_sideload)
 	InstallOrigin.SYSTEM -> stringResource(R.string.origin_system)
 }

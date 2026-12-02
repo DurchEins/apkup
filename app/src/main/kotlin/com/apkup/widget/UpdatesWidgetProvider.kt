@@ -3,6 +3,7 @@ package com.apkup.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,19 @@ import org.koin.java.KoinJavaComponent
 import java.text.DateFormat
 import java.util.Date
 
+class WidgetRefreshReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == UpdatesWidgetProvider.ACTION_REFRESH_WIDGET) {
+            UpdatesWidgetProvider.notifyWidgetDataChanged(context, isChecking = true)
+            runCatching {
+                UpdatesWorker.launchImmediate(WorkManager.getInstance(context.applicationContext))
+            }.onFailure {
+                UpdatesWidgetProvider.notifyWidgetDataChanged(context, isChecking = false)
+            }
+        }
+    }
+}
+
 class UpdatesWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(
@@ -28,22 +42,6 @@ class UpdatesWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         updateWidgets(context, appWidgetManager, appWidgetIds, isChecking = false)
-    }
-
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH_WIDGET) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, UpdatesWidgetProvider::class.java))
-            if (ids.isNotEmpty()) {
-                updateWidgets(context, manager, ids, isChecking = true)
-            }
-            runCatching {
-                UpdatesWorker.launchImmediate(WorkManager.getInstance(context.applicationContext))
-            }.onFailure {
-                notifyWidgetDataChanged(context, isChecking = false)
-            }
-        }
     }
 
     companion object {
@@ -109,7 +107,7 @@ class UpdatesWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val refreshIntent = Intent(context, UpdatesWidgetProvider::class.java).apply {
+            val refreshIntent = Intent(context, WidgetRefreshReceiver::class.java).apply {
                 setPackage(context.packageName)
                 action = ACTION_REFRESH_WIDGET
             }

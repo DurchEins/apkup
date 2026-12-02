@@ -6,6 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.apkup.data.repomapping.RepoBinding
 import com.apkup.data.repomapping.RepoUrlParser
 import com.apkup.data.ui.AppInstalled
+import com.apkup.data.ui.AppSourceGroup
+import com.apkup.data.ui.AppSourceSubFilter
+import com.apkup.data.ui.AppStatusFilter
+import com.apkup.data.ui.AppsFilterState
 import com.apkup.data.ui.AppsQuickFilter
 import com.apkup.data.ui.AppsSortOrder
 import com.apkup.data.ui.AppsUiState
@@ -16,6 +20,7 @@ import com.apkup.repository.AppsRepository
 import com.apkup.repository.RepoMappingManager
 import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.Badger
+import com.apkup.util.ExternalUpdateTracker
 import com.apkup.util.launchWithMutex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,11 +58,13 @@ class AppsViewModel(
 	private val state = MutableStateFlow<AppsUiState>(buildLoadingState())
 	private val searchQueryState = MutableStateFlow("")
 	private val quickFilterState = MutableStateFlow(AppsQuickFilter.ALL)
+	private val filterStateFlow = MutableStateFlow(AppsFilterState())
 	private val scopeTabState = MutableStateFlow(ScopeTab.USER)
 	private val viewModeState = MutableStateFlow(prefs.appsViewMode.get().ifBlank { "list" })
 
 	val showSystemAppsFlow: StateFlow<Boolean> = prefs.showSystemAppsFlow
 	val customRepoBindingsFlow: StateFlow<Map<String, RepoBinding>> = prefs.customRepoBindingsFlow
+	val lastInstalledUpdateSourcesFlow: StateFlow<Map<String, String>> = prefs.lastInstalledUpdateSourcesFlow
 
 	init {
 		viewModelScope.launch {
@@ -70,16 +77,22 @@ class AppsViewModel(
 	fun state(): StateFlow<AppsUiState> = state
 	fun searchQuery(): StateFlow<String> = searchQueryState
 	fun quickFilter(): StateFlow<AppsQuickFilter> = quickFilterState
+	fun filterState(): StateFlow<AppsFilterState> = filterStateFlow
 	fun scopeTab(): StateFlow<ScopeTab> = scopeTabState
 	fun viewMode(): StateFlow<String> = viewModeState
 	fun watchedApps(): StateFlow<List<WatchedAppEntry>> = prefs.watchedAppsFlow
 	fun pinnedAppSources(): StateFlow<Map<String, String>> = prefs.pinnedAppSourcesFlow
+	fun manualAppSourceOverridesFlow(): StateFlow<Map<String, String>> = prefs.manualAppSourceOverridesFlow
 	fun appPreReleaseOverrides(): StateFlow<Map<String, String>> = prefs.appPreReleaseOverridesFlow
 
 	fun getPinnedAppSource(packageName: String): String? = prefs.getPinnedAppSource(packageName)
 
 	fun pinAppSource(packageName: String, sourceKey: String?) {
 		prefs.pinAppSource(packageName, sourceKey)
+	}
+
+	fun setManualAppSourceOverride(packageName: String, subFilter: com.apkup.data.ui.AppSourceSubFilter?) {
+		prefs.setManualAppSourceOverride(packageName, subFilter?.name)
 	}
 
 	fun getAppPreReleaseOverride(packageName: String): String = prefs.getAppPreReleaseOverride(packageName)
@@ -152,12 +165,61 @@ class AppsViewModel(
 	fun getMappedPackages(): Set<String> =
 		repoMappingManager?.getMappedPackages().orEmpty() + prefs.readCustomRepoBindingsSafe().keys
 
+	fun getKnownBindings(): Map<String, RepoBinding> =
+		repoMappingManager?.getKnownBindings().orEmpty()
+
 	fun setSearchQuery(query: String) {
 		searchQueryState.value = query
 	}
 
 	fun setQuickFilter(filter: AppsQuickFilter) {
 		quickFilterState.value = filter
+	}
+
+	fun toggleSourceSubFilter(sub: AppSourceSubFilter) {
+		val current = filterStateFlow.value
+		val updated = if (sub in current.selectedSources) {
+			current.selectedSources - sub
+		} else {
+			current.selectedSources + sub
+		}
+		filterStateFlow.value = current.copy(selectedSources = updated)
+	}
+
+	fun toggleSourceGroup(group: AppSourceGroup, availableSubs: List<AppSourceSubFilter>) {
+		val groupSubs = availableSubs.filter { it.group == group }.toSet()
+		if (groupSubs.isEmpty()) return
+		val current = filterStateFlow.value
+		val allSelected = groupSubs.all { it in current.selectedSources }
+		val updated = if (allSelected) {
+			current.selectedSources - groupSubs
+		} else {
+			current.selectedSources + groupSubs
+		}
+		filterStateFlow.value = current.copy(selectedSources = updated)
+	}
+
+	fun toggleStatusFilter(flag: AppStatusFilter) {
+		val current = filterStateFlow.value
+		val updated = if (flag in current.selectedFlags) {
+			current.selectedFlags - flag
+		} else {
+			current.selectedFlags + flag
+		}
+		filterStateFlow.value = current.copy(selectedFlags = updated)
+	}
+
+	fun clearFilters() {
+		filterStateFlow.value = AppsFilterState()
+		quickFilterState.value = AppsQuickFilter.ALL
+	}
+
+	fun clearSourceFilters() {
+		filterStateFlow.value = filterStateFlow.value.copy(selectedSources = emptySet())
+	}
+
+	fun clearStatusFilters() {
+		filterStateFlow.value = filterStateFlow.value.copy(selectedFlags = emptySet())
 	}
 
 	fun setScopeTab(tab: ScopeTab) {
@@ -182,6 +244,7 @@ class AppsViewModel(
 		if (load) state.value = buildLoadingState()
 		badger.changeAppsBadge("")
 		val result = repository.getApps().map { installedApps ->
+			ExternalUpdateTracker.reconcileInstalledApps(installedApps, prefs)
 			val installedPackages = installedApps.mapTo(HashSet()) { it.packageName }
 			val watchedOnlyApps = prefs.readWatchedAppsSafe()
 				.mapNotNull { entry ->

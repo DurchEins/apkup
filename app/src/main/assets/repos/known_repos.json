@@ -1,27 +1,908 @@
 [
-  { "package": "org.schabi.newpipe", "type": "github", "repo": "TeamNewPipe/NewPipe" },
-  { "package": "com.deniscerri.ytdl", "type": "github", "repo": "deniscerri/ytdlnis" },
-  { "package": "com.junkfood.seal", "type": "github", "repo": "JunkFood02/Seal" },
-  { "package": "app.revanced.manager.flutter", "type": "github", "repo": "ReVanced/revanced-manager" },
-  { "package": "app.mihon", "type": "github", "repo": "mihonapp/mihon" },
-  { "package": "oss.krtirtho.spotube", "type": "github", "repo": "KRTirtho/spotube" },
-  { "package": "dev.imranr.obtainium", "type": "github", "repo": "ImranR98/Obtainium" },
-  { "package": "com.kunzisoft.keepass.free", "type": "github", "repo": "Kunzisoft/KeePassDX", "assetFilterRegex": ".*-free\\.apk$" },
-  { "package": "com.machiav3lli.backup", "type": "github", "repo": "NeoApplications/Neo-Backup" },
-  { "package": "app.lawnchair", "type": "github", "repo": "LawnchairLauncher/lawnchair" },
-  { "package": "ch.deletescape.lawnchair.plah", "type": "github", "repo": "LawnchairLauncher/lawnchair" },
-  { "package": "com.fsck.k9", "type": "github", "repo": "thunderbird/thunderbird-android", "assetFilter": "k9mail" },
-  { "package": "net.thunderbird.android", "type": "github", "repo": "thunderbird/thunderbird-android", "assetFilter": "thunderbird" },
-  { "package": "org.thunderbird.android", "type": "github", "repo": "thunderbird/thunderbird-android", "assetFilter": "thunderbird" },
-  { "package": "im.vector.app", "type": "github", "repo": "element-hq/element-android" },
-  { "package": "org.briarproject.briar.android", "type": "gitlab", "repo": "briar/briar", "host": "code.briarproject.org" },
-  { "package": "org.fdroid.fdroid", "type": "gitlab", "repo": "fdroid/fdroidclient" },
-  { "package": "com.aurora.store", "type": "gitlab", "repo": "AuroraOSS/AuroraStore" },
-  { "package": "org.videolan.vlc", "type": "gitlab", "repo": "videolan/vlc-android", "host": "code.videolan.org" },
-  { "package": "org.thoughtcrime.securesms", "type": "github", "repo": "signalapp/Signal-Android" },
-  { "package": "com.vitorpamplona.amethyst", "type": "github", "repo": "vitorpamplona/amethyst" },
-  { "package": "org.fossify.gallery", "type": "github", "repo": "FossifyOrg/Gallery" },
-  { "package": "org.fossify.calendar", "type": "github", "repo": "FossifyOrg/Calendar" },
-  { "package": "org.fossify.contacts", "type": "github", "repo": "FossifyOrg/Contacts" },
-  { "package": "com.apkup", "type": "github", "repo": "DurchEins/apkup" }
+  {
+    "package": "org.schabi.newpipe",
+    "type": "github",
+    "repo": "TeamNewPipe/NewPipe"
+  },
+  {
+    "package": "com.deniscerri.ytdl",
+    "type": "github",
+    "repo": "deniscerri/ytdlnis"
+  },
+  {
+    "package": "com.junkfood.seal",
+    "type": "github",
+    "repo": "JunkFood02/Seal"
+  },
+  {
+    "package": "app.revanced.manager.flutter",
+    "type": "github",
+    "repo": "ReVanced/revanced-manager"
+  },
+  {
+    "package": "app.mihon",
+    "type": "github",
+    "repo": "mihonapp/mihon"
+  },
+  {
+    "package": "oss.krtirtho.spotube",
+    "type": "github",
+    "repo": "team-spotube/spotube"
+  },
+  {
+    "package": "dev.imranr.obtainium",
+    "type": "github",
+    "repo": "ImranR98/Obtainium"
+  },
+  {
+    "package": "com.kunzisoft.keepass.free",
+    "type": "github",
+    "repo": "Kunzisoft/KeePassDX",
+    "assetFilterRegex": ".*-free\\.apk$"
+  },
+  {
+    "package": "com.machiav3lli.backup",
+    "type": "github",
+    "repo": "NeoApplications/Neo-Backup"
+  },
+  {
+    "package": "app.lawnchair",
+    "type": "github",
+    "repo": "LawnchairLauncher/lawnchair"
+  },
+  {
+    "package": "ch.deletescape.lawnchair.plah",
+    "type": "github",
+    "repo": "LawnchairLauncher/lawnchair"
+  },
+  {
+    "package": "com.fsck.k9",
+    "type": "github",
+    "repo": "thunderbird/thunderbird-android",
+    "assetFilter": "k9mail"
+  },
+  {
+    "package": "net.thunderbird.android",
+    "type": "github",
+    "repo": "thunderbird/thunderbird-android",
+    "assetFilter": "thunderbird"
+  },
+  {
+    "package": "org.thunderbird.android",
+    "type": "github",
+    "repo": "thunderbird/thunderbird-android",
+    "assetFilter": "thunderbird"
+  },
+  {
+    "package": "im.vector.app",
+    "type": "github",
+    "repo": "element-hq/element-android"
+  },
+  {
+    "package": "org.briarproject.briar.android",
+    "type": "gitlab",
+    "repo": "briar/briar",
+    "host": "code.briarproject.org"
+  },
+  {
+    "package": "org.fdroid.fdroid",
+    "type": "gitlab",
+    "repo": "fdroid/fdroidclient"
+  },
+  {
+    "package": "com.aurora.store",
+    "type": "gitlab",
+    "repo": "AuroraOSS/AuroraStore"
+  },
+  {
+    "package": "org.videolan.vlc",
+    "type": "gitlab",
+    "repo": "videolan/vlc-android",
+    "host": "code.videolan.org"
+  },
+  {
+    "package": "org.thoughtcrime.securesms",
+    "type": "github",
+    "repo": "signalapp/Signal-Android"
+  },
+  {
+    "package": "com.vitorpamplona.amethyst",
+    "type": "github",
+    "repo": "vitorpamplona/amethyst"
+  },
+  {
+    "package": "org.fossify.gallery",
+    "type": "github",
+    "repo": "FossifyOrg/Gallery"
+  },
+  {
+    "package": "org.fossify.calendar",
+    "type": "github",
+    "repo": "FossifyOrg/Calendar"
+  },
+  {
+    "package": "org.fossify.contacts",
+    "type": "github",
+    "repo": "FossifyOrg/Contacts"
+  },
+  {
+    "package": "com.apkup",
+    "type": "github",
+    "repo": "DurchEins/apkup"
+  },
+  {
+    "package": "app.alextran.immich",
+    "type": "github",
+    "repo": "immich-app/immich"
+  },
+  {
+    "package": "org.localsend.localsend_app",
+    "type": "github",
+    "repo": "localsend/localsend"
+  },
+  {
+    "package": "com.termux",
+    "type": "github",
+    "repo": "termux/termux-app"
+  },
+  {
+    "package": "com.topjohnwu.magisk",
+    "type": "github",
+    "repo": "topjohnwu/Magisk"
+  },
+  {
+    "package": "com.logseq.app",
+    "type": "github",
+    "repo": "logseq/logseq"
+  },
+  {
+    "package": "app.smarttube.fdroid",
+    "type": "github",
+    "repo": "yuliskov/SmartTube"
+  },
+  {
+    "package": "moe.shizuku.privileged.api",
+    "type": "github",
+    "repo": "RikkaApps/Shizuku"
+  },
+  {
+    "package": "org.koreader.launcher.fdroid",
+    "type": "github",
+    "repo": "koreader/koreader"
+  },
+  {
+    "package": "me.weishu.kernelsu",
+    "type": "github",
+    "repo": "tiann/KernelSU"
+  },
+  {
+    "package": "chat.simplex.app",
+    "type": "github",
+    "repo": "simplex-chat/simplex-chat"
+  },
+  {
+    "package": "app.organicmaps",
+    "type": "github",
+    "repo": "organicmaps/organicmaps"
+  },
+  {
+    "package": "ru.tech.imageresizershrinker",
+    "type": "github",
+    "repo": "T8RIN/ImageToolbox"
+  },
+  {
+    "package": "com.metrolist.music",
+    "type": "github",
+    "repo": "MetrolistGroup/Metrolist"
+  },
+  {
+    "package": "com.streetwriters.notesnook",
+    "type": "github",
+    "repo": "streetwriters/notesnook"
+  },
+  {
+    "package": "com.maxrave.simpmusic",
+    "type": "github",
+    "repo": "maxrave-dev/SimpMusic"
+  },
+  {
+    "package": "com.beemdevelopment.aegis",
+    "type": "github",
+    "repo": "beemdevelopment/Aegis"
+  },
+  {
+    "package": "com.github.libretube",
+    "type": "github",
+    "repo": "libre-tube/LibreTube"
+  },
+  {
+    "package": "com.ichi2.anki",
+    "type": "github",
+    "repo": "ankidroid/Anki-Android"
+  },
+  {
+    "package": "org.breezyweather",
+    "type": "github",
+    "repo": "breezy-weather/breezy-weather"
+  },
+  {
+    "package": "com.lagradost.cloudstream3",
+    "type": "github",
+    "repo": "recloudstream/cloudstream"
+  },
+  {
+    "package": "org.isoron.uhabits",
+    "type": "github",
+    "repo": "iSoron/uhabits"
+  },
+  {
+    "package": "io.github.muntashirakon.AppManager",
+    "type": "github",
+    "repo": "MuntashirAkon/AppManager"
+  },
+  {
+    "package": "com.x8bit.bitwarden",
+    "type": "github",
+    "repo": "bitwarden/android"
+  },
+  {
+    "package": "org.adaway",
+    "type": "github",
+    "repo": "AdAway/AdAway"
+  },
+  {
+    "package": "me.zhanghai.android.files",
+    "type": "github",
+    "repo": "zhanghai/MaterialFiles"
+  },
+  {
+    "package": "dev.patrickgold.florisboard",
+    "type": "github",
+    "repo": "florisboard/florisboard"
+  },
+  {
+    "package": "eu.darken.sdmse",
+    "type": "github",
+    "repo": "d4rken-org/sdmaid-se"
+  },
+  {
+    "package": "io.github.samolego.canta",
+    "type": "github",
+    "repo": "samolego/Canta"
+  },
+  {
+    "package": "com.looker.droidify",
+    "type": "github",
+    "repo": "Droid-ify/client"
+  },
+  {
+    "package": "net.mullvad.mullvadvpn",
+    "type": "github",
+    "repo": "mullvad/mullvadvpn-app"
+  },
+  {
+    "package": "me.ash.reader",
+    "type": "github",
+    "repo": "ReadYouApp/ReadYou"
+  },
+  {
+    "package": "com.aistra.hail",
+    "type": "github",
+    "repo": "aistra0528/Hail"
+  },
+  {
+    "package": "com.absinthe.libchecker",
+    "type": "github",
+    "repo": "LibChecker/LibChecker"
+  },
+  {
+    "package": "InfinityLoop1309.NewPipeEnhanced",
+    "type": "github",
+    "repo": "InfinityLoop1308/PipePipe"
+  },
+  {
+    "package": "helium314.keyboard",
+    "type": "github",
+    "repo": "HeliBorg/HeliBoard"
+  },
+  {
+    "package": "net.gsantner.markor",
+    "type": "github",
+    "repo": "gsantner/markor"
+  },
+  {
+    "package": "com.amaze.filemanager",
+    "type": "github",
+    "repo": "TeamAmaze/AmazeFileManager"
+  },
+  {
+    "package": "com.celzero.bravedns",
+    "type": "github",
+    "repo": "celzero/rethink-app"
+  },
+  {
+    "package": "org.tasks",
+    "type": "github",
+    "repo": "tasks/tasks"
+  },
+  {
+    "package": "com.machiav3lli.fdroid",
+    "type": "github",
+    "repo": "NeoApplications/Neo-Store"
+  },
+  {
+    "package": "com.nextcloud.client",
+    "type": "github",
+    "repo": "nextcloud/android"
+  },
+  {
+    "package": "com.dd3boh.outertune",
+    "type": "github",
+    "repo": "OuterTune/OuterTune"
+  },
+  {
+    "package": "de.mm20.launcher2.release",
+    "type": "github",
+    "repo": "MM2-0/Kvaesitso"
+  },
+  {
+    "package": "de.westnordost.streetcomplete",
+    "type": "github",
+    "repo": "streetcomplete/StreetComplete"
+  },
+  {
+    "package": "app.komikku",
+    "type": "github",
+    "repo": "komikku-app/komikku"
+  },
+  {
+    "package": "eu.faircode.email",
+    "type": "github",
+    "repo": "M66B/FairEmail"
+  },
+  {
+    "package": "dev.anilbeesetti.nextplayer",
+    "type": "github",
+    "repo": "anilbeesetti/nextplayer"
+  },
+  {
+    "package": "com.unicornsonlsd.finamp",
+    "type": "github",
+    "repo": "finamp-app/finamp"
+  },
+  {
+    "package": "com.swordfish.lemuroid",
+    "type": "github",
+    "repo": "Swordfish90/Lemuroid"
+  },
+  {
+    "package": "org.oxycblt.auxio",
+    "type": "github",
+    "repo": "OxygenCobalt/Auxio"
+  },
+  {
+    "package": "com.rosan.dhizuku",
+    "type": "github",
+    "repo": "iamr0s/Dhizuku"
+  },
+  {
+    "package": "com.fct.tc4",
+    "type": "github",
+    "repo": "Cateners/tiny_container"
+  },
+  {
+    "package": "com.protonvpn.android",
+    "type": "github",
+    "repo": "ProtonVPN/android-app"
+  },
+  {
+    "package": "dev.jdtech.jellyfin",
+    "type": "github",
+    "repo": "jarnedemeulemeester/findroid"
+  },
+  {
+    "package": "com.apkupdater.ci",
+    "type": "github",
+    "repo": "rumboalla/apkupdater"
+  },
+  {
+    "package": "io.homeassistant.companion.android.minimal",
+    "type": "github",
+    "repo": "home-assistant/android"
+  },
+  {
+    "package": "eu.faircode.netguard",
+    "type": "github",
+    "repo": "M66B/NetGuard"
+  },
+  {
+    "package": "app.olauncher",
+    "type": "github",
+    "repo": "tanujnotes/Olauncher"
+  },
+  {
+    "package": "is.xyz.mpv",
+    "type": "github",
+    "repo": "mpv-android/mpv-android"
+  },
+  {
+    "package": "fr.neamar.kiss",
+    "type": "github",
+    "repo": "Neamar/KISS"
+  },
+  {
+    "package": "com.github.catfriend1.syncthingfork",
+    "type": "github",
+    "repo": "researchxxl/syncthing-android"
+  },
+  {
+    "package": "com.drdisagree.iconify.foss",
+    "type": "github",
+    "repo": "Mahmud0808/Iconify"
+  },
+  {
+    "package": "com.nononsenseapps.feeder",
+    "type": "github",
+    "repo": "spacecowboy/Feeder"
+  },
+  {
+    "package": "at.bitfire.davdroid",
+    "type": "github",
+    "repo": "bitfireAT/davx5-ose"
+  },
+  {
+    "package": "com.kylecorry.trail_sense",
+    "type": "github",
+    "repo": "kylecorry31/Trail-Sense"
+  },
+  {
+    "package": "com.tailscale.ipn",
+    "type": "github",
+    "repo": "tailscale/tailscale-android"
+  },
+  {
+    "package": "app.pwhs.blockads",
+    "type": "github",
+    "repo": "pass-with-high-score/blockads-android"
+  },
+  {
+    "package": "org.jellyfin.mobile",
+    "type": "github",
+    "repo": "jellyfin/jellyfin-android"
+  },
+  {
+    "package": "io.github.sds100.keymapper",
+    "type": "github",
+    "repo": "keymapperorg/KeyMapper"
+  },
+  {
+    "package": "com.audiobookshelf.app",
+    "type": "github",
+    "repo": "advplyr/audiobookshelf-app"
+  },
+  {
+    "package": "app.marlboroadvance.mpvex",
+    "type": "github",
+    "repo": "marlboro-advance/mpvEx"
+  },
+  {
+    "package": "org.quantumbadger.redreader",
+    "type": "github",
+    "repo": "QuantumBadger/RedReader"
+  },
+  {
+    "package": "com.drdisagree.colorblendr",
+    "type": "github",
+    "repo": "Mahmud0808/ColorBlendr"
+  },
+  {
+    "package": "ch.pocketpc.nearbyglasses",
+    "type": "github",
+    "repo": "yjeanrenaud/yj_nearbyglasses"
+  },
+  {
+    "package": "io.element.android.x",
+    "type": "github",
+    "repo": "element-hq/element-x-android"
+  },
+  {
+    "package": "com.android.gpstest.osmdroid",
+    "type": "github",
+    "repo": "barbeau/gpstest"
+  },
+  {
+    "package": "de.felixnuesse.extract",
+    "type": "github",
+    "repo": "newhinton/Round-Sync"
+  },
+  {
+    "package": "com.arn.scrobble",
+    "type": "github",
+    "repo": "kawaiiDango/pano-scrobbler"
+  },
+  {
+    "package": "app.comaps",
+    "type": "codeberg",
+    "repo": "comaps/comaps"
+  },
+  {
+    "package": "app.lawnchair.lawnicons",
+    "type": "github",
+    "repo": "LawnchairLauncher/lawnicons"
+  },
+  {
+    "package": "com.espruino.gadgetbridge.banglejs",
+    "type": "codeberg",
+    "repo": "Freeyourgadget/Gadgetbridge"
+  },
+  {
+    "package": "app.simple.inure",
+    "type": "github",
+    "repo": "Hamza417/Inure"
+  },
+  {
+    "package": "org.fossify.filemanager",
+    "type": "github",
+    "repo": "FossifyOrg/File-Manager"
+  },
+  {
+    "package": "com.b44t.messenger",
+    "type": "github",
+    "repo": "deltachat/deltachat-android"
+  },
+  {
+    "package": "app.pwhs.universalinstaller",
+    "type": "github",
+    "repo": "pass-with-high-score/universal-installer"
+  },
+  {
+    "package": "me.hackerchick.catima",
+    "type": "github",
+    "repo": "CatimaLoyalty/Android"
+  },
+  {
+    "package": "org.fossify.messages",
+    "type": "github",
+    "repo": "FossifyOrg/Messages"
+  },
+  {
+    "package": "balti.xposed.pixelifygooglephotos",
+    "type": "github",
+    "repo": "BaltiApps/Pixelify-Google-Photos"
+  },
+  {
+    "package": "com.bnyro.translate",
+    "type": "github",
+    "repo": "you-apps/TranslateYou"
+  },
+  {
+    "package": "cgeo.geocaching",
+    "type": "github",
+    "repo": "cgeo/cgeo"
+  },
+  {
+    "package": "de.astubenbord.paperless_mobile",
+    "type": "github",
+    "repo": "astubenbord/paperless-mobile"
+  },
+  {
+    "package": "com.bnyro.wallpaper",
+    "type": "github",
+    "repo": "you-apps/WallYou"
+  },
+  {
+    "package": "com.bintianqi.owndroid",
+    "type": "github",
+    "repo": "BinTianqi/OwnDroid"
+  },
+  {
+    "package": "com.capyreader.app",
+    "type": "github",
+    "repo": "jocmp/capyreader"
+  },
+  {
+    "package": "app.grapheneos.camera",
+    "type": "github",
+    "repo": "GrapheneOS/Camera"
+  },
+  {
+    "package": "org.fossify.phone",
+    "type": "github",
+    "repo": "FossifyOrg/Phone"
+  },
+  {
+    "package": "com.apk.editor",
+    "type": "github",
+    "repo": "apk-editor/APK-Explorer-Editor"
+  },
+  {
+    "package": "com.artxdev.songtube",
+    "type": "github",
+    "repo": "SongTube/SongTube-App"
+  },
+  {
+    "package": "com.anthonyla.paperize",
+    "type": "github",
+    "repo": "Anthonyy232/Paperize"
+  },
+  {
+    "package": "com.best.deskclock",
+    "type": "github",
+    "repo": "BlackyHawky/Clock"
+  },
+  {
+    "package": "chromahub.rhythm.app",
+    "type": "github",
+    "repo": "cromaguy/Rhythm"
+  },
+  {
+    "package": "com.orgzlyrevived",
+    "type": "github",
+    "repo": "orgzly-revived/orgzly-android-revived"
+  },
+  {
+    "package": "it.niedermann.owncloud.notes",
+    "type": "github",
+    "repo": "nextcloud/notes-android"
+  },
+  {
+    "package": "ch.protonmail.android",
+    "type": "github",
+    "repo": "ProtonMail/android-mail"
+  },
+  {
+    "package": "app.grapheneos.pdfviewer",
+    "type": "github",
+    "repo": "GrapheneOS/PdfViewer"
+  },
+  {
+    "package": "org.fossify.voicerecorder",
+    "type": "github",
+    "repo": "FossifyOrg/Voice-Recorder"
+  },
+  {
+    "package": "com.bhznjns.motion_ease_tune",
+    "type": "github",
+    "repo": "BHznJNs/MotionEaseTune"
+  },
+  {
+    "package": "com.castle.sefirah",
+    "type": "github",
+    "repo": "shrimqy/Sefirah-Android"
+  },
+  {
+    "package": "org.fossify.musicplayer",
+    "type": "github",
+    "repo": "FossifyOrg/Music-Player"
+  },
+  {
+    "package": "org.joinmastodon.android.moshinda",
+    "type": "github",
+    "repo": "LucasGGamerM/moshidon"
+  },
+  {
+    "package": "com.catpuppyapp.puppygit.play.pro",
+    "type": "github",
+    "repo": "catpuppyapp/PuppyGit"
+  },
+  {
+    "package": "com.c3r5b8.telegram_monet",
+    "type": "github",
+    "repo": "mi-g-alex/Telegram-Monet"
+  },
+  {
+    "package": "com.amnesica.kryptey",
+    "type": "github",
+    "repo": "amnesica/KryptEY"
+  },
+  {
+    "package": "com.KaraWilson.JellyBook",
+    "type": "github",
+    "repo": "JellyBookOrg/JellyBook"
+  },
+  {
+    "package": "app.simple.peri",
+    "type": "github",
+    "repo": "Hamza417/Peristyle"
+  },
+  {
+    "package": "org.fossify.home",
+    "type": "github",
+    "repo": "FossifyOrg/Launcher"
+  },
+  {
+    "package": "app.attestation.auditor",
+    "type": "github",
+    "repo": "GrapheneOS/Auditor"
+  },
+  {
+    "package": "org.fossify.clock",
+    "type": "github",
+    "repo": "FossifyOrg/Clock"
+  },
+  {
+    "package": "com.Colota",
+    "type": "github",
+    "repo": "dietrichmax/colota"
+  },
+  {
+    "package": "com.bnyro.clock",
+    "type": "github",
+    "repo": "you-apps/ClockYou"
+  },
+  {
+    "package": "org.fossify.keyboard",
+    "type": "github",
+    "repo": "FossifyOrg/Keyboard"
+  },
+  {
+    "package": "au.id.micolous.farebot",
+    "type": "github",
+    "repo": "metrodroid/metrodroid"
+  },
+  {
+    "package": "com.acszo.redomi.repo",
+    "type": "github",
+    "repo": "acszo/Redomi"
+  },
+  {
+    "package": "app.inkos",
+    "type": "github",
+    "repo": "gezimos/inkOS"
+  },
+  {
+    "package": "com.amaze.fileutilities",
+    "type": "github",
+    "repo": "TeamAmaze/AmazeFileUtilities"
+  },
+  {
+    "package": "org.fossify.notes",
+    "type": "github",
+    "repo": "FossifyOrg/Notes"
+  },
+  {
+    "package": "org.fossify.camera",
+    "type": "github",
+    "repo": "FossifyOrg/Camera"
+  },
+  {
+    "package": "com.alexmercerind.audire",
+    "type": "github",
+    "repo": "alexmercerind/audire"
+  },
+  {
+    "package": "com.akylas.weather",
+    "type": "github",
+    "repo": "ossappscollective/oss-weather"
+  },
+  {
+    "package": "chat.fluffy.fluffychat",
+    "type": "gitlab",
+    "repo": "famedly/fluffychat"
+  },
+  {
+    "package": "app.flicky",
+    "type": "github",
+    "repo": "mlm-games/flicky"
+  },
+  {
+    "package": "com.akslabs.cloudgallery",
+    "type": "github",
+    "repo": "AKS-Labs/CloudGallery"
+  },
+  {
+    "package": "com.appmindlab.nano",
+    "type": "github",
+    "repo": "appml/neutrinote"
+  },
+  {
+    "package": "org.fossify.math",
+    "type": "github",
+    "repo": "FossifyOrg/Calculator"
+  },
+  {
+    "package": "bluepie.ad_silence",
+    "type": "github",
+    "repo": "aghontpi/ad-silence"
+  },
+  {
+    "package": "com.akylas.enforcedoze",
+    "type": "github",
+    "repo": "Akylas/EnforceDoze"
+  },
+  {
+    "package": "ch.martinstoeckli.silentnotes",
+    "type": "github",
+    "repo": "martinstoeckli/SilentNotes"
+  },
+  {
+    "package": "com.amrdeveloper.linkhub",
+    "type": "github",
+    "repo": "AmrDeveloper/LinkHub"
+  },
+  {
+    "package": "com.aicodix.rattlegram",
+    "type": "github",
+    "repo": "aicodix/rattlegram"
+  },
+  {
+    "package": "app.mlauncher",
+    "type": "github",
+    "repo": "CodeWorksCreativeHub/mLauncher"
+  },
+  {
+    "package": "com.berdik.letmedowngrade",
+    "type": "github",
+    "repo": "DavidBerdik/Let-Me-Downgrade"
+  },
+  {
+    "package": "amirz.shade",
+    "type": "github",
+    "repo": "amirzaidi/Shade"
+  },
+  {
+    "package": "ca.ilianokokoro.umihi.music",
+    "type": "github",
+    "repo": "ilianoKokoro/umihi-music"
+  },
+  {
+    "package": "com.bald.uriah.baldphone",
+    "type": "github",
+    "repo": "UriahShaulMandel/BaldPhone"
+  },
+  {
+    "package": "app.murinelauncher",
+    "type": "github",
+    "repo": "alesimula/Murine-launcher"
+  },
+  {
+    "package": "au.com.darkside.xdemo",
+    "type": "github",
+    "repo": "nwrkbiz/android-xserver"
+  },
+  {
+    "package": "cf.playhi.freezeyou",
+    "type": "github",
+    "repo": "FreezeYou/FreezeYou"
+  },
+  {
+    "package": "co.adityarajput.notifilter",
+    "type": "github",
+    "repo": "BURG3R5/NotiFilter"
+  },
+  {
+    "package": "app.rikka.savecopy",
+    "type": "github",
+    "repo": "RikkaApps/SaveCopy"
+  },
+  {
+    "package": "com.chaidarun.chronofile",
+    "type": "github",
+    "repo": "artnc/chronofile"
+  },
+  {
+    "package": "app.pachli",
+    "type": "github",
+    "repo": "pachli/pachli-android"
+  },
+  {
+    "package": "bruce.app",
+    "type": "github",
+    "repo": "BruceDevices/App"
+  },
+  {
+    "package": "app.zxtune.fdroid",
+    "type": "github",
+    "repo": "vitamin-caig/zxtune"
+  },
+  {
+    "package": "com.alftendev.notlistener",
+    "type": "github",
+    "repo": "Alfio010/notification-listener-android"
+  },
+  {
+    "package": "app.fluffy",
+    "type": "github",
+    "repo": "mlm-games/Fluffy"
+  }
 ]

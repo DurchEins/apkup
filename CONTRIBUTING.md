@@ -45,7 +45,7 @@ Thank you for your interest in contributing to **ApkUp**! Whether you are report
 
 > [!NOTE]
 > **Good First Ways to Help (No Coding Required):**
-> - **Verify & triage issues** or attach reproducible logs (`Setup ➔ Diagnostics`).
+> - **Verify & triage issues** or attach reproducible logs (`Settings ➔ Advanced Settings ➔ Diagnostic & Update Log`).
 > - **Polish translations** in your native language directly via Weblate in your browser.
 > - **Submit verified repository mappings** so more open-source apps resolve automatically.
 > - **Share before/after screenshots** or troubleshooting tips to improve the English [GitHub Wiki](https://github.com/DurchEins/apkup/wiki).

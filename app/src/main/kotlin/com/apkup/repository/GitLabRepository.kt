@@ -281,12 +281,35 @@ class GitLabRepository(
         }
 
         okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
+            val cooldownMs = if (host.equals("gitlab.com", ignoreCase = true)) {
+                com.apkup.util.SourceHealthTracker.recordRateLimitHeaders(
+                    sourceName = GitLabSource.name,
+                    remainingRaw = response.header("RateLimit-Remaining"),
+                    totalRaw = response.header("RateLimit-Limit"),
+                    resetEpochSecondsRaw = response.header("RateLimit-Reset")
+                )
+            } else {
+                10 * 60_000L
+            }
+
             if (response.code == 304 && cached != null) {
                 return@withContext cached.release
             }
 
             if (response.code == 401) {
                 throw IOException("HTTP 401 (Invalid GitLab Personal Access Token)")
+            }
+
+            if (response.code == 403 || response.code == 429) {
+                if (host.equals("gitlab.com", ignoreCase = true)) {
+                    com.apkup.util.SourceHealthTracker.recordError(
+                        sourceName = GitLabSource.name,
+                        message = "HTTP ${response.code} (GitLab API rate limit)",
+                        cooldownDurationMillis = cooldownMs
+                    )
+                }
+                if (cached != null) return@withContext cached.release
+                throw IOException("HTTP ${response.code} (GitLab API rate limit)")
             }
 
             if (response.code == 404) {

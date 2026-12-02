@@ -1,0 +1,6 @@
+New in ApkUp v1.49.0:
+• Precision Source & Status dropdown filters in Apps plus one-tap source overrides
+• Unified auto-import for ApkUp, Obtainium, ObtainX & App Watcher files (Merge/Replace)
+• Import starred GitHub, GitLab & Codeberg repos with automatic package detection
+• Live API quota countdowns, smart F-Droid suggestions & browser tracking
+• Streamlined Setup with 3 quick presets (incl. Root) & compact 3-tab Backup Hub

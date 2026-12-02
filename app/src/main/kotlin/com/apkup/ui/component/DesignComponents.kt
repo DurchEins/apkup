@@ -617,8 +617,11 @@ fun ApkUpSplitActionButton(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun rememberExpandedModalSheetState(): SheetState =
+fun rememberExpandedModalSheetState(
+	confirmValueChange: (SheetValue) -> Boolean = { true }
+): SheetState =
 	rememberBottomSheetState(
 		initialValue = SheetValue.Hidden,
-		enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+		enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+		confirmValueChange = confirmValueChange
 	)

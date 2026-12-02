@@ -96,9 +96,9 @@
         "desc": "Verifica certificados de assinatura APK contra o app instalado, valida somas SHA-256, checa minSdk / ABI, bloqueia downgrades e criptografa tokens com Google Tink AES-256-GCM."
       },
       {
-        "badge": "JSON Sync",
-        "title": "Migração do Obtainium e App Watcher",
-        "desc": "Importe configurações de apps, repositórios F-Droid personalizados e listas de observação do Obtainium com prévia interativa, ou exporte para JSON do Obtainium."
+        "badge": "Auto-Import e Stars",
+        "title": "Obtainium, ObtainX e repositórios favoritos",
+        "desc": "Importe backups do ApkUp e arquivos Obtainium, ObtainX e App Watcher com detecção automática em um toque, ou transforme seus repositórios com estrela do GitHub, GitLab e Codeberg em apps acompanhados."
       },
       {
         "badge": "Rollback + SAF",

@@ -12,6 +12,11 @@ import com.apkup.data.obtainium.ObtainiumManager
 import com.apkup.data.repomapping.ReleaseAssetFilter
 import com.apkup.data.repomapping.RepoBinding
 import com.apkup.data.snack.TextSnack
+import com.apkup.data.starred.ApkProbeResult
+import com.apkup.data.starred.StarredFetchResult
+import com.apkup.data.starred.StarredForge
+import com.apkup.data.starred.StarredImportCandidate
+import com.apkup.data.starred.StarredReposManager
 import com.apkup.data.ui.ApkUpBackupConfig
 import com.apkup.data.ui.BackgroundCheckInterval
 import com.apkup.data.ui.CustomFDroidRepo
@@ -48,6 +53,7 @@ import okhttp3.CacheControl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
 import java.io.Reader
 
 sealed class TokenValidationResult {
@@ -105,6 +111,7 @@ class SettingsViewModel(
 	private val rootEnabledFlow = MutableStateFlow(prefs.useRootInstaller.get())
 
 	val sourcePriorityOrderFlow: StateFlow<List<String>> = prefs.sourcePriorityOrderFlow
+	val showSystemAppsFlow: StateFlow<Boolean> = prefs.showSystemAppsFlow
 
 	fun getSourcePriorityOrder(): List<String> = prefs.readSourcePriorityOrderSafe()
 
@@ -127,6 +134,9 @@ class SettingsViewModel(
 	private var unregisterShizukuListeners: (() -> Unit)? = null
 
 	val fdroidReposFlow: StateFlow<List<FDroidRepoConfig>> = prefs.fdroidReposFlow
+	val githubTokenFlow: StateFlow<String> = prefs.githubTokenFlow
+	val gitlabTokenFlow: StateFlow<String> = prefs.gitlabTokenFlow
+	val codebergTokenFlow: StateFlow<String> = prefs.codebergTokenFlow
 
 	init {
 		if (!shizukuSetupStatusFlow.value.isReady && prefs.useShizukuInstaller.get()) {
@@ -249,6 +259,153 @@ class SettingsViewModel(
 		shizukuEnabledFlow.value = true
 		pendingEnableOnReady = false
 		showShizukuSetupSheetFlow.value = false
+	}
+
+	fun selectInstallMethod(
+		method: com.apkup.data.ui.SilentInstallMethod,
+		onApplied: (() -> Unit)? = null
+	) {
+		when (method) {
+			com.apkup.data.ui.SilentInstallMethod.STANDARD -> {
+				pendingEnableOnReady = false
+				prefs.useShizukuInstaller.put(false)
+				shizukuEnabledFlow.value = false
+				prefs.useRootInstaller.put(false)
+				rootEnabledFlow.value = false
+				prefs.autoInstallUpdates.put(false)
+				workManager?.let { ShizukuAutoUpdateWorker.cancel(it) }
+				onApplied?.invoke()
+			}
+			com.apkup.data.ui.SilentInstallMethod.SHIZUKU -> {
+				val status = sessionInstaller?.getShizukuSetupStatus() ?: ShizukuSetupStatus()
+				shizukuSetupStatusFlow.value = status
+				if (status.isReady) {
+					prefs.useShizukuInstaller.put(true)
+					shizukuEnabledFlow.value = true
+					prefs.useRootInstaller.put(false)
+					rootEnabledFlow.value = false
+					pendingEnableOnReady = false
+					showShizukuSetupSheetFlow.value = false
+					onApplied?.invoke()
+				} else {
+					setUseShizukuInstaller(true)
+					onApplied?.invoke()
+				}
+			}
+			com.apkup.data.ui.SilentInstallMethod.ROOT -> {
+				viewModelScope.launch(Dispatchers.IO) {
+					val available = sessionInstaller?.testRootAvailability() ?: false
+					rootAvailableFlow.value = available
+					if (available) {
+						prefs.useRootInstaller.put(true)
+						rootEnabledFlow.value = true
+						prefs.useShizukuInstaller.put(false)
+						shizukuEnabledFlow.value = false
+						notifySnack(R.string.root_installer_enabled_ok)
+					} else {
+						prefs.useRootInstaller.put(false)
+						rootEnabledFlow.value = false
+						notifySnack(R.string.root_installer_unavailable)
+					}
+					withContext(Dispatchers.Main) {
+						onApplied?.invoke()
+					}
+				}
+			}
+		}
+	}
+
+	fun applyAutomationPreset(
+		preset: com.apkup.data.ui.AutomationPreset,
+		onApplied: (() -> Unit)? = null
+	) {
+		if (preset == com.apkup.data.ui.AutomationPreset.CUSTOM) return
+		if (preset == com.apkup.data.ui.AutomationPreset.MANUAL) {
+			pendingEnableOnReady = false
+			prefs.enableBackgroundChecks.put(false)
+			prefs.autoUpdateWindowEnabled.put(false)
+			prefs.downloadWifiOnly.put(false)
+			prefs.backgroundCheckWifiOnly.put(false)
+			prefs.autoInstallWifiOnly.put(false)
+			prefs.useShizukuInstaller.put(false)
+			shizukuEnabledFlow.value = false
+			prefs.useRootInstaller.put(false)
+			rootEnabledFlow.value = false
+			prefs.autoInstallUpdates.put(false)
+			workManager?.let {
+				UpdatesWorker.cancel(it)
+				ShizukuAutoUpdateWorker.cancel(it)
+			}
+			onApplied?.invoke()
+			return
+		}
+
+		val status = sessionInstaller?.getShizukuSetupStatus() ?: ShizukuSetupStatus()
+		shizukuSetupStatusFlow.value = status
+		val applyWithRootFlag: (Boolean) -> Unit = { rootReady ->
+			val silentMethod = com.apkup.data.ui.resolveSilentInstallMethod(
+				shizukuReady = status.isReady,
+				rootAvailable = rootReady
+			)
+			val isBalanced = preset == com.apkup.data.ui.AutomationPreset.BALANCED
+			prefs.enableBackgroundChecks.put(true)
+			prefs.backgroundCheckIntervalHours.put(
+				if (isBalanced) BackgroundCheckInterval.HOURS_24.hours else BackgroundCheckInterval.HOURS_12.hours
+			)
+			if (isBalanced) {
+				prefs.autoUpdateWindowEnabled.put(false)
+				prefs.downloadWifiOnly.put(true)
+				prefs.backgroundCheckWifiOnly.put(true)
+				prefs.autoInstallWifiOnly.put(true)
+			} else {
+				prefs.autoUpdateWindowEnabled.put(true)
+				prefs.autoUpdateWindowMode.put(com.apkup.data.ui.UpdateWindowMode.ALLOW_ONLY)
+				prefs.autoUpdateWindowStartMinutes.put(com.apkup.data.ui.FULL_AUTO_WINDOW_START_MINUTES)
+				prefs.autoUpdateWindowEndMinutes.put(com.apkup.data.ui.FULL_AUTO_WINDOW_END_MINUTES)
+				prefs.downloadWifiOnly.put(false)
+				prefs.backgroundCheckWifiOnly.put(false)
+				prefs.autoInstallWifiOnly.put(false)
+			}
+			pendingEnableOnReady = false
+			when (silentMethod) {
+				com.apkup.data.ui.SilentInstallMethod.SHIZUKU -> {
+					prefs.useShizukuInstaller.put(true)
+					shizukuEnabledFlow.value = true
+					prefs.useRootInstaller.put(false)
+					rootEnabledFlow.value = false
+					setAutoInstallUpdates(true)
+				}
+				com.apkup.data.ui.SilentInstallMethod.ROOT -> {
+					prefs.useShizukuInstaller.put(false)
+					shizukuEnabledFlow.value = false
+					prefs.useRootInstaller.put(true)
+					rootEnabledFlow.value = true
+					setAutoInstallUpdates(true)
+				}
+				com.apkup.data.ui.SilentInstallMethod.STANDARD -> {
+					prefs.useShizukuInstaller.put(false)
+					shizukuEnabledFlow.value = false
+					prefs.useRootInstaller.put(false)
+					rootEnabledFlow.value = false
+					setAutoInstallUpdates(false)
+				}
+			}
+			workManager?.let { UpdatesWorker.launch(it, replaceExisting = true) }
+			onApplied?.invoke()
+		}
+
+		val cachedRoot = rootAvailableFlow.value
+		if (status.isReady || cachedRoot != null) {
+			applyWithRootFlag(cachedRoot == true)
+		} else {
+			viewModelScope.launch(Dispatchers.IO) {
+				val probedRoot = sessionInstaller?.testRootAvailability() ?: false
+				rootAvailableFlow.value = probedRoot
+				withContext(Dispatchers.Main) {
+					applyWithRootFlag(probedRoot)
+				}
+			}
+		}
 	}
 
 	fun requestShizukuPermissionFromSheet() {
@@ -429,6 +586,9 @@ class SettingsViewModel(
 		prefs.removeCustomFDroidRepo(repoId)
 	}
 
+	fun renameCustomFDroidRepo(repoId: String, newName: String): Boolean =
+		prefs.renameCustomFDroidRepo(repoId, newName)
+
 	fun getUseGitHub() = prefs.useGitHub.get()
 	fun setUseGitHub(b: Boolean) = prefs.useGitHub.put(b)
 	fun getUseGitLab() = prefs.useGitLab.get()
@@ -558,6 +718,12 @@ class SettingsViewModel(
 						}.getOrNull().orEmpty().ifBlank { "GitHub" }
 						val remaining = response.header("x-ratelimit-remaining")
 						val limit = response.header("x-ratelimit-limit")
+						com.apkup.util.SourceHealthTracker.recordRateLimitHeaders(
+							sourceName = com.apkup.data.ui.GitHubSource.name,
+							remainingRaw = remaining,
+							totalRaw = limit,
+							resetEpochSecondsRaw = response.header("x-ratelimit-reset")
+						)
 						TokenValidationResult.Valid(
 							username = login,
 							rateLimitRemaining = remaining,
@@ -601,6 +767,12 @@ class SettingsViewModel(
 						}.getOrNull().orEmpty().ifBlank { "GitLab" }
 						val remaining = response.header("RateLimit-Remaining")
 						val limit = response.header("RateLimit-Limit")
+						com.apkup.util.SourceHealthTracker.recordRateLimitHeaders(
+							sourceName = com.apkup.data.ui.GitLabSource.name,
+							remainingRaw = remaining,
+							totalRaw = limit,
+							resetEpochSecondsRaw = response.header("RateLimit-Reset")
+						)
 						TokenValidationResult.Valid(
 							username = username,
 							rateLimitRemaining = remaining,
@@ -865,12 +1037,14 @@ class SettingsViewModel(
 			a11ySunriseMinutes = prefs.a11ySunriseMinutes.get(),
 			a11ySunsetMinutes = prefs.a11ySunsetMinutes.get(),
 			a11yAccessibleUi = prefs.a11yAccessibleUi.get(),
-			appsGridColumns = getAppsGridColumns()
+			appsGridColumns = getAppsGridColumns(),
+			manualAppSourceOverrides = prefs.readManualAppSourceOverridesSafe()
 		)
 		return gson.toJson(config)
 	}
 
-	fun importBackupJson(rawJson: String): Boolean = importBackupJsonDetailed(rawJson).success
+	fun importBackupJson(rawJson: String, mergeMode: Boolean = false): Boolean =
+		importBackupJsonDetailed(rawJson, mergeMode = mergeMode).success
 
 	data class BackupDiffPreview(
 		val customReposBackup: Int,
@@ -886,7 +1060,10 @@ class SettingsViewModel(
 	)
 
 	fun previewBackupJson(rawJson: String): BackupDiffPreview? {
-		if (rawJson.length > MAX_BACKUP_JSON_CHARS || ObtainiumManager.isObtainiumJson(rawJson)) {
+		if (rawJson.length > MAX_BACKUP_JSON_CHARS ||
+			ObtainiumManager.isObtainiumJson(rawJson) ||
+			com.apkup.util.AppWatcherImporter.isAppWatcherJson(rawJson)
+		) {
 			return null
 		}
 		return runCatching {
@@ -908,7 +1085,7 @@ class SettingsViewModel(
 	}
 
 	@Suppress("SENSELESS_COMPARISON", "USELESS_CAST")
-	fun importBackupJsonDetailed(rawJson: String): BackupImportResult {
+	fun importBackupJsonDetailed(rawJson: String, mergeMode: Boolean = false): BackupImportResult {
 		if (rawJson.length > MAX_BACKUP_JSON_CHARS) {
 			notifySnack(R.string.backup_import_error)
 			return BackupImportResult(success = false)
@@ -982,9 +1159,17 @@ class SettingsViewModel(
 				}
 				.distinctBy { "${it.id}_${it.packageName}_${it.versionCode}" }
 
-			prefs.ignoredApps.put(sanitizedIgnoredApps)
-			prefs.ignoredVersions.put(sanitizedIgnoredVersions)
-			prefs.ignoredVersionEntries.put(sanitizedEntries)
+			if (mergeMode) {
+				prefs.ignoredApps.put((prefs.ignoredApps.get() + sanitizedIgnoredApps).distinct())
+				prefs.ignoredVersions.put((prefs.ignoredVersions.get() + sanitizedIgnoredVersions).distinct())
+				val mergedEntries = (prefs.readIgnoredVersionEntriesSafe() + sanitizedEntries)
+					.distinctBy { "${it.id}_${it.packageName}_${it.versionCode}" }
+				prefs.ignoredVersionEntries.put(mergedEntries)
+			} else {
+				prefs.ignoredApps.put(sanitizedIgnoredApps)
+				prefs.ignoredVersions.put(sanitizedIgnoredVersions)
+				prefs.ignoredVersionEntries.put(sanitizedEntries)
+			}
 			prefs.setShowSystemApps(config.showSystemApps ?: false)
 			prefs.useApkMirror.put(config.useApkMirror ?: true)
 			prefs.directApkMirrorDownloads.put(config.directApkMirrorDownloads ?: true)
@@ -1013,7 +1198,17 @@ class SettingsViewModel(
 						fingerprint = cleanFp
 					)
 				}
-				prefs.writeCustomFDroidRepos(validatedCustomFDroid)
+				if (mergeMode) {
+					val mergedFDroid = prefs.readCustomFDroidReposSafe().toMutableList()
+					for (incoming in validatedCustomFDroid) {
+						if (mergedFDroid.none { it.baseUrl.equals(incoming.baseUrl, ignoreCase = true) }) {
+							mergedFDroid.add(incoming)
+						}
+					}
+					prefs.writeCustomFDroidRepos(mergedFDroid)
+				} else {
+					prefs.writeCustomFDroidRepos(validatedCustomFDroid)
+				}
 			}
 			config.watchedApps?.let { watched ->
 				val sanitizedWatched = watched.mapNotNull { candidate ->
@@ -1023,7 +1218,14 @@ class SettingsViewModel(
 					val safeName = (entry.appName as String?)?.trim().orEmpty().ifBlank { safePkg }
 					entry.copy(packageName = safePkg, appName = safeName)
 				}.distinctBy { it.packageName }
-				prefs.writeWatchedApps(sanitizedWatched)
+				if (mergeMode) {
+					val existingByPkg = LinkedHashMap<String, WatchedAppEntry>()
+					prefs.readWatchedAppsSafe().forEach { existingByPkg[it.packageName] = it }
+					sanitizedWatched.forEach { existingByPkg[it.packageName] = it }
+					prefs.writeWatchedApps(existingByPkg.values.toList())
+				} else {
+					prefs.writeWatchedApps(sanitizedWatched)
+				}
 			}
 
 			val rawBindings = (config.customRepoBindings as Map<String, RepoBinding>?).orEmpty()
@@ -1052,10 +1254,15 @@ class SettingsViewModel(
 				sanitizedBindings[pkg] = cleanCandidate
 			}
 			if (sanitizedBindings.isNotEmpty()) {
+				val finalBindings = if (mergeMode) {
+					val merged = prefs.readCustomRepoBindingsSafe().toMutableMap()
+					merged.putAll(sanitizedBindings)
+					merged
+				} else sanitizedBindings
 				if (repoMappingManager != null) {
-					repoMappingManager.setCustomBindings(sanitizedBindings)
+					repoMappingManager.setCustomBindings(finalBindings)
 				} else {
-					prefs.writeCustomRepoBindings(sanitizedBindings)
+					prefs.writeCustomRepoBindings(finalBindings)
 				}
 			}
 
@@ -1067,11 +1274,24 @@ class SettingsViewModel(
 				val safePinned = rawPinned.entries.mapNotNull { (pkg, key) ->
 					val cleanPkg = (pkg as String?)?.trim().orEmpty()
 					val cleanKey = (key as String?)?.trim().orEmpty()
-					if (cleanPkg.isNotBlank() && cleanKey in SourcePriorityKeys.DEFAULT_ORDER) {
+					if (ApkIntegrityVerifier.isValidPackageName(cleanPkg) && cleanKey in SourcePriorityKeys.DEFAULT_ORDER) {
 						cleanPkg to cleanKey
 					} else null
 				}.toMap()
-				prefs.pinnedAppSources.put(safePinned)
+				val finalPinned = if (mergeMode) prefs.readPinnedAppSourcesSafe() + safePinned else safePinned
+				prefs.pinnedAppSources.put(finalPinned)
+			}
+			config.manualAppSourceOverrides?.let { rawManual ->
+				val validNames = com.apkup.data.ui.AppSourceSubFilter.entries.mapTo(HashSet()) { it.name }
+				val safeManual = rawManual.entries.mapNotNull { (pkg, subName) ->
+					val cleanPkg = (pkg as String?)?.trim().orEmpty()
+					val cleanSub = (subName as String?)?.trim().orEmpty()
+					if (ApkIntegrityVerifier.isValidPackageName(cleanPkg) && cleanSub in validNames) {
+						cleanPkg to cleanSub
+					} else null
+				}.toMap()
+				val finalManual = if (mergeMode) prefs.readManualAppSourceOverridesSafe() + safeManual else safeManual
+				prefs.manualAppSourceOverrides.put(finalManual)
 			}
 			config.includePreReleasesGlobal?.let { prefs.includePreReleasesGlobal.put(it) }
 			config.preReleaseChannels?.let { channels ->
@@ -1082,11 +1302,12 @@ class SettingsViewModel(
 				val safeOverrides = rawOverrides.entries.mapNotNull { (pkg, mode) ->
 					val cleanPkg = (pkg as String?)?.trim().orEmpty()
 					val cleanMode = (mode as String?)?.trim().orEmpty()
-					if (cleanPkg.isNotBlank() && (cleanMode == com.apkup.data.ui.PreReleaseOverride.ALLOW || cleanMode == com.apkup.data.ui.PreReleaseOverride.BLOCK)) {
+					if (ApkIntegrityVerifier.isValidPackageName(cleanPkg) && (cleanMode == com.apkup.data.ui.PreReleaseOverride.ALLOW || cleanMode == com.apkup.data.ui.PreReleaseOverride.BLOCK)) {
 						cleanPkg to cleanMode
 					} else null
 				}.toMap()
-				prefs.appPreReleaseOverrides.put(safeOverrides)
+				val finalOverrides = if (mergeMode) prefs.readAppPreReleaseOverridesSafe() + safeOverrides else safeOverrides
+				prefs.appPreReleaseOverrides.put(finalOverrides)
 			}
 			config.autoUpdateWindowEnabled?.let { prefs.autoUpdateWindowEnabled.put(it) }
 			config.autoUpdateWindowMode?.let { mode ->
@@ -1228,19 +1449,28 @@ class SettingsViewModel(
 			config.updateHistory?.let { importedHistory ->
 				val sanitizedHistory = importedHistory.mapNotNull { candidate ->
 					val entry = candidate as com.apkup.data.ui.UpdateHistoryEntry? ?: return@mapNotNull null
-					val safePkg = (entry.packageName as String?).orEmpty()
-					if (safePkg.isBlank()) return@mapNotNull null
+					val safePkg = (entry.packageName as String?).orEmpty().trim()
+					if (!ApkIntegrityVerifier.isValidPackageName(safePkg)) return@mapNotNull null
+					val rawPrevUrl = (entry.previousVersionUrl as String?).orEmpty().trim()
+					val safePrevUrl = if (rawPrevUrl.startsWith("https://", ignoreCase = true)) rawPrevUrl else ""
 					entry.copy(
 						packageName = safePkg,
-						appName = (entry.appName as String?).orEmpty().ifBlank { safePkg },
-						oldVersion = (entry.oldVersion as String?).orEmpty(),
-						newVersion = (entry.newVersion as String?).orEmpty(),
-						sourceName = (entry.sourceName as String?).orEmpty(),
-						installModeName = (entry.installModeName as String?).orEmpty(),
-						previousVersionUrl = (entry.previousVersionUrl as String?).orEmpty()
+						appName = (entry.appName as String?).orEmpty().trim().take(200).ifBlank { safePkg },
+						oldVersion = (entry.oldVersion as String?).orEmpty().take(100),
+						newVersion = (entry.newVersion as String?).orEmpty().take(100),
+						sourceName = (entry.sourceName as String?).orEmpty().take(100),
+						installModeName = (entry.installModeName as String?).orEmpty().take(64),
+						previousVersionUrl = safePrevUrl
 					)
 				}
-				prefs.replaceUpdateHistory(sanitizedHistory)
+				if (mergeMode) {
+					val existing = prefs.readUpdateHistorySafe()
+					val mergedHistory = (sanitizedHistory + existing)
+						.distinctBy { "${it.packageName}_${it.newVersionCode}_${it.installedAtMillis}" }
+					prefs.replaceUpdateHistory(mergedHistory)
+				} else {
+					prefs.replaceUpdateHistory(sanitizedHistory)
+				}
 			}
 			if (bgChecksEnabled) {
 				workManager?.let { UpdatesWorker.launch(it, replaceExisting = true) }
@@ -1326,11 +1556,43 @@ class SettingsViewModel(
 
 		if (importFDroidRepos && preview.detectedFDroidRepos.isNotEmpty()) {
 			for (repo in preview.detectedFDroidRepos) {
-				if (addCustomFDroidRepoDetailed(repo.name, repo.baseUrl, repo.fingerprint, allowLanHosts = false) == CustomFDroidAddResult.SUCCESS) {
+				val host = repo.baseUrl.toHttpUrlOrNull()?.host
+				if (RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = false) &&
+					addFDroidRepoConfig(
+						rawUrl = repo.baseUrl,
+						explicitName = repo.name,
+						explicitFingerprint = repo.fingerprint
+					).isSuccess
+				) {
 					importedReposCount++
 				}
 			}
 		}
+
+		if (preview.enableOfficialFDroid) {
+			if (!prefs.useIzzyOnDroid.get()) {
+				prefs.useIzzyOnDroid.put(true)
+			}
+			prefs.setFDroidRepoEnabled(com.apkup.data.fdroid.FDroidRepoConfig.ID_FDROID_OFFICIAL, true)
+		}
+		if (preview.enableIzzyOnDroid) {
+			if (!prefs.useIzzyOnDroid.get()) {
+				prefs.useIzzyOnDroid.put(true)
+			}
+			prefs.setFDroidRepoEnabled(com.apkup.data.fdroid.FDroidRepoConfig.ID_IZZYONDROID, true)
+		}
+
+		val importedPreReleasePkgs = buildSet {
+			if (importInstalledMappings) {
+				addAll(preview.matchedInstalledBindings.keys)
+			}
+			addAll(selectedWatchedPackages)
+		}
+		preview.preReleasePackages
+			.filter { it in importedPreReleasePkgs }
+			.forEach { pkg ->
+				prefs.setAppPreReleaseOverride(pkg, com.apkup.data.ui.PreReleaseOverride.ALLOW)
+			}
 
 		notifySnack(R.string.obtainium_import_success, com.apkup.data.snack.SnackVisualType.SUCCESS)
 		return Triple(importedMappingsCount, importedReposCount, importedWatchedCount)
@@ -1345,6 +1607,115 @@ class SettingsViewModel(
 			if (success) R.string.backup_obtainium_export_success else R.string.backup_import_error,
 			if (success) com.apkup.data.snack.SnackVisualType.SUCCESS else com.apkup.data.snack.SnackVisualType.ERROR
 		)
+	}
+
+	private fun readForgeToken(forge: StarredForge): String = when (forge) {
+		StarredForge.GITHUB -> prefs.githubToken.get()
+		StarredForge.GITLAB -> prefs.gitlabToken.get()
+		StarredForge.CODEBERG -> prefs.codebergToken.get()
+	}
+
+	suspend fun fetchStarredRepos(
+		forge: StarredForge,
+		username: String,
+		installedAppsByPkg: Map<String, String>,
+		fdroidCacheDir: File? = null
+	): StarredFetchResult {
+		return StarredReposManager.fetchStarredRepos(
+			okHttpClient = okHttpClient,
+			forge = forge,
+			username = username,
+			rawToken = readForgeToken(forge),
+			knownBindings = repoMappingManager?.getKnownBindings().orEmpty(),
+			customBindings = prefs.readCustomRepoBindingsSafe(),
+			installedAppsByPkg = installedAppsByPkg,
+			fdroidCacheDir = fdroidCacheDir
+		)
+	}
+
+	suspend fun probeStarredRepoApkAndPackage(
+		forge: StarredForge,
+		fullSlug: String,
+		fdroidCacheDir: File? = null
+	): ApkProbeResult = StarredReposManager.probeApkReleaseAndPackageId(
+		okHttpClient = okHttpClient,
+		forge = forge,
+		fullSlug = fullSlug,
+		rawToken = readForgeToken(forge),
+		detectPackageId = true,
+		fdroidCacheDir = fdroidCacheDir
+	)
+
+	suspend fun probeStarredCandidatesForApk(
+		forge: StarredForge,
+		candidates: List<StarredImportCandidate>,
+		fdroidCacheDir: File? = null
+	): Map<String, ApkProbeResult> = StarredReposManager.probeCandidatesBatch(
+		okHttpClient = okHttpClient,
+		forge = forge,
+		candidates = candidates,
+		rawToken = readForgeToken(forge),
+		fdroidCacheDir = fdroidCacheDir
+	)
+
+	fun applyStarredReposImport(
+		selectedTargets: List<Pair<String, StarredImportCandidate>>,
+		installedPackages: Set<String>
+	): Pair<Int, Int> {
+		var linkedInstalledCount = 0
+		var watchedAddedCount = 0
+		val uniqueByPkg = linkedMapOf<String, StarredImportCandidate>()
+		for ((rawPkg, candidate) in selectedTargets) {
+			val pkg = rawPkg.trim()
+			if (!ApkIntegrityVerifier.isValidPackageName(pkg)) continue
+			uniqueByPkg[pkg] = candidate
+		}
+
+		val newBindings = mutableMapOf<String, RepoBinding>()
+		for ((pkg, candidate) in uniqueByPkg) {
+			newBindings[pkg] = candidate.binding
+			if (pkg in installedPackages) {
+				linkedInstalledCount++
+			} else {
+				val displayName = candidate.matchedAppName?.trim()?.takeIf { it.isNotEmpty() }
+					?: candidate.item.name.trim().ifBlank { pkg }
+				prefs.addWatchedApp(
+					WatchedAppEntry(
+						packageName = pkg,
+						appName = displayName,
+						addedAtMillis = System.currentTimeMillis()
+					)
+				)
+				watchedAddedCount++
+			}
+		}
+
+		if (newBindings.isNotEmpty()) {
+			if (repoMappingManager != null) {
+				repoMappingManager.setCustomBindings(newBindings)
+			} else {
+				val merged = prefs.readCustomRepoBindingsSafe().toMutableMap()
+				merged.putAll(newBindings)
+				prefs.writeCustomRepoBindings(merged)
+			}
+			if (newBindings.values.any { it.isCodeberg } && !prefs.useCodeberg.get()) {
+				prefs.useCodeberg.put(true)
+			}
+			if (newBindings.values.any { it.isGitLab } && !prefs.useGitLab.get()) {
+				prefs.useGitLab.put(true)
+			}
+			if (newBindings.values.any { it.isGitHub } && !prefs.useGitHub.get()) {
+				prefs.useGitHub.put(true)
+			}
+		}
+
+		val msg = stringer?.get(R.string.starred_import_success, linkedInstalledCount, watchedAddedCount)
+		if (msg != null) {
+			notifyTextSnack(msg, com.apkup.data.snack.SnackVisualType.SUCCESS)
+		} else {
+			notifySnack(R.string.obtainium_import_success, com.apkup.data.snack.SnackVisualType.SUCCESS)
+		}
+		return linkedInstalledCount to watchedAddedCount
 	}
 
 	fun notifyBackupExported(success: Boolean) {
@@ -1479,19 +1850,19 @@ class SettingsViewModel(
 		}
 	}
 
-	fun importAppWatcherJson(
+	fun previewAppWatcherJson(
 		rawJson: String,
 		installedPackages: Set<String>
 	): com.apkup.util.AppWatcherImportSummary? {
-		val summary = com.apkup.util.AppWatcherImporter.parseExportJson(
+		if (rawJson.length > MAX_BACKUP_JSON_CHARS) return null
+		return com.apkup.util.AppWatcherImporter.parseExportJson(
 			rawJson = rawJson,
 			installedPackages = installedPackages,
 			existingWatched = prefs.readWatchedAppsSafe()
 		)
-		if (summary == null) {
-			notifySnack(R.string.app_watcher_import_error, com.apkup.data.snack.SnackVisualType.ERROR)
-			return null
-		}
+	}
+
+	fun applyAppWatcherImport(summary: com.apkup.util.AppWatcherImportSummary) {
 		summary.addedEntries.forEach { entry ->
 			prefs.addWatchedApp(entry)
 		}
@@ -1505,6 +1876,18 @@ class SettingsViewModel(
 			}.getOrNull()
 		} ?: "App Watcher: ${summary.addedEntries.size} imported (${summary.skippedInstalledCount} installed skipped)"
 		notifyTextSnack(msg, com.apkup.data.snack.SnackVisualType.SUCCESS)
+	}
+
+	fun importAppWatcherJson(
+		rawJson: String,
+		installedPackages: Set<String>
+	): com.apkup.util.AppWatcherImportSummary? {
+		val summary = previewAppWatcherJson(rawJson, installedPackages)
+		if (summary == null) {
+			notifySnack(R.string.app_watcher_import_error, com.apkup.data.snack.SnackVisualType.ERROR)
+			return null
+		}
+		applyAppWatcherImport(summary)
 		return summary
 	}
 

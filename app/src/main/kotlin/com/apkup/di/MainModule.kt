@@ -148,7 +148,7 @@ val mainModule = module {
 
 	single { CustomFDroidReposRepository(androidContext(), get(), get(), get(), get()) }
 
-	single { SelfUpdateRepository(get(), get()) }
+	single { SelfUpdateRepository(get(), get(), prefs = get(), cacheDirectory = androidContext().cacheDir) }
 
 	single {
 		UpdatesRepository(

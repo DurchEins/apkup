@@ -5,6 +5,7 @@ enum class InstallOrigin {
 	FDROID,
 	APKMIRROR,
 	REVANCED,
+	OEM_STORE,
 	SIDELOAD,
 	SYSTEM
 }
@@ -38,8 +39,9 @@ internal fun resolveInstallOrigin(
 		pkg in FDROID_INSTALLERS || pkg.contains("fdroid") || pkg.contains("droidify") -> InstallOrigin.FDROID
 		pkg == "com.apkmirror.helper.prod" || pkg.contains("apkmirror") -> InstallOrigin.APKMIRROR
 		pkg.contains("revanced") || pkg.contains("vanced") -> InstallOrigin.REVANCED
-		pkg.isNotEmpty() -> InstallOrigin.SIDELOAD
+		pkg in OEM_AND_RESTORE_INSTALLERS -> InstallOrigin.OEM_STORE
 		isSystemApp -> InstallOrigin.SYSTEM
+		pkg.isNotEmpty() -> InstallOrigin.SIDELOAD
 		else -> InstallOrigin.SIDELOAD
 	}
 }
@@ -62,6 +64,21 @@ private val FDROID_INSTALLERS = setOf(
 	"com.machiav3lli.fdroid",
 	"eu.bubu1.fdroidclassic",
 	"nya.kitsunyan.foxydroid"
+)
+
+private val OEM_AND_RESTORE_INSTALLERS = setOf(
+	"com.sec.android.app.samsungapps",
+	"com.samsung.android.smartswitchassistant",
+	"com.sec.android.easyMover",
+	"com.xiaomi.mipicks",
+	"com.xiaomi.discover",
+	"com.huawei.appmarket",
+	"com.oppo.market",
+	"com.heytap.market",
+	"com.vivo.appstore",
+	"com.amazon.venezia",
+	"com.google.android.apps.restore",
+	"com.android.backupconfirm"
 )
 
 fun List<AppInstalled>.getApp(packageName: String) = find { packageName == it.packageName }

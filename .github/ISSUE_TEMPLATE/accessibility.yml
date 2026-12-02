@@ -28,8 +28,8 @@ body:
     id: app_or_url
     attributes:
       label: App Version / Page URL
-      description: ApkUp version (Setup ➔ About) or exact website URL path.
-      placeholder: e.g. 1.46.0 (232) or https://durcheins.github.io/apkup/downloads/
+      description: ApkUp version (Settings ➔ About) or exact website URL path.
+      placeholder: e.g. v1.48.0+245.9de6bd6 (Build 245) or https://durcheins.github.io/apkup/downloads/
     validations:
       required: true
 
@@ -71,7 +71,7 @@ body:
     id: environment
     attributes:
       label: Device, OS & Browser (optional)
-      placeholder: e.g. Pixel 9 (Android 16), Chrome + TalkBack 15 / Windows 11 + NVDA
+      placeholder: e.g. Pixel 9 Pro (Android 17), Chrome + TalkBack 15 / Windows 11 + NVDA
     validations:
       required: false
 

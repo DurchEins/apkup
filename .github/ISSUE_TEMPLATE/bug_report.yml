@@ -12,14 +12,14 @@ body:
     attributes:
       value: |
         Thanks for reporting a bug!
-        > **Tip:** Providing your **Device Model**, **Affected Source**, **Steps to Reproduce**, and a **Diagnostic Report** (*Settings ➔ Advanced Settings / Diagnostics*) saves a huge amount of debugging time and helps us fix issues much faster!
+        > **Tip:** Providing your **Device Model**, **Affected Source**, **Steps to Reproduce**, and a **Diagnostic Report** (*Settings ➔ Advanced Settings ➔ Diagnostic & Update Log*) saves a huge amount of debugging time and helps us fix issues much faster!
 
   - type: input
     id: version
     attributes:
       label: ApkUp Version
       description: Shown under Settings ➔ About
-      placeholder: e.g. v1.47.0+239.14e95c5 (Build 239)
+      placeholder: e.g. v1.48.0+245.9de6bd6 (Build 245)
     validations:
       required: true
 
@@ -73,7 +73,7 @@ body:
         - GitHub / GitLab / Codeberg
         - Shizuku / Root Background Install
         - Local APK Export / Rollback / Backup
-        - Obtainium Import / Sync
+        - Obtainium / ObtainX Import & Sync
         - UI / Theme / Translation
         - Self-Updater
         - Other
@@ -112,7 +112,14 @@ body:
     id: diagnostic_report
     attributes:
       label: Diagnostic Report / Logs (optional, very helpful)
-      description: Paste your sanitized report from Settings (sensitive tokens are already scrubbed).
+      description: |
+        How to create & attach a log:
+        1. Open **Settings ➔ Advanced Settings ➔ Diagnostic & Update Log** in ApkUp.
+        2. Tap **Copy** (or **Export** to save a `.txt` file) — tokens and secrets are scrubbed automatically.
+        3. Paste the copied report below (or attach the exported file).
+      placeholder: |
+        Paste your copied diagnostic report here...
+        (Settings ➔ Advanced Settings ➔ Diagnostic & Update Log ➔ Copy)
       render: text
     validations:
       required: false

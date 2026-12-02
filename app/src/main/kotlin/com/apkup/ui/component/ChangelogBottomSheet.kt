@@ -2,8 +2,11 @@ package com.apkup.ui.component
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -442,40 +445,47 @@ private fun ChangelogPillBadge(
         ChangelogBadgeType.MAJOR -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
     }
     val isReducedMotion = ApkUpTheme.isReducedMotion
-    val shimmerProgress = remember { Animatable(0f) }
-    LaunchedEffect(isLatest, isReducedMotion) {
-        if (isLatest && !isReducedMotion) {
-            shimmerProgress.snapTo(0f)
-            shimmerProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 2000, easing = LinearEasing)
-            )
-        }
+    val isAccessibleBadge = ApkUpTheme.isAccessibleUi
+    val animateBadgeSheen = !isReducedMotion && !isAccessibleBadge
+    val sheenProgress = if (animateBadgeSheen) {
+        val infiniteTransition = rememberInfiniteTransition(label = "changelog_badge_shimmer")
+        infiniteTransition.animateFloat(
+            initialValue = -0.6f,
+            targetValue = 1.6f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = 2200,
+                    delayMillis = 1200,
+                    easing = FastOutSlowInEasing
+                ),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "shimmer_sweep"
+        ).value
+    } else {
+        -1f
     }
 
-    val isAccessibleBadge = ApkUpTheme.isAccessibleUi
+    val peakAlpha = if (isLatest) 0.42f else 0.26f
     Surface(
         shape = CircleShape,
         color = containerColor,
         border = if (isAccessibleBadge) BorderStroke(1.5.dp, contentColor.copy(alpha = 0.5f)) else null,
-        modifier = if (isLatest && !isReducedMotion && shimmerProgress.value < 1f) {
-            val p = shimmerProgress.value
-            val fadeAlpha = ((1f - p) / 0.25f).coerceIn(0f, 1f) * 0.45f
-            val sweep = (p * 1.4f) % 1f
+        modifier = if (animateBadgeSheen && sheenProgress in -0.5f..1.5f) {
             Modifier
                 .clip(CircleShape)
                 .drawWithContent {
                     drawContent()
-                    val startX = size.width * (sweep * 2f - 0.5f)
+                    val startX = size.width * sheenProgress
                     drawRect(
                         brush = Brush.linearGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = fadeAlpha),
+                                Color.White.copy(alpha = peakAlpha),
                                 Color.Transparent
                             ),
                             start = Offset(startX, 0f),
-                            end = Offset(startX + size.width * 0.45f, size.height)
+                            end = Offset(startX + size.width * 0.48f, size.height)
                         )
                     )
                 }
@@ -641,12 +651,18 @@ private fun ChangelogFeatureBannerCard(banner: ChangelogBanner) {
 
 private val CHANGELOG_LINK_REGEX = Regex("""\[([^\]]+)\]\(([^)]+)\)""")
 
+private fun isSideNoteChangelogEntry(title: String): Boolean {
+    val normalized = title.trim().lowercase(Locale.ROOT)
+    return normalized == "kleine randnotiz" || normalized == "quick side note"
+}
+
 @Composable
 private fun ChangelogBulletRow(
     entry: ChangelogEntry,
     onLinkClick: (String) -> Unit
 ) {
     val isAccessibleUi = ApkUpTheme.isAccessibleUi
+    val isSideNote = isSideNoteChangelogEntry(entry.title)
     val linkColor = MaterialTheme.colorScheme.primary
     val linkStyle = androidx.compose.ui.text.TextLinkStyles(
         style = SpanStyle(
@@ -656,68 +672,87 @@ private fun ChangelogBulletRow(
         )
     )
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = if (isSideNote) 4.dp else 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isSideNote) 8.dp else 10.dp),
         verticalAlignment = Alignment.Top
     ) {
         Text(
             text = "•",
-            style = MaterialTheme.typography.bodyMedium,
+            style = if (isSideNote) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = if (isSideNote && !isAccessibleUi) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
         )
-        Text(
-            text = buildAnnotatedString {
-                if (entry.title.isNotBlank()) {
-                    withStyle(
-                        SpanStyle(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            if (entry.title.isNotBlank()) {
+                if (isSideNote) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        append(entry.title)
-                        if (entry.description.isNotBlank()) {
-                            append(" ")
-                        }
-                    }
-                }
-                val desc = entry.description
-                var cursor = 0
-                for (match in CHANGELOG_LINK_REGEX.findAll(desc)) {
-                    if (match.range.first > cursor) {
-                        withStyle(
-                            SpanStyle(
-                                color = if (isAccessibleUi) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            append(desc.substring(cursor, match.range.first))
-                        }
-                    }
-                    val label = match.groupValues[1]
-                    val target = match.groupValues[2].trim()
-                    pushLink(
-                        androidx.compose.ui.text.LinkAnnotation.Clickable(
-                            tag = target,
-                            styles = linkStyle
-                        ) { onLinkClick(target) }
-                    )
-                    append(label)
-                    pop()
-                    cursor = match.range.last + 1
-                }
-                if (cursor < desc.length) {
-                    withStyle(
-                        SpanStyle(
+                        Text(
+                            text = entry.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = if (isAccessibleUi) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    ) {
-                        append(desc.substring(cursor))
+                        ChangelogCoffeeDoorFlipIcon()
                     }
+                } else {
+                    Text(
+                        text = entry.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
-            },
-            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
-            modifier = Modifier.weight(1f)
-        )
+            }
+            if (entry.description.isNotBlank()) {
+                val baseBodyColor = when {
+                    isAccessibleUi -> MaterialTheme.colorScheme.onSurface
+                    isSideNote -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f)
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Text(
+                    text = buildAnnotatedString {
+                        val desc = entry.description
+                        var cursor = 0
+                        for (match in CHANGELOG_LINK_REGEX.findAll(desc)) {
+                            if (match.range.first > cursor) {
+                                withStyle(SpanStyle(color = baseBodyColor)) {
+                                    append(desc.substring(cursor, match.range.first))
+                                }
+                            }
+                            val label = match.groupValues[1]
+                            val target = match.groupValues[2].trim()
+                            pushLink(
+                                androidx.compose.ui.text.LinkAnnotation.Clickable(
+                                    tag = target,
+                                    styles = linkStyle
+                                ) { onLinkClick(target) }
+                            )
+                            append(label)
+                            pop()
+                            cursor = match.range.last + 1
+                        }
+                        if (cursor < desc.length) {
+                            withStyle(SpanStyle(color = baseBodyColor)) {
+                                append(desc.substring(cursor))
+                            }
+                        }
+                    },
+                    style = if (isSideNote) {
+                        MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp)
+                    } else {
+                        MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp)
+                    }
+                )
+            }
+        }
     }
 }
 

@@ -388,7 +388,8 @@ class ShizukuInstallerSimulationTest {
         override fun executeShizukuInstall(
             id: Int,
             packageName: String,
-            parts: List<InstallPart>
+            parts: List<InstallPart>,
+            allowDowngrade: Boolean
         ): Boolean {
             shizukuInstallCalls++
             return shizukuInstallOutcome()

@@ -98,6 +98,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -116,6 +117,9 @@ import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.ButtonDefaults
@@ -151,6 +155,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -202,9 +207,16 @@ import com.apkup.ui.theme.THEME_ACCESSIBILITY
 import com.apkup.data.selfupdate.SelfUpdateState
 import com.apkup.data.snack.TextSnack
 import com.apkup.data.ui.AppInstalled
+import com.apkup.data.ui.AutomationPreset
 import com.apkup.data.ui.BackgroundCheckInterval
 import com.apkup.data.ui.IgnoredVersionEntry
 import com.apkup.data.ui.ShizukuSetupStatus
+import com.apkup.data.ui.SilentInstallMethod
+import com.apkup.data.ui.UpdateWindowEvaluator
+import com.apkup.data.ui.UpdateWindowMode
+import com.apkup.data.ui.detectAutomationPreset
+import com.apkup.data.ui.resolveCurrentInstallMethod
+import com.apkup.data.ui.resolveSilentInstallMethod
 import com.apkup.ui.component.LoadingImageApp
 import com.apkup.ui.component.SegmentedButtonSetting
 import com.apkup.ui.component.SettingsSection
@@ -290,29 +302,48 @@ fun Settings(
 	val showShizukuSheet = viewModel.showShizukuSetupSheet().collectAsStateWithLifecycle().value
 	val fdroidRepos = viewModel.fdroidReposFlow.collectAsStateWithLifecycle().value
 	val sourcePriorityOrder = viewModel.sourcePriorityOrderFlow.collectAsStateWithLifecycle().value
-	var showHiddenAppsSheet by remember { mutableStateOf(false) }
-	var showIgnoredVersionsSheet by remember { mutableStateOf(false) }
+	val showSystemAppsLive by viewModel.showSystemAppsFlow.collectAsStateWithLifecycle()
+	val githubTokenLive = viewModel.githubTokenFlow.collectAsStateWithLifecycle().value
+	val gitlabTokenLive = viewModel.gitlabTokenFlow.collectAsStateWithLifecycle().value
+	val codebergTokenLive = viewModel.codebergTokenFlow.collectAsStateWithLifecycle().value
+	val healthEntries by com.apkup.util.SourceHealthTracker.entriesFlow.collectAsStateWithLifecycle()
+	val hasForgeCountdown = remember(healthEntries) {
+		val now = System.currentTimeMillis()
+		listOf(
+			com.apkup.data.ui.GitHubSource.name,
+			com.apkup.data.ui.GitLabSource.name,
+			com.apkup.data.ui.CodebergSource.name
+		).any { name ->
+			val entry = healthEntries[name] ?: return@any false
+			entry.isCooldownActive(now) || (entry.rateLimitRemaining == 0 && entry.remainingRateLimitResetSeconds(now) > 0L)
+		}
+	}
+	val forgeLiveNowMillis = com.apkup.ui.component.rememberLiveClockMillis(highFrequency = hasForgeCountdown)
+	var showIgnoredAppsAndVersionsSheet by remember { mutableStateOf(false) }
 	var showChangelogSheet by remember { mutableStateOf(false) }
-	var showIntervalSheet by remember { mutableStateOf(false) }
 	var showApkMirrorSheet by remember { mutableStateOf(false) }
 	var showFDroidReposSheet by remember { mutableStateOf(false) }
-	var showSourcePrioritySheet by remember { mutableStateOf(false) }
-	var showSourceHealthSheet by remember { mutableStateOf(false) }
+	var showSourcePriorityHealthSheet by remember { mutableStateOf(false) }
 	var showPreReleaseSheet by remember { mutableStateOf(false) }
 	var showUpdateWindowSheet by remember { mutableStateOf(false) }
-	var showRollbackSettingsSheet by remember { mutableStateOf(false) }
+	var showAutomationSheet by remember { mutableStateOf(false) }
+	var automationTabIndex by rememberSaveable { mutableIntStateOf(0) }
+	var returnToAutomationSheet by rememberSaveable { mutableStateOf(false) }
 	var rollbackStats by remember { mutableStateOf(0 to 0L) }
-	LaunchedEffect(configRefreshKey, showRollbackSettingsSheet) {
+	var showSupportCommunitySheet by rememberSaveable { mutableStateOf(false) }
+	var showStarredImportSheet by rememberSaveable { mutableStateOf(false) }
+	var showBackupImportSheet by rememberSaveable { mutableStateOf(false) }
+	var backupHubTabIndex by rememberSaveable { mutableIntStateOf(0) }
+	var returnToBackupHubSheet by rememberSaveable { mutableStateOf(false) }
+	LaunchedEffect(configRefreshKey, showBackupImportSheet) {
 		rollbackStats = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
 			viewModel.getRollbackBackupStats()
 		}
 	}
-	var showWifiDownloadSheet by remember { mutableStateOf(false) }
 	var showGitHubTokenDialog by remember { mutableStateOf(false) }
 	var showGitLabTokenDialog by remember { mutableStateOf(false) }
 	var showCodebergTokenDialog by remember { mutableStateOf(false) }
 	var showRootSetupSheet by rememberSaveable { mutableStateOf(false) }
-	var showSupportCommunitySheet by rememberSaveable { mutableStateOf(false) }
 	val openCustomTab = com.apkup.ui.component.rememberCustomTabOpener()
 	var obtainiumImportPreview by remember { mutableStateOf<ObtainiumImportPreview?>(null) }
 	var isAdvancedExpanded by rememberSaveable { mutableStateOf(false) }
@@ -351,6 +382,7 @@ fun Settings(
 		ActivityResultContracts.CreateDocument("application/json")
 	) { uri ->
 		if (uri != null) {
+			returnToBackupHubSheet = false
 			coroutineScope.launch(Dispatchers.IO) {
 				val success = runCatching {
 					val json = viewModel.exportBackupJson()
@@ -364,6 +396,9 @@ fun Settings(
 					if (success) exportSuccessWaveTick++
 				}
 			}
+		} else if (returnToBackupHubSheet) {
+			returnToBackupHubSheet = false
+			showBackupImportSheet = true
 		}
 	}
 
@@ -371,6 +406,7 @@ fun Settings(
 		ActivityResultContracts.CreateDocument("application/json")
 	) { uri ->
 		if (uri != null) {
+			returnToBackupHubSheet = false
 			coroutineScope.launch(Dispatchers.IO) {
 				val success = runCatching {
 					val appNames = (appsViewModel.state().value as? AppsUiState.Success)
@@ -386,54 +422,9 @@ fun Settings(
 					if (success) exportSuccessWaveTick++
 				}
 			}
-		}
-	}
-
-	val importObtainiumLauncher = rememberLauncherForActivityResult(
-		ActivityResultContracts.OpenDocument()
-	) { uri ->
-		if (uri != null) {
-			coroutineScope.launch(Dispatchers.IO) {
-				val rawJson = readUtf8FromSafUri(context, uri)
-				withContext(Dispatchers.Main) {
-					if (rawJson.isNullOrBlank()) {
-						viewModel.notifyObtainiumImportInvalid()
-					} else {
-						val installedPkgs = (appsViewModel.state().value as? AppsUiState.Success)?.apps
-							?.filterNot { it.isWatchedOnly }
-							?.mapTo(HashSet()) { it.packageName }
-							.orEmpty()
-						val preview = viewModel.parseObtainiumImportPreview(rawJson, installedPkgs)
-						if (preview == null) {
-							viewModel.notifyObtainiumImportInvalid()
-						} else {
-							obtainiumImportPreview = preview
-						}
-					}
-				}
-			}
-		}
-	}
-
-	val importAppWatcherLauncher = rememberLauncherForActivityResult(
-		ActivityResultContracts.OpenDocument()
-	) { uri ->
-		if (uri != null) {
-			coroutineScope.launch(Dispatchers.IO) {
-				val rawJson = readUtf8FromSafUri(context, uri).orEmpty()
-				val installedPkgs = (appsViewModel.state().value as? AppsUiState.Success)?.apps
-					?.filterNot { it.isWatchedOnly }
-					?.mapTo(HashSet()) { it.packageName }
-					.orEmpty()
-				withContext(Dispatchers.Main) {
-					val summary = viewModel.importAppWatcherJson(rawJson, installedPkgs)
-					if (summary != null) {
-						configRefreshKey++
-						appsViewModel.refresh(false)
-						updatesViewModel.refresh(false)
-					}
-				}
-			}
+		} else if (returnToBackupHubSheet) {
+			returnToBackupHubSheet = false
+			showBackupImportSheet = true
 		}
 	}
 
@@ -472,9 +463,11 @@ fun Settings(
 	}
 
 	var pendingBackupDiff by remember { mutableStateOf<Pair<String, com.apkup.viewmodel.SettingsViewModel.BackupDiffPreview>?>(null) }
+	var backupMergeMode by rememberSaveable { mutableStateOf(true) }
+	var pendingAppWatcherPreview by remember { mutableStateOf<com.apkup.util.AppWatcherImportSummary?>(null) }
 
-	val executeBackupImport: (String) -> Unit = { rawJson ->
-		val imported = viewModel.importBackupJson(rawJson)
+	val executeBackupImport: (String, Boolean) -> Unit = { rawJson, merge ->
+		val imported = viewModel.importBackupJson(rawJson, mergeMode = merge)
 		if (imported) {
 			configRefreshKey++
 			appsViewModel.refresh(false)
@@ -490,32 +483,131 @@ fun Settings(
 				val rawJson = readUtf8FromSafUri(context, uri)
 				withContext(Dispatchers.Main) {
 					if (!rawJson.isNullOrBlank()) {
-						val diff = viewModel.previewBackupJson(rawJson)
-						if (diff != null) {
-							pendingBackupDiff = rawJson to diff
-						} else {
-							executeBackupImport(rawJson)
+						val installedPkgs = (appsViewModel.state().value as? AppsUiState.Success)?.apps
+							?.filterNot { it.isWatchedOnly }
+							?.mapTo(HashSet()) { it.packageName }
+							.orEmpty()
+						when {
+							com.apkup.data.obtainium.ObtainiumManager.isObtainiumJson(rawJson) -> {
+								val preview = viewModel.parseObtainiumImportPreview(rawJson, installedPkgs)
+								if (preview == null) {
+									returnToBackupHubSheet = false
+									viewModel.notifyObtainiumImportInvalid()
+								} else {
+									obtainiumImportPreview = preview
+								}
+							}
+							com.apkup.util.AppWatcherImporter.isAppWatcherJson(rawJson) -> {
+								val summary = viewModel.previewAppWatcherJson(rawJson, installedPkgs)
+								if (summary == null) {
+									returnToBackupHubSheet = false
+									viewModel.importAppWatcherJson(rawJson, installedPkgs)
+								} else {
+									pendingAppWatcherPreview = summary
+								}
+							}
+							else -> {
+								val diff = viewModel.previewBackupJson(rawJson)
+								if (diff != null) {
+									backupMergeMode = true
+									pendingBackupDiff = rawJson to diff
+								} else {
+									returnToBackupHubSheet = false
+									executeBackupImport(rawJson, false)
+								}
+							}
 						}
 					} else {
 						viewModel.notifyBackupExported(false)
+						if (returnToBackupHubSheet) {
+							returnToBackupHubSheet = false
+							showBackupImportSheet = true
+						}
 					}
 				}
 			}
+		} else if (returnToBackupHubSheet) {
+			returnToBackupHubSheet = false
+			showBackupImportSheet = true
 		}
 	}
 
-	pendingBackupDiff?.let { (rawJson, diff) ->
-		androidx.compose.material3.AlertDialog(
-			onDismissRequest = { pendingBackupDiff = null },
+	pendingAppWatcherPreview?.let { awSummary ->
+		AlertDialog(
+			onDismissRequest = {
+				pendingAppWatcherPreview = null
+				if (returnToBackupHubSheet) {
+					returnToBackupHubSheet = false
+					showBackupImportSheet = true
+				}
+			},
 			title = {
 				Text(
-					text = stringResource(R.string.backup_diff_title),
+					text = stringResource(R.string.app_watcher_preview_title),
 					style = MaterialTheme.typography.titleLarge,
 					fontWeight = FontWeight.Bold
 				)
 			},
 			text = {
-				Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+				Text(
+					text = stringResource(
+						R.string.app_watcher_preview_summary,
+						awSummary.addedEntries.size,
+						awSummary.updatedSeenCount,
+						awSummary.skippedInstalledCount,
+						awSummary.alreadyWatchedCount
+					),
+					style = MaterialTheme.typography.bodyMedium
+				)
+			},
+			confirmButton = {
+				Button(
+					onClick = {
+						pendingAppWatcherPreview = null
+						returnToBackupHubSheet = false
+						viewModel.applyAppWatcherImport(awSummary)
+						configRefreshKey++
+						appsViewModel.refresh(false)
+						updatesViewModel.refresh(false)
+					}
+				) {
+					Text(text = stringResource(R.string.backup_diff_confirm))
+				}
+			},
+			dismissButton = {
+				TextButton(
+					onClick = {
+						pendingAppWatcherPreview = null
+						if (returnToBackupHubSheet) {
+							returnToBackupHubSheet = false
+							showBackupImportSheet = true
+						}
+					}
+				) {
+					Text(text = stringResource(R.string.action_cancel))
+				}
+			}
+		)
+	}
+
+	pendingBackupDiff?.let { (rawJson, diff) ->
+		androidx.compose.material3.AlertDialog(
+			onDismissRequest = {
+				pendingBackupDiff = null
+				if (returnToBackupHubSheet) {
+					returnToBackupHubSheet = false
+					showBackupImportSheet = true
+				}
+			},
+			title = {
+				Text(
+					text = stringResource(R.string.backup_diff_detected_apkup),
+					style = MaterialTheme.typography.titleLarge,
+					fontWeight = FontWeight.Bold
+				)
+			},
+			text = {
+				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 					Text(
 						text = stringResource(R.string.backup_diff_repos, diff.customReposCurrent, diff.customReposBackup),
 						style = MaterialTheme.typography.bodyMedium
@@ -536,20 +628,46 @@ fun Settings(
 						text = stringResource(R.string.backup_diff_fdroid, diff.customFDroidCurrent, diff.customFDroidBackup),
 						style = MaterialTheme.typography.bodyMedium
 					)
+					SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+						SegmentedButton(
+							selected = backupMergeMode,
+							onClick = { backupMergeMode = true },
+							shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+						) {
+							Text(stringResource(R.string.backup_mode_merge), maxLines = 1, overflow = TextOverflow.Ellipsis)
+						}
+						SegmentedButton(
+							selected = !backupMergeMode,
+							onClick = { backupMergeMode = false },
+							shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+						) {
+							Text(stringResource(R.string.backup_mode_replace), maxLines = 1, overflow = TextOverflow.Ellipsis)
+						}
+					}
 				}
 			},
 			confirmButton = {
 				androidx.compose.material3.Button(
 					onClick = {
+						val merge = backupMergeMode
 						pendingBackupDiff = null
-						executeBackupImport(rawJson)
+						returnToBackupHubSheet = false
+						executeBackupImport(rawJson, merge)
 					}
 				) {
 					Text(text = stringResource(R.string.backup_diff_confirm))
 				}
 			},
 			dismissButton = {
-				androidx.compose.material3.TextButton(onClick = { pendingBackupDiff = null }) {
+				androidx.compose.material3.TextButton(
+					onClick = {
+						pendingBackupDiff = null
+						if (returnToBackupHubSheet) {
+							returnToBackupHubSheet = false
+							showBackupImportSheet = true
+						}
+					}
+				) {
 					Text(text = stringResource(R.string.action_cancel))
 				}
 			}
@@ -803,7 +921,7 @@ fun Settings(
 			// Temporäre Status-Warnkarte (nur sichtbar, wenn Einstellungen fehlen)
 			if (activeIssues.isNotEmpty()) {
 				item(key = "setup_active_warnings") {
-					val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+					val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 					Surface(
 						modifier = Modifier
 							.fillMaxWidth()
@@ -907,9 +1025,6 @@ fun Settings(
 						setValue = { selectedTheme ->
 							currentThemeMode = selectedTheme
 							viewModel.setTheme(selectedTheme)
-							if (selectedTheme == THEME_ACCESSIBILITY) {
-								viewModel.setAppsGridColumns(2)
-							}
 						},
 						icon = R.drawable.ic_theme
 					)
@@ -1158,7 +1273,14 @@ fun Settings(
 					},
 					onClick = { showFDroidReposSheet = true }
 				)
-				val currentGitHubToken = remember(configRefreshKey) { viewModel.getGitHubToken() }
+				val githubEntry = healthEntries[com.apkup.data.ui.GitHubSource.name]
+				val githubLiveSubtitle = buildForgeLiveSubtitle(
+					entry = githubEntry,
+					hasToken = githubTokenLive.isNotEmpty(),
+					tokenSetText = stringResource(R.string.github_token_status_set),
+					defaultNoTokenText = stringResource(R.string.settings_source_github_desc),
+					nowMillis = forgeLiveNowMillis
+				)
 				SwitchSetting(
 					getValue = { viewModel.getUseGitHub() },
 					setValue = {
@@ -1167,14 +1289,17 @@ fun Settings(
 					},
 					text = stringResource(R.string.source_github),
 					icon = R.drawable.ic_github,
-					subtitle = if (currentGitHubToken.isNotEmpty()) {
-						stringResource(R.string.github_token_status_set)
-					} else {
-						stringResource(R.string.settings_source_github_desc)
-					},
+					subtitle = githubLiveSubtitle,
 					onClick = { showGitHubTokenDialog = true }
 				)
-				val currentGitLabToken = remember(configRefreshKey) { viewModel.getGitLabToken() }
+				val gitlabEntry = healthEntries[com.apkup.data.ui.GitLabSource.name]
+				val gitlabLiveSubtitle = buildForgeLiveSubtitle(
+					entry = gitlabEntry,
+					hasToken = gitlabTokenLive.isNotEmpty(),
+					tokenSetText = stringResource(R.string.gitlab_token_status_set),
+					defaultNoTokenText = stringResource(R.string.settings_source_gitlab_desc),
+					nowMillis = forgeLiveNowMillis
+				)
 				SwitchSetting(
 					getValue = { viewModel.getUseGitLab() },
 					setValue = {
@@ -1183,14 +1308,17 @@ fun Settings(
 					},
 					text = stringResource(R.string.source_gitlab),
 					icon = R.drawable.ic_gitlab,
-					subtitle = if (currentGitLabToken.isNotEmpty()) {
-						stringResource(R.string.gitlab_token_status_set)
-					} else {
-						stringResource(R.string.settings_source_gitlab_desc)
-					},
+					subtitle = gitlabLiveSubtitle,
 					onClick = { showGitLabTokenDialog = true }
 				)
-				val currentCodebergToken = remember(configRefreshKey) { viewModel.getCodebergToken() }
+				val codebergEntry = healthEntries[com.apkup.data.ui.CodebergSource.name]
+				val codebergLiveSubtitle = buildForgeLiveSubtitle(
+					entry = codebergEntry,
+					hasToken = codebergTokenLive.isNotEmpty(),
+					tokenSetText = stringResource(R.string.codeberg_token_status_set),
+					defaultNoTokenText = stringResource(R.string.settings_source_codeberg_desc),
+					nowMillis = forgeLiveNowMillis
+				)
 				SwitchSetting(
 					getValue = { viewModel.getUseCodeberg() },
 					setValue = {
@@ -1199,11 +1327,7 @@ fun Settings(
 					},
 					text = stringResource(R.string.source_codeberg),
 					icon = R.drawable.ic_codeberg,
-					subtitle = if (currentCodebergToken.isNotEmpty()) {
-						stringResource(R.string.codeberg_token_status_set)
-					} else {
-						stringResource(R.string.settings_source_codeberg_desc)
-					},
+					subtitle = codebergLiveSubtitle,
 					onClick = { showCodebergTokenDialog = true }
 				)
 				var includePreReleases by remember(configRefreshKey) {
@@ -1238,11 +1362,27 @@ fun Settings(
 				)
 				val priorityPreview = sourcePriorityOrder.take(3).map { com.apkup.ui.component.sourcePriorityLabel(it) }.joinToString(" → ") +
 					if (sourcePriorityOrder.size > 3) " → …" else ""
+				val healthNowMillis = System.currentTimeMillis()
+				val hasHealthError = healthEntries.values.any { it.hasRecentError }
+				val hasHealthLimit = healthEntries.values.any {
+					it.isCooldownActive(healthNowMillis) ||
+						(it.rateLimitRemaining == 0 && it.remainingRateLimitResetSeconds(healthNowMillis) > 0L)
+				}
+				val healthDotColor = when {
+					hasHealthError -> MaterialTheme.colorScheme.error
+					hasHealthLimit -> MaterialTheme.colorScheme.tertiary
+					else -> Color(0xFF4ADE80)
+				}
+				val healthStatusText = when {
+					hasHealthError -> stringResource(R.string.settings_source_health_pill_error)
+					hasHealthLimit -> stringResource(R.string.settings_source_health_pill_limit)
+					else -> stringResource(R.string.settings_source_health_pill_ready)
+				}
 				Surface(
 					modifier = Modifier
 						.fillMaxWidth()
 						.clip(RoundedCornerShape(14.dp))
-						.clickable { showSourcePrioritySheet = true },
+						.clickable { showSourcePriorityHealthSheet = true },
 					color = Color.Transparent
 				) {
 					Row(
@@ -1269,14 +1409,51 @@ fun Settings(
 						Spacer(modifier = Modifier.width(10.dp))
 						Column(
 							modifier = Modifier.weight(1f),
-							verticalArrangement = Arrangement.spacedBy(1.dp)
+							verticalArrangement = Arrangement.spacedBy(2.dp)
 						) {
-							Text(
-								text = stringResource(R.string.settings_source_priority_title),
-								style = MaterialTheme.typography.bodyMedium,
-								fontWeight = FontWeight.Medium,
-								color = MaterialTheme.colorScheme.onSurface
-							)
+							Row(
+								modifier = Modifier.fillMaxWidth(),
+								verticalAlignment = Alignment.CenterVertically,
+								horizontalArrangement = Arrangement.SpaceBetween
+							) {
+								Text(
+									text = stringResource(R.string.settings_source_priority_status_title),
+									style = MaterialTheme.typography.bodyMedium,
+									fontWeight = FontWeight.Medium,
+									color = MaterialTheme.colorScheme.onSurface,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis,
+									modifier = Modifier
+										.weight(1f)
+										.padding(end = 6.dp)
+								)
+								if (hasHealthError || hasHealthLimit) {
+									Surface(
+										shape = CircleShape,
+										color = healthDotColor.copy(alpha = 0.14f)
+									) {
+										Row(
+											modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+											verticalAlignment = Alignment.CenterVertically,
+											horizontalArrangement = Arrangement.spacedBy(5.dp)
+										) {
+											Box(
+												modifier = Modifier
+													.size(6.dp)
+													.clip(CircleShape)
+													.background(healthDotColor)
+											)
+											Text(
+												text = healthStatusText,
+												style = MaterialTheme.typography.labelSmall,
+												fontWeight = FontWeight.SemiBold,
+												color = healthDotColor,
+												maxLines = 1
+											)
+										}
+									}
+								}
+							}
 							Text(
 								text = priorityPreview,
 								style = MaterialTheme.typography.labelSmall,
@@ -1285,6 +1462,7 @@ fun Settings(
 								overflow = TextOverflow.Ellipsis
 							)
 						}
+						Spacer(modifier = Modifier.width(6.dp))
 						Icon(
 							imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
 							contentDescription = null,
@@ -1296,27 +1474,47 @@ fun Settings(
 			}
 		}
 
-		// Sektion 3: Automatische Suche & Zeitplan
-		item(key = "section_background_checks_$configRefreshKey") {
-			val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-			var bgChecksEnabled by remember(configRefreshKey) {
-				mutableStateOf(viewModel.getBackgroundChecksEnabled())
+		// Sektion 3+4 (Lösung 6): Automatisierung & Installation als 1 Master-Zeile + 2-Tab Sheet
+		item(key = "section_automation_install_${configRefreshKey}_${shizukuEnabled}_${rootEnabled}_$hasInstallPermission") {
+			val bgChecksEnabled = remember(configRefreshKey) { viewModel.getBackgroundChecksEnabled() }
+			val selectedIntervalHours = remember(configRefreshKey) { viewModel.getBackgroundCheckIntervalHours() }
+			val windowEnabled = remember(configRefreshKey) { viewModel.getAutoUpdateWindowEnabled() }
+			val windowMode = remember(configRefreshKey) { viewModel.getAutoUpdateWindowMode() }
+			val windowStartMins = remember(configRefreshKey) { viewModel.getAutoUpdateWindowStartMinutes() }
+			val windowEndMins = remember(configRefreshKey) { viewModel.getAutoUpdateWindowEndMinutes() }
+			val downloadWifiOnly = remember(configRefreshKey) { viewModel.getDownloadWifiOnly() }
+			val bgCheckWifiOnly = remember(configRefreshKey) { viewModel.getBackgroundCheckWifiOnly() }
+
+			val activePreset = remember(
+				bgChecksEnabled,
+				selectedIntervalHours,
+				windowEnabled,
+				windowMode,
+				windowStartMins,
+				windowEndMins,
+				downloadWifiOnly,
+				bgCheckWifiOnly,
+				shizukuEnabled,
+				shizukuStatus.isReady,
+				rootEnabled,
+				rootAvailable
+			) {
+				detectAutomationPreset(
+					bgChecksEnabled = bgChecksEnabled,
+					intervalHours = selectedIntervalHours,
+					windowEnabled = windowEnabled,
+					windowMode = windowMode,
+					windowStartMinutes = windowStartMins,
+					windowEndMinutes = windowEndMins,
+					downloadWifiOnly = downloadWifiOnly,
+					bgCheckWifiOnly = bgCheckWifiOnly,
+					useShizuku = shizukuEnabled,
+					shizukuReady = shizukuStatus.isReady,
+					useRoot = rootEnabled,
+					rootAvailable = rootAvailable
+				)
 			}
-			var windowEnabled by remember(configRefreshKey) {
-				mutableStateOf(viewModel.getAutoUpdateWindowEnabled())
-			}
-			val windowMode = remember(configRefreshKey) {
-				viewModel.getAutoUpdateWindowMode()
-			}
-			val windowStartMins = remember(configRefreshKey) {
-				viewModel.getAutoUpdateWindowStartMinutes()
-			}
-			val windowEndMins = remember(configRefreshKey) {
-				viewModel.getAutoUpdateWindowEndMinutes()
-			}
-			val selectedIntervalHours = remember(configRefreshKey) {
-				viewModel.getBackgroundCheckIntervalHours()
-			}
+
 			val intervalLabels = mapOf(
 				6 to R.string.settings_interval_6h,
 				12 to R.string.settings_interval_12h,
@@ -1324,131 +1522,116 @@ fun Settings(
 				48 to R.string.settings_interval_48h,
 				168 to R.string.settings_interval_7d
 			)
-			val activeIntervalLabel = intervalLabels[selectedIntervalHours]?.let { stringResource(it) } ?: "${selectedIntervalHours}h"
-
-			val windowSubtitle = if (!windowEnabled) {
-				stringResource(R.string.update_window_summary_off)
+			val intervalShort = if (bgChecksEnabled) {
+				intervalLabels[selectedIntervalHours]?.let { stringResource(it) } ?: "${selectedIntervalHours}h"
 			} else {
-				val startFmt = com.apkup.data.ui.UpdateWindowEvaluator.formatMinutesOfDay(windowStartMins)
-				val endFmt = com.apkup.data.ui.UpdateWindowEvaluator.formatMinutesOfDay(windowEndMins)
-				val modePrefix = if (windowMode == com.apkup.data.ui.UpdateWindowMode.ALLOW_ONLY) {
-					stringResource(R.string.settings_update_window_mode_allow)
-				} else {
-					stringResource(R.string.settings_update_window_mode_quiet)
-				}
-				"$modePrefix ($startFmt – $endFmt)"
+				stringResource(R.string.settings_automation_preset_manual)
+			}
+			val networkShort = if (downloadWifiOnly) {
+				stringResource(R.string.settings_automation_summary_wifi_only)
+			} else {
+				stringResource(R.string.settings_automation_summary_all_networks)
+			}
+			val installShort = when (resolveCurrentInstallMethod(
+				useShizuku = shizukuEnabled,
+				shizukuReady = shizukuStatus.isReady,
+				useRoot = rootEnabled,
+				rootAvailable = rootAvailable
+			)) {
+				SilentInstallMethod.SHIZUKU -> "Shizuku"
+				SilentInstallMethod.ROOT -> "Root (su)"
+				SilentInstallMethod.STANDARD -> stringResource(R.string.settings_automation_install_standard)
+			}
+			val presetBadgeText = when (activePreset) {
+				AutomationPreset.MANUAL -> stringResource(R.string.settings_automation_preset_manual)
+				AutomationPreset.BALANCED -> stringResource(R.string.settings_automation_preset_balanced)
+				AutomationPreset.FULL_AUTO -> stringResource(R.string.settings_automation_preset_full_auto)
+				AutomationPreset.CUSTOM -> stringResource(R.string.settings_automation_preset_custom)
 			}
 
-			SettingsSection(stringResource(R.string.settings_section_background_checks)) {
-				SwitchSetting(
-					getValue = { bgChecksEnabled },
-					setValue = { enabled ->
-						if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-							if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-								runCatching { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-							}
+			SettingsSection(stringResource(R.string.settings_section_automation_install)) {
+				Surface(
+					modifier = Modifier
+						.fillMaxWidth()
+						.clip(RoundedCornerShape(14.dp))
+						.clickable { showAutomationSheet = true },
+					color = Color.Transparent
+				) {
+					Row(
+						modifier = Modifier
+							.fillMaxWidth()
+							.heightIn(min = 52.dp)
+							.padding(horizontal = 4.dp, vertical = 6.dp),
+						verticalAlignment = Alignment.CenterVertically
+					) {
+						Box(
+							modifier = Modifier
+								.size(34.dp)
+								.clip(RoundedCornerShape(10.dp))
+								.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)),
+							contentAlignment = Alignment.Center
+						) {
+							Icon(
+								painter = painterResource(R.drawable.ic_install),
+								contentDescription = null,
+								tint = MaterialTheme.colorScheme.primary,
+								modifier = Modifier.size(18.dp)
+							)
 						}
-						viewModel.setBackgroundChecksEnabled(enabled, launcher)
-						bgChecksEnabled = viewModel.getBackgroundChecksEnabled()
-					},
-					text = stringResource(R.string.settings_background_checks),
-					icon = R.drawable.ic_refresh,
-					subtitle = if (bgChecksEnabled) activeIntervalLabel else null,
-					onClick = { showIntervalSheet = true }
-				)
-
-				SwitchSetting(
-					getValue = { windowEnabled },
-					setValue = { enabled ->
-						viewModel.setAutoUpdateWindowEnabled(enabled)
-						windowEnabled = enabled
-						configRefreshKey++
-					},
-					text = stringResource(R.string.settings_update_window_title),
-					icon = R.drawable.ic_refresh,
-					subtitle = windowSubtitle,
-					onClick = { showUpdateWindowSheet = true }
-				)
-			}
-		}
-
-		// Sektion 4: Installation & Automatisierung
-		item(key = "section_install_automation_${configRefreshKey}_${shizukuEnabled}_${rootEnabled}_$hasInstallPermission") {
-			SettingsSection(stringResource(R.string.settings_section_install_automation)) {
-				val shizukuAutoActive = remember(configRefreshKey, shizukuEnabled) {
-					shizukuEnabled && viewModel.getAutoInstallUpdates()
-				}
-				val shizukuSubtitle = when {
-					shizukuAutoActive -> stringResource(R.string.settings_shizuku_summary_auto)
-					shizukuEnabled -> stringResource(R.string.settings_shizuku_summary_silent)
-					else -> stringResource(R.string.settings_shizuku_summary_inactive)
-				}
-				// 2. Shizuku-Installer
-				SwitchSetting(
-					getValue = { viewModel.getUseShizukuInstaller() },
-					setValue = { viewModel.setUseShizukuInstaller(it) },
-					text = stringResource(R.string.settings_shizuku_installer),
-					icon = R.drawable.ic_shizuku,
-					subtitle = shizukuSubtitle,
-					onClick = { viewModel.openShizukuSetupSheet() }
-				)
-
-				// 2b. Root-Installer (su Fallback neben Shizuku oder standalone)
-				SwitchSetting(
-					getValue = { rootEnabled },
-					setValue = {
-						viewModel.setUseRootInstaller(it)
-						configRefreshKey++
-					},
-					text = stringResource(R.string.settings_root_installer),
-					icon = R.drawable.ic_root,
-					subtitle = when {
-						rootEnabled && rootAvailable == false -> stringResource(R.string.settings_root_installer_status_missing)
-						rootEnabled -> stringResource(R.string.settings_root_installer_subtitle_active)
-						else -> stringResource(R.string.settings_root_installer_subtitle)
-					},
-					onClick = {
-						viewModel.refreshRootStatus()
-						showRootSetupSheet = true
-					}
-				)
-
-				var rollbackBackupsEnabled by remember(configRefreshKey) {
-					mutableStateOf(viewModel.getEnableRollbackBackups())
-				}
-				val rollbackBudgetMb = remember(configRefreshKey) { viewModel.getRollbackMaxBudgetMb() }
-				val rollbackMaxAgeDays = remember(configRefreshKey) { viewModel.getRollbackMaxAgeDays() }
-				val rollbackBudgetLabel = com.apkup.ui.component.rollbackBudgetLabel(rollbackBudgetMb)
-				val rollbackMaxAgeLabel = com.apkup.ui.component.rollbackMaxAgeLabel(rollbackMaxAgeDays)
-				val rollbackSizeText = remember(context, rollbackStats.second) {
-					android.text.format.Formatter.formatShortFileSize(context, rollbackStats.second)
-				}
-				val rollbackSubtitle = if (rollbackBackupsEnabled) {
-					if (rollbackStats.first > 0) {
-						stringResource(
-							R.string.settings_rollback_subtitle_active,
-							rollbackBudgetLabel,
-							rollbackMaxAgeLabel,
-							rollbackSizeText
+						Spacer(modifier = Modifier.width(10.dp))
+						Column(
+							modifier = Modifier.weight(1f),
+							verticalArrangement = Arrangement.spacedBy(2.dp)
+						) {
+							Row(
+								modifier = Modifier.fillMaxWidth(),
+								verticalAlignment = Alignment.CenterVertically,
+								horizontalArrangement = Arrangement.SpaceBetween
+							) {
+								Text(
+									text = stringResource(R.string.settings_section_automation_install),
+									style = MaterialTheme.typography.bodyMedium,
+									fontWeight = FontWeight.Medium,
+									color = MaterialTheme.colorScheme.onSurface,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis,
+									modifier = Modifier
+										.weight(1f)
+										.padding(end = 6.dp)
+								)
+								if (activePreset != AutomationPreset.CUSTOM) {
+									Surface(
+										shape = CircleShape,
+										color = MaterialTheme.colorScheme.primaryContainer
+									) {
+										Text(
+											text = presetBadgeText,
+											style = MaterialTheme.typography.labelSmall,
+											fontWeight = FontWeight.SemiBold,
+											color = MaterialTheme.colorScheme.onPrimaryContainer,
+											maxLines = 1,
+											modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+										)
+									}
+								}
+							}
+							Text(
+								text = "$intervalShort · $networkShort · $installShort",
+								style = MaterialTheme.typography.labelSmall,
+								color = MaterialTheme.colorScheme.onSurfaceVariant,
+								maxLines = 2,
+								overflow = TextOverflow.Ellipsis
+							)
+						}
+						Spacer(modifier = Modifier.width(6.dp))
+						Icon(
+							imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+							modifier = Modifier.size(20.dp)
 						)
-					} else {
-						"$rollbackBudgetLabel · $rollbackMaxAgeLabel"
 					}
-				} else {
-					stringResource(R.string.settings_rollback_backups_desc)
 				}
-				SwitchSetting(
-					getValue = { rollbackBackupsEnabled },
-					setValue = { enabled ->
-						viewModel.setEnableRollbackBackups(enabled)
-						rollbackBackupsEnabled = enabled
-						configRefreshKey++
-					},
-					text = stringResource(R.string.settings_rollback_backups_title),
-					icon = R.drawable.ic_refresh,
-					subtitle = rollbackSubtitle,
-					onClick = { showRollbackSettingsSheet = true }
-				)
 
 				// Conditional Shizuku Warning Card if enabled but not running
 				if (shizukuEnabled && !shizukuStatus.isBinderRunning) {
@@ -1488,148 +1671,6 @@ fun Settings(
 						}
 					}
 				}
-
-				// 3. Wenn Shizuku oder Root aktiv: Autonome Updates & Schutzregeln
-				if (shizukuEnabled || rootEnabled) {
-					val autoInstallEnabled = remember(configRefreshKey, shizukuEnabled, rootEnabled) { viewModel.getAutoInstallUpdates() }
-					val autoInstallWifiOnly = remember(configRefreshKey) { viewModel.getAutoInstallWifiOnly() }
-					val autoInstallChargingOnly = remember(configRefreshKey) { viewModel.getAutoInstallChargingOnly() }
-					Surface(
-						modifier = Modifier
-							.fillMaxWidth()
-							.padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 4.dp),
-						shape = RoundedCornerShape(14.dp),
-						color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
-					) {
-						Column(
-							modifier = Modifier
-								.fillMaxWidth()
-								.padding(horizontal = 14.dp, vertical = 10.dp),
-							verticalArrangement = Arrangement.spacedBy(8.dp)
-						) {
-							Row(
-								modifier = Modifier
-									.fillMaxWidth()
-									.clip(RoundedCornerShape(10.dp))
-									.toggleable(
-										value = autoInstallEnabled,
-										role = Role.Switch,
-										onValueChange = { enabled ->
-											viewModel.setAutoInstallUpdates(enabled)
-											configRefreshKey++
-										}
-									),
-								verticalAlignment = CenterVertically,
-								horizontalArrangement = Arrangement.spacedBy(10.dp)
-							) {
-								Icon(
-									painter = painterResource(R.drawable.ic_install),
-									contentDescription = null,
-									tint = if (autoInstallEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-									modifier = Modifier.size(20.dp)
-								)
-								Column(modifier = Modifier.weight(1f)) {
-									Text(
-										text = stringResource(R.string.settings_auto_install_title),
-										style = MaterialTheme.typography.bodyMedium,
-										fontWeight = FontWeight.Medium
-									)
-									Text(
-										text = stringResource(R.string.settings_auto_install_desc),
-										style = MaterialTheme.typography.bodySmall,
-										color = MaterialTheme.colorScheme.onSurfaceVariant
-									)
-								}
-								androidx.compose.material3.Switch(
-									checked = autoInstallEnabled,
-									onCheckedChange = null
-								)
-							}
-							val isReducedMotionAuto = ApkUpTheme.isReducedMotion
-							AnimatedVisibility(
-								visible = autoInstallEnabled,
-								enter = if (isReducedMotionAuto) fadeIn(tween(60)) else expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-								exit = if (isReducedMotionAuto) fadeOut(tween(60)) else shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
-							) {
-								Row(
-									modifier = Modifier
-										.fillMaxWidth()
-										.horizontalScroll(rememberScrollState()),
-									horizontalArrangement = Arrangement.spacedBy(8.dp),
-									verticalAlignment = CenterVertically
-								) {
-									FilterChip(
-										selected = autoInstallWifiOnly,
-										onClick = {
-											viewModel.setAutoInstallWifiOnly(!autoInstallWifiOnly)
-											configRefreshKey++
-										},
-										leadingIcon = if (autoInstallWifiOnly) {
-											{
-												Icon(
-													imageVector = Icons.Default.Check,
-													contentDescription = null,
-													modifier = Modifier.size(FilterChipDefaults.IconSize)
-												)
-											}
-										} else null,
-										label = {
-											Text(
-												text = stringResource(R.string.settings_auto_install_wifi_only),
-												style = MaterialTheme.typography.labelMedium,
-												maxLines = 1
-											)
-										}
-									)
-									FilterChip(
-										selected = autoInstallChargingOnly,
-										onClick = {
-											viewModel.setAutoInstallChargingOnly(!autoInstallChargingOnly)
-											configRefreshKey++
-										},
-										leadingIcon = if (autoInstallChargingOnly) {
-											{
-												Icon(
-													imageVector = Icons.Default.Check,
-													contentDescription = null,
-													modifier = Modifier.size(FilterChipDefaults.IconSize)
-												)
-											}
-										} else null,
-										label = {
-											Text(
-												text = stringResource(R.string.settings_auto_install_charging_only),
-												style = MaterialTheme.typography.labelMedium,
-												maxLines = 1
-											)
-										}
-									)
-								}
-							}
-						}
-					}
-				}
-
-				// 4. Updates nur über WLAN laden (SplitSwitch mit Untermenü)
-				val downloadWifiOnly = remember(configRefreshKey) { viewModel.getDownloadWifiOnly() }
-				val downloadChargingOnly = remember(configRefreshKey) { viewModel.getDownloadChargingOnly() }
-
-				SplitSwitchSetting(
-					getValue = { downloadWifiOnly },
-					setValue = {
-						viewModel.setDownloadWifiOnly(it)
-						configRefreshKey++
-					},
-					text = stringResource(R.string.settings_download_wifi_only),
-					icon = R.drawable.ic_wifi,
-					subtitle = when {
-						downloadWifiOnly && downloadChargingOnly -> stringResource(R.string.settings_wifi_active_charging_desc)
-						downloadWifiOnly -> stringResource(R.string.settings_download_wifi_only_desc)
-						downloadChargingOnly -> stringResource(R.string.settings_charging_only_active_desc)
-						else -> stringResource(R.string.settings_wifi_all_networks_desc)
-					},
-					onClick = { showWifiDownloadSheet = true }
-				)
 			}
 		}
 
@@ -1732,7 +1773,7 @@ fun Settings(
 									modifier = Modifier.semantics { heading() }
 								)
 								SwitchSetting(
-									getValue = { viewModel.getShowSystemApps() },
+									getValue = { showSystemAppsLive },
 									setValue = { show ->
 										viewModel.onShowSystemAppsChanged(
 											show = show,
@@ -1744,28 +1785,22 @@ fun Settings(
 									icon = R.drawable.ic_system,
 									subtitle = stringResource(R.string.settings_show_system_apps_desc)
 								)
-								// 1. Dauerhaft ausgeblendete Apps
+								// S7: Ignorierte Apps & übersprungene Einzel-Updates vereint
+								val hasAnyIgnored = ignoredApps.isNotEmpty() || ignoredVersions.isNotEmpty()
 								NavigationSettingItem(
-									title = stringResource(R.string.hidden_apps_title),
-									subtitle = if (ignoredApps.isEmpty()) stringResource(R.string.hidden_apps_none)
-									else stringResource(R.string.hidden_apps_badge_count, ignoredApps.size),
+									title = stringResource(R.string.settings_ignored_combined_title),
+									subtitle = if (!hasAnyIgnored) {
+										stringResource(R.string.hidden_apps_none)
+									} else {
+										stringResource(
+											R.string.settings_ignored_combined_subtitle,
+											ignoredApps.size,
+											ignoredVersions.size
+										)
+									},
 									icon = R.drawable.ic_visible_off,
-									badgeText = if (ignoredApps.isNotEmpty()) "${ignoredApps.size} Apps" else "0 Apps",
-									badgeContainerColor = if (ignoredApps.isNotEmpty()) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-									badgeContentColor = if (ignoredApps.isNotEmpty()) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-									onClick = { showHiddenAppsSheet = true }
-								)
-
-								// 2. Übersprungene Einzel-Updates
-								NavigationSettingItem(
-									title = stringResource(R.string.settings_ignored_versions_title),
-									subtitle = if (ignoredVersions.isEmpty()) stringResource(R.string.settings_ignored_versions_empty)
-									else stringResource(R.string.settings_ignored_versions_count, ignoredVersions.size),
-									icon = R.drawable.ic_download,
-									badgeText = if (ignoredVersions.isNotEmpty()) "${ignoredVersions.size}" else "0",
-									badgeContainerColor = if (ignoredVersions.isNotEmpty()) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-									badgeContentColor = if (ignoredVersions.isNotEmpty()) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-									onClick = { showIgnoredVersionsSheet = true }
+									badgeText = null,
+									onClick = { showIgnoredAppsAndVersionsSheet = true }
 								)
 							}
 
@@ -1828,7 +1863,7 @@ fun Settings(
 										modifier = Modifier.weight(1f)
 									)
 									if (allPermissionsGranted) {
-										val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+										val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 										Surface(
 											shape = CircleShape,
 											color = if (isDark) Color(0xFF1B3820) else Color(0xFFE8F5E9)
@@ -2065,7 +2100,7 @@ fun Settings(
 									}
 							) {
 								Text(
-									text = stringResource(R.string.settings_section_backup_restore),
+									text = stringResource(R.string.settings_backup_hub_title),
 									style = MaterialTheme.typography.labelLarge,
 									fontWeight = FontWeight.Bold,
 									color = MaterialTheme.colorScheme.primary
@@ -2075,260 +2110,47 @@ fun Settings(
 									style = MaterialTheme.typography.bodySmall,
 									color = MaterialTheme.colorScheme.onSurfaceVariant
 								)
-								Row(
+								Surface(
+									onClick = { showBackupImportSheet = true },
+									shape = RoundedCornerShape(14.dp),
+									color = MaterialTheme.colorScheme.surfaceContainerHigh,
 									modifier = Modifier
 										.fillMaxWidth()
-										.padding(top = 4.dp),
-									horizontalArrangement = Arrangement.spacedBy(10.dp),
-									verticalAlignment = CenterVertically
+										.heightIn(min = 52.dp)
 								) {
-									OutlinedButton(
-										onClick = { exportBackupLauncher.launch("apkup-backup.json") },
-										modifier = Modifier.weight(1f),
-										shape = CircleShape
+									Row(
+										modifier = Modifier
+											.fillMaxWidth()
+											.padding(horizontal = 14.dp, vertical = 12.dp),
+										verticalAlignment = CenterVertically,
+										horizontalArrangement = Arrangement.SpaceBetween
 									) {
+										Column(
+											modifier = Modifier
+												.weight(1f)
+												.padding(end = 10.dp),
+											verticalArrangement = Arrangement.spacedBy(2.dp)
+										) {
+											Text(
+												text = stringResource(R.string.settings_backup_hub_title),
+												style = MaterialTheme.typography.bodyMedium,
+												fontWeight = FontWeight.SemiBold,
+												color = MaterialTheme.colorScheme.onSurface
+											)
+											Text(
+												text = stringResource(R.string.settings_backup_hub_subtitle),
+												style = MaterialTheme.typography.labelSmall,
+												color = MaterialTheme.colorScheme.onSurfaceVariant,
+												maxLines = 2,
+												overflow = TextOverflow.Ellipsis
+											)
+										}
 										Icon(
-											imageVector = Icons.Default.Share,
+											imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
 											contentDescription = null,
-											modifier = Modifier.size(16.dp)
-										)
-										Spacer(modifier = Modifier.width(6.dp))
-										Text(
-											text = stringResource(R.string.action_export_backup),
-											maxLines = 1,
-											overflow = TextOverflow.Ellipsis
+											tint = MaterialTheme.colorScheme.onSurfaceVariant
 										)
 									}
-									FilledTonalButton(
-										onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-										modifier = Modifier.weight(1f),
-										shape = CircleShape
-									) {
-										Icon(
-											painter = painterResource(R.drawable.ic_download),
-											contentDescription = null,
-											modifier = Modifier.size(16.dp)
-										)
-										Spacer(modifier = Modifier.width(6.dp))
-										Text(
-											text = stringResource(R.string.action_import_backup),
-											maxLines = 1,
-											overflow = TextOverflow.Ellipsis
-										)
-									}
-								}
-								Row(
-									modifier = Modifier
-										.fillMaxWidth()
-										.padding(top = 4.dp),
-									horizontalArrangement = Arrangement.spacedBy(10.dp),
-									verticalAlignment = CenterVertically
-								) {
-									OutlinedButton(
-										onClick = { exportObtainiumLauncher.launch("apkup-obtainium-export.json") },
-										modifier = Modifier.weight(1f),
-										shape = CircleShape
-									) {
-										Icon(
-											imageVector = Icons.Default.Share,
-											contentDescription = null,
-											modifier = Modifier.size(16.dp)
-										)
-										Spacer(modifier = Modifier.width(6.dp))
-										Text(
-											text = stringResource(R.string.action_export_obtainium),
-											maxLines = 1,
-											overflow = TextOverflow.Ellipsis
-										)
-									}
-									FilledTonalButton(
-										onClick = { importObtainiumLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-										modifier = Modifier.weight(1f),
-										shape = CircleShape
-									) {
-										Icon(
-											painter = painterResource(R.drawable.ic_download),
-											contentDescription = null,
-											modifier = Modifier.size(16.dp)
-										)
-										Spacer(modifier = Modifier.width(6.dp))
-										Text(
-											text = stringResource(R.string.action_import_obtainium),
-											maxLines = 1,
-											overflow = TextOverflow.Ellipsis
-										)
-									}
-								}
-								OutlinedButton(
-									onClick = { importAppWatcherLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-									modifier = Modifier.fillMaxWidth(),
-									shape = CircleShape
-								) {
-									Icon(
-										painter = painterResource(R.drawable.ic_download),
-										contentDescription = null,
-										modifier = Modifier.size(16.dp)
-									)
-									Spacer(modifier = Modifier.width(6.dp))
-									Text(
-										text = stringResource(R.string.settings_import_app_watcher_title),
-										maxLines = 1,
-										overflow = TextOverflow.Ellipsis
-									)
-								}
-							}
-
-							HorizontalDivider(
-								color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-							)
-
-							// 4. Diagnose- & Update-Protokoll
-							Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-								Text(
-									text = stringResource(R.string.settings_section_diagnostics),
-									style = MaterialTheme.typography.labelLarge,
-									fontWeight = FontWeight.Bold,
-									color = MaterialTheme.colorScheme.primary,
-									modifier = Modifier.semantics { heading() }
-								)
-								Text(
-									text = stringResource(R.string.settings_diagnostics_description),
-									style = MaterialTheme.typography.bodySmall,
-									color = MaterialTheme.colorScheme.onSurfaceVariant
-								)
-								Row(
-									modifier = Modifier
-										.fillMaxWidth()
-										.clip(RoundedCornerShape(12.dp))
-										.toggleable(
-											value = includeLogcatInDiagnostics,
-											role = Role.Checkbox,
-											onValueChange = { includeLogcatInDiagnostics = it }
-										)
-										.padding(vertical = 2.dp),
-									verticalAlignment = CenterVertically,
-									horizontalArrangement = Arrangement.spacedBy(8.dp)
-								) {
-									Checkbox(
-										checked = includeLogcatInDiagnostics,
-										onCheckedChange = null
-									)
-									Text(
-										text = stringResource(R.string.settings_diagnostics_include_logcat),
-										style = MaterialTheme.typography.bodySmall,
-										color = MaterialTheme.colorScheme.onSurface
-									)
-								}
-								Row(
-									modifier = Modifier
-										.fillMaxWidth()
-										.padding(top = 4.dp),
-									horizontalArrangement = Arrangement.spacedBy(10.dp),
-									verticalAlignment = CenterVertically
-								) {
-									OutlinedButton(
-										onClick = { exportDiagnosticLogLauncher.launch("apkup-diagnostic-log.txt") },
-										modifier = Modifier.weight(1f),
-										shape = CircleShape,
-										contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-									) {
-										Icon(
-											painter = painterResource(R.drawable.ic_download),
-											contentDescription = null,
-											modifier = Modifier.size(16.dp)
-										)
-										Spacer(modifier = Modifier.width(6.dp))
-										Text(
-											text = stringResource(R.string.action_save_diagnostic_log),
-											maxLines = 1,
-											overflow = TextOverflow.Ellipsis
-										)
-									}
-									FilledTonalButton(
-										onClick = {
-											if (!isSharingDiagnosticLog) {
-												isSharingDiagnosticLog = true
-												coroutineScope.launch {
-													val shareResult = withContext(Dispatchers.IO) {
-														runCatching {
-															val report = viewModel.buildDiagnosticLogReport(
-																includeLogcat = includeLogcatInDiagnostics
-															)
-															AppJournal.cleanupDiagnosticLogShareFiles(context)
-															val dir = File(
-																context.cacheDir,
-																AppJournal.DIAGNOSTIC_LOGS_CACHE_DIR
-															).apply { mkdirs() }
-															val file = File(dir, "apkup-diagnostic-log-${System.currentTimeMillis()}.txt")
-															file.writeText(report, Charsets.UTF_8)
-															FileProvider.getUriForFile(
-																context,
-																"${context.packageName}.fileprovider",
-																file
-															)
-														}
-													}
-													isSharingDiagnosticLog = false
-													shareResult.onSuccess { contentUri ->
-														runCatching {
-															val shareIntent = Intent(Intent.ACTION_SEND).apply {
-																type = "text/plain"
-																putExtra(Intent.EXTRA_STREAM, contentUri)
-																putExtra(
-																	Intent.EXTRA_SUBJECT,
-																	resources.getString(R.string.diagnostic_log_share_subject)
-																)
-																addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-															}
-															context.startActivity(
-																Intent.createChooser(
-																	shareIntent,
-																	resources.getString(R.string.action_share_diagnostic_log)
-																)
-															)
-														}.onFailure {
-															viewModel.notifyDiagnosticLogExported(false)
-														}
-													}.onFailure {
-														viewModel.notifyDiagnosticLogExported(false)
-													}
-												}
-											}
-										},
-										enabled = !isSharingDiagnosticLog,
-										modifier = Modifier.weight(1f),
-										shape = CircleShape,
-										contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-									) {
-										Icon(
-											imageVector = Icons.Default.Share,
-											contentDescription = null,
-											modifier = Modifier.size(16.dp)
-										)
-										Spacer(modifier = Modifier.width(6.dp))
-										Text(
-											text = stringResource(R.string.action_share_diagnostic_log),
-											maxLines = 1,
-											overflow = TextOverflow.Ellipsis
-										)
-									}
-								}
-								OutlinedButton(
-									onClick = { showSourceHealthSheet = true },
-									modifier = Modifier.fillMaxWidth(),
-									shape = CircleShape
-								) {
-									Icon(
-										painter = painterResource(R.drawable.ic_refresh),
-										contentDescription = null,
-										modifier = Modifier.size(16.dp)
-									)
-									Spacer(modifier = Modifier.width(6.dp))
-									Text(
-										text = stringResource(R.string.settings_source_health_title),
-										maxLines = 1,
-										overflow = TextOverflow.Ellipsis
-									)
 								}
 							}
 						}
@@ -3087,9 +2909,9 @@ fun Settings(
 		}
 	}
 
-	if (showHiddenAppsSheet) {
+	if (showIgnoredAppsAndVersionsSheet) {
 		val installedApps = appsViewModel.state().collectAsStateWithLifecycle().value.apps()
-		HiddenAppsBottomSheet(
+		IgnoredAppsAndVersionsBottomSheet(
 			ignoredPackages = ignoredApps,
 			installedApps = installedApps,
 			onRestoreSelected = { selected ->
@@ -3098,29 +2920,38 @@ fun Settings(
 			onHideMore = { toHide ->
 				viewModel.ignoreApps(toHide, appsViewModel, updatesViewModel)
 			},
-			onDismiss = { showHiddenAppsSheet = false }
-		)
-	}
-
-	if (showIgnoredVersionsSheet) {
-		IgnoredVersionsBottomSheet(
-			entries = ignoredVersions,
-			onUnignore = { id ->
+			ignoredVersions = ignoredVersions,
+			onUnignoreVersion = { id ->
 				viewModel.unignoreVersion(id)
 				updatesViewModel.syncIgnoredFromPrefs()
 			},
-			onClearAll = {
+			onClearAllVersions = {
 				viewModel.clearAllIgnoredVersions()
 				updatesViewModel.syncIgnoredFromPrefs()
 			},
-			onDismiss = { showIgnoredVersionsSheet = false }
+			onDismiss = { showIgnoredAppsAndVersionsSheet = false }
 		)
+	}
+
+	var wasShizukuSheetVisible by remember { mutableStateOf(false) }
+	LaunchedEffect(showShizukuSheet) {
+		if (showShizukuSheet) {
+			wasShizukuSheetVisible = true
+		} else if (wasShizukuSheetVisible) {
+			wasShizukuSheetVisible = false
+			if (returnToAutomationSheet) {
+				returnToAutomationSheet = false
+				showAutomationSheet = true
+			}
+		}
 	}
 
 	if (showShizukuSheet) {
 		ShizukuSetupBottomSheet(
 			status = shizukuStatus,
-			onDismiss = { viewModel.dismissShizukuSetupSheet() },
+			onDismiss = {
+				viewModel.dismissShizukuSetupSheet()
+			},
 			onOpenPlayStore = {
 				val marketIntent = Intent(
 					Intent.ACTION_VIEW,
@@ -3159,18 +2990,120 @@ fun Settings(
 				viewModel.setUseRootInstaller(enable)
 				configRefreshKey++
 			},
-			onDismiss = { showRootSetupSheet = false }
+			onDismiss = {
+				showRootSetupSheet = false
+				if (returnToAutomationSheet) {
+					returnToAutomationSheet = false
+					showAutomationSheet = true
+				}
+			}
 		)
 	}
 
-	if (showIntervalSheet) {
-		BackgroundCheckIntervalBottomSheet(
-			selectedHours = viewModel.getBackgroundCheckIntervalHours(),
-			onSelectHours = { hours ->
+	if (showAutomationSheet) {
+		val bgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+		val bgChecksEnabled = remember(configRefreshKey) { viewModel.getBackgroundChecksEnabled() }
+		val intervalHours = remember(configRefreshKey) { viewModel.getBackgroundCheckIntervalHours() }
+		val windowEnabled = remember(configRefreshKey) { viewModel.getAutoUpdateWindowEnabled() }
+		val windowMode = remember(configRefreshKey) { viewModel.getAutoUpdateWindowMode() }
+		val windowStartMins = remember(configRefreshKey) { viewModel.getAutoUpdateWindowStartMinutes() }
+		val windowEndMins = remember(configRefreshKey) { viewModel.getAutoUpdateWindowEndMinutes() }
+		val downloadWifiOnly = remember(configRefreshKey) { viewModel.getDownloadWifiOnly() }
+		val bgCheckWifiOnly = remember(configRefreshKey) { viewModel.getBackgroundCheckWifiOnly() }
+		val downloadChargingOnly = remember(configRefreshKey) { viewModel.getDownloadChargingOnly() }
+		val autoInstallEnabled = remember(configRefreshKey, shizukuEnabled, rootEnabled) { viewModel.getAutoInstallUpdates() }
+		val autoInstallWifiOnly = remember(configRefreshKey) { viewModel.getAutoInstallWifiOnly() }
+		val autoInstallChargingOnly = remember(configRefreshKey) { viewModel.getAutoInstallChargingOnly() }
+
+		AutomationAndInstallBottomSheet(
+			selectedTabIndex = automationTabIndex,
+			onSelectTabIndex = { automationTabIndex = it },
+			bgChecksEnabled = bgChecksEnabled,
+			intervalHours = intervalHours,
+			windowEnabled = windowEnabled,
+			windowMode = windowMode,
+			windowStartMinutes = windowStartMins,
+			windowEndMinutes = windowEndMins,
+			downloadWifiOnly = downloadWifiOnly,
+			bgCheckWifiOnly = bgCheckWifiOnly,
+			downloadChargingOnly = downloadChargingOnly,
+			useShizuku = shizukuEnabled,
+			shizukuStatus = shizukuStatus,
+			useRoot = rootEnabled,
+			rootAvailable = rootAvailable,
+			autoInstallEnabled = autoInstallEnabled,
+			autoInstallWifiOnly = autoInstallWifiOnly,
+			autoInstallChargingOnly = autoInstallChargingOnly,
+			onApplyPreset = { preset ->
+				if ((preset == AutomationPreset.BALANCED || preset == AutomationPreset.FULL_AUTO) &&
+					Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+					!NotificationManagerCompat.from(context).areNotificationsEnabled()
+				) {
+					runCatching { bgLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+				}
+				viewModel.applyAutomationPreset(preset) { configRefreshKey++ }
+			},
+			onToggleBackgroundChecks = { enabled ->
+				if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+					!NotificationManagerCompat.from(context).areNotificationsEnabled()
+				) {
+					runCatching { bgLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+				}
+				viewModel.setBackgroundChecksEnabled(enabled, bgLauncher)
+				configRefreshKey++
+			},
+			onSelectIntervalHours = { hours ->
 				viewModel.setBackgroundCheckIntervalHours(hours)
 				configRefreshKey++
 			},
-			onDismiss = { showIntervalSheet = false }
+			onToggleWindowEnabled = { enabled ->
+				viewModel.setAutoUpdateWindowEnabled(enabled)
+				configRefreshKey++
+			},
+			onOpenWindowConfig = {
+				returnToAutomationSheet = true
+				showAutomationSheet = false
+				showUpdateWindowSheet = true
+			},
+			onDownloadWifiOnlyChanged = { enabled ->
+				viewModel.setDownloadWifiOnly(enabled)
+				configRefreshKey++
+			},
+			onBgCheckWifiOnlyChanged = { enabled ->
+				viewModel.setBackgroundCheckWifiOnly(enabled)
+				configRefreshKey++
+			},
+			onDownloadChargingOnlyChanged = { enabled ->
+				viewModel.setDownloadChargingOnly(enabled)
+				configRefreshKey++
+			},
+			onSelectInstallMethod = { method ->
+				viewModel.selectInstallMethod(method) { configRefreshKey++ }
+			},
+			onOpenShizukuSetup = {
+				returnToAutomationSheet = true
+				showAutomationSheet = false
+				viewModel.openShizukuSetupSheet()
+			},
+			onOpenRootSetup = {
+				returnToAutomationSheet = true
+				showAutomationSheet = false
+				viewModel.refreshRootStatus()
+				showRootSetupSheet = true
+			},
+			onAutoInstallChanged = { enabled ->
+				viewModel.setAutoInstallUpdates(enabled)
+				configRefreshKey++
+			},
+			onAutoInstallWifiOnlyChanged = { enabled ->
+				viewModel.setAutoInstallWifiOnly(enabled)
+				configRefreshKey++
+			},
+			onAutoInstallChargingOnlyChanged = { enabled ->
+				viewModel.setAutoInstallChargingOnly(enabled)
+				configRefreshKey++
+			},
+			onDismiss = { showAutomationSheet = false }
 		)
 	}
 
@@ -3186,8 +3119,13 @@ fun Settings(
 	}
 
 	if (showFDroidReposSheet) {
+		val installedApps = appsViewModel.state().collectAsStateWithLifecycle().value.apps()
+		val installedPackages = remember(installedApps) {
+			installedApps.mapTo(HashSet(installedApps.size)) { it.packageName }
+		}
 		FDroidReposBottomSheet(
 			repos = fdroidRepos,
+			installedPackages = installedPackages,
 			onToggleRepo = { repoId, enabled ->
 				viewModel.setFDroidRepoEnabled(repoId, enabled)
 				configRefreshKey++
@@ -3203,22 +3141,21 @@ fun Settings(
 				viewModel.removeFDroidRepoConfig(repoId)
 				configRefreshKey++
 			},
+			onRenameCustomRepo = { repoId, newName ->
+				val ok = viewModel.renameCustomFDroidRepo(repoId, newName)
+				if (ok) configRefreshKey++
+				ok
+			},
 			onDismiss = { showFDroidReposSheet = false }
 		)
 	}
 
-	if (showSourcePrioritySheet) {
-		com.apkup.ui.component.SourcePriorityBottomSheet(
+	if (showSourcePriorityHealthSheet) {
+		com.apkup.ui.component.SourcePriorityAndHealthBottomSheet(
 			order = sourcePriorityOrder,
 			onMove = { index, delta -> viewModel.moveSourcePriority(index, delta) },
 			onReset = { viewModel.resetSourcePriorityOrder() },
-			onDismiss = { showSourcePrioritySheet = false }
-		)
-	}
-
-	if (showSourceHealthSheet) {
-		com.apkup.ui.component.SourceHealthBottomSheet(
-			onDismiss = { showSourceHealthSheet = false }
+			onDismiss = { showSourcePriorityHealthSheet = false }
 		)
 	}
 
@@ -3260,61 +3197,13 @@ fun Settings(
 				viewModel.setAutoUpdateWindowEndMinutes(mins)
 				configRefreshKey++
 			},
-			onDismiss = { showUpdateWindowSheet = false }
-		)
-	}
-
-	if (showRollbackSettingsSheet) {
-		com.apkup.ui.component.RollbackSettingsBottomSheet(
-			enabled = viewModel.getEnableRollbackBackups(),
-			budgetMb = viewModel.getRollbackMaxBudgetMb(),
-			maxAgeDays = viewModel.getRollbackMaxAgeDays(),
-			backupCount = rollbackStats.first,
-			backupTotalBytes = rollbackStats.second,
-			onToggleEnabled = { enabled ->
-				viewModel.setEnableRollbackBackups(enabled)
-				configRefreshKey++
-			},
-			onBudgetSelected = { budgetMb ->
-				viewModel.setRollbackMaxBudgetMb(budgetMb) { count, bytes ->
-					rollbackStats = count to bytes
+			onDismiss = {
+				showUpdateWindowSheet = false
+				if (returnToAutomationSheet) {
+					returnToAutomationSheet = false
+					showAutomationSheet = true
 				}
-				configRefreshKey++
-			},
-			onMaxAgeSelected = { maxAgeDays ->
-				viewModel.setRollbackMaxAgeDays(maxAgeDays) { count, bytes ->
-					rollbackStats = count to bytes
-				}
-				configRefreshKey++
-			},
-			onClearAllBackups = {
-				viewModel.clearAllRollbackBackups { count, bytes ->
-					rollbackStats = count to bytes
-					configRefreshKey++
-				}
-			},
-			onDismiss = { showRollbackSettingsSheet = false }
-		)
-	}
-
-	if (showWifiDownloadSheet) {
-		WifiDownloadBottomSheet(
-			wifiOnly = viewModel.getDownloadWifiOnly(),
-			onWifiOnlyChanged = {
-				viewModel.setDownloadWifiOnly(it)
-				configRefreshKey++
-			},
-			chargingOnly = viewModel.getDownloadChargingOnly(),
-			onChargingOnlyChanged = {
-				viewModel.setDownloadChargingOnly(it)
-				configRefreshKey++
-			},
-			bgCheckWifiOnly = viewModel.getBackgroundCheckWifiOnly(),
-			onBgCheckWifiOnlyChanged = {
-				viewModel.setBackgroundCheckWifiOnly(it)
-				configRefreshKey++
-			},
-			onDismiss = { showWifiDownloadSheet = false }
+			}
 		)
 	}
 
@@ -3345,7 +3234,7 @@ fun Settings(
 			description = stringResource(R.string.github_token_dialog_desc),
 			placeholder = stringResource(R.string.github_token_dialog_hint),
 			initialToken = initialGitHubToken,
-			createTokenUrl = "https://github.com/settings/tokens/new?description=ApkUp&scopes=",
+			createTokenUrl = "https://github.com/settings/personal-access-tokens/new",
 			createTokenButtonText = stringResource(R.string.token_action_generate_github),
 			guideUrl = "https://github.com/DurchEins/apkup/wiki/Configuring-GitHub-&-GitLab-Tokens",
 			onDismiss = { showGitHubTokenDialog = false },
@@ -3413,8 +3302,15 @@ fun Settings(
 	obtainiumImportPreview?.let { preview ->
 		ObtainiumImportBottomSheet(
 			preview = preview,
-			onDismiss = { obtainiumImportPreview = null },
+			onDismiss = {
+				obtainiumImportPreview = null
+				if (returnToBackupHubSheet) {
+					returnToBackupHubSheet = false
+					showBackupImportSheet = true
+				}
+			},
 			onConfirmImport = { importMappings, importFDroidRepos, selectedWatchedPackages ->
+				returnToBackupHubSheet = false
 				viewModel.applyObtainiumImport(
 					preview = preview,
 					importInstalledMappings = importMappings,
@@ -3426,6 +3322,165 @@ fun Settings(
 				}
 				configRefreshKey++
 				obtainiumImportPreview = null
+			}
+		)
+	}
+
+	if (showBackupImportSheet) {
+		val rollbackBackupsEnabled = remember(configRefreshKey) { viewModel.getEnableRollbackBackups() }
+		val rollbackBudgetMb = remember(configRefreshKey) { viewModel.getRollbackMaxBudgetMb() }
+		val rollbackMaxAgeDays = remember(configRefreshKey) { viewModel.getRollbackMaxAgeDays() }
+		ImportExportBackupBottomSheet(
+			isAccessibleUi = isAccessibleUi,
+			selectedTabIndex = backupHubTabIndex,
+			onSelectTabIndex = { backupHubTabIndex = it },
+			onDismiss = { showBackupImportSheet = false },
+			onAutoImportFile = {
+				returnToBackupHubSheet = true
+				showBackupImportSheet = false
+				importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+			},
+			onOpenStarredImport = {
+				returnToBackupHubSheet = true
+				showBackupImportSheet = false
+				showStarredImportSheet = true
+			},
+			onExportBackup = {
+				returnToBackupHubSheet = true
+				showBackupImportSheet = false
+				exportBackupLauncher.launch("apkup-backup.json")
+			},
+			onExportObtainium = {
+				returnToBackupHubSheet = true
+				showBackupImportSheet = false
+				exportObtainiumLauncher.launch("apkup-obtainium-export.json")
+			},
+			rollbackEnabled = rollbackBackupsEnabled,
+			rollbackBudgetMb = rollbackBudgetMb,
+			rollbackMaxAgeDays = rollbackMaxAgeDays,
+			rollbackBackupCount = rollbackStats.first,
+			rollbackBackupTotalBytes = rollbackStats.second,
+			onToggleRollbackEnabled = { enabled ->
+				viewModel.setEnableRollbackBackups(enabled)
+				configRefreshKey++
+			},
+			onRollbackBudgetSelected = { budgetMb ->
+				viewModel.setRollbackMaxBudgetMb(budgetMb) { count, bytes ->
+					rollbackStats = count to bytes
+				}
+				configRefreshKey++
+			},
+			onRollbackMaxAgeSelected = { maxAgeDays ->
+				viewModel.setRollbackMaxAgeDays(maxAgeDays) { count, bytes ->
+					rollbackStats = count to bytes
+				}
+				configRefreshKey++
+			},
+			onClearAllRollbackBackups = {
+				viewModel.clearAllRollbackBackups { count, bytes ->
+					rollbackStats = count to bytes
+					configRefreshKey++
+				}
+			},
+			includeLogcatInDiagnostics = includeLogcatInDiagnostics,
+			onToggleIncludeLogcat = { includeLogcatInDiagnostics = it },
+			isSharingDiagnosticLog = isSharingDiagnosticLog,
+			onSaveDiagnosticLog = {
+				exportDiagnosticLogLauncher.launch("apkup-diagnostic-log.txt")
+			},
+			onShareDiagnosticLog = {
+				if (!isSharingDiagnosticLog) {
+					isSharingDiagnosticLog = true
+					coroutineScope.launch {
+						val shareResult = withContext(Dispatchers.IO) {
+							runCatching {
+								val report = viewModel.buildDiagnosticLogReport(
+									includeLogcat = includeLogcatInDiagnostics
+								)
+								AppJournal.cleanupDiagnosticLogShareFiles(context)
+								val dir = File(
+									context.cacheDir,
+									AppJournal.DIAGNOSTIC_LOGS_CACHE_DIR
+								).apply { mkdirs() }
+								val file = File(dir, "apkup-diagnostic-log-${System.currentTimeMillis()}.txt")
+								file.writeText(report, Charsets.UTF_8)
+								FileProvider.getUriForFile(
+									context,
+									"${context.packageName}.fileprovider",
+									file
+								)
+							}
+						}
+						isSharingDiagnosticLog = false
+						shareResult.onSuccess { contentUri ->
+							runCatching {
+								val shareIntent = Intent(Intent.ACTION_SEND).apply {
+									type = "text/plain"
+									putExtra(Intent.EXTRA_STREAM, contentUri)
+									putExtra(
+										Intent.EXTRA_SUBJECT,
+										resources.getString(R.string.diagnostic_log_share_subject)
+									)
+									addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+								}
+								context.startActivity(
+									Intent.createChooser(
+										shareIntent,
+										resources.getString(R.string.action_share_diagnostic_log)
+									)
+								)
+							}.onFailure {
+								viewModel.notifyDiagnosticLogExported(false)
+							}
+						}.onFailure {
+							viewModel.notifyDiagnosticLogExported(false)
+						}
+					}
+				}
+			}
+		)
+	}
+
+	if (showStarredImportSheet) {
+		val appsState by appsViewModel.state().collectAsStateWithLifecycle()
+		val installedAppsMap = remember(appsState) {
+			(appsState as? AppsUiState.Success)?.apps
+				?.filterNot { it.isWatchedOnly }
+				?.associate { it.packageName to it.name }
+				.orEmpty()
+		}
+		val installedAppsSorted = remember(installedAppsMap) {
+			installedAppsMap.entries
+				.sortedBy { (pkg, name) -> name.ifBlank { pkg }.lowercase() }
+				.map { it.key to it.value }
+		}
+		com.apkup.ui.component.StarredReposImportSheet(
+			hasGitHubToken = githubTokenLive.isNotBlank(),
+			hasGitLabToken = gitlabTokenLive.isNotBlank(),
+			hasCodebergToken = codebergTokenLive.isNotBlank(),
+			installedAppsList = installedAppsSorted,
+			onDismiss = {
+				showStarredImportSheet = false
+				if (returnToBackupHubSheet) {
+					returnToBackupHubSheet = false
+					showBackupImportSheet = true
+				}
+			},
+			onFetch = { forge, username ->
+				viewModel.fetchStarredRepos(forge, username, installedAppsMap, File(context.cacheDir, "fdroid_cache"))
+			},
+			onProbeApkReleases = { forge, candidates ->
+				viewModel.probeStarredCandidatesForApk(forge, candidates, File(context.cacheDir, "fdroid_cache"))
+			},
+			onDetectPackageId = { forge, slug ->
+				viewModel.probeStarredRepoApkAndPackage(forge, slug, File(context.cacheDir, "fdroid_cache"))
+			},
+			onConfirmImport = { targets ->
+				returnToBackupHubSheet = false
+				viewModel.applyStarredReposImport(targets, installedAppsMap.keys)
+				appsViewModel.refresh(false)
+				configRefreshKey++
+				showStarredImportSheet = false
 			}
 		)
 	}
@@ -4393,26 +4448,41 @@ private fun ShizukuStepCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HiddenAppsBottomSheet(
+private fun IgnoredAppsAndVersionsBottomSheet(
 	ignoredPackages: List<String>,
 	installedApps: List<AppInstalled>,
 	onRestoreSelected: (Set<String>) -> Unit,
 	onHideMore: (Set<String>) -> Unit,
-	onDismiss: () -> Unit
+	ignoredVersions: List<IgnoredVersionEntry>,
+	onUnignoreVersion: (Int) -> Unit,
+	onClearAllVersions: () -> Unit,
+	onDismiss: () -> Unit,
+	initialTabIndex: Int = 0
 ) {
-	val sheetState = rememberExpandedModalSheetState()
-	var isAddingMore by remember { mutableStateOf(false) }
-	var searchQuery by remember { mutableStateOf("") }
-	val selectedToRestore = remember(ignoredPackages) { mutableStateMapOf<String, Boolean>() }
-	val selectedToHide = remember(isAddingMore) { mutableStateMapOf<String, Boolean>() }
-
-	val installedByPackage = remember(installedApps) {
-		installedApps.associateBy { it.packageName }
-	}
-
 	val isAccessibleSheet = ApkUpTheme.isAccessibleUi
+	var selectedTabIndex by rememberSaveable(initialTabIndex) {
+		mutableIntStateOf(initialTabIndex.coerceIn(0, 1))
+	}
+	var isAddingMore by rememberSaveable { mutableStateOf(false) }
+	val sheetState = rememberExpandedModalSheetState(
+		confirmValueChange = { target ->
+			if (target == androidx.compose.material3.SheetValue.Hidden && selectedTabIndex == 0 && isAddingMore) {
+				isAddingMore = false
+				false
+			} else {
+				true
+			}
+		}
+	)
+
 	ModalBottomSheet(
-		onDismissRequest = onDismiss,
+		onDismissRequest = {
+			if (selectedTabIndex == 0 && isAddingMore) {
+				isAddingMore = false
+			} else {
+				onDismiss()
+			}
+		},
 		sheetState = sheetState,
 		dragHandle = if (isAccessibleSheet) null else {
 			{ BottomSheetDefaults.DragHandle() }
@@ -4420,6 +4490,9 @@ private fun HiddenAppsBottomSheet(
 		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow
 	) {
+		androidx.activity.compose.BackHandler(enabled = selectedTabIndex == 0 && isAddingMore) {
+			isAddingMore = false
+		}
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
@@ -4432,254 +4505,155 @@ private fun HiddenAppsBottomSheet(
 				.navigationBarsPadding(),
 			verticalArrangement = Arrangement.spacedBy(12.dp)
 		) {
-			if (!isAddingMore) {
-				// MODE: View and restore hidden apps
-				Row(
-					modifier = Modifier.fillMaxWidth(),
-					verticalAlignment = CenterVertically,
-					horizontalArrangement = Arrangement.SpaceBetween
-				) {
-					Column {
-						Text(
-							text = stringResource(R.string.hidden_apps_title),
-							style = MaterialTheme.typography.titleLarge,
-							fontWeight = FontWeight.Bold
-						)
-						Text(
-							text = if (ignoredPackages.isEmpty()) {
-								stringResource(R.string.hidden_apps_empty)
-							} else {
-								stringResource(R.string.hidden_apps_count, ignoredPackages.size)
-							},
-							style = MaterialTheme.typography.bodySmall,
-							color = MaterialTheme.colorScheme.onSurfaceVariant
-						)
-					}
-					TextButton(onClick = onDismiss) {
-						Text(stringResource(R.string.shizuku_setup_close))
-					}
-				}
-
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				verticalAlignment = CenterVertically,
+				horizontalArrangement = Arrangement.SpaceBetween
+			) {
 				Text(
-					text = stringResource(R.string.hidden_apps_explanation),
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant
+					text = stringResource(R.string.settings_ignored_combined_title),
+					style = MaterialTheme.typography.titleLarge,
+					fontWeight = FontWeight.Bold,
+					modifier = Modifier.weight(1f)
 				)
-
-				if (ignoredPackages.isNotEmpty()) {
-					Row(
-						modifier = Modifier.fillMaxWidth(),
-						horizontalArrangement = Arrangement.spacedBy(8.dp)
-					) {
-						TextButton(onClick = {
-							ignoredPackages.forEach { selectedToRestore[it] = true }
-						}) {
-							Text(stringResource(R.string.hidden_apps_select_all))
-						}
-						TextButton(onClick = {
-							selectedToRestore.clear()
-						}) {
-							Text(stringResource(R.string.hidden_apps_unselect_all))
+				TextButton(
+					onClick = {
+						if (selectedTabIndex == 0 && isAddingMore) {
+							isAddingMore = false
+						} else {
+							onDismiss()
 						}
 					}
-
-
-					LazyColumn(
-						modifier = Modifier
-							.fillMaxWidth()
-							.heightIn(max = 380.dp),
-						verticalArrangement = Arrangement.spacedBy(8.dp)
-					) {
-						items(ignoredPackages, key = { it }) { pkg ->
-							val appName = installedByPackage[pkg]?.name ?: pkg
-							val isChecked = selectedToRestore[pkg] == true
-							Surface(
-								modifier = Modifier.fillMaxWidth(),
-								shape = RoundedCornerShape(16.dp),
-								color = MaterialTheme.colorScheme.surfaceContainerHigh
-							) {
-								Row(
-									modifier = Modifier
-										.fillMaxWidth()
-										.clip(RoundedCornerShape(16.dp))
-										.toggleable(
-											value = isChecked,
-											role = Role.Checkbox,
-											onValueChange = { selectedToRestore[pkg] = it }
-										)
-										.padding(horizontal = 12.dp, vertical = 10.dp),
-									verticalAlignment = CenterVertically,
-									horizontalArrangement = Arrangement.spacedBy(12.dp)
-								) {
-									Checkbox(
-										checked = isChecked,
-										onCheckedChange = null
-									)
-									Box(
-										modifier = Modifier
-											.size(38.dp)
-											.clip(RoundedCornerShape(10.dp))
-											.background(MaterialTheme.colorScheme.surfaceContainerHighest),
-										contentAlignment = Alignment.Center
-									) {
-										LoadingImageApp(pkg, Modifier.requiredSize(48.dp))
-									}
-									Column(modifier = Modifier.weight(1f)) {
-										Text(
-											text = appName,
-											style = MaterialTheme.typography.titleSmall,
-											fontWeight = FontWeight.SemiBold,
-											maxLines = 1,
-											overflow = TextOverflow.Ellipsis
-										)
-										Text(
-											text = pkg,
-											style = MaterialTheme.typography.bodySmall,
-											color = MaterialTheme.colorScheme.onSurfaceVariant,
-											maxLines = 1,
-											overflow = TextOverflow.Ellipsis
-										)
-									}
-								}
-							}
-						}
-					}
-				}
-
-				val selectedCount = selectedToRestore.values.count { it }
-				Column(
-					modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-					verticalArrangement = Arrangement.spacedBy(8.dp)
 				) {
-					Button(
+					Text(
+						stringResource(
+							if (selectedTabIndex == 0 && isAddingMore) R.string.action_back
+							else R.string.shizuku_setup_close
+						)
+					)
+				}
+			}
+
+			SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+				val tabLabels = listOf(
+					stringResource(R.string.settings_ignored_tab_apps, ignoredPackages.size),
+					stringResource(R.string.settings_ignored_tab_versions, ignoredVersions.size)
+				)
+				tabLabels.forEachIndexed { idx, label ->
+					SegmentedButton(
+						selected = selectedTabIndex == idx,
 						onClick = {
-							val toRestore = selectedToRestore.filter { it.value }.keys
-							if (toRestore.isNotEmpty()) {
-								onRestoreSelected(toRestore)
-								selectedToRestore.clear()
-							}
+							selectedTabIndex = idx
+							if (idx != 0) isAddingMore = false
 						},
-						enabled = selectedCount > 0,
-						modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-						shape = CircleShape
+						shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabLabels.size),
+						icon = {}
 					) {
 						Text(
-							text = if (selectedCount > 0) {
-								stringResource(R.string.hidden_apps_restore_selected) + " ($selectedCount)"
-							} else {
-								stringResource(R.string.hidden_apps_restore_selected)
-							}
+							text = label,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis
 						)
 					}
-
-					OutlinedButton(
-						onClick = {
-							searchQuery = ""
-							selectedToHide.clear()
-							isAddingMore = true
-						},
-						modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-						shape = CircleShape
-					) {
-						Icon(
-							painter = painterResource(R.drawable.ic_visible_off),
-							contentDescription = null,
-							modifier = Modifier.size(18.dp)
-						)
-						Spacer(modifier = Modifier.width(6.dp))
-						Text(stringResource(R.string.hidden_apps_hide_more))
-					}
-					if (isAccessibleSheet) {
-						OutlinedButton(
-							onClick = onDismiss,
-							modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-							shape = CircleShape
-						) {
-							Text(stringResource(R.string.a11y_close_action))
-						}
-					}
 				}
-			} else {
-				// MODE: Search and select installed apps to hide
-				Row(
-					modifier = Modifier.fillMaxWidth(),
-					verticalAlignment = CenterVertically,
-					horizontalArrangement = Arrangement.spacedBy(8.dp)
-				) {
-					TextButton(onClick = { isAddingMore = false }) {
-						Text(stringResource(R.string.action_back))
-					}
-					Text(
-						text = stringResource(R.string.hidden_apps_hide_more),
-						style = MaterialTheme.typography.titleMedium,
-						fontWeight = FontWeight.Bold,
-						modifier = Modifier.weight(1f)
-					)
-				}
+			}
 
-				OutlinedTextField(
-					value = searchQuery,
-					onValueChange = { searchQuery = it },
-					modifier = Modifier.fillMaxWidth(),
-					placeholder = { Text(stringResource(R.string.hidden_apps_search)) },
-					singleLine = true,
-					shape = RoundedCornerShape(16.dp),
-					colors = OutlinedTextFieldDefaults.colors(
-						focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-						unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-					)
+			if (selectedTabIndex == 0) {
+				HiddenAppsTabContent(
+					ignoredPackages = ignoredPackages,
+					installedApps = installedApps,
+					isAccessibleSheet = isAccessibleSheet,
+					isAddingMore = isAddingMore,
+					onSetAddingMore = { isAddingMore = it },
+					onRestoreSelected = onRestoreSelected,
+					onHideMore = onHideMore,
+					onDismiss = onDismiss
 				)
+			} else {
+				IgnoredVersionsTabContent(
+					entries = ignoredVersions,
+					isAccessibleSheet = isAccessibleSheet,
+					onUnignore = onUnignoreVersion,
+					onClearAll = onClearAllVersions,
+					onDismiss = onDismiss
+				)
+			}
+		}
+	}
+}
 
-				val candidates = remember(installedApps, ignoredPackages, searchQuery) {
-					val ignoredSet = ignoredPackages.toSet()
-					installedApps.filterNot { it.packageName in ignoredSet }
-						.filter {
-							if (searchQuery.isBlank()) true
-							else it.name.contains(searchQuery, ignoreCase = true) ||
-								 it.packageName.contains(searchQuery, ignoreCase = true)
-						}
-				}
+@Composable
+private fun HiddenAppsTabContent(
+	ignoredPackages: List<String>,
+	installedApps: List<AppInstalled>,
+	isAccessibleSheet: Boolean,
+	isAddingMore: Boolean,
+	onSetAddingMore: (Boolean) -> Unit,
+	onRestoreSelected: (Set<String>) -> Unit,
+	onHideMore: (Set<String>) -> Unit,
+	onDismiss: () -> Unit
+) {
+	var searchQuery by remember { mutableStateOf("") }
+	val selectedToRestore = remember(ignoredPackages) { mutableStateMapOf<String, Boolean>() }
+	val selectedToHide = remember(isAddingMore) { mutableStateMapOf<String, Boolean>() }
 
+	val installedByPackage = remember(installedApps) {
+		installedApps.associateBy { it.packageName }
+	}
+	val actionMinHeight = if (isAccessibleSheet) 48.dp else 40.dp
+
+	Column(
+		modifier = Modifier.fillMaxWidth(),
+		verticalArrangement = Arrangement.spacedBy(10.dp)
+	) {
+		if (!isAddingMore) {
+			Text(
+				text = stringResource(R.string.hidden_apps_explanation),
+				style = MaterialTheme.typography.bodySmall,
+				color = MaterialTheme.colorScheme.onSurfaceVariant
+			)
+
+			if (ignoredPackages.isNotEmpty()) {
 				Row(
 					modifier = Modifier.fillMaxWidth(),
 					horizontalArrangement = Arrangement.spacedBy(8.dp)
 				) {
 					TextButton(onClick = {
-						candidates.forEach { selectedToHide[it.packageName] = true }
+						ignoredPackages.forEach { selectedToRestore[it] = true }
 					}) {
 						Text(stringResource(R.string.hidden_apps_select_all))
 					}
 					TextButton(onClick = {
-						selectedToHide.clear()
+						selectedToRestore.clear()
 					}) {
 						Text(stringResource(R.string.hidden_apps_unselect_all))
 					}
 				}
 
-
 				LazyColumn(
 					modifier = Modifier
 						.fillMaxWidth()
-						.heightIn(max = 340.dp),
-					verticalArrangement = Arrangement.spacedBy(6.dp)
+						.heightIn(max = 320.dp),
+					verticalArrangement = Arrangement.spacedBy(8.dp)
 				) {
-					items(candidates, key = { it.packageName }) { app ->
-						val isChecked = selectedToHide[app.packageName] == true
+					items(ignoredPackages, key = { it }) { pkg ->
+						val appName = installedByPackage[pkg]?.name ?: pkg
+						val isChecked = selectedToRestore[pkg] == true
 						Surface(
 							modifier = Modifier.fillMaxWidth(),
-							shape = RoundedCornerShape(14.dp),
+							shape = RoundedCornerShape(16.dp),
 							color = MaterialTheme.colorScheme.surfaceContainerHigh
 						) {
 							Row(
 								modifier = Modifier
 									.fillMaxWidth()
-									.clip(RoundedCornerShape(14.dp))
+									.clip(RoundedCornerShape(16.dp))
 									.toggleable(
 										value = isChecked,
 										role = Role.Checkbox,
-										onValueChange = { selectedToHide[app.packageName] = it }
+										onValueChange = { selectedToRestore[pkg] = it }
 									)
-									.padding(horizontal = 12.dp, vertical = 8.dp),
+									.padding(horizontal = 12.dp, vertical = 10.dp),
 								verticalAlignment = CenterVertically,
 								horizontalArrangement = Arrangement.spacedBy(12.dp)
 							) {
@@ -4689,23 +4663,23 @@ private fun HiddenAppsBottomSheet(
 								)
 								Box(
 									modifier = Modifier
-										.size(36.dp)
-										.clip(RoundedCornerShape(8.dp))
+										.size(38.dp)
+										.clip(RoundedCornerShape(10.dp))
 										.background(MaterialTheme.colorScheme.surfaceContainerHighest),
-										contentAlignment = Alignment.Center
+									contentAlignment = Alignment.Center
 								) {
-									LoadingImageApp(app.packageName, Modifier.requiredSize(44.dp))
+									LoadingImageApp(pkg, Modifier.requiredSize(48.dp))
 								}
 								Column(modifier = Modifier.weight(1f)) {
 									Text(
-										text = app.name,
+										text = appName,
 										style = MaterialTheme.typography.titleSmall,
 										fontWeight = FontWeight.SemiBold,
 										maxLines = 1,
 										overflow = TextOverflow.Ellipsis
 									)
 									Text(
-										text = app.packageName,
+										text = pkg,
 										style = MaterialTheme.typography.bodySmall,
 										color = MaterialTheme.colorScheme.onSurfaceVariant,
 										maxLines = 1,
@@ -4716,217 +4690,333 @@ private fun HiddenAppsBottomSheet(
 						}
 					}
 				}
+			}
 
-				val selectedCountToHide = selectedToHide.values.count { it }
+			val selectedCount = selectedToRestore.values.count { it }
+			Column(
+				modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+				verticalArrangement = Arrangement.spacedBy(8.dp)
+			) {
 				Button(
 					onClick = {
-						val toHide = selectedToHide.filter { it.value }.keys
-						if (toHide.isNotEmpty()) {
-							onHideMore(toHide)
-							isAddingMore = false
+						val toRestore = selectedToRestore.filter { it.value }.keys
+						if (toRestore.isNotEmpty()) {
+							onRestoreSelected(toRestore)
+							selectedToRestore.clear()
 						}
 					},
-					enabled = selectedCountToHide > 0,
-					modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+					enabled = selectedCount > 0,
+					modifier = Modifier.fillMaxWidth().heightIn(min = actionMinHeight),
 					shape = CircleShape
 				) {
 					Text(
-						text = if (selectedCountToHide > 0) {
-							stringResource(R.string.hidden_apps_hide_selected) + " ($selectedCountToHide)"
+						text = if (selectedCount > 0) {
+							stringResource(R.string.hidden_apps_restore_selected) + " ($selectedCount)"
 						} else {
-							stringResource(R.string.hidden_apps_hide_selected)
+							stringResource(R.string.hidden_apps_restore_selected)
 						}
 					)
 				}
+
+				OutlinedButton(
+					onClick = {
+						searchQuery = ""
+						selectedToHide.clear()
+						onSetAddingMore(true)
+					},
+					modifier = Modifier.fillMaxWidth().heightIn(min = actionMinHeight),
+					shape = CircleShape
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_visible_off),
+						contentDescription = null,
+						modifier = Modifier.size(18.dp)
+					)
+					Spacer(modifier = Modifier.width(6.dp))
+					Text(stringResource(R.string.hidden_apps_hide_more))
+				}
+				if (isAccessibleSheet) {
+					OutlinedButton(
+						onClick = onDismiss,
+						modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+						shape = CircleShape
+					) {
+						Text(stringResource(R.string.a11y_close_action))
+					}
+				}
+			}
+		} else {
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				verticalAlignment = CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				TextButton(onClick = { onSetAddingMore(false) }) {
+					Text(stringResource(R.string.action_back))
+				}
+				Text(
+					text = stringResource(R.string.hidden_apps_hide_more),
+					style = MaterialTheme.typography.titleMedium,
+					fontWeight = FontWeight.Bold,
+					modifier = Modifier.weight(1f)
+				)
+			}
+
+			OutlinedTextField(
+				value = searchQuery,
+				onValueChange = { searchQuery = it },
+				modifier = Modifier.fillMaxWidth(),
+				placeholder = { Text(stringResource(R.string.hidden_apps_search)) },
+				singleLine = true,
+				shape = RoundedCornerShape(16.dp),
+				colors = OutlinedTextFieldDefaults.colors(
+					focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+					unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+				)
+			)
+
+			val candidates = remember(installedApps, ignoredPackages, searchQuery) {
+				val ignoredSet = ignoredPackages.toSet()
+				installedApps.filterNot { it.packageName in ignoredSet }
+					.filter {
+						if (searchQuery.isBlank()) true
+						else it.name.contains(searchQuery, ignoreCase = true) ||
+							 it.packageName.contains(searchQuery, ignoreCase = true)
+					}
+			}
+
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				horizontalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				TextButton(onClick = {
+					candidates.forEach { selectedToHide[it.packageName] = true }
+				}) {
+					Text(stringResource(R.string.hidden_apps_select_all))
+				}
+				TextButton(onClick = {
+					selectedToHide.clear()
+				}) {
+					Text(stringResource(R.string.hidden_apps_unselect_all))
+				}
+			}
+
+			LazyColumn(
+				modifier = Modifier
+					.fillMaxWidth()
+					.heightIn(max = 300.dp),
+				verticalArrangement = Arrangement.spacedBy(6.dp)
+			) {
+				items(candidates, key = { it.packageName }) { app ->
+					val isChecked = selectedToHide[app.packageName] == true
+					Surface(
+						modifier = Modifier.fillMaxWidth(),
+						shape = RoundedCornerShape(14.dp),
+						color = MaterialTheme.colorScheme.surfaceContainerHigh
+					) {
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.clip(RoundedCornerShape(14.dp))
+								.toggleable(
+									value = isChecked,
+									role = Role.Checkbox,
+									onValueChange = { selectedToHide[app.packageName] = it }
+								)
+								.padding(horizontal = 12.dp, vertical = 8.dp),
+							verticalAlignment = CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(12.dp)
+						) {
+							Checkbox(
+								checked = isChecked,
+								onCheckedChange = null
+							)
+							Box(
+								modifier = Modifier
+									.size(36.dp)
+									.clip(RoundedCornerShape(8.dp))
+									.background(MaterialTheme.colorScheme.surfaceContainerHighest),
+								contentAlignment = Alignment.Center
+							) {
+								LoadingImageApp(app.packageName, Modifier.requiredSize(44.dp))
+							}
+							Column(modifier = Modifier.weight(1f)) {
+								Text(
+									text = app.name,
+									style = MaterialTheme.typography.titleSmall,
+									fontWeight = FontWeight.SemiBold,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis
+								)
+								Text(
+									text = app.packageName,
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onSurfaceVariant,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis
+								)
+							}
+						}
+					}
+				}
+			}
+
+			val selectedCountToHide = selectedToHide.values.count { it }
+			Button(
+				onClick = {
+					val toHide = selectedToHide.filter { it.value }.keys
+					if (toHide.isNotEmpty()) {
+						onHideMore(toHide)
+						onSetAddingMore(false)
+					}
+				},
+				enabled = selectedCountToHide > 0,
+				modifier = Modifier.fillMaxWidth().heightIn(min = actionMinHeight),
+				shape = CircleShape
+			) {
+				Text(
+					text = if (selectedCountToHide > 0) {
+						stringResource(R.string.hidden_apps_hide_selected) + " ($selectedCountToHide)"
+					} else {
+						stringResource(R.string.hidden_apps_hide_selected)
+					}
+				)
 			}
 		}
 	}
 }
 
-
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun IgnoredVersionsBottomSheet(
+private fun IgnoredVersionsTabContent(
 	entries: List<IgnoredVersionEntry>,
+	isAccessibleSheet: Boolean,
 	onUnignore: (Int) -> Unit,
 	onClearAll: () -> Unit,
 	onDismiss: () -> Unit
 ) {
-	val sheetState = rememberExpandedModalSheetState()
-	val isAccessibleSheet = ApkUpTheme.isAccessibleUi
-	ModalBottomSheet(
-		onDismissRequest = onDismiss,
-		sheetState = sheetState,
-		containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-		dragHandle = if (isAccessibleSheet) null else {
-			{ BottomSheetDefaults.DragHandle() }
-		}
+	val actionMinHeight = if (isAccessibleSheet) 48.dp else 40.dp
+	Column(
+		modifier = Modifier
+			.fillMaxWidth()
+			.verticalScroll(rememberScrollState()),
+		verticalArrangement = Arrangement.spacedBy(12.dp)
 	) {
-		Column(
-			modifier = Modifier
-				.fillMaxWidth()
-				.padding(
-					start = 20.dp,
-					end = 20.dp,
-					top = if (isAccessibleSheet) 18.dp else 0.dp,
-					bottom = 32.dp
-				)
-				.verticalScroll(rememberScrollState()),
-			verticalArrangement = Arrangement.spacedBy(14.dp)
-		) {
-			Row(
+		Text(
+			text = stringResource(R.string.settings_ignored_versions_explanation),
+			style = MaterialTheme.typography.bodySmall,
+			color = MaterialTheme.colorScheme.onSurfaceVariant
+		)
+
+		if (entries.isEmpty()) {
+			Surface(
 				modifier = Modifier.fillMaxWidth(),
-				verticalAlignment = CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(10.dp)
+				shape = RoundedCornerShape(16.dp),
+				color = MaterialTheme.colorScheme.surfaceContainerHigh
 			) {
-				Box(
-					modifier = Modifier
-						.size(36.dp)
-						.clip(RoundedCornerShape(10.dp))
-						.background(MaterialTheme.colorScheme.secondaryContainer),
-					contentAlignment = Alignment.Center
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_download),
-						contentDescription = null,
-						tint = MaterialTheme.colorScheme.onSecondaryContainer,
-						modifier = Modifier.size(20.dp)
-					)
-				}
-				Column(modifier = Modifier.weight(1f)) {
-					Text(
-						text = stringResource(R.string.settings_ignored_versions_title),
-						style = MaterialTheme.typography.titleMedium,
-						fontWeight = FontWeight.Bold,
-						color = MaterialTheme.colorScheme.onSurface
-					)
-					Text(
-						text = if (entries.isEmpty()) stringResource(R.string.settings_ignored_versions_empty)
-						else stringResource(R.string.settings_ignored_versions_count, entries.size),
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-				}
+				Text(
+					text = stringResource(R.string.settings_ignored_versions_empty),
+					style = MaterialTheme.typography.bodyMedium,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					modifier = Modifier.padding(16.dp)
+				)
 			}
-
-			Text(
-				text = stringResource(R.string.settings_ignored_versions_explanation),
-				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurfaceVariant
-			)
-
-			if (entries.isEmpty()) {
-				Surface(
-					modifier = Modifier.fillMaxWidth(),
-					shape = RoundedCornerShape(16.dp),
-					color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
-				) {
-					Text(
-						text = stringResource(R.string.settings_ignored_versions_empty),
-						style = MaterialTheme.typography.bodyMedium,
-						color = MaterialTheme.colorScheme.onSurfaceVariant,
-						modifier = Modifier.padding(16.dp)
-					)
-				}
-			} else {
-				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-					entries.forEach { entry ->
-						Surface(
-							modifier = Modifier.fillMaxWidth(),
-							shape = RoundedCornerShape(14.dp),
-							color = MaterialTheme.colorScheme.surfaceContainerHighest
+		} else {
+			Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+				entries.forEach { entry ->
+					Surface(
+						modifier = Modifier.fillMaxWidth(),
+						shape = RoundedCornerShape(14.dp),
+						color = MaterialTheme.colorScheme.surfaceContainerHigh
+					) {
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.padding(horizontal = 12.dp, vertical = 10.dp),
+							verticalAlignment = CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(10.dp)
 						) {
-							Row(
-								modifier = Modifier
-									.fillMaxWidth()
-									.padding(horizontal = 12.dp, vertical = 10.dp),
-								verticalAlignment = CenterVertically,
-								horizontalArrangement = Arrangement.spacedBy(10.dp)
-							) {
-								if (entry.packageName.isNotBlank()) {
-									Box(
-										modifier = Modifier
-											.size(32.dp)
-											.clip(RoundedCornerShape(8.dp))
-											.background(MaterialTheme.colorScheme.surfaceContainer),
-										contentAlignment = Alignment.Center
-									) {
-										LoadingImageApp(entry.packageName, Modifier.requiredSize(40.dp))
-									}
+							if (entry.packageName.isNotBlank()) {
+								Box(
+									modifier = Modifier
+										.size(32.dp)
+										.clip(RoundedCornerShape(8.dp))
+										.background(MaterialTheme.colorScheme.surfaceContainer),
+									contentAlignment = Alignment.Center
+								) {
+									LoadingImageApp(entry.packageName, Modifier.requiredSize(40.dp))
 								}
-								Column(modifier = Modifier.weight(1f)) {
+							}
+							Column(modifier = Modifier.weight(1f)) {
+								Text(
+									text = entry.appName.ifBlank { entry.packageName.ifBlank { "ID #${entry.id}" } },
+									style = MaterialTheme.typography.bodyMedium,
+									fontWeight = FontWeight.SemiBold,
+									color = MaterialTheme.colorScheme.onSurface,
+									maxLines = if (isAccessibleSheet) 2 else 1,
+									overflow = TextOverflow.Ellipsis
+								)
+								val subtitleParts = buildList {
+									if (entry.version.isNotBlank()) add(entry.version)
+									if (entry.versionCode > 0L) add("(${entry.versionCode})")
+									if (entry.sourceName.isNotBlank()) add("• ${entry.sourceName}")
+								}
+								if (subtitleParts.isNotEmpty()) {
 									Text(
-										text = entry.appName.ifBlank { entry.packageName.ifBlank { "ID #${entry.id}" } },
-										style = MaterialTheme.typography.bodyMedium,
-										fontWeight = FontWeight.SemiBold,
-										color = MaterialTheme.colorScheme.onSurface,
+										text = subtitleParts.joinToString(" "),
+										style = MaterialTheme.typography.labelSmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant,
 										maxLines = if (isAccessibleSheet) 2 else 1,
 										overflow = TextOverflow.Ellipsis
 									)
-									val subtitleParts = buildList {
-										if (entry.version.isNotBlank()) add(entry.version)
-										if (entry.versionCode > 0L) add("(${entry.versionCode})")
-										if (entry.sourceName.isNotBlank()) add("• ${entry.sourceName}")
-									}
-									if (subtitleParts.isNotEmpty()) {
-										Text(
-											text = subtitleParts.joinToString(" "),
-											style = MaterialTheme.typography.labelSmall,
-											color = MaterialTheme.colorScheme.onSurfaceVariant,
-											maxLines = if (isAccessibleSheet) 2 else 1,
-											overflow = TextOverflow.Ellipsis
-										)
-									}
 								}
-								FilledTonalButton(
-									onClick = { onUnignore(entry.id) },
-									contentPadding = PaddingValues(horizontal = 12.dp, vertical = if (isAccessibleSheet) 8.dp else 4.dp),
-									modifier = if (isAccessibleSheet) Modifier.heightIn(min = 48.dp) else Modifier,
-									shape = CircleShape
-								) {
-									Icon(
-										imageVector = Icons.Default.Refresh,
-										contentDescription = null,
-										modifier = Modifier.size(14.dp)
-									)
-									Spacer(modifier = Modifier.width(4.dp))
-									Text(
-										text = stringResource(R.string.action_unignore_version),
-										style = if (isAccessibleSheet) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall,
-										fontWeight = FontWeight.SemiBold
-									)
-								}
+							}
+							FilledTonalButton(
+								onClick = { onUnignore(entry.id) },
+								contentPadding = PaddingValues(horizontal = 12.dp, vertical = if (isAccessibleSheet) 8.dp else 4.dp),
+								modifier = if (isAccessibleSheet) Modifier.heightIn(min = 48.dp) else Modifier,
+								shape = CircleShape
+							) {
+								Icon(
+									imageVector = Icons.Default.Refresh,
+									contentDescription = null,
+									modifier = Modifier.size(14.dp)
+								)
+								Spacer(modifier = Modifier.width(4.dp))
+								Text(
+									text = stringResource(R.string.action_unignore_version),
+									style = if (isAccessibleSheet) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall,
+									fontWeight = FontWeight.SemiBold
+								)
 							}
 						}
 					}
-
-					OutlinedButton(
-						onClick = onClearAll,
-						modifier = Modifier
-							.fillMaxWidth()
-							.heightIn(min = 48.dp)
-							.padding(top = 4.dp),
-						shape = CircleShape
-					) {
-						Icon(
-							imageVector = Icons.Default.Delete,
-							contentDescription = null,
-							modifier = Modifier.size(16.dp)
-						)
-						Spacer(modifier = Modifier.width(6.dp))
-						Text(stringResource(R.string.action_clear_ignored_versions))
-					}
 				}
-			}
-			if (isAccessibleSheet) {
+
 				OutlinedButton(
-					onClick = onDismiss,
-					modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+					onClick = onClearAll,
+					modifier = Modifier
+						.fillMaxWidth()
+						.heightIn(min = actionMinHeight)
+						.padding(top = 4.dp),
 					shape = CircleShape
 				) {
-					Text(stringResource(R.string.a11y_close_action))
+					Icon(
+						imageVector = Icons.Default.Delete,
+						contentDescription = null,
+						modifier = Modifier.size(16.dp)
+					)
+					Spacer(modifier = Modifier.width(6.dp))
+					Text(stringResource(R.string.action_clear_ignored_versions))
 				}
+			}
+		}
+		if (isAccessibleSheet) {
+			OutlinedButton(
+				onClick = onDismiss,
+				modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+				shape = CircleShape
+			) {
+				Text(stringResource(R.string.a11y_close_action))
 			}
 		}
 	}
@@ -5053,7 +5143,7 @@ private fun PermissionSettingItem(
 				overflow = TextOverflow.Ellipsis
 			)
 		}
-		val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+		val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 		val isReducedMotion = ApkUpTheme.isReducedMotion
 		val targetBadgeBg = if (isGranted) {
 			if (isDark) Color(0xFF1B3820) else Color(0xFFE8F5E9)
@@ -5146,20 +5236,65 @@ private data class SetupWarningItem(
 	val onClick: () -> Unit
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun BackgroundCheckIntervalBottomSheet(
-	selectedHours: Int,
-	onSelectHours: (Int) -> Unit,
+private fun AutomationAndInstallBottomSheet(
+	selectedTabIndex: Int,
+	onSelectTabIndex: (Int) -> Unit,
+	bgChecksEnabled: Boolean,
+	intervalHours: Int,
+	windowEnabled: Boolean,
+	windowMode: String,
+	windowStartMinutes: Int,
+	windowEndMinutes: Int,
+	downloadWifiOnly: Boolean,
+	bgCheckWifiOnly: Boolean,
+	downloadChargingOnly: Boolean,
+	useShizuku: Boolean,
+	shizukuStatus: ShizukuSetupStatus,
+	useRoot: Boolean,
+	rootAvailable: Boolean?,
+	autoInstallEnabled: Boolean,
+	autoInstallWifiOnly: Boolean,
+	autoInstallChargingOnly: Boolean,
+	onApplyPreset: (AutomationPreset) -> Unit,
+	onToggleBackgroundChecks: (Boolean) -> Unit,
+	onSelectIntervalHours: (Int) -> Unit,
+	onToggleWindowEnabled: (Boolean) -> Unit,
+	onOpenWindowConfig: () -> Unit,
+	onDownloadWifiOnlyChanged: (Boolean) -> Unit,
+	onBgCheckWifiOnlyChanged: (Boolean) -> Unit,
+	onDownloadChargingOnlyChanged: (Boolean) -> Unit,
+	onSelectInstallMethod: (SilentInstallMethod) -> Unit,
+	onOpenShizukuSetup: () -> Unit,
+	onOpenRootSetup: () -> Unit,
+	onAutoInstallChanged: (Boolean) -> Unit,
+	onAutoInstallWifiOnlyChanged: (Boolean) -> Unit,
+	onAutoInstallChargingOnlyChanged: (Boolean) -> Unit,
 	onDismiss: () -> Unit
 ) {
 	val sheetState = rememberExpandedModalSheetState()
-	val intervalOptions = listOf(
-		BackgroundCheckInterval.HOURS_6 to ("6h" to R.string.settings_interval_6h),
-		BackgroundCheckInterval.HOURS_12 to ("12h" to R.string.settings_interval_12h),
-		BackgroundCheckInterval.HOURS_24 to ("24h" to R.string.settings_interval_24h),
-		BackgroundCheckInterval.HOURS_48 to ("48h" to R.string.settings_interval_48h),
-		BackgroundCheckInterval.DAYS_7 to ("7d" to R.string.settings_interval_7d)
+	val isAccessibleSheet = ApkUpTheme.isAccessibleUi
+
+	val activePreset = detectAutomationPreset(
+		bgChecksEnabled = bgChecksEnabled,
+		intervalHours = intervalHours,
+		windowEnabled = windowEnabled,
+		windowMode = windowMode,
+		windowStartMinutes = windowStartMinutes,
+		windowEndMinutes = windowEndMinutes,
+		downloadWifiOnly = downloadWifiOnly,
+		bgCheckWifiOnly = bgCheckWifiOnly,
+		useShizuku = useShizuku,
+		shizukuReady = shizukuStatus.isReady,
+		useRoot = useRoot,
+		rootAvailable = rootAvailable
+	)
+	val currentInstallMethod = resolveCurrentInstallMethod(
+		useShizuku = useShizuku,
+		shizukuReady = shizukuStatus.isReady,
+		useRoot = useRoot,
+		rootAvailable = rootAvailable
 	)
 
 	ModalBottomSheet(
@@ -5167,116 +5302,514 @@ private fun BackgroundCheckIntervalBottomSheet(
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 		contentColor = MaterialTheme.colorScheme.onSurface,
-		dragHandle = {
-			Box(
-				modifier = Modifier
-					.padding(vertical = 12.dp)
-					.width(36.dp)
-					.height(4.dp)
-					.clip(CircleShape)
-					.background(MaterialTheme.colorScheme.outlineVariant)
-			)
+		dragHandle = if (isAccessibleSheet) null else {
+			{ BottomSheetDefaults.DragHandle() }
 		}
 	) {
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
-				.padding(horizontal = 24.dp)
-				.padding(bottom = 32.dp),
-			verticalArrangement = Arrangement.spacedBy(16.dp)
+				.verticalScroll(rememberScrollState())
+				.navigationBarsPadding()
+				.padding(horizontal = 20.dp)
+				.padding(top = if (isAccessibleSheet) 18.dp else 4.dp, bottom = 28.dp),
+			verticalArrangement = Arrangement.spacedBy(12.dp)
 		) {
 			Row(
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(12.dp)
+				modifier = Modifier.fillMaxWidth(),
+				verticalAlignment = CenterVertically,
+				horizontalArrangement = Arrangement.SpaceBetween
 			) {
-				Box(
-					modifier = Modifier
-						.size(40.dp)
-						.clip(RoundedCornerShape(12.dp))
-						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-					contentAlignment = Alignment.Center
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_refresh),
-						contentDescription = null,
-						tint = MaterialTheme.colorScheme.primary,
-						modifier = Modifier.size(22.dp)
-					)
+				Text(
+					text = stringResource(R.string.settings_section_automation_install),
+					style = MaterialTheme.typography.titleMedium,
+					fontWeight = FontWeight.Bold,
+					modifier = Modifier.weight(1f).semantics { heading() }
+				)
+				if (activePreset == AutomationPreset.CUSTOM) {
+					Surface(
+						shape = CircleShape,
+						color = MaterialTheme.colorScheme.secondaryContainer
+					) {
+						Text(
+							text = stringResource(R.string.settings_automation_preset_custom),
+							style = MaterialTheme.typography.labelSmall,
+							fontWeight = FontWeight.SemiBold,
+							color = MaterialTheme.colorScheme.onSecondaryContainer,
+							modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+						)
+					}
 				}
-				Column {
+			}
+
+			// 3 Schnell-Presets oben
+			val presetOptions = listOf(
+				AutomationPreset.MANUAL to stringResource(R.string.settings_automation_preset_manual),
+				AutomationPreset.BALANCED to stringResource(R.string.settings_automation_preset_balanced),
+				AutomationPreset.FULL_AUTO to stringResource(R.string.settings_automation_preset_full_auto)
+			)
+			SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+				presetOptions.forEachIndexed { idx, (preset, label) ->
+					SegmentedButton(
+						selected = activePreset == preset,
+						onClick = { onApplyPreset(preset) },
+						shape = SegmentedButtonDefaults.itemShape(index = idx, count = presetOptions.size),
+						icon = {}
+					) {
+						Text(
+							text = label,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis
+						)
+					}
+				}
+			}
+
+			// Fallback-Hinweis, falls Ausgewogen/Vollauto ohne Shizuku läuft
+			if ((activePreset == AutomationPreset.BALANCED || activePreset == AutomationPreset.FULL_AUTO) && !shizukuStatus.isReady) {
+				val hintRes = if (useRoot && rootAvailable != false) {
+					R.string.settings_automation_fallback_root_hint
+				} else {
+					R.string.settings_automation_fallback_standard_hint
+				}
+				Surface(
+					shape = RoundedCornerShape(12.dp),
+					color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+					modifier = Modifier.fillMaxWidth()
+				) {
 					Text(
-						text = stringResource(R.string.settings_background_interval_title),
-						style = MaterialTheme.typography.titleMedium,
-						fontWeight = FontWeight.Bold
-					)
-					Text(
-						text = stringResource(R.string.settings_background_checks),
+						text = stringResource(hintRes),
 						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant
+						color = MaterialTheme.colorScheme.onPrimaryContainer,
+						modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
 					)
 				}
 			}
 
-			Column(
-				modifier = Modifier
-					.fillMaxWidth()
-					.selectableGroup(),
-				verticalArrangement = Arrangement.spacedBy(8.dp)
-			) {
-				intervalOptions.forEach { (interval, meta) ->
-					val isSelected = interval.hours == selectedHours
-					Surface(
-						modifier = Modifier
-							.fillMaxWidth()
-							.clip(RoundedCornerShape(16.dp))
-							.selectable(selected = isSelected, role = Role.RadioButton) {
-								onSelectHours(interval.hours)
-								onDismiss()
-							},
-						shape = RoundedCornerShape(16.dp),
-						color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-						border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
+			// 2 Tabs: Suche & Netz | Installation
+			val tabTitles = listOf(
+				stringResource(R.string.settings_automation_tab_search_network),
+				stringResource(R.string.settings_automation_tab_install)
+			)
+			SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+				tabTitles.forEachIndexed { idx, label ->
+					SegmentedButton(
+						selected = selectedTabIndex == idx,
+						onClick = { onSelectTabIndex(idx) },
+						shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabTitles.size),
+						icon = {}
+					) {
+						Text(
+							text = label,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis
+						)
+					}
+				}
+			}
+
+			if (selectedTabIndex == 0) {
+				// TAB 0: Suche & Netz
+				Surface(
+					shape = RoundedCornerShape(16.dp),
+					color = MaterialTheme.colorScheme.surfaceContainer,
+					modifier = Modifier.fillMaxWidth()
+				) {
+					Column(
+						modifier = Modifier.padding(14.dp),
+						verticalArrangement = Arrangement.spacedBy(10.dp)
 					) {
 						Row(
 							modifier = Modifier
 								.fillMaxWidth()
-								.padding(horizontal = 16.dp, vertical = 14.dp),
-							verticalAlignment = Alignment.CenterVertically,
-							horizontalArrangement = Arrangement.SpaceBetween
+								.clip(RoundedCornerShape(10.dp))
+								.toggleable(
+									value = bgChecksEnabled,
+									role = Role.Switch,
+									onValueChange = onToggleBackgroundChecks
+								),
+							verticalAlignment = CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(10.dp)
 						) {
-							Row(
-								verticalAlignment = Alignment.CenterVertically,
-								horizontalArrangement = Arrangement.spacedBy(12.dp)
-							) {
-								Surface(
-									shape = RoundedCornerShape(8.dp),
-									color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
-								) {
-									Text(
-										text = meta.first,
-										modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-										style = MaterialTheme.typography.labelMedium,
-										fontWeight = FontWeight.Bold,
-										color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-									)
-								}
+							Column(modifier = Modifier.weight(1f)) {
 								Text(
-									text = stringResource(meta.second),
+									text = stringResource(R.string.settings_background_checks),
 									style = MaterialTheme.typography.bodyMedium,
-									fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-									color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+									fontWeight = FontWeight.SemiBold
+								)
+								Text(
+									text = stringResource(R.string.settings_background_interval_title),
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onSurfaceVariant
 								)
 							}
-							if (isSelected) {
+							Switch(checked = bgChecksEnabled, onCheckedChange = null)
+						}
+
+						if (bgChecksEnabled) {
+							val intervalOptions = listOf(
+								BackgroundCheckInterval.HOURS_6.hours to "6h",
+								BackgroundCheckInterval.HOURS_12.hours to "12h",
+								BackgroundCheckInterval.HOURS_24.hours to "24h",
+								BackgroundCheckInterval.HOURS_48.hours to "48h",
+								BackgroundCheckInterval.DAYS_7.hours to "7d"
+							)
+							FlowRow(
+								modifier = Modifier.fillMaxWidth(),
+								horizontalArrangement = Arrangement.spacedBy(8.dp),
+								verticalArrangement = Arrangement.spacedBy(6.dp)
+							) {
+								intervalOptions.forEach { (hours, shortLabel) ->
+									FilterChip(
+										selected = intervalHours == hours,
+										onClick = { onSelectIntervalHours(hours) },
+										leadingIcon = if (intervalHours == hours) {
+											{
+												Icon(
+													imageVector = Icons.Default.Check,
+													contentDescription = null,
+													modifier = Modifier.size(FilterChipDefaults.IconSize)
+												)
+											}
+										} else null,
+										label = { Text(text = shortLabel, maxLines = 1) }
+									)
+								}
+							}
+						}
+
+						HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+						val windowSubtitle = if (!windowEnabled) {
+							stringResource(R.string.update_window_summary_off)
+						} else {
+							val startFmt = UpdateWindowEvaluator.formatMinutesOfDay(windowStartMinutes)
+							val endFmt = UpdateWindowEvaluator.formatMinutesOfDay(windowEndMinutes)
+							val modePrefix = if (windowMode == UpdateWindowMode.ALLOW_ONLY) {
+								stringResource(R.string.settings_update_window_mode_allow)
+							} else {
+								stringResource(R.string.settings_update_window_mode_quiet)
+							}
+							"$modePrefix ($startFmt – $endFmt)"
+						}
+						Row(
+							modifier = Modifier.fillMaxWidth(),
+							verticalAlignment = CenterVertically
+						) {
+							Row(
+								modifier = Modifier
+									.weight(1f)
+									.clip(RoundedCornerShape(10.dp))
+									.clickable(role = Role.Button, onClick = onOpenWindowConfig)
+									.padding(vertical = 4.dp),
+								verticalAlignment = CenterVertically
+							) {
+								Column(modifier = Modifier.weight(1f)) {
+									Text(
+										text = stringResource(R.string.settings_update_window_title),
+										style = MaterialTheme.typography.bodyMedium,
+										fontWeight = FontWeight.SemiBold
+									)
+									Text(
+										text = windowSubtitle,
+										style = MaterialTheme.typography.bodySmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								}
 								Icon(
-									imageVector = Icons.Default.Check,
+									imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
 									contentDescription = null,
-									tint = MaterialTheme.colorScheme.primary,
-									modifier = Modifier.size(20.dp)
+									tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+									modifier = Modifier
+										.padding(horizontal = 4.dp)
+										.size(20.dp)
+								)
+							}
+							Box(
+								modifier = Modifier
+									.padding(horizontal = 4.dp)
+									.width(1.dp)
+									.height(26.dp)
+									.background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+							)
+							Switch(
+								checked = windowEnabled,
+								onCheckedChange = onToggleWindowEnabled,
+								modifier = Modifier.padding(start = 4.dp)
+							)
+						}
+					}
+				}
+
+				Surface(
+					shape = RoundedCornerShape(16.dp),
+					color = MaterialTheme.colorScheme.surfaceContainer,
+					modifier = Modifier.fillMaxWidth()
+				) {
+					Column(modifier = Modifier.fillMaxWidth()) {
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.toggleable(
+									value = downloadWifiOnly,
+									role = Role.Switch,
+									onValueChange = onDownloadWifiOnlyChanged
+								)
+								.padding(horizontal = 14.dp, vertical = 12.dp),
+							verticalAlignment = CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(10.dp)
+						) {
+							Column(modifier = Modifier.weight(1f)) {
+								Text(
+									text = stringResource(R.string.settings_download_wifi_only),
+									style = MaterialTheme.typography.bodyMedium,
+									fontWeight = FontWeight.SemiBold
+								)
+								Text(
+									text = stringResource(R.string.settings_download_wifi_only_desc),
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onSurfaceVariant
+								)
+							}
+							Switch(checked = downloadWifiOnly, onCheckedChange = null)
+						}
+						HorizontalDivider(
+							modifier = Modifier.padding(horizontal = 14.dp),
+							color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+						)
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.toggleable(
+									value = bgCheckWifiOnly,
+									role = Role.Switch,
+									onValueChange = onBgCheckWifiOnlyChanged
+								)
+								.padding(horizontal = 14.dp, vertical = 12.dp),
+							verticalAlignment = CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(10.dp)
+						) {
+							Column(modifier = Modifier.weight(1f)) {
+								Text(
+									text = stringResource(R.string.settings_bg_check_wifi_only),
+									style = MaterialTheme.typography.bodyMedium,
+									fontWeight = FontWeight.SemiBold
+								)
+								Text(
+									text = stringResource(R.string.settings_bg_check_wifi_only_desc),
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onSurfaceVariant
+								)
+							}
+							Switch(checked = bgCheckWifiOnly, onCheckedChange = null)
+						}
+						HorizontalDivider(
+							modifier = Modifier.padding(horizontal = 14.dp),
+							color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+						)
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.toggleable(
+									value = downloadChargingOnly,
+									role = Role.Switch,
+									onValueChange = onDownloadChargingOnlyChanged
+								)
+								.padding(horizontal = 14.dp, vertical = 12.dp),
+							verticalAlignment = CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(10.dp)
+						) {
+							Column(modifier = Modifier.weight(1f)) {
+								Text(
+									text = stringResource(R.string.settings_auto_install_charging_only),
+									style = MaterialTheme.typography.bodyMedium,
+									fontWeight = FontWeight.SemiBold
+								)
+								Text(
+									text = stringResource(R.string.settings_download_charging_only_desc),
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onSurfaceVariant
+								)
+							}
+							Switch(checked = downloadChargingOnly, onCheckedChange = null)
+						}
+					}
+				}
+			} else {
+				// TAB 1: Installation (Standard | Shizuku | Root)
+				Surface(
+					shape = RoundedCornerShape(16.dp),
+					color = MaterialTheme.colorScheme.surfaceContainer,
+					modifier = Modifier.fillMaxWidth()
+				) {
+					Column(
+						modifier = Modifier.padding(14.dp),
+						verticalArrangement = Arrangement.spacedBy(10.dp)
+					) {
+						Text(
+							text = stringResource(R.string.settings_automation_install_method_title),
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.Bold,
+							color = MaterialTheme.colorScheme.primary
+						)
+						val methodOptions = listOf(
+							SilentInstallMethod.STANDARD to stringResource(R.string.settings_automation_install_standard),
+							SilentInstallMethod.SHIZUKU to "Shizuku",
+							SilentInstallMethod.ROOT to "Root (su)"
+						)
+						SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+							methodOptions.forEachIndexed { idx, (method, label) ->
+								SegmentedButton(
+									selected = currentInstallMethod == method,
+									onClick = { onSelectInstallMethod(method) },
+									shape = SegmentedButtonDefaults.itemShape(index = idx, count = methodOptions.size),
+									icon = {}
+								) {
+									Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+								}
+							}
+						}
+
+						val setupMinHeight = if (isAccessibleSheet) 48.dp else 40.dp
+						Row(
+							modifier = Modifier.fillMaxWidth(),
+							horizontalArrangement = Arrangement.spacedBy(8.dp)
+						) {
+							OutlinedButton(
+								onClick = onOpenShizukuSetup,
+								shape = CircleShape,
+								contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+								modifier = Modifier.weight(1f).heightIn(min = setupMinHeight)
+							) {
+								Text(
+									text = if (shizukuStatus.isReady) {
+										stringResource(R.string.settings_automation_shizuku_status_ok)
+									} else {
+										stringResource(R.string.settings_automation_shizuku_setup)
+									},
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis
+								)
+							}
+							OutlinedButton(
+								onClick = onOpenRootSetup,
+								shape = CircleShape,
+								contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+								modifier = Modifier.weight(1f).heightIn(min = setupMinHeight)
+							) {
+								Text(
+									text = if (useRoot && rootAvailable != false) {
+										stringResource(R.string.settings_automation_root_status_ok)
+									} else {
+										stringResource(R.string.settings_automation_root_check)
+									},
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis
 								)
 							}
 						}
 					}
+				}
+
+				if (useShizuku || useRoot) {
+					Surface(
+						shape = RoundedCornerShape(16.dp),
+						color = MaterialTheme.colorScheme.surfaceContainer,
+						modifier = Modifier.fillMaxWidth()
+					) {
+						Column(
+							modifier = Modifier.padding(14.dp),
+							verticalArrangement = Arrangement.spacedBy(8.dp)
+						) {
+							Row(
+								modifier = Modifier
+									.fillMaxWidth()
+									.clip(RoundedCornerShape(10.dp))
+									.toggleable(
+										value = autoInstallEnabled,
+										role = Role.Switch,
+										onValueChange = onAutoInstallChanged
+									),
+								verticalAlignment = CenterVertically,
+								horizontalArrangement = Arrangement.spacedBy(10.dp)
+							) {
+								Column(modifier = Modifier.weight(1f)) {
+									Text(
+										text = stringResource(R.string.settings_auto_install_title),
+										style = MaterialTheme.typography.bodyMedium,
+										fontWeight = FontWeight.SemiBold
+									)
+									Text(
+										text = stringResource(R.string.settings_auto_install_desc),
+										style = MaterialTheme.typography.bodySmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								}
+								Switch(checked = autoInstallEnabled, onCheckedChange = null)
+							}
+
+							if (autoInstallEnabled) {
+								Row(
+									modifier = Modifier
+										.fillMaxWidth()
+										.horizontalScroll(rememberScrollState()),
+									horizontalArrangement = Arrangement.spacedBy(8.dp),
+									verticalAlignment = CenterVertically
+								) {
+									FilterChip(
+										selected = autoInstallWifiOnly,
+										onClick = { onAutoInstallWifiOnlyChanged(!autoInstallWifiOnly) },
+										leadingIcon = if (autoInstallWifiOnly) {
+											{
+												Icon(
+													imageVector = Icons.Default.Check,
+													contentDescription = null,
+													modifier = Modifier.size(FilterChipDefaults.IconSize)
+												)
+											}
+										} else null,
+										label = {
+											Text(
+												text = stringResource(R.string.settings_auto_install_wifi_only),
+												style = MaterialTheme.typography.labelMedium,
+												maxLines = 1
+											)
+										}
+									)
+									FilterChip(
+										selected = autoInstallChargingOnly,
+										onClick = { onAutoInstallChargingOnlyChanged(!autoInstallChargingOnly) },
+										leadingIcon = if (autoInstallChargingOnly) {
+											{
+												Icon(
+													imageVector = Icons.Default.Check,
+													contentDescription = null,
+													modifier = Modifier.size(FilterChipDefaults.IconSize)
+												)
+											}
+										} else null,
+										label = {
+											Text(
+												text = stringResource(R.string.settings_auto_install_charging_only),
+												style = MaterialTheme.typography.labelMedium,
+												maxLines = 1
+											)
+										}
+									)
+								}
+							}
+						}
+					}
+				}
+			}
+
+			if (isAccessibleSheet) {
+				OutlinedButton(
+					onClick = onDismiss,
+					modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+					shape = CircleShape
+				) {
+					Text(stringResource(R.string.a11y_close_action))
 				}
 			}
 		}
@@ -5423,17 +5956,66 @@ private fun ApkMirrorSettingsBottomSheet(
 	}
 }
 
+internal fun detectSuggestedProjectRepos(
+	repos: List<FDroidRepoConfig>,
+	installedPackages: Set<String>
+): List<Pair<FDroidRepoConfig, String>> {
+	if (installedPackages.isEmpty()) return emptyList()
+	return repos.mapNotNull { repo ->
+		if (!repo.isBuiltIn || repo.enabled) return@mapNotNull null
+		val matchedLabel = when (repo.id) {
+			FDroidRepoConfig.ID_NEWPIPE -> {
+				val hasNewPipe = installedPackages.any {
+					it == "org.schabi.newpipe" || it == "org.polymorphicshade.newpipe"
+				}
+				if (hasNewPipe) "NewPipe" else null
+			}
+			FDroidRepoConfig.ID_MICROG -> {
+				val hasMicroG = installedPackages.any {
+					it.startsWith("org.microg.") ||
+						it == "com.mgoogle.android.gms" ||
+						it == "app.revanced.android.gms"
+				}
+				if (hasMicroG) "microG" else null
+			}
+			FDroidRepoConfig.ID_GUARDIAN -> {
+				val hasGuardian = installedPackages.any {
+					it.startsWith("info.guardianproject.") ||
+						it == "org.torproject.android" ||
+						it == "org.witness.proofmode" ||
+						it == "org.havenapp.main"
+				}
+				if (hasGuardian) "Guardian Project" else null
+			}
+			else -> null
+		}
+		matchedLabel?.let { repo to it }
+	}
+}
+
+private fun resolveBuiltInRepoDescriptionRes(repoId: String): Int? = when (repoId) {
+	FDroidRepoConfig.ID_IZZYONDROID -> R.string.fdroid_repo_desc_izzy
+	FDroidRepoConfig.ID_FDROID_OFFICIAL -> R.string.fdroid_repo_desc_fdroid
+	FDroidRepoConfig.ID_NEWPIPE -> R.string.fdroid_repo_desc_newpipe
+	FDroidRepoConfig.ID_MICROG -> R.string.fdroid_repo_desc_microg
+	FDroidRepoConfig.ID_GUARDIAN -> R.string.fdroid_repo_desc_guardian
+	else -> null
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FDroidReposBottomSheet(
 	repos: List<FDroidRepoConfig>,
+	installedPackages: Set<String>,
 	onToggleRepo: (String, Boolean) -> Unit,
 	onAddCustomRepo: (rawUrl: String, explicitName: String, explicitFingerprint: String) -> Result<FDroidRepoConfig>,
 	onRemoveCustomRepo: (String) -> Unit,
+	onRenameCustomRepo: (repoId: String, newName: String) -> Boolean,
 	onDismiss: () -> Unit
 ) {
 	val sheetState = rememberExpandedModalSheetState()
 	var showAddDialog by remember { mutableStateOf(false) }
+	var renameTargetRepo by remember { mutableStateOf<FDroidRepoConfig?>(null) }
 
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
@@ -5451,208 +6033,15 @@ private fun FDroidReposBottomSheet(
 			)
 		}
 	) {
-		Column(
-			modifier = Modifier
-				.fillMaxWidth()
-				.verticalScroll(rememberScrollState())
-				.padding(horizontal = 24.dp)
-				.padding(bottom = 32.dp),
-			verticalArrangement = Arrangement.spacedBy(14.dp)
-		) {
-			Row(
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(12.dp)
-			) {
-				Box(
-					modifier = Modifier
-						.size(40.dp)
-						.clip(RoundedCornerShape(12.dp))
-						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-					contentAlignment = Alignment.Center
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_izzy),
-						contentDescription = null,
-						tint = MaterialTheme.colorScheme.primary,
-						modifier = Modifier.size(22.dp)
-					)
-				}
-				Column(modifier = Modifier.weight(1f)) {
-					Text(
-						text = stringResource(R.string.fdroid_repos_sheet_title),
-						style = MaterialTheme.typography.titleMedium,
-						fontWeight = FontWeight.Bold
-					)
-					Text(
-						text = stringResource(R.string.fdroid_repos_sheet_desc),
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-				}
-			}
-
-			Column(
-				modifier = Modifier.fillMaxWidth(),
-				verticalArrangement = Arrangement.spacedBy(8.dp)
-			) {
-				repos.forEach { repo ->
-					Surface(
-						modifier = Modifier.fillMaxWidth(),
-						shape = RoundedCornerShape(16.dp),
-						color = MaterialTheme.colorScheme.surfaceContainer
-					) {
-						Row(
-							modifier = Modifier
-								.fillMaxWidth()
-								.padding(horizontal = 16.dp, vertical = 12.dp),
-							verticalAlignment = Alignment.CenterVertically,
-							horizontalArrangement = Arrangement.spacedBy(10.dp)
-						) {
-							Box(
-								modifier = Modifier
-									.size(34.dp)
-									.clip(RoundedCornerShape(10.dp))
-									.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-								contentAlignment = Alignment.Center
-							) {
-								Icon(
-									painter = painterResource(com.apkup.ui.component.resolveScanSourceIcon(repo.name)),
-									contentDescription = null,
-									tint = if (repo.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-									modifier = Modifier.size(18.dp)
-								)
-							}
-							Column(modifier = Modifier.weight(1f)) {
-								Text(
-									text = repo.name,
-									style = MaterialTheme.typography.bodyMedium,
-									fontWeight = FontWeight.SemiBold,
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis
-								)
-								Text(
-									text = repo.normalizedUrl,
-									style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis
-								)
-								if (repo.normalizedFingerprint.isBlank()) {
-									Spacer(modifier = Modifier.height(4.dp))
-									Surface(
-										shape = CircleShape,
-										color = MaterialTheme.colorScheme.tertiaryContainer
-									) {
-										Row(
-											modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-											verticalAlignment = Alignment.CenterVertically,
-											horizontalArrangement = Arrangement.spacedBy(4.dp)
-										) {
-											Icon(
-												imageVector = Icons.Filled.Warning,
-												contentDescription = null,
-												tint = MaterialTheme.colorScheme.onTertiaryContainer,
-												modifier = Modifier.size(12.dp)
-											)
-											Text(
-												text = stringResource(R.string.custom_fdroid_unpinned_badge),
-												style = MaterialTheme.typography.labelSmall,
-												fontWeight = FontWeight.SemiBold,
-												color = MaterialTheme.colorScheme.onTertiaryContainer
-											)
-										}
-									}
-									Text(
-										text = stringResource(R.string.custom_fdroid_unpinned_hint),
-										style = MaterialTheme.typography.labelSmall,
-										color = MaterialTheme.colorScheme.onSurfaceVariant
-									)
-								} else if (repo.isTofuPinned) {
-									Spacer(modifier = Modifier.height(4.dp))
-									Surface(
-										shape = CircleShape,
-										color = MaterialTheme.colorScheme.secondaryContainer
-									) {
-										Row(
-											modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-											verticalAlignment = Alignment.CenterVertically,
-											horizontalArrangement = Arrangement.spacedBy(4.dp)
-										) {
-											Icon(
-												imageVector = Icons.Filled.Info,
-												contentDescription = null,
-												tint = MaterialTheme.colorScheme.onSecondaryContainer,
-												modifier = Modifier.size(12.dp)
-											)
-											Text(
-												text = stringResource(R.string.custom_fdroid_tofu_pinned_badge),
-												style = MaterialTheme.typography.labelSmall,
-												fontWeight = FontWeight.SemiBold,
-												color = MaterialTheme.colorScheme.onSecondaryContainer
-											)
-										}
-									}
-									Text(
-										text = stringResource(
-											R.string.custom_fdroid_tofu_pinned_hint,
-											repo.normalizedFingerprint.take(16)
-										),
-										style = MaterialTheme.typography.labelSmall,
-										color = MaterialTheme.colorScheme.onSurfaceVariant
-									)
-								} else if (repo.normalizedFingerprint.length >= 16) {
-									val shortFp = repo.normalizedFingerprint.take(8) + "…" + repo.normalizedFingerprint.takeLast(8)
-									Text(
-										text = "SHA-256: $shortFp",
-										style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-										color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-										maxLines = 1
-									)
-								}
-							}
-							if (!repo.isBuiltIn) {
-								androidx.compose.material3.IconButton(
-									onClick = { onRemoveCustomRepo(repo.id) }
-								) {
-									Icon(
-										imageVector = Icons.Default.Delete,
-										contentDescription = "${stringResource(R.string.fdroid_repo_delete_cd)}: ${repo.name}",
-										tint = MaterialTheme.colorScheme.error
-									)
-								}
-							}
-							Switch(
-								checked = repo.enabled,
-								onCheckedChange = { enabled -> onToggleRepo(repo.id, enabled) },
-								modifier = Modifier.semantics { contentDescription = repo.name }
-							)
-						}
-					}
-				}
-			}
-
-			OutlinedButton(
-				onClick = { showAddDialog = true },
-				modifier = Modifier.fillMaxWidth(),
-				shape = RoundedCornerShape(14.dp)
-			) {
-				Icon(
-					imageVector = Icons.Default.Add,
-					contentDescription = null,
-					modifier = Modifier.size(18.dp)
-				)
-				Spacer(Modifier.width(8.dp))
-				Text(text = stringResource(R.string.fdroid_repo_add_button))
-			}
-
-			FilledTonalButton(
-				onClick = onDismiss,
-				modifier = Modifier.fillMaxWidth(),
-				shape = RoundedCornerShape(14.dp)
-			) {
-				Text(text = stringResource(R.string.shizuku_setup_close))
-			}
-		}
+		FDroidReposSheetContent(
+			repos = repos,
+			installedPackages = installedPackages,
+			onToggleRepo = onToggleRepo,
+			onRequestAddCustomRepo = { showAddDialog = true },
+			onRenameCustomRepo = { repo -> renameTargetRepo = repo },
+			onRemoveCustomRepo = onRemoveCustomRepo,
+			onDismiss = onDismiss
+		)
 	}
 
 	if (showAddDialog) {
@@ -5733,197 +6122,531 @@ private fun FDroidReposBottomSheet(
 			}
 		)
 	}
+
+	renameTargetRepo?.let { target ->
+		var editedName by remember(target.id) { mutableStateOf(target.name) }
+		androidx.compose.material3.AlertDialog(
+			onDismissRequest = { renameTargetRepo = null },
+			title = { Text(stringResource(R.string.fdroid_repo_rename_title)) },
+			text = {
+				OutlinedTextField(
+					value = editedName,
+					onValueChange = { editedName = it },
+					label = { Text(stringResource(R.string.fdroid_repo_name_label)) },
+					singleLine = true,
+					modifier = Modifier.fillMaxWidth()
+				)
+			},
+			confirmButton = {
+				Button(
+					onClick = {
+						if (onRenameCustomRepo(target.id, editedName)) {
+							renameTargetRepo = null
+						}
+					},
+					enabled = editedName.trim().isNotEmpty(),
+					shape = CircleShape
+				) {
+					Text(stringResource(R.string.github_token_dialog_save))
+				}
+			},
+			dismissButton = {
+				TextButton(onClick = { renameTargetRepo = null }) {
+					Text(stringResource(R.string.action_cancel))
+				}
+			}
+		)
+	}
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WifiDownloadBottomSheet(
-	wifiOnly: Boolean,
-	onWifiOnlyChanged: (Boolean) -> Unit,
-	chargingOnly: Boolean,
-	onChargingOnlyChanged: (Boolean) -> Unit,
-	bgCheckWifiOnly: Boolean,
-	onBgCheckWifiOnlyChanged: (Boolean) -> Unit,
-	onDismiss: () -> Unit
+internal fun FDroidReposSheetContent(
+	repos: List<FDroidRepoConfig>,
+	installedPackages: Set<String>,
+	onToggleRepo: (String, Boolean) -> Unit,
+	onRequestAddCustomRepo: () -> Unit,
+	onRenameCustomRepo: (FDroidRepoConfig) -> Unit,
+	onRemoveCustomRepo: (String) -> Unit,
+	onDismiss: () -> Unit,
+	initialShowMoreOfficial: Boolean = false
 ) {
-	val sheetState = rememberExpandedModalSheetState()
+	val mainCatalogIds = remember {
+		setOf(FDroidRepoConfig.ID_IZZYONDROID, FDroidRepoConfig.ID_FDROID_OFFICIAL)
+	}
+	val suggestions = remember(repos, installedPackages) {
+		detectSuggestedProjectRepos(repos, installedPackages)
+	}
+	val primaryRepos = remember(repos, mainCatalogIds) {
+		repos.filter { repo ->
+			repo.id in mainCatalogIds || !repo.isBuiltIn || repo.enabled
+		}
+	}
+	val collapsedProjectRepos = remember(repos, mainCatalogIds) {
+		repos.filter { repo ->
+			repo.isBuiltIn && repo.id !in mainCatalogIds && !repo.enabled
+		}
+	}
+	var showMoreOfficialRepos by remember(initialShowMoreOfficial) {
+		mutableStateOf(initialShowMoreOfficial)
+	}
 
-	ModalBottomSheet(
-		onDismissRequest = onDismiss,
-		sheetState = sheetState,
-		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-		contentColor = MaterialTheme.colorScheme.onSurface,
-		dragHandle = {
+	Column(
+		modifier = Modifier
+			.fillMaxWidth()
+			.verticalScroll(rememberScrollState())
+			.padding(horizontal = 24.dp)
+			.padding(bottom = 32.dp),
+		verticalArrangement = Arrangement.spacedBy(14.dp)
+	) {
+		Row(
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(12.dp)
+		) {
 			Box(
 				modifier = Modifier
-					.padding(vertical = 12.dp)
-					.width(36.dp)
-					.height(4.dp)
-					.clip(CircleShape)
-					.background(MaterialTheme.colorScheme.outlineVariant)
-			)
+					.size(40.dp)
+					.clip(RoundedCornerShape(12.dp))
+					.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+				contentAlignment = Alignment.Center
+			) {
+				Icon(
+					painter = painterResource(R.drawable.ic_izzy),
+					contentDescription = null,
+					tint = MaterialTheme.colorScheme.primary,
+					modifier = Modifier.size(22.dp)
+				)
+			}
+			Column(modifier = Modifier.weight(1f)) {
+				Text(
+					text = stringResource(R.string.fdroid_repos_sheet_title),
+					style = MaterialTheme.typography.titleMedium,
+					fontWeight = FontWeight.Bold
+				)
+				Text(
+					text = stringResource(R.string.fdroid_repos_sheet_desc),
+					style = MaterialTheme.typography.bodySmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			}
 		}
+
+		// Variante 3: Smart context banner when a matching app is installed and its official repo is off
+		if (suggestions.isNotEmpty()) {
+			Column(
+				modifier = Modifier.fillMaxWidth(),
+				verticalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				suggestions.forEach { (repo, appLabel) ->
+					Surface(
+						modifier = Modifier.fillMaxWidth(),
+						shape = RoundedCornerShape(16.dp),
+						color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+						border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
+					) {
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.padding(horizontal = 14.dp, vertical = 12.dp),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(10.dp)
+						) {
+							Box(
+								modifier = Modifier
+									.size(34.dp)
+									.clip(RoundedCornerShape(10.dp))
+									.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+								contentAlignment = Alignment.Center
+							) {
+								Icon(
+									painter = painterResource(com.apkup.ui.component.resolveScanSourceIcon(repo.name)),
+									contentDescription = null,
+									tint = MaterialTheme.colorScheme.primary,
+									modifier = Modifier.size(18.dp)
+								)
+							}
+							Column(modifier = Modifier.weight(1f)) {
+								Text(
+									text = stringResource(
+										R.string.fdroid_repo_smart_suggestion_title,
+										appLabel,
+										repo.name
+									),
+									style = MaterialTheme.typography.bodyMedium,
+									fontWeight = FontWeight.SemiBold,
+									color = MaterialTheme.colorScheme.onPrimaryContainer
+								)
+								Text(
+									text = stringResource(R.string.fdroid_repo_smart_suggestion_desc),
+									style = MaterialTheme.typography.labelSmall,
+									color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+								)
+							}
+							FilledTonalButton(
+								onClick = { onToggleRepo(repo.id, true) },
+								shape = CircleShape,
+								contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+							) {
+								Text(
+									text = stringResource(R.string.fdroid_repo_activate_action),
+									style = MaterialTheme.typography.labelMedium,
+									fontWeight = FontWeight.SemiBold
+								)
+							}
+						}
+					}
+				}
+			}
+		}
+
+		Column(
+			modifier = Modifier.fillMaxWidth(),
+			verticalArrangement = Arrangement.spacedBy(8.dp)
+		) {
+			primaryRepos.forEach { repo ->
+				FDroidRepoCard(
+					repo = repo,
+					onToggleRepo = onToggleRepo,
+					onRenameCustomRepo = onRenameCustomRepo,
+					onRemoveCustomRepo = onRemoveCustomRepo
+				)
+			}
+		}
+
+		// Variante 1: Collapse inactive official project repos behind a compact toggle
+		if (collapsedProjectRepos.isNotEmpty()) {
+			Column(
+				modifier = Modifier.fillMaxWidth(),
+				verticalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				Surface(
+					modifier = Modifier
+						.fillMaxWidth()
+						.clip(RoundedCornerShape(14.dp))
+						.clickable { showMoreOfficialRepos = !showMoreOfficialRepos },
+					shape = RoundedCornerShape(14.dp),
+					color = MaterialTheme.colorScheme.surfaceContainer,
+					border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+				) {
+					Row(
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(horizontal = 16.dp, vertical = 12.dp),
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.SpaceBetween
+					) {
+						Text(
+							text = stringResource(
+								R.string.fdroid_repos_more_official,
+								collapsedProjectRepos.size
+							),
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.SemiBold,
+							color = MaterialTheme.colorScheme.onSurface
+						)
+						Icon(
+							imageVector = if (showMoreOfficialRepos) {
+								Icons.Filled.KeyboardArrowUp
+							} else {
+								Icons.Filled.KeyboardArrowDown
+							},
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.onSurfaceVariant,
+							modifier = Modifier.size(20.dp)
+						)
+					}
+				}
+
+				AnimatedVisibility(
+					visible = showMoreOfficialRepos,
+					enter = expandVertically() + fadeIn(),
+					exit = shrinkVertically() + fadeOut()
+				) {
+					Column(
+						modifier = Modifier.fillMaxWidth(),
+						verticalArrangement = Arrangement.spacedBy(8.dp)
+					) {
+						collapsedProjectRepos.forEach { repo ->
+							FDroidRepoCard(
+								repo = repo,
+								onToggleRepo = onToggleRepo,
+								onRenameCustomRepo = onRenameCustomRepo,
+								onRemoveCustomRepo = onRemoveCustomRepo
+							)
+						}
+					}
+				}
+			}
+		}
+
+		OutlinedButton(
+			onClick = onRequestAddCustomRepo,
+			modifier = Modifier.fillMaxWidth(),
+			shape = RoundedCornerShape(14.dp)
+		) {
+			Icon(
+				imageVector = Icons.Default.Add,
+				contentDescription = null,
+				modifier = Modifier.size(18.dp)
+			)
+			Spacer(Modifier.width(8.dp))
+			Text(text = stringResource(R.string.fdroid_repo_add_button))
+		}
+
+		FilledTonalButton(
+			onClick = onDismiss,
+			modifier = Modifier.fillMaxWidth(),
+			shape = RoundedCornerShape(14.dp)
+		) {
+			Text(text = stringResource(R.string.shizuku_setup_close))
+		}
+	}
+}
+
+@Composable
+private fun FDroidRepoCard(
+	repo: FDroidRepoConfig,
+	onToggleRepo: (String, Boolean) -> Unit,
+	onRenameCustomRepo: (FDroidRepoConfig) -> Unit,
+	onRemoveCustomRepo: (String) -> Unit
+) {
+	var showTechDetails by remember(repo.id) { mutableStateOf(false) }
+	val descriptionRes = remember(repo.id) { resolveBuiltInRepoDescriptionRes(repo.id) }
+
+	Surface(
+		modifier = Modifier
+			.fillMaxWidth()
+			.clip(RoundedCornerShape(16.dp))
+			.clickable { showTechDetails = !showTechDetails },
+		shape = RoundedCornerShape(16.dp),
+		color = MaterialTheme.colorScheme.surfaceContainer
 	) {
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
-				.padding(horizontal = 24.dp)
-				.padding(bottom = 32.dp),
-			verticalArrangement = Arrangement.spacedBy(16.dp)
+				.padding(horizontal = 16.dp, vertical = 12.dp),
+			verticalArrangement = Arrangement.spacedBy(6.dp)
 		) {
 			Row(
+				modifier = Modifier.fillMaxWidth(),
 				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(12.dp)
+				horizontalArrangement = Arrangement.spacedBy(10.dp)
 			) {
 				Box(
 					modifier = Modifier
-						.size(40.dp)
-						.clip(RoundedCornerShape(12.dp))
+						.size(34.dp)
+						.clip(RoundedCornerShape(10.dp))
 						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
 					contentAlignment = Alignment.Center
 				) {
 					Icon(
-						painter = painterResource(R.drawable.ic_wifi),
+						painter = painterResource(com.apkup.ui.component.resolveScanSourceIcon(repo.name)),
 						contentDescription = null,
-						tint = MaterialTheme.colorScheme.primary,
-						modifier = Modifier.size(22.dp)
+						tint = if (repo.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+						modifier = Modifier.size(18.dp)
 					)
 				}
-				Column {
+				Column(modifier = Modifier.weight(1f)) {
 					Text(
-						text = stringResource(R.string.settings_wifi_dialog_title),
-						style = MaterialTheme.typography.titleMedium,
-						fontWeight = FontWeight.Bold
+						text = repo.name,
+						style = MaterialTheme.typography.bodyMedium,
+						fontWeight = FontWeight.SemiBold,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
 					)
+					if (descriptionRes != null) {
+						Text(
+							text = stringResource(descriptionRes),
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onSurfaceVariant,
+							maxLines = 2,
+							overflow = TextOverflow.Ellipsis
+						)
+					} else {
+						Text(
+							text = repo.normalizedUrl,
+							style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+							color = MaterialTheme.colorScheme.onSurfaceVariant,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis
+						)
+					}
+					Row(
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.spacedBy(4.dp)
+					) {
+						Text(
+							text = stringResource(R.string.fdroid_repo_tech_details_toggle),
+							style = MaterialTheme.typography.labelSmall,
+							color = MaterialTheme.colorScheme.primary
+						)
+						Icon(
+							imageVector = if (showTechDetails) {
+								Icons.Filled.KeyboardArrowUp
+							} else {
+								Icons.Filled.KeyboardArrowDown
+							},
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.primary,
+							modifier = Modifier.size(14.dp)
+						)
+					}
+				}
+				if (!repo.isBuiltIn) {
+					androidx.compose.material3.IconButton(
+						onClick = { onRenameCustomRepo(repo) }
+					) {
+						Icon(
+							imageVector = Icons.Outlined.Edit,
+							contentDescription = "${stringResource(R.string.fdroid_repo_rename_cd)}: ${repo.name}",
+							tint = MaterialTheme.colorScheme.onSurfaceVariant
+						)
+					}
+					androidx.compose.material3.IconButton(
+						onClick = { onRemoveCustomRepo(repo.id) }
+					) {
+						Icon(
+							imageVector = Icons.Default.Delete,
+							contentDescription = "${stringResource(R.string.fdroid_repo_delete_cd)}: ${repo.name}",
+							tint = MaterialTheme.colorScheme.error
+						)
+					}
+				}
+				Switch(
+					checked = repo.enabled,
+					onCheckedChange = { enabled -> onToggleRepo(repo.id, enabled) },
+					modifier = Modifier.semantics { contentDescription = repo.name }
+				)
+			}
+
+			// Always keep unpinned & TOFU trust badges visible on custom repos
+			if (repo.normalizedFingerprint.isBlank()) {
+				Surface(
+					shape = CircleShape,
+					color = MaterialTheme.colorScheme.tertiaryContainer
+				) {
+					Row(
+						modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.spacedBy(4.dp)
+					) {
+						Icon(
+							imageVector = Icons.Filled.Warning,
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.onTertiaryContainer,
+							modifier = Modifier.size(12.dp)
+						)
+						Text(
+							text = stringResource(R.string.custom_fdroid_unpinned_badge),
+							style = MaterialTheme.typography.labelSmall,
+							fontWeight = FontWeight.SemiBold,
+							color = MaterialTheme.colorScheme.onTertiaryContainer
+						)
+					}
+				}
+				Text(
+					text = stringResource(R.string.custom_fdroid_unpinned_hint),
+					style = MaterialTheme.typography.labelSmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			} else if (repo.isTofuPinned) {
+				Surface(
+					shape = CircleShape,
+					color = MaterialTheme.colorScheme.secondaryContainer
+				) {
+					Row(
+						modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.spacedBy(4.dp)
+					) {
+						Icon(
+							imageVector = Icons.Filled.Info,
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.onSecondaryContainer,
+							modifier = Modifier.size(12.dp)
+						)
+						Text(
+							text = stringResource(R.string.custom_fdroid_tofu_pinned_badge),
+							style = MaterialTheme.typography.labelSmall,
+							fontWeight = FontWeight.SemiBold,
+							color = MaterialTheme.colorScheme.onSecondaryContainer
+						)
+					}
+				}
+				Text(
+					text = stringResource(
+						R.string.custom_fdroid_tofu_pinned_hint,
+						repo.normalizedFingerprint.take(16)
+					),
+					style = MaterialTheme.typography.labelSmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			}
+
+			AnimatedVisibility(
+				visible = showTechDetails,
+				enter = expandVertically() + fadeIn(),
+				exit = shrinkVertically() + fadeOut()
+			) {
+				Column(
+					modifier = Modifier
+						.fillMaxWidth()
+						.clip(RoundedCornerShape(10.dp))
+						.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+						.padding(horizontal = 10.dp, vertical = 8.dp),
+					verticalArrangement = Arrangement.spacedBy(4.dp)
+				) {
 					Text(
-						text = stringResource(R.string.settings_wifi_dialog_desc),
-						style = MaterialTheme.typography.bodySmall,
+						text = repo.normalizedUrl,
+						style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
 						color = MaterialTheme.colorScheme.onSurfaceVariant
 					)
-				}
-			}
-
-			Surface(
-				modifier = Modifier.fillMaxWidth(),
-				shape = RoundedCornerShape(16.dp),
-				color = MaterialTheme.colorScheme.surfaceContainer
-			) {
-				Column(modifier = Modifier.fillMaxWidth()) {
-					// 1. Updates nur über WLAN laden
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.toggleable(
-								value = wifiOnly,
-								role = Role.Switch,
-								onValueChange = onWifiOnlyChanged
-							)
-							.padding(horizontal = 16.dp, vertical = 14.dp),
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(12.dp)
-					) {
-						Column(modifier = Modifier.weight(1f)) {
-							Text(
-								text = stringResource(R.string.settings_download_wifi_only),
-								style = MaterialTheme.typography.bodyMedium,
-								fontWeight = FontWeight.SemiBold
-							)
-							Text(
-								text = stringResource(R.string.settings_download_wifi_only_desc),
-								style = MaterialTheme.typography.bodySmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant
-							)
-						}
-						Switch(
-							checked = wifiOnly,
-							onCheckedChange = null
-						)
-					}
-
-					HorizontalDivider(
-						modifier = Modifier.padding(horizontal = 16.dp),
-						thickness = 0.5.dp,
-						color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-					)
-
-					// 2. Nur beim Laden
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.toggleable(
-								value = chargingOnly,
-								role = Role.Switch,
-								onValueChange = onChargingOnlyChanged
-							)
-							.padding(horizontal = 16.dp, vertical = 14.dp),
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(12.dp)
-					) {
-						Column(modifier = Modifier.weight(1f)) {
-							Text(
-								text = stringResource(R.string.settings_auto_install_charging_only),
-								style = MaterialTheme.typography.bodyMedium,
-								fontWeight = FontWeight.SemiBold
-							)
-							Text(
-								text = stringResource(R.string.settings_download_charging_only_desc),
-								style = MaterialTheme.typography.bodySmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant
-							)
-						}
-						Switch(
-							checked = chargingOnly,
-							onCheckedChange = null
-						)
-					}
-
-					HorizontalDivider(
-						modifier = Modifier.padding(horizontal = 16.dp),
-						thickness = 0.5.dp,
-						color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-					)
-
-					// 3. Hintergrundprüfungen nur über WLAN
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.toggleable(
-								value = bgCheckWifiOnly,
-								role = Role.Switch,
-								onValueChange = onBgCheckWifiOnlyChanged
-							)
-							.padding(horizontal = 16.dp, vertical = 14.dp),
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(12.dp)
-					) {
-						Column(modifier = Modifier.weight(1f)) {
-							Text(
-								text = stringResource(R.string.settings_bg_check_wifi_only),
-								style = MaterialTheme.typography.bodyMedium,
-								fontWeight = FontWeight.SemiBold
-							)
-							Text(
-								text = stringResource(R.string.settings_bg_check_wifi_only_desc),
-								style = MaterialTheme.typography.bodySmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant
-							)
-						}
-						Switch(
-							checked = bgCheckWifiOnly,
-							onCheckedChange = null
+					if (repo.normalizedFingerprint.length >= 16) {
+						val shortFp = repo.normalizedFingerprint.take(8) + "…" + repo.normalizedFingerprint.takeLast(8)
+						Text(
+							text = "SHA-256: $shortFp",
+							style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+							color = MaterialTheme.colorScheme.primary
 						)
 					}
 				}
-			}
-
-			FilledTonalButton(
-				onClick = onDismiss,
-				modifier = Modifier.fillMaxWidth(),
-				shape = RoundedCornerShape(14.dp)
-			) {
-				Text(text = stringResource(R.string.shizuku_setup_close))
 			}
 		}
+	}
+}
+
+@Composable
+private fun buildForgeLiveSubtitle(
+	entry: com.apkup.util.SourceHealthEntry?,
+	hasToken: Boolean,
+	tokenSetText: String,
+	defaultNoTokenText: String,
+	nowMillis: Long
+): String {
+	val cooldownSec = entry?.remainingCooldownSeconds(nowMillis) ?: 0L
+	val resetSec = entry?.remainingRateLimitResetSeconds(nowMillis) ?: 0L
+	val quota = if (entry?.rateLimitRemaining != null && entry.rateLimitTotal != null) {
+		"${entry.rateLimitRemaining}/${entry.rateLimitTotal}"
+	} else null
+
+	return when {
+		cooldownSec > 0L -> {
+			val resetLabel = stringResource(
+				R.string.forge_live_reset_in,
+				com.apkup.ui.component.formatLiveCountdown(cooldownSec)
+			)
+			if (quota != null) "$quota · $resetLabel" else resetLabel
+		}
+		entry?.rateLimitRemaining == 0 && resetSec > 0L -> {
+			val resetLabel = stringResource(
+				R.string.forge_live_reset_in,
+				com.apkup.ui.component.formatLiveCountdown(resetSec)
+			)
+			if (quota != null) "$quota · $resetLabel" else resetLabel
+		}
+		quota != null && hasToken -> "$quota · $tokenSetText"
+		quota != null -> "$quota · ${stringResource(R.string.forge_live_tap_for_token)}"
+		hasToken -> tokenSetText
+		else -> defaultNoTokenText
 	}
 }
 
@@ -6072,6 +6795,25 @@ private fun ObtainiumImportBottomSheet(
 					}
 				}
 
+				if (preview.enableOfficialFDroid || preview.enableIzzyOnDroid) {
+					Surface(
+						modifier = Modifier.fillMaxWidth(),
+						shape = RoundedCornerShape(14.dp),
+						color = MaterialTheme.colorScheme.surfaceContainer
+					) {
+						val enabledSourcesLabel = buildList {
+							if (preview.enableOfficialFDroid) add("F-Droid")
+							if (preview.enableIzzyOnDroid) add("IzzyOnDroid")
+						}.joinToString(" & ")
+						Text(
+							text = stringResource(R.string.obtainium_import_official_fdroid_hint, enabledSourcesLabel),
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onSurfaceVariant,
+							modifier = Modifier.padding(12.dp)
+						)
+					}
+				}
+
 				if (preview.uninstalledCandidateApps.isNotEmpty()) {
 					Surface(
 						modifier = Modifier.fillMaxWidth(),
@@ -6134,9 +6876,19 @@ private fun ObtainiumImportBottomSheet(
 				}
 			}
 
+			if (preview.skippedEntriesCount > 0) {
+				Text(
+					text = stringResource(R.string.obtainium_import_skipped_hint, preview.skippedEntriesCount),
+					style = MaterialTheme.typography.labelSmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			}
+
 			val chosenWatchedSet = selectedWatched.filterValues { it }.keys
 			val hasSelection = (importMappings && preview.matchedInstalledBindings.isNotEmpty()) ||
 				(importFDroidRepos && preview.detectedFDroidRepos.isNotEmpty()) ||
+				preview.enableOfficialFDroid ||
+				preview.enableIzzyOnDroid ||
 				chosenWatchedSet.isNotEmpty()
 
 			Row(
@@ -6306,6 +7058,405 @@ internal fun CopyableVersionBadge(
 						maxLines = 1,
 						overflow = TextOverflow.Ellipsis
 					)
+				}
+			}
+		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ImportExportBackupBottomSheet(
+	isAccessibleUi: Boolean,
+	selectedTabIndex: Int,
+	onSelectTabIndex: (Int) -> Unit,
+	onDismiss: () -> Unit,
+	onAutoImportFile: () -> Unit,
+	onOpenStarredImport: () -> Unit,
+	onExportBackup: () -> Unit,
+	onExportObtainium: () -> Unit,
+	rollbackEnabled: Boolean,
+	rollbackBudgetMb: Int,
+	rollbackMaxAgeDays: Int,
+	rollbackBackupCount: Int,
+	rollbackBackupTotalBytes: Long,
+	onToggleRollbackEnabled: (Boolean) -> Unit,
+	onRollbackBudgetSelected: (Int) -> Unit,
+	onRollbackMaxAgeSelected: (Int) -> Unit,
+	onClearAllRollbackBackups: () -> Unit,
+	includeLogcatInDiagnostics: Boolean,
+	onToggleIncludeLogcat: (Boolean) -> Unit,
+	isSharingDiagnosticLog: Boolean,
+	onSaveDiagnosticLog: () -> Unit,
+	onShareDiagnosticLog: () -> Unit
+) {
+	val sheetState = rememberExpandedModalSheetState()
+	ModalBottomSheet(
+		onDismissRequest = onDismiss,
+		sheetState = sheetState,
+		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+		contentColor = MaterialTheme.colorScheme.onSurface,
+		dragHandle = if (isAccessibleUi) null else {
+			{
+				Box(
+					modifier = Modifier
+						.padding(vertical = 12.dp)
+						.width(36.dp)
+						.height(4.dp)
+						.clip(CircleShape)
+						.background(MaterialTheme.colorScheme.outlineVariant)
+				)
+			}
+		}
+	) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.verticalScroll(rememberScrollState())
+				.navigationBarsPadding()
+				.padding(horizontal = 24.dp)
+				.padding(top = if (isAccessibleUi) 18.dp else 0.dp, bottom = 28.dp)
+		) {
+			ImportExportBackupSheetContent(
+				isAccessibleUi = isAccessibleUi,
+				selectedTabIndexOverride = selectedTabIndex,
+				onSelectTabIndexOverride = onSelectTabIndex,
+				onAutoImportFile = onAutoImportFile,
+				onOpenStarredImport = onOpenStarredImport,
+				onExportBackup = onExportBackup,
+				onExportObtainium = onExportObtainium,
+				rollbackEnabled = rollbackEnabled,
+				rollbackBudgetMb = rollbackBudgetMb,
+				rollbackMaxAgeDays = rollbackMaxAgeDays,
+				rollbackBackupCount = rollbackBackupCount,
+				rollbackBackupTotalBytes = rollbackBackupTotalBytes,
+				onToggleRollbackEnabled = onToggleRollbackEnabled,
+				onRollbackBudgetSelected = onRollbackBudgetSelected,
+				onRollbackMaxAgeSelected = onRollbackMaxAgeSelected,
+				onClearAllRollbackBackups = onClearAllRollbackBackups,
+				includeLogcatInDiagnostics = includeLogcatInDiagnostics,
+				onToggleIncludeLogcat = onToggleIncludeLogcat,
+				isSharingDiagnosticLog = isSharingDiagnosticLog,
+				onSaveDiagnosticLog = onSaveDiagnosticLog,
+				onShareDiagnosticLog = onShareDiagnosticLog
+			)
+		}
+	}
+}
+
+@Composable
+internal fun ImportExportBackupSheetContent(
+	isAccessibleUi: Boolean,
+	onAutoImportFile: () -> Unit,
+	onOpenStarredImport: () -> Unit,
+	onExportBackup: () -> Unit,
+	onExportObtainium: () -> Unit,
+	rollbackEnabled: Boolean = true,
+	rollbackBudgetMb: Int = 1024,
+	rollbackMaxAgeDays: Int = 14,
+	rollbackBackupCount: Int = 0,
+	rollbackBackupTotalBytes: Long = 0L,
+	onToggleRollbackEnabled: (Boolean) -> Unit = {},
+	onRollbackBudgetSelected: (Int) -> Unit = {},
+	onRollbackMaxAgeSelected: (Int) -> Unit = {},
+	onClearAllRollbackBackups: () -> Unit = {},
+	includeLogcatInDiagnostics: Boolean = false,
+	onToggleIncludeLogcat: (Boolean) -> Unit = {},
+	isSharingDiagnosticLog: Boolean = false,
+	onSaveDiagnosticLog: () -> Unit = {},
+	onShareDiagnosticLog: () -> Unit = {},
+	initialTabIndex: Int = 0,
+	selectedTabIndexOverride: Int? = null,
+	onSelectTabIndexOverride: ((Int) -> Unit)? = null
+) {
+	val compactButtonHeight = if (isAccessibleUi) 48.dp else 40.dp
+	val twoColContentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+	var internalTabIndex by rememberSaveable(initialTabIndex) { mutableIntStateOf(initialTabIndex.coerceIn(0, 2)) }
+	val selectedTabIndex = (selectedTabIndexOverride ?: internalTabIndex).coerceIn(0, 2)
+	val updateTab: (Int) -> Unit = { next ->
+		val clamped = next.coerceIn(0, 2)
+		if (onSelectTabIndexOverride != null) onSelectTabIndexOverride(clamped)
+		else internalTabIndex = clamped
+	}
+
+	Column(
+		modifier = Modifier.fillMaxWidth(),
+		verticalArrangement = Arrangement.spacedBy(12.dp)
+	) {
+		Text(
+			text = stringResource(R.string.settings_backup_hub_title),
+			style = MaterialTheme.typography.titleMedium,
+			fontWeight = FontWeight.Bold,
+			modifier = Modifier.semantics { heading() }
+		)
+
+		SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+			val tabLabels = listOf(
+				stringResource(R.string.settings_backup_tab_import_export),
+				stringResource(R.string.settings_backup_tab_rollbacks),
+				stringResource(R.string.settings_backup_tab_diagnostics)
+			)
+			tabLabels.forEachIndexed { index, label ->
+				SegmentedButton(
+					selected = selectedTabIndex == index,
+					onClick = { updateTab(index) },
+					shape = SegmentedButtonDefaults.itemShape(index = index, count = tabLabels.size),
+					icon = {}
+				) {
+					Text(
+						text = label,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+			}
+		}
+
+		when (selectedTabIndex) {
+			0 -> {
+				// 1 gemeinsame Import-Karte (Datei + Stars nebeneinander, kompakte 40dp Buttons)
+				Surface(
+					shape = RoundedCornerShape(16.dp),
+					color = MaterialTheme.colorScheme.surfaceContainer,
+					modifier = Modifier.fillMaxWidth()
+				) {
+					Column(
+						modifier = Modifier.padding(14.dp),
+						verticalArrangement = Arrangement.spacedBy(8.dp)
+					) {
+						Text(
+							text = stringResource(R.string.settings_backup_section_import),
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.Bold,
+							color = MaterialTheme.colorScheme.primary
+						)
+						Text(
+							text = stringResource(R.string.settings_backup_import_combined_desc),
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onSurfaceVariant
+						)
+						Row(
+							modifier = Modifier.fillMaxWidth(),
+							horizontalArrangement = Arrangement.spacedBy(10.dp),
+							verticalAlignment = CenterVertically
+						) {
+							Button(
+								onClick = onAutoImportFile,
+								shape = CircleShape,
+								contentPadding = twoColContentPadding,
+								modifier = Modifier
+									.weight(1f)
+									.heightIn(min = compactButtonHeight)
+							) {
+								Icon(
+									painter = painterResource(R.drawable.ic_download),
+									contentDescription = null,
+									modifier = Modifier.size(16.dp)
+								)
+								Spacer(modifier = Modifier.width(6.dp))
+								Text(
+									text = stringResource(R.string.settings_backup_import_file_short),
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis
+								)
+							}
+							FilledTonalButton(
+								onClick = onOpenStarredImport,
+								shape = CircleShape,
+								contentPadding = twoColContentPadding,
+								modifier = Modifier
+									.weight(1f)
+									.heightIn(min = compactButtonHeight)
+							) {
+								Icon(
+									painter = painterResource(R.drawable.ic_github),
+									contentDescription = null,
+									modifier = Modifier.size(16.dp)
+								)
+								Spacer(modifier = Modifier.width(6.dp))
+								Text(
+									text = stringResource(R.string.settings_backup_import_stars_short),
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis
+								)
+							}
+						}
+					}
+				}
+
+				// 2. Exportieren (ApkUp / Obtainium & ObtainX)
+				Surface(
+					shape = RoundedCornerShape(16.dp),
+					color = MaterialTheme.colorScheme.surfaceContainer,
+					modifier = Modifier.fillMaxWidth()
+				) {
+					Column(
+						modifier = Modifier.padding(14.dp),
+						verticalArrangement = Arrangement.spacedBy(8.dp)
+					) {
+						Text(
+							text = stringResource(R.string.settings_backup_section_export),
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.Bold,
+							color = MaterialTheme.colorScheme.primary
+						)
+						Row(
+							modifier = Modifier.fillMaxWidth(),
+							horizontalArrangement = Arrangement.spacedBy(10.dp),
+							verticalAlignment = CenterVertically
+						) {
+							OutlinedButton(
+								onClick = onExportBackup,
+								shape = CircleShape,
+								contentPadding = twoColContentPadding,
+								modifier = Modifier
+									.weight(1f)
+									.heightIn(min = compactButtonHeight)
+							) {
+								Icon(
+									imageVector = Icons.Default.Share,
+									contentDescription = null,
+									modifier = Modifier.size(16.dp)
+								)
+								Spacer(modifier = Modifier.width(6.dp))
+								Text(
+									text = stringResource(R.string.settings_backup_export_apkup),
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis
+								)
+							}
+							OutlinedButton(
+								onClick = onExportObtainium,
+								shape = CircleShape,
+								contentPadding = twoColContentPadding,
+								modifier = Modifier
+									.weight(1f)
+									.heightIn(min = compactButtonHeight)
+							) {
+								Icon(
+									imageVector = Icons.Default.Share,
+									contentDescription = null,
+									modifier = Modifier.size(16.dp)
+								)
+								Spacer(modifier = Modifier.width(6.dp))
+								Text(
+									text = stringResource(R.string.settings_backup_export_obtainium),
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis
+								)
+							}
+						}
+					}
+				}
+			}
+
+			1 -> {
+				com.apkup.ui.component.RollbackSettingsContent(
+					enabled = rollbackEnabled,
+					budgetMb = rollbackBudgetMb,
+					maxAgeDays = rollbackMaxAgeDays,
+					backupCount = rollbackBackupCount,
+					backupTotalBytes = rollbackBackupTotalBytes,
+					onToggleEnabled = onToggleRollbackEnabled,
+					onBudgetSelected = onRollbackBudgetSelected,
+					onMaxAgeSelected = onRollbackMaxAgeSelected,
+					onClearAllBackups = onClearAllRollbackBackups
+				)
+			}
+
+			else -> {
+				Surface(
+					shape = RoundedCornerShape(16.dp),
+					color = MaterialTheme.colorScheme.surfaceContainer,
+					modifier = Modifier.fillMaxWidth()
+				) {
+					Column(
+						modifier = Modifier.padding(14.dp),
+						verticalArrangement = Arrangement.spacedBy(10.dp)
+					) {
+						Text(
+							text = stringResource(R.string.settings_section_diagnostics),
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.Bold,
+							color = MaterialTheme.colorScheme.primary,
+							modifier = Modifier.semantics { heading() }
+						)
+						Text(
+							text = stringResource(R.string.settings_diagnostics_description),
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onSurfaceVariant
+						)
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.clip(RoundedCornerShape(12.dp))
+								.toggleable(
+									value = includeLogcatInDiagnostics,
+									role = Role.Checkbox,
+									onValueChange = onToggleIncludeLogcat
+								)
+								.padding(vertical = 2.dp),
+							verticalAlignment = CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(8.dp)
+						) {
+							Checkbox(
+								checked = includeLogcatInDiagnostics,
+								onCheckedChange = null
+							)
+							Text(
+								text = stringResource(R.string.settings_diagnostics_include_logcat),
+								style = MaterialTheme.typography.bodySmall,
+								color = MaterialTheme.colorScheme.onSurface
+							)
+						}
+						Row(
+							modifier = Modifier.fillMaxWidth(),
+							horizontalArrangement = Arrangement.spacedBy(10.dp),
+							verticalAlignment = CenterVertically
+						) {
+							OutlinedButton(
+								onClick = onSaveDiagnosticLog,
+								shape = CircleShape,
+								contentPadding = twoColContentPadding,
+								modifier = Modifier
+									.weight(1f)
+									.heightIn(min = compactButtonHeight)
+							) {
+								Icon(
+									painter = painterResource(R.drawable.ic_download),
+									contentDescription = null,
+									modifier = Modifier.size(16.dp)
+								)
+								Spacer(modifier = Modifier.width(6.dp))
+								Text(
+									text = stringResource(R.string.action_save_diagnostic_log),
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis
+								)
+							}
+							FilledTonalButton(
+								onClick = onShareDiagnosticLog,
+								enabled = !isSharingDiagnosticLog,
+								shape = CircleShape,
+								contentPadding = twoColContentPadding,
+								modifier = Modifier
+									.weight(1f)
+									.heightIn(min = compactButtonHeight)
+							) {
+								Icon(
+									imageVector = Icons.Default.Share,
+									contentDescription = null,
+									modifier = Modifier.size(16.dp)
+								)
+								Spacer(modifier = Modifier.width(6.dp))
+								Text(
+									text = stringResource(R.string.action_share_diagnostic_log),
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis
+								)
+							}
+						}
+					}
 				}
 			}
 		}

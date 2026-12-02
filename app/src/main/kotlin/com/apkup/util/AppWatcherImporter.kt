@@ -15,7 +15,36 @@ data class AppWatcherImportSummary(
 }
 
 object AppWatcherImporter {
+    const val MAX_EXPORT_JSON_CHARS = 2 * 1024 * 1024
+    private const val MAX_TITLE_LENGTH = 200
+    private const val MAX_VERSION_LENGTH = 100
     private const val STATUS_DELETED = "2"
+
+    fun isAppWatcherJson(rawJson: String): Boolean = runCatching {
+        if (rawJson.length > MAX_EXPORT_JSON_CHARS) return@runCatching false
+        val trimmed = rawJson.trim()
+        if (trimmed.isEmpty()) return@runCatching false
+        if (com.apkup.data.obtainium.ObtainiumManager.isObtainiumJson(trimmed)) return@runCatching false
+        val root = JsonParser.parseString(trimmed)
+        if (root.isJsonObject) {
+            val obj = root.asJsonObject
+            if (obj.has("schemaVersion") || obj.has("useApkMirror") || obj.has("customRepoBindings")) {
+                return@runCatching false
+            }
+        }
+        val arr = when {
+            root.isJsonObject -> root.asJsonObject.getAsJsonArray("apps")
+            root.isJsonArray -> root.asJsonArray
+            else -> null
+        } ?: return@runCatching false
+        if (arr.size() == 0) return@runCatching false
+        arr.any { el ->
+            val obj = el.takeIf { it.isJsonObject }?.asJsonObject ?: return@any false
+            val hasPkg = obj.optString("packageName").isNotBlank() ||
+                (obj.optString("id").isNotBlank() && (obj.has("title") || obj.has("status") || obj.has("versionCode")))
+            hasPkg && obj.optString("url").isBlank()
+        }
+    }.getOrDefault(false)
 
     /**
      * Parses an App Watcher JSON export (`{ "apps": [ ... ] }`) into [WatchedAppEntry] items.
@@ -28,6 +57,7 @@ object AppWatcherImporter {
         existingWatched: List<WatchedAppEntry>,
         nowMillis: Long = System.currentTimeMillis()
     ): AppWatcherImportSummary? = runCatching {
+        if (rawJson.length > MAX_EXPORT_JSON_CHARS) return null
         val trimmed = rawJson.trim()
         if (trimmed.isEmpty()) return null
         val root = JsonParser.parseString(trimmed)
@@ -52,7 +82,7 @@ object AppWatcherImporter {
             val pkg = obj.optString("packageName")
                 .ifBlank { obj.optString("id") }
                 .trim()
-            if (pkg.isEmpty() || !pkg.contains('.')) continue
+            if (!ApkIntegrityVerifier.isValidPackageName(pkg)) continue
 
             val pkgLower = pkg.lowercase()
             if (pkgLower in installedLower) {
@@ -63,10 +93,12 @@ object AppWatcherImporter {
             val title = obj.optString("title")
                 .ifBlank { obj.optString("name") }
                 .trim()
+                .take(MAX_TITLE_LENGTH)
                 .ifEmpty { pkg }
             val versionName = obj.optString("versionName")
                 .ifBlank { obj.optString("version") }
                 .trim()
+                .take(MAX_VERSION_LENGTH)
             val versionCode = obj.optString("versionCode").toLongOrNull()?.coerceAtLeast(0L) ?: 0L
 
             val existing = existingByPkg[pkgLower]

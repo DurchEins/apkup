@@ -451,22 +451,22 @@ class ShizukuAutoUpdateWorker(
             cachedCheckResult
         } else {
             var freshResult: UpdateCheckResult<AppUpdate>? = null
-            var lastEmission: UpdateCheckResult<AppUpdate>? = null
             withTimeoutOrNull(90_000L) {
                 updatesRepository.updates(installedAppsResult.takeIf { it.isSuccess }).collect { emission ->
-                    lastEmission = emission
                     if (!emission.isChecking) {
                         freshResult = emission
                     }
                 }
             }
-            freshResult ?: lastEmission ?: return Result.retry()
+            freshResult ?: return if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
 
+        val versionsFilterActive = prefs.ignoreVersionsFilterActive.get()
         val notifiableUpdates = filterNotifiableUpdates(
             result = resolvedResult,
-            ignoredVersionIds = if (prefs.ignoreVersionsFilterActive.get()) prefs.ignoredVersions.get() else emptyList(),
-            ignoredPackages = if (prefs.ignoreAppsFilterActive.get()) prefs.ignoredApps.get() else emptyList()
+            ignoredVersionIds = if (versionsFilterActive) prefs.ignoredVersions.get() else emptyList(),
+            ignoredPackages = if (prefs.ignoreAppsFilterActive.get()) prefs.ignoredApps.get() else emptyList(),
+            ignoredVersionEntries = if (versionsFilterActive) prefs.readIgnoredVersionEntriesSafe() else emptyList()
         ).filterNot { prefs.isUpdateSnoozed(it.packageName, it.versionCode, it.version) }
         if (notifiableUpdates.isEmpty()) {
             return Result.success()

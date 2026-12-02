@@ -12,6 +12,7 @@ import com.google.gson.GsonBuilder
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.gson.JsonPrimitive
 import com.google.gson.reflect.TypeToken
 import java.net.URI
 import java.util.Locale
@@ -102,8 +103,9 @@ object ObtainiumManager {
     /**
      * Extracts a custom F-Droid repository configuration from an Obtainium app entry if applicable.
      */
+    @Suppress("SENSELESS_COMPARISON")
     fun parseFDroidRepoFromEntry(entry: ObtainiumAppEntry): CustomFDroidRepo? {
-        val rawUrl = entry.url.trim()
+        val rawUrl = (entry.url as String?).orEmpty().trim()
         if (rawUrl.isEmpty()) return null
         val lowerUrl = rawUrl.lowercase(Locale.ROOT)
         val lowerSource = entry.overrideSource?.trim()?.lowercase(Locale.ROOT).orEmpty()
@@ -142,7 +144,7 @@ object ObtainiumManager {
             ?.lowercase(Locale.ROOT)
             .orEmpty()
 
-        val derivedName = entry.name.trim().ifBlank {
+        val derivedName = (entry.name as String?).orEmpty().trim().ifBlank {
             runCatching { URI(httpUrl).host?.removePrefix("www.") ?: httpUrl }.getOrDefault(httpUrl)
         }
         return CustomFDroidRepo(
@@ -157,6 +159,7 @@ object ObtainiumManager {
      * Builds an interactive preview for the Obtainium import sheet, separating
      * installed app mappings, uninstalled watchlist candidates, and custom F-Droid repos.
      */
+    @Suppress("SENSELESS_COMPARISON")
     fun buildImportPreview(
         rawJson: String,
         installedPackageNames: Set<String>
@@ -167,6 +170,9 @@ object ObtainiumManager {
         val watchedCandidates = mutableListOf<ObtainiumWatchedCandidate>()
         val seenWatchedPackages = hashSetOf<String>()
         val fDroidRepos = linkedMapOf<String, CustomFDroidRepo>()
+        val preReleasePackages = linkedSetOf<String>()
+        var enableOfficialFDroid = false
+        var enableIzzyOnDroid = false
         var skipped = 0
 
         for (entry in entries) {
@@ -176,31 +182,55 @@ object ObtainiumManager {
                 continue
             }
 
-            val pkg = entry.id.trim()
+            val pkg = (entry.id as String?).orEmpty().trim()
+            val entryUrl = (entry.url as String?).orEmpty().trim()
+            val entryName = (entry.name as String?).orEmpty().trim()
             if (!ApkIntegrityVerifier.isValidPackageName(pkg)) {
                 skipped++
                 continue
             }
 
-            val baseBinding = convertUrlToBinding(entry.url, entry.overrideSource)
+            when (detectSpecialStore(entryUrl, entry.overrideSource)) {
+                SpecialStoreType.FDROID_OFFICIAL -> {
+                    enableOfficialFDroid = true
+                    if (parseAdditionalSettings(entry.additionalSettings).includePrereleases) {
+                        preReleasePackages.add(pkg)
+                    }
+                    continue
+                }
+                SpecialStoreType.IZZYONDROID -> {
+                    enableIzzyOnDroid = true
+                    if (parseAdditionalSettings(entry.additionalSettings).includePrereleases) {
+                        preReleasePackages.add(pkg)
+                    }
+                    continue
+                }
+                SpecialStoreType.NONE -> Unit
+            }
+
+            val baseBinding = convertUrlToBinding(entryUrl, entry.overrideSource)
             if (baseBinding == null) {
                 skipped++
                 continue
             }
-            val filterRegex = extractApkFilterRegex(entry.additionalSettings)
+            val parsedSettings = parseAdditionalSettings(entry.additionalSettings)
+            val filterRegex = parsedSettings.apkFilterRegex
+            if (parsedSettings.includePrereleases) {
+                preReleasePackages.add(pkg)
+            }
             val binding = if (filterRegex != null) baseBinding.copy(assetFilterRegex = filterRegex) else baseBinding
 
             if (pkg in installedPackageNames) {
                 matchedBindings[pkg] = binding
-                if (entry.name.isNotBlank()) {
-                    matchedNames[pkg] = entry.name.trim()
+                if (entryName.isNotBlank()) {
+                    matchedNames[pkg] = entryName
                 }
             } else if (seenWatchedPackages.add(pkg)) {
                 watchedCandidates.add(
                     ObtainiumWatchedCandidate(
                         packageName = pkg,
-                        appName = entry.name.trim().ifBlank { pkg },
-                        repoUrl = entry.url.trim(),
+                        appName = entryName.ifBlank { pkg },
+                        repoUrl = entryUrl,
                         binding = binding
                     )
                 )
@@ -213,17 +243,63 @@ object ObtainiumManager {
             matchedInstalledNames = matchedNames,
             uninstalledCandidateApps = watchedCandidates,
             detectedFDroidRepos = fDroidRepos.values.toList(),
-            skippedEntriesCount = skipped
+            skippedEntriesCount = skipped,
+            preReleasePackages = preReleasePackages,
+            enableOfficialFDroid = enableOfficialFDroid,
+            enableIzzyOnDroid = enableIzzyOnDroid
         )
     }
 
-    private fun extractApkFilterRegex(additionalSettings: String?): String? {
-        if (additionalSettings.isNullOrBlank()) return null
+    internal data class ParsedAdditionalSettings(
+        val apkFilterRegex: String? = null,
+        val includePrereleases: Boolean = false
+    )
+
+    internal fun parseAdditionalSettings(additionalSettings: JsonElement?): ParsedAdditionalSettings {
+        if (additionalSettings == null || additionalSettings.isJsonNull) {
+            return ParsedAdditionalSettings()
+        }
         return runCatching {
-            val obj = JsonParser.parseString(additionalSettings).asJsonObject
-            val raw = obj.get("apkFilterRegEx")?.asString?.trim()?.takeIf { it.isNotEmpty() } ?: return@runCatching null
-            if (ReleaseAssetFilter.isValidRegex(raw)) raw else null
-        }.getOrNull()
+            val obj = when {
+                additionalSettings.isJsonObject -> additionalSettings.asJsonObject
+                additionalSettings.isJsonPrimitive && additionalSettings.asJsonPrimitive.isString -> {
+                    val raw = additionalSettings.asString.trim()
+                    if (raw.isEmpty()) return@runCatching ParsedAdditionalSettings()
+                    val parsed = JsonParser.parseString(raw)
+                    if (parsed.isJsonObject) parsed.asJsonObject else return@runCatching ParsedAdditionalSettings()
+                }
+                else -> return@runCatching ParsedAdditionalSettings()
+            }
+
+            val includePrereleases = obj.get("includePrereleases")
+                ?.takeIf { it.isJsonPrimitive }
+                ?.let { runCatching { it.asBoolean }.getOrDefault(false) }
+                ?: false
+            val invertApkFilter = obj.get("invertAPKFilter")
+                ?.takeIf { it.isJsonPrimitive }
+                ?.let { runCatching { it.asBoolean }.getOrDefault(false) }
+                ?: false
+            val rawRegex = obj.get("apkFilterRegEx")
+                ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+                ?.asString
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+
+            val resolvedRegex = if (rawRegex != null && ReleaseAssetFilter.isValidRegex(rawRegex)) {
+                if (!invertApkFilter) {
+                    rawRegex
+                } else {
+                    val inverted = "^(?!.*(?:$rawRegex)).*$"
+                    if (ReleaseAssetFilter.isValidRegex(inverted)) inverted else null
+                }
+            } else {
+                null
+            }
+            ParsedAdditionalSettings(
+                apkFilterRegex = resolvedRegex,
+                includePrereleases = includePrereleases
+            )
+        }.getOrElse { ParsedAdditionalSettings() }
     }
 
     internal enum class SpecialStoreType {
@@ -280,11 +356,17 @@ object ObtainiumManager {
                 SpecialStoreType.FDROID_OFFICIAL -> {
                     fdroidCount++
                     importedPackages.add(packageName)
+                    if (parseAdditionalSettings(app.additionalSettings).includePrereleases) {
+                        prefs?.setAppPreReleaseOverride(packageName, com.apkup.data.ui.PreReleaseOverride.ALLOW)
+                    }
                     continue
                 }
                 SpecialStoreType.IZZYONDROID -> {
                     izzyCount++
                     importedPackages.add(packageName)
+                    if (parseAdditionalSettings(app.additionalSettings).includePrereleases) {
+                        prefs?.setAppPreReleaseOverride(packageName, com.apkup.data.ui.PreReleaseOverride.ALLOW)
+                    }
                     continue
                 }
                 SpecialStoreType.NONE -> Unit
@@ -292,7 +374,11 @@ object ObtainiumManager {
 
             val binding = convertUrlToBinding(rawUrl, app.overrideSource)
             if (binding != null) {
-                val filterRegex = extractApkFilterRegex(app.additionalSettings)
+                val parsedSettings = parseAdditionalSettings(app.additionalSettings)
+                val filterRegex = parsedSettings.apkFilterRegex
+                if (parsedSettings.includePrereleases) {
+                    prefs?.setAppPreReleaseOverride(packageName, com.apkup.data.ui.PreReleaseOverride.ALLOW)
+                }
                 newBindings[packageName] = if (filterRegex != null) binding.copy(assetFilterRegex = filterRegex) else binding
                 importedPackages.add(packageName)
             } else {
@@ -365,7 +451,7 @@ object ObtainiumManager {
                     binding.isGitLab -> "GitLab"
                     else -> "GitHub"
                 },
-                additionalSettings = additionalSettingsJson
+                additionalSettings = additionalSettingsJson?.let { JsonPrimitive(it) }
             )
         }
 
