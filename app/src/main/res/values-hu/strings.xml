@@ -1,3 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="tab_apps">Alkalmazások</string>
+    <string name="tab_updates">Frissítések</string>
+    <string name="tab_settings">Beállítások</string>
+    <string name="something_went_wrong">Valami gond volt\n🤦</string>
+    <string name="action_back">Vissza</string>
+    <string name="refresh_updates">Keress frissítéseket</string>
+    <string name="updates_checking">A frissítések ellenőrzése…</string>
+    <string name="updates_checking_apps">%1$d / %2$d alkalmazás ellenőrizve az összes engedélyezett forrásból</string>
+    <string name="updates_checking_source">%1$s ellenőrzése…</string>
+    <string name="updates_last_checked_just_now">Utolsó ellenőrzés: most</string>
+    <string name="updates_last_checked_minutes">Utolsó ellenőrzés: %1$d perccel ezelőtt</string>
+    <string name="updates_last_checked_hours">Utolsó ellenőrzés: %1$d órával ezelőtt</string>
+    <string name="updates_last_checked_days">Utolsó ellenőrzés: %1$d nappal ezelőtt</string>
+    <string name="install_all">Az összes telepítése</string>
+    <string name="update_action">Frissítés</string>
+    <string name="install_cached_action">Telepítés</string>
+    <string name="installing_update">Frissítés telepítése…</string>
+    <string name="queued_update">Feldolgozásra vár…</string>
+    <string name="install_all_browser_only_hint">APKMirror frissítések megnyitása a böngészőben.</string>
+    <string name="install_all_skipped_browser_hint">%1$d kihagyott APKMirror web link kötegelt telepítés során.</string>
+    <string name="updates_empty_title">Minden naprakész</string>
 </resources>
