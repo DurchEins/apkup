@@ -12,3 +12,6 @@ contact_links:
   - name: 🌍 Translate ApkUp on Hosted Weblate
     url: https://hosted.weblate.org/engage/apkup/
     about: Contribute or polish translations directly in your browser across all 9 languages — no Git required.
+  - name: 💬 Reddit Community (r/ApkUp)
+    url: https://www.reddit.com/r/ApkUp/
+    about: Ask general questions, discuss releases, share setups, or give beta feedback (please keep bug reports & feature requests on GitHub Issues).

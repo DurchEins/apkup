@@ -58,6 +58,7 @@
 ### 🔗 Project
 * 📦 **[GitHub Releases](https://github.com/DurchEins/apkup/releases)**
 * 🐛 **[Issues & Feedback](https://github.com/DurchEins/apkup/issues)**
+* 💬 **[Reddit Community (r/ApkUp)](https://www.reddit.com/r/ApkUp/)**
 * 🛡️ **[Security Policy](https://github.com/DurchEins/apkup/blob/main/SECURITY.md)**
 * ♿ **[Accessibility Statement](https://github.com/DurchEins/apkup/blob/main/ACCESSIBILITY.md)**
 * ⚖️ **[Licensing & Third-Party Notices](https://github.com/DurchEins/apkup/wiki/Licensing-and-Third-Party-Notices)**
