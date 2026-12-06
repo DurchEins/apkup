@@ -52,4 +52,4 @@ Before any installer backend is invoked, `ApkIntegrityVerifier` validates SHA-25
 - **Consolidated Summary Notifications:** Groups discovered or installed updates cleanly without notification spam, and triggers `UpdatesWidgetProvider.notifyWidgetDataChanged` to keep the home screen widget synchronized.
 - **Configurable Rollback Backups:** Before updating, ApkUp can archive installed base + split APKs within user-defined storage caps (up to 2 GB) and retention limits (7–30 days or unlimited), exposing one-tap cleanup and live storage usage in Setup.
 
-- **User-friendly guide:** [Shizuku & Background Installation](https://app.gitbook.com/s/XSPACE_AUTOMATION_EN/shizuku/background-installation)
+- **User-friendly guide:** [Shizuku & Background Installation](https://app.gitbook.com/s/yBW270nSEDBpIeQBPAuO/shizuku/background-installation)

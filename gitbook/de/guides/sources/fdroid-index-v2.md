@@ -8,7 +8,7 @@ icon: box-archive
 Seit **v1.40.0+** verarbeitet ApkUp F-Droid- und Community-Repositories über den modernen Standard **F-Droid Index V2** (`index-v2.json`). Das verbessert Netzwerkeffizienz, Arbeitsspeicherverbrauch und Update-Genauigkeit deutlich.
 
 {% hint style="info" %}
-Suchst du Lösungen zu F-Droid-, IzzyOnDroid- oder Codeberg-Fehlermeldungen? Direkt weiter zu [Fehlerbehebung bei Quellenfehlern](https://app.gitbook.com/s/XSPACE_REFERENCE_DE/troubleshooting/source-errors#8-f-droid--izzyondroid--codeberg--forgejo-issues).
+Suchst du Lösungen zu F-Droid-, IzzyOnDroid- oder Codeberg-Fehlermeldungen? Direkt weiter zu [Fehlerbehebung bei Quellenfehlern](https://app.gitbook.com/s/WDSxOD3ZxpQStRI1ucBM/troubleshooting/source-errors#8-f-droid--izzyondroid--codeberg--forgejo-issues).
 {% endhint %}
 
 ## 1. Was ist F-Droid Index V2?
@@ -121,4 +121,4 @@ F-Droid signiert seine Builds mit eigenen F-Droid-Schlüsseln, während Entwickl
 
 - [Update-Quellen & Signaturschutz](update-sources.md)
 - [GitHub-, GitLab- & Codeberg-Token](tokens.md)
-- [Fehlerbehebung bei Quellenfehlern](https://app.gitbook.com/s/XSPACE_REFERENCE_DE/troubleshooting/source-errors#8-f-droid--izzyondroid--codeberg--forgejo-issues)
+- [Fehlerbehebung bei Quellenfehlern](https://app.gitbook.com/s/WDSxOD3ZxpQStRI1ucBM/troubleshooting/source-errors#8-f-droid--izzyondroid--codeberg--forgejo-issues)

@@ -31,4 +31,4 @@ This page documents ApkUp's encrypted preference storage, JSON backup schema, sa
 - **RemoteViews Constraints:** Uses `RemoteViews`-compatible layouts (`LinearLayout`, `FrameLayout`, `ImageView`, `TextView`, `ImageButton`, `ProgressBar`) — avoiding unsupported views such as `<View>` (enforced by `lintDebug` `RemoteViewLayout`).
 - **Live Sync & Quick Refresh:** Reads `CachedUpdateSnapshot` + `Prefs` visibility rules (`countVisibleWidgetUpdates`), opens `MainActivity` on tap (`UpdatesNotification.UpdateAction`), and dispatches `ACTION_REFRESH_WIDGET` to trigger `UpdatesWorker.launchImmediate(WorkManager)`.
 
-- **User-friendly guide:** [Apps, Filters, Rollbacks & Backup](https://app.gitbook.com/s/XSPACE_AUTOMATION_EN/manage/app-management-and-backup)
+- **User-friendly guide:** [Apps, Filters, Rollbacks & Backup](https://app.gitbook.com/s/yBW270nSEDBpIeQBPAuO/manage/app-management-and-backup)

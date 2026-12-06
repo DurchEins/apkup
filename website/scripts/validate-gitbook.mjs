@@ -106,6 +106,16 @@ for (const lang of LANGS) {
         fail(`Missing tags.yaml in ${spaceDir}`);
       } else {
         const tagsRaw = readFileSync(tagsPath, 'utf8');
+        if (parseYaml) {
+          try {
+            const parsedTags = parseYaml(tagsRaw);
+            if (!Array.isArray(parsedTags)) {
+              fail(`${tagsPath} must parse as a YAML array`);
+            }
+          } catch (err) {
+            fail(`${tagsPath} YAML parse error: ${err.message}`);
+          }
+        }
         for (const m of tagsRaw.matchAll(/^\s*color:\s*([^\s#]+)/gm)) {
           const val = m[1].replace(/^['"]|['"]$/g, '');
           if (!VALID_TAG_COLORS.has(val)) {
@@ -149,6 +159,9 @@ for (const lang of LANGS) {
         // Forbidden placeholders
         if (content.includes('SITE_BASE.invalid')) {
           fail(`Unresolved SITE_BASE.invalid placeholder in ${file}`);
+        }
+        if (/\bXSPACE_[A-Z0-9_]+\b/.test(content)) {
+          fail(`Unresolved XSPACE_* cross-space sentinel in ${file}`);
         }
         if (/github\.com\/DurchEins\/apkup\/wiki\//i.test(content)) {
           fail(`Legacy GitHub Wiki link remains in ${file}`);

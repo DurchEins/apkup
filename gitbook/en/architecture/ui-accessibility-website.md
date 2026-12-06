@@ -39,4 +39,4 @@ This page documents ApkUp's Jetpack Compose Material 3 Expressive architecture, 
 - **3-Way WCAG AAA Solar Switcher:** Supports `Auto / Light / Dark` with `>= 7:1` AAA contrast tokens, ARIA landmark/dialog semantics, and 320 px responsive reflow.
 - **Automated Gate (`website/scripts/check-a11y.mjs`):** Audits all 90 built HTML pages for AA/AAA contrast tokens, ARIA attributes, heading hierarchy, and semantic integrity.
 
-- **User-friendly guide:** [Accessibility & Accessible Mode](https://app.gitbook.com/s/XSPACE_GUIDES_EN/getting-started/accessibility) · **Full Statement:** [`ACCESSIBILITY.md`](https://github.com/DurchEins/apkup/blob/main/ACCESSIBILITY.md)
+- **User-friendly guide:** [Accessibility & Accessible Mode](https://app.gitbook.com/s/DcpQHyQ43kjbwjZuv1jY/getting-started/accessibility) · **Full Statement:** [`ACCESSIBILITY.md`](https://github.com/DurchEins/apkup/blob/main/ACCESSIBILITY.md)

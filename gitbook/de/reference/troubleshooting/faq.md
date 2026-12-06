@@ -12,7 +12,7 @@ Kompakte Antworten direkt aus den offiziellen ApkUp-Anleitungen. Klappe jede Fra
 <details>
 <summary>Welche Update-Quellen unterstützt ApkUp?</summary>
 
-ApkUp kombiniert **Google Play Store** (anonym über `gplayapi` direkt auf dem Gerät), **APKMirror**, **F-Droid & IzzyOnDroid** (inklusive integrierter Presets und eigener HTTPS-Index-V2/V1-Repositories), **GitHub**, **GitLab** (samt selbstgehosteter Instanzen und verschachtelter Untergruppen) sowie **Codeberg / Forgejo**. Siehe [Update-Quellen & Signaturschutz](https://app.gitbook.com/s/XSPACE_GUIDES_DE/sources/update-sources).
+ApkUp kombiniert **Google Play Store** (anonym über `gplayapi` direkt auf dem Gerät), **APKMirror**, **F-Droid & IzzyOnDroid** (inklusive integrierter Presets und eigener HTTPS-Index-V2/V1-Repositories), **GitHub**, **GitLab** (samt selbstgehosteter Instanzen und verschachtelter Untergruppen) sowie **Codeberg / Forgejo**. Siehe [Update-Quellen & Signaturschutz](https://app.gitbook.com/s/89u3tnhLwuk4qWSAophU/sources/update-sources).
 </details>
 
 <details>
@@ -24,13 +24,13 @@ Nein. ApkUp nutzt anonyme lokale `gplayapi`-Sitzungen auf dem Gerät – ganz oh
 <details>
 <summary>Warum meldet GitHub HTTP 403 (Rate-Limit) und wie behebe ich das?</summary>
 
-GitHub begrenzt anonyme API-Abfragen auf **60 Anfragen pro Stunde und IP-Adresse**. Ein kostenloser Personal Access Token hebt das Limit auf **5.000 Anfragen/Stunde** und schaltet gebündelte 20er-GraphQL-Abfragen frei. Siehe [GitHub-, GitLab- & Codeberg-Token](https://app.gitbook.com/s/XSPACE_GUIDES_DE/sources/tokens).
+GitHub begrenzt anonyme API-Abfragen auf **60 Anfragen pro Stunde und IP-Adresse**. Ein kostenloser Personal Access Token hebt das Limit auf **5.000 Anfragen/Stunde** und schaltet gebündelte 20er-GraphQL-Abfragen frei. Siehe [GitHub-, GitLab- & Codeberg-Token](https://app.gitbook.com/s/89u3tnhLwuk4qWSAophU/sources/tokens).
 </details>
 
 <details>
 <summary>Wo speichert ApkUp meine Personal Access Tokens und werden sie jemals weitergegeben?</summary>
 
-Tokens werden ausschließlich lokal per **Google Tink (`AES-256-GCM`)** im Android Keystore verschlüsselt gespeichert (`allowBackup="false"`), niemals in Klartext-Backups exportiert und strikt auf ihren jeweiligen Host isoliert. Siehe [Sicherheit, Kryptografie & Datenschutz](https://app.gitbook.com/s/XSPACE_ARCHITECTURE_DE/security-cryptography-privacy).
+Tokens werden ausschließlich lokal per **Google Tink (`AES-256-GCM`)** im Android Keystore verschlüsselt gespeichert (`allowBackup="false"`), niemals in Klartext-Backups exportiert und strikt auf ihren jeweiligen Host isoliert. Siehe [Sicherheit, Kryptografie & Datenschutz](https://app.gitbook.com/s/FKWyGz727JfaVZ9gTxZ1/security-cryptography-privacy).
 </details>
 
 <details>
@@ -42,7 +42,7 @@ Ja. Unter **Setup → Update-Quellen → Quellen-Priorität & Status** legst du 
 <details>
 <summary>Was bedeutet TOFU-Pinning bei eigenen F-Droid-Repositories?</summary>
 
-Fügst du ein eigenes HTTPS-F-Droid-Repo ohne 64-stelligen SHA-256-Fingerprint hinzu, verifiziert ApkUp beim ersten Abruf die signierte `entry.jar` bzw. `index-v1.jar` und pinnt deren X.509-Zertifikats-Fingerprint automatisch (**TOFU-Pinned**) für alle künftigen Prüfungen. Siehe [F-Droid & Index-V2-Repositories](https://app.gitbook.com/s/XSPACE_GUIDES_DE/sources/fdroid-index-v2).
+Fügst du ein eigenes HTTPS-F-Droid-Repo ohne 64-stelligen SHA-256-Fingerprint hinzu, verifiziert ApkUp beim ersten Abruf die signierte `entry.jar` bzw. `index-v1.jar` und pinnt deren X.509-Zertifikats-Fingerprint automatisch (**TOFU-Pinned**) für alle künftigen Prüfungen. Siehe [F-Droid & Index-V2-Repositories](https://app.gitbook.com/s/89u3tnhLwuk4qWSAophU/sources/fdroid-index-v2).
 </details>
 
 ## Sicherheit, Signaturen & Googles 24h-Sperre
@@ -56,7 +56,7 @@ Jedes App-Update muss mit genau demselben Signierschlüssel signiert sein wie di
 <details>
 <summary>Wie prüfe ich heruntergeladene ApkUp-APKs manuell?</summary>
 
-Alle offiziellen Releases folgen dem Single-Artifact-Prinzip über GitHub Actions, sodass der SHA-256-Hash auf allen Plattformen identisch ist. Lokale Prüfung per `Get-FileHash` (Windows), `sha256sum -c SHA256SUMS` (Linux) oder `shasum -a 256` (macOS) siehe [SHA-256 & Signaturprüfung](https://app.gitbook.com/s/XSPACE_GUIDES_DE/security/sha256-signature-verification).
+Alle offiziellen Releases folgen dem Single-Artifact-Prinzip über GitHub Actions, sodass der SHA-256-Hash auf allen Plattformen identisch ist. Lokale Prüfung per `Get-FileHash` (Windows), `sha256sum -c SHA256SUMS` (Linux) oder `shasum -a 256` (macOS) siehe [SHA-256 & Signaturprüfung](https://app.gitbook.com/s/89u3tnhLwuk4qWSAophU/security/sha256-signature-verification).
 </details>
 
 <details>
@@ -68,7 +68,7 @@ Ja. **APK speichern** validiert Datei- und SHA-256-Integrität, blockiert aber d
 <details>
 <summary>Was hat es mit Googles 24-Stunden-Sperre („Apps nicht verifizierter Entwickler“) auf sich?</summary>
 
-Ab 2026/2027 kann Play Protect beim Sideloading Hinweise oder eine 24-Stunden-Sperre einblenden. Vertrauenswürdige Apps lassen sich dort dauerhaft über *Dauerhaft zulassen* freigeben. Siehe [Googles 24-Stunden-Sperre & Keep Android Open](https://app.gitbook.com/s/XSPACE_GUIDES_DE/getting-started/google-24h-lock).
+Ab 2026/2027 kann Play Protect beim Sideloading Hinweise oder eine 24-Stunden-Sperre einblenden. Vertrauenswürdige Apps lassen sich dort dauerhaft über *Dauerhaft zulassen* freigeben. Siehe [Googles 24-Stunden-Sperre & Keep Android Open](https://app.gitbook.com/s/89u3tnhLwuk4qWSAophU/getting-started/google-24h-lock).
 </details>
 
 ## Installation, Shizuku & Root
@@ -76,7 +76,7 @@ Ab 2026/2027 kann Play Protect beim Sideloading Hinweise oder eine 24-Stunden-Sp
 <details>
 <summary>Brauche ich Root für stille Hintergrundinstallationen?</summary>
 
-Nein. Ab Android 11 nutzt **Shizuku** Androids integriertes *Kabelloses Debugging* für stille Installationen ohne Root, ohne Bootloader-Entsperrung und ohne Einschränkung bei Banking-Apps oder Play Integrity. Siehe [Shizuku & Hintergrundinstallation](https://app.gitbook.com/s/XSPACE_AUTOMATION_DE/shizuku/background-installation).
+Nein. Ab Android 11 nutzt **Shizuku** Androids integriertes *Kabelloses Debugging* für stille Installationen ohne Root, ohne Bootloader-Entsperrung und ohne Einschränkung bei Banking-Apps oder Play Integrity. Siehe [Shizuku & Hintergrundinstallation](https://app.gitbook.com/s/Nmaa58rrecpTXEF5P3cZ/shizuku/background-installation).
 </details>
 
 <details>
@@ -108,13 +108,13 @@ Dein Download geht nicht verloren – ApkUp fällt automatisch auf Root (falls a
 <details>
 <summary>Was ist der Unterschied zwischen „Diese Version überspringen“ und „App dauerhaft ignorieren“?</summary>
 
-**Diese Version überspringen** blendet nur genau diesen `versionCode` aus und meldet dich automatisch wieder beim nächsten Update. **App dauerhaft ignorieren** schließt die App komplett aus, bis du sie wieder freigibst. Siehe [Apps, Filter, Rollbacks & Sicherung](https://app.gitbook.com/s/XSPACE_AUTOMATION_DE/manage/app-management-and-backup).
+**Diese Version überspringen** blendet nur genau diesen `versionCode` aus und meldet dich automatisch wieder beim nächsten Update. **App dauerhaft ignorieren** schließt die App komplett aus, bis du sie wieder freigibst. Siehe [Apps, Filter, Rollbacks & Sicherung](https://app.gitbook.com/s/Nmaa58rrecpTXEF5P3cZ/manage/app-management-and-backup).
 </details>
 
 <details>
 <summary>Kann ich von Obtainium, ObtainX oder App Watcher umziehen – oder meine GitHub-Stars importieren?</summary>
 
-Ja. Unter **Setup → Erweiterte Einstellungen → Sicherung, Import & Diagnose → Import/Export** erkennt **Aus Datei** ApkUp-, Obtainium-, ObtainX- und App-Watcher-Dateien automatisch (inklusive Zusammenführen/Ersetzen), und **Aus Stars** lädt deine GitHub-, GitLab- und Codeberg-Favoriten mit dreistufiger Paketerkennung. Siehe [Obtainium-Migration & Sync](https://app.gitbook.com/s/XSPACE_AUTOMATION_DE/manage/obtainium-sync).
+Ja. Unter **Setup → Erweiterte Einstellungen → Sicherung, Import & Diagnose → Import/Export** erkennt **Aus Datei** ApkUp-, Obtainium-, ObtainX- und App-Watcher-Dateien automatisch (inklusive Zusammenführen/Ersetzen), und **Aus Stars** lädt deine GitHub-, GitLab- und Codeberg-Favoriten mit dreistufiger Paketerkennung. Siehe [Obtainium-Migration & Sync](https://app.gitbook.com/s/Nmaa58rrecpTXEF5P3cZ/manage/obtainium-sync).
 </details>
 
 <details>
@@ -134,7 +134,7 @@ Nein. Das JSON-Backup speichert ausschließlich Einstellungen, Prioritäten, Fil
 <details>
 <summary>Gibt es einen eigenen Barrierefreiheits-Modus?</summary>
 
-Ja. Ein Tipp aktiviert den **Barrierefreien Modus** (`WCAG 2.2` AA/AAA-orientiert mit fester, nicht überlappender Navigationsleiste, mindestens 13 sp Textgröße, `48.dp`-Touch-Flächen, einspaltigen Listen und reduzierter Bewegung) samt kontraststarkem Solar-Theme (`Auto / Light / Dark`). Siehe [Barrierefreiheit & Accessible Mode](https://app.gitbook.com/s/XSPACE_GUIDES_DE/getting-started/accessibility).
+Ja. Ein Tipp aktiviert den **Barrierefreien Modus** (`WCAG 2.2` AA/AAA-orientiert mit fester, nicht überlappender Navigationsleiste, mindestens 13 sp Textgröße, `48.dp`-Touch-Flächen, einspaltigen Listen und reduzierter Bewegung) samt kontraststarkem Solar-Theme (`Auto / Light / Dark`). Siehe [Barrierefreiheit & Accessible Mode](https://app.gitbook.com/s/89u3tnhLwuk4qWSAophU/getting-started/accessibility).
 </details>
 
 <details>
@@ -146,5 +146,5 @@ Prüfe die Benachrichtigungsberechtigung für ApkUp (ab Android 13 erforderlich)
 <details>
 <summary>Ist ApkUp kostenlos, Open Source und werbefrei?</summary>
 
-Ja. ApkUp ist zu 100 % Open Source unter **`GPL-3.0-or-later`** – komplett ohne Werbung, Analyse-SDKs oder Telemetrie-Server. Siehe [Lizenzen & Drittanbieter-Hinweise](https://app.gitbook.com/s/XSPACE_ARCHITECTURE_DE/licensing).
+Ja. ApkUp ist zu 100 % Open Source unter **`GPL-3.0-or-later`** – komplett ohne Werbung, Analyse-SDKs oder Telemetrie-Server. Siehe [Lizenzen & Drittanbieter-Hinweise](https://app.gitbook.com/s/FKWyGz727JfaVZ9gTxZ1/licensing).
 </details>

@@ -138,4 +138,4 @@ Nein – die `.json`-Datei ist nur wenige Kilobyte groß und enthält weder APKs
 - [Don't Kill My App!](https://dontkillmyapp.com/) — Hersteller-Anleitungen für zuverlässige Hintergrundprüfungen.
 - [Android WorkManager Dokumentation](https://developer.android.com/topic/libraries/architecture/workmanager) — Offizielle Architektur für geplante Hintergrundaufgaben.
 - [Obtainium-Migration & Sync](obtainium-sync.md) — Obtainium-/ObtainX-JSON-Exporte oder Starred Repos in ApkUp übernehmen.
-- [Architektur: Speicher, Sicherungen, Logs & Widget](https://app.gitbook.com/s/XSPACE_ARCHITECTURE_DE/data-storage-backups-widget)
+- [Architektur: Speicher, Sicherungen, Logs & Widget](https://app.gitbook.com/s/FKWyGz727JfaVZ9gTxZ1/data-storage-backups-widget)

@@ -195,4 +195,4 @@ This is an intentional feature of ApkUp. When ApkUp installs an app via Shizuku,
 - [Shizuku on GitHub (Open Source Code & APK Releases)](https://github.com/RikkaApps/Shizuku)
 - [Preventing Background App Termination by Manufacturer](https://dontkillmyapp.com/)
 - [Android Developer Documentation (Wireless Debugging)](https://developer.android.com/tools/adb#wireless-android11-command-line)
-- **Next:** [Setting up Shizuku (Quick Guide)](setting-up-shizuku.md) · [Apps, Filters, Rollbacks & Backup](../manage/app-management-and-backup.md) · [Technical Architecture: Installation & WorkManager](https://app.gitbook.com/s/XSPACE_ARCHITECTURE_EN/installation-shizuku-workmanager)
+- **Next:** [Setting up Shizuku (Quick Guide)](setting-up-shizuku.md) · [Apps, Filters, Rollbacks & Backup](../manage/app-management-and-backup.md) · [Technical Architecture: Installation & WorkManager](https://app.gitbook.com/s/3Y3NWz5WRLaSHvZhgrK1/installation-shizuku-workmanager)

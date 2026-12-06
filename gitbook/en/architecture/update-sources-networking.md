@@ -60,5 +60,5 @@ flowchart LR
 
 {% include ".gitbook/includes/encrypted-tokens.md" %}
 
-- **User-friendly guide:** [Update Sources & Signature Protection](https://app.gitbook.com/s/XSPACE_GUIDES_EN/sources/update-sources)
-- **OpenAPI Source Catalog:** [Source Endpoints (OpenAPI)](https://app.gitbook.com/s/XSPACE_REFERENCE_EN/api/overview)
+- **User-friendly guide:** [Update Sources & Signature Protection](https://app.gitbook.com/s/DcpQHyQ43kjbwjZuv1jY/sources/update-sources)
+- **OpenAPI Source Catalog:** [Source Endpoints (OpenAPI)](https://app.gitbook.com/s/YH0kNaYk96prQogh7Fvq/api/overview)

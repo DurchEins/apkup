@@ -8,7 +8,7 @@ icon: key
 By default, ApkUp accesses public developer repositories on GitHub, GitLab, and Codeberg / Forgejo anonymously. However, for active users, private repositories, or hosts with strict rate limits, adding your own **Personal Access Token (PAT)** provides maximum reliability.
 
 {% hint style="info" %}
-Running into `HTTP 401`, `403`, or `429` errors? Check [Authentication & Rate Limits](https://app.gitbook.com/s/XSPACE_REFERENCE_EN/troubleshooting/source-errors#3-authentication--rate-limits-http-401-403-429).
+Running into `HTTP 401`, `403`, or `429` errors? Check [Authentication & Rate Limits](https://app.gitbook.com/s/YH0kNaYk96prQogh7Fvq/troubleshooting/source-errors#3-authentication--rate-limits-http-401-403-429).
 {% endhint %}
 
 ## 1. Why Do I Need an Access Token?
@@ -163,5 +163,5 @@ Yes, at any time. Simply visit your GitHub, GitLab, or Codeberg token management
 ## Related Guides
 
 - [Update Sources & Signature Protection](update-sources.md)
-- [Troubleshooting Rate Limits & Auth](https://app.gitbook.com/s/XSPACE_REFERENCE_EN/troubleshooting/source-errors#3-authentication--rate-limits-http-401-403-429)
-- [Starred Repositories Import](https://app.gitbook.com/s/XSPACE_AUTOMATION_EN/manage/app-management-and-backup)
+- [Troubleshooting Rate Limits & Auth](https://app.gitbook.com/s/YH0kNaYk96prQogh7Fvq/troubleshooting/source-errors#3-authentication--rate-limits-http-401-403-429)
+- [Starred Repositories Import](https://app.gitbook.com/s/yBW270nSEDBpIeQBPAuO/manage/app-management-and-backup)

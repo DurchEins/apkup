@@ -195,4 +195,4 @@ Das ist ein gezieltes Schutz-Feature von ApkUp. Bei Shizuku-Installationen über
 - [Shizuku auf GitHub (Open-Source-Code & APK-Releases)](https://github.com/RikkaApps/Shizuku)
 - [Hintergrund-Abschaltung pro Hersteller verhindern (DontKillMyApp)](https://dontkillmyapp.com/)
 - [Android-Entwicklerdokumentation (Kabelloses Debugging)](https://developer.android.com/tools/adb#wireless-android11-command-line)
-- **Weiter:** [Shizuku einrichten (Kurzanleitung)](setting-up-shizuku.md) · [Apps, Filter, Rollbacks & Sicherung](../manage/app-management-and-backup.md) · [Technische Architektur: Installation & WorkManager](https://app.gitbook.com/s/XSPACE_ARCHITECTURE_DE/installation-shizuku-workmanager)
+- **Weiter:** [Shizuku einrichten (Kurzanleitung)](setting-up-shizuku.md) · [Apps, Filter, Rollbacks & Sicherung](../manage/app-management-and-backup.md) · [Technische Architektur: Installation & WorkManager](https://app.gitbook.com/s/FKWyGz727JfaVZ9gTxZ1/installation-shizuku-workmanager)

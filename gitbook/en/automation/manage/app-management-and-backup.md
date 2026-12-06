@@ -138,4 +138,4 @@ No — the `.json` file is only a few KB of settings (no APKs, no secret tokens)
 - [Don't Kill My App!](https://dontkillmyapp.com/) — OEM guides to keep background checks reliable.
 - [Android WorkManager Docs](https://developer.android.com/topic/libraries/architecture/workmanager) — Official background scheduling architecture.
 - [Obtainium Migration & Sync Guide](obtainium-sync.md) — Migrate your Obtainium / ObtainX JSON export or Starred Repos into ApkUp.
-- [Architecture: Storage, Backups, Logs & Widget](https://app.gitbook.com/s/XSPACE_ARCHITECTURE_EN/data-storage-backups-widget)
+- [Architecture: Storage, Backups, Logs & Widget](https://app.gitbook.com/s/3Y3NWz5WRLaSHvZhgrK1/data-storage-backups-widget)

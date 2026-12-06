@@ -30,22 +30,22 @@ Willkommen in der offiziellen Dokumentation zu **ApkUp** (<code class="expressio
     <tr>
       <td><strong>Automatisierung &amp; Power-User</strong></td>
       <td>Stille Hintergrundinstallation per Shizuku oder Root (<code>su</code>), Presets, Beobachten, Rollbacks und Obtainium-/ObtainX-Sync.</td>
-      <td><a href="https://app.gitbook.com/s/XSPACE_AUTOMATION_DE/">automation</a></td>
+      <td><a href="https://app.gitbook.com/s/Nmaa58rrecpTXEF5P3cZ/">automation</a></td>
     </tr>
     <tr>
       <td><strong>Architektur &amp; Interna</strong></td>
       <td>Einblicke in Google Tink AES-256-GCM, Signaturprüfung, WorkManager, CI/CD, SemVer, Tests und Lizenzierung.</td>
-      <td><a href="https://app.gitbook.com/s/XSPACE_ARCHITECTURE_DE/">architecture</a></td>
+      <td><a href="https://app.gitbook.com/s/FKWyGz727JfaVZ9gTxZ1/">architecture</a></td>
     </tr>
     <tr>
       <td><strong>Referenz &amp; OpenAPI</strong></td>
       <td>Lösungen für Quellenfehler, aufklappbare FAQ sowie OpenAPI-Katalog der von ApkUp genutzten HTTP-Endpunkte.</td>
-      <td><a href="https://app.gitbook.com/s/XSPACE_REFERENCE_DE/">reference</a></td>
+      <td><a href="https://app.gitbook.com/s/WDSxOD3ZxpQStRI1ucBM/">reference</a></td>
     </tr>
     <tr>
       <td><strong>Änderungsprotokoll</strong></td>
       <td>Chronologische Release-Historie mit Highlights und Patch-Notizen ab v1.26.0-Beta.</td>
-      <td><a href="https://app.gitbook.com/s/XSPACE_CHANGELOG_DE/">changelog</a></td>
+      <td><a href="https://app.gitbook.com/s/dCz8Nay364VD4HPsxeG2/">changelog</a></td>
     </tr>
   </tbody>
 </table>
@@ -76,4 +76,4 @@ Willkommen in der offiziellen Dokumentation zu **ApkUp** (<code class="expressio
 - [ApkUp GitHub-Repository](https://github.com/DurchEins/apkup) · [GitLab-Mirror](https://gitlab.com/DurchEins1/apkup)
 - [Aktuelle Releases & Prüfsummen](https://github.com/DurchEins/apkup/releases/latest) · [Zapstore](https://zapstore.dev/apps/com.apkup)
 - [Fehler melden oder Feature wünschen](https://github.com/DurchEins/apkup/issues)
-- [Sicherheitsrichtlinie (`SECURITY.md`)](https://github.com/DurchEins/apkup/blob/main/SECURITY.md) · [Erklärung zur Barrierefreiheit (`ACCESSIBILITY.md`)](https://github.com/DurchEins/apkup/blob/main/ACCESSIBILITY.md) · [Lizenzen](https://app.gitbook.com/s/XSPACE_ARCHITECTURE_DE/licensing)
+- [Sicherheitsrichtlinie (`SECURITY.md`)](https://github.com/DurchEins/apkup/blob/main/SECURITY.md) · [Erklärung zur Barrierefreiheit (`ACCESSIBILITY.md`)](https://github.com/DurchEins/apkup/blob/main/ACCESSIBILITY.md) · [Lizenzen](https://app.gitbook.com/s/FKWyGz727JfaVZ9gTxZ1/licensing)

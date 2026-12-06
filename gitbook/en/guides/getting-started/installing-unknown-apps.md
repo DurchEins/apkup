@@ -73,5 +73,5 @@ adb install -r ApkUp.apk
 
 - [Dedicated Unknown Apps Page](https://durcheins.github.io/apkup/sideloading/)
 - [Google's 24h Lock & Keep Android Open](google-24h-lock.md)
-- [Setting up Shizuku (Quick Guide)](https://app.gitbook.com/s/XSPACE_AUTOMATION_EN/shizuku/setting-up-shizuku)
+- [Setting up Shizuku (Quick Guide)](https://app.gitbook.com/s/yBW270nSEDBpIeQBPAuO/shizuku/setting-up-shizuku)
 - [SHA-256 Checksums & APK Signature Verification](../security/sha256-signature-verification.md)
