@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Többforrásos Android alkalmazásfrissítő",
+    "defaultDescription": "Nyílt forráskódú, adatvédelem-központú Android alkalmazásfrissítő a Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab és Codeberg forrásokhoz, Shizuku csendes háttérfrissítésekkel.",
+    "skipToContent": "Ugrás a fő tartalomra",
+    "backToTop": "Vissza a tetejére",
+    "copiedToast": "✓ Vágólapra másolva",
+    "shareTitle": "ApkUp — Többforrásos Android alkalmazásfrissítő",
+    "shareText": "ApkUp: Nyílt forráskódú Android alkalmazásfrissítő a Google Play, F-Droid, GitHub és további forrásokhoz — reklámmentes és Shizuku-kompatibilis.",
+    "devModeTitle": "⚡ ApkUp Fejlesztői mód"
+  },
+  "nav": {
+    "homeAria": "ApkUp kezdőlap",
+    "primaryAria": "Elsődleges navigáció",
+    "mobileAria": "Mobilonavigáció",
+    "toggleMenuAria": "Navigációs menü be-/kikapcsolása",
+    "toggleThemeAria": "Téma váltása: Sötét, Világos, Akadálymentes AAA (Solar)",
+    "themeModeDark": "Téma: Sötét (váltás Világosra)",
+    "themeModeLight": "Téma: Világos (váltás Akadálymentes AAA-ra)",
+    "themeModeA11y": "Téma: Akadálymentes AAA Solar (váltás Sötétre)",
+    "features": "Funkciók",
+    "showcase": "Bemutató",
+    "sources": "Források",
+    "whatsNew": "Újdonságok?",
+    "wiki": "Wiki",
+    "privacy": "Adatvédelem",
+    "downloads": "Letöltések",
+    "download": "Letöltés"
+  },
+  "footer": {
+    "navAria": "Lábléc hivatkozások",
+    "downloads": "Letöltések",
+    "installUnknownApps": "Ismeretlen alkalmazások telepítése",
+    "googleLock": "Google 24 órás zárolás",
+    "whatsNew": "Újdonságok?",
+    "wiki": "Wiki",
+    "sourceChecker": "Forrásellenőrző",
+    "privacy": "Adatvédelem",
+    "security": "Biztonság",
+    "accessibility": "Akadálymentesség",
+    "openSourceLicenses": "Nyílt forráskódú licencek",
+    "canonicalRelease": "Kanonikus kiadás",
+    "langPickerAria": "Nyelv kiválasztása",
+    "helpTranslate": "Segíts a fordításban →"
+  },
+  "kaoBanner": {
+    "warningLabel": "FIGYELMEZTETÉS: AZ ANDROID SIDELOADING VESZÉLYBEN (2026 / 2027)",
+    "normalText": "A Google Play Protect fokozatosan bevezeti a kötelező fejlesztőiazonosító-ellenőrzést és a 24 órás Fejlesztői beállítások zárolást a nem ellenőrzött APK-khoz.",
+    "miniText": "A Google 24 órás fejlesztői zárolása veszélyezteti az ingyenes APK-sideloadingot.",
+    "ctaLabel": "24 órás feloldási útmutató",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Figyelmeztető sáv elrejtése erre a munkamenetre"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later nyílt forráskód",
+    "title": "Minden Android-alkalmazás frissítése. Egyetlen, az adatvédelmet előtérbe helyező központ.",
+    "lead": "Az ApkUp felfedezi, ellenőrzi és automatikusan telepíti az alkalmazásfrissítéseket a Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab és Codeberg forrásokból – nulla reklámmal, nulla nyomkövetéssel és csendes Shizuku vagy Root háttértelepítésekkel.",
+    "downloadPrefix": "Letöltés",
+    "qrCode": "QR-kód",
+    "share": "Megosztás",
+    "linkCopied": "Hivatkozás másolva!",
+    "meta": "Android 10.0 – 17 (API 29+) • Ellenőrzött SHA-256 • 9 nyelv",
+    "androidDetected": "📱 Telepítés közvetlenül ezen az Android-eszközön",
+    "sideloadTrigger": "Hogyan telepítsünk ismeretlen APK-kat, és oldjuk fel a Google 24 órás zárolását?",
+    "popoverTitle": "Gyors telepítési útmutató (Android 10–17)",
+    "popoverStep1": "Koppintson a letöltött APK-ra, és engedélyezze az „Engedélyezés ettől a forrásból” lehetőséget.",
+    "popoverStep2": "Új 24 órás Play Protect-zárolás (2026/27): Fejlesztői beállítások (7× buildszám) → Alkalmazások nem ellenőrzött fejlesztőktől → Újraindítás → 24 óra után válassza a „Végleges engedélyezés” lehetőséget.",
+    "popoverInstallGuide": "Telepítési útmutató →",
+    "popoverGoogleLock": "Google 24 órás zárolás →",
+    "screenAlt": "ApkUp Frissítések képernyő, amely az elérhető alkalmazásfrissítéseket és a kötegelt telepítés gombot mutatja",
+    "trust": [
+      "Nulla reklám és nulla telemetria",
+      "Független frissítési források",
+      "APK-aláírás ellenőrzése",
+      "Google Tink helyi kulcstár"
+    ],
+    "downloadSuffix": "töltés"
+  },
+  "bento": {
+    "title": "Hatékony frissítésekre és kriptográfiai bizalomra tervezve",
+    "subtitle": "Letisztult Material 3 Expressive használhatóság a felszínen, ellenőrizhető biztonsági ellenőrzésekkel és haladó felhasználói vezérléssel a háttérben.",
+    "cards": [
+      {
+        "badge": "7+ forrás",
+        "title": "Többforrásos felfedezés prioritással és rögzítéssel",
+        "desc": "Frissítések keresése a Google Play, az APKMirror (.apkm + Cloudflare-tartalék), az F-Droid Index V2 RFC 7396-os diffekkel, az IzzyOnDroid, a GitHub, a GitLab (beágyazott alcsoportokkal együtt) és a Codeberg / saját üzemeltetésű Forgejo forrásokban. Források prioritásának fogd és vidd rendezése, és egyes alkalmazások rögzítése a kívánt tárhelyhez."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Csendes háttértelepítések",
+        "desc": "Érintés nélküli háttértelepítések Shizukuval (Root nélkül) vagy opcionális Roottal (su), csak Wi-Fi, csak töltés és aktív időablak szabályokkal védve."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Többrétegű ellenőrzés",
+        "desc": "Ellenőrzi az APK-aláíró tanúsítványokat a telepített alkalmazással szemben, érvényesíti a SHA-256 kivonatokat, ellenőrzi a minSdk / ABI kompatibilitást, blokkolja a visszaminősítéseket, és Google Tink AES-256-GCM-mel titkosítja a tokeneket."
+      },
+      {
+        "badge": "Automatikus import és csillagok",
+        "title": "Obtainium, ObtainX és csillaggal jelölt import",
+        "desc": "Egy koppintással automatikusan importálhatja az ApkUp-mentéseket az Obtainium, ObtainX és App Watcher fájlok mellett, JSON-ba exportálhatja a konfigurációkat, vagy csillagozott GitHub, GitLab és Codeberg tárhelyeit követett alkalmazásokká alakíthatja."
+      },
+      {
+        "badge": "Visszaállítás + SAF",
+        "title": "Visszaállítási mentések, figyelőlista és APK mentése",
+        "desc": "Kövesse az eltávolított alkalmazásokat, frissítés előtt mentse a meglévő APK-kat (a split APK-kal együtt), tartsa az ellenőrzött letöltéseket 24 órás intelligens gyorsítótárban, és exportáljon .apk vagy .apks csomagokat bármely SAF-mappába."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, kiadás előtti csatornák és önfrissítő",
+        "desc": "Márka borostyán és törtfehér témák, opcionális dinamikus szín (Material You), adaptív táblagép-navigációs sáv, alkalmazásonként konfigurálható Beta/RC/Alpha/Nightly csatornák, valamint ellenőrzött SHA256SUMS önfrissítő opcionális béta buildekkel."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Hüvelykujjzóna-ergonómiára tervezve",
+    "subtitle": "Fedezze fel a valódi alkalmazásfelületet – váltson a képernyők között alább, vagy koppintson a telefon előnézetére a nagyításhoz.",
+    "tablistAria": "Alkalmazás-képernyőképek",
+    "pauseAria": "Automatikus képernyőkép-váltás szüneteltetése",
+    "playAria": "Automatikus képernyőkép-váltás folytatása",
+    "lightboxAria": "Képernyőkép előnézete",
+    "closePreviewAria": "Előnézet bezárása",
+    "screens": {
+      "updates": {
+        "label": "Frissítések",
+        "title": "Egy koppintás a frissítéshez, vagy hosszú nyomással kötegelt kijelölés",
+        "desc": "Tekintse meg a verziókülönbségeket, kiadási megjegyzéseket, forráscímkéket és az élő WorkManager becsült időt egy nyugodt Material 3 Expressive nézetben.",
+        "alt": "ApkUp Frissítések képernyő"
+      },
+      "details": {
+        "label": "Frissítés részletei",
+        "title": "Teljes átláthatóság minden telepítés előtt",
+        "desc": "Vizsgálja meg a kiadási változásnaplókat, mentse az egyedi APK-kat vagy .apks csomagokat, hagyjon ki egy adott verziót, vagy hagyjon figyelmen kívül egy alkalmazást véglegesen.",
+        "alt": "ApkUp Frissítés részletei képernyő"
+      },
+      "apps-list": {
+        "label": "Alkalmazáslista",
+        "title": "Telepített felhasználói és rendszeralkalmazások kezelése",
+        "desc": "Tiszta elkülönítés a felhasználói és rendszeralkalmazások között azonnali kereséssel, A–Z szakaszokkal, figyelőlista-követéssel és forrásszűrőkkel.",
+        "alt": "ApkUp Alkalmazáslista képernyő"
+      },
+      "apps-grid": {
+        "label": "Alkalmazásrács",
+        "title": "Váltás kompakt rácscsempék és részletes lista között",
+        "desc": "Váltsa a megjelenítési sűrűséget menet közben, és szűrjön GitHub/Sideload, figyelt vagy nemrég frissített elemekre.",
+        "alt": "ApkUp Alkalmazásrács képernyő"
+      },
+      "app-actions": {
+        "label": "Alkalmazásműveletek",
+        "title": "Egyéni hozzárendelések, kiadás előtti csatornák és forrásrögzítés",
+        "desc": "Rögzítsen egyes alkalmazásokat a kívánt forráshoz, konfiguráljon Beta/RC/Alpha/Nightly csatornákat, vagy rendeljen hozzá egyéni GitHub/GitLab/Codeberg tárhelyeket.",
+        "alt": "ApkUp Alkalmazásműveletek képernyő"
+      },
+      "sources": {
+        "label": "Források és téma",
+        "title": "Források átrendezése és Material 3 Expressive testreszabása",
+        "desc": "Fogd és vidd forrásprioritás, dinamikus szín (Material You) be-/kikapcsolása, vagy váltás Sötét, Törtfehér világos és Rendszer témák között.",
+        "alt": "ApkUp Források és téma képernyő"
+      },
+      "schedule": {
+        "label": "Háttér és Shizuku",
+        "title": "Opcionális Shizuku és Root csendes háttérfrissítések",
+        "desc": "Konfiguráljon csak Wi-Fi és töltés őröket, aktív időablakokat, automatikus visszaállítási mentéseket, valamint Shizuku vagy Root (su) telepítéseket.",
+        "alt": "ApkUp Háttér és Shizuku képernyő"
+      },
+      "about": {
+        "label": "Mentés és névjegy",
+        "title": "Obtainium-szinkronizálás, önfrissítő és béta jelentkezés",
+        "desc": "Obtainium JSON-konfigurációk importálása/exportálása, az összes beállítás mentése, tisztított diagnosztikai naplók exportálása, vagy jelentkezés ApkUp béta kiadásokra.",
+        "alt": "ApkUp Mentés és névjegy képernyő"
+      },
+      "whats-new": {
+        "label": "Újdonságok",
+        "title": "Havi csoportosított alkalmazáson belüli változásnapló",
+        "desc": "Letisztult kiadási megjegyzések valódi kiadási hónapok szerint csoportosítva, funkciókiemelő bannerekkel és felhasználóbarát magyarázatokkal.",
+        "alt": "ApkUp Újdonságok képernyő"
+      },
+      "history": {
+        "label": "Frissítési előzmények",
+        "title": "Frissítési előzmények visszaállítási mentésekkel",
+        "desc": "Minden frissítés helyben naplózásra kerül, gyors visszaállítási hivatkozásokkal az előző verziók szükség esetén történő visszaállításához.",
+        "alt": "ApkUp Frissítési előzmények képernyő"
+      }
+    }
+  },
+  "sources": {
+    "title": "Minden alkalmazásforrása egyesítve és priorizálva",
+    "subtitle": "Az első indítási forrás-hozzájárulás nulla külső kérést garantál, amíg ki nem választja, mit engedélyez. Rendezze át a prioritásokat globálisan, vagy rögzítsen egyes alkalmazásokat.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Releases",
+        "desc": "Beépített FOSS-hozzárendelések, kötegelt GraphQL-ellenőrzések opcionális PAT-tal, regex eszközszűrők és SHA-256 ellenőrzés."
+      },
+      "gitlab": {
+        "tag": "Beágyazott alcsoportok",
+        "desc": "Támogatja a gitlab.com és saját üzemeltetésű példányokat, beleértve a többszintű alcsoportútvonalakat és a hosztizolált tokeneket."
+      },
+      "codeberg": {
+        "tag": "Saját üzemeltetésre kész",
+        "desc": "Kövesse a kiadásokat közvetlenül Codeberg, Forgejo vagy Gitea példányokról automatikus architektúra-egyeztetéssel."
+      },
+      "fdroid": {
+        "tag": "RFC 7396 diffek + TOFU",
+        "desc": "Natív Index V2 inkrementális diffek kriptográfiai JAR-tanúsítvány-ellenőrzéssel és egyéni HTTPS tárhely-előbeállításokkal."
+      },
+      "izzy": {
+        "tag": "Aláírt Index V2",
+        "desc": "Nulla szivárgású helyi verzió-összehasonlítás aláírt IzzyOnDroid indexekkel – alkalmazáslistája az eszközén marad."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Közvetlen alkalmazáson belüli letöltések és .apkm split-bundle kinyerés automatikus Cloudflare WebView és böngésző tartalékkal."
+      },
+      "playstore": {
+        "tag": "Névtelen Delta",
+        "desc": "Közvetlen eszközön futó névtelen Play Áruház-munkamenetek (nincs külső dispenser-kiszolgáló) minimalizált eszközprofillal – nincs szükség Google-fiókra."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Ellenőrzi a hivatalos GitHub-kiadásokat SHA256SUMS + tanúsítvány-érvényesítéssel és opcionális Béta csatornával."
+      }
+    },
+    "quickTest": {
+      "title": "Gyors URL-teszt:",
+      "placeholder": "https://github.com/owner/repo vagy https://gitlab.com/group/sub/repo",
+      "ariaLabel": "Tárhely vagy áruház URL-je",
+      "checkerLink": "Obtainium JSON-ellenőrző →",
+      "hint": "Kattintson egy előbeállításra, vagy illesszen be bármilyen tárhely-URL-t",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Natívan támogatott – támogatja a GraphQL kötegelést (PAT-tal), az eszköz regex szűrőket és a SHA-256 ellenőrzést."
+        },
+        "gitlab": {
+          "source": "GitLab (alcsoportokkal együtt)",
+          "msg": "Natívan támogatott – kezeli a többszintű alcsoportútvonalakat és a hosztizolált személyes hozzáférési tokeneket."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Natívan támogatott – automatikus ABI-egyeztetés és egyéni saját üzemeltetésű Forgejo/Gitea példány támogatása."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Natívan támogatott – RFC 7396 inkrementális diffeket használ kriptográfiai JAR-ujjlenyomat-ellenőrzéssel."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Natívan támogatott – közvetlen alkalmazáson belüli letöltések, .apkm split-bundle kinyerés és Cloudflare WebView tartalék."
+        },
+        "playstore": {
+          "source": "Google Play Áruház",
+          "msg": "Névtelenül támogatott – kompatibilis frissítéseket ellenőriz közvetlenül az eszközön Google-fiók vagy külső dispenser-kiszolgáló nélkül."
+        },
+        "custom": {
+          "source": "Egyéni hoszt",
+          "msg": "Lehet saját üzemeltetésű GitLab, Forgejo vagy egyéni HTTPS F-Droid tárhely – adja hozzá egyéni tárhely-hozzárendeléssel vagy F-Droid ?fingerprint= értékkel a Beállításokban."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Opcionális • Shizuku vagy Root (su)",
+      "title": "Opcionális csendes háttérfrissítések",
+      "desc": "A szabványos Android-telepítések extra beállítás nélkül működnek. Ha kéz nélküli háttértelepítéseket szeretne, párosítsa az ApkUpot a Shizukuval (Root nélkül), vagy engedélyezze az opcionális Rootot (su) Wi-Fi és töltés őrökkel.",
+      "modeAria": "Telepítési mód",
+      "shizukuBtn": "Shizuku (Root nélkül)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Shizuku beállítási útmutató",
+      "rootGuideBtn": "Root és háttér útmutató",
+      "shizukuSteps": [
+        {
+          "title": "Shizuku indítása vezeték nélküli hibakereséssel",
+          "desc": "Engedélyezze a Shizukut Android 11+ rendszeren egy perc alatt a bootloader feloldása nélkül."
+        },
+        {
+          "title": "ApkUp engedélyének megadása és őrök beállítása",
+          "desc": "Kapcsolja be a csendes frissítéseket a Beállításokban, és konfigurálja a csak Wi-Fi, csak töltés és csendes órák beállításokat."
+        },
+        {
+          "title": "Ellenőrzött automatikus telepítés visszaállítási biztonsággal",
+          "desc": "Minden APK először átesik a v2/v3 aláírás- és kompatibilitási ellenőrzéseken, opcionális frissítés előtti mentéssel."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Superuser (su) engedélyezése egyszer",
+          "desc": "Válassza a Root (su) lehetőséget az ApkUp Beállításaiban, és erősítse meg a Magisk / KernelSU / APatch kérést."
+        },
+        {
+          "title": "Közvetlen pm-install Shizuku szolgáltatás nélkül",
+          "desc": "Minden újraindítás után azonnal működik, vezeték nélküli hibakeresés vagy ADB-párosítás nélkül."
+        },
+        {
+          "title": "Egykoppintásos helyben visszaállítások",
+          "desc": "A Root zökkenőmentes visszaminősítéseket (-d) tesz lehetővé a Frissítési előzményekből, ha egy alkalmazásfrissítés hibásan viselkedik."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "ApkUp letöltése",
+    "subtitle": "Android 10.0 (API 29) vagy újabb szükséges. A GitHub Releases az elsődleges kanonikus build, egyező SHA256SUMS-szal.",
+    "recommended": "Ajánlott",
+    "cardTitle": "GitHub Releases (közvetlen aláírt APK)",
+    "cardDesc": "Hivatalos CI-aláírt kiadási összetevő SHA256SUMS-ellenőrzéssel és beépített önfrissítő-támogatással.",
+    "downloadPrefix": "Letöltés",
+    "qrCode": "QR-kód",
+    "whatsNew": "Újdonságok?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABI-k: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Miért az ApkUp?",
+    "installUnknownApps": "Ismeretlen alkalmazások telepítése",
+    "googleLock": "Google 24 órás zárolás",
+    "mirrorsTitle": "Alternatív tükrök és ellenőrzőösszegek",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store és élő SHA-256 ellenőrzés.",
+    "mirrorsBtn": "Mind a 8 tükör és SHA-256 →",
+    "supportTitle": "Támogassa az ApkUp fejlesztését",
+    "supportDesc": "Az ApkUp ingyenes, reklámmentes és nyílt forráskódú. Ha időt takarít meg az alkalmazásai naprakészen tartásában, fontolja meg a tárhely csillagozását a GitHubon vagy egy kávé megvásárlását.",
+    "starOnGithub": "Csillagozás a GitHubon",
+    "shareWebsite": "Webhely megosztása",
+    "linkCopied": "Hivatkozás másolva!",
+    "downloadSuffix": "töltés"
+  },
+  "permissions": {
+    "title": "Átlátható engedélyek és helyi titkosítás",
+    "subtitle": "Az AndroidManifest.xml minden Android-engedélye közérthetően elmagyarázva. A beállítások és az opcionális tokenek Google Tink (AES-256-GCM) segítségével titkosítva vannak.",
+    "privacyLink": "Adatvédelmi irányelvek →",
+    "securityLink": "Biztonsági architektúra →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Telepített alkalmazások és aláíró tanúsítványok vizsgálata",
+        "desc": "Szigorúan csak az eszközön használják a telepített csomagnevek, verziókódok és v2/v3 aláíró tanúsítványok beolvasására, hogy az ApkUp észlelhesse a frissítéseket, és telepítés előtt blokkolhassa a tanúsítvány-eltéréseket."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Ellenőrzött APK-k telepítése és zökkenőmentes frissítések",
+        "desc": "Szükséges az ellenőrzött csomagok átadásához a rendszer PackageInstallerének vagy egy engedélyezett Shizuku-munkamenetnek, valamint a felügyelet nélküli frissítések zökkenőmentes alkalmazásához Android 12+ rendszeren."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Alkalmazások eltávolítása és irányított Root nélküli visszaállítások",
+        "desc": "Csak akkor használják, ha kifejezetten elindít egy alkalmazás-eltávolítást vagy egy kétlépéses Root nélküli visszaállítást egy régebbi mentett APK-verzió visszaállításához."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Frissítések letöltése csak engedélyezett forrásokból",
+        "desc": "Az első indítási forrás-hozzájárulás előtt nulla külső kérés történik. Csak az engedélyezett források HTTPS-en keresztüli lekérdezésére és a csak Wi-Fi őrök érvényesítésére használják."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Megbízható kötegelt letöltések élő becsült idővel",
+        "desc": "Az AndroidX WorkManager adatszinkronizáló előtér-szolgáltatásait és a felhasználó által indított átviteli feladatokat működteti, hogy a nagy többalkalmazásos frissítési kötegek megbízhatóan befejeződjenek."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Opcionális frissítési értesítések és haptikus visszajelzés",
+        "desc": "Opcionális engedély az elérhető frissítésekről, háttértelepítési összefoglalókról és letöltési folyamatról szóló értesítésekhez, finom haptikus visszajelzéssel."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Opcionális háttérellenőrzési megbízhatóság",
+        "desc": "Opcionális mentesség, amelyet a Beállításokban adhat meg, hogy az ütemezett háttérellenőrzéseket és a csendes órás pótlási feladatokat ne halasszák el az agresszív OEM energiatakarékos megoldások."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Tapjacking elleni védelem telepítés közben",
+        "desc": "Megakadályozza, hogy rosszindulatú harmadik féltől származó képernyőfedvények elfedjék az érzékeny telepítési vagy engedélykérő párbeszédablakokat, miközben az ApkUp aktív."
+      }
+    }
+  },
+  "faq": {
+    "title": "Gyakran ismételt kérdések",
+    "subtitle": "Világos válaszok az engedélyekről, aláírás-ellenőrzésekről, adatvédelemről és a más frissítőktől való migrálásról.",
+    "wikiCta": "Lépésről lépésre útmutatókra van szüksége? Nyissa meg az ApkUp Wikipédiát →",
+    "items": [
+      {
+        "q": "Szükségem van Rootra a csendes háttérfrissítésekhez?",
+        "a": "Nem. Az ApkUp alapból támogatja a Shizukut, amely emelt szintű PackageInstaller-engedélyeket biztosít gyári Androidon (Android 11+ vezeték nélküli hibakereséssel vagy ADB-vel) a készülék rootolása nélkül. Az opcionális Root (su) is támogatott azon felhasználók számára, akik már rootolt eszközt használnak, vagy egykoppintásos helyben visszaállításokat szeretnének."
+      },
+      {
+        "q": "A Google Play Áruház ellenőrzéséhez szükséges a Google-fiókom?",
+        "a": "Nem. Az ApkUp névtelen Play Áruház-munkameneteket hoz létre közvetlenül az eszközön (harmadik féltől származó dispenser-kiszolgáló nem látja a kéréseit) egy adatvédelem-minimalizált eszközkompatibilitási profillal (CPU ABI, Android SDK, sűrűség és nyelv) együtt, hogy személyes bejelentkezés nélkül kérje le a kompatibilis frissítéseket."
+      },
+      {
+        "q": "Hogyan véd meg az ApkUp a módosított vagy inkompatibilis APK-któl?",
+        "a": "Mielőtt bármely telepítő elindulna, az ApkUp kriptográfiailag ellenőrzi az APK Signature Scheme v2/v3 tanúsítványokat a telepített alkalmazással szemben, érvényesíti a SHA-256 kivonatokat és az aláírt F-Droid indexeket, blokkolja a verzió-visszaminősítéseket, ellenőrzi a minSdk/ABI kompatibilitást, és izolálja a .apkm kinyerést Zip-Slip és dekompressziós bombák ellen."
+      },
+      {
+        "q": "Átvihetem a követett alkalmazásaimat az Obtainiumból vagy az App Watcherből?",
+        "a": "Igen. Az ApkUp tartalmaz egy interaktív Obtainium JSON importelőnézetet (alkalmazás-hozzárendelésekhez, egyéni F-Droid tárhelyekhez és figyelőlista-jelöltekhez), valamint Obtainium JSON-exportot és közvetlen App Watcher figyelőlista-importot."
+      },
+      {
+        "q": "Hogyan működnek az ApkUp önfrissítései és a Béta csatorna?",
+        "a": "Az ApkUp ellenőrzi a hivatalos GitHub-kiadásokat (alapértelmezés szerint csak stabil), és az önfrissítés előtt érvényesíti a SHA256SUMS kivonatokat és az aláíró tanúsítványokat. A Beállítások → Névjegy menüpontban bármikor jelentkezhet a Béta csatornára, és leiratkozva tisztán visszatérhet a stabil verzióra."
+      },
+      {
+        "q": "Gyűjt az ApkUp elemzéseket, összeomlási naplókat vagy telemetriát?",
+        "a": "Nullát. Az ApkUpnak nincs fejlesztői háttérrendszere, nincsenek reklámjai, nincsenek elemzési SDK-i és nincs telemetriája. Az első indítási forrás-hozzájárulás biztosítja, hogy nulla hálózati kérés fusson, amíg ki nem választja a forrásokat, a beállítások/tokenek pedig Google Tink (AES-256-GCM) segítségével titkosítva vannak a tárolóban."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Szkennelés az Androidos letöltéshez",
+    "closeAria": "QR-párbeszédpanel bezárása",
+    "whatsNewPrefix": "Újdonságok ebben:",
+    "fullChangelog": "Teljes változásnapló →",
+    "hint": "Közvetlenül a legutóbbi aláírt GitHub Release APK-ra mutat."
+  },
+  "downloadsPage": {
+    "title": "Letöltések, tükrök és SHA-256 ellenőrzés — ApkUp",
+    "metaDesc": "Töltse le a kanonikus aláírt ApkUp APK-t a GitHub Releases oldalról, ellenőrizze a SHA256SUMS ellenőrzőösszegeket, és böngéssze mind a 8 hivatalos és közösségi tükröt.",
+    "h1": "Letöltések, tükrök és ellenőrzés",
+    "lead": "Egyetlen összetevő elve: a GitHub Releases szállítja a kanonikus CI-aláírt APK-t és SHA-256 ellenőrzőösszeget. Alább élő ellenőrzést és mind a 8 tükröt találja.",
+    "canonicalBadge": "Kanonikus aláírt CI-build",
+    "cardTitle": "GitHub Releases (közvetlen aláírt APK)",
+    "cardDesc": "Univerzális APK beépített önfrissítővel és kriptográfiai SHA-256 ellenőrzéssel.",
+    "downloadPrefix": "Letöltés",
+    "whatsNew": "Újdonságok?",
+    "installUnknown": "Ismeretlen alkalmazások telepítése →",
+    "googleLock": "Google 24 órás zárolás →",
+    "shaTitle": "Élő SHA-256 ellenőrzőösszeg",
+    "shaHelpAria": "Mi az a SHA-256?",
+    "shaHelpBody": "A SHA-256 ellenőrzőösszeg az APK egyedi, 64 karakteres digitális ujjlenyomata. Ha akár egyetlen bájt is megváltozott vagy megsérült, a hash nem fog egyezni.",
+    "shaHelpWiki": "Teljes útmutató a Wikipédiában →",
+    "shaLead": "A legutóbbi aláírt APK-összetevő élő SHA-256 kivonata a GitHub Releases oldalról.",
+    "shaLoading": "SHA-256 betöltése…",
+    "shaUnavailable": "Az ellenőrzőösszeg nem érhető el — nyissa meg a SHA256SUMS fájlt a GitHub Releases oldalon.",
+    "shaComparePlaceholder": "Illessze be a helyi SHA-256-ot az ellenőrzéshez…",
+    "shaCompareAria": "Helyi SHA-256 hash beillesztése ellenőrzéshez",
+    "shaMatch": "Egyezik ✓",
+    "shaMismatch": "Nem egyezik ✕",
+    "copy": "Másolás",
+    "copied": "Másolva ✓",
+    "cmdTitle": "Helyi ellenőrző parancsok",
+    "cmdHelpAria": "Hogyan működnek a helyi ellenőrző parancsok?",
+    "cmdHelpBody": "Futtassa az operációs rendszerének megfelelő parancsot a Letöltések mappában a fájl SHA-256 hash-ének kiszámításához, és hasonlítsa össze a bal oldali hivatalos ellenőrzőösszeggel.",
+    "cmdHelpWiki": "Lépésről lépésre útmutató a Wikipédiában →",
+    "officialMirrorsTitle": "Hivatalos tükrök",
+    "officialMirrorsLead": "Közvetlenül a GitHub Releases mellett karbantartva.",
+    "communityMirrorsTitle": "Közösségi áruházak és könyvtár",
+    "communityMirrorsLead": "Harmadik féltől származó platformok és könyvtárak, amelyek indexelik vagy hosztolják az ApkUpot.",
+    "mirrorBadges": {
+      "Zapstore": "Aláírt Nostr-kiadások",
+      "GitLab Releases": "Hivatalos tükör",
+      "APKPure": "Késleltetett frissítések",
+      "itch.io": "Közvetlen APK-letöltés",
+      "Appteka": "Elavult",
+      "Komi Store": "FOSS-áruház",
+      "AlternativeTo": "Értékelések és információ",
+      "Amazon Appstore": "Elavult"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Decentralizált, Nostr-alapú Android áruház kriptográfiai fejlesztői aláírásokkal.",
+      "GitLab Releases": "Teljes forráskód-tükör és automatizált kiadástükör a fő ágból szinkronizálva.",
+      "APKPure": "Harmadik féltől származó APK-tükör manuális ellenőrzési sorral; a frissítések késedelemmel érkezhetnek.",
+      "itch.io": "Indie terjesztési oldal közvetlen APK-letöltéssel és verziómegjegyzésekkel.",
+      "Appteka": "Örökölt lista — már nem kap aktuális buildeket. Részesítse előnyben a GitHub Releases oldalt.",
+      "Komi Store": "Közösség által válogatott FOSS Android áruház.",
+      "AlternativeTo": "Közösségi értékelések, funkciócímkék és nyílt forráskódú alternatívák listája.",
+      "Amazon Appstore": "Örökölt lista — már nem kap aktuális buildeket. Részesítse előnyben a GitHub Releases oldalt."
+    },
+    "downloadSuffix": "töltés"
+  },
+  "changelogPage": {
+    "title": "Újdonságok? — ApkUp",
+    "metaDesc": "Havi kiadási előzmények az ApkUp közzétett alkalmazáson belüli változásnaplójából szinkronizálva.",
+    "h1": "Újdonságok?",
+    "lead": "Havi kiadási előzmények az ApkUp közzétett alkalmazáson belüli változásnaplójából szinkronizálva. Kattintson bármely hónapra alább a kibontáshoz vagy összecsukáshoz.",
+    "langNote": "Az alábbi kiadási megjegyzések angolul jelennek meg (a közzétett alkalmazáson belüli változásnapló nyelve).",
+    "filterAria": "Kiadások szűrése",
+    "filterAll": "Minden kiadás",
+    "filterFeature": "Funkciófrissítés",
+    "filterPatch": "Javítás és hibajavítás",
+    "searchPlaceholder": "Változásnapló szűrése…",
+    "searchAria": "Változásnapló szűrése",
+    "releasesWord": "kiadás"
+  },
+  "comparePage": {
+    "title": "Miért az ApkUp? Összehasonlítás és forrásellenőrző — ApkUp",
+    "metaDesc": "Hasonlítsa össze az ApkUpot az Obtainiummal, az Aurora Store-ral és az F-Droiddal, és tesztelje Obtainium JSON-exportját 100%-ban offline.",
+    "h1": "Miért az ApkUp? Funkció-összehasonlítás",
+    "lead": "Hogyan kombinálja az ApkUp az automatikus többforrásos felfedezést, a kriptográfiai ellenőrzést és az Obtainium interoperabilitást az önálló frissítőkkel és áruházakkal összehasonlítva.",
+    "thCapability": "Képesség / Funkció",
+    "rows": [
+      {
+        "cap": "Nulla konfigurációjú frissítéskeresés a már telepített alkalmazásokhoz",
+        "apkup": "✓ Automatikus (7 forrás)",
+        "obt": "✕ Kézi URL alkalmazásonként",
+        "aur": "✓ Csak Play Áruház",
+        "fdr": "✓ Csak F-Droid"
+      },
+      {
+        "cap": "Egységes ökoszisztéma (Play Áruház + FOSS + Git forge-ok + APKMirror egy alkalmazásban)",
+        "apkup": "✓ Mind egyesítve",
+        "obt": "◐ Nincs Play Áruház",
+        "aur": "✕ Csak Play Áruház",
+        "fdr": "✕ Csak F-Droid"
+      },
+      {
+        "cap": "Névtelen Google Play Áruház-frissítések Google-fiók nélkül",
+        "apkup": "✓ Beépített (Aurora Delta)",
+        "obt": "✕ Nem támogatott",
+        "aur": "✓ Beépített",
+        "fdr": "✕ Nem támogatott"
+      },
+      {
+        "cap": "Közvetlen alkalmazáson belüli APKMirror-letöltések és .apkm split-bundle telepítés",
+        "apkup": "✓ Natív + Cloudflare WebView",
+        "obt": "◐ Csak verziókövetés",
+        "aur": "✕ Nem támogatott",
+        "fdr": "✕ Nem támogatott"
+      },
+      {
+        "cap": "F-Droid Index V2 inkrementális diffek (RFC 7396) és X.509 TOFU tanúsítványrögzítés",
+        "apkup": "✓ Natív Index V2 + diffek",
+        "obt": "◐ Teljes index letöltése",
+        "aur": "✕ Nem támogatott",
+        "fdr": "✓ Natív Index V2"
+      },
+      {
+        "cap": "Kötegelt GitHub GraphQL-lekérdezések, beágyazott GitLab-alcsoportok és Codeberg/Forgejo",
+        "apkup": "✓ Teljes támogatás + regex szűrők",
+        "obt": "✓ REST API + regex",
+        "aur": "✕ Nem támogatott",
+        "fdr": "✕ Nem támogatott"
+      },
+      {
+        "cap": "Globális forrásprioritás (fogd és vidd) és alkalmazásonkénti forrásrögzítés tartalékkal",
+        "apkup": "✓ Prioritás + rögzítés",
+        "obt": "✕ Egy forrás alkalmazásonként",
+        "aur": "✕ Egy forrás",
+        "fdr": "◐ Csak tárhelyprioritás"
+      },
+      {
+        "cap": "Telepítés előtti APK Signature Scheme v2/v3 ellenőrzés és visszaminősítés elleni védelem",
+        "apkup": "✓ Telepítés előtti apksig-ellenőrzés",
+        "obt": "◐ Csak Android OS-utasítás",
+        "aur": "◐ Csak Android OS-utasítás",
+        "fdr": "✓ Tárhelyindex-aláírás"
+      },
+      {
+        "cap": "Automatikus helyi APK-visszaállítási mentések (split APK-kal együtt) frissítés előtt",
+        "apkup": "✓ Akár 2 GB + 1 koppintásos visszaállítás",
+        "obt": "✕ Nem elérhető",
+        "aur": "✕ Nem elérhető",
+        "fdr": "◐ Csak tárhelyarchívum"
+      },
+      {
+        "cap": "Telepítés előtti minSdk és CPU ABI architektúra-kompatibilitási őr",
+        "apkup": "✓ Megakadályozza a telepítési hurkokat",
+        "obt": "◐ Fájlnév-egyeztetés",
+        "aur": "✓ Eszközprofil",
+        "fdr": "✓ Index-metaadatok"
+      },
+      {
+        "cap": "Alkalmazásonkénti és globális kiadás előtti csatornák (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 részletes csatorna",
+        "obt": "◐ Általános kiadás előtti kapcsoló",
+        "aur": "✕ Csak stabil / Play sáv",
+        "fdr": "◐ Instabil kapcsoló"
+      },
+      {
+        "cap": "Csendes háttérfrissítések Shizukuval (Root nélkül) és opcionális Roottal (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Privileged Ext."
+      },
+      {
+        "cap": "Aktív háttéridőablakok, csendes órák és Wi-Fi / töltés őrök",
+        "apkup": "✓ Időablakok + utólagos pótlás",
+        "obt": "◐ Intervallum + Wi-Fi/töltés",
+        "aur": "◐ Csak intervallum",
+        "fdr": "◐ Csak Wi-Fi / töltés"
+      },
+      {
+        "cap": "Figyelőlista eltávolított alkalmazásokhoz + Obtainium és App Watcher import/export",
+        "apkup": "✓ Kétirányú Obtainium + Watcher",
+        "obt": "✓ Csak követett alkalmazások + JSON",
+        "aur": "✕ Nincs Obtainium-szinkron",
+        "fdr": "✕ Nincs Obtainium-szinkron"
+      },
+      {
+        "cap": "Egyedi .apk vagy split .apks csomagok exportálása bármely egyéni SAF-mappába és 24 órás gyorsítótárba",
+        "apkup": "✓ APK / .apks mentése + 24 órás gyorsítótár",
+        "obt": "◐ Szabványos letöltési mappa",
+        "aur": "✓ Csomag exportálása",
+        "fdr": "◐ Csak gyorsítótár"
+      },
+      {
+        "cap": "Hardveres támogatású Google Tink AES-256-GCM token titkosítás és hosztizoláció",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Alkalmazástárhely",
+        "aur": "◐ Alkalmazástárhely",
+        "fdr": "✓ Nincs szükség tokenekre"
+      }
+    ],
+    "checkerTitle": "Obtainium és forrásellenőrző",
+    "checkerLead": "100%-ban offline a böngészőjében — semmi sem kerül feltöltésre. Illesszen be egy Obtainium JSON-exportot, vagy válasszon egy fájlt, hogy megtekintse, hogyan rendeli hozzá az ApkUp az alkalmazásait és egyéni F-Droid tárhelyeit.",
+    "chooseFile": "Obtainium JSON-fájl kiválasztása",
+    "loadSample": "Mintaexport betöltése",
+    "textareaAria": "Obtainium JSON-export tartalma",
+    "report": {
+      "invalidJson": "Érvénytelen JSON-formátum. Kérjük, ellenőrizze az Obtainium-exportot.",
+      "appsFound": "elemzett alkalmazás",
+      "supported": "Támogatott",
+      "custom": "Egyéni / tartalék",
+      "empty": "Nem található apps tömb a JSON-ban."
+    }
+  },
+  "privacyPage": {
+    "title": "Adatvédelmi irányelvek — ApkUp",
+    "metaDesc": "Nulla telemetria, eszközön tárolás és titkosított hitelesítő adatok részletei az ApkUphoz.",
+    "h1": "Adatvédelmi irányelvek",
+    "lead": "Utolsó frissítés: 2026. november 24. • Az ApkUp tárhelyén található PRIVACY.md alapján.",
+    "onDeviceBadge": "✓ 100% eszközön",
+    "onDeviceItems": [
+      "Alkalmazásvizsgálat, verzióegyeztetés és SHA-256 ellenőrzés",
+      "Hardveres támogatású Google Tink (AES-256-GCM) tokenek"
+    ],
+    "neverSentBadge": "✕ Soha nem küldött",
+    "neverSentItems": [
+      "Nulla telemetria, összeomláskövető vagy hirdetési azonosító",
+      "Nincs fejlesztői háttérrendszer, felhasználói fiók vagy elemzés"
+    ],
+    "s1Title": "1. Nincs fejlesztői háttérrendszer, elemzés vagy reklámok",
+    "s1Items": [
+      "Nincsenek ApkUp-kiszolgálók, proxykiszolgálók vagy adatbázisok, amelyek a felhasználói lekérdezéseket vagy IP-címeket naplóznák.",
+      "Nincs regisztráció, felhasználói fiók, összeomláskövető (Firebase, Sentry, Crashlytics) vagy viselkedési telemetria.",
+      "Soha nem gyűjt IMEI-t, hardveres sorozatszámot, MAC-címet vagy hirdetési azonosítót."
+    ],
+    "s2Title": "2. Kifejezett forrás-hozzájárulás és hálózati tevékenység",
+    "s2Items": [
+      "Első indításkor az ApkUp bemutat egy Frissítési források kiválasztása hozzájárulási párbeszédablakot — előtte nulla külső kérés történik.",
+      "Az F-Droid és IzzyOnDroid indexek letöltődnek és helyben összehasonlításra kerülnek az eszközén anélkül, hogy az alkalmazáslistáját továbbítanák.",
+      "A Google Play-ellenőrzések névtelen munkameneteket hoznak létre közvetlenül az eszközön harmadik féltől származó dispenser-kiszolgáló nélkül, minimalizált kompatibilitási profillal — nem használnak személyes Google-fiókot."
+    ],
+    "s3Title": "3. Titkosított helyi tárhely és naplózás",
+    "s3Body": "Minden beállítás, hozzárendelés és opcionális API-token titkosítva van a tárolóban Google Tink (AES-256-GCM) segítségével, Android Keystore támogatással. A felhőmentések és a titkosítatlan HTTP le vannak tiltva.",
+    "s4Title": "4. Kísérő webhely (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Statikusan a GitHub Pages (github.io) szolgáltatáson hosztolva, nulla első féltől származó nyomkövetési sütivel, elemzési SDK-val vagy hirdetési hálózattal.",
+      "A Támogatás szakasz beágyazza a hivatalos élő GitHub Sponsors gombot (<iframe> a github.com/sponsors/DurchEins/button oldalról), amely betöltéskor böngészőkérést küld a GitHubnak.",
+      "Az opcionális ügyféloldali GitHub API (api.github.com) lekérdezések a legutóbbi kiadás metaadatait és a csillagok számát kérik le; a Google Fonts szolgáltatja az oldal tipográfiáját."
+    ],
+    "viewGithub": "PRIVACY.md megtekintése a GitHubon"
+  },
+  "securityPage": {
+    "title": "Biztonsági irányelvek — ApkUp",
+    "metaDesc": "Támogatott verziók, kriptográfiai APK-aláírás és SHA-256 ellenőrzés, valamint felelős sebezhetőség-bejelentés az ApkUphoz.",
+    "shieldBadge": "Nulla nyomkövetés • APK Signature v2/v3",
+    "h1": "Biztonsági irányelvek és architektúra",
+    "lead": "Teljes biztonsági dokumentáció a SECURITY.md alapján — lefedi a támogatott verziókat, a kriptográfiai ellenőrzést és a felelős sebezhetőség-bejelentést.",
+    "supportedTitle": "Támogatott verziók",
+    "supportedLead": "Aktívan biztosítunk biztonsági javításokat az ApkUp következő verzióihoz:",
+    "thVersion": "Verzió",
+    "thStatus": "Állapot",
+    "orNewer": "vagy újabb",
+    "statusSupported": "✓ Támogatott",
+    "statusEol": "✕ Élettartam vége",
+    "archTitle": "Többrétegű biztonsági architektúra",
+    "archLead": "Az ApkUp többrétegű ellenőrzést kényszerít ki a frissítési életciklus minden szakaszában:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Kriptográfiai APK-aláírás-ellenőrzés",
+        "body": "Mielőtt bármely letöltött APK-t vagy .apkm split csomagot átadna a PackageInstallernek, a Shizukunak vagy a Rootnak (su), az ApkIntegrityVerifier ellenőrzi az APK Signature Scheme v2/v3 aláíró tanúsítványokat a jelenleg telepített alkalmazással szemben, és blokkolja a tanúsítvány-eltéréseket vagy verzió-visszaminősítéseket."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Aláírt F-Droid / IzzyOnDroid indexek és SHA-256 ellenőrzőösszegek",
+        "body": "A tárhelyindexek (entry.jar / index-v1.jar) ellenőrzése a rögzített 64 hexes SHA-256 X.509 aláíró tanúsítvány-ujjlenyomatokkal történik, és a letöltött APK-k (beleértve az ApkUp önfrissítéseit SHA256SUMS-on keresztül) érvényesítése a várt SHA-256 kivonatokkal történik."
+      },
+      {
+        "badge": "Zip-Slip védelem + cacheDir",
+        "title": "Megerősített archívum- és tárhelyizoláció",
+        "body": "Minden letöltés privát belső alkalmazástárhelyen (cacheDir) található, a .apkm split csomagok szigorú Zip-Slip és dekompressziós bomba korlátokat kényszerítenek ki, a titkosítatlan HTTP-forgalom és a felhőmentések pedig szigorúan le vannak tiltva."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Titkosított hitelesítő adatok és hosztizoláció",
+        "body": "A helyi beállítások és opcionális tokenek titkosítva vannak a tárolóban Google Tink (AES-256-GCM Android Keystore-on keresztül) segítségével. Az engedélyezési fejlécek szigorúan a cél API-hosztokhoz vannak rögzítve, és a hosztok közötti átirányítások során eltávolításra kerülnek."
+      }
+    ],
+    "disclosureTitle": "Sebezhetőség bejelentése",
+    "disclosureBody": "Ha potenciális biztonsági sebezhetőséget fedez fel az ApkUpban (különösen az APK-aláírás ellenőrzésével, .apkm archívum kinyerésével, Shizuku IPC / opcionális Root su végrehajtással, hitelesítőadat-tárolással vagy hálózati átvitellel kapcsolatban), kérjük, NE tegye közzé nyilvános GitHub-issue-kban, beszélgetésekben vagy közösségi médiában.",
+    "disclosureSteps": [
+      "Használja a GitHub bizalmas privát sebezhetőség-bejelentését.",
+      "Részletezze a problémát, a reprodukálás lépéseit, az érintett verziókat, és ha rendelkezésre áll, mellékeljen bizonyítékot (proof-of-concept).",
+      "A beérkező jelentéseket haladéktalanul áttekintjük, kivizsgáljuk a hatókört, és a nyilvános közzététel előtt javítást adunk ki."
+    ],
+    "reportBtn": "Sebezhetőség bejelentése (bizalmas)",
+    "viewGithub": "SECURITY.md megtekintése a GitHubon"
+  },
+  "sideloadingPage": {
+    "title": "Ismeretlen alkalmazások telepítése (APK-sideloading) — ApkUp",
+    "metaDesc": "Lépésről lépésre útmutató az Ismeretlen alkalmazások telepítése engedélyezéséhez Android 10–17 rendszeren, a Shizuku vagy ADB használatához csendes frissítésekhez, valamint a Google 24 órás ellenőrzési zárolásának kezeléséhez.",
+    "badge": "Android 10 – 17 • Sideloading-útmutató",
+    "h1": "Ismeretlen alkalmazások telepítése Androidon",
+    "lead": "Hogyan engedélyezze az Android „Ismeretlen alkalmazások telepítése” engedélyét 30 másodperc alatt — vagy használjon Shizukut, ADB-t vagy Rootot a csendes háttérfrissítésekhez.",
+    "way1Badge": "Szabványos Android • 30 másodperc",
+    "way1Title": "Klasszikus „Ismeretlen alkalmazások telepítése” engedély",
+    "way1Steps": [
+      {
+        "title": "A legutóbbi aláírt APK letöltése és megnyitása",
+        "bodyBefore": "Töltse le a legutóbbi aláírt .apk(Up) fájlt a",
+        "bodyLink": "Letöltések oldalunkról",
+        "bodyAfter": "vagy a GitHub Releases oldalról, majd koppintson a fájlra a böngészőjében vagy fájlkezelőjében."
+      },
+      {
+        "title": "Az „Engedélyezés ettől a forrásból” bekapcsolása",
+        "body": "Amikor az Android kéri, koppintson a Beállításokra, kapcsolja be az Engedélyezés ettől a forrásból lehetőséget a böngészőjéhez, majd koppintson a Telepítésre."
+      },
+      {
+        "title": "Engedély megadása egyszer az ApkUpnak",
+        "body": "Az ApkUpban történő első alkalmazásfrissítéskor egyszer adja meg ugyanezt az engedélyt az ApkUpnak — vagy használjon Shizukut/Rootot a teljesen csendes háttérfrissítésekhez."
+      }
+    ],
+    "powerTitle": "Haladó felhasználói útvonal Shizukuval vagy ADB-vel",
+    "powerDesc": "A Shizukun (vezeték nélküli hibakeresés Android 11+), a PC-ről történő adb install -r ApkUp.apk vagy a Root (su) segítségével történő telepítés közvetlenül az Android fejlesztői csomagtelepítő folyamatát használja.",
+    "generalWiki": "Általános Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Figyelmeztetés • 2026 / 2027 zárolás",
+    "lockTitle": "Blokkolta a Google 24 órás fejlesztői zárolása?",
+    "lockDesc": "A Google Play Protect fokozatosan bevezeti a kötelező fejlesztőiazonosító-ellenőrzést és a 24 órás Fejlesztői beállítások várakozást. Ismerje meg, hogyan oldhatja fel véglegesen a nem ellenőrzött APK-kat, és miért támogatjuk a Keep Android Opent.",
+    "lockBtn": "⚠ 24 órás zárolás és Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ A Google 24 órás sideloading-zárolása és a Keep Android Open — ApkUp",
+    "metaDesc": "Részletes elemzés és végleges feloldási útmutató a Google 2026/2027-es Android Developer Verification 24 órás sideloading-zárolásához, felhasználói hatásához, ADB/Shizuku megkerülő megoldásaihoz és a Keep Android Openhez.",
+    "backLink": "← Vissza az ismeretlen alkalmazások telepítéséhez",
+    "alertPill": "KRITIKUS RIASZTÁS • 2026 / 2027 ANDROID LOCKDOWN",
+    "countdownPill": "Globális bevezetés: 2027. január",
+    "h1": "A Google 24 órás fejlesztői zárolása és a Keep Android Open",
+    "lead": "Az Android történetének legnagyobb sideloading-korlátozásával néz szembe. 2026. szeptember 30-tól (kísérleti régiókban), majd 2027 januárjától globálisan bevezetve a Google Play Protect blokkolja azon fejlesztők APK-it, akik nem nyújtottak be kormányzati azonosítót és csomagkulcsokat a Google-nek — ezzel a felhasználókat egy rejtett 24 órás Fejlesztői beállítások várakozásra kényszerítve.",
+    "jumpStepsBtn": "24 órás zárolás feloldása lépésről lépésre ↓",
+    "joinKaoBtn": "Csatlakozás a Keep Android Openhez ↗",
+    "shareBtn": "Megosztás és mások figyelmeztetése ↗",
+    "checkerBadge": "2 kattintásos ellenőrzés",
+    "checkerTitle": "Érintett vagyok a Google 24 órás zárolásában?",
+    "checkerQ1": "1. Az eszköz használ Google Play Szolgáltatásokat / Play Protectet?",
+    "checkerQ1Yes": "Igen (szabványos Android)",
+    "checkerQ1No": "Nem (GrapheneOS / Lineage / DeGoogled)",
+    "checkerQ2": "2. Hogyan telepíti az ApkUpot / FOSS-alkalmazásokat?",
+    "checkerQ2Apk": "APK közvetlen koppintása a telefonon",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Érintett: Egyszer hajtsa végre az alábbi 4 lépéses „Végleges engedélyezés” feloldást.",
+    "checkerResultAdb": "✓ Megkerülve: Az ADB / Shizuku / Root telepítések megkerülik a Play Protect 24 órás zárolását.",
+    "checkerResultDeGoogled": "✓ Nem érintett: A Google Play Szolgáltatások nélküli eszközökön nincs 24 órás zárolás.",
+    "factsBadge": "Bevezetés és tények",
+    "factsHeading": "Mit vezet be a Google — és mikor",
+    "facts": [
+      {
+        "date": "2026.09.30.",
+        "title": "Kísérleti végrehajtás aktív",
+        "body": "A Google Play Protect megkezdte a kötelező fejlesztői ellenőrzés kikényszerítését a kezdeti kísérleti országokban (beleértve Brazíliát, Indonéziát, Szingapúrt és Thaiföldet), alapértelmezés szerint blokkolva a nem regisztrált APK-kat."
+      },
+      {
+        "date": "2027. 01.",
+        "title": "Globális Play Protect-bevezetés",
+        "body": "2027 januárjától a Google Play Szolgáltatások világszerte kiterjesztik ezt a korlátozást a tanúsított Android okostelefonokra — még azokra az alkalmazásokra is, amelyeket soha nem terjesztettek a Play Áruházban."
+      },
+      {
+        "date": "ID + KULCS",
+        "title": "Kötelező azonosító és csomaghozzákötés",
+        "body": "A független szerzőknek fel kell tölteniük kormányzati azonosítójukat, regisztrációs díjat kell fizetniük, és minden alkalmazás csomagazonosítóját és aláíró tanúsítványát a Google központi nyilvántartásához kell kötniük."
+      }
+    ],
+    "whyBadge": "⚠ Miért számít ez",
+    "whyHeading": "Nyílt számítógéptől a zárt kapuőrig",
+    "whyItems": [
+      {
+        "title": "1. Elveszíti az irányítást a saját hardvere felett",
+        "body": "Megvásárolta és birtokolja az okostelefonját, mégis a Google Play Protect dönt távolról arról, mely szoftverek futhatnak, hacsak nem ugrik át egy 24 órás várakozási hurkon."
+      },
+      {
+        "title": "2. Visszatartó hatás a független és adatvédelmi alkalmazásokra",
+        "body": "A hobbiták, biztonsági kutatók, diákok és adatvédelemre összpontosító fejlesztők, akik nem tudják vagy nem akarják átadni személyes azonosítóikat a Google-nak, automatikusan „nem ellenőrzöttnek” minősülnek, és ijesztő módon blokkolásra kerülnek."
+      },
+      {
+        "title": "3. Súrlódás, amely a felhasználókat a Play Áruházba tereli vissza",
+        "body": "A valódi kártevő-ellenőrzések kriptográfiai aláírásokkal és reprodukálható forráskóddal történnek — nem egy 24 órás várakozási idővel és 7 napos automatikus visszaállítási csapdával rendelkező kikapcsoló elrejtésével a Fejlesztői beállításokban."
+      }
+    ],
+    "kaoTitle": "Támogassa a Keep Android Opent",
+    "kaoBody": "A Keep Android Open koalíció dokumentálja a bevezetést, mozgósítja a fejlesztőket és felhasználókat világszerte, és felhívja a figyelmet a nyílt mobil ökoszisztémákra. Ossza meg a kampányt, vagy tudjon meg többet a webhelyükön.",
+    "kaoBannerBtn": "Kampánybanner ↗",
+    "impactBadge": "Napi hatás • Menekülőutak",
+    "impactTitle": "Mit jelent ez Önnek felhasználóként",
+    "impactBody": "A Fejlesztői beállítások feloldása nélkül a GitHub, GitLab, Codeberg vagy független oldalak közvetlen APK-inak koppintása blokkolható a Play Protect által. Miután 24 óra után kiválasztja a Végleges engedélyezés lehetőséget — vagy ADB, Shizuku vagy Root (su) segítségével frissít —, az ApkUp korlátozások nélkül folytatja a működést.",
+    "wikiChapterBtn": "Wiki-fejezet →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Fejlesztői beállítások • Végleges feloldás",
+    "unlockHeading": "Hogyan oldhatja fel véglegesen a „Nem ellenőrzött fejlesztőktől származó alkalmazások” zárolását",
+    "unlockLead": "Kövesse pontosan ezt a 4 lépést eszközönként egyszer, hogy továbbra is telepíthesse az ApkUpot és a független nyílt forráskódú alkalmazásokat jövőbeli blokkolások nélkül (kattintson/koppintson az egyes lépésekre a bejelöléshez):",
+    "checklistProgress": "Ellenőrzőlista állapota",
+    "resetBtn": "Visszaállítás",
+    "steps": [
+      {
+        "title": "Fejlesztői beállítások engedélyezése (7× buildszám)",
+        "body": "Nyissa meg a Beállítások → A telefon névjegye (Samsungon: Szoftverinformáció) menüpontot, és koppintson a Buildszámra 7 alkalommal, amíg az Android meg nem erősíti: „Mostantól fejlesztő vagy!”.",
+        "chips": [
+          "Beállítások",
+          "A telefon névjegye",
+          "Buildszám (7×)"
+        ],
+        "toast": "🎉 Mostantól fejlesztő vagy!"
+      },
+      {
+        "title": "A „Nem ellenőrzött fejlesztőktől származó alkalmazások” bekapcsolása",
+        "body": "Nyissa meg a Beállítások → Rendszer → Fejlesztői beállítások (vagy keressen a Fejlesztői beállításokra a Beállításokban), keresse meg a Nem ellenőrzött fejlesztőktől származó alkalmazások elemet, és engedélyezze a Nem ellenőrzött fejlesztőktől származó alkalmazások engedélyezése lehetőséget.",
+        "chips": [
+          "Rendszer",
+          "Fejlesztői beállítások",
+          "Nem ellenőrzött fejlesztők"
+        ]
+      },
+      {
+        "title": "Zárolási képernyő megerősítése és az eszköz újraindítása",
+        "body": "Amikor kéri, erősítse meg a zárolási képernyő PIN-kódját, mintáját vagy biometriai adatait, majd indítsa újra az okostelefonját. A kötelező 24 órás várakozási időzítő az újraindítás után azonnal elindul.",
+        "icsBtn": "📅 24 órás naptáremlékeztető mentése (.ics)"
+      },
+      {
+        "title": "24 óra után: válassza a „Végleges engedélyezés” lehetőséget",
+        "body": "A 24 óra letelte után térjen vissza a Fejlesztői beállítások → Nem ellenőrzött fejlesztőktől származó alkalmazások menüpontba, és válassza a Végleges engedélyezés lehetőséget."
+      }
+    ],
+    "trapTitle": "⚠ Vigyázzon a 7 napos visszaállítási csapdára!",
+    "trapBody": "Az Android a Végleges engedélyezés mellett egy ideiglenes 7 napos lehetőséget is kínál. Ha a 7 napot választja, az Android egy hét után automatikusan újra engedélyezi a zárolást — arra kényszerítve, hogy még egy teljes 24 órát várjon. Mindig a Végleges engedélyezést válassza!",
+    "trapTab7d": "Ha a „7 nap” lehetőséget választja",
+    "trapTabForever": "Ha a „Végleges engedélyezés” lehetőséget választja",
+    "trapRes7d": "1–7. nap: Engedélyezve → 8. nap: ✕ Újra automatikusan zárolva (+24 óra új várakozás!)",
+    "trapResForever": "1. naptól: ✓ Véglegesen feloldva — nincs 7 napos visszaállítás!",
+    "compareBadge": "Összehasonlítás",
+    "compareHeading": "Zárolt Play Protect vs. feloldott / ADB és Shizuku",
+    "compareThScenario": "Forgatókönyv",
+    "compareThLocked": "24 órás zárolás aktív",
+    "compareThSafe": "Feloldott / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "Közvetlen APK böngészőből",
+        "locked": "✕ Blokkolva, ha a fejlesztőnek nincs Google-azonosítója",
+        "safe": "✓ Normálisan települ"
+      },
+      {
+        "scenario": "ApkUp többforrásos frissítések",
+        "locked": "⚠ A Play Protect blokkolja a nem ellenőrzött APK-kat",
+        "safe": "✓ Mind a 7 forrás zökkenőmentesen működik"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ A fejlesztői folyamat nyitva marad",
+        "safe": "✓ Csendes háttérfrissítések"
+      }
+    ],
+    "adbHeading": "Azonnali fejlesztői menekülőút (nincs 24 órás várakozás)",
+    "adbLead": "Ha nem tud 24 órát várni, azonnal telepítheti az ApkUpot bármely PC-ről ADB-n keresztül (USB vagy vezeték nélküli hibakeresés), majd engedélyezheti a Shizukut vagy a Rootot az ApkUpban:",
+    "copy": "Másolás",
+    "copied": "Másolva ✓",
+    "backUnknownBtn": "← Ismeretlen alkalmazások útmutató",
+    "generalWikiBtn": "Általános Wiki →",
+    "quickJump": "24 órás javítás ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki és útmutatók — ApkUp",
+    "metaDesc": "Teljes 22 fejezetes ApkUp referenciadokumentáció, amely lefedi a frissítési forrásokat, az F-Droid Index V2-t, a PAT-tokeneket, a Shizuku és Root csendes frissítéseket, az Obtainium JSON-importot, a sideloadingot, a Google 24 órás zárolását és a hibaelhárítást.",
+    "h1": "ApkUp Wiki és dokumentáció",
+    "lead": "Mind a 22 hivatalos útmutató egy kereshető helyen — váltson fejezeteket a bal oldalon, vagy keressen az összes téma között alább.",
+    "langNote": "Megjegyzés: Az alábbi teljes referenciacikkek az angol GitHub Wikiből vannak szinkronizálva. A fejezet-összefoglalók, gyors kezdési lépések és táblázatok az Ön nyelvére vannak lokalizálva.",
+    "searchPlaceholder": "Keresés mind a 22 útmutatóban (pl. Shizuku, 24 óra, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Wiki-útmutatók keresése",
+    "prevMatchAria": "Előző találat",
+    "nextMatchAria": "Következő találat",
+    "tocBtn": "Tartalomjegyzék (12 fejezet)",
+    "techGroup": "Műszaki áttekintés",
+    "minRead": "perc olvasás",
+    "openOnGithub": "Teljes cikk olvasása a GitHub Wikin ↗",
+    "chapters": {
+      "home": {
+        "title": "Áttekintés és gyors kezdés",
+        "lead": "Az ApkUp egy kliensoldali, többforrásos Android alkalmazásfrissítő Android 10–17 (API 29+) rendszerhez. Telemetria vagy fejlesztői kiszolgálók nélkül ellenőrzi, érvényesíti és telepíti a frissítéseket 7 ökoszisztémában.",
+        "cards": [
+          {
+            "badge": "Hozzájárulás először",
+            "title": "Nulla hálózati hívás a forrás kiválasztása előtt",
+            "body": "Első indításkor az ApkUp egy kifejezett Frissítési források kiválasztása párbeszédablakot mutat. Csak az Ön által engedélyezett források kerülnek lekérdezésre HTTPS-en keresztül."
+          },
+          {
+            "badge": "3 fő lap",
+            "title": "Alkalmazások, frissítések és beállítás",
+            "body": "Kezelje a telepített felhasználói/rendszeralkalmazásokat és a figyelőlista-bejegyzéseket az Alkalmazásokban, futtasson egyedi vagy kötegelt frissítéseket a Frissítésekben, és konfigurálja a forrásokat, ütemezéseket és mentéseket a Beállításokban."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Kriptográfiai aláírás és ABI-őr",
+            "body": "Minden letöltött APK vagy .apkm csomag telepítés előtt ellenőrzésre kerül a telepített aláíró tanúsítvánnyal, a minSdk-vel és a CPU ABI-val szemben."
+          },
+          {
+            "badge": "Android 10–17 és 9 nyelv",
+            "title": "Követelmények, nyelvek és opcionális automatizálás",
+            "body": "Android 10.0+ (API 29+) rendszeren fut 9 nyelven (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Szabványos Android-utasításokkal vagy csendesen Shizuku / Root (su) segítségével működik."
+          }
+        ],
+        "stepsTitle": "Első indítási gyors kezdés 3 lépésben",
+        "steps": [
+          {
+            "title": "Válassza ki az aktív frissítési forrásokat",
+            "body": "Engedélyezze az F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror vagy Google Play Áruház forrásokat az üdvözlő lapon (a Beállításokban bármikor módosítható)."
+          },
+          {
+            "title": "Forrásprioritás rendezése és opcionális rögzítés",
+            "body": "Fogd és vidd a kívánt forrássorrendet a Beállításokban (pl. GitHub → F-Droid → Play Áruház → APKMirror), vagy rögzítsen adott alkalmazásokat az Alkalmazásokban."
+          },
+          {
+            "title": "Vizsgálat és frissítés (interaktívan vagy csendesen)",
+            "body": "Húzza le a Frissítések képernyőt a frissítéshez, vizsgálja meg a kiadási megjegyzéseket vagy mentse az APK-kat a Részletek menüponton keresztül, és telepítsen egyedi alkalmazásokat, vagy koppintson az Összes telepítése gombra."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Frissítési források, tárhely-összekapcsolás és aláírásvédelem",
+        "lead": "Hogyan kérdezi le az ApkUp az egyes forrásokat, hogyan működnek az egyéni háromirányú tárhely-hozzárendelések, és miért fordulnak elő aláírás-eltérések az ökoszisztémák váltásakor.",
+        "cards": [
+          {
+            "badge": "Prioritás és rögzítés",
+            "title": "Globális prioritási sorrend automatikus tartalékkal",
+            "body": "Az ApkUp a fogd és vidd prioritási lista szerint értékeli az engedélyezett forrásokat. Egy alkalmazás rögzítése először azt a forrást részesíti előnyben, és tisztán visszaáll a többi forrásra, ha ott nem található frissítés."
+          },
+          {
+            "badge": "Háromirányú tárhely-hozzárendelés",
+            "title": "Egyéni GitHub, GitLab és Codeberg / Forgejo hivatkozások",
+            "body": "Rendeljen bármely telepített vagy figyelt alkalmazást owner/repo, többszintű GitLab-alcsoportok (group/sub/project) vagy saját üzemeltetésű GitLab/Forgejo példányokhoz."
+          },
+          {
+            "badge": "Eszközszűrés",
+            "title": "ABI-egyeztetés, FOSS-íz és regex szűrők",
+            "body": "Automatikusan az arm64-v8a / armeabi-v7a / x86_64 eszközöket választja az univerzális APK-k helyett, engedélyezés esetén a FOSS/fdroid ízeket részesíti előnyben, és támogatja az egyéni eszköz regex szűrőket."
+          },
+          {
+            "badge": "Aláírás-őr",
+            "title": "Miért blokkolja az Android a források közötti tanúsítványváltozásokat",
+            "body": "A hivatalos F-Droid buildek az F-Droid kulccsal vannak aláírva, míg a GitHub/Play/IzzyOnDroid buildek a fejlesztői kulcsot használják. Az ApkUp telepítés előtt észleli az eltéréseket, és továbbra is lehetővé teszi az APK mentését."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Forrás",
+          "h2": "Protokoll és hitelesítés",
+          "h3": "Különleges képességek"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + kötegelt GraphQL (opcionális PAT-tal)",
+            "col3": "Beépített FOSS-hozzárendelések, egyéni owner/repo, SHA256SUMS önfrissítő"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com és saját üzemeltetés + opcionális PAT)",
+            "col3": "Támogatja a beágyazott többszintű alcsoportútvonalakat (group/sub/project)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Releases API (codeberg.org és egyéni hosztok)",
+            "col3": "Közvetlen eszközfeloldás ABI- és regex-szűréssel"
+          },
+          {
+            "col1": "F-Droid & IzzyOnDroid",
+            "col2": "Aláírt Index V2 (entry.jar) + Index V1 tartalék",
+            "col3": "RFC 7396 inkrementális diffek, X.509 TOFU rögzítés, csak helyi egyeztetés"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/feedek + alkalmazáson belüli Cloudflare WebView tartalék",
+            "col3": "Közvetlen .apk és .apkm split-bundle kinyerés 10 perces alkalmazásonkénti várakozással"
+          },
+          {
+            "col1": "Google Play Áruház",
+            "col2": "Közvetlen eszközön futó névtelen munkamenet (nincs Google-bejelentkezés, nincs dispenser-kiszolgáló)",
+            "col3": "Minimalizált eszközprofil (ABI, SDK, sűrűség, területi beállítás) és HTTP 429 helyreállítás"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "F-Droid és Index V2 tárhelyek",
+        "lead": "Az ApkUp natív F-Droid Index V2 motort kínál inkrementális RFC 7396 JSON Merge Patch diffekkel, kriptográfiai JAR-tanúsítvány-ellenőrzéssel és egykoppintásos előbeállításokkal.",
+        "cards": [
+          {
+            "badge": "RFC 7396 diffek",
+            "title": "Akár 95%-kal kevesebb sávszélesség ismételt vizsgálatoknál",
+            "body": "Ahelyett, hogy minden alkalommal egy 50+ MB-os teljes indexet töltene le, az ApkUp ellenőrzi az entry.jar-t, és csak az utolsó ellenőrzés óta tartó kis JSON-diffet alkalmazza."
+          },
+          {
+            "badge": "X.509 TOFU rögzítés",
+            "title": "Kriptográfiai ujjlenyomat-ellenőrzés",
+            "body": "A tárhely JAR-aláírásai ellenőrzésre kerülnek a rögzített 64 hexes SHA-256 X.509 tanúsítvány-ujjlenyomattal szemben. Bármely módosított index vagy diff azonnal elutasításra kerül."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Tárhely-előbeállítás",
+          "h2": "Hivatalos index URL",
+          "h3": "SHA-256 tanúsítvány-ujjlenyomat (előtag)"
+        },
+        "deepDives": [
+          {
+            "q": "Hogyan adhat hozzá bármilyen egyéni HTTPS F-Droid tárhelyet",
+            "a": "Nyissa meg a Beállítások → Frissítési források → IzzyOnDroid / F-Droid → Tárhely hozzáadása menüpontot. Beilleszthet egy teljes F-Droid megosztási hivatkozást, beleértve a ?fingerprint=<64-hex> részt, vagy hagyhatja üresen az ujjlenyomatot az első hozzáadáskor, hogy az ApkUp ellenőrizze a JAR-aláírást, és megjelenítse az ujjlenyomatot a Trust-On-First-Use (TOFU) rögzítéshez."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "GitHub, GitLab és Codeberg személyes hozzáférési tokenek beállítása",
+        "lead": "A nyilvános tárhelyek tokenek nélkül is működnek. Egy csak olvasható személyes hozzáférési token hozzáadása megszünteti az API-korlátokat (60 → 5 000 kérés/óra a GitHubon), és lehetővé teszi a kötegelt GraphQL-lekérdezéseket.",
+        "cards": [
+          {
+            "badge": "5 000 kérés/óra + GraphQL",
+            "title": "GitHub finomszemcsés token (csak olvasás)",
+            "body": "Hozzon létre egy finomszemcsés tokent a github.com/settings/personal-access-tokens oldalon a Nyilvános tárhelyek (csak olvasás) beállítással — írási hatókörök nem szükségesek. Az ApkUp ellenőrzi a tokent, és megjeleníti az élő fennmaradó kvótát."
+          },
+          {
+            "badge": "read_api hatókör",
+            "title": "GitLab és Codeberg / Forgejo tokenek",
+            "body": "GitLab esetén hozzon létre egy személyes hozzáférési tokent a read_api hatókörrel. Codeberg vagy saját üzemeltetésű Forgejo esetén generáljon egy csak olvasható tárhelytokent a Felhasználói beállítások → Alkalmazások menüpontban."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Hardveres támogatású titkosítás és átirányítás-eltávolítás",
+            "body": "A tokenek helyben titkosítva vannak Google Tink (AES-256-GCM) segítségével az Android Keystore-ban. Az ApkUp OkHttp interceptora szigorúan eltávolítja az Authorization fejléceket bármely hosztok közötti átirányításnál (pl. CDN eszközkiszolgálókra)."
+          },
+          {
+            "badge": "1 koppintásos teszt",
+            "title": "Beépített tokenellenőrző lap",
+            "body": "Koppintson a Token ellenőrzése elemre a Beállítások → Frissítési források → GitHub / GitLab menüpontban az érvényesség, a fióknév és a fennmaradó API-kvóta azonnali megerősítéséhez."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "A Shizuku beállítása (gyors útmutató)",
+        "lead": "A Shizuku teljesen opcionális — a szabványos Android-telepítések nélküle is működnek. A Shizuku párosítása érintés nélküli csendes háttérfrissítéseket tesz lehetővé gyári, nem rootolt Android 11+ eszközökön.",
+        "stepsTitle": "Vezeték nélküli hibakeresés beállítása (Android 11+ — nincs szükség PC-re vagy Rootra)",
+        "steps": [
+          {
+            "title": "A Shizuku telepítése és a Fejlesztői beállítások engedélyezése",
+            "body": "Telepítse a hivatalos Shizuku alkalmazást (Google Play vagy GitHub), és koppintson hétszer a Buildszámra az Android Beállítások → A telefon névjegye menüpontban a Fejlesztői beállítások feloldásához."
+          },
+          {
+            "title": "A Shizuku párosítása vezeték nélküli hibakereséssel",
+            "body": "Csatlakozzon Wi-Fihez, koppintson a Párosítás elemre a Shizukuban, nyissa meg a Fejlesztői beállítások → Vezeték nélküli hibakeresés → Eszköz párosítása párosítási kóddal menüpontot, és írja be a 6 jegyű kódot a Shizuku értesítésébe."
+          },
+          {
+            "title": "A Shizuku indítása és az ApkUp engedélyezése",
+            "body": "Koppintson az Indítás elemre a Shizukuban, majd nyissa meg az ApkUp → Beállítások → Telepítés és automatizálás → kapcsolja be a Shizuku használata háttértelepítésekhez lehetőséget, és koppintson az Engedélyezés elemre a kérésnél."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternatíva: A Shizuku indítása PC-ről (ADB) vagy Roottal",
+            "a": "Android 10 rendszeren (vagy ha az USB-hibakeresést részesíti előnyben) futtassa a PC-ről az \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\" parancsot. Rootolt eszközökön egyszerűen válassza a \"Indítás (rootolt eszközökhöz)\" lehetőséget a Shizukun belül — vagy használja az ApkUp közvetlen Root (su) telepítő kapcsolóját."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku és háttértelepítés (architektúra és őrök)",
+        "lead": "Mélyreható betekintés abba, hogyan hangolja össze az ApkUp a felügyelet nélküli háttértelepítéseket, a Root (su) munkamenet-tartalékokat, a Wi-Fi/töltés őröket, az aktív időablakokat és a visszaállításokat.",
+        "cards": [
+          {
+            "badge": "IPC-folyamat",
+            "title": "Emelt szintű PackageInstaller-munkamenet Binderen keresztül",
+            "body": "Miután az apksig v2/v3 és az ABI-ellenőrzések sikeresek, az ApkUp streameli az ellenőrzött APK-t (vagy a kinyert .apkm spliteket) egy emelt szintű PackageInstaller-munkamenetbe Shizuku Binder IPC vagy su pm install-create segítségével."
+          },
+          {
+            "badge": "Önfrissítési biztonság",
+            "title": "Halasztott önfrissítés a köteg végén",
+            "body": "Több alkalmazás frissítésekor, beleértve magát az ApkUpot is, az ApkUp először az összes többi alkalmazást telepíti, és a saját frissítését utoljára ütemezi, hogy a futó feldolgozó soha ne szakadjon meg a köteg közepén."
+          },
+          {
+            "badge": "Időablakok",
+            "title": "Aktív órák, csendes órák és automatikus pótlás",
+            "body": "Korlátozza a háttérellenőrzéseket és az automatikus frissítéseket egy aktív időablakra (pl. 02:00–06:00, töltés közben Wi-Fi-n). Az elhalasztott ellenőrzések automatikusan pótlódnak a következő engedélyezett időablakban."
+          },
+          {
+            "badge": "2 GB-os visszaállítási trezor",
+            "title": "Automatikus frissítés előtti mentések és 1 koppintásos visszaállítás",
+            "body": "Ha a Visszaállítási mentések engedélyezve vannak, az ApkUp a frissítés telepítése előtt archiválja a jelenleg telepített alap + split APK-kat privát tárhelyen (legfeljebb 2 GB LRU)."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Hogyan működik a helyben Root-visszaállítás (-r -d) szemben az irányított Root nélküli visszaállítással",
+            "a": "Az Android általában blokkolja a verzió-visszaminősítéseket, hacsak az alkalmazást előbb el nem távolítják. Root (su) segítségével az ApkUp helyben végrehajthat egy visszaminősítést (pm install -r -d), az alkalmazásadatok érintetlenül hagyásával, ahol az alkalmazás támogatja. Root nélkül az ApkUp egy tiszta kétlépéses folyamaton vezeti végig: eltávolítja az újabb buildet, és azonnal újratelepíti a mentett előző APK-t (vagy exportálja a Letöltések mappába)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Obtainium migrációs és szinkronizációs útmutató",
+        "lead": "Zökkenőmentesen importálja meglévő Obtainium alkalmazáskonfigurációit, egyéni F-Droid tárhelyeit és csak követett figyelőlistáit az ApkUpba — vagy exportálja egyéni ApkUp-hozzárendeléseit vissza Obtainium JSON-ba.",
+        "stepsTitle": "Migráció az Obtainiumból 3 lépésben",
+        "steps": [
+          {
+            "title": "Exportálja JSON-ját az Obtainiumban",
+            "body": "Az Obtainiumban nyissa meg az Import/Export → Obtainium Export menüpontot a konfigurációs JSON-fájl mentéséhez (vagy először tesztelje offline a Forrásellenőrző oldalunkon)."
+          },
+          {
+            "title": "Nyissa meg az interaktív importelőnézetet az ApkUpban",
+            "body": "Az ApkUpban lépjen a Beállítások → Speciális beállítások → Mentés és export → Obtainium import menüpontra, és válassza ki a JSON-fájlját."
+          },
+          {
+            "title": "Tekintse át az egyeztetett hozzárendeléseket, F-Droid tárhelyeket és figyelőlista-elemeket",
+            "body": "Az ApkUp előnézetben megjeleníti a telepített alkalmazások tárhely-hozzárendeléseit (GitHub, GitLab-alcsoportok, Codeberg), az egyéni F-Droid tárhelyeket és az eltávolított alkalmazásokat (amelyek egy koppintással hozzáadhatók a figyelőlistához)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Alkalmazáskezelés, figyelőlista, szűrők, ütemezések és mentés",
+        "lead": "Sajátítsa el az ApkUp mindennapi eszközeit: figyelőlista-követés eltávolított alkalmazásokhoz, kiadás előtti csatornák, 24 órás intelligens gyorsítótár, SAF APK-export és teljes JSON-mentések.",
+        "cards": [
+          {
+            "badge": "Figyelőlista + App Watcher",
+            "title": "Kiadások követése az alkalmazások telepítése előtt",
+            "body": "Koppintson a + gombra az Alkalmazásokban, hogy figyeljen bármely GitHub, GitLab, Codeberg, F-Droid vagy APKMirror alkalmazást anélkül, hogy telepítené, jelölje meg a verziókat Látottként, vagy importáljon listákat az App Watcherből."
+          },
+          {
+            "badge": "Kiadás előtti csatornák",
+            "title": "Szelektív Beta, RC, Alpha és Nightly támogatás",
+            "body": "Tartsa alapértelmezés szerint stabilan a rendszerét, és engedélyezze a Beta, Release Candidate (RC), Alpha vagy Nightly buildeket globálisan vagy egyedileg adott alkalmazásokhoz."
+          },
+          {
+            "badge": "24 órás gyorsítótár és APK mentése",
+            "title": "Azonnali újrapróbálkozás újraletöltés nélkül és SAF-export",
+            "body": "Az ellenőrzött letöltések 24 órán át készen állnak a privát gyorsítótárban. Használja az APK mentése opciót a Részletekben egyedi .apk fájlok vagy kötegelt .apks split csomagok exportálásához a Download/ApkUp/ vagy bármely egyéni mappába."
+          },
+          {
+            "badge": "Teljes JSON-mentés",
+            "title": "Hordozható beállítások és tisztított diagnosztikai naplók",
+            "body": "Exportálja az összes forrásprioritást, rögzített alkalmazást, rejtett listát, egyéni tárhelyet és ütemezést JSON-mentésként (a tokenek biztonsági okokból ki vannak zárva), és exportáljon tokentől megfosztott .txt naplókat a hibakereséshez."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Forráshibák elhárítása és gyakori kérdések",
+        "lead": "Gyors referencia táblázat minden hálózati állapotkódhoz, sebességkorláthoz, Cloudflare-kihíváshoz és csomagtelepítő hibához — közvetlen megoldásokkal.",
+        "tableHeaders": {
+          "h1": "Hiba / tünet",
+          "h2": "Ok",
+          "h3": "Megoldás az ApkUpban"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Hitelesítés nélküli GitHub IP-korlát (60 kérés/óra) elérve",
+            "col3": "Adjon hozzá egy csak olvasható GitHub személyes hozzáférési tokent a Beállításokban (5 000/óra + GraphQL korlátra emeli)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Robotellenes kihívás vagy alkalmazásonkénti várakozás aktív az APKMirrornál",
+            "col3": "Végezze el az automatikus alkalmazáson belüli WebView-ellenőrzést, vagy nézze meg a Beállítások → Forrásállapot és várakozások menüpontot"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Ideiglenes névtelen Play Áruház-korlát",
+            "col3": "Az ApkUp automatikusan visszalép és új névtelen munkamenet-tokennal próbálkozik újra"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Lejárt, visszavont vagy hibás személyes hozzáférési token",
+            "col3": "Nyissa meg a Beállítások → Frissítési források → GitHub → Token ellenőrzése menüpontot, és cserélje ki vagy törölje a tokent"
+          },
+          {
+            "col1": "GitLab HTTP 404 (alcsoportok)",
+            "col2": "Hiányos alcsoportútvonal vagy privát tárhely token nélkül",
+            "col3": "Adja meg a teljes group/subgroup/project útvonalat (privát tárhelyekhez read_api tokennel együtt)"
+          },
+          {
+            "col1": "F-Droid ujjlenyomat-eltérés",
+            "col2": "Az index JAR-tanúsítványa nem egyezik a rögzített SHA-256 ujjlenyomattal",
+            "col3": "Ellenőrizze a hivatalos tárhely URL-jét és a ?fingerprint= értéket, mielőtt újra rögzíti a Beállításokban"
+          },
+          {
+            "col1": "Aláírás-eltérés blokkolva",
+            "col2": "A frissítő APK más fejlesztői/F-Droid kulccsal van aláírva, mint a telepített alkalmazás",
+            "col3": "Rögzítse az alkalmazást az eredeti forrásához, vagy használja az APK mentése opciót, és telepítse újra tisztán, ha ökoszisztémát vált"
+          },
+          {
+            "col1": "Inkompatibilis ABI / minSdk",
+            "col2": "A kiadási eszköz újabb Android-verziót vagy más CPU-architektúrát igényel",
+            "col3": "Az ApkUp automatikusan blokkolja az inkompatibilis eszközöket a hibás telepítési hurkok megelőzése érdekében"
+          },
+          {
+            "col1": "Shizuku leválasztva",
+            "col2": "A Shizuku háttérszolgáltatása leállt eszköz-újraindítás vagy Wi-Fi-váltás után",
+            "col3": "Indítsa újra a Shizukut vezeték nélküli hibakereséssel (vagy engedélyezze a vezeték nélküli automatikus indítást a Shizukuban)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "SHA-256 ellenőrzőösszegek és APK-aláírás-ellenőrzés",
+        "lead": "Mik azok a SHA-256 ellenőrzőösszegek, miért védenek meg a módosított letöltésektől, és hogyan ellenőrizheti az APK-kat Windows, macOS, Linux és Android rendszeren.",
+        "cards": [
+          {
+            "badge": "Ujjlenyomat",
+            "title": "Mi az a SHA-256?",
+            "body": "Egy APK-fájl 64 karakteres kriptográfiai ujjlenyomata. Már 1 bájt megváltoztatása is teljesen más hash-t eredményez."
+          },
+          {
+            "badge": "Automatikus",
+            "title": "APK Signature v2/v3",
+            "body": "Az ApkUpban minden frissítés aláíró tanúsítványa automatikusan ellenőrzésre kerül a telepített alkalmazással szemben a telepítés előtt."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Ismeretlen alkalmazások telepítése Androidon",
+        "lead": "Lépésről lépésre útmutató az Android klasszikus „Ismeretlen alkalmazások telepítése” engedélyéhez, valamint haladó felhasználói telepítésekhez Shizuku, ADB és Root segítségével.",
+        "cards": [
+          {
+            "badge": "30 mp",
+            "title": "Klasszikus Android sideloading",
+            "body": "Koppintson a letöltött APK-ra, nyissa meg a Beállításokat, amikor kéri, engedélyezze az „Engedélyezés ettől a forrásból” lehetőséget, majd telepítse."
+          },
+          {
+            "badge": "Haladó felhasználó",
+            "title": "Shizuku, ADB és Root (su)",
+            "body": "Használjon Shizukut (vezeték nélküli hibakeresés), adb install -r parancsot vagy Rootot (su) az egyszerűsített háttértelepítésekhez."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "A Google 24 órás zárolása és a Keep Android Open",
+        "lead": "Hogyan oldhatja fel véglegesen a Google 2026/2027-es 24 órás Fejlesztői beállítások várakozását („Végleges engedélyezés”), miért kritizálja az F-Droid az azonosítóellenőrzést, és a Keep Android Open kampány.",
+        "cards": [
+          {
+            "badge": "24 órás zárolás",
+            "title": "A Google 2026/2027-es Fejlesztői beállítások folyamata",
+            "body": "Fejlesztői beállítások engedélyezése (7× buildszám) → Nem ellenőrzött fejlesztőktől származó alkalmazások engedélyezése → Újraindítás → 24 óra után válassza a „Végleges engedélyezés” lehetőséget."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid és keepandroidopen.org",
+            "body": "Az F-Droid reprodukálható nyílt forráskódú APK-kat készít anélkül, hogy a névtelen fejlesztőket kormányzati azonosítók Google-hoz történő benyújtására kényszerítené."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Akadálymentesség és akadálymentes mód",
+        "lead": "Hogyan engedélyezze az akadálymentes módot, konfigurálja a nagy kontrasztú solar Auto / Világos / Sötét témát, és használja a TalkBacket vagy az egykoppintásos vezérléseket."
+      },
+      "tech-sources": {
+        "title": "Tech: Frissítési források, hálózat és feldolgozás",
+        "lead": "Műszaki áttekintés a többforrásos aggregációról, a gplayapi-ról, az F-Droid Index-V2-ről (RFC 7396), az APKMirror .apkm és Cloudflare kezeléséről, valamint a Git forge-okról."
+      },
+      "tech-install": {
+        "title": "Tech: Telepítés, Shizuku, Root és WorkManager",
+        "lead": "Műszaki áttekintés az UpdateDownloadWorker-ről, a 24 órás gyorsítótárról, a SessionInstaller-ről (PackageInstaller), a Shizuku Binder IPC-ről, a RootInstaller-ről és a visszaállítási mentésekről."
+      },
+      "tech-security": {
+        "title": "Tech: Biztonság, kriptográfia és adatvédelem",
+        "lead": "Műszaki áttekintés az ApkIntegrityVerifier-ről (v2/v3 aláírások, SHA-256, visszaminősítés-őr), a Google Tink AES-256-GCM-ről, a Zip-Slip védelemről és az AppJournal kitakarásáról."
+      },
+      "tech-ui": {
+        "title": "Tech: UI, akadálymentesség és webhelyarchitektúra",
+        "lead": "Műszaki áttekintés a Material 3 Expressive Compose UI-ról, az a11yAccessibleUi-ról, az AccessibleTypography-ról, a SolarScheduleCalculator-ról, az Astro 9 nyelvű webhelyről és a check-a11y.mjs-ről."
+      },
+      "tech-cicd": {
+        "title": "Tech: CI/CD, egyetlen összetevős kiadások és ellenőrzőösszegek",
+        "lead": "Műszaki áttekintés a szemantikus verziózásról, a PR CI-kapukról, a release.yml kanonikus APK-aláírásról, a SHA256SUMS-ról, az önfrissítőről és a tükörelosztásról."
+      },
+      "tech-versioning": {
+        "title": "Tech: Verziózási szabvány (örökölt vs. SemVer 2.0.0)",
+        "lead": "Az ApkUp örökölt verziózásának (v1.46.0-ig) és a SemVer 2.0.0-nak (v1.47.0+) műszaki összehasonlítása, a version.properties, az önfrissítő elsőbbsége, a Major szabályok és a worktree-izoláció."
+      },
+      "tech-storage": {
+        "title": "Tech: Adattárolás, beállítások, mentések, naplók és widget",
+        "lead": "Műszaki áttekintés a SecurePrefsStore engedélyezési listájáról, a CachedUpdateSnapshotról, az ApkUpBackupConfig JSON-sémáról, az AppJournalról és az UpdatesWidgetProviderről (előnézet)."
+      },
+      "tech-build": {
+        "title": "Tech: Build rendszer, R8 és automatizált tesztek",
+        "lead": "Műszaki áttekintés a Gradle buildváltozatokról, az R8 zsugorításáról/obfuszkációjáról, a 413+ egységtesztről (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) és a lintDebugról."
+      },
+      "tech-i18n": {
+        "title": "Tech: Lokalizáció, Weblate és eszközfolyamat",
+        "lead": "Műszaki áttekintés a 9 nyelvű strings.xml és a webhely i18n paritásáról, a Hosted Weblate-ről, a változásnapló eszközfeldolgozójáról, a Fastlane metaadatokról és az adaptív SVG-kről."
+      },
+      "licensing": {
+        "title": "Licencelés és harmadik féltől származó közlemények",
+        "lead": "GPL-3.0-or-later, az örökölt APKUpdater kód, a gyenge copyleft licencek gyakorlati példái, és hogy a terjesztőknek mit kell biztosítaniuk a függőségekhez."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Akadálymentességi nyilatkozat — ApkUp",
+    "metaDesc": "Akadálymentességi kötelezettségvállalás, WCAG 2.2 AA és EN 301 549 állapot, Android TalkBack / Voice Access támogatás, ismert korlátok és visszajelzési folyamat az ApkUphoz.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Akadálymentességi nyilatkozat",
+    "lead": "Az ApkUp megbízható működésre lett tervezve Android TalkBack, Voice Access, Switch Access, hardveres billentyűzetek és képernagyítás mellett — mind az Android-alkalmazásban, mind ezen a webhelyen.",
+    "statusTitle": "Megfelelőségi állapot és audit dátuma",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Az ApkUp Android-alkalmazás és a kísérő webhely is a WCAG 2.2 AA szinttel, az EN 301 549-cel, az Android Accessibility Guidelines-szal és a WAI-ARIA 1.2-vel való teljes megfelelőséget célozza (utolsó teljes audit: 2026. november 24.).",
+    "appTitle": "Android-alkalmazás akadálymentességi funkciói",
+    "appLead": "Ellenőrizve a Frissítések, Alkalmazások, Beállítások, üdvözlő párbeszédablakok, alsó lapok és rendszerértesítések területén:",
+    "appItems": [
+      "Teljes Jetpack Compose szemantika leíró contentDescription címkékkel, csoportosított frissítőkártyákkal, címsorokkal és élő régiós állapotbejelentésekkel a vizsgálatokhoz, sorokhoz és letöltésekhez.",
+      "WCAG 2.5.3 Label-in-Name konzisztencia a Voice Accesshez, valamint kattintás/egyéni művelet alternatívák a lehúzásos frissítéshez, hosszú nyomásos kötegelt kijelöléshez és fogd és vidd forrásrendezéshez.",
+      "Legalább 48 dp érintési célok az interaktív vezérlőkön, konfigurálható nagy 2 oszlopos alkalmazásrács (az Akadálymentes témában előre kiválasztva), tiszta fókuszbejárás és billentyűzettel elérhető alsó lapok.",
+      "Szabványos WCAG 2.2 AA Világos és Sötét Material 3 paletták (>= 4,5:1), valamint egy dedikált Akadálymentes AAA téma (>= 7,0:1) offline solar napkelte/napnyugta váltással, éles 1,5 dp szegélyekkel és automatikus dinamikusszín-szünettel.",
+      "Tisztán tiszteletben tartja az Android csökkentett mozgás beállításait az animációk, shimmer betöltők és vizuális effektek során."
+    ],
+    "webTitle": "Webhely akadálymentességi funkciói",
+    "webLead": "Szemantikus HTML5-tel és nulla függőségű natív ARIA-vezérlőkkel épült mind a 9 nyelven:",
+    "webItems": [
+      "Szemantikus tereptárgyak, ugrás a tartalomra navigáció, billentyűzettel elérhető menük/lapok/párbeszédablakok és látható 3 px fókuszjelzők.",
+      "Szüneteltethető képernyőkép-bemutató, amely tiszteletben tartja a prefers-reduced-motion beállítást, valamint billentyűzettel kiváltható képernagyítás és fókusz-visszaállítás a párbeszédablak bezárásakor.",
+      "Háromirányú témaváltó (Sötét, Világos és WCAG 2.2 AAA >= 7,0:1 nagy kontrasztú Solar mód), ellenőrizve szövegen, kiemeléseken, hibákon, másolt jelvényeken és szegélyeken.",
+      "Reszponzív elrendezés-újratördelés egészen 320 px nézetablak-szélességig és 400%-os böngészőnagyításig, vízszintes görgetési csapdák nélkül.",
+      "Lokalizált felületek 9 nyelven, pontos dokumentum- és szakasz lang attribútumokkal, valamint billentyűzettel görgethető kód- és összehasonlító táblázatokkal."
+    ],
+    "limitsTitle": "Ismert korlátok és folyamatos tesztelés",
+    "limitsBody": "A felsőbb szintű tárhelyekről (például GitHub vagy GitLab kiadásokból) dinamikusan letöltött harmadik féltől származó kiadási megjegyzéseket külső fejlesztők írják, és változó formázást tartalmazhatnak. Az Android OS rendszerutasításai (Fejlesztői beállítások, Ismeretlen alkalmazások telepítése és Shizuku-párosítás) az eszközgyártó rendszerfelületétől függenek. A kézi, eszközön végzett TalkBack és Voice Access ellenőrzés az Android OEM felületeken folyamatban van.",
+    "soloTitle": "Személyes megjegyzés az egyedüli fejlesztőtől",
+    "soloBody": "Az ApkUpot egyetlen független fejlesztő készíti. Igyekszem minden funkciót a tudásom és lelkiismeretem szerint a lehető legakadálymentesebben megvalósítani — miközben folyamatosan tanulok. Az akadálymentesség az alkalmazásban és a webhelyen folyamatos erőfeszítés, és őszintén hálás vagyok a közösség minden egyes tippjéért, ötletéért vagy segítő kezéért az Issue-okban vagy a Discussionsben! ❤️",
+    "soloIssuesCta": "GitHub Issues (tippek és hibák) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (ötletek és visszajelzés) ↗",
+    "feedbackTitle": "Akadálymentességi akadály bejelentése",
+    "feedbackLead": "Címkézetlen gombot, billentyűzetcsapdát, alacsony kontrasztú szöveget vagy képernyőolvasó-problémát talált az ApkUpban vagy ezen a webhelyen? Kérjük, jelentse közvetlenül a GitHubon.",
+    "feedbackCta": "Akadálymentességi probléma megnyitása a GitHubon ↗",
+    "feedbackSecondary": "Műszaki irányelv olvasása (ACCESSIBILITY.md) ↗"
+  }
+}
