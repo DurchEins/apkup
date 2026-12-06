@@ -1,0 +1,1 @@
+<a href="https://github.com/DurchEins/apkup/releases/latest" class="button primary">APK herunterladen</a> <a href="https://zapstore.dev/apps/com.apkup" class="button secondary">Zapstore</a> <a href="https://github.com/DurchEins/apkup" class="button secondary">GitHub</a>

@@ -4,10 +4,183 @@ version: 1
 site:
   title: ApkUp
   structure:
-    - type: space
-      key: apkup-docs
-      title: Documentation
-      path: docs
+    - type: section
+      key: section-guides
+      title: User Guides
+      localizedTitle:
+        de: Benutzerhandbuch
+      description: Multi-source updates, F-Droid Index V2, tokens, sideloading, and verification.
+      localizedDescription:
+        de: Update-Quellen, F-Droid Index V2, Token, Sideloading und Signaturprüfung.
+      icon: book-open
+      path: guides
       default: true
-      content:
-        directory: ./gitbook
+      children:
+        - type: space
+          key: space-guides-en
+          title: English
+          localizedTitle:
+            de: Englisch
+          path: en
+          default: true
+          content:
+            directory: ./gitbook/en/guides
+            language: en
+        - type: space
+          key: space-guides-de
+          title: Deutsch
+          localizedTitle:
+            en: German
+          path: de
+          content:
+            directory: ./gitbook/de/guides
+            language: de
+
+    - type: section
+      key: section-automation
+      title: Automation & Power Users
+      localizedTitle:
+        de: Automatisierung & Power-User
+      description: Shizuku, Root fallback, filters, backups, rollbacks, and Obtainium/ObtainX sync.
+      localizedDescription:
+        de: Shizuku, Root-Fallback, Filter, Sicherungen, Rollbacks und Obtainium-/ObtainX-Sync.
+      icon: bolt
+      path: automation
+      children:
+        - type: space
+          key: space-automation-en
+          title: English
+          localizedTitle:
+            de: Englisch
+          path: en
+          default: true
+          content:
+            directory: ./gitbook/en/automation
+            language: en
+        - type: space
+          key: space-automation-de
+          title: Deutsch
+          localizedTitle:
+            en: German
+          path: de
+          content:
+            directory: ./gitbook/de/automation
+            language: de
+
+    - type: section
+      key: section-architecture
+      title: Architecture & Internals
+      localizedTitle:
+        de: Architektur & Interna
+      description: Cryptography, networking, WorkManager, CI/CD, SemVer, testing, and licensing.
+      localizedDescription:
+        de: Kryptografie, Netzwerk, WorkManager, CI/CD, SemVer, Tests und Lizenzen.
+      icon: microchip
+      path: architecture
+      children:
+        - type: space
+          key: space-architecture-en
+          title: English
+          localizedTitle:
+            de: Englisch
+          path: en
+          default: true
+          content:
+            directory: ./gitbook/en/architecture
+            language: en
+        - type: space
+          key: space-architecture-de
+          title: Deutsch
+          localizedTitle:
+            en: German
+          path: de
+          content:
+            directory: ./gitbook/de/architecture
+            language: de
+
+    - type: section
+      key: section-reference
+      title: Reference
+      localizedTitle:
+        de: Referenz
+      description: Source error codes, FAQ, and external HTTP endpoint OpenAPI specification.
+      localizedDescription:
+        de: Quellenfehler, FAQ und OpenAPI-Spezifikation der genutzten HTTP-Endpunkte.
+      icon: book
+      path: reference
+      children:
+        - type: space
+          key: space-reference-en
+          title: English
+          localizedTitle:
+            de: Englisch
+          path: en
+          default: true
+          content:
+            directory: ./gitbook/en/reference
+            language: en
+        - type: space
+          key: space-reference-de
+          title: Deutsch
+          localizedTitle:
+            en: German
+          path: de
+          content:
+            directory: ./gitbook/de/reference
+            language: de
+
+    - type: section
+      key: section-changelog
+      title: Changelog
+      localizedTitle:
+        de: Änderungsprotokoll
+      description: Chronological release timeline, highlights, and patch notes for ApkUp.
+      localizedDescription:
+        de: Chronologische Release-Historie, Highlights und Patch-Notizen für ApkUp.
+      icon: clock-rotate-left
+      path: changelog
+      children:
+        - type: space
+          key: space-changelog-en
+          title: English
+          localizedTitle:
+            de: Englisch
+          path: en
+          default: true
+          content:
+            directory: ./gitbook/en/changelog
+            language: en
+        - type: space
+          key: space-changelog-de
+          title: Deutsch
+          localizedTitle:
+            en: German
+          path: de
+          content:
+            directory: ./gitbook/de/changelog
+            language: de
+
+    - type: external-link
+      key: link-releases
+      title: Releases & APK
+      localizedTitle:
+        de: Releases & APK
+      description: Official signed APKs and SHA-256 checksums on GitHub.
+      localizedDescription:
+        de: Offizielle signierte APKs und SHA-256-Prüfsummen auf GitHub.
+      icon: download
+      url: https://github.com/DurchEins/apkup/releases/latest
+
+    - type: external-link
+      key: link-github
+      title: GitHub
+      localizedTitle:
+        de: GitHub
+      description: Source code, issue tracker, and sponsors.
+      localizedDescription:
+        de: Quellcode, Issue-Tracker und Sponsoren.
+      icon: code-branch
+      url: https://github.com/DurchEins/apkup
+
+openapi:
+  apkup-source-endpoints: ./openapi/source-endpoints.yaml
