@@ -1,6 +1,4 @@
 $schema: https://api.gitbook.com/gitbook-docs.yaml
-version: 1
-
 site:
   title: ApkUp
   structure:
@@ -9,11 +7,11 @@ site:
       title: User Guides
       localizedTitle:
         de: Benutzerhandbuch
+      path: guides
       description: Multi-source updates, F-Droid Index V2, tokens, sideloading, and verification.
       localizedDescription:
         de: Update-Quellen, F-Droid Index V2, Token, Sideloading und Signaturprüfung.
       icon: book-open
-      path: guides
       default: true
       children:
         - type: space
@@ -35,17 +33,16 @@ site:
           content:
             directory: ./gitbook/de/guides
             language: de
-
     - type: section
       key: section-automation
       title: Automation & Power Users
       localizedTitle:
         de: Automatisierung & Power-User
+      path: automation
       description: Shizuku, Root fallback, filters, backups, rollbacks, and Obtainium/ObtainX sync.
       localizedDescription:
         de: Shizuku, Root-Fallback, Filter, Sicherungen, Rollbacks und Obtainium-/ObtainX-Sync.
       icon: bolt
-      path: automation
       children:
         - type: space
           key: space-automation-en
@@ -66,17 +63,16 @@ site:
           content:
             directory: ./gitbook/de/automation
             language: de
-
     - type: section
       key: section-architecture
       title: Architecture & Internals
       localizedTitle:
         de: Architektur & Interna
+      path: architecture
       description: Cryptography, networking, WorkManager, CI/CD, SemVer, testing, and licensing.
       localizedDescription:
         de: Kryptografie, Netzwerk, WorkManager, CI/CD, SemVer, Tests und Lizenzen.
       icon: microchip
-      path: architecture
       children:
         - type: space
           key: space-architecture-en
@@ -97,17 +93,16 @@ site:
           content:
             directory: ./gitbook/de/architecture
             language: de
-
     - type: section
       key: section-reference
       title: Reference
       localizedTitle:
         de: Referenz
+      path: reference
       description: Source error codes, FAQ, and external HTTP endpoint OpenAPI specification.
       localizedDescription:
         de: Quellenfehler, FAQ und OpenAPI-Spezifikation der genutzten HTTP-Endpunkte.
       icon: book
-      path: reference
       children:
         - type: space
           key: space-reference-en
@@ -128,17 +123,16 @@ site:
           content:
             directory: ./gitbook/de/reference
             language: de
-
     - type: section
       key: section-changelog
       title: Changelog
       localizedTitle:
         de: Änderungsprotokoll
+      path: changelog
       description: Chronological release timeline, highlights, and patch notes for ApkUp.
       localizedDescription:
         de: Chronologische Release-Historie, Highlights und Patch-Notizen für ApkUp.
       icon: clock-rotate-left
-      path: changelog
       children:
         - type: space
           key: space-changelog-en
@@ -159,7 +153,6 @@ site:
           content:
             directory: ./gitbook/de/changelog
             language: de
-
     - type: external-link
       key: link-releases
       title: Releases & APK
@@ -170,7 +163,6 @@ site:
         de: Offizielle signierte APKs und SHA-256-Prüfsummen auf GitHub.
       icon: download
       url: https://github.com/DurchEins/apkup/releases/latest
-
     - type: external-link
       key: link-github
       title: GitHub
@@ -181,6 +173,5 @@ site:
         de: Quellcode, Issue-Tracker und Sponsoren.
       icon: code-branch
       url: https://github.com/DurchEins/apkup
-
 openapi:
   apkup-source-endpoints: ./openapi/source-endpoints.yaml
