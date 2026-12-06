@@ -10,7 +10,7 @@ layout:
 This guide explains how ApkUp's update sources work together, how **Source Priority & Per-App Pinning** choose the best download, how **Pre-Release Channels** and **Signature Verification** protect your device, and how to link custom GitHub, GitLab, or Codeberg/Forgejo repositories.
 
 {% hint style="info" %}
-Looking for a specific error message (`HTTP 403`, `HTTP 429`, `DNS`, Cloudflare, or `INSTALL_FAILED_UPDATE_INCOMPATIBLE`)? Jump straight to [Troubleshooting Source Errors](https://app.gitbook.com/s/XSPACE_REFERENCE_EN/troubleshooting/source-errors).
+Looking for a specific error message (`HTTP 403`, `HTTP 429`, `DNS`, Cloudflare, or `INSTALL_FAILED_UPDATE_INCOMPATIBLE`)? Jump straight to [Troubleshooting Source Errors](https://app.gitbook.com/s/YH0kNaYk96prQogh7Fvq/troubleshooting/source-errors).
 {% endhint %}
 
 ## Which update sources does ApkUp search?
@@ -155,7 +155,7 @@ Yes! `.apkm` files are split APK bundles (base app + language/ABI/density splits
     <tr>
       <td><strong>Troubleshooting Source Errors</strong></td>
       <td>Solutions for DNS, Timeout, HTTP 401/403/429/404, Cloudflare, signature conflicts and asset matching.</td>
-      <td><a href="https://app.gitbook.com/s/XSPACE_REFERENCE_EN/troubleshooting/source-errors">source-errors</a></td>
+      <td><a href="https://app.gitbook.com/s/YH0kNaYk96prQogh7Fvq/troubleshooting/source-errors">source-errors</a></td>
     </tr>
     <tr>
       <td><strong>F-Droid &#x26; Index V2 Repositories</strong></td>
@@ -170,9 +170,9 @@ Yes! `.apkm` files are split APK bundles (base app + language/ABI/density splits
     <tr>
       <td><strong>Shizuku &#x26; Background Installation</strong></td>
       <td>Silent installs and optional Root fallback.</td>
-      <td><a href="https://app.gitbook.com/s/XSPACE_AUTOMATION_EN/shizuku/background-installation">background-installation</a></td>
+      <td><a href="https://app.gitbook.com/s/yBW270nSEDBpIeQBPAuO/shizuku/background-installation">background-installation</a></td>
     </tr>
   </tbody>
 </table>
 
-Looking for architectural internals, protocols, or security proofs? Explore the [Architecture & Internals](https://app.gitbook.com/s/XSPACE_ARCHITECTURE_EN/) section.
+Looking for architectural internals, protocols, or security proofs? Explore the [Architecture & Internals](https://app.gitbook.com/s/3Y3NWz5WRLaSHvZhgrK1/) section.

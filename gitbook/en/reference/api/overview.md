@@ -27,6 +27,6 @@ These endpoints belong to the respective upstream providers (**GitHub**, **GitLa
 
 ## Related Documentation
 
-- [Update Sources & Signature Protection](https://app.gitbook.com/s/XSPACE_GUIDES_EN/sources/update-sources)
-- [Architecture: Sources, Networking & Parsing](https://app.gitbook.com/s/XSPACE_ARCHITECTURE_EN/update-sources-networking)
+- [Update Sources & Signature Protection](https://app.gitbook.com/s/DcpQHyQ43kjbwjZuv1jY/sources/update-sources)
+- [Architecture: Sources, Networking & Parsing](https://app.gitbook.com/s/3Y3NWz5WRLaSHvZhgrK1/update-sources-networking)
 - [Troubleshooting Source Errors](../troubleshooting/source-errors.md)

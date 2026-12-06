@@ -67,5 +67,5 @@ Read [ACCESSIBILITY.md](https://github.com/DurchEins/apkup/blob/main/ACCESSIBILI
 </details>
 
 {% hint style="info" %}
-Looking for Compose tokens, WCAG AAA contrast internals, or `check-a11y.mjs` details? See [UI, Accessibility & Website Architecture](https://app.gitbook.com/s/XSPACE_ARCHITECTURE_EN/ui-accessibility-website).
+Looking for Compose tokens, WCAG AAA contrast internals, or `check-a11y.mjs` details? See [UI, Accessibility & Website Architecture](https://app.gitbook.com/s/3Y3NWz5WRLaSHvZhgrK1/ui-accessibility-website).
 {% endhint %}

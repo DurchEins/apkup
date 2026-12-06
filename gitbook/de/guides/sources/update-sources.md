@@ -10,7 +10,7 @@ layout:
 Diese Anleitung erklärt, wie die Update-Quellen von ApkUp zusammenarbeiten, wie **Quellen-Priorität & App-spezifisches Pinning** den besten Download auswählen, wie **Pre-Release-Kanäle** und **Signaturprüfung** dein Gerät schützen und wie du eigene GitHub-, GitLab- oder Codeberg/Forgejo-Repositories verknüpfst.
 
 {% hint style="info" %}
-Du suchst eine bestimmte Fehlermeldung (`HTTP 403`, `HTTP 429`, `DNS`, Cloudflare oder `INSTALL_FAILED_UPDATE_INCOMPATIBLE`)? Springe direkt zu [Fehlerbehebung bei Quellenfehlern](https://app.gitbook.com/s/XSPACE_REFERENCE_DE/troubleshooting/source-errors).
+Du suchst eine bestimmte Fehlermeldung (`HTTP 403`, `HTTP 429`, `DNS`, Cloudflare oder `INSTALL_FAILED_UPDATE_INCOMPATIBLE`)? Springe direkt zu [Fehlerbehebung bei Quellenfehlern](https://app.gitbook.com/s/WDSxOD3ZxpQStRI1ucBM/troubleshooting/source-errors).
 {% endhint %}
 
 ## Welche Update-Quellen durchsucht ApkUp?
@@ -155,7 +155,7 @@ Ja! `.apkm`-Dateien sind geteilte APK-Bundles (Basis-App + Sprach-/ABI-/Dichte-S
     <tr>
       <td><strong>Fehlerbehebung bei Quellenfehlern</strong></td>
       <td>Lösungen für DNS, Timeout, HTTP 401/403/429/404, Cloudflare, Signaturkonflikte und Asset-Zuordnung.</td>
-      <td><a href="https://app.gitbook.com/s/XSPACE_REFERENCE_DE/troubleshooting/source-errors">source-errors</a></td>
+      <td><a href="https://app.gitbook.com/s/WDSxOD3ZxpQStRI1ucBM/troubleshooting/source-errors">source-errors</a></td>
     </tr>
     <tr>
       <td><strong>F-Droid &#x26; Index-V2-Repositories</strong></td>
@@ -170,9 +170,9 @@ Ja! `.apkm`-Dateien sind geteilte APK-Bundles (Basis-App + Sprach-/ABI-/Dichte-S
     <tr>
       <td><strong>Shizuku &#x26; Hintergrundinstallation</strong></td>
       <td>Stille Installationen und optionaler Root-Fallback.</td>
-      <td><a href="https://app.gitbook.com/s/XSPACE_AUTOMATION_DE/shizuku/background-installation">background-installation</a></td>
+      <td><a href="https://app.gitbook.com/s/Nmaa58rrecpTXEF5P3cZ/shizuku/background-installation">background-installation</a></td>
     </tr>
   </tbody>
 </table>
 
-Du suchst architektonische Interna, Protokolle oder Sicherheitsnachweise? Schau in den Bereich [Architektur & Interna](https://app.gitbook.com/s/XSPACE_ARCHITECTURE_DE/).
+Du suchst architektonische Interna, Protokolle oder Sicherheitsnachweise? Schau in den Bereich [Architektur & Interna](https://app.gitbook.com/s/FKWyGz727JfaVZ9gTxZ1/).

@@ -93,5 +93,5 @@ adb install -r ApkUp.apk
 - [Eigene Seite zur 24-h-Sperre & Keep Android Open](https://durcheins.github.io/apkup/sideloading/google-lock/)
 - [Keep-Android-Open-Kampagne](https://keepandroidopen.org) • [Kampagnen-Banner](https://keepandroidopen.org/banner/)
 - [Unbekannte Apps installieren](installing-unknown-apps.md)
-- [Root & Hintergrundinstallation](https://app.gitbook.com/s/XSPACE_AUTOMATION_DE/shizuku/background-installation)
-- [Shizuku einrichten (Kurzanleitung)](https://app.gitbook.com/s/XSPACE_AUTOMATION_DE/shizuku/setting-up-shizuku)
+- [Root & Hintergrundinstallation](https://app.gitbook.com/s/Nmaa58rrecpTXEF5P3cZ/shizuku/background-installation)
+- [Shizuku einrichten (Kurzanleitung)](https://app.gitbook.com/s/Nmaa58rrecpTXEF5P3cZ/shizuku/setting-up-shizuku)

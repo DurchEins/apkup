@@ -62,7 +62,7 @@ When checking for updates or downloading packages, ApkUp communicates with multi
 
 - **Symptom:** `HTTP 403: API rate limit exceeded`.
 - **Cause:** GitHub limits unauthenticated requests to **60 requests per hour per IP**. Tracking many GitHub apps or sharing a VPN/public Wi-Fi IP exhausts this quickly.
-- **Solution:** Add a free **GitHub Personal Access Token** (raises the limit to **5,000 requests/hour** and enables batched GraphQL queries). Follow the [GitHub, GitLab & Codeberg Tokens](https://app.gitbook.com/s/XSPACE_GUIDES_EN/sources/tokens) guide, then paste it under **Setup → GitHub → Test Token**.
+- **Solution:** Add a free **GitHub Personal Access Token** (raises the limit to **5,000 requests/hour** and enables batched GraphQL queries). Follow the [GitHub, GitLab & Codeberg Tokens](https://app.gitbook.com/s/DcpQHyQ43kjbwjZuv1jY/sources/tokens) guide, then paste it under **Setup → GitHub → Test Token**.
 
 <a id="play-store-rate-limit"></a>
 ### Google Play Store Rate Limit (`HTTP 429`)
@@ -135,8 +135,8 @@ When checking for updates or downloading packages, ApkUp communicates with multi
 <a id="fdroid-and-codeberg"></a>
 ## 8. F-Droid / IzzyOnDroid & Codeberg / Forgejo Issues
 
-- **F-Droid / IzzyOnDroid:** If a custom repository fails certificate verification (`TOFU` or fingerprint mismatch), open **Setup → F-Droid & IzzyOnDroid**, verify the HTTPS URL and 64-character SHA-256 fingerprint, and see the [F-Droid & Index V2 Guide](https://app.gitbook.com/s/XSPACE_GUIDES_EN/sources/fdroid-index-v2).
-- **Codeberg / Forgejo:** Self-hosted Forgejo instances must use `https://` and expose the standard `/api/v1/repos/.../releases` endpoint. See [GitHub, GitLab & Codeberg Tokens](https://app.gitbook.com/s/XSPACE_GUIDES_EN/sources/tokens) for private repos.
+- **F-Droid / IzzyOnDroid:** If a custom repository fails certificate verification (`TOFU` or fingerprint mismatch), open **Setup → F-Droid & IzzyOnDroid**, verify the HTTPS URL and 64-character SHA-256 fingerprint, and see the [F-Droid & Index V2 Guide](https://app.gitbook.com/s/DcpQHyQ43kjbwjZuv1jY/sources/fdroid-index-v2).
+- **Codeberg / Forgejo:** Self-hosted Forgejo instances must use `https://` and expose the standard `/api/v1/repos/.../releases` endpoint. See [GitHub, GitLab & Codeberg Tokens](https://app.gitbook.com/s/DcpQHyQ43kjbwjZuv1jY/sources/tokens) for private repos.
 
 <a id="diagnostic-checklist"></a>
 ## 9. Quick Diagnostic Checklist

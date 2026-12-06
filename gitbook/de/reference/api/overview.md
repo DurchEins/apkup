@@ -27,6 +27,6 @@ Diese Endpunkte gehören den jeweiligen Quell-Anbietern (**GitHub**, **GitLab**,
 
 ## Weiterführende Seiten
 
-- [Update-Quellen & Signaturschutz](https://app.gitbook.com/s/XSPACE_GUIDES_DE/sources/update-sources)
-- [Architektur: Quellen, Netzwerk & Parsing](https://app.gitbook.com/s/XSPACE_ARCHITECTURE_DE/update-sources-networking)
+- [Update-Quellen & Signaturschutz](https://app.gitbook.com/s/89u3tnhLwuk4qWSAophU/sources/update-sources)
+- [Architektur: Quellen, Netzwerk & Parsing](https://app.gitbook.com/s/FKWyGz727JfaVZ9gTxZ1/update-sources-networking)
 - [Fehlerbehebung bei Quellenfehlern](../troubleshooting/source-errors.md)

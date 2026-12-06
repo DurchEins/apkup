@@ -8,7 +8,7 @@ icon: box-archive
 Starting with **v1.40.0+**, ApkUp upgrades its F-Droid and community repository processing to the modern **F-Droid Index V2** specification (`index-v2.json`). This brings dramatic improvements in network efficiency, memory usage, and update accuracy.
 
 {% hint style="info" %}
-Looking for F-Droid, IzzyOnDroid, or Codeberg error solutions? Jump to [Troubleshooting Source Errors](https://app.gitbook.com/s/XSPACE_REFERENCE_EN/troubleshooting/source-errors#8-f-droid--izzyondroid--codeberg--forgejo-issues).
+Looking for F-Droid, IzzyOnDroid, or Codeberg error solutions? Jump to [Troubleshooting Source Errors](https://app.gitbook.com/s/YH0kNaYk96prQogh7Fvq/troubleshooting/source-errors#8-f-droid--izzyondroid--codeberg--forgejo-issues).
 {% endhint %}
 
 ## 1. What is F-Droid Index V2?
@@ -121,4 +121,4 @@ F-Droid builds packages with its own official signing keys, while developers sig
 
 - [Update Sources & Signature Protection](update-sources.md)
 - [GitHub, GitLab & Codeberg Tokens](tokens.md)
-- [Troubleshooting Source Errors](https://app.gitbook.com/s/XSPACE_REFERENCE_EN/troubleshooting/source-errors#8-f-droid--izzyondroid--codeberg--forgejo-issues)
+- [Troubleshooting Source Errors](https://app.gitbook.com/s/YH0kNaYk96prQogh7Fvq/troubleshooting/source-errors#8-f-droid--izzyondroid--codeberg--forgejo-issues)

@@ -52,4 +52,4 @@ Bevor ein Installer-Backend aufgerufen wird, validiert `ApkIntegrityVerifier` vo
 - **Gebündelte Zusammenfassungs-Benachrichtigungen:** Fasst gefundene oder installierte Updates ohne Benachrichtigungsflut zusammen und stößt `UpdatesWidgetProvider.notifyWidgetDataChanged` an, um das Startbildschirm-Widget synchron zu halten.
 - **Konfigurierbare Rollback-Sicherungen:** Vor einem Update archiviert ApkUp Basis- und Split-APKs innerhalb festgelegter Speicherlimits (bis 2 GB) und Aufbewahrungsfristen (7–30 Tage oder unbegrenzt) samt direkter Speicheranzeige und Löschmöglichkeit in Setup.
 
-- **Benutzer-Anleitung:** [Shizuku & Hintergrundinstallation](https://app.gitbook.com/s/XSPACE_AUTOMATION_DE/shizuku/background-installation)
+- **Benutzer-Anleitung:** [Shizuku & Hintergrundinstallation](https://app.gitbook.com/s/Nmaa58rrecpTXEF5P3cZ/shizuku/background-installation)

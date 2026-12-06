@@ -31,4 +31,4 @@ Diese Seite beschreibt ApkUps verschlüsselten Einstellungs-Speicher, das JSON-B
 - **RemoteViews-Regeln:** Verwendet ausschließlich `RemoteViews`-kompatible Layouts (`LinearLayout`, `FrameLayout`, `ImageView`, `TextView`, `ImageButton`, `ProgressBar`) ohne nicht unterstützte Elemente wie `<View>` (abgesichert über `lintDebug` `RemoteViewLayout`).
 - **Live-Sync & Schnell-Aktualisierung:** Liest `CachedUpdateSnapshot` plus Sichtbarkeitsregeln aus `Prefs` (`countVisibleWidgetUpdates`), öffnet bei Tipp `MainActivity` (`UpdatesNotification.UpdateAction`) und stößt über `ACTION_REFRESH_WIDGET` direkt `UpdatesWorker.launchImmediate(WorkManager)` an.
 
-- **Benutzer-Anleitung:** [Apps, Filter, Rollbacks & Sicherung](https://app.gitbook.com/s/XSPACE_AUTOMATION_DE/manage/app-management-and-backup)
+- **Benutzer-Anleitung:** [Apps, Filter, Rollbacks & Sicherung](https://app.gitbook.com/s/Nmaa58rrecpTXEF5P3cZ/manage/app-management-and-backup)

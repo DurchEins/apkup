@@ -39,4 +39,4 @@ Diese Seite beschreibt ApkUps Jetpack-Compose-Architektur im Material 3 Expressi
 - **3-Wege-WCAG-AAA-Solar-Umschalter:** Unterstützt `Auto / Light / Dark` mit `>= 7:1` AAA-Kontrast-Tokens, sauberer ARIA-Landmark-/Dialog-Semantik und responsive Reflow ab 320 px.
 - **Automatisiertes Qualitätstor (`website/scripts/check-a11y.mjs`):** Prüft alle 90 erzeugten HTML-Seiten auf AA/AAA-Kontraste, ARIA-Attribute, Überschriften-Hierarchie und Semantik.
 
-- **Benutzer-Anleitung:** [Barrierefreiheit & Accessible Mode](https://app.gitbook.com/s/XSPACE_GUIDES_DE/getting-started/accessibility) · **Vollständige Erklärung:** [`ACCESSIBILITY.md`](https://github.com/DurchEins/apkup/blob/main/ACCESSIBILITY.md)
+- **Benutzer-Anleitung:** [Barrierefreiheit & Accessible Mode](https://app.gitbook.com/s/89u3tnhLwuk4qWSAophU/getting-started/accessibility) · **Vollständige Erklärung:** [`ACCESSIBILITY.md`](https://github.com/DurchEins/apkup/blob/main/ACCESSIBILITY.md)

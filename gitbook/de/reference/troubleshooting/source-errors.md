@@ -62,7 +62,7 @@ Bei Update-Prüfungen und Downloads spricht ApkUp mit mehreren unabhängigen Anb
 
 - **Symptom:** `HTTP 403: API rate limit exceeded`.
 - **Ursache:** GitHub begrenzt anonyme Abfragen auf **60 Anfragen pro Stunde und IP**. Viele GitHub-Apps oder ein geteiltes VPN/WLAN verbrauchen das Kontingent rasch.
-- **Lösung:** Hinterlege einen kostenlosen **GitHub Personal Access Token** (erhöht das Limit auf **5.000 Anfragen/Stunde** und aktiviert gebündelte GraphQL-Abfragen). Folge der Anleitung [GitHub-, GitLab- & Codeberg-Token](https://app.gitbook.com/s/XSPACE_GUIDES_DE/sources/tokens) und trage ihn unter **Setup → GitHub → Token testen** ein.
+- **Lösung:** Hinterlege einen kostenlosen **GitHub Personal Access Token** (erhöht das Limit auf **5.000 Anfragen/Stunde** und aktiviert gebündelte GraphQL-Abfragen). Folge der Anleitung [GitHub-, GitLab- & Codeberg-Token](https://app.gitbook.com/s/89u3tnhLwuk4qWSAophU/sources/tokens) und trage ihn unter **Setup → GitHub → Token testen** ein.
 
 <a id="play-store-rate-limit"></a>
 ### Google Play Store Rate-Limit (`HTTP 429`)
@@ -135,8 +135,8 @@ Bei Update-Prüfungen und Downloads spricht ApkUp mit mehreren unabhängigen Anb
 <a id="fdroid-and-codeberg"></a>
 ## 8. F-Droid / IzzyOnDroid & Codeberg / Forgejo
 
-- **F-Droid / IzzyOnDroid:** Schlägt bei einem eigenen Repo die Zertifikatsprüfung (`TOFU` oder Fingerprint) fehl, öffne **Setup → F-Droid & IzzyOnDroid**, prüfe die HTTPS-URL samt 64-stelligem SHA-256-Fingerprint und lies den [F-Droid- & Index-V2-Guide](https://app.gitbook.com/s/XSPACE_GUIDES_DE/sources/fdroid-index-v2).
-- **Codeberg / Forgejo:** Selbstgehostete Forgejo-Instanzen müssen per `https://` erreichbar sein und den Standard-Endpunkt `/api/v1/repos/.../releases` anbieten. Für private Repos siehe [Token-Einrichtung](https://app.gitbook.com/s/XSPACE_GUIDES_DE/sources/tokens).
+- **F-Droid / IzzyOnDroid:** Schlägt bei einem eigenen Repo die Zertifikatsprüfung (`TOFU` oder Fingerprint) fehl, öffne **Setup → F-Droid & IzzyOnDroid**, prüfe die HTTPS-URL samt 64-stelligem SHA-256-Fingerprint und lies den [F-Droid- & Index-V2-Guide](https://app.gitbook.com/s/89u3tnhLwuk4qWSAophU/sources/fdroid-index-v2).
+- **Codeberg / Forgejo:** Selbstgehostete Forgejo-Instanzen müssen per `https://` erreichbar sein und den Standard-Endpunkt `/api/v1/repos/.../releases` anbieten. Für private Repos siehe [Token-Einrichtung](https://app.gitbook.com/s/89u3tnhLwuk4qWSAophU/sources/tokens).
 
 <a id="diagnostic-checklist"></a>
 ## 9. Schnelle Diagnose-Checkliste
