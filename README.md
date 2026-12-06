@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <a href="https://durcheins.github.io/apkup/"><i>Homepage</i></a> • <a href="#-features">Features</a> • <a href="#-downloads">Downloads</a> • <a href="#-screenshots">Screenshots</a> • <a href="#%EF%B8%8F-requirements--tech-stack">Requirements &amp; Tech Stack</a> • <a href="#-quick-guides">Quick-Guides</a> • <a href="#-troubleshooting--wiki">Wiki</a> • <a href="ACCESSIBILITY.md">Accessibility</a> • <a href="VERSIONING.md">Versioning</a> • <a href="#-support-apkup">Support</a> • <a href="#-translations">Translations</a>
+  <a href="https://durcheins.github.io/apkup/"><i>Homepage</i></a> • <a href="#-features">Features</a> • <a href="#-downloads">Downloads</a> • <a href="#-screenshots">Screenshots</a> • <a href="#%EF%B8%8F-requirements--tech-stack">Requirements &amp; Tech Stack</a> • <a href="#-quick-guides">Quick-Guides</a> • <a href="#-troubleshooting--wiki">Wiki</a> • <a href="ACCESSIBILITY.md">Accessibility</a> • <a href="VERSIONING.md">Versioning</a> • <a href="#-support-apkup">Support</a> • <a href="https://www.reddit.com/r/ApkUp/">Reddit</a> • <a href="#-translations">Translations</a>
 </p>
 
 <p align="center">
@@ -311,7 +311,7 @@ If ApkUp saves you time keeping your apps up to date, consider supporting its on
 > * ⭐ **Star** & 👁️ **Watch** the repository on **[GitHub](https://github.com/DurchEins/apkup)** (or **[GitLab](https://gitlab.com/DurchEins1/apkup)**)
 > * 👤 **Follow me** on **[GitHub (@DurchEins)](https://github.com/DurchEins)** for new releases and projects
 > * 💬 **Rate & review** ApkUp on **[Zapstore](https://zapstore.dev/apps/com.apkup)**, **[AlternativeTo](https://alternativeto.net/software/apkup/about/)**, **[APKPure](https://apkpure.com/apkup/com.apkup)**, **[itch.io](https://durcheins.itch.io/apkup)**, or **[Appteka](https://appteka.store/app/c0cr341070)**
-> * 🐛 **[Report bugs](https://github.com/DurchEins/apkup/issues)**, **[suggest features](https://github.com/DurchEins/apkup/issues)**, or share ApkUp with friends!
+> * 🐛 **[Report bugs](https://github.com/DurchEins/apkup/issues)**, **[suggest features](https://github.com/DurchEins/apkup/issues)**, or join discussions & beta feedback on **[Reddit (r/ApkUp)](https://www.reddit.com/r/ApkUp/)**!
 
 <p align="center">
   <picture>
