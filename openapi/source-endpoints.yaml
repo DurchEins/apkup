@@ -1,0 +1,375 @@
+openapi: 3.1.0
+info:
+  title: ApkUp Source Endpoints
+  version: 1.49.0
+  summary: External HTTP endpoints consumed by ApkUp and public project metadata.
+  description: |
+    Reference catalog of the external third-party HTTP endpoints that ApkUp reads on-device to discover Android app updates, verify F-Droid Index V2 catalogs, validate Personal Access Tokens, and fetch public sponsor metadata.
+
+    Important: ApkUp has **no** backend server of its own — all requests run directly on the user's device over HTTPS (`cleartextTrafficPermitted="false"`) with host-isolated credentials.
+  license:
+    name: GPL-3.0-or-later
+    url: https://www.gnu.org/licenses/gpl-3.0.html
+
+servers:
+  - url: https://api.github.com
+    description: GitHub REST & GraphQL API
+  - url: https://github.com
+    description: GitHub Web Atom Feeds (rate-limit fallback)
+  - url: https://gitlab.com
+    description: GitLab REST API v4 (or self-hosted GitLab host)
+  - url: https://codeberg.org
+    description: Codeberg / Forgejo REST API v1 (or self-hosted Forgejo host)
+  - url: https://apt.izzysoft.de/fdroid/repo
+    description: IzzyOnDroid F-Droid Index V2 repository (also https://f-droid.org/repo or custom HTTPS F-Droid repos)
+  - url: https://raw.githubusercontent.com
+    description: Raw GitHub repository files (ApkUp public sponsors metadata)
+
+tags:
+  - name: GitHub
+    description: Release lookups, GraphQL batching, PAT validation, and Atom fallback.
+  - name: GitLab
+    description: GitLab v4 releases permalink (including multi-level subgroups) and PAT check.
+  - name: Codeberg
+    description: Codeberg / Forgejo v1 releases API and token validation.
+  - name: F-Droid Index V2
+    description: Signed entry.jar manifest and streaming index-v2.json catalog.
+  - name: ApkUp Metadata
+    description: Public static JSON published by the ApkUp repository.
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: Optional Personal Access Token (GitHub / GitLab), stored encrypted on-device via Google Tink (AES-256-GCM) and scoped strictly to its configured host.
+    TokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: "Optional Codeberg / Forgejo token using header format `Authorization: token <PAT>`."
+
+  parameters:
+    OwnerParam:
+      name: owner
+      in: path
+      required: true
+      description: Repository owner or organization slug.
+      schema:
+        type: string
+        example: DurchEins
+    RepoParam:
+      name: repo
+      in: path
+      required: true
+      description: Repository name slug.
+      schema:
+        type: string
+        example: apkup
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Cached ETag for conditional requests (`304 Not Modified` does not consume GitHub quota).
+      schema:
+        type: string
+
+  headers:
+    X-RateLimit-Remaining:
+      description: Remaining API requests in the current window (GitHub / Forgejo).
+      schema:
+        type: integer
+    X-RateLimit-Limit:
+      description: Total API request limit in the current window.
+      schema:
+        type: integer
+    X-RateLimit-Reset:
+      description: UTC epoch seconds when the rate-limit window resets.
+      schema:
+        type: integer
+
+  schemas:
+    GitHubAsset:
+      type: object
+      properties:
+        name:
+          type: string
+          example: ApkUp-v1.49.0-build263.apk
+        browser_download_url:
+          type: string
+          format: uri
+        size:
+          type: integer
+          format: int64
+        digest:
+          type: string
+          nullable: true
+          example: sha256:e2e70b91751b4f16b5280a4f02ddf22bd0c483f182467ca252f49ee22fac634a
+    GitHubRelease:
+      type: object
+      properties:
+        tag_name:
+          type: string
+          example: v1.49.0
+        name:
+          type: string
+        body:
+          type: string
+          nullable: true
+        draft:
+          type: boolean
+        prerelease:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+        assets:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitHubAsset'
+    SponsorsManifest:
+      type: object
+      properties:
+        champions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        featured:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        supporters:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+paths:
+  /repos/{owner}/{repo}/releases/latest:
+    get:
+      tags: [GitHub]
+      summary: Fetch latest stable GitHub release
+      description: Used by `GitHubRepository.fetchLatestRelease` when pre-releases are disabled for the app.
+      servers:
+        - url: https://api.github.com
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OwnerParam'
+        - $ref: '#/components/parameters/RepoParam'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Latest non-draft, non-prerelease release metadata and APK assets.
+          headers:
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Reset:
+              $ref: '#/components/headers/X-RateLimit-Reset'
+          content:
+            application/vnd.github+json:
+              schema:
+                $ref: '#/components/schemas/GitHubRelease'
+        '304':
+          description: Cached ETag still valid.
+        '403':
+          description: Unauthenticated IP rate limit exhausted (triggers Atom fallback / cooldown).
+
+  /repos/{owner}/{repo}/releases:
+    get:
+      tags: [GitHub]
+      summary: List recent GitHub releases (including pre-releases)
+      description: Used by `GitHubRepository.fetchLatestRelease` with `per_page=5` when pre-release channels are enabled.
+      servers:
+        - url: https://api.github.com
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OwnerParam'
+        - $ref: '#/components/parameters/RepoParam'
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 5
+      responses:
+        '200':
+          description: List of recent releases.
+          content:
+            application/vnd.github+json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GitHubRelease'
+
+  /graphql:
+    post:
+      tags: [GitHub]
+      summary: Batch-fetch latest releases for up to 20 repositories
+      description: Used by `GitHubRepository.fetchBatchViaGraphQl` when a GitHub Personal Access Token is configured, checking 20 repositories per call.
+      servers:
+        - url: https://api.github.com
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query, variables]
+              properties:
+                query:
+                  type: string
+                variables:
+                  type: object
+                  additionalProperties:
+                    type: string
+      responses:
+        '200':
+          description: GraphQL payload keyed by repository alias (`r0`, `r1`, ...).
+          headers:
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Reset:
+              $ref: '#/components/headers/X-RateLimit-Reset'
+
+  /user:
+    get:
+      tags: [GitHub]
+      summary: Validate GitHub PAT and read live quota headers
+      description: Called by Setup's **Test Token** button to verify authentication and update remaining quota telemetry.
+      servers:
+        - url: https://api.github.com
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Authenticated user profile with `x-ratelimit-*` headers.
+        '401':
+          description: Invalid or revoked token.
+
+  /{owner}/{repo}/releases.atom:
+    get:
+      tags: [GitHub]
+      summary: Lightweight Atom release feed fallback
+      description: Fallback used when unauthenticated GitHub REST rate limits are exhausted (`HTTP 403` / `429`), paired with `/releases/expanded_assets/{tag}` when needed.
+      servers:
+        - url: https://github.com
+      parameters:
+        - $ref: '#/components/parameters/OwnerParam'
+        - $ref: '#/components/parameters/RepoParam'
+      responses:
+        '200':
+          description: Atom XML feed containing recent release tags.
+
+  /api/v4/projects/{encodedSlug}/releases/permalink/latest:
+    get:
+      tags: [GitLab]
+      summary: Fetch latest GitLab project release (supports nested subgroups)
+      description: Supports multi-level subgroup slugs URL-encoded as a single path segment (e.g., `org%2Fgroup%2Fapp`). Reads `RateLimit-Remaining` and `RateLimit-Reset` headers.
+      servers:
+        - url: https://gitlab.com
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - name: encodedSlug
+          in: path
+          required: true
+          description: URL-encoded `group/project` or `org/subgroup/project` path.
+          schema:
+            type: string
+            example: AuroraOSS%2FAuroraStore
+      responses:
+        '200':
+          description: Latest GitLab release with downloadable APK asset links.
+
+  /api/v4/user:
+    get:
+      tags: [GitLab]
+      summary: Validate GitLab Personal Access Token (`read_api`)
+      servers:
+        - url: https://gitlab.com
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Valid GitLab PAT.
+        '401':
+          description: Invalid or insufficient token.
+
+  /api/v1/repos/{owner}/{repo}/releases:
+    get:
+      tags: [Codeberg]
+      summary: List Codeberg / Forgejo v1 repository releases
+      description: Used by `CodebergRepository` against `codeberg.org` or custom self-hosted Forgejo instances.
+      servers:
+        - url: https://codeberg.org
+      security:
+        - {}
+        - TokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OwnerParam'
+        - $ref: '#/components/parameters/RepoParam'
+      responses:
+        '200':
+          description: Array of release objects with APK assets.
+
+  /api/v1/user:
+    get:
+      tags: [Codeberg]
+      summary: Validate Codeberg / Forgejo Personal Access Token
+      servers:
+        - url: https://codeberg.org
+      security:
+        - TokenAuth: []
+      responses:
+        '200':
+          description: Valid Codeberg/Forgejo token.
+
+  /entry.jar:
+    get:
+      tags: [F-Droid Index V2]
+      summary: Fetch cryptographically signed Index V2 entrypoint (`entry.jar`)
+      description: Verified in `FDroidIndexEngine` (4 MB cap) against the pinned 64-char X.509 certificate fingerprint (or TOFU-pinned on first sync) before trusting `entry.json` hashes and incremental diff paths.
+      servers:
+        - url: https://apt.izzysoft.de/fdroid/repo
+      responses:
+        '200':
+          description: Signed JAR archive containing `entry.json`.
+
+  /index-v2.json:
+    get:
+      tags: [F-Droid Index V2]
+      summary: Stream full F-Droid Index V2 catalog (`index-v2.json`)
+      description: Streamed sequentially via Gson `JsonReader` (materializing only packages present on the device) after SHA-256 verification against `entry.json`.
+      servers:
+        - url: https://apt.izzysoft.de/fdroid/repo
+      responses:
+        '200':
+          description: Full Index V2 JSON catalog.
+
+  /DurchEins/apkup/main/sponsors.json:
+    get:
+      tags: [ApkUp Metadata]
+      summary: Fetch ApkUp's public sponsors manifest
+      description: Static JSON manifest maintained in the ApkUp repository for sponsor badges and attribution.
+      servers:
+        - url: https://raw.githubusercontent.com
+      responses:
+        '200':
+          description: Sponsors JSON lists (`champions`, `featured`, `supporters`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SponsorsManifest'

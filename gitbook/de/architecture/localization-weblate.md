@@ -1,0 +1,27 @@
+---
+description: 9-sprachige Lokalisierung (strings.xml & Astro i18n), Hosted Weblate, In-App-Changelog-Parser, Fastlane-Metadaten und adaptive SVGs.
+icon: language
+---
+
+# Lokalisierung, Weblate & Assets
+
+Diese Seite beschreibt ApkUps 9-sprachige Lokalisierungsarchitektur, die Weblate-Synchronisierung, die Struktur der In-App-Changelog-Assets sowie Vektor-/SVG-Grafiken.
+
+## 1. 9-Sprachen-Lokalisierung (`strings.xml` & `website/src/i18n/`)
+
+- **Unterstützte Sprachen:** Englisch (`values`), Deutsch (`values-de`), Spanisch (`values-es`), Französisch (`values-fr`), Italienisch (`values-it`), Japanisch (`values-ja`), Portugiesisch (`values-pt`), Russisch (`values-ru`) und Vereinfachtes Chinesisch (`values-zh-rCN`).
+- **Hosted-Weblate-Anbindung:** Community-Übersetzungen fließen über [Hosted Weblate](https://hosted.weblate.org/engage/apkup/) ein, während Entwickler-PRs alle 9 `strings.xml`-Dateien und `website/src/i18n/*.json` synchron halten.
+- **Automatisierte Paritätsprüfungen:** `AccessibilityAuditTest` und `lintDebug` (`UnusedResources` / fehlende Übersetzungen) sichern die String-Konsistenz über alle Sprachpakete hinweg ab.
+
+## 2. In-App-Changelog-Asset-Pipeline (`app/src/main/assets/changelog/`)
+
+- **Meilenstein-Dateipaare:** Jeder Minor-Meilenstein führt genau ein Paar `<Major>.<Minor>_de.md` und `<Major>.<Minor>_en.md` (z. B. `1.47_de.md` und `1.47_en.md`), während ältere Meilenstein-Dateien konsequent entfernt werden.
+- **Parser (`ChangelogBottomSheet.kt`):**
+  - Gruppiert Releases unter aufklappbare Monats-Überschriften (`## Monat Jahr`) anhand echter Git-Release-Daten.
+  - Parst Release-Kopfzeilen (`### Datum | Version | Badge`), optionale Highlight-Banner (`> [Banner] Titel | Badge`), Hauptpunkte (`- **Titel** Beschreibung`) sowie Unterpunkte (`- ↳ **Titel** Beschreibung`).
+  - Bereinigt versehentliche Inline-Markdown-Zeichen (`cleanInlineMarkdown`), damit UI-Texte sauber bleiben.
+
+## 3. Metadaten & Vektor-Assets
+
+- **Fastlane-Store-Metadaten (`fastlane/metadata/android/`):** Pflegt `title.txt`, `short_description.txt`, `full_description.txt`, Release-Notes und Screenshots für Store- und Mirror-Plattformen.
+- **Adaptive Dark/Light-SVGs (`.github/assets/`):** Die `README.md` bindet über `<picture>`-Elemente und `prefers-color-scheme`-Media-Queries gestochen scharfe Banner, Trennlinien und Footer-Pills für Hell- und Dunkelmodus ein.

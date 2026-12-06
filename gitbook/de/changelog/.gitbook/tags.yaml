@@ -1,0 +1,16 @@
+releases:
+  label: Releases
+  color: orange
+  kind: category
+feature:
+  label: Feature-Update
+  parent: releases
+  color: purple
+patch:
+  label: Patch & Fix
+  parent: releases
+  color: blue
+major:
+  label: Major-Update
+  parent: releases
+  color: orange
