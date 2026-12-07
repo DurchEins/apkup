@@ -615,7 +615,8 @@ class SettingsViewModel(
 	fun addFDroidRepoConfig(
 		rawUrl: String,
 		explicitName: String = "",
-		explicitFingerprint: String = ""
+		explicitFingerprint: String = "",
+		allowLanHosts: Boolean = true
 	): Result<FDroidRepoConfig> {
 		val parsedResult = FDroidRepoConfig.parseShareInput(
 			rawUrl = rawUrl,
@@ -624,7 +625,7 @@ class SettingsViewModel(
 		)
 		val repo = parsedResult.getOrElse { return Result.failure(it) }
 		val host = repo.url.toHttpUrlOrNull()?.host.orEmpty()
-		if (!RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = true)) {
+		if (!RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = allowLanHosts)) {
 			return Result.failure(IllegalArgumentException("Disallowed repository host: $host"))
 		}
 		if (!prefs.addCustomFDroidRepo(repo)) {

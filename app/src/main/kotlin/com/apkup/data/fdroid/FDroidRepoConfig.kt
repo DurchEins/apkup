@@ -92,10 +92,22 @@ data class FDroidRepoConfig(
         fun isValidSha256Fingerprint(hex: String): Boolean =
             hex.length == 64 && hex.all { it in '0'..'9' || it in 'A'..'F' }
 
+        private fun rewriteFDroidSchemeToHttps(rawUrl: String): String {
+            val trimmed = rawUrl.trim()
+            return if (
+                trimmed.startsWith("fdroidrepo://", ignoreCase = true) ||
+                trimmed.startsWith("fdroidrepos://", ignoreCase = true)
+            ) {
+                "https://" + trimmed.substringAfter("://")
+            } else {
+                trimmed
+            }
+        }
+
         /**
          * Parses an F-Droid repository URL or share link such as:
          * `https://apt.izzysoft.de/fdroid/repo?fingerprint=3BF0D6...`
-         * Strictly enforces `https://` (or `fdroidrepo://`) scheme and strips query/fragment
+         * Strictly enforces `https://` (or `fdroidrepo://` / `fdroidrepos://`) scheme and strips query/fragment
          * parameters from the base URL. Fingerprint is optional (TOFU-pinned on first verified JAR).
          */
         fun parseShareInput(
@@ -104,12 +116,7 @@ data class FDroidRepoConfig(
             explicitFingerprint: String = "",
             requireFingerprint: Boolean = false
         ): Result<FDroidRepoConfig> {
-            val trimmed = rawUrl.trim()
-            val candidateUrl = if (trimmed.startsWith("fdroidrepo://", ignoreCase = true)) {
-                "https://" + trimmed.substringAfter("://")
-            } else {
-                trimmed
-            }
+            val candidateUrl = rewriteFDroidSchemeToHttps(rawUrl)
             val parsed = candidateUrl.toHttpUrlOrNull()
                 ?: return Result.failure(IllegalArgumentException("Invalid HTTPS repository URL"))
             if (!parsed.scheme.equals("https", ignoreCase = true)) {
@@ -164,12 +171,7 @@ data class FDroidRepoConfig(
         }
 
         fun normalizeRepoBaseUrl(rawUrl: String?): String? {
-            val trimmed = rawUrl?.trim().orEmpty()
-            val candidate = if (trimmed.startsWith("fdroidrepo://", ignoreCase = true)) {
-                "https://" + trimmed.substringAfter("://")
-            } else {
-                trimmed
-            }
+            val candidate = rewriteFDroidSchemeToHttps(rawUrl.orEmpty())
             val parsed = candidate.toHttpUrlOrNull() ?: return null
             if (!parsed.scheme.equals("https", ignoreCase = true)) return null
             return parsed.newBuilder().query(null).fragment(null).build().toString().trimEnd('/')

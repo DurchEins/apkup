@@ -10,8 +10,11 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.work.WorkManager
 import com.apkup.BuildConfig
 import com.apkup.R
+import com.apkup.data.deeplink.DeepLinkAction
+import com.apkup.data.deeplink.DeepLinkParser
 import com.apkup.data.selfupdate.SelfUpdateInfo
 import com.apkup.data.selfupdate.SelfUpdateState
+import com.apkup.data.snack.SnackVisualType
 import com.apkup.data.snack.TextSnack
 import com.apkup.data.ui.Screen
 import com.apkup.prefs.Prefs
@@ -20,6 +23,7 @@ import com.apkup.util.Downloader
 import com.apkup.util.InstallPart
 import com.apkup.util.SessionInstaller
 import com.apkup.util.SnackBar
+import com.apkup.util.Stringer
 import com.apkup.util.UpdatesNotification
 import com.apkup.worker.UpdatesWorker
 import kotlinx.coroutines.CancellationException
@@ -46,7 +50,8 @@ class MainViewModel(
     private val selfUpdateRepository: SelfUpdateRepository? = null,
     private val downloader: Downloader? = null,
     private val sessionInstaller: SessionInstaller? = null,
-    private val snackBar: SnackBar? = null
+    private val snackBar: SnackBar? = null,
+    private val stringer: Stringer? = null
 ) : ViewModel() {
     val screens = listOf(Screen.Apps, Screen.Updates, Screen.Settings)
 
@@ -70,6 +75,15 @@ class MainViewModel(
 
     private val _selfUpdateState = MutableStateFlow<SelfUpdateState>(SelfUpdateState.Idle)
     val selfUpdateState: StateFlow<SelfUpdateState> = _selfUpdateState.asStateFlow()
+
+    private val _pendingDeepLinkAction = MutableStateFlow<DeepLinkAction?>(null)
+    val pendingDeepLinkAction: StateFlow<DeepLinkAction?> = _pendingDeepLinkAction.asStateFlow()
+
+    private val consumedDeepLinkIntentTokens = ArrayDeque<Int>()
+
+    fun dismissPendingDeepLink() {
+        _pendingDeepLinkAction.value = null
+    }
 
     fun getInitialSourceSelection(): OnboardingSourceSelection = OnboardingSourceSelection(
         usePlay = prefs.usePlay.get(),
@@ -319,13 +333,48 @@ class MainViewModel(
     fun processIntent(
         intent: Intent,
         updatesViewModel: UpdatesViewModel,
-        navController: NavController
+        navController: NavController,
+        context: Context? = null
     ) {
         if (intent.action == UpdatesNotification.UpdateAction) {
             intent.action = null
             navigateTo(navController, Screen.Updates.route)
             if (prefs.hasCompletedOnboarding.get()) {
                 updatesViewModel.refresh()
+            }
+            return
+        }
+
+        if (intent.action == Intent.ACTION_VIEW) {
+            val isFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+            val rawUri = intent.dataString?.trim()
+            val intentToken = System.identityHashCode(intent)
+            intent.data = null
+            if (isFromHistory || rawUri.isNullOrEmpty()) {
+                return
+            }
+            if (intentToken in consumedDeepLinkIntentTokens) {
+                return
+            }
+            if (consumedDeepLinkIntentTokens.size >= 32) {
+                consumedDeepLinkIntentTokens.removeFirst()
+            }
+            consumedDeepLinkIntentTokens.addLast(intentToken)
+
+            when (val action = DeepLinkParser.parse(rawUri)) {
+                is DeepLinkAction.Invalid -> {
+                    Log.w("MainViewModel", "Rejected incoming deep link (${action.reason})")
+                    val msg = stringer?.get(R.string.deeplink_error_generic)
+                        ?: context?.getString(R.string.deeplink_error_generic)
+                        ?: "Invalid or unsupported link"
+                    snackBar?.snackBar(
+                        viewModelScope,
+                        TextSnack(msg, visualType = SnackVisualType.ERROR)
+                    )
+                }
+                else -> {
+                    _pendingDeepLinkAction.value = action
+                }
             }
         }
     }
