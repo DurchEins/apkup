@@ -798,7 +798,7 @@ class SessionInstaller internal constructor(
                 allowDowngrade = allowDowngrade
             )
 
-            // Always bind session to `-p packageName` and preserve original installingPackageName (F-12a, HIGH-01)
+            // Bind the full install session to the expected package without inheriting old APKs.
             val installerPkg = resolvePreservedInstallerPackage(ctx, packageName)
             val needsLowTargetBypass = stagedFiles.firstOrNull()?.second?.let { f ->
                 ApkCompatibilityChecker.checkStagedTarget(ctx, f.parentFile ?: f).needsLowTargetSdkBypass
@@ -813,7 +813,7 @@ class SessionInstaller internal constructor(
                 if (needsLowTargetBypass && Build.VERSION.SDK_INT >= 34) {
                     add("--bypass-low-target-sdk-block")
                 }
-                add("-p")
+                add("--pkg")
                 add(packageName)
                 add("-i")
                 add(installerPkg)
