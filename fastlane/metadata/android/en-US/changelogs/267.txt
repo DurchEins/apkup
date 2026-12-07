@@ -1,0 +1,4 @@
+New in ApkUp v1.50.1:
+- Bare ApkUp app links now open the app cleanly without an error message
+- Wider, cleaner in-app self-update dialog readability
+- Added r/ApkUp community link in changelogs

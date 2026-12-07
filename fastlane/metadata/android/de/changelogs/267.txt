@@ -1,0 +1,4 @@
+Neu in ApkUp v1.50.1:
+- Direktes Öffnen über den einfachen ApkUp-App-Link ohne Fehlermeldung
+- Breiterer, besser lesbarer In-App-Update-Dialog
+- Verlinkung der neuen Reddit-Community r/ApkUp im Changelog

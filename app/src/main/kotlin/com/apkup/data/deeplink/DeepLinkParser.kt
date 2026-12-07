@@ -44,6 +44,8 @@ sealed interface DeepLinkAction {
     data class Invalid(
         val reason: DeepLinkRejectReason
     ) : DeepLinkAction
+
+    data object OpenApp : DeepLinkAction
 }
 
 object DeepLinkParser {
@@ -128,11 +130,14 @@ object DeepLinkParser {
         }
 
         val segments = parsed.pathSegments.filter { it.isNotEmpty() }
-        if (segments.size < 3 ||
+        if (segments.size < 2 ||
             !segments[0].equals("apkup", ignoreCase = true) ||
             !segments[1].equals("open", ignoreCase = true)
         ) {
             return DeepLinkAction.Invalid(DeepLinkRejectReason.UNSUPPORTED_SCHEME_OR_HOST)
+        }
+        if (segments.size == 2) {
+            return DeepLinkAction.OpenApp
         }
 
         return when (segments[2].lowercase(Locale.ROOT)) {
