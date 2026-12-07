@@ -28,10 +28,11 @@ Complete release history for ApkUp (<code class="expression">space.vars.latest_v
 ### Direct App Links
 
 - **Direct App Links for ApkUp** Verified web links (`https://durcheins.github.io/apkup/open/`) and supported links pointing to ApkUp now open straight inside the app and display a clear confirmation dialog before adding new sources or apps.
+- **New Reddit Community [r/ApkUp](https://www.reddit.com/r/ApkUp/)** Our official subreddit for questions, tips, release discussions, and feedback is now linked in Support — drop by anytime, I look forward to lively discussions and exchanging ideas with you!
 
 ### General Improvements
 
-- **General Improvements** Added the official Reddit community link (`r/ApkUp`) in Support, organized the companion website footer cleanly, hardened external link handling, and applied stability refinements across the app.
+- **General Improvements** Organized the companion website footer cleanly, hardened external link handling, and applied stability refinements across the app.
 - **Quick Side Note** After learning thirty-four languages in one sprint, the translation parser now dreams fluently in Icelandic and Maltese, while the new App Links catch every shortcut without needing a GPS.
 {% endupdate %}
 

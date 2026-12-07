@@ -160,6 +160,34 @@ class ChangelogBottomSheetTest {
     }
 
     @Test
+    fun `extractCleanReleaseNotes strips footer rules, feedback headings, and HTML mirror blocks`() {
+        val rawBody = """
+            ### 🌍 34 Languages
+            - **34 Languages Including All European Locales:** Full EU coverage.
+
+            ### ✨ General Improvements
+            - **General Improvements:** Polished UI.
+
+            ---
+
+            ### 💬 Feedback, Bugs & Ideas
+            Open an issue!
+
+            <details>
+            <summary>Installation</summary>
+            - **VirusTotal Check:** Click here.
+            </details>
+        """.trimIndent()
+
+        val entries = extractCleanReleaseNotes(rawBody)
+        assertEquals(2, entries.size)
+        assertEquals("34 Languages Including All European Locales", entries[0].title)
+        assertEquals("Full EU coverage.", entries[0].description)
+        assertEquals("General Improvements", entries[1].title)
+        assertEquals("Polished UI.", entries[1].description)
+    }
+
+    @Test
     fun `production changelog assets parse into real monthly accordion sections with banners on every feature release`() {
         val assetDir = sequenceOf(
             File("src/main/assets/changelog"),

@@ -1,6 +1,6 @@
 New in ApkUp v1.50.0:
-• 34 languages (all European locales, Japanese & Chinese) with a searchable language picker
-• Tappable source badges directly on Apps and Updates cards
-• Preserved original app install origin across updates & exact filter counts
-• Direct App Links for ApkUp with guided confirmation before importing
-• ObtainX v2 schema support, improved starred repo detection & official Reddit (r/ApkUp)
+• 34 languages (all European locales, Japanese & Chinese) with searchable picker
+• Tappable source badges on Apps/Updates, preserved app origin & exact filters
+• Enhanced ObtainX v2 schema support & starred repo detection
+• Direct App Links for ApkUp with guided confirmation
+• New official subreddit https://www.reddit.com/r/ApkUp/ — looking forward to lively discussions!
