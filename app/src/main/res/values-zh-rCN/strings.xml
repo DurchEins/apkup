@@ -854,4 +854,12 @@
     <string name="settings_backup_import_combined_desc">自动识别 ApkUp、Obtainium、ObtainX 与 App Watcher 文件，或从 Git 星标导入。</string>
     <string name="settings_backup_import_file_short">从文件</string>
     <string name="settings_backup_import_stars_short">从星标</string>
+    <string name="apps_updated_via_pill">通过 %1$s 更新</string>
+    <string name="obtainium_import_section_store_apps">通过 F-Droid / IzzyOnDroid 安装 (%1$d)</string>
+    <string name="obtainium_import_store_line">%1$s (%2$d): %3$s</string>
+    <string name="obtainium_skip_reason_invalid_pkg">无效的软件包 ID</string>
+    <string name="obtainium_skip_reason_unsupported_source">不支持的更新源</string>
+    <string name="obtainium_skip_reason_invalid_url">无效或不安全的 URL</string>
+    <string name="obtainium_import_success_summary">已导入 %1$d 个应用关联、%2$d 个软件源、%3$d 个关注应用。</string>
+    <string name="starred_import_review_hint">请在下方核对所选项并点击导入。</string>
 </resources>

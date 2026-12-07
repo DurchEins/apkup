@@ -97,6 +97,7 @@ object StarredReposManager {
     private val APK_FILENAME_PKG_REGEX = Regex("""^([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+?)(?:[-_.]v?\d.*)?\.apk$""", RegexOption.IGNORE_CASE)
     private val APK_LINK_REGEX = Regex("""[^\s)"']+\.apk""", RegexOption.IGNORE_CASE)
     private val GENERIC_PKG_PREFIXES = setOf("app", "build", "signed", "release", "debug", "universal")
+    private val GENERIC_LOCAL_REPO_NAMES = setOf("app", "apps", "android", "mobile", "client", "manager")
     private val ANDROID_HINT_KEYWORDS = setOf(
         "android",
         "apk",
@@ -505,21 +506,50 @@ object StarredReposManager {
             pkgsByForgeRepo.getOrPut(key) { mutableListOf() }.add(pkg)
         }
 
-        val candidates = repos
-            .distinctBy { it.forge.typeKey to it.fullSlug.lowercase(Locale.ROOT) }
-            .map { item ->
-                val lookupKey = item.forge.typeKey to item.fullSlug.lowercase(Locale.ROOT)
-                val canonicalHost = when (item.forge) {
-                    StarredForge.GITHUB -> "github.com"
-                    StarredForge.GITLAB -> "gitlab.com"
-                    StarredForge.CODEBERG -> "codeberg.org"
-                }
-                val fdroidKey = "$canonicalHost/${item.fullSlug.trim().trim('/').lowercase(Locale.ROOT).removeSuffix(".git")}"
-                val directPkgs = pkgsByForgeRepo[lookupKey].orEmpty()
-                val fdroidPkgs = fdroidRepoToPkgs[fdroidKey].orEmpty()
-                val matchedPkgs = (directPkgs + fdroidPkgs).distinct()
-                val installedPkg = matchedPkgs.firstOrNull { it in installedAppsByPkg }
-                val chosenPkg = installedPkg ?: matchedPkgs.firstOrNull()
+        val distinctRepos = repos.distinctBy { it.forge.typeKey to it.fullSlug.lowercase(Locale.ROOT) }
+        val directMatchedAll = hashSetOf<String>()
+        val precomputedDirect = distinctRepos.associate { item ->
+            val lookupKey = item.forge.typeKey to item.fullSlug.lowercase(Locale.ROOT)
+            val canonicalHost = when (item.forge) {
+                StarredForge.GITHUB -> "github.com"
+                StarredForge.GITLAB -> "gitlab.com"
+                StarredForge.CODEBERG -> "codeberg.org"
+            }
+            val fdroidKey = "$canonicalHost/${item.fullSlug.trim().trim('/').lowercase(Locale.ROOT).removeSuffix(".git")}"
+            val directPkgs = pkgsByForgeRepo[lookupKey].orEmpty()
+            val fdroidPkgs = fdroidRepoToPkgs[fdroidKey].orEmpty()
+            val combined = (directPkgs + fdroidPkgs).distinct()
+            directMatchedAll.addAll(combined)
+            lookupKey to combined
+        }
+
+        val localMatchCandidates = HashMap<Pair<String, String>, String>()
+        val localMatchCountByPkg = HashMap<String, Int>()
+        for (item in distinctRepos) {
+            val lookupKey = item.forge.typeKey to item.fullSlug.lowercase(Locale.ROOT)
+            if (precomputedDirect[lookupKey].orEmpty().isNotEmpty()) continue
+            val localPkg = findUnambiguousLocalInstalledMatch(
+                item = item,
+                installedAppsByPkg = installedAppsByPkg,
+                alreadyBoundPackages = mergedByPkg.keys + directMatchedAll
+            )
+            if (localPkg != null) {
+                localMatchCandidates[lookupKey] = localPkg
+                localMatchCountByPkg[localPkg] = (localMatchCountByPkg[localPkg] ?: 0) + 1
+            }
+        }
+
+        val candidates = distinctRepos.map { item ->
+            val lookupKey = item.forge.typeKey to item.fullSlug.lowercase(Locale.ROOT)
+            val directAndFdroidPkgs = precomputedDirect[lookupKey].orEmpty()
+            val localMatchedPkg = localMatchCandidates[lookupKey]?.takeIf { localMatchCountByPkg[it] == 1 }
+            val matchedPkgs = if (directAndFdroidPkgs.isNotEmpty()) {
+                directAndFdroidPkgs
+            } else {
+                listOfNotNull(localMatchedPkg)
+            }
+            val installedPkg = matchedPkgs.firstOrNull { it in installedAppsByPkg }
+            val chosenPkg = installedPkg ?: matchedPkgs.firstOrNull()
                 val existingCustom = if (chosenPkg != null) customBindings[chosenPkg] else null
                 val baseBinding = RepoBinding(
                     type = item.forge.typeKey,
@@ -564,6 +594,51 @@ object StarredReposManager {
         }
         val descLower = item.description.lowercase(Locale.ROOT)
         return ANDROID_HINT_KEYWORDS.any { kw -> descLower.contains(kw) }
+    }
+
+    private fun normalizeMatchToken(raw: String): String =
+        raw.trim().lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]"), "")
+
+    private fun findUnambiguousLocalInstalledMatch(
+        item: StarredRepoItem,
+        installedAppsByPkg: Map<String, String>,
+        alreadyBoundPackages: Set<String>
+    ): String? {
+        if (installedAppsByPkg.isEmpty()) return null
+        val slugParts = item.fullSlug.trim().trim('/').split('/').filter { it.isNotBlank() }
+        if (slugParts.size < 2) return null
+        val ownerRaw = slugParts.first().lowercase(Locale.ROOT)
+        val repoRaw = slugParts.last().removeSuffix(".git")
+        val normRepo = normalizeMatchToken(repoRaw)
+        if (normRepo.length < 4) return null
+
+        val ownerTokens = ownerRaw.split('-', '_', '.')
+            .map { normalizeMatchToken(it) }
+            .filter { it.length >= 4 }
+            .plus(normalizeMatchToken(ownerRaw).takeIf { it.length >= 4 })
+            .filterNotNull()
+            .distinct()
+        val hasHint = hasAndroidHint(item)
+        val isGenericRepoName = normRepo in GENERIC_LOCAL_REPO_NAMES
+
+        val matches = installedAppsByPkg.entries.mapNotNull { (pkg, appName) ->
+            if (pkg in alreadyBoundPackages) return@mapNotNull null
+            val pkgLower = pkg.lowercase(Locale.ROOT)
+            val pkgSegments = pkgLower.split('.').map { normalizeMatchToken(it) }
+            val pkgTail = pkgSegments.lastOrNull().orEmpty()
+            val normAppName = normalizeMatchToken(appName)
+            val nameMatches = normRepo == normAppName || normRepo == pkgTail
+            if (!nameMatches) return@mapNotNull null
+
+            val ownerInPackage = ownerTokens.any { token ->
+                pkgSegments.any { seg -> seg == token || seg.contains(token) }
+            }
+            if (!ownerInPackage && (!hasHint || isGenericRepoName)) {
+                return@mapNotNull null
+            }
+            pkg
+        }
+        return matches.singleOrNull()
     }
 
     private fun newForgeApiRequest(
@@ -728,7 +803,9 @@ object StarredReposManager {
             }
 
             if (detectPackageId && detectedPkg == null) {
-                // Stage 2: Check default `app/` first, then discover multi-module paths from settings.gradle(.kts)
+                // Stage 2: Check default `app/` first, then discover multi-module paths from
+                // root and `android/` settings.gradle(.kts), plus Flutter/KMP/root conventions.
+                val probedModules = linkedSetOf("app")
                 detectedPkg = probeGradleModuleFiles(
                     okHttpClient = okHttpClient,
                     forge = forge,
@@ -755,9 +832,10 @@ object StarredReposManager {
                     )
                     if (!settingsText.isNullOrBlank()) {
                         val candidateModules = extractGradleModulePaths(settingsText)
-                            .filterNot { it == "app" }
+                            .filterNot { it in probedModules }
                             .take(4)
                         for (moduleDir in candidateModules) {
+                            probedModules.add(moduleDir)
                             detectedPkg = probeGradleModuleFiles(
                                 okHttpClient = okHttpClient,
                                 forge = forge,
@@ -768,6 +846,57 @@ object StarredReposManager {
                             )
                             if (detectedPkg != null) break
                         }
+                    }
+                }
+                if (detectedPkg == null) {
+                    val androidSettingsText = fetchRepoRawFileText(
+                        okHttpClient = okHttpClient,
+                        forge = forge,
+                        baseUrl = baseHttpUrl,
+                        slugParts = parts,
+                        relativePath = "android/settings.gradle.kts",
+                        token = token
+                    ) ?: fetchRepoRawFileText(
+                        okHttpClient = okHttpClient,
+                        forge = forge,
+                        baseUrl = baseHttpUrl,
+                        slugParts = parts,
+                        relativePath = "android/settings.gradle",
+                        token = token
+                    )
+                    if (!androidSettingsText.isNullOrBlank()) {
+                        val androidModules = extractGradleModulePaths(androidSettingsText)
+                            .map { "android/${it.trim('/')}" }
+                            .filterNot { it in probedModules }
+                            .take(4)
+                        for (moduleDir in androidModules) {
+                            probedModules.add(moduleDir)
+                            detectedPkg = probeGradleModuleFiles(
+                                okHttpClient = okHttpClient,
+                                forge = forge,
+                                baseUrl = baseHttpUrl,
+                                slugParts = parts,
+                                moduleDir = moduleDir,
+                                token = token
+                            )
+                            if (detectedPkg != null) break
+                        }
+                    }
+                }
+                if (detectedPkg == null) {
+                    val fallbackModules = listOf("android/app", "composeApp", "androidApp", "mobile", "")
+                        .filterNot { it in probedModules }
+                    for (moduleDir in fallbackModules) {
+                        probedModules.add(moduleDir)
+                        detectedPkg = probeGradleModuleFiles(
+                            okHttpClient = okHttpClient,
+                            forge = forge,
+                            baseUrl = baseHttpUrl,
+                            slugParts = parts,
+                            moduleDir = moduleDir,
+                            token = token
+                        )
+                        if (detectedPkg != null) break
                     }
                 }
             }

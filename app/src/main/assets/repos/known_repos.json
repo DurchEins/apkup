@@ -35,6 +35,11 @@
     "repo": "ImranR98/Obtainium"
   },
   {
+    "package": "dev.bikram.obtainx",
+    "type": "github",
+    "repo": "bikram-agarwal/ObtainX"
+  },
+  {
     "package": "com.kunzisoft.keepass.free",
     "type": "github",
     "repo": "Kunzisoft/KeePassDX",

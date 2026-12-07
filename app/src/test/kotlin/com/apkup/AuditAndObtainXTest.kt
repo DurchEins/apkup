@@ -2,6 +2,7 @@ package com.apkup
 
 import android.content.SharedPreferences
 import com.apkup.data.obtainium.ObtainiumManager
+import com.apkup.data.obtainium.ObtainiumSkipReason
 import com.apkup.data.ui.ApkMirrorSource
 import com.apkup.data.ui.AppInstalled
 import com.apkup.data.ui.AppUpdate
@@ -317,6 +318,100 @@ class AuditAndObtainXTest {
         // Clearing disk prefs proves volatileSecretFallback was cleaned up on successful encrypt
         sharedPrefs.edit().clear().commit()
         assertNull(backend.getString("githubToken", null))
+    }
+
+    @Test
+    fun `ObtainX v2 schemaVersion 2, detailed preview breakdown, backup strict check, and merge diff counts`() {
+        val obtainXExportV2 = """
+            {
+              "schemaVersion": 2,
+              "apps": [
+                {
+                  "id": "org.schabi.newpipe",
+                  "url": "https://github.com/TeamNewPipe/NewPipe",
+                  "name": "NewPipe"
+                },
+                {
+                  "id": "org.fdroid.fdroid",
+                  "url": "https://f-droid.org/packages/org.fdroid.fdroid/",
+                  "name": "F-Droid"
+                },
+                {
+                  "id": "de.izzy.sample",
+                  "url": "https://apt.izzysoft.de/fdroid/index/apk/de.izzy.sample",
+                  "name": "IzzyApp"
+                },
+                {
+                  "id": "com.example.unsupported",
+                  "url": "https://apkpure.com/app/com.example.unsupported",
+                  "name": "ApkPureApp"
+                },
+                {
+                  "id": "com.example.insecure",
+                  "url": "http://192.168.1.50/app.apk",
+                  "name": "LanApp"
+                },
+                {
+                  "id": "not valid pkg",
+                  "url": "https://github.com/org/repo",
+                  "name": "BadPkg"
+                }
+              ],
+              "settingsObtainX": { "theme": "dark" }
+            }
+        """.trimIndent()
+
+        assertTrue(ObtainiumManager.isObtainiumJson(obtainXExportV2))
+
+        val preview = ObtainiumManager.buildImportPreview(
+            rawJson = obtainXExportV2,
+            installedPackageNames = setOf("org.schabi.newpipe", "org.fdroid.fdroid", "de.izzy.sample")
+        )
+        assertEquals(listOf("org.fdroid.fdroid"), preview.matchedFDroidInstalledApps.map { it.packageName })
+        assertEquals(listOf("de.izzy.sample"), preview.matchedIzzyInstalledApps.map { it.packageName })
+        assertEquals(3, preview.skippedEntriesCount)
+        assertEquals(3, preview.skippedEntries.size)
+        assertEquals(ObtainiumSkipReason.UNSUPPORTED_SOURCE, preview.skippedEntries[0].reason)
+        assertEquals("apkpure.com", preview.skippedEntries[0].host)
+        assertEquals(ObtainiumSkipReason.INVALID_OR_UNSAFE_URL, preview.skippedEntries[1].reason)
+        assertEquals(ObtainiumSkipReason.INVALID_PACKAGE_ID, preview.skippedEntries[2].reason)
+
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val vm = com.apkup.viewmodel.SettingsViewModel(prefs = prefs)
+        // ObtainX v2 must NOT be previewed as an ApkUp backup, and non-Obtainium JSON with
+        // "apps"/"settingsObtainX" or lacking ApkUp-specific keys must be rejected cleanly.
+        assertNull(vm.previewBackupJson(obtainXExportV2))
+        assertTrue(vm.importBackupJsonDetailed(obtainXExportV2).success)
+        assertNotNull(prefs.readCustomRepoBindingsSafe()["org.schabi.newpipe"])
+        assertNull(vm.previewBackupJson("""{"schemaVersion":2,"settingsObtainX":{}}"""))
+        assertFalse(vm.importBackupJsonDetailed("""{"schemaVersion":2,"settingsObtainX":{}}""").success)
+        assertNull(vm.previewBackupJson("""{"schemaVersion":2,"apps":[{"packageName":"com.example.foo"}]}"""))
+        assertFalse(vm.importBackupJsonDetailed("""{"schemaVersion":2,"apps":[{"packageName":"com.example.foo"}]}""").success)
+        assertNull(vm.previewBackupJson("""{"foo":"bar"}"""))
+        assertFalse(vm.importBackupJsonDetailed("""{"schemaVersion":2}""").success)
+
+        // Mode-aware BackupDiffPreview counts (Merge vs Replace)
+        prefs.addWatchedApp(com.apkup.data.ui.WatchedAppEntry("com.existing.watch", "Existing"))
+        val validApkUpBackup = """
+            {
+              "schemaVersion": 2,
+              "watchedApps": [
+                {"packageName": "com.existing.watch", "appName": "Existing"},
+                {"packageName": "com.incoming.watch", "appName": "Incoming"}
+              ]
+            }
+        """.trimIndent()
+        val diff = vm.previewBackupJson(validApkUpBackup)
+        assertNotNull(diff)
+        assertEquals(1, diff!!.watchedAppsCurrent)
+        assertEquals(2, diff.watchedAppsBackup)
+        assertEquals(2, diff.watchedAppsMerged)
+
+        prefs.addWatchedApp(com.apkup.data.ui.WatchedAppEntry("com.only.local", "LocalOnly"))
+        val diff2 = vm.previewBackupJson(validApkUpBackup)!!
+        assertEquals(2, diff2.watchedAppsCurrent)
+        assertEquals(2, diff2.watchedAppsBackup)
+        assertEquals(3, diff2.watchedAppsMerged)
     }
 
     private class FakeSharedPreferences : SharedPreferences {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,11 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
@@ -38,6 +37,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -148,43 +148,131 @@ fun StarredReposImportSheet(
             }
         }
     ) {
+        val selectedPairs = remember(fetchResult, selectedSlugs.toMap(), customPackageBySlug.toMap()) {
+            fetchResult?.candidates.orEmpty().mapNotNull { candidate ->
+                val slug = candidate.item.fullSlug
+                if (selectedSlugs[slug] != true) return@mapNotNull null
+                val pkg = candidate.matchedPackageName ?: customPackageBySlug[slug].orEmpty().trim()
+                if (!ApkIntegrityVerifier.isValidPackageName(pkg)) return@mapNotNull null
+                pkg to candidate
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = stringResource(R.string.starred_import_sheet_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = stringResource(R.string.starred_import_sheet_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item(key = "header") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = stringResource(R.string.starred_import_sheet_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = stringResource(R.string.starred_import_sheet_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
 
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                StarredForge.entries.forEachIndexed { index, forge ->
-                    SegmentedButton(
-                        selected = selectedForge == forge,
-                        onClick = {
-                            if (selectedForge != forge) {
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            StarredForge.entries.forEachIndexed { index, forge ->
+                                SegmentedButton(
+                                    selected = selectedForge == forge,
+                                    onClick = {
+                                        if (selectedForge != forge) {
+                                            fetchJob?.cancel()
+                                            fetchJob = null
+                                            apkProbeJob?.cancel()
+                                            apkProbeJob = null
+                                            fetchRequestId++
+                                            isLoading = false
+                                            isProbingApk = false
+                                            onlyWithApkRelease = false
+                                            selectedForge = forge
+                                            fetchResult = null
+                                            selectedSlugs.clear()
+                                            customPackageBySlug.clear()
+                                            expandedManualSlug.clear()
+                                            apkProbeBySlug.clear()
+                                            detectingPkgSlugs.clear()
+                                            detectHintBySlug.clear()
+                                        }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = StarredForge.entries.size
+                                    )
+                                ) {
+                                    Text(
+                                        text = forge.displayName,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (hasTokenForSelected) {
+                                        R.string.starred_import_token_active_hint
+                                    } else {
+                                        R.string.starred_import_public_mode_hint
+                                    },
+                                    selectedForge.displayName
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+
+                        OutlinedTextField(
+                            value = usernameInput,
+                            onValueChange = { usernameInput = it },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        if (hasTokenForSelected) {
+                                            R.string.starred_import_username_optional_label
+                                        } else {
+                                            R.string.starred_import_username_label
+                                        }
+                                    )
+                                )
+                            },
+                            placeholder = { Text(stringResource(R.string.starred_import_username_placeholder)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        val canFetch = !isLoading && (hasTokenForSelected || usernameInput.trim().isNotEmpty())
+                        Button(
+                            onClick = {
                                 fetchJob?.cancel()
-                                fetchJob = null
                                 apkProbeJob?.cancel()
                                 apkProbeJob = null
-                                fetchRequestId++
-                                isLoading = false
                                 isProbingApk = false
                                 onlyWithApkRelease = false
-                                selectedForge = forge
+                                val reqId = ++fetchRequestId
+                                val targetForge = selectedForge
+                                isLoading = true
                                 fetchResult = null
                                 selectedSlugs.clear()
                                 customPackageBySlug.clear()
@@ -192,176 +280,101 @@ fun StarredReposImportSheet(
                                 apkProbeBySlug.clear()
                                 detectingPkgSlugs.clear()
                                 detectHintBySlug.clear()
-                            }
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = StarredForge.entries.size
-                        )
-                    ) {
-                        Text(
-                            text = forge.displayName,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer
-            ) {
-                Text(
-                    text = stringResource(
-                        if (hasTokenForSelected) {
-                            R.string.starred_import_token_active_hint
-                        } else {
-                            R.string.starred_import_public_mode_hint
-                        },
-                        selectedForge.displayName
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                )
-            }
-
-            OutlinedTextField(
-                value = usernameInput,
-                onValueChange = { usernameInput = it },
-                label = {
-                    Text(
-                        stringResource(
-                            if (hasTokenForSelected) {
-                                R.string.starred_import_username_optional_label
-                            } else {
-                                R.string.starred_import_username_label
-                            }
-                        )
-                    )
-                },
-                placeholder = { Text(stringResource(R.string.starred_import_username_placeholder)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            val canFetch = !isLoading && (hasTokenForSelected || usernameInput.trim().isNotEmpty())
-            Button(
-                onClick = {
-                    fetchJob?.cancel()
-                    apkProbeJob?.cancel()
-                    apkProbeJob = null
-                    isProbingApk = false
-                    onlyWithApkRelease = false
-                    val reqId = ++fetchRequestId
-                    val targetForge = selectedForge
-                    isLoading = true
-                    fetchResult = null
-                    selectedSlugs.clear()
-                    customPackageBySlug.clear()
-                    expandedManualSlug.clear()
-                    apkProbeBySlug.clear()
-                    detectingPkgSlugs.clear()
-                    detectHintBySlug.clear()
-                    fetchJob = scope.launch {
-                        try {
-                            val res = onFetch(targetForge, usernameInput)
-                            if (reqId == fetchRequestId && selectedForge == targetForge) {
-                                res.candidates.forEach { candidate ->
-                                    if (candidate.matchedPackageName != null && !candidate.alreadyCustomLinked) {
-                                        selectedSlugs[candidate.item.fullSlug] = true
+                                fetchJob = scope.launch {
+                                    try {
+                                        val res = onFetch(targetForge, usernameInput)
+                                        if (reqId == fetchRequestId && selectedForge == targetForge) {
+                                            res.candidates.forEach { candidate ->
+                                                if (candidate.matchedPackageName != null && !candidate.alreadyCustomLinked) {
+                                                    selectedSlugs[candidate.item.fullSlug] = true
+                                                }
+                                            }
+                                            fetchResult = res
+                                        }
+                                    } finally {
+                                        if (reqId == fetchRequestId) {
+                                            isLoading = false
+                                        }
                                     }
                                 }
-                                fetchResult = res
-                            }
-                        } finally {
-                            if (reqId == fetchRequestId) {
-                                isLoading = false
-                            }
-                        }
-                    }
-                },
-                enabled = canFetch,
-                shape = CircleShape,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier)
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.starred_import_loading))
-                } else {
-                    Text(stringResource(R.string.starred_import_btn_load))
-                }
-            }
-
-            val result = fetchResult
-            if (result != null) {
-                if (result.errorMessage != null) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.errorContainer
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            },
+                            enabled = canFetch,
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier)
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Warning,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = when (result.httpErrorCode) {
-                                    401 -> stringResource(R.string.starred_import_error_auth, result.forge.displayName)
-                                    403, 429 -> stringResource(R.string.starred_import_error_rate_limit, result.forge.displayName)
-                                    404 -> stringResource(R.string.starred_import_error_not_found)
-                                    else -> result.errorMessage
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
+                            if (isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.starred_import_loading))
+                            } else {
+                                Text(stringResource(R.string.starred_import_btn_load))
+                            }
                         }
                     }
-                } else if (result.candidates.isEmpty()) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        Text(
-                            text = stringResource(R.string.starred_import_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(14.dp)
-                        )
-                    }
-                } else {
-                    val matchedOrAndroidCount = remember(result.candidates) {
-                        result.candidates.count { it.matchKind != StarredMatchKind.UNMAPPED_OTHER }
-                    }
-                    val filteredCandidates = remember(
-                        result.candidates,
-                        searchQuery,
-                        onlyAndroidOrMatched,
-                        onlyWithApkRelease,
-                        apkProbeBySlug.toMap()
-                    ) {
+                }
+
+                val result = fetchResult
+                if (result != null) {
+                    if (result.errorMessage != null) {
+                        item(key = "error") {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.errorContainer
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Warning,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = when (result.httpErrorCode) {
+                                            401 -> stringResource(R.string.starred_import_error_auth, result.forge.displayName)
+                                            403, 429 -> stringResource(R.string.starred_import_error_rate_limit, result.forge.displayName)
+                                            404 -> stringResource(R.string.starred_import_error_not_found)
+                                            else -> result.errorMessage
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            }
+                        }
+                    } else if (result.candidates.isEmpty()) {
+                        item(key = "empty") {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.starred_import_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(14.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        val matchedOrAndroidCount = result.candidates.count { it.matchKind != StarredMatchKind.UNMAPPED_OTHER }
+                        val probeSnapshot = apkProbeBySlug.toMap()
                         val q = searchQuery.trim()
-                        result.candidates.filter { cand ->
+                        val filteredCandidates = result.candidates.filter { cand ->
                             val passesKind = !onlyAndroidOrMatched ||
                                 cand.matchKind != StarredMatchKind.UNMAPPED_OTHER ||
                                 matchedOrAndroidCount == 0
-                            val probe = apkProbeBySlug[cand.item.fullSlug]
+                            val probe = probeSnapshot[cand.item.fullSlug]
                             val passesApk = !onlyWithApkRelease ||
                                 cand.matchedPackageName != null ||
                                 probe == null ||
@@ -373,210 +386,212 @@ fun StarredReposImportSheet(
                                 (cand.matchedAppName?.contains(q, ignoreCase = true) == true)
                             passesKind && passesApk && passesSearch
                         }
-                    }
 
-                    Text(
-                        text = stringResource(
-                            R.string.starred_import_found_summary,
-                            result.totalFetched,
-                            result.candidates.count { it.matchKind == StarredMatchKind.MATCHED_INSTALLED },
-                            result.candidates.count { it.matchKind == StarredMatchKind.MATCHED_WATCHLIST }
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                        item(key = "controls") {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.starred_import_found_summary,
+                                        result.totalFetched,
+                                        result.candidates.count { it.matchKind == StarredMatchKind.MATCHED_INSTALLED },
+                                        result.candidates.count { it.matchKind == StarredMatchKind.MATCHED_WATCHLIST }
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = stringResource(R.string.starred_import_review_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
 
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text(stringResource(R.string.starred_import_search_hint)) },
-                        leadingIcon = {
-                            Icon(imageVector = Icons.Filled.Search, contentDescription = null)
-                        },
-                        trailingIcon = if (searchQuery.isNotEmpty()) {
-                            {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Clear,
-                                        contentDescription = stringResource(R.string.a11y_clear_search)
-                                    )
-                                }
-                            }
-                        } else null,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = { Text(stringResource(R.string.starred_import_search_hint)) },
+                                    leadingIcon = {
+                                        Icon(imageVector = Icons.Filled.Search, contentDescription = null)
+                                    },
+                                    trailingIcon = if (searchQuery.isNotEmpty()) {
+                                        {
+                                            IconButton(onClick = { searchQuery = "" }) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Clear,
+                                                    contentDescription = stringResource(R.string.a11y_clear_search)
+                                                )
+                                            }
+                                        }
+                                    } else null,
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
 
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (matchedOrAndroidCount > 0 && matchedOrAndroidCount < result.candidates.size) {
-                            FilterChip(
-                                selected = onlyAndroidOrMatched,
-                                onClick = { onlyAndroidOrMatched = !onlyAndroidOrMatched },
-                                leadingIcon = if (onlyAndroidOrMatched) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Filled.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (matchedOrAndroidCount > 0 && matchedOrAndroidCount < result.candidates.size) {
+                                        FilterChip(
+                                            selected = onlyAndroidOrMatched,
+                                            onClick = { onlyAndroidOrMatched = !onlyAndroidOrMatched },
+                                            leadingIcon = if (onlyAndroidOrMatched) {
+                                                {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Check,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            } else null,
+                                            label = {
+                                                Text(
+                                                    stringResource(
+                                                        R.string.starred_import_filter_relevant,
+                                                        matchedOrAndroidCount,
+                                                        result.candidates.size
+                                                    )
+                                                )
+                                            },
+                                            modifier = if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier
                                         )
                                     }
-                                } else null,
-                                label = {
-                                    Text(
-                                        stringResource(
-                                            R.string.starred_import_filter_relevant,
-                                            matchedOrAndroidCount,
-                                            result.candidates.size
-                                        )
-                                    )
-                                },
-                                modifier = if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier
-                            )
-                        }
 
-                        FilterChip(
-                            selected = onlyWithApkRelease,
-                            onClick = {
-                                val nextVal = !onlyWithApkRelease
-                                onlyWithApkRelease = nextVal
-                                if (nextVal && !isProbingApk) {
-                                    val probeTargets = result.candidates
-                                        .filter { cand ->
-                                            cand.matchKind != StarredMatchKind.UNMAPPED_OTHER &&
-                                                !apkProbeBySlug.containsKey(cand.item.fullSlug)
-                                        }
-                                    if (probeTargets.isNotEmpty()) {
-                                        val reqId = fetchRequestId
-                                        val forgeNow = selectedForge
-                                        apkProbeJob?.cancel()
-                                        isProbingApk = true
-                                        apkProbeJob = scope.launch {
-                                            try {
-                                                val probed = onProbeApkReleases(forgeNow, probeTargets)
-                                                if (reqId == fetchRequestId && selectedForge == forgeNow) {
-                                                    probed.forEach { (slug, probe) ->
-                                                        apkProbeBySlug[slug] = probe
-                                                        val autoPkg = probe.detectedPackageId
-                                                        if (!autoPkg.isNullOrBlank() && customPackageBySlug[slug].isNullOrBlank()) {
-                                                            customPackageBySlug[slug] = autoPkg
-                                                            selectedSlugs[slug] = true
+                                    FilterChip(
+                                        selected = onlyWithApkRelease,
+                                        onClick = {
+                                            val nextVal = !onlyWithApkRelease
+                                            onlyWithApkRelease = nextVal
+                                            if (nextVal && !isProbingApk) {
+                                                val probeTargets = result.candidates
+                                                    .filter { cand ->
+                                                        cand.matchKind != StarredMatchKind.UNMAPPED_OTHER &&
+                                                            !apkProbeBySlug.containsKey(cand.item.fullSlug)
+                                                    }
+                                                if (probeTargets.isNotEmpty()) {
+                                                    val reqId = fetchRequestId
+                                                    val forgeNow = selectedForge
+                                                    apkProbeJob?.cancel()
+                                                    isProbingApk = true
+                                                    apkProbeJob = scope.launch {
+                                                        try {
+                                                            val probed = onProbeApkReleases(forgeNow, probeTargets)
+                                                            if (reqId == fetchRequestId && selectedForge == forgeNow) {
+                                                                probed.forEach { (slug, probe) ->
+                                                                    apkProbeBySlug[slug] = probe
+                                                                    val autoPkg = probe.detectedPackageId
+                                                                    if (!autoPkg.isNullOrBlank() && customPackageBySlug[slug].isNullOrBlank()) {
+                                                                        customPackageBySlug[slug] = autoPkg
+                                                                        selectedSlugs[slug] = true
+                                                                    }
+                                                                }
+                                                            }
+                                                        } finally {
+                                                            if (reqId == fetchRequestId) {
+                                                                isProbingApk = false
+                                                            }
                                                         }
                                                     }
                                                 }
-                                            } finally {
-                                                if (reqId == fetchRequestId) {
-                                                    isProbingApk = false
-                                                }
                                             }
-                                        }
-                                    }
-                                }
-                            },
-                            leadingIcon = if (isProbingApk) {
-                                {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(14.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                }
-                            } else if (onlyWithApkRelease) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Filled.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            } else null,
-                            label = { Text(stringResource(R.string.starred_import_filter_apk_only)) },
-                            modifier = if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier
-                        )
-                    }
-
-                    filteredCandidates.forEach { candidate ->
-                        val slug = candidate.item.fullSlug
-                        val manualPkg = customPackageBySlug[slug].orEmpty()
-                        val effectivePkg = candidate.matchedPackageName ?: manualPkg.trim()
-                        val hasValidPkg = effectivePkg.isNotEmpty() && ApkIntegrityVerifier.isValidPackageName(effectivePkg)
-                        val isSelected = hasValidPkg && (selectedSlugs[slug] == true)
-                        val probe = apkProbeBySlug[slug]
-                        val displayCandidate = if (probe != null && candidate.hasApkRelease != probe.hasApkRelease) {
-                            candidate.copy(hasApkRelease = probe.hasApkRelease)
-                        } else candidate
-
-                        StarredReposCandidateRow(
-                            candidate = displayCandidate,
-                            selected = isSelected,
-                            manualPackageInput = manualPkg,
-                            manualEditorOpen = expandedManualSlug[slug] == true,
-                            isAccessibleUi = isAccessibleUi,
-                            hasInstalledPicker = installedAppsList.isNotEmpty(),
-                            isDetectingPackage = detectingPkgSlugs[slug] == true,
-                            detectHintText = detectHintBySlug[slug],
-                            onToggleSelected = { checked ->
-                                if (hasValidPkg) {
-                                    selectedSlugs[slug] = checked
-                                }
-                            },
-                            onToggleManualEditor = {
-                                expandedManualSlug[slug] = !(expandedManualSlug[slug] == true)
-                            },
-                            onManualPackageChanged = { raw ->
-                                customPackageBySlug[slug] = raw
-                                detectHintBySlug.remove(slug)
-                                val trimmed = raw.trim()
-                                selectedSlugs[slug] = ApkIntegrityVerifier.isValidPackageName(trimmed)
-                            },
-                            onOpenInstalledPicker = {
-                                appPickerTargetSlug = slug
-                            },
-                            onAutoDetectPackage = {
-                                if (detectingPkgSlugs[slug] != true) {
-                                    val reqId = fetchRequestId
-                                    val forgeNow = selectedForge
-                                    detectingPkgSlugs[slug] = true
-                                    detectHintBySlug.remove(slug)
-                                    scope.launch {
-                                        try {
-                                            val probed = onDetectPackageId(forgeNow, slug)
-                                            if (reqId == fetchRequestId && selectedForge == forgeNow) {
-                                                apkProbeBySlug[slug] = probed
-                                                val foundPkg = probed.detectedPackageId
-                                                if (!foundPkg.isNullOrBlank()) {
-                                                    customPackageBySlug[slug] = foundPkg
-                                                    selectedSlugs[slug] = ApkIntegrityVerifier.isValidPackageName(foundPkg)
-                                                } else {
-                                                    detectHintBySlug[slug] = "not_found"
-                                                }
+                                        },
+                                        leadingIcon = if (isProbingApk) {
+                                            {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(14.dp),
+                                                    strokeWidth = 2.dp
+                                                )
                                             }
-                                        } finally {
-                                            detectingPkgSlugs[slug] = false
-                                        }
-                                    }
+                                        } else if (onlyWithApkRelease) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        } else null,
+                                        label = { Text(stringResource(R.string.starred_import_filter_apk_only)) },
+                                        modifier = if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier
+                                    )
                                 }
                             }
-                        )
+                        }
+
+                        items(filteredCandidates, key = { it.item.fullSlug }) { candidate ->
+                            val slug = candidate.item.fullSlug
+                            val manualPkg = customPackageBySlug[slug].orEmpty()
+                            val effectivePkg = candidate.matchedPackageName ?: manualPkg.trim()
+                            val hasValidPkg = effectivePkg.isNotEmpty() && ApkIntegrityVerifier.isValidPackageName(effectivePkg)
+                            val isSelected = hasValidPkg && (selectedSlugs[slug] == true)
+                            val probe = apkProbeBySlug[slug]
+                            val displayCandidate = if (probe != null && candidate.hasApkRelease != probe.hasApkRelease) {
+                                candidate.copy(hasApkRelease = probe.hasApkRelease)
+                            } else candidate
+
+                            StarredReposCandidateRow(
+                                candidate = displayCandidate,
+                                selected = isSelected,
+                                manualPackageInput = manualPkg,
+                                manualEditorOpen = expandedManualSlug[slug] == true,
+                                isAccessibleUi = isAccessibleUi,
+                                hasInstalledPicker = installedAppsList.isNotEmpty(),
+                                isDetectingPackage = detectingPkgSlugs[slug] == true,
+                                detectHintText = detectHintBySlug[slug],
+                                onToggleSelected = { checked ->
+                                    if (hasValidPkg) {
+                                        selectedSlugs[slug] = checked
+                                    }
+                                },
+                                onToggleManualEditor = {
+                                    expandedManualSlug[slug] = !(expandedManualSlug[slug] == true)
+                                },
+                                onManualPackageChanged = { raw ->
+                                    customPackageBySlug[slug] = raw
+                                    detectHintBySlug.remove(slug)
+                                    val trimmed = raw.trim()
+                                    selectedSlugs[slug] = ApkIntegrityVerifier.isValidPackageName(trimmed)
+                                },
+                                onOpenInstalledPicker = {
+                                    appPickerTargetSlug = slug
+                                },
+                                onAutoDetectPackage = {
+                                    if (detectingPkgSlugs[slug] != true) {
+                                        val reqId = fetchRequestId
+                                        val forgeNow = selectedForge
+                                        detectingPkgSlugs[slug] = true
+                                        detectHintBySlug.remove(slug)
+                                        scope.launch {
+                                            try {
+                                                val probed = onDetectPackageId(forgeNow, slug)
+                                                if (reqId == fetchRequestId && selectedForge == forgeNow) {
+                                                    apkProbeBySlug[slug] = probed
+                                                    val foundPkg = probed.detectedPackageId
+                                                    if (!foundPkg.isNullOrBlank()) {
+                                                        customPackageBySlug[slug] = foundPkg
+                                                        selectedSlugs[slug] = ApkIntegrityVerifier.isValidPackageName(foundPkg)
+                                                    } else {
+                                                        detectHintBySlug[slug] = "not_found"
+                                                    }
+                                                }
+                                            } finally {
+                                                detectingPkgSlugs[slug] = false
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
 
-            val selectedPairs = remember(fetchResult, selectedSlugs.toMap(), customPackageBySlug.toMap()) {
-                fetchResult?.candidates.orEmpty().mapNotNull { candidate ->
-                    val slug = candidate.item.fullSlug
-                    if (selectedSlugs[slug] != true) return@mapNotNull null
-                    val pkg = candidate.matchedPackageName ?: customPackageBySlug[slug].orEmpty().trim()
-                    if (!ApkIntegrityVerifier.isValidPackageName(pkg)) return@mapNotNull null
-                    pkg to candidate
-                }
-            }
-
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 FilledTonalButton(

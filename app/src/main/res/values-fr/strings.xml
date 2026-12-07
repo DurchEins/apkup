@@ -858,4 +858,12 @@
     <string name="settings_backup_import_combined_desc">Détecte automatiquement ApkUp, Obtainium, ObtainX et App Watcher ou importe vos étoiles Git.</string>
     <string name="settings_backup_import_file_short">Depuis fichier</string>
     <string name="settings_backup_import_stars_short">Depuis étoiles</string>
+    <string name="apps_updated_via_pill">Mis à jour via %1$s</string>
+    <string name="obtainium_import_section_store_apps">Installées via F-Droid / IzzyOnDroid (%1$d)</string>
+    <string name="obtainium_import_store_line">%1$s (%2$d) : %3$s</string>
+    <string name="obtainium_skip_reason_invalid_pkg">Identifiant de paquet invalide</string>
+    <string name="obtainium_skip_reason_unsupported_source">Source de mise à jour non prise en charge</string>
+    <string name="obtainium_skip_reason_invalid_url">URL invalide ou non sécurisée</string>
+    <string name="obtainium_import_success_summary">%1$d liens d\'apps, %2$d dépôts et %3$d apps suivies importés.</string>
+    <string name="starred_import_review_hint">Vérifiez votre sélection ci-dessous puis touchez Importer.</string>
 </resources>

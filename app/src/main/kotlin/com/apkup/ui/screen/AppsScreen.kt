@@ -178,8 +178,11 @@ import com.apkup.data.ui.AppsFilterState
 import com.apkup.data.ui.AppsSortOrder
 import com.apkup.data.ui.AppsUiState
 import com.apkup.data.ui.InstallOrigin
+import com.apkup.data.ui.RECENTLY_UPDATED_WINDOW_MILLIS
 import com.apkup.data.ui.filterAndSortInstalledApps
+import com.apkup.data.ui.formatUpdatedViaSourceLabel
 import com.apkup.data.ui.resolveAppSourceSubFilter
+import com.apkup.data.ui.shouldShowUpdatedViaPill
 import com.apkup.repository.RepoMappingManager
 import com.apkup.ui.component.AppEmptyState
 import com.apkup.ui.component.CollapsibleScrollHeader
@@ -301,7 +304,7 @@ fun AppsScreenSuccess(
 	}
 
 	val statusCounts = remember(scopedApps) {
-		val recentCutoff = System.currentTimeMillis() - (30L * 24L * 60L * 60L * 1_000L)
+		val recentCutoff = System.currentTimeMillis() - RECENTLY_UPDATED_WINDOW_MILLIS
 		mapOf(
 			AppStatusFilter.WATCHED to scopedApps.count { it.isWatchedOnly },
 			AppStatusFilter.RECENTLY_UPDATED to scopedApps.count { it.lastUpdateTime >= recentCutoff },
@@ -334,25 +337,14 @@ fun AppsScreenSuccess(
 		)
 	}
 
-	val sourceLabelPlay = stringResource(R.string.source_play)
-	val sourceLabelFdroid = stringResource(R.string.source_fdroid)
-	val sourceLabelApkMirror = stringResource(R.string.source_apkmirror)
-	val sourceLabelRevanced = stringResource(R.string.origin_revanced)
-	val sourceLabelOemStore = stringResource(R.string.origin_oem_store)
-	val sourceLabelSideload = stringResource(R.string.apps_filter_sideload)
-	val sourceLabelSystem = stringResource(R.string.apps_filter_system)
+	val subFilterLabels = AppSourceSubFilter.entries.associateWith { sourceSubFilterLabel(it) }
 
 	// Group apps preserving active sort order (flat when sorted by recently updated)
 	val groupedApps = remember(
 		filteredApps,
 		sortOrder,
-		sourceLabelPlay,
-		sourceLabelFdroid,
-		sourceLabelApkMirror,
-		sourceLabelRevanced,
-		sourceLabelOemStore,
-		sourceLabelSideload,
-		sourceLabelSystem
+		resolvedSubFilterByPkg,
+		subFilterLabels
 	) {
 		when (sortOrder) {
 			AppsSortOrder.NAME_ASC, AppsSortOrder.NAME_DESC -> {
@@ -367,15 +359,8 @@ fun AppsScreenSuccess(
 			AppsSortOrder.SOURCE -> {
 				val map = linkedMapOf<String, MutableList<AppInstalled>>()
 				for (app in filteredApps) {
-					val key = when (app.installOrigin) {
-						InstallOrigin.PLAY_STORE -> sourceLabelPlay
-						InstallOrigin.FDROID -> sourceLabelFdroid
-						InstallOrigin.APKMIRROR -> sourceLabelApkMirror
-						InstallOrigin.REVANCED -> sourceLabelRevanced
-						InstallOrigin.OEM_STORE -> sourceLabelOemStore
-						InstallOrigin.SIDELOAD -> sourceLabelSideload
-						InstallOrigin.SYSTEM -> sourceLabelSystem
-					}
+					val sub = resolvedSubFilterByPkg[app.packageName] ?: resolveAppSourceSubFilter(app)
+					val key = subFilterLabels[sub] ?: sub.name
 					map.getOrPut(key) { mutableListOf() }.add(app)
 				}
 				map
@@ -728,6 +713,7 @@ fun AppsScreenSuccess(
 										app = app,
 										pinnedSourceKey = pinnedAppSources[app.packageName],
 										resolvedSourceSubFilter = resolvedSubFilterByPkg[app.packageName],
+										lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
 										hasManualSourceOverride = manualAppSourceOverrides.containsKey(app.packageName),
 										onSelectManualSourceOverride = { sub ->
 											viewModel.setManualAppSourceOverride(app.packageName, sub)
@@ -801,6 +787,7 @@ fun AppsScreenSuccess(
 											app = app,
 											pinnedSourceKey = pinnedAppSources[app.packageName],
 											resolvedSourceSubFilter = resolvedSubFilterByPkg[app.packageName],
+											lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
 											hasManualSourceOverride = manualAppSourceOverrides.containsKey(app.packageName),
 											onSelectManualSourceOverride = { sub ->
 												viewModel.setManualAppSourceOverride(app.packageName, sub)
@@ -848,6 +835,7 @@ fun AppsScreenSuccess(
 											app = app,
 											pinnedSourceKey = pinnedAppSources[app.packageName],
 											resolvedSourceSubFilter = resolvedSubFilterByPkg[app.packageName],
+											lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
 											hasManualSourceOverride = manualAppSourceOverrides.containsKey(app.packageName),
 											onSelectManualSourceOverride = { sub ->
 												viewModel.setManualAppSourceOverride(app.packageName, sub)
@@ -902,6 +890,7 @@ fun AppsScreenSuccess(
 												app = app,
 												pinnedSourceKey = pinnedAppSources[app.packageName],
 												resolvedSourceSubFilter = resolvedSubFilterByPkg[app.packageName],
+												lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
 												hasManualSourceOverride = manualAppSourceOverrides.containsKey(app.packageName),
 												onSelectManualSourceOverride = { sub ->
 													viewModel.setManualAppSourceOverride(app.packageName, sub)
@@ -1315,6 +1304,7 @@ private fun AppListItem(
 	app: AppInstalled,
 	pinnedSourceKey: String? = null,
 	resolvedSourceSubFilter: AppSourceSubFilter? = null,
+	lastInstalledSourceName: String? = null,
 	hasManualSourceOverride: Boolean = false,
 	onSelectManualSourceOverride: (AppSourceSubFilter?) -> Unit = {},
 	onOpenPinSource: () -> Unit = {},
@@ -1602,6 +1592,7 @@ private fun AppListItem(
 			repoBinding = repoBinding,
 			pinnedSourceKey = pinnedSourceKey,
 			resolvedSourceSubFilter = resolvedSourceSubFilter,
+			lastInstalledSourceName = lastInstalledSourceName,
 			hasManualSourceOverride = hasManualSourceOverride,
 			onSelectManualSourceOverride = onSelectManualSourceOverride,
 			onOpenLinkRepoDialog = {
@@ -1638,6 +1629,7 @@ private fun AppGridItem(
 	app: AppInstalled,
 	pinnedSourceKey: String? = null,
 	resolvedSourceSubFilter: AppSourceSubFilter? = null,
+	lastInstalledSourceName: String? = null,
 	hasManualSourceOverride: Boolean = false,
 	onSelectManualSourceOverride: (AppSourceSubFilter?) -> Unit = {},
 	enlargedTouchTargets: Boolean = false,
@@ -1856,6 +1848,7 @@ private fun AppGridItem(
 			repoBinding = repoBinding,
 			pinnedSourceKey = pinnedSourceKey,
 			resolvedSourceSubFilter = resolvedSourceSubFilter,
+			lastInstalledSourceName = lastInstalledSourceName,
 			hasManualSourceOverride = hasManualSourceOverride,
 			onSelectManualSourceOverride = onSelectManualSourceOverride,
 			onOpenLinkRepoDialog = {
@@ -1894,6 +1887,7 @@ private fun AppActionsBottomSheet(
 	repoBinding: RepoBinding?,
 	pinnedSourceKey: String? = null,
 	resolvedSourceSubFilter: AppSourceSubFilter? = null,
+	lastInstalledSourceName: String? = null,
 	hasManualSourceOverride: Boolean = false,
 	onSelectManualSourceOverride: (AppSourceSubFilter?) -> Unit = {},
 	onOpenLinkRepoDialog: () -> Unit,
@@ -2104,6 +2098,20 @@ private fun AppActionsBottomSheet(
 									}
 								)
 							}
+						}
+					}
+					if (shouldShowUpdatedViaPill(app, resolvedSourceSubFilter, lastInstalledSourceName)) {
+						val updatedViaLabel = formatUpdatedViaSourceLabel(lastInstalledSourceName.orEmpty())
+						Surface(
+							shape = RoundedCornerShape(8.dp),
+							color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f)
+						) {
+							Text(
+								text = stringResource(R.string.apps_updated_via_pill, updatedViaLabel),
+								style = MaterialTheme.typography.labelMedium,
+								color = MaterialTheme.colorScheme.onTertiaryContainer,
+								modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+							)
 						}
 					}
 				}

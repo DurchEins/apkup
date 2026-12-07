@@ -40,11 +40,17 @@ data class ObtainiumAppEntry(
  * Wrapper for Obtainium full exports with a settings root object.
  */
 data class ObtainiumExportContainer(
+    @SerializedName("schemaVersion")
+    val schemaVersion: Int? = null,
+
     @SerializedName("apps")
     val apps: List<ObtainiumAppEntry>? = emptyList(),
 
     @SerializedName("settings")
-    val settings: Any? = null
+    val settings: Any? = null,
+
+    @SerializedName("settingsObtainX")
+    val settingsObtainX: Any? = null
 )
 
 /**
@@ -67,19 +73,42 @@ data class ObtainiumWatchedCandidate(
     val binding: RepoBinding
 )
 
+data class ObtainiumMatchedApp(
+    val packageName: String,
+    val appName: String
+)
+
+enum class ObtainiumSkipReason {
+    INVALID_PACKAGE_ID,
+    UNSUPPORTED_SOURCE,
+    INVALID_OR_UNSAFE_URL
+}
+
+data class ObtainiumSkippedEntry(
+    val appName: String,
+    val packageId: String,
+    val host: String,
+    val reason: ObtainiumSkipReason
+)
+
 data class ObtainiumImportPreview(
     val totalEntries: Int = 0,
     val matchedInstalledBindings: Map<String, RepoBinding> = emptyMap(),
     val matchedInstalledNames: Map<String, String> = emptyMap(),
+    val matchedFDroidInstalledApps: List<ObtainiumMatchedApp> = emptyList(),
+    val matchedIzzyInstalledApps: List<ObtainiumMatchedApp> = emptyList(),
     val uninstalledCandidateApps: List<ObtainiumWatchedCandidate> = emptyList(),
     val detectedFDroidRepos: List<CustomFDroidRepo> = emptyList(),
     val skippedEntriesCount: Int = 0,
+    val skippedEntries: List<ObtainiumSkippedEntry> = emptyList(),
     val preReleasePackages: Set<String> = emptySet(),
     val enableOfficialFDroid: Boolean = false,
     val enableIzzyOnDroid: Boolean = false
 ) {
     val hasAnyImportableData: Boolean
         get() = matchedInstalledBindings.isNotEmpty() ||
+            matchedFDroidInstalledApps.isNotEmpty() ||
+            matchedIzzyInstalledApps.isNotEmpty() ||
             uninstalledCandidateApps.isNotEmpty() ||
             detectedFDroidRepos.isNotEmpty() ||
             enableOfficialFDroid ||

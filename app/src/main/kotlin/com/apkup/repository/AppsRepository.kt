@@ -23,11 +23,18 @@ class AppsRepository(
             try {
                 val startedAt = SystemClock.elapsedRealtime()
                 val ignoredPackages = ignoredApps()
+                val persistedOrigins = prefs.readOriginalInstallOriginsSafe()
                 val apps = context.packageManager
                     .getInstalledPackages(PackageManager.MATCH_ALL or PackageManager.GET_SIGNING_CERTIFICATES)
                     .asSequence()
                     .filter { includeSystemApp(it.applicationInfo?.flags ?: 0, includeSystem) }
-                    .map { it.toAppInstalled(context, ignoredPackages) }
+                    .map {
+                        it.toAppInstalled(
+                            context = context,
+                            ignored = ignoredPackages,
+                            persistedOriginalOrigin = persistedOrigins[it.packageName].orEmpty()
+                        )
+                    }
                     .sortedWith(compareBy<AppInstalled> { it.ignored }.thenBy { it.name })
                     .toList()
                 if (BuildConfig.DEBUG) {

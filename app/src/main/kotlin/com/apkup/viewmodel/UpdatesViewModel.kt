@@ -593,7 +593,7 @@ class UpdatesViewModel(
 						TextSnack(stringer.get(R.string.apkmirror_cooldown_browser_fallback, update.name), visualType = com.apkup.data.snack.SnackVisualType.WARNING)
 					)
 				}
-				com.apkup.util.ExternalUpdateTracker.markOpened(update)
+				com.apkup.util.ExternalUpdateTracker.markOpened(update, prefs = prefs)
 				uriHandler.openSafeHttpsUri(url)
 			}
 			return
@@ -728,6 +728,9 @@ class UpdatesViewModel(
 			queued
 		}
 		if (newlyQueued.isNotEmpty()) {
+			newlyQueued.forEach { candidate ->
+				prefs.recordOriginalInstallOriginIfAbsent(candidate.packageName, candidate.installOrigin)
+			}
 			downloadCoordinator?.enqueueBatch(newlyQueued)
 		}
 	}
