@@ -1,6 +1,7 @@
 package com.apkup.application
 
 import android.app.Application
+import android.content.Context
 import androidx.work.WorkManager
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -10,6 +11,7 @@ import com.apkup.BuildConfig
 import com.apkup.di.mainModule
 import com.apkup.prefs.Prefs
 import com.apkup.util.AppLifecycleTracker
+import com.apkup.util.AppLocaleManager
 import com.apkup.util.DownloadStorageManager
 import com.apkup.util.RollbackBackupManager
 import com.apkup.util.SessionInstaller
@@ -44,6 +46,10 @@ class App : Application(), SingletonImageLoader.Factory, KoinComponent {
             .build()
     }
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(AppLifecycleTracker)
@@ -55,6 +61,8 @@ class App : Application(), SingletonImageLoader.Factory, KoinComponent {
             androidContext(this@App)
             modules(mainModule)
         }
+
+        runCatching { AppLocaleManager.syncLegacyMirrorFromPrefs(this@App, get()) }
 
         // Run filesystem & orphaned session cleanup off the main thread to avoid cold-start ANRs (HIGH-18, LOW-01)
         appStartupScope.launch {

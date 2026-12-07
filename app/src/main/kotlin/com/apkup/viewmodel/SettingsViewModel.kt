@@ -32,6 +32,7 @@ import com.apkup.ui.theme.THEME_SYSTEM
 import com.apkup.ui.theme.isDarkTheme
 import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.AppJournal
+import com.apkup.util.AppLocaleManager
 import com.apkup.util.SessionInstaller
 import com.apkup.util.SnackBar
 import com.apkup.util.SolarScheduleCalculator
@@ -1026,6 +1027,12 @@ class SettingsViewModel(
 		prefs.dynamicColor.put(enabled)
 		themer?.setDynamicColor(enabled)
 	}
+
+	fun getAppLanguageTag(context: android.content.Context): String =
+		AppLocaleManager.getActiveLanguageTag(context, prefs)
+
+	fun setAppLanguageTag(context: android.content.Context, tag: String): String =
+		AppLocaleManager.applyLanguageTag(context, tag, prefs)
 
 	fun setBackgroundChecksEnabled(
 		b: Boolean,

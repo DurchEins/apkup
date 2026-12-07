@@ -1645,7 +1645,7 @@ fun NavHost(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            AppsScreen(appsViewModel, updatesViewModel)
+            AppsScreen(appsViewModel, updatesViewModel, settingsViewModel)
         }
     }
     composable(Screen.Updates.route) {
@@ -1654,7 +1654,7 @@ fun NavHost(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            UpdatesScreen(updatesViewModel, appsViewModel)
+            UpdatesScreen(updatesViewModel, appsViewModel, settingsViewModel)
         }
     }
     composable(Screen.Settings.route) {

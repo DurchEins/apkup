@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -202,6 +203,7 @@ import com.apkup.util.openUrl
 import com.apkup.util.requestAppUninstall
 import com.apkup.viewmodel.AppsViewModel
 import com.apkup.viewmodel.AppsViewModel.ScopeTab
+import com.apkup.viewmodel.SettingsViewModel
 import com.apkup.viewmodel.UpdatesViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -210,14 +212,15 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun AppsScreen(
 	viewModel: AppsViewModel = koinViewModel(),
-	updatesViewModel: UpdatesViewModel = koinViewModel()
+	updatesViewModel: UpdatesViewModel = koinViewModel(),
+	settingsViewModel: SettingsViewModel = koinViewModel()
 ) {
 	viewModel.state().collectAsStateWithLifecycle().value.onLoading {
 		AppsScreenLoading()
 	}.onError {
 		AppsScreenError()
 	}.onSuccess {
-		AppsScreenSuccess(viewModel, updatesViewModel, it)
+		AppsScreenSuccess(viewModel, updatesViewModel, settingsViewModel, it)
 	}
 }
 
@@ -226,6 +229,7 @@ fun AppsScreen(
 fun AppsScreenSuccess(
 	viewModel: AppsViewModel,
 	updatesViewModel: UpdatesViewModel,
+	settingsViewModel: SettingsViewModel = koinViewModel(),
 	state: AppsUiState.Success
 ) = Column(
 	modifier = Modifier
@@ -249,6 +253,9 @@ fun AppsScreenSuccess(
 	var showWatchAppSheet by rememberSaveable { mutableStateOf(false) }
 	var watchAddedEasterEggTick by remember { mutableIntStateOf(0) }
 	var showShareScopeDialog by rememberSaveable { mutableStateOf(false) }
+	var showFDroidReposSheet by rememberSaveable { mutableStateOf(false) }
+	var showApkMirrorSheet by rememberSaveable { mutableStateOf(false) }
+	val fdroidRepos by settingsViewModel.fdroidReposFlow.collectAsStateWithLifecycle()
 	var sortOrder by rememberSaveable { mutableStateOf(viewModel.getAppsSortOrder()) }
 	val snackBar: SnackBar = koinInject()
 	val themer: Themer = koinInject()
@@ -719,6 +726,8 @@ fun AppsScreenSuccess(
 											viewModel.setManualAppSourceOverride(app.packageName, sub)
 										},
 										onOpenPinSource = { pinTargetApp = app },
+										onOpenFDroidRepos = { showFDroidReposSheet = true },
+										onOpenApkMirrorSettings = { showApkMirrorSheet = true },
 										onIgnore = { pkg ->
 											viewModel.ignore(pkg)
 											updatesViewModel.syncIgnoredFromPrefs()
@@ -793,6 +802,8 @@ fun AppsScreenSuccess(
 												viewModel.setManualAppSourceOverride(app.packageName, sub)
 											},
 											onOpenPinSource = { pinTargetApp = app },
+											onOpenFDroidRepos = { showFDroidReposSheet = true },
+											onOpenApkMirrorSettings = { showApkMirrorSheet = true },
 											onIgnore = { pkg ->
 												viewModel.ignore(pkg)
 												updatesViewModel.syncIgnoredFromPrefs()
@@ -842,6 +853,8 @@ fun AppsScreenSuccess(
 											},
 											enlargedTouchTargets = useLargeTouchTargets,
 											onOpenPinSource = { pinTargetApp = app },
+											onOpenFDroidRepos = { showFDroidReposSheet = true },
+											onOpenApkMirrorSettings = { showApkMirrorSheet = true },
 											onIgnore = { pkg ->
 												viewModel.ignore(pkg)
 												updatesViewModel.syncIgnoredFromPrefs()
@@ -897,6 +910,8 @@ fun AppsScreenSuccess(
 												},
 												enlargedTouchTargets = useLargeTouchTargets,
 												onOpenPinSource = { pinTargetApp = app },
+												onOpenFDroidRepos = { showFDroidReposSheet = true },
+												onOpenApkMirrorSettings = { showApkMirrorSheet = true },
 												onIgnore = { pkg ->
 													viewModel.ignore(pkg)
 													updatesViewModel.syncIgnoredFromPrefs()
@@ -1121,6 +1136,37 @@ fun AppsScreenSuccess(
 			}
 		)
 	}
+
+	if (showFDroidReposSheet) {
+		val installedPackages = remember(state.apps) {
+			state.apps.mapTo(HashSet(state.apps.size)) { it.packageName }
+		}
+		FDroidReposBottomSheet(
+			repos = fdroidRepos,
+			installedPackages = installedPackages,
+			onToggleRepo = { repoId, enabled -> settingsViewModel.setFDroidRepoEnabled(repoId, enabled) },
+			onAddCustomRepo = { rawUrl, explicitName, explicitFingerprint ->
+				settingsViewModel.addFDroidRepoConfig(rawUrl, explicitName, explicitFingerprint)
+			},
+			onRemoveCustomRepo = { repoId -> settingsViewModel.removeFDroidRepoConfig(repoId) },
+			onRenameCustomRepo = { repoId, newName -> settingsViewModel.renameCustomFDroidRepo(repoId, newName) },
+			onDismiss = { showFDroidReposSheet = false }
+		)
+	}
+
+	if (showApkMirrorSheet) {
+		var directEnabled by remember(showApkMirrorSheet) {
+			mutableStateOf(settingsViewModel.getDirectApkMirrorDownloads())
+		}
+		ApkMirrorSettingsBottomSheet(
+			directEnabled = directEnabled,
+			onDirectChanged = { enabled ->
+				directEnabled = enabled
+				settingsViewModel.setDirectApkMirrorDownloads(enabled)
+			},
+			onDismiss = { showApkMirrorSheet = false }
+		)
+	}
 }
 
 @Composable
@@ -1308,6 +1354,8 @@ private fun AppListItem(
 	hasManualSourceOverride: Boolean = false,
 	onSelectManualSourceOverride: (AppSourceSubFilter?) -> Unit = {},
 	onOpenPinSource: () -> Unit = {},
+	onOpenFDroidRepos: () -> Unit = {},
+	onOpenApkMirrorSettings: () -> Unit = {},
 	repoMappingManager: RepoMappingManager = koinInject(),
 	onIgnore: (String) -> Unit,
 	onRemoveWatched: ((String) -> Unit)? = null
@@ -1441,30 +1489,23 @@ private fun AppListItem(
 								overflow = TextOverflow.Ellipsis
 							)
 						}
-						Surface(
-							shape = RoundedCornerShape(6.dp),
-							color = MaterialTheme.colorScheme.surfaceContainer
-						) {
-							Row(
-								modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-								verticalAlignment = Alignment.CenterVertically,
-								horizontalArrangement = Arrangement.spacedBy(4.dp)
-							) {
-								val (originIcon, originLabel) = resolveEffectiveSourceBadge(resolvedSourceSubFilter, app.installOrigin, hasManualSourceOverride)
-								Icon(
-									painter = painterResource(originIcon),
-									contentDescription = null,
-									tint = MaterialTheme.colorScheme.onSurfaceVariant,
-									modifier = Modifier.size(10.dp)
-								)
-								Text(
-									text = originLabel,
-									style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
-									maxLines = 1
-								)
-							}
-						}
+						AppSourceBadgeChip(
+							subFilter = resolvedSourceSubFilter,
+							origin = app.installOrigin,
+							hasManualOverride = hasManualSourceOverride,
+							onClick = resolveAppBadgeClickAction(
+								subFilter = resolvedSourceSubFilter,
+								origin = app.installOrigin,
+								hasRepoBinding = repoBinding != null,
+								onOpenLinkRepo = {
+									returnToActionsOnLinkDismiss = false
+									showLinkRepoDialog = true
+								},
+								onOpenFDroidRepos = onOpenFDroidRepos,
+								onOpenApkMirrorSettings = onOpenApkMirrorSettings,
+								onOpenPinSource = onOpenPinSource
+							)
+						)
 					}
 					if (pinnedSourceKey != null) {
 						Icon(
@@ -1634,6 +1675,8 @@ private fun AppGridItem(
 	onSelectManualSourceOverride: (AppSourceSubFilter?) -> Unit = {},
 	enlargedTouchTargets: Boolean = false,
 	onOpenPinSource: () -> Unit = {},
+	onOpenFDroidRepos: () -> Unit = {},
+	onOpenApkMirrorSettings: () -> Unit = {},
 	repoMappingManager: RepoMappingManager = koinInject(),
 	onIgnore: (String) -> Unit,
 	onRemoveWatched: ((String) -> Unit)? = null
@@ -1807,12 +1850,23 @@ private fun AppGridItem(
 								overflow = TextOverflow.Ellipsis
 							)
 						}
-						val (originIcon, _) = resolveEffectiveSourceBadge(resolvedSourceSubFilter, app.installOrigin, hasManualSourceOverride)
-						Icon(
-							painter = painterResource(originIcon),
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.onSurfaceVariant,
-							modifier = Modifier.size(13.dp)
+						AppSourceBadgeChip(
+							subFilter = resolvedSourceSubFilter,
+							origin = app.installOrigin,
+							hasManualOverride = hasManualSourceOverride,
+							compact = true,
+							onClick = resolveAppBadgeClickAction(
+								subFilter = resolvedSourceSubFilter,
+								origin = app.installOrigin,
+								hasRepoBinding = repoBinding != null,
+								onOpenLinkRepo = {
+									returnToActionsOnLinkDismiss = false
+									showLinkRepoDialog = true
+								},
+								onOpenFDroidRepos = onOpenFDroidRepos,
+								onOpenApkMirrorSettings = onOpenApkMirrorSettings,
+								onOpenPinSource = onOpenPinSource
+							)
 						)
 						if (pinnedSourceKey != null) {
 							Icon(
@@ -2468,34 +2522,84 @@ internal fun resolveEffectiveSourceBadge(
 	return icon to resolvedLabel
 }
 
+private fun resolveAppBadgeClickAction(
+	subFilter: AppSourceSubFilter?,
+	origin: InstallOrigin,
+	hasRepoBinding: Boolean,
+	onOpenLinkRepo: () -> Unit,
+	onOpenFDroidRepos: () -> Unit,
+	onOpenApkMirrorSettings: () -> Unit,
+	onOpenPinSource: () -> Unit
+): () -> Unit = when {
+	subFilter == AppSourceSubFilter.GITHUB ||
+		subFilter == AppSourceSubFilter.GITLAB ||
+		subFilter == AppSourceSubFilter.CODEBERG ||
+		hasRepoBinding -> onOpenLinkRepo
+	subFilter == AppSourceSubFilter.FDROID_OFFICIAL ||
+		subFilter == AppSourceSubFilter.IZZY_ON_DROID ||
+		subFilter == AppSourceSubFilter.FDROID_CUSTOM ||
+		(subFilter == null && origin == InstallOrigin.FDROID) -> onOpenFDroidRepos
+	subFilter == AppSourceSubFilter.APKMIRROR ||
+		(subFilter == null && origin == InstallOrigin.APKMIRROR) -> onOpenApkMirrorSettings
+	else -> onOpenPinSource
+}
+
 @Composable
 internal fun AppSourceBadgeChip(
 	subFilter: AppSourceSubFilter?,
 	origin: InstallOrigin,
-	hasManualOverride: Boolean = false
+	hasManualOverride: Boolean = false,
+	compact: Boolean = false,
+	onClick: (() -> Unit)? = null
 ) {
 	val (originIcon, originLabel) = resolveEffectiveSourceBadge(subFilter, origin, hasManualOverride)
+	val isAccessibleUi = ApkUpTheme.isAccessibleUi
+	val badgeShape = RoundedCornerShape(6.dp)
+	val badgeA11y = stringResource(R.string.source_badge_open_a11y, originLabel)
+	val clickModifier = if (onClick != null) {
+		Modifier
+			.clip(badgeShape)
+			.then(if (isAccessibleUi) Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp) else Modifier)
+			.clickable(role = Role.Button, onClick = onClick)
+			.semantics { contentDescription = badgeA11y }
+	} else {
+		Modifier
+	}
 	Surface(
-		shape = RoundedCornerShape(6.dp),
-		color = MaterialTheme.colorScheme.surfaceContainer
+		shape = badgeShape,
+		color = MaterialTheme.colorScheme.surfaceContainer,
+		modifier = clickModifier
 	) {
-		Row(
-			modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(4.dp)
-		) {
-			Icon(
-				painter = painterResource(originIcon),
-				contentDescription = null,
-				tint = MaterialTheme.colorScheme.onSurfaceVariant,
-				modifier = Modifier.size(10.dp)
-			)
-			Text(
-				text = originLabel,
-				style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-				maxLines = 1
-			)
+		Box(contentAlignment = Alignment.Center) {
+			if (compact) {
+				Icon(
+					painter = painterResource(originIcon),
+					contentDescription = null,
+					tint = MaterialTheme.colorScheme.onSurfaceVariant,
+					modifier = Modifier
+						.padding(horizontal = 4.dp, vertical = 2.dp)
+						.size(13.dp)
+				)
+			} else {
+				Row(
+					modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(4.dp)
+				) {
+					Icon(
+						painter = painterResource(originIcon),
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.onSurfaceVariant,
+						modifier = Modifier.size(10.dp)
+					)
+					Text(
+						text = originLabel,
+						style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						maxLines = 1
+					)
+				}
+			}
 		}
 	}
 }

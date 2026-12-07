@@ -3,14 +3,15 @@ import en from './en.json';
 import de from './de.json';
 import es from './es.json';
 import fr from './fr.json';
+import hu from './hu.json';
 import it from './it.json';
 import ja from './ja.json';
 import pt from './pt.json';
 import ru from './ru.json';
 import zhCn from './zh-cn.json';
 
-export const LOCALES = ['en', 'de', 'es', 'fr', 'it', 'ja', 'pt', 'ru', 'zh-cn'] as const;
-export const NON_DEFAULT_LOCALES = ['de', 'es', 'fr', 'it', 'ja', 'pt', 'ru', 'zh-cn'] as const;
+export const LOCALES = ['en', 'de', 'es', 'fr', 'hu', 'it', 'ja', 'pt', 'ru', 'zh-cn'] as const;
+export const NON_DEFAULT_LOCALES = ['de', 'es', 'fr', 'hu', 'it', 'ja', 'pt', 'ru', 'zh-cn'] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = 'en';
 
@@ -48,6 +49,13 @@ export const LOCALE_META: Record<Locale, LocaleMeta> = {
     code: 'FR',
     nativeName: 'Français',
     hreflang: 'fr',
+    screenshotDir: 'en',
+    changelogLang: 'en',
+  },
+  hu: {
+    code: 'HU',
+    nativeName: 'Magyar',
+    hreflang: 'hu',
     screenshotDir: 'en',
     changelogLang: 'en',
   },
@@ -95,6 +103,7 @@ const DICTS: Record<Locale, Partial<TranslationDict>> = {
   de,
   es,
   fr,
+  hu,
   it,
   ja,
   pt,

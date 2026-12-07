@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -201,7 +202,9 @@ import com.apkup.ui.component.GrandFestivalEmptyState
 import com.apkup.ui.component.MultiSourceScanTray
 import com.apkup.ui.component.ScanSourceStatus
 import com.apkup.ui.component.LoadingImageApp
+import com.apkup.ui.component.LinkRepoDialog
 import com.apkup.ui.component.NormalUpdateCardLayout
+import com.apkup.ui.component.PinAppSourceBottomSheet
 import com.apkup.ui.component.RefreshIcon
 import com.apkup.ui.component.UpdateHistoryBottomSheet
 import com.apkup.ui.component.shimmering
@@ -218,6 +221,7 @@ import com.apkup.util.canUninstallPackage
 import com.apkup.util.openSafeHttpsUri
 import com.apkup.util.requestAppUninstall
 import com.apkup.viewmodel.AppsViewModel
+import com.apkup.viewmodel.SettingsViewModel
 import com.apkup.viewmodel.UpdatesViewModel
 import com.apkup.viewmodel.partitionInstallQueueCandidates
 import org.koin.compose.koinInject
@@ -228,7 +232,8 @@ import java.util.Locale
 @Composable
 fun UpdatesScreen(
 	viewModel: UpdatesViewModel,
-	appsViewModel: AppsViewModel = koinViewModel()
+	appsViewModel: AppsViewModel = koinViewModel(),
+	settingsViewModel: SettingsViewModel = koinViewModel()
 ) {
 	var showHistorySheet by rememberSaveable { mutableStateOf(false) }
 
@@ -246,6 +251,7 @@ fun UpdatesScreen(
 		UpdatesScreenSuccess(
 			viewModel = viewModel,
 			appsViewModel = appsViewModel,
+			settingsViewModel = settingsViewModel,
 			updates = it.updates,
 			hasSourceErrors = it.hasSourceErrors,
 			isChecking = it.isChecking,
@@ -633,6 +639,7 @@ fun UpdatesScreenError(
 fun UpdatesScreenSuccess(
 	viewModel: UpdatesViewModel,
 	appsViewModel: AppsViewModel = koinViewModel(),
+	settingsViewModel: SettingsViewModel = koinViewModel(),
 	updates: List<AppUpdate>,
 	hasSourceErrors: Boolean = false,
 	isChecking: Boolean = false,
@@ -1272,6 +1279,7 @@ fun UpdatesScreenSuccess(
 				UpdatesList(
 					viewModel = viewModel,
 					appsViewModel = appsViewModel,
+					settingsViewModel = settingsViewModel,
 					updates = displayedUpdates,
 					scrollResetKey = Triple(sortOrder, selectedSourceFilter, searchQuery.trim()),
 					activeTasksMap = activeTasksMap,
@@ -3176,6 +3184,7 @@ private fun SourceIconWithCooldown(
 private fun UpdatesList(
 	viewModel: UpdatesViewModel,
 	appsViewModel: AppsViewModel = koinViewModel(),
+	settingsViewModel: SettingsViewModel = koinViewModel(),
 	updates: List<AppUpdate>,
 	scrollResetKey: Any = Unit,
 	activeTasksMap: Map<Int, DownloadTaskState> = emptyMap(),
@@ -3193,6 +3202,10 @@ private fun UpdatesList(
 ) {
 	var selectedPackageName by remember { mutableStateOf<String?>(null) }
 	val selectedUpdate = updates.find { it.packageName == selectedPackageName }
+	var linkRepoTarget by remember { mutableStateOf<AppUpdate?>(null) }
+	var showFDroidReposSheet by rememberSaveable { mutableStateOf(false) }
+	var showApkMirrorSheet by rememberSaveable { mutableStateOf(false) }
+	var pinSourceTarget by remember { mutableStateOf<AppUpdate?>(null) }
 	val haptic = LocalHapticFeedback.current
 	val gridState = rememberLazyGridState()
 	var lastScrollResetKey by remember { mutableStateOf(scrollResetKey) }
@@ -3277,6 +3290,18 @@ private fun UpdatesList(
 						},
 						onUninstall = {
 							context.requestAppUninstall(update.packageName)
+						},
+						onSourceBadgeClick = {
+							when (update.source) {
+								GitHubSource, GitLabSource, CodebergSource -> linkRepoTarget = update
+								FDroidSource, IzzyOnDroidSource, CustomFDroidSource -> showFDroidReposSheet = true
+								ApkMirrorSource -> showApkMirrorSheet = true
+								PlaySource -> pinSourceTarget = update
+								else -> pinSourceTarget = update
+							}
+						},
+						onMultiSourceBadgeClick = {
+							selectedPackageName = update.packageName
 						}
 					)
 				}
@@ -3333,6 +3358,63 @@ private fun UpdatesList(
 			}
 		)
 	}
+
+	linkRepoTarget?.let { target ->
+		LinkRepoDialog(
+			packageName = target.packageName,
+			appName = target.name.ifBlank { target.packageName },
+			onDismiss = { linkRepoTarget = null }
+		)
+	}
+
+	if (showFDroidReposSheet) {
+		val installedApps by appsViewModel.state().collectAsStateWithLifecycle()
+		val installedPackages = remember(installedApps) {
+			installedApps.apps().mapTo(HashSet()) { it.packageName }
+		}
+		val fdroidRepos by settingsViewModel.fdroidReposFlow.collectAsStateWithLifecycle()
+		FDroidReposBottomSheet(
+			repos = fdroidRepos,
+			installedPackages = installedPackages,
+			onToggleRepo = { repoId, enabled -> settingsViewModel.setFDroidRepoEnabled(repoId, enabled) },
+			onAddCustomRepo = { rawUrl, explicitName, explicitFingerprint ->
+				settingsViewModel.addFDroidRepoConfig(rawUrl, explicitName, explicitFingerprint)
+			},
+			onRemoveCustomRepo = { repoId -> settingsViewModel.removeFDroidRepoConfig(repoId) },
+			onRenameCustomRepo = { repoId, newName -> settingsViewModel.renameCustomFDroidRepo(repoId, newName) },
+			onDismiss = { showFDroidReposSheet = false }
+		)
+	}
+
+	if (showApkMirrorSheet) {
+		var directEnabled by remember(showApkMirrorSheet) {
+			mutableStateOf(settingsViewModel.getDirectApkMirrorDownloads())
+		}
+		ApkMirrorSettingsBottomSheet(
+			directEnabled = directEnabled,
+			onDirectChanged = { enabled ->
+				directEnabled = enabled
+				settingsViewModel.setDirectApkMirrorDownloads(enabled)
+			},
+			onDismiss = { showApkMirrorSheet = false }
+		)
+	}
+
+	pinSourceTarget?.let { target ->
+		val pinnedAppSources by viewModel.pinnedAppSourcesFlow.collectAsStateWithLifecycle()
+		PinAppSourceBottomSheet(
+			appName = target.name.ifBlank { target.packageName },
+			currentPinnedKey = pinnedAppSources[target.packageName],
+			onSelectSourceKey = { selectedKey ->
+				viewModel.pinAppSource(target.packageName, selectedKey)
+			},
+			onDismiss = { pinSourceTarget = null },
+			currentPreReleaseOverride = appsViewModel.getAppPreReleaseOverride(target.packageName),
+			onSelectPreReleaseOverride = { mode ->
+				appsViewModel.setAppPreReleaseOverride(target.packageName, mode)
+			}
+		)
+	}
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -3350,7 +3432,9 @@ internal fun UpdateCard(
 	onSelect: () -> Unit,
 	onLongPress: () -> Unit = {},
 	onInstall: () -> Unit,
-	onUninstall: () -> Unit = {}
+	onUninstall: () -> Unit = {},
+	onSourceBadgeClick: (() -> Unit)? = null,
+	onMultiSourceBadgeClick: (() -> Unit)? = null
 ) {
 	val context = LocalContext.current
 	val appName = update.name.ifBlank {
@@ -3569,29 +3653,43 @@ internal fun UpdateCard(
 						horizontalArrangement = Arrangement.spacedBy(6.dp),
 						modifier = Modifier.padding(top = 2.dp)
 					) {
+						val sourceBadgeShape = RoundedCornerShape(4.dp)
+						val sourceBadgeA11y = stringResource(R.string.source_badge_open_a11y, sourceName)
+						val sourceBadgeModifier = if (!isSelectionMode && onSourceBadgeClick != null) {
+							Modifier
+								.clip(sourceBadgeShape)
+								.then(if (isAccessibleUi) Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp) else Modifier)
+								.clickable(role = Role.Button, onClick = onSourceBadgeClick)
+								.semantics { contentDescription = sourceBadgeA11y }
+						} else {
+							Modifier
+						}
 						Surface(
-							shape = RoundedCornerShape(4.dp),
-							color = MaterialTheme.colorScheme.surfaceContainer
+							shape = sourceBadgeShape,
+							color = MaterialTheme.colorScheme.surfaceContainer,
+							modifier = sourceBadgeModifier
 						) {
-							Row(
-								modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-								verticalAlignment = Alignment.CenterVertically,
-								horizontalArrangement = Arrangement.spacedBy(4.dp)
-							) {
-								SourceIconWithCooldown(source = card.source)
-								Text(
-									text = sourceName,
-									style = if (isAccessibleUi) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-									color = MaterialTheme.colorScheme.onSurfaceVariant
-								)
-								val isVerifiedReady = isCachedReady || (liveTask != null && liveTask.total > 0L && liveTask.progress >= liveTask.total)
-								TrustShieldBadge(isVerified = isVerifiedReady)
-								if (isAccessibleUi && isVerifiedReady) {
+							Box(contentAlignment = Alignment.Center) {
+								Row(
+									modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+									verticalAlignment = Alignment.CenterVertically,
+									horizontalArrangement = Arrangement.spacedBy(4.dp)
+								) {
+									SourceIconWithCooldown(source = card.source)
 									Text(
-										text = stringResource(R.string.a11y_updates_verified),
-										style = MaterialTheme.typography.labelSmall,
-										color = ApkUpTheme.colors.success
+										text = sourceName,
+										style = if (isAccessibleUi) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+										color = MaterialTheme.colorScheme.onSurfaceVariant
 									)
+									val isVerifiedReady = isCachedReady || (liveTask != null && liveTask.total > 0L && liveTask.progress >= liveTask.total)
+									TrustShieldBadge(isVerified = isVerifiedReady)
+									if (isAccessibleUi && isVerifiedReady) {
+										Text(
+											text = stringResource(R.string.a11y_updates_verified),
+											style = MaterialTheme.typography.labelSmall,
+											color = ApkUpTheme.colors.success
+										)
+									}
 								}
 							}
 						}
@@ -3609,29 +3707,43 @@ internal fun UpdateCard(
 									stringResource(R.string.update_sources_multiple_count_plural, card.additionalSourcesCount)
 								}
 							}
+							val multiBadgeShape = RoundedCornerShape(4.dp)
+							val multiBadgeA11y = stringResource(R.string.multi_source_badge_open_a11y, sourcesPlural)
+							val multiBadgeModifier = if (!isSelectionMode && onMultiSourceBadgeClick != null) {
+								Modifier
+									.clip(multiBadgeShape)
+									.then(if (isAccessibleUi) Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp) else Modifier)
+									.clickable(role = Role.Button, onClick = onMultiSourceBadgeClick)
+									.semantics { contentDescription = multiBadgeA11y }
+							} else {
+								Modifier
+							}
 							Surface(
-								shape = RoundedCornerShape(4.dp),
-								color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+								shape = multiBadgeShape,
+								color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+								modifier = multiBadgeModifier
 							) {
-								Row(
-									modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-									verticalAlignment = Alignment.CenterVertically,
-									horizontalArrangement = Arrangement.spacedBy(3.dp)
-								) {
-									Icon(
-										imageVector = Icons.Default.Layers,
-										contentDescription = null,
-										tint = MaterialTheme.colorScheme.onPrimaryContainer,
-										modifier = Modifier.size(11.dp)
-									)
-									Text(
-										text = sourcesPlural,
-										style = MaterialTheme.typography.labelSmall.copy(
-											fontSize = 10.sp,
-											fontWeight = FontWeight.Bold
-										),
-										color = MaterialTheme.colorScheme.onPrimaryContainer
-									)
+								Box(contentAlignment = Alignment.Center) {
+									Row(
+										modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+										verticalAlignment = Alignment.CenterVertically,
+										horizontalArrangement = Arrangement.spacedBy(3.dp)
+									) {
+										Icon(
+											imageVector = Icons.Default.Layers,
+											contentDescription = null,
+											tint = MaterialTheme.colorScheme.onPrimaryContainer,
+											modifier = Modifier.size(11.dp)
+										)
+										Text(
+											text = sourcesPlural,
+											style = MaterialTheme.typography.labelSmall.copy(
+												fontSize = 10.sp,
+												fontWeight = FontWeight.Bold
+											),
+											color = MaterialTheme.colorScheme.onPrimaryContainer
+										)
+									}
 								}
 							}
 						}

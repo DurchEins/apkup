@@ -862,4 +862,11 @@
     <string name="obtainium_skip_reason_invalid_url">无效或不安全的 URL</string>
     <string name="obtainium_import_success_summary">已导入 %1$d 个应用关联、%2$d 个软件源、%3$d 个关注应用。</string>
     <string name="starred_import_review_hint">请在下方核对所选项并点击导入。</string>
+    <string name="settings_language_title">应用语言</string>
+    <string name="settings_language_system">跟随系统</string>
+    <string name="settings_language_system_desc">跟随您的设备系统语言设置</string>
+    <string name="settings_language_sheet_title">选择应用语言</string>
+    <string name="settings_language_sheet_desc">立即应用到整个应用界面。</string>
+    <string name="source_badge_open_a11y">配置来源：%1$s</string>
+    <string name="multi_source_badge_open_a11y">%1$s — 查看所有更新来源</string>
 </resources>

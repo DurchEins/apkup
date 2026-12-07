@@ -171,6 +171,7 @@ class AccessibilityAuditTest {
             "values-de",
             "values-es",
             "values-fr",
+            "values-hu",
             "values-it",
             "values-ja",
             "values-pt",
@@ -223,7 +224,14 @@ class AccessibilityAuditTest {
             "a11y_updates_verified",
             "a11y_version_to",
             "updates_select_action",
-            "a11y_selected_label"
+            "a11y_selected_label",
+            "settings_language_title",
+            "settings_language_system",
+            "settings_language_system_desc",
+            "settings_language_sheet_title",
+            "settings_language_sheet_desc",
+            "source_badge_open_a11y",
+            "multi_source_badge_open_a11y"
         )
         val resRoot = sequenceOf(File("src/main/res"), File("app/src/main/res"))
             .firstOrNull { it.isDirectory }

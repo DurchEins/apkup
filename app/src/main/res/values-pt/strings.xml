@@ -866,4 +866,11 @@
     <string name="obtainium_skip_reason_invalid_url">URL inválido ou inseguro</string>
     <string name="obtainium_import_success_summary">Importadas %1$d associações de apps, %2$d repositórios e %3$d apps seguidas.</string>
     <string name="starred_import_review_hint">Reveja a seleção abaixo e toque em Importar.</string>
+    <string name="settings_language_title">Idioma da aplicação</string>
+    <string name="settings_language_system">Predefinição do sistema</string>
+    <string name="settings_language_system_desc">Segue o idioma definido no seu dispositivo</string>
+    <string name="settings_language_sheet_title">Escolher idioma da aplicação</string>
+    <string name="settings_language_sheet_desc">Aplica-se de imediato em toda a interface da aplicação.</string>
+    <string name="source_badge_open_a11y">Configurar fonte: %1$s</string>
+    <string name="multi_source_badge_open_a11y">%1$s — ver todas as fontes de atualização</string>
 </resources>

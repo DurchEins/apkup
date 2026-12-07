@@ -861,4 +861,11 @@
     <string name="obtainium_skip_reason_invalid_url">無効または安全でない URL</string>
     <string name="obtainium_import_success_summary">%1$d 件のアプリリンク、%2$d 件のリポジトリ、%3$d 件のウォッチ対象をインポートしました。</string>
     <string name="starred_import_review_hint">下の選択内容を確認して「インポート」をタップしてください。</string>
+    <string name="settings_language_title">アプリの言語</string>
+    <string name="settings_language_system">システムのデフォルト</string>
+    <string name="settings_language_system_desc">デバイスの言語設定に従います</string>
+    <string name="settings_language_sheet_title">アプリの言語を選択</string>
+    <string name="settings_language_sheet_desc">アプリ画面全体にすぐ適用されます。</string>
+    <string name="source_badge_open_a11y">取得元を設定: %1$s</string>
+    <string name="multi_source_badge_open_a11y">%1$s — すべての更新元を表示</string>
 </resources>

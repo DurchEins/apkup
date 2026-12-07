@@ -871,4 +871,11 @@
     <string name="obtainium_skip_reason_invalid_url">Некорректный или небезопасный URL</string>
     <string name="obtainium_import_success_summary">Импортировано: %1$d связей приложений, %2$d репо, %3$d отслеживаемых.</string>
     <string name="starred_import_review_hint">Проверьте выбор ниже и нажмите «Импортировать».</string>
+    <string name="settings_language_title">Язык приложения</string>
+    <string name="settings_language_system">Системный по умолчанию</string>
+    <string name="settings_language_system_desc">Используется язык, выбранный на устройстве</string>
+    <string name="settings_language_sheet_title">Выбор языка приложения</string>
+    <string name="settings_language_sheet_desc">Применяется сразу ко всему интерфейсу приложения.</string>
+    <string name="source_badge_open_a11y">Настроить источник: %1$s</string>
+    <string name="multi_source_badge_open_a11y">%1$s — показать все источники обновлений</string>
 </resources>

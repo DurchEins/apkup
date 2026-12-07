@@ -1272,9 +1272,38 @@ p {
 
   .footer-links {
     display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .footer-links-row {
+    display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 8px 22px;
+    align-items: center;
+    gap: 6px 20px;
+  }
+
+  .footer-sep {
+    color: var(--text-muted);
+    opacity: 0.45;
+    user-select: none;
+  }
+
+  @media (max-width: 640px) {
+    .footer-sep {
+      display: none;
+    }
+  }
+
+  .footer-badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px 10px;
+    padding-top: 2px;
   }
 
   .footer-links a {
@@ -1283,6 +1312,11 @@ p {
     color: var(--text-muted);
     text-decoration: none;
     padding-block: 4px;
+  }
+
+  .footer-links-secondary a {
+    font-size: 0.87rem;
+    font-weight: 500;
   }
 
   @media (hover: hover) {

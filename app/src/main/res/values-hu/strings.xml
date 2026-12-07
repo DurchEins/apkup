@@ -840,4 +840,11 @@
     <string name="obtainium_skip_reason_invalid_url">Érvénytelen vagy nem biztonságos URL</string>
     <string name="obtainium_import_success_summary">Importálva: %1$d app-hivatkozás, %2$d tároló, %3$d figyelt alkalmazás.</string>
     <string name="starred_import_review_hint">Ellenőrizd a kijelölést alább, majd koppints az Importálás gombra.</string>
+    <string name="settings_language_title">Alkalmazás nyelve</string>
+    <string name="settings_language_system">Rendszer alapértelmezett</string>
+    <string name="settings_language_system_desc">Az eszközöd nyelvi beállításait követi</string>
+    <string name="settings_language_sheet_title">Alkalmazás nyelvének kiválasztása</string>
+    <string name="settings_language_sheet_desc">Azonnal életbe lép az alkalmazás teljes felületén.</string>
+    <string name="source_badge_open_a11y">Forrás beállítása: %1$s</string>
+    <string name="multi_source_badge_open_a11y">%1$s — összes frissítési forrás megtekintése</string>
 </resources>
