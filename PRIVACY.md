@@ -30,9 +30,14 @@ On first launch, ApkUp presents a **Choose Update Sources** consent dialog. No e
 ApkUp requests only standard Android permissions necessary for its core functionality:
 - `INTERNET` & `ACCESS_NETWORK_STATE`: Required to query enabled update sources and download APK files over HTTPS.
 - `REQUEST_INSTALL_PACKAGES`: Required to hand over verified APK packages to the Android system `PackageInstaller` or optional Shizuku service.
+- `REQUEST_DELETE_PACKAGES`: Required only when you explicitly confirm uninstalling an app from within ApkUp.
+- `UPDATE_PACKAGES_WITHOUT_USER_ACTION`: Allows seamless background updates on Android 12+ when ApkUp is the installer of record.
 - `POST_NOTIFICATIONS`: Optional permission to notify you about available updates and download progress.
 - `QUERY_ALL_PACKAGES`: Required locally on the device to inspect installed package names, version codes, and signing certificates so ApkUp can detect updates and block signature-mismatched packages before installation.
+- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`: Optional permission you can grant if you want scheduled background update checks to run reliably without aggressive OS throttling.
+- `HIDE_OVERLAY_WINDOWS`: Used to block tapjacking overlays over sensitive confirmation screens on Android 12+.
 - `FOREGROUND_SERVICE` & `FOREGROUND_SERVICE_DATA_SYNC`: Used by AndroidX `WorkManager` to run user-initiated update downloads reliably.
+- `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` & `moe.shizuku.manager.permission.API_V23`: Included via AndroidX `WorkManager` (to reschedule background update checks after reboot) and the Shizuku client library (for optional user-enabled Shizuku installs).
 
 All local settings, repository bindings, and optional API tokens are stored exclusively in private app storage encrypted at rest via **Google Tink (AES-256-GCM)** backed by the Android Keystore. Cloud backups and device-to-device data extraction are disabled (`android:allowBackup="false"`). Downloaded APK files are stored inside ApkUp's private internal cache directory (and automatically purged after installation or expiration) unless you explicitly use "Save APK" to export a copy to your chosen download folder. Any local diagnostic log (`AppJournal` + process logcat) stays strictly offline on your device, strips access tokens, and is only saved or shared when explicitly triggered by you.
 

@@ -109,8 +109,14 @@ class Downloader(
                     return@runCatching null
                 }
 
-                // Verify recorded file hashes and lengths if present in .ready manifest (CRIT-01 / HIGH-06)
-                if (lines.size > 1) {
+                // Require recorded file hashes and lengths in .ready manifest (CRIT-01 / HIGH-06)
+                if (lines.size <= 1) {
+                    Log.w("Downloader", "Ready staging manifest missing file hashes for $updateId; purging")
+                    stagingDir.deleteRecursively()
+                    return@runCatching null
+                }
+
+                run {
                     val recorded = lines.drop(1).mapNotNull { line ->
                         val cols = line.split("|")
                         if (cols.size == 3) {

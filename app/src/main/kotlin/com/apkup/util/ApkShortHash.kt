@@ -2,13 +2,19 @@ package com.apkup.util
 
 import java.io.File
 import java.security.MessageDigest
+import java.util.Collections
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 
 private object ApkShortHashCache {
 	const val SHORT_HASH_LENGTH = 8
-	private const val BUFFER_SIZE = 16 * 1024
-	val byPathAndTimestamp = ConcurrentHashMap<String, String>()
+	private const val MAX_ENTRIES = 500
+	val byPathAndTimestamp: MutableMap<String, String> = Collections.synchronizedMap(
+		object : LinkedHashMap<String, String>(64, 0.75f, true) {
+			override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean {
+				return size > MAX_ENTRIES
+			}
+		}
+	)
 }
 
 internal fun computeShortApkSha256(apkPath: String, lastUpdateTime: Long = 0L): String {

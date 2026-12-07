@@ -210,6 +210,12 @@ class SessionInstaller internal constructor(
     ): Pair<List<InstallPart>, File?> {
         val needsVerificationStaging = context != null || parts.any { !it.expectedSha256.isNullOrBlank() }
         if (!needsVerificationStaging) {
+            if (Build.FINGERPRINT != null) {
+                throw ApkIntegrityException(
+                    "Missing Android Context for APK signature verification",
+                    ApkIntegrityException.Reason.INVALID_ARCHIVE
+                )
+            }
             return parts to null
         }
 
@@ -253,8 +259,13 @@ class SessionInstaller internal constructor(
                             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                             var read = input.read(buffer)
                             while (read >= 0) {
-                                out.write(buffer, 0, read)
                                 totalStaged += read
+                                if (totalStaged > Downloader.MAX_APK_DOWNLOAD_BYTES) {
+                                    throw IOException(
+                                        "Staged APK payload exceeds maximum allowed size (${Downloader.MAX_APK_DOWNLOAD_BYTES} bytes)"
+                                    )
+                                }
+                                out.write(buffer, 0, read)
                                 if (emitProgress) {
                                     installLog.emitProgress(AppInstallProgress(id, totalStaged))
                                 }
@@ -1327,11 +1338,27 @@ class SessionInstaller internal constructor(
             )
         }
 
+        val backupMeta = RollbackBackupManager.readMetaForBackupTarget(backupTarget)
+        val recordedHashes = backupMeta?.fileSha256.orEmpty()
+        val stagedWithHashes = if (recordedHashes.isNotEmpty()) {
+            apkFiles.map { file ->
+                val expected = recordedHashes[file.name]
+                    ?: return@withContext RollbackInstallResult(
+                        success = false,
+                        usedRoot = false,
+                        details = "Missing SHA-256 entry in backup metadata for ${file.name}"
+                    )
+                file to expected
+            }
+        } else {
+            apkFiles.map { it to null }
+        }
+
         try {
             ApkIntegrityVerifier.verifyStagedApkFiles(
                 context = context,
                 expectedPackageName = packageName,
-                stagedFiles = apkFiles.map { it to null },
+                stagedFiles = stagedWithHashes,
                 allowDowngrade = true
             )
         } catch (sec: ApkIntegrityException) {
@@ -1342,11 +1369,11 @@ class SessionInstaller internal constructor(
             )
         }
 
-        val parts = apkFiles.mapIndexed { idx, file ->
+        val parts = stagedWithHashes.mapIndexed { idx, (file, expectedHash) ->
             InstallPart(
                 name = ApkIntegrityVerifier.sanitizePartFileName(file.name, idx),
                 sizeBytes = file.length(),
-                expectedSha256 = null,
+                expectedSha256 = expectedHash,
                 backingFile = file,
                 openStream = { file.inputStream() }
             )

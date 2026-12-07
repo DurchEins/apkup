@@ -248,10 +248,14 @@ object ApkIntegrityVerifier {
         val candidateMultiple = baseArchiveInfo.signingInfo?.hasMultipleSigners() == true
         val candidateLineage = extractLineageSignersSha256(baseArchiveInfo)
 
-        // 4. Inspect any split APKs that PackageManager can parse directly to enforce identical package & signers
+        // 4. Inspect every split APK to enforce valid archive, identical package & signers
         for (splitFile in filesOnly) {
             if (splitFile == baseFile) continue
-            val splitInfo = getArchivePackageInfoCompat(pm, splitFile) ?: continue
+            val splitInfo = getArchivePackageInfoCompat(pm, splitFile)
+                ?: throw ApkIntegrityException(
+                    "Split APK '${splitFile.name}' could not be parsed (corrupt or invalid archive)",
+                    ApkIntegrityException.Reason.INVALID_ARCHIVE
+                )
             if (splitInfo.packageName != expectedPackageName) {
                 throw ApkIntegrityException(
                     "Split APK '${splitFile.name}' package '${splitInfo.packageName}' != '$expectedPackageName'",

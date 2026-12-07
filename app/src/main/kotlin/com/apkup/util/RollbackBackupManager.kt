@@ -19,7 +19,8 @@ data class RollbackBackupMeta(
     @SerializedName("versionCode") val versionCode: Long = 0L,
     @SerializedName("backedUpAtMillis") val backedUpAtMillis: Long = 0L,
     @SerializedName("totalSizeBytes") val totalSizeBytes: Long = 0L,
-    @SerializedName("partCount") val partCount: Int = 1
+    @SerializedName("partCount") val partCount: Int = 1,
+    @SerializedName("fileSha256") val fileSha256: Map<String, String> = emptyMap()
 )
 
 class RollbackBackupManager(
@@ -44,6 +45,16 @@ class RollbackBackupManager(
 
         fun normalizeMaxAgeDays(rawDays: Int): Int =
             if (rawDays in MAX_AGE_OPTIONS_DAYS) rawDays else DEFAULT_MAX_AGE_DAYS
+
+        fun readMetaForBackupTarget(backupTarget: File): RollbackBackupMeta? {
+            val backupDir = if (backupTarget.isDirectory) backupTarget else backupTarget.parentFile
+                ?: return null
+            val metaFile = File(backupDir, META_FILE_NAME)
+            if (!metaFile.isFile) return null
+            return runCatching {
+                Gson().fromJson(metaFile.readText(Charsets.UTF_8), RollbackBackupMeta::class.java)
+            }.getOrNull()
+        }
     }
 
     private val gson = Gson()
@@ -99,12 +110,14 @@ class RollbackBackupManager(
             tempDir.mkdirs()
 
             var copiedBytes = 0L
+            val fileHashes = LinkedHashMap<String, String>()
             val destBase = File(tempDir, "base.apk")
             baseSource.inputStream().use { input ->
                 destBase.outputStream().use { output ->
                     copiedBytes += input.copyTo(output)
                 }
             }
+            fileHashes[destBase.name] = ApkIntegrityVerifier.computeFileSha256(destBase)
 
             splitFiles.forEachIndexed { idx, splitFile ->
                 val rawName = splitFile.name.takeIf { it.endsWith(".apk", ignoreCase = true) && it != "base.apk" }
@@ -116,6 +129,7 @@ class RollbackBackupManager(
                         copiedBytes += input.copyTo(output)
                     }
                 }
+                fileHashes[destSplit.name] = ApkIntegrityVerifier.computeFileSha256(destSplit)
             }
 
             val meta = RollbackBackupMeta(
@@ -125,7 +139,8 @@ class RollbackBackupManager(
                 versionCode = versionCode,
                 backedUpAtMillis = System.currentTimeMillis(),
                 totalSizeBytes = copiedBytes,
-                partCount = 1 + splitFiles.size
+                partCount = 1 + splitFiles.size,
+                fileSha256 = fileHashes
             )
             File(tempDir, META_FILE_NAME).writeText(gson.toJson(meta), Charsets.UTF_8)
 

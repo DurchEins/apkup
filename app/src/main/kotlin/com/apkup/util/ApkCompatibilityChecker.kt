@@ -101,7 +101,7 @@ object ApkCompatibilityChecker {
             emptyList()
         }
         if (apkFiles.isEmpty()) {
-            return ApkCompatibilityResult(isCompatible = true, deviceAbis = deviceSupportedAbis)
+            return ApkCompatibilityResult(isCompatible = false, deviceAbis = deviceSupportedAbis)
         }
 
         val baseApk = apkFiles.firstOrNull { it.name.equals("base.apk", ignoreCase = true) }
