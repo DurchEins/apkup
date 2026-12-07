@@ -76,6 +76,7 @@ object SupportLinks {
 	const val APKPURE = "https://apkpure.com/apkup/com.apkup"
 	const val ITCH_IO = "https://durcheins.itch.io/apkup"
 	const val APPTEKA = "https://appteka.store/app/c0cr341070"
+	const val REDDIT = "https://www.reddit.com/r/ApkUp/"
 }
 
 private data class CommunityPlatformLink(
@@ -86,6 +87,7 @@ private data class CommunityPlatformLink(
 private val communityPlatforms = listOf(
 	CommunityPlatformLink("⭐ GitHub", SupportLinks.GITHUB),
 	CommunityPlatformLink("🦊 GitLab", SupportLinks.GITLAB),
+	CommunityPlatformLink("🟠 Reddit (r/ApkUp)", SupportLinks.REDDIT),
 	CommunityPlatformLink("🔵 AlternativeTo", SupportLinks.ALTERNATIVETO),
 	CommunityPlatformLink("🛍️ Komi Store", SupportLinks.KOMI_STORE),
 	CommunityPlatformLink("⚡ Zapstore", SupportLinks.ZAPSTORE),

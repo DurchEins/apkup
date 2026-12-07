@@ -180,6 +180,7 @@ class Prefs(
     val appsGridColumns: PrefSlot<Int> = intSlot("appsGridColumns", defValue = 2)
     val appsSortOrder: PrefSlot<String> = stringSlot("appsSortOrder", defValue = "NAME_ASC")
     val updatesSortOrder: PrefSlot<String> = stringSlot("updatesSortOrder", defValue = "NAME_ASC")
+    val appLanguageTag: PrefSlot<String> = stringSlot("appLanguageTag", defValue = "")
 
     val useApkMirror: PrefSlot<Boolean> = booleanSlot("useApkMirror", defValue = true)
     val directApkMirrorDownloads: PrefSlot<Boolean> = booleanSlot("directApkMirrorDownloads", defValue = true)

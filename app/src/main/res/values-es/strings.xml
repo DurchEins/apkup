@@ -858,4 +858,11 @@
     <string name="settings_backup_import_combined_desc">Detecta automáticamente archivos de ApkUp, Obtainium, ObtainX y App Watcher o importa tus estrellas Git.</string>
     <string name="settings_backup_import_file_short">Desde archivo</string>
     <string name="settings_backup_import_stars_short">Desde estrellas</string>
+    <string name="settings_language_title">Idioma de la app</string>
+    <string name="settings_language_system">Predeterminado del sistema</string>
+    <string name="settings_language_system_desc">Sigue el idioma configurado en tu dispositivo</string>
+    <string name="settings_language_sheet_title">Elegir idioma de la app</string>
+    <string name="settings_language_sheet_desc">Se aplica de inmediato en toda la interfaz de la app.</string>
+    <string name="source_badge_open_a11y">Configurar fuente: %1$s</string>
+    <string name="multi_source_badge_open_a11y">%1$s — ver todas las fuentes de actualización</string>
 </resources>

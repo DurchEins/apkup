@@ -166,7 +166,7 @@ const shareUrl = absoluteLocaleUrl(lang, subPath, siteOrigin);
           window.__apkupApplyThemeMode(savedTheme);
 
           if (currentLang === 'en') {
-            var nonDefault = ['de', 'es', 'fr', 'it', 'ja', 'pt', 'ru', 'zh-cn'];
+            var nonDefault = ['de', 'es', 'fr', 'hu', 'it', 'ja', 'pt', 'ru', 'zh-cn'];
             var savedLang = null;
             try {
               savedLang = localStorage.getItem('apkup-lang');
@@ -188,6 +188,7 @@ const shareUrl = absoluteLocaleUrl(lang, subPath, siteOrigin);
                 if (raw === 'de' || raw.indexOf('de-') === 0) { targetLang = 'de'; break; }
                 if (raw === 'es' || raw.indexOf('es-') === 0) { targetLang = 'es'; break; }
                 if (raw === 'fr' || raw.indexOf('fr-') === 0) { targetLang = 'fr'; break; }
+                if (raw === 'hu' || raw.indexOf('hu-') === 0) { targetLang = 'hu'; break; }
                 if (raw === 'it' || raw.indexOf('it-') === 0) { targetLang = 'it'; break; }
                 if (raw === 'ja' || raw.indexOf('ja-') === 0) { targetLang = 'ja'; break; }
                 if (raw === 'pt' || raw.indexOf('pt-') === 0) { targetLang = 'pt'; break; }

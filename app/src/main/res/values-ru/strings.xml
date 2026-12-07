@@ -863,4 +863,11 @@
     <string name="settings_backup_import_combined_desc">Автораспознавание ApkUp, Obtainium, ObtainX, App Watcher или импорт звёзд Git.</string>
     <string name="settings_backup_import_file_short">Из файла</string>
     <string name="settings_backup_import_stars_short">Из звёзд</string>
+    <string name="settings_language_title">Язык приложения</string>
+    <string name="settings_language_system">Системный по умолчанию</string>
+    <string name="settings_language_system_desc">Используется язык, выбранный на устройстве</string>
+    <string name="settings_language_sheet_title">Выбор языка приложения</string>
+    <string name="settings_language_sheet_desc">Применяется сразу ко всему интерфейсу приложения.</string>
+    <string name="source_badge_open_a11y">Настроить источник: %1$s</string>
+    <string name="multi_source_badge_open_a11y">%1$s — показать все источники обновлений</string>
 </resources>

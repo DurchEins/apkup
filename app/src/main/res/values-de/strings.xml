@@ -870,4 +870,11 @@
     <string name="settings_backup_import_combined_desc">Erkennt ApkUp-Backups, Obtainium, ObtainX &amp; App Watcher oder lädt deine Git-Stars.</string>
     <string name="settings_backup_import_file_short">Aus Datei</string>
     <string name="settings_backup_import_stars_short">Aus Stars</string>
+    <string name="settings_language_title">App-Sprache</string>
+    <string name="settings_language_system">Systemstandard</string>
+    <string name="settings_language_system_desc">Folgt der Spracheinstellung deines Geräts</string>
+    <string name="settings_language_sheet_title">App-Sprache wählen</string>
+    <string name="settings_language_sheet_desc">Gilt sofort für die gesamte App-Oberfläche.</string>
+    <string name="source_badge_open_a11y">Quelle konfigurieren: %1$s</string>
+    <string name="multi_source_badge_open_a11y">%1$s — alle Update-Quellen anzeigen</string>
 </resources>

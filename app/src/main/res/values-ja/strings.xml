@@ -853,4 +853,11 @@
     <string name="settings_backup_import_combined_desc">ApkUp、Obtainium、ObtainX、App Watcher のファイルを自動判別するか Git スターを読み込みます。</string>
     <string name="settings_backup_import_file_short">ファイルから</string>
     <string name="settings_backup_import_stars_short">スターから</string>
+    <string name="settings_language_title">アプリの言語</string>
+    <string name="settings_language_system">システムのデフォルト</string>
+    <string name="settings_language_system_desc">デバイスの言語設定に従います</string>
+    <string name="settings_language_sheet_title">アプリの言語を選択</string>
+    <string name="settings_language_sheet_desc">アプリ画面全体にすぐ適用されます。</string>
+    <string name="source_badge_open_a11y">取得元を設定: %1$s</string>
+    <string name="multi_source_badge_open_a11y">%1$s — すべての更新元を表示</string>
 </resources>

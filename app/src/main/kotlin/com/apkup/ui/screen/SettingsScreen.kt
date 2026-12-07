@@ -224,6 +224,7 @@ import com.apkup.ui.component.SwitchSetting
 import com.apkup.ui.component.SplitSwitchSetting
 import com.apkup.ui.component.NavigationSettingItem
 import com.apkup.util.AppJournal
+import com.apkup.util.AppLocaleManager
 import com.apkup.util.DownloadStorageManager
 import com.apkup.util.SessionInstaller
 import com.apkup.util.SnackBar
@@ -323,6 +324,7 @@ fun Settings(
 	var showChangelogSheet by remember { mutableStateOf(false) }
 	var showApkMirrorSheet by remember { mutableStateOf(false) }
 	var showFDroidReposSheet by remember { mutableStateOf(false) }
+	var showLanguageSheet by rememberSaveable { mutableStateOf(false) }
 	var showSourcePriorityHealthSheet by remember { mutableStateOf(false) }
 	var showPreReleaseSheet by remember { mutableStateOf(false) }
 	var showUpdateWindowSheet by remember { mutableStateOf(false) }
@@ -1227,6 +1229,19 @@ fun Settings(
 							modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
 						)
 					}
+					val systemLanguageLabel = stringResource(R.string.settings_language_system)
+					val activeLanguageTag = remember(configRefreshKey) {
+						viewModel.getAppLanguageTag(context)
+					}
+					val activeLanguageName = remember(activeLanguageTag, systemLanguageLabel) {
+						AppLocaleManager.displayNameForTag(activeLanguageTag, systemLanguageLabel)
+					}
+					NavigationSettingItem(
+						title = stringResource(R.string.settings_language_title),
+						subtitle = activeLanguageName,
+						icon = R.drawable.ic_language,
+						onClick = { showLanguageSheet = true }
+					)
 				}
 			}
 
@@ -3115,6 +3130,21 @@ fun Settings(
 				configRefreshKey++
 			},
 			onDismiss = { showApkMirrorSheet = false }
+		)
+	}
+
+	if (showLanguageSheet) {
+		val currentLanguageTag = remember(configRefreshKey, showLanguageSheet) {
+			viewModel.getAppLanguageTag(context)
+		}
+		AppLanguageBottomSheet(
+			selectedTag = currentLanguageTag,
+			onSelectTag = { chosenTag ->
+				showLanguageSheet = false
+				viewModel.setAppLanguageTag(context, chosenTag)
+				configRefreshKey++
+			},
+			onDismiss = { showLanguageSheet = false }
 		)
 	}
 
@@ -5818,7 +5848,181 @@ private fun AutomationAndInstallBottomSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ApkMirrorSettingsBottomSheet(
+private fun AppLanguageBottomSheet(
+	selectedTag: String,
+	onSelectTag: (String) -> Unit,
+	onDismiss: () -> Unit
+) {
+	val sheetState = rememberExpandedModalSheetState()
+	val normalizedSelected = AppLocaleManager.normalizeLanguageTag(selectedTag)
+
+	ModalBottomSheet(
+		onDismissRequest = onDismiss,
+		sheetState = sheetState,
+		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+		contentColor = MaterialTheme.colorScheme.onSurface,
+		dragHandle = {
+			Box(
+				modifier = Modifier
+					.padding(vertical = 12.dp)
+					.width(36.dp)
+					.height(4.dp)
+					.clip(CircleShape)
+					.background(MaterialTheme.colorScheme.outlineVariant)
+			)
+		}
+	) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.verticalScroll(rememberScrollState())
+				.navigationBarsPadding()
+				.padding(horizontal = 24.dp)
+				.padding(bottom = 28.dp),
+			verticalArrangement = Arrangement.spacedBy(12.dp)
+		) {
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(12.dp)
+			) {
+				Box(
+					modifier = Modifier
+						.size(40.dp)
+						.clip(RoundedCornerShape(12.dp))
+						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+					contentAlignment = Alignment.Center
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_language),
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.primary,
+						modifier = Modifier.size(22.dp)
+					)
+				}
+				Column(modifier = Modifier.weight(1f)) {
+					Text(
+						text = stringResource(R.string.settings_language_sheet_title),
+						style = MaterialTheme.typography.titleMedium,
+						fontWeight = FontWeight.Bold
+					)
+					Text(
+						text = stringResource(R.string.settings_language_sheet_desc),
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant
+					)
+				}
+			}
+
+			Column(
+				modifier = Modifier
+					.fillMaxWidth()
+					.selectableGroup(),
+				verticalArrangement = Arrangement.spacedBy(6.dp)
+			) {
+				val systemSelected = normalizedSelected == AppLocaleManager.SYSTEM_DEFAULT_TAG
+				Surface(
+					shape = RoundedCornerShape(14.dp),
+					color = if (systemSelected) {
+						MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+					} else {
+						MaterialTheme.colorScheme.surfaceContainer
+					},
+					border = if (systemSelected) {
+						BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+					} else {
+						null
+					},
+					modifier = Modifier
+						.fillMaxWidth()
+						.heightIn(min = 48.dp)
+						.clip(RoundedCornerShape(14.dp))
+						.selectable(
+							selected = systemSelected,
+							role = Role.RadioButton,
+							onClick = { onSelectTag(AppLocaleManager.SYSTEM_DEFAULT_TAG) }
+						)
+				) {
+					Row(
+						modifier = Modifier
+							.fillMaxWidth()
+							.heightIn(min = 48.dp)
+							.padding(horizontal = 14.dp, vertical = 10.dp),
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.spacedBy(12.dp)
+					) {
+						RadioButton(selected = systemSelected, onClick = null)
+						Column(modifier = Modifier.weight(1f)) {
+							Text(
+								text = stringResource(R.string.settings_language_system),
+								style = MaterialTheme.typography.bodyMedium,
+								fontWeight = if (systemSelected) FontWeight.SemiBold else FontWeight.Medium,
+								color = MaterialTheme.colorScheme.onSurface
+							)
+							Text(
+								text = stringResource(R.string.settings_language_system_desc),
+								style = MaterialTheme.typography.bodySmall,
+								color = MaterialTheme.colorScheme.onSurfaceVariant
+							)
+						}
+					}
+				}
+
+				AppLocaleManager.SUPPORTED_LOCALES.forEach { option ->
+					val isSelected = normalizedSelected == option.tag
+					Surface(
+						shape = RoundedCornerShape(14.dp),
+						color = if (isSelected) {
+							MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+						} else {
+							MaterialTheme.colorScheme.surfaceContainer
+						},
+						border = if (isSelected) {
+							BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+						} else {
+							null
+						},
+						modifier = Modifier
+							.fillMaxWidth()
+							.heightIn(min = 48.dp)
+							.clip(RoundedCornerShape(14.dp))
+							.selectable(
+								selected = isSelected,
+								role = Role.RadioButton,
+								onClick = { onSelectTag(option.tag) }
+							)
+					) {
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.heightIn(min = 48.dp)
+								.padding(horizontal = 14.dp, vertical = 10.dp),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(12.dp)
+						) {
+							RadioButton(selected = isSelected, onClick = null)
+							Text(
+								text = option.nativeName,
+								style = MaterialTheme.typography.bodyMedium,
+								fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+								color = MaterialTheme.colorScheme.onSurface,
+								modifier = Modifier.weight(1f)
+							)
+							Text(
+								text = option.tag,
+								style = MaterialTheme.typography.labelSmall,
+								color = MaterialTheme.colorScheme.onSurfaceVariant
+							)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ApkMirrorSettingsBottomSheet(
 	directEnabled: Boolean,
 	onDirectChanged: (Boolean) -> Unit,
 	onDismiss: () -> Unit
@@ -6004,7 +6208,7 @@ private fun resolveBuiltInRepoDescriptionRes(repoId: String): Int? = when (repoI
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FDroidReposBottomSheet(
+internal fun FDroidReposBottomSheet(
 	repos: List<FDroidRepoConfig>,
 	installedPackages: Set<String>,
 	onToggleRepo: (String, Boolean) -> Unit,

@@ -832,4 +832,11 @@
     <string name="settings_backup_import_combined_desc">Automatikusan felismeri az ApkUp, Obtainium, ObtainX és App Watcher fájlokat, vagy importálja a Git-csillagaidat.</string>
     <string name="settings_backup_import_file_short">Fájlból</string>
     <string name="settings_backup_import_stars_short">Csillagokból</string>
+    <string name="settings_language_title">Alkalmazás nyelve</string>
+    <string name="settings_language_system">Rendszer alapértelmezett</string>
+    <string name="settings_language_system_desc">Az eszközöd nyelvi beállításait követi</string>
+    <string name="settings_language_sheet_title">Alkalmazás nyelvének kiválasztása</string>
+    <string name="settings_language_sheet_desc">Azonnal életbe lép az alkalmazás teljes felületén.</string>
+    <string name="source_badge_open_a11y">Forrás beállítása: %1$s</string>
+    <string name="multi_source_badge_open_a11y">%1$s — összes frissítési forrás megtekintése</string>
 </resources>

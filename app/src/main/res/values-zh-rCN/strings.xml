@@ -854,4 +854,11 @@
     <string name="settings_backup_import_combined_desc">自动识别 ApkUp、Obtainium、ObtainX 与 App Watcher 文件，或从 Git 星标导入。</string>
     <string name="settings_backup_import_file_short">从文件</string>
     <string name="settings_backup_import_stars_short">从星标</string>
+    <string name="settings_language_title">应用语言</string>
+    <string name="settings_language_system">跟随系统</string>
+    <string name="settings_language_system_desc">跟随您的设备系统语言设置</string>
+    <string name="settings_language_sheet_title">选择应用语言</string>
+    <string name="settings_language_sheet_desc">立即应用到整个应用界面。</string>
+    <string name="source_badge_open_a11y">配置来源：%1$s</string>
+    <string name="multi_source_badge_open_a11y">%1$s — 查看所有更新来源</string>
 </resources>
