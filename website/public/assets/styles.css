@@ -5860,3 +5860,86 @@ p {
       grid-template-columns: minmax(0, 1fr);
     }
   }
+
+/* src/pages/open/index.astro */
+.open-page {
+    padding-block: 42px 72px;
+  }
+
+  .open-wrap {
+    max-width: 780px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .open-header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .open-card {
+    background: var(--surface-low);
+    border: 1px solid var(--outline);
+    border-radius: var(--radius-lg);
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .open-card h2 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+
+  .open-muted {
+    margin: 0;
+    color: var(--text-muted);
+    line-height: 1.55;
+  }
+
+  .open-preview-box {
+    background: var(--bg);
+    border: 1px solid var(--outline);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .open-preview-label {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+
+  .open-preview-box code {
+    font-size: 0.84rem;
+    color: var(--accent);
+    word-break: break-all;
+  }
+
+  .open-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .open-list {
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .open-list code {
+    color: var(--text);
+    font-size: 0.84rem;
+  }

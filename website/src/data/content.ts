@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,13 +7,22 @@ export interface LangPair {
   de: string;
 }
 
-const DEFAULT_FALLBACK_VERSION = '1.49.0';
-const DEFAULT_FALLBACK_BUILD = '263';
+const DEFAULT_FALLBACK_VERSION = '1.50.0';
+const DEFAULT_FALLBACK_BUILD = '264';
 
 function readRepoVersionProps(): { version: string; build: string } {
   try {
     const here = dirname(fileURLToPath(import.meta.url));
-    const propsPath = resolve(here, '../../../version.properties');
+    const candidates = [
+      resolve(here, '../../../version.properties'),
+      resolve(here, '../../../../version.properties'),
+      resolve(process.cwd(), '../version.properties'),
+      resolve(process.cwd(), 'version.properties'),
+    ];
+    const propsPath = candidates.find((candidate) => existsSync(candidate));
+    if (!propsPath) {
+      return { version: DEFAULT_FALLBACK_VERSION, build: DEFAULT_FALLBACK_BUILD };
+    }
     const raw = readFileSync(propsPath, 'utf8');
     const map: Record<string, string> = {};
     for (const line of raw.split(/\r?\n/)) {

@@ -6874,9 +6874,9 @@ internal fun ObtainiumImportBottomSheet(
 	onConfirmImport: (importMappings: Boolean, importFDroidRepos: Boolean, selectedWatchedPackages: Set<String>) -> Unit
 ) {
 	val sheetState = rememberExpandedModalSheetState()
-	var importMappings by remember { mutableStateOf(preview.matchedInstalledBindings.isNotEmpty()) }
-	var importFDroidRepos by remember { mutableStateOf(preview.detectedFDroidRepos.isNotEmpty()) }
-	var showSkippedDetails by remember { mutableStateOf(false) }
+	var importMappings by remember(preview) { mutableStateOf(preview.matchedInstalledBindings.isNotEmpty()) }
+	var importFDroidRepos by remember(preview) { mutableStateOf(preview.detectedFDroidRepos.isNotEmpty()) }
+	var showSkippedDetails by remember(preview) { mutableStateOf(false) }
 	val selectedWatched = remember(preview) {
 		mutableStateMapOf<String, Boolean>().apply {
 			preview.uninstalledCandidateApps.forEach { put(it.packageName, false) }
