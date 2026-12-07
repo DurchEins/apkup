@@ -95,7 +95,7 @@ Hauptkataloge (**IzzyOnDroid**, **Offizielles F-Droid**), deine eigenen Reposito
 
 Tippe auf Hinzufügen und gib die Daten ein:
 - **Anzeigename:** Bezeichnung in ApkUp (optional).
-- **Repository-URL:** `https://...`-Endpunkt (unterstützt `/repo`, `/archive`, `/fdroid/archive` oder `fdroidrepo://`-Links mit `?fingerprint=…`).
+- **Repository-URL:** `https://...`-Endpunkt (unterstützt `/repo`, `/archive`, `/fdroid/archive` sowie direkte `fdroidrepo://`- / `fdroidrepos://`-Deep-Links und verifizierte `https://durcheins.github.io/apkup/open/`-App-Links mit `?fingerprint=…` inklusive Bestätigungs-Sheet in ApkUp).
 - **SHA-256-Fingerprint (Optional):** 64-stelliger Hex-Fingerprint des Repository-Indexzertifikats.
 
 Tippe auf **Speichern**. ApkUp validiert den `https://`-Host und nimmt das Repository direkt in den nächsten Update-Scan auf.

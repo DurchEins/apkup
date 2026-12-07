@@ -32,7 +32,7 @@ Open **Obtainium** on your Android device, tap **Settings → Import / Export**,
 {% step %}
 ### Open ApkUp's Unified Auto-Import
 
-Open **ApkUp → Setup → Advanced Settings → Backups, Rollbacks & Diagnostics → Import/Export** and tap **Import file**. ApkUp automatically detects **ApkUp backups**, **Obtainium exports**, **ObtainX exports** (preserving `includePrereleases` and `invertAPKFilter` rules), and **App Watcher** files without asking you to pick a format manually.
+Open **ApkUp → Setup → Advanced Settings → Backups, Rollbacks & Diagnostics → Import/Export** and tap **Import file**. ApkUp automatically detects **ApkUp backups**, **Obtainium exports**, **ObtainX v1/v2 exports** (`schemaVersion: 1` & `2`, preserving `includePrereleases` and `invertAPKFilter` rules), and **App Watcher** files without asking you to pick a format manually. You can also tap `obtainium://` or verified `https://durcheins.github.io/apkup/open/` App Links directly in your browser to open them inside ApkUp's confirmation sheet.
 {% endstep %}
 
 {% step %}

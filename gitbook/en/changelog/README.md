@@ -1,5 +1,5 @@
 ---
-description: Chronological release timeline, feature highlights, and patch notes for ApkUp from v1.26.0-Beta to v1.49.0.
+description: Chronological release timeline, feature highlights, and patch notes for ApkUp from v1.26.0-Beta to v1.50.0.
 icon: clock-rotate-left
 layout:
   width: wide
@@ -10,6 +10,31 @@ layout:
 Complete release history for ApkUp (<code class="expression">space.vars.latest_version</code> · Build <code class="expression">space.vars.version_code</code>). Use the tag chips above each entry to filter by **Feature**, **Patch**, or **Major** releases.
 
 {% updates format="full" %}
+{% update date="2026-12-07" tags="feature" %}
+## v1.50.0 (266) — Feature Update
+
+**Verified App Links, 34 Languages & Tappable Source Badges** — *Connectivity & Reach*
+
+### Verified App Links & Deep Links
+
+- **Direct App Links and Repository Deep Links** Verified web links (`https://durcheins.github.io/apkup/open/`) as well as direct `fdroidrepo://`, `fdroidrepos://`, and `obtainium://` links now open straight inside ApkUp and guide you through a clear confirmation sheet before importing.
+- **Tappable Source Badges in Apps and Updates** Tapping a source badge on any app or update card now jumps straight to its matching destination, such as the linked repository page, F-Droid manager, APKMirror settings, or Play Store.
+
+### 34 Languages & Searchable Picker
+
+- **34 Languages Including All European Locales** ApkUp now speaks every European language alongside Japanese and Simplified Chinese. The new searchable language picker in Setup displays each language in its native name with a localized subtitle and switches immediately (with Android 13+ `LocaleManager` integration).
+
+### Smarter Origin Tracking, ObtainX & Starred Import
+
+- **Preserved App Origin and Exact Filters** ApkUp remembers an app's original install source across updates, separates later update sources cleanly, and improves accuracy for source sorting and recent update counts.
+- **Enhanced ObtainX and Starred Repository Imports** Latest ObtainX v2 (`schemaVersion: 2`) backup exports are recognized reliably, Merge and Replace previews show clear breakdowns, and starred repository imports detect even more Android projects automatically.
+
+### General Improvements
+
+- **General Improvements** Added the official Reddit community link (`r/ApkUp`) in Support, organized the companion website footer cleanly, hardened external link handling, and applied stability refinements across the app.
+- **Quick Side Note** After learning thirty-four languages in one sprint, the translation parser now dreams fluently in Icelandic and Maltese, while the new App Links catch every shortcut without needing a GPS.
+{% endupdate %}
+
 {% update date="2026-12-02" tags="feature" %}
 ## v1.49.0 (263) — Feature Update
 

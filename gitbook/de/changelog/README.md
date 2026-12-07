@@ -1,5 +1,5 @@
 ---
-description: Chronologische Release-Historie, Feature-Highlights und Patch-Notizen für ApkUp von v1.26.0-Beta bis v1.49.0.
+description: Chronologische Release-Historie, Feature-Highlights und Patch-Notizen für ApkUp von v1.26.0-Beta bis v1.50.0.
 icon: clock-rotate-left
 layout:
   width: wide
@@ -10,6 +10,20 @@ layout:
 Vollständige Release-Historie für ApkUp (<code class="expression">space.vars.latest_version</code> · Build <code class="expression">space.vars.version_code</code>). Über die Tag-Chips kannst du direkt nach **Feature-Update**, **Patch & Fix** oder **Major-Update** filtern.
 
 {% updates format="full" %}
+{% update date="2026-12-07" tags="feature" %}
+## v1.50.0 (266) — Feature-Update
+
+**App-Links, 34 Sprachen & antippbare Quellen-Badges** — *Vernetzung & Vielfalt*
+
+- **Direkte App-Links & Deep-Links** Verifizierte Web-Links (`https://durcheins.github.io/apkup/open/`) und direkte Verknüpfungen für F-Droid-Repositories (`fdroidrepo://`, `fdroidrepos://`) sowie Obtainium-Apps (`obtainium://`) öffnen sich ab sofort direkt in ApkUp und starten nach deiner Bestätigung den passenden Import.
+- **34 Sprachen & durchsuchbare Sprachauswahl** ApkUp spricht jetzt alle europäischen Sprachen sowie Japanisch und Vereinfachtes Chinesisch. Die neue durchsuchbare Sprachauswahl im Setup zeigt jede Sprache in ihrer Originalschrift samt lokalisiertem Untertitel und wechselt sofort ohne Umweg (inklusive Android-13+-`LocaleManager`-Anbindung).
+- **Antippbare Quellen-Badges in Apps und Updates** Ein Tipp auf das Quellen-Badge einer App- oder Update-Karte öffnet jetzt direkt das passende Ziel, etwa die Repository-Seite, die F-Droid-Verwaltung, APKMirror-Einstellungen oder den Play Store.
+- **Präzisere App-Herkunft & verlässliche Filter** ApkUp merkt sich die ursprüngliche Installationsquelle einer App dauerhaft, zeigt nachträgliche Updates separat an und liefert exakte Treffer bei Quellen-Sortierung und den letzten Updates.
+- **Verbesserter ObtainX- & Git-Stars-Import** Neue ObtainX-v2-Sicherungen (`schemaVersion: 2`) werden zuverlässig erkannt, Zusammenführen und Ersetzen zeigen exakte Vorschau-Zahlen, und der Import von mit Sternen markierten Repositories erkennt jetzt noch mehr App-Projekte automatisch.
+- **Allgemeine Verbesserungen** Neue offizielle Reddit-Community (`r/ApkUp`) im Unterstützen-Menü, aufgeräumte Fußzeile auf der Projekt-Website, feinere Sicherheitsprüfungen für externe Links sowie zahlreiche kleine Verbesserungen bei Darstellung und Stabilität.
+- **Kleine Randnotiz** Nach vierunddreißig Sprachen träumt der Übersetzungs-Parser jetzt fließend auf Isländisch und Maltesisch, während die neuen App-Links zuverlässig jede Umleitung abfangen – ganz ohne Navigationsgerät.
+{% endupdate %}
+
 {% update date="2026-12-02" tags="feature" %}
 ## v1.49.0 (263) — Feature-Update
 
