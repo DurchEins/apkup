@@ -1,0 +1,4 @@
+New in ApkUp v1.50.2:
+- Community fix for background Shizuku installation compatibility
+- Pre-extraction SHA-256 verification for downloaded app bundles
+- Per-file checksums for local rollback backups & tighter staging limits
