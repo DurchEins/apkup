@@ -1,5 +1,6 @@
 package com.apkup.ui.activity
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,5 +17,10 @@ class MainActivity : ComponentActivity() {
         }
         val isColdStart = savedInstanceState == null
         setContent { MainScreen(isColdStart = isColdStart) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
     }
 }

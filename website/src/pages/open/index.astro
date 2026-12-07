@@ -1,0 +1,227 @@
+---
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import { getBaseUrl } from '../../utils/site';
+import { SITE } from '../../data/content';
+import { getTranslations } from '../../i18n';
+
+const lang = 'en';
+const t = getTranslations(lang);
+const base = getBaseUrl();
+const canonical = 'https://durcheins.github.io/apkup/open/';
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark" data-lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Open in ApkUp — Android App Link Fallback</title>
+    <meta
+      name="description"
+      content="Open F-Droid repositories, Obtainium configurations, and Git repository links directly in ApkUp for Android."
+    />
+    <meta name="theme-color" content="#121316" id="meta-theme-color" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/png" href={`${base}assets/logo.png`} />
+    <link rel="apple-touch-icon" href={`${base}assets/logo.png`} />
+    <link rel="stylesheet" href={`${base}assets/styles.css`} />
+    <script is:inline>
+      (function () {
+        try {
+          var mode = localStorage.getItem('apkup-theme');
+          var normalized = mode === 'light' || mode === 'a11y' || mode === 'dark' ? mode : 'dark';
+          var resolved = normalized === 'a11y' ? 'dark' : normalized;
+          var root = document.documentElement;
+          root.setAttribute('data-theme-mode', normalized);
+          root.setAttribute('data-theme', resolved);
+          if (normalized === 'a11y') root.setAttribute('data-a11y', 'true');
+          else root.removeAttribute('data-a11y');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">
+      {t.meta.skipToContent}
+    </a>
+
+    <Navbar lang={lang} />
+
+    <main id="main-content" class="section open-page">
+      <div class="container open-wrap">
+        <header class="open-header">
+          <span class="pill-badge pill-green mono">Android App Link</span>
+          <h1 class="section-title">Open in ApkUp</h1>
+          <p class="section-subtitle">
+            This link is designed to open directly inside <strong>ApkUp</strong> on Android (for example to
+            preview an F-Droid repository, an Obtainium import, or a Git release source).
+          </p>
+        </header>
+
+        <section class="open-card" aria-labelledby="open-fallback-title">
+          <h2 id="open-fallback-title">Don&rsquo;t have ApkUp installed yet?</h2>
+          <p class="open-muted">
+            Install the latest signed release of ApkUp on Android 10–17, then tap this link again. ApkUp
+            always asks for your explicit confirmation before saving any repository or app configuration.
+          </p>
+
+          <div class="open-preview-box" id="open-link-preview" hidden>
+            <span class="mono open-preview-label">Detected link target</span>
+            <code class="mono" id="open-link-target"></code>
+          </div>
+
+          <div class="open-actions">
+            <a class="btn btn-primary" href={`${base}downloads/`}>
+              Download ApkUp
+            </a>
+            <a
+              class="btn btn-secondary"
+              href={SITE.releasesUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub Releases
+            </a>
+            <a class="btn btn-ghost" href={base}>
+              Learn more about ApkUp
+            </a>
+          </div>
+        </section>
+
+        <section class="open-card" aria-labelledby="open-schemes-title">
+          <h2 id="open-schemes-title">Supported link formats</h2>
+          <ul class="open-list">
+            <li>
+              <code class="mono">https://durcheins.github.io/apkup/open/repo?url=...</code> — Preview &amp; add an HTTPS F-Droid repository with optional SHA-256 fingerprint pinning
+            </li>
+            <li>
+              <code class="mono">https://durcheins.github.io/apkup/open/add?url=...</code> — Watch or link a GitHub, GitLab, or Codeberg release repository
+            </li>
+            <li>
+              <code class="mono">https://durcheins.github.io/apkup/open/obtainium?data=...</code> — Review an Obtainium / ObtainX JSON import before applying
+            </li>
+            <li>
+              <code class="mono">fdroidrepo://</code>, <code class="mono">fdroidrepos://</code>, and <code class="mono">obtainium://</code> — Native Android deep-link schemes
+            </li>
+          </ul>
+        </section>
+      </div>
+    </main>
+
+    <Footer lang={lang} subPath="" />
+
+    <script is:inline>
+      (function () {
+        var root = document.documentElement;
+        var themeBtn = document.getElementById('theme-toggle');
+        if (themeBtn) {
+          themeBtn.addEventListener('click', function () {
+            var current = root.getAttribute('data-theme-mode') || 'dark';
+            var next = current === 'dark' ? 'light' : (current === 'light' ? 'a11y' : 'dark');
+            root.setAttribute('data-theme-mode', next);
+            root.setAttribute('data-theme', next === 'light' ? 'light' : 'dark');
+            if (next === 'a11y') root.setAttribute('data-a11y', 'true');
+            else root.removeAttribute('data-a11y');
+            try { localStorage.setItem('apkup-theme', next); } catch (e) {}
+          });
+        }
+
+        try {
+          var params = new URLSearchParams(window.location.search || '');
+          var previewBox = document.getElementById('open-link-preview');
+          var targetEl = document.getElementById('open-link-target');
+          var candidate = params.get('url') || params.get('name') || '';
+          if (candidate && previewBox && targetEl) {
+            targetEl.textContent = candidate.slice(0, 240);
+            previewBox.hidden = false;
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </body>
+</html>
+
+<style>
+  .open-page {
+    padding-block: 42px 72px;
+  }
+
+  .open-wrap {
+    max-width: 780px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .open-header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .open-card {
+    background: var(--surface-low);
+    border: 1px solid var(--outline);
+    border-radius: var(--radius-lg);
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .open-card h2 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+
+  .open-muted {
+    margin: 0;
+    color: var(--text-muted);
+    line-height: 1.55;
+  }
+
+  .open-preview-box {
+    background: var(--bg);
+    border: 1px solid var(--outline);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .open-preview-label {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+
+  .open-preview-box code {
+    font-size: 0.84rem;
+    color: var(--accent);
+    word-break: break-all;
+  }
+
+  .open-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .open-list {
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .open-list code {
+    color: var(--text);
+    font-size: 0.84rem;
+  }
+</style>
