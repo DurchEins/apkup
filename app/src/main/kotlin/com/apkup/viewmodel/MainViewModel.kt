@@ -372,6 +372,9 @@ class MainViewModel(
                         TextSnack(msg, visualType = SnackVisualType.ERROR)
                     )
                 }
+                DeepLinkAction.OpenApp -> {
+                    // Bare /apkup/open link: open the app cleanly without an error toast or sheet.
+                }
                 else -> {
                     _pendingDeepLinkAction.value = action
                 }

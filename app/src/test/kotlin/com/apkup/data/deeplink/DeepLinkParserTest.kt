@@ -234,5 +234,7 @@ class DeepLinkParserTest {
         assertTrue(DeepLinkParser.parse("fdroidrepo://repo.example.org/repo\u0000") is DeepLinkAction.Invalid)
         assertTrue(DeepLinkParser.parse("fdroidrepo://repo.example.org:8443/repo") is DeepLinkAction.Invalid)
         assertNotNull(DeepLinkParser.parse("fdroidrepo://repo.example.org:443/repo") as? DeepLinkAction.AddFDroidRepo)
+        assertEquals(DeepLinkAction.OpenApp, DeepLinkParser.parse("https://durcheins.github.io/apkup/open"))
+        assertEquals(DeepLinkAction.OpenApp, DeepLinkParser.parse("https://durcheins.github.io/apkup/open/"))
     }
 }

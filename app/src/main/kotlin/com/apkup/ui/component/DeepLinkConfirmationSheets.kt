@@ -106,7 +106,8 @@ fun DeepLinkActionSheetHost(
                 onDismiss = onDismiss
             )
         }
-        is DeepLinkAction.Invalid -> Unit
+        is DeepLinkAction.Invalid,
+        DeepLinkAction.OpenApp -> Unit
     }
 }
 
