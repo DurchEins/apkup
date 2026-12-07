@@ -12,15 +12,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,9 +36,78 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.apkup.R
 import com.apkup.data.selfupdate.SelfUpdateInfo
 import com.apkup.data.selfupdate.SelfUpdateState
+
+/**
+ * Extracts clean changelog entries from GitHub release markdown, stripping header HTML/badges
+ * and footer boilerplate (`---`, feedback prompts, `<details>` mirror blocks).
+ */
+internal fun extractCleanReleaseNotes(rawBody: String): List<ChangelogEntry> {
+    if (rawBody.isBlank()) return emptyList()
+    val boldRegex = Regex("""^(?:(\S+)\s+)?\*\*(.+?)\*\*(?::)?\s*(.*)$""")
+    val entries = mutableListOf<ChangelogEntry>()
+
+    for (rawLine in rawBody.lineSequence()) {
+        val trimmed = rawLine.trim()
+        if (trimmed == "---" ||
+            trimmed.startsWith("<details", ignoreCase = true) ||
+            trimmed.startsWith("### \uD83D\uDCAC Feedback", ignoreCase = true) ||
+            trimmed.startsWith("## Feedback", ignoreCase = true)
+        ) {
+            break
+        }
+        if (trimmed.isEmpty() ||
+            trimmed.startsWith("<") ||
+            trimmed.startsWith("![") ||
+            trimmed.startsWith("#") ||
+            trimmed.startsWith(">")
+        ) {
+            continue
+        }
+        if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+            val itemText = trimmed.substring(2).trim()
+            val match = boldRegex.find(itemText)
+            val entry = if (match != null) {
+                val icon = match.groupValues[1].ifBlank { "•" }
+                val title = cleanInlineMarkdown(match.groupValues[2])
+                    .removeSuffix(":")
+                    .trim()
+                val description = cleanInlineMarkdown(match.groupValues[3])
+                    .removePrefix(":")
+                    .removePrefix("—")
+                    .removePrefix("–")
+                    .removePrefix("-")
+                    .trim()
+                ChangelogEntry(icon = icon, title = title, description = description)
+            } else {
+                ChangelogEntry(icon = "•", title = "", description = cleanInlineMarkdown(itemText))
+            }
+            if (entry.title.isNotBlank() || entry.description.isNotBlank()) {
+                entries.add(entry)
+            }
+        }
+    }
+
+    if (entries.isNotEmpty()) return entries
+
+    val bodyBeforeFooter = rawBody.lineSequence()
+        .takeWhile { line ->
+            val t = line.trim()
+            t != "---" &&
+                !t.startsWith("<details", ignoreCase = true) &&
+                !t.startsWith("### \uD83D\uDCAC Feedback", ignoreCase = true) &&
+                !t.startsWith("## Feedback", ignoreCase = true)
+        }
+        .joinToString("\n")
+        .trim()
+    return parseChangelogMarkdown(bodyBeforeFooter)
+        .filter { it.title.isNotBlank() || it.description.isNotBlank() }
+}
 
 @Composable
 fun SelfUpdateDialog(
@@ -51,48 +120,69 @@ fun SelfUpdateDialog(
     when (state) {
         is SelfUpdateState.Available -> {
             val info = state.info
-            AlertDialog(
+            Dialog(
                 onDismissRequest = onDismiss,
-                shape = MaterialTheme.shapes.extraLarge,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                icon = {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_install),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                },
-                title = {
-                    Text(
-                        text = stringResource(R.string.self_update_dialog_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                },
-                text = {
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = 6.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .widthIn(max = 520.dp)
+                ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.self_update_dialog_version, info.versionName),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_install),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.self_update_dialog_title),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                val metaLine = buildString {
+                                    append(stringResource(R.string.self_update_dialog_version, info.versionName))
+                                    if (info.apkSize > 0L) {
+                                        append(" • ")
+                                        append(Formatter.formatFileSize(context, info.apkSize))
+                                    }
+                                }
+                                Text(
+                                    text = metaLine,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
 
                         if (info.isPreRelease) {
                             Surface(
@@ -117,102 +207,91 @@ fun SelfUpdateDialog(
                             )
                         }
 
-                        if (info.apkSize > 0L) {
-                            Text(
-                                text = Formatter.formatFileSize(context, info.apkSize),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
                         if (info.releaseNotes.isNotBlank()) {
                             val entries = remember(info.releaseNotes) {
-                                parseChangelogMarkdown(info.releaseNotes)
+                                extractCleanReleaseNotes(info.releaseNotes)
                             }
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = 240.dp)
+                                    .heightIn(min = 96.dp, max = 380.dp)
                             ) {
                                 Column(
                                     modifier = Modifier
-                                        .padding(12.dp)
+                                        .padding(horizontal = 14.dp, vertical = 12.dp)
                                         .verticalScroll(rememberScrollState()),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     if (entries.isNotEmpty()) {
-                                        entries.forEach { entry ->
-                                            Surface(
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                                modifier = Modifier.fillMaxWidth()
+                                        entries.forEachIndexed { index, entry ->
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalArrangement = Arrangement.spacedBy(3.dp)
                                             ) {
-                                                Row(
-                                                    modifier = Modifier.padding(10.dp),
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                    verticalAlignment = Alignment.Top
-                                                ) {
+                                                if (entry.title.isNotBlank()) {
                                                     Text(
-                                                        text = entry.icon,
-                                                        style = MaterialTheme.typography.titleSmall
+                                                        text = entry.title,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = MaterialTheme.colorScheme.onSurface
                                                     )
-                                                    Column(
-                                                        modifier = Modifier.weight(1f),
-                                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                                    ) {
-                                                        if (entry.title.isNotBlank()) {
-                                                            Text(
-                                                                text = entry.title,
-                                                                style = MaterialTheme.typography.bodyMedium,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = MaterialTheme.colorScheme.onSurface
-                                                            )
-                                                        }
-                                                        if (entry.description.isNotBlank()) {
-                                                            Text(
-                                                                text = entry.description,
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                            )
-                                                        }
-                                                    }
                                                 }
+                                                if (entry.description.isNotBlank()) {
+                                                    Text(
+                                                        text = entry.description,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        lineHeight = 19.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                            if (index < entries.lastIndex) {
+                                                HorizontalDivider(
+                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                                )
                                             }
                                         }
                                     } else {
                                         Text(
                                             text = info.releaseNotes.trim(),
                                             style = MaterialTheme.typography.bodySmall,
+                                            lineHeight = 19.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
                             }
                         }
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = { onConfirmUpdate(info) },
-                        shape = CircleShape
-                    ) {
-                        Text(
-                            text = stringResource(R.string.self_update_dialog_button_update),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = onDismiss,
-                        shape = CircleShape
-                    ) {
-                        Text(stringResource(R.string.self_update_dialog_button_later))
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(
+                                onClick = onDismiss,
+                                shape = CircleShape
+                            ) {
+                                Text(stringResource(R.string.self_update_dialog_button_later))
+                            }
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Button(
+                                onClick = { onConfirmUpdate(info) },
+                                shape = CircleShape
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.self_update_dialog_button_update),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
                     }
                 }
-            )
+            }
         }
         is SelfUpdateState.Downloading -> {
             AlertDialog(

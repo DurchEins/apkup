@@ -1,6 +1,6 @@
 Neu in ApkUp v1.50.0:
 • 34 Sprachen (alle europäischen Sprachen, Japanisch & Chinesisch) inkl. durchsuchbarer Sprachauswahl
-• Antippbare Quellen-Badges direkt in Apps & Updates
-• Dauerhaft gespeicherte Original-App-Herkunft & präzisere Filter
-• Direkte App-Links für ApkUp mit Bestätigungsdialog vor dem Übernehmen
-• ObtainX-v2-Unterstützung, verbesserte Git-Stars-Erkennung & Reddit (r/ApkUp)
+• Antippbare Quellen-Badges in Apps & Updates, dauerhafte App-Herkunft & präzisere Filter
+• Verbesserter ObtainX-v2- & Git-Stars-Import
+• Direkte App-Links für ApkUp mit Bestätigungsdialog
+• Neuer Subreddit https://www.reddit.com/r/ApkUp/ — schaut vorbei, ich freue mich auf regen Austausch!

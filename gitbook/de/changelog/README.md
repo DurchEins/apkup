@@ -20,7 +20,8 @@ Vollständige Release-Historie für ApkUp (<code class="expression">space.vars.l
 - **Präzisere App-Herkunft & verlässliche Filter** ApkUp merkt sich die ursprüngliche Installationsquelle einer App dauerhaft, zeigt nachträgliche Updates separat an und liefert exakte Treffer bei Quellen-Sortierung und den letzten Updates.
 - **Verbesserter ObtainX- & Git-Stars-Import** Neue ObtainX-v2-Sicherungen (`schemaVersion: 2`) werden zuverlässig erkannt, Zusammenführen und Ersetzen zeigen exakte Vorschau-Zahlen, und der Import von mit Sternen markierten Repositories erkennt jetzt noch mehr App-Projekte automatisch.
 - **Direkte App-Links für ApkUp** Verifizierte Web-Links (`https://durcheins.github.io/apkup/open/`) und unterstützte Links zu ApkUp öffnen sich ab sofort direkt in der App und zeigen vor dem Übernehmen neuer Quellen oder Apps eine übersichtliche Bestätigung.
-- **Allgemeine Verbesserungen** Neue offizielle Reddit-Community (`r/ApkUp`) im Unterstützen-Menü, aufgeräumte Fußzeile auf der Projekt-Website, feinere Sicherheitsprüfungen für externe Links sowie zahlreiche kleine Verbesserungen bei Darstellung und Stabilität.
+- **Neue Reddit-Community [r/ApkUp](https://www.reddit.com/r/ApkUp/)** Unser offizieller Subreddit für Fragen, Tipps, Release-Diskussionen und Feedback ist jetzt direkt in der App verlinkt — schau gerne vorbei, ich freue mich auf einen regen Austausch mit euch!
+- **Allgemeine Verbesserungen** Aufgeräumte Fußzeile auf der Projekt-Website, feinere Sicherheitsprüfungen für externe Links sowie zahlreiche kleine Verbesserungen bei Darstellung und Stabilität.
 - **Kleine Randnotiz** Nach vierunddreißig Sprachen träumt der Übersetzungs-Parser jetzt fließend auf Isländisch und Maltesisch, während die neuen App-Links zuverlässig jede Umleitung abfangen – ganz ohne Navigationsgerät.
 {% endupdate %}
 

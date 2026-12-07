@@ -68,10 +68,11 @@ Zero. ApkUp has no developer backend, no ads, no analytics SDKs, and no telemetr
 > [Section] 🔗 Direct App Links
 
 - **Direct App Links for ApkUp** Supported links pointing to ApkUp now open straight inside the app and display a clear confirmation dialog before adding new sources or apps.
+- **New Reddit Community r/ApkUp** Visit our official subreddit at [reddit.com/r/ApkUp](https://www.reddit.com/r/ApkUp/) for questions, tips, release discussions, and feedback — drop by anytime, I look forward to lively discussions and exchanging ideas with you!
 
 > [Section] ✨ General Improvements
 
-- **General Improvements** Added the official Reddit community link in Support, organized the companion website footer cleanly, hardened external link handling, and applied stability refinements across the app.
+- **General Improvements** Organized the companion website footer cleanly, hardened external link handling, and applied stability refinements across the app.
 - **Quick Side Note** After learning thirty-four languages in one sprint, the translation parser now dreams fluently in Icelandic and Maltese, while the new App Links catch every shortcut without needing a GPS.
 
 ### December 2, 2026 | 1.49.0 (263) | Feature Update
