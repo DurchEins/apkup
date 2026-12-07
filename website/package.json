@@ -10,7 +10,7 @@
     "check:a11y": "node scripts/check-a11y.mjs"
   },
   "dependencies": {
-    "astro": "^7.4.13",
+    "astro": "^7.4.14",
     "qrcode-generator": "^2.0.4"
   }
 }
