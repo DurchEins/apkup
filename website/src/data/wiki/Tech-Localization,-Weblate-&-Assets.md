@@ -1,15 +1,14 @@
 # 🌍 Technical Overview: Localization, Weblate & Asset Pipeline
 
-This page documents ApkUp's 34-language localization architecture, `AppLocaleManager`, Weblate synchronization, in-app changelog asset structure, and vector/SVG assets.
+This page documents ApkUp's 9-language localization architecture, Weblate synchronization, in-app changelog asset structure, and vector/SVG assets.
 
 ---
 
-## 1. 34-Language Localization (`strings.xml` & `website/src/i18n/`)
+## 1. 9-Language Localization (`strings.xml` & `website/src/i18n/`)
 
-- **Supported Locales (34 Languages):** English (`values`), German (`values-de`), Spanish (`values-es`), French (`values-fr`), Hungarian (`values-hu`), Italian (`values-it`), Japanese (`values-ja`), Portuguese (`values-pt`), Russian (`values-ru`), Simplified Chinese (`values-zh-rCN`), and 24 additional European languages (`bg`, `ca`, `cs`, `da`, `el`, `et`, `fi`, `ga`, `hr`, `is`, `lt`, `lv`, `mt`, `nb`, `nl`, `pl`, `ro`, `sk`, `sl`, `sq`, `sr`, `sv`, `tr`, `uk`).
-- **Searchable In-App Picker & Android 13+ `LocaleManager`:** `AppLanguageBottomSheet` provides instant search and displays native language names with localized subtitles, backed by `AppLocaleManager` (native `LocaleManager` on API 33+ for HyperOS 3 compatibility, plus `attachBaseContext` on API 29–32).
-- **Hosted Weblate Integration:** Community translations sync via [Hosted Weblate](https://hosted.weblate.org/engage/apkup/), while developer PRs keep all 34 `strings.xml` files and `website/src/i18n/*.json` synchronized.
-- **Automated Parity Checks:** `validate_i18n`, `AccessibilityAuditTest` (covering all 34 locales), and `lintDebug` (`UnusedResources` / missing translations) verify string consistency across locales.
+- **Supported Locales:** English (`values`), German (`values-de`), Spanish (`values-es`), French (`values-fr`), Italian (`values-it`), Japanese (`values-ja`), Portuguese (`values-pt`), Russian (`values-ru`), and Simplified Chinese (`values-zh-rCN`).
+- **Hosted Weblate Integration:** Community translations sync via [Hosted Weblate](https://hosted.weblate.org/engage/apkup/), while developer PRs keep all 9 `strings.xml` files and `website/src/i18n/*.json` synchronized.
+- **Automated Parity Checks:** `AccessibilityAuditTest` and `lintDebug` (`UnusedResources` / missing translations) verify string consistency across locales.
 
 ---
 

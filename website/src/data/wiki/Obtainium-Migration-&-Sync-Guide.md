@@ -39,7 +39,7 @@ ApkUp features native integration with [Obtainium](https://github.com/ImranR98/O
 ## 3. How to Import into ApkUp (One-Tap Auto-Detect & Preview)
 
 1. Open **ApkUp ➔ Setup ➔ Backup, Import & Diagnostics**.
-2. Tap **Import file** — ApkUp automatically detects **ApkUp backups**, **Obtainium exports**, **ObtainX v1/v2 exports** (`schemaVersion: 1` & `2`, preserving `includePrereleases` and `invertAPKFilter` rules), and **App Watcher** files without asking you to pick a format manually. You can also tap `obtainium://` or verified `https://durcheins.github.io/apkup/open/` App Links directly on your device to open them inside ApkUp's confirmation sheet.
+2. Tap **Import file** — ApkUp automatically detects **ApkUp backups**, **Obtainium exports**, **ObtainX exports** (preserving `includePrereleases` and `invertAPKFilter` rules), and **App Watcher** files without asking you to pick a format manually.
 3. Choose **Merge** (keep existing settings & bindings) or **Replace**, and review everything in the **Interactive Preview Sheet**:
    * **Repo Links for Installed Apps:** Matches installed package IDs to GitHub, GitLab, Codeberg/Forgejo, and `apkFilterRegEx` rules.
    * **Third-Party F-Droid Repositories:** Detects custom HTTPS `/repo` or `/archive` URLs (including 64-character `?fingerprint=` pins) and imports them into ApkUp's unified F-Droid manager.

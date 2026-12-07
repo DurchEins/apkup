@@ -522,7 +522,7 @@ Welcome to the central knowledge base for **ApkUp** — an open-source, privacy-
 ## 🟢 User Guides & FAQs
 
 ### 1. 🌐 Update Sources, Repository Linking & Signature Protection
-* **Main Guide:** [Update Sources, Repository Linking & Signature Protection](https://github.com/DurchEins/apkup/wiki/Update-Sources,-Repository-Linking-&-Signature-Protection) — How Google Play, APKMirror, F-Droid/IzzyOnDroid, GitHub, GitLab, and Codeberg/Forgejo work together, how **Source Priority, Per-App Pinning & Tappable Source Badges** work, how **Verified App Links & Deep Links** import repos/apps directly, and how **Signature Verification** protects you.
+* **Main Guide:** [Update Sources, Repository Linking & Signature Protection](https://github.com/DurchEins/apkup/wiki/Update-Sources,-Repository-Linking-&-Signature-Protection) — How Google Play, APKMirror, F-Droid/IzzyOnDroid, GitHub, GitLab, and Codeberg/Forgejo work together, how **Source Priority & Per-App Pinning** work, how **Signature Verification** protects you, and how to link custom repositories.
 * **Specialized Guides:**
   * [📦 F-Droid & Index V2 Repositories](https://github.com/DurchEins/apkup/wiki/F-Droid-&-Index-V2-Repositories)
   * [🔑 Configuring GitHub, GitLab & Codeberg Personal Access Tokens](https://github.com/DurchEins/apkup/wiki/Configuring-GitHub-&-GitLab-Tokens)
@@ -552,18 +552,17 @@ Comprehensive architectural and engineering documentation for developers, contri
 1. 🌐 **[Update Sources, Networking & Parsing](https://github.com/DurchEins/apkup/wiki/Tech-Update-Sources,-Networking-&-Parsing)** — Multi-source aggregation, `gplayapi`, F-Droid Index-V2 (`RFC 7396`), APKMirror `.apkm` & Cloudflare handling, GitHub GraphQL & token isolation.
 2. ⚡ **[Installation, Shizuku, Root & WorkManager](https://github.com/DurchEins/apkup/wiki/Tech-Installation,-Shizuku,-Root-&-WorkManager)** — `UpdateDownloadWorker`, 24h cache, `SessionInstaller` (`PackageInstaller`), Shizuku Binder IPC, `RootInstaller` (`su`), and rollback backups.
 3. 🛡️ **[Security, Cryptography & Privacy](https://github.com/DurchEins/apkup/wiki/Tech-Security,-Cryptography-&-Privacy)** — `ApkIntegrityVerifier` (v2/v3 signatures, SHA-256, downgrade guard), Google Tink `AES-256-GCM`, Zip-Slip/decompression-bomb limits, Tapjacking & `AppJournal` redaction.
-4. 🎨 **[UI, Accessibility & Website Architecture](https://github.com/DurchEins/apkup/wiki/Tech-UI,-Accessibility-&-Website-Architecture)** — Jetpack Compose Material 3 Expressive, `a11yAccessibleUi`, `AccessibleTypography`, `SolarScheduleCalculator`, Astro 34-language site & `check-a11y.mjs`.
+4. 🎨 **[UI, Accessibility & Website Architecture](https://github.com/DurchEins/apkup/wiki/Tech-UI,-Accessibility-&-Website-Architecture)** — Jetpack Compose Material 3 Expressive, `a11yAccessibleUi`, `AccessibleTypography`, `SolarScheduleCalculator`, Astro 9-language site & `check-a11y.mjs`.
 5. 🚀 **[CI/CD, Single-Artifact Releases & Checksums](https://github.com/DurchEins/apkup/wiki/Tech-CI-CD,-Single-Artifact-Releases-&-Checksums)** — SemVer 2.0.0 CI pipeline, PR checks, `release.yml` canonical APK, `SHA256SUMS`, Self-Updater & mirrors.
 6. 🏷️ **[Versioning Standard (Legacy vs. SemVer 2.0.0)](https://github.com/DurchEins/apkup/wiki/Tech-Versioning,-SemVer-2.0.0-&-Migration)** — Centralized `version.properties`, automatic short Git hash, `-build<N>` asset naming, Self-Updater precedence & two-stage Major rule.
 7. 💾 **[Data Storage, Prefs, Backups, Logs & Widget](https://github.com/DurchEins/apkup/wiki/Tech-Data-Storage,-Prefs,-Backups,-Logs-&-Widget)** — `SecurePrefsStore` allowlist, `CachedUpdateSnapshot`, `ApkUpBackupConfig` schema, `AppJournal`, and `UpdatesWidgetProvider` (`RemoteViews` Preview).
 8. 🧪 **[Build System, R8 & Automated Tests](https://github.com/DurchEins/apkup/wiki/Tech-Build-System,-R8-&-Automated-Tests)** — Gradle configuration, Debug vs. Release (R8), `PrefsTest`, `ChangelogBottomSheetTest`, `AccessibilityAuditTest`, and `lintDebug`.
-9. 🌍 **[Localization, Weblate & Asset Pipeline](https://github.com/DurchEins/apkup/wiki/Tech-Localization,-Weblate-&-Assets)** — 34-locale `strings.xml` & `website/src/i18n/*.json` parity, `AppLocaleManager`, searchable language picker, Hosted Weblate, changelog asset parser, Fastlane & adaptive SVGs.
+9. 🌍 **[Localization, Weblate & Asset Pipeline](https://github.com/DurchEins/apkup/wiki/Tech-Localization,-Weblate-&-Assets)** — 9-locale `strings.xml` & `website/src/i18n/*.json` parity, Hosted Weblate, changelog asset parser, Fastlane & adaptive SVGs.
 
 ---
 
 ## 🔗 Quick Project Links
 - 🏠 **[ApkUp GitHub Repository & README](https://github.com/DurchEins/apkup)**
-- 💬 **[Official ApkUp Reddit Community (r/ApkUp)](https://www.reddit.com/r/ApkUp/)**
 - 📦 **[Latest Releases & Checksums](https://github.com/DurchEins/apkup/releases)**
 - 🐛 **[Report a Bug or Request a Feature](https://github.com/DurchEins/apkup/issues)**
 - 🛡️ **[Security Policy (`SECURITY.md`)](https://github.com/DurchEins/apkup/blob/main/SECURITY.md)**
@@ -773,7 +772,7 @@ Starting with **v1.43.1** and refined in **v1.49.0**, all built-in and custom F-
 3. **Smart Suggestions & Clean View:** Main catalogs (*IzzyOnDroid*, *Official F-Droid*), your custom repositories, and enabled project repos are shown up front, while remaining inactive official project presets (*NewPipe Repo*, *microG*, *Guardian Project*) stay neatly collapsed until needed. Whenever a matching app (such as NewPipe or microG) is already installed on your device, a banner at the top lets you enable its official repository in one tap. Tap any card to expand technical URLs and SHA-256 fingerprints, and rename custom repositories anytime using the edit icon.
 4. To add a custom repository:
    * **Display Name:** Label shown inside ApkUp (optional)
-   * **Repository URL:** `https://...` endpoint (supports `/repo`, `/archive`, `/fdroid/archive`, or 1-tap `fdroidrepo://` / `fdroidrepos://` deep links and verified `https://durcheins.github.io/apkup/open/` App Links with `?fingerprint=…` opened straight inside ApkUp via confirmation sheet)
+   * **Repository URL:** `https://...` endpoint (supports `/repo`, `/archive`, `/fdroid/archive`, or `fdroidrepo://` links with `?fingerprint=…`)
    * **SHA-256 Fingerprint (Optional):** 64-character hex signing fingerprint of the repository index certificate
 5. Tap **Save**. ApkUp validates the `https://` host and includes the repository in your next update scan.
 
@@ -1272,7 +1271,7 @@ ApkUp features native integration with [Obtainium](https://github.com/ImranR98/O
 ## 3. How to Import into ApkUp (One-Tap Auto-Detect & Preview)
 
 1. Open **ApkUp ➔ Setup ➔ Backup, Import & Diagnostics**.
-2. Tap **Import file** — ApkUp automatically detects **ApkUp backups**, **Obtainium exports**, **ObtainX v1/v2 exports** (`schemaVersion: 1` & `2`, preserving `includePrereleases` and `invertAPKFilter` rules), and **App Watcher** files without asking you to pick a format manually. You can also tap `obtainium://` or verified `https://durcheins.github.io/apkup/open/` App Links directly on your device to open them inside ApkUp's confirmation sheet.
+2. Tap **Import file** — ApkUp automatically detects **ApkUp backups**, **Obtainium exports**, **ObtainX exports** (preserving `includePrereleases` and `invertAPKFilter` rules), and **App Watcher** files without asking you to pick a format manually.
 3. Choose **Merge** (keep existing settings & bindings) or **Replace**, and review everything in the **Interactive Preview Sheet**:
    * **Repo Links for Installed Apps:** Matches installed package IDs to GitHub, GitLab, Codeberg/Forgejo, and `apkFilterRegEx` rules.
    * **Third-Party F-Droid Repositories:** Detects custom HTTPS `/repo` or `/archive` URLs (including 64-character `?fingerprint=` pins) and imports them into ApkUp's unified F-Droid manager.
@@ -1365,7 +1364,7 @@ This guide explains how to skip faulty updates, ignore apps, track uninstalled a
 <a id="12-search-sorting-watchlist--app-watcher-import"></a>
 ### 1.2 Search, Filters, Source Overrides, Watchlist & Browser Tracking
 * **Instant Search, Sorting & Compact Dropdown Filters:** Both **Updates** and **Apps** offer live search and flexible sorting (*Name A–Z / Z–A*, *Source*, *Newest Release Date* in Updates, *Recently Updated* in Apps). In **Apps**, compact **Source** and **Status** dropdown pills let you filter down to individual sources (GitHub, GitLab, Codeberg, F-Droid, IzzyOnDroid, Custom Repos, Google Play, APKMirror, Manufacturer / OEM, or Other) and states (**Watched**, **Recently updated**, **Ignored**); tapping an expandable group name (**F-Droid**, **Git**, **Other**) toggles all sub-sources at once.
-* **True Source Badges, Preserved Origin & Tappable Destinations:** ApkUp preserves each app's original install source across updates while showing later installers separately as *"Updated via …"*. Tapping the source badge on **Apps** or **Updates** cards jumps directly to the matching destination (linked repository, F-Droid manager, APKMirror settings, or Play Store), while tapping the source badge inside an app's details sheet in **Apps** lets you switch between *Automatic*, *Manual / Browser*, *OEM*, *ReVanced*, or any specific store/forge anytime.
+* **True Source Badges & One-Tap Overrides:** Inside any app's details sheet in **Apps**, tap the **source badge** to switch between *Automatic*, *Manual / Browser*, *OEM*, *ReVanced*, or any specific store/forge anytime.
 * **Unified Multi-Select & Browser Download Tracking:** Selecting multiple items in **Updates** or **Apps** switches to a unified `TopAppBar` selection bar for batch actions. External links open in matching native apps first or fall back to **Chrome Custom Tabs**; when completing an update through an external browser or installer, ApkUp tracks the pending update and clears it cleanly once the new version arrives.
 * **Watchlist (Uninstalled Apps):** Tap the eye-plus button in the **Apps** top bar to follow an uninstalled app by package ID (and optional GitHub/GitLab/Codeberg URL). Tracked entries appear under **Status: Watched** and surface new releases in **Updates** with a **`Watched · New`** badge and a direct **Install** button.
 * **Auto-Import from App Watcher, Obtainium & Starred Repos:** Open **Setup ➔ Advanced Settings ➔ Backups, Rollbacks & Diagnostics** to auto-import ApkUp, Obtainium, ObtainX, and App Watcher files in one flow, or import your starred GitHub, GitLab, and Codeberg repositories.
@@ -1972,7 +1971,6 @@ This page documents ApkUp's defense-in-depth security model, cryptographic verif
 
 - **`.apkm` Split-Bundle Hardening:** Archive extraction validates canonical entry paths to block **Zip-Slip** directory traversal and enforces hard per-entry and total **decompression-bomb** byte limits inside private internal storage.
 - **Tapjacking Protection:** Sensitive confirmation controls filter obscured touches (`filterTouchesWhenObscured`).
-- **Verified App Links & Deep Link Intent Hardening:** Android App Links (`https://durcheins.github.io/apkup/open/`) verify against ApkUp's official signing certificate via `https://durcheins.github.io/.well-known/assetlinks.json`. Incoming `fdroidrepo://`, `fdroidrepos://`, `obtainium://`, and App Link intents pass through `DeepLinkParser` (enforcing HTTPS-only URLs, `allowLanHosts = false` SSRF guards, payload/package bounds, and ignoring `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), consume once on `onNewIntent`, and require explicit confirmation sheets before importing.
 - **Credential-Scrubbed Logs (`AppJournal`):** Diagnostic log exports automatically redact tokens, authorization headers, and sensitive query parameters before saving.
 
 ---
@@ -2144,16 +2142,15 @@ This page documents ApkUp's Gradle build configuration, R8 shrinking, Android Li
 
 # 🌍 Technical Overview: Localization, Weblate & Asset Pipeline
 
-This page documents ApkUp's 34-language localization architecture, `AppLocaleManager`, Weblate synchronization, in-app changelog asset structure, and vector/SVG assets.
+This page documents ApkUp's 9-language localization architecture, Weblate synchronization, in-app changelog asset structure, and vector/SVG assets.
 
 ---
 
-## 1. 34-Language Localization (`strings.xml` & `website/src/i18n/`)
+## 1. 9-Language Localization (`strings.xml` & `website/src/i18n/`)
 
-- **Supported Locales (34 Languages):** English (`values`), German (`values-de`), Spanish (`values-es`), French (`values-fr`), Hungarian (`values-hu`), Italian (`values-it`), Japanese (`values-ja`), Portuguese (`values-pt`), Russian (`values-ru`), Simplified Chinese (`values-zh-rCN`), and 24 additional European languages (`bg`, `ca`, `cs`, `da`, `el`, `et`, `fi`, `ga`, `hr`, `is`, `lt`, `lv`, `mt`, `nb`, `nl`, `pl`, `ro`, `sk`, `sl`, `sq`, `sr`, `sv`, `tr`, `uk`).
-- **Searchable In-App Picker & Android 13+ `LocaleManager`:** `AppLanguageBottomSheet` provides instant search and displays native language names with localized subtitles, backed by `AppLocaleManager` (native `LocaleManager` on API 33+ for HyperOS 3 compatibility, plus `attachBaseContext` on API 29–32).
-- **Hosted Weblate Integration:** Community translations sync via [Hosted Weblate](https://hosted.weblate.org/engage/apkup/), while developer PRs keep all 34 `strings.xml` files and `website/src/i18n/*.json` synchronized.
-- **Automated Parity Checks:** `validate_i18n`, `AccessibilityAuditTest` (covering all 34 locales), and `lintDebug` (`UnusedResources` / missing translations) verify string consistency across locales.
+- **Supported Locales:** English (`values`), German (`values-de`), Spanish (`values-es`), French (`values-fr`), Italian (`values-it`), Japanese (`values-ja`), Portuguese (`values-pt`), Russian (`values-ru`), and Simplified Chinese (`values-zh-rCN`).
+- **Hosted Weblate Integration:** Community translations sync via [Hosted Weblate](https://hosted.weblate.org/engage/apkup/), while developer PRs keep all 9 `strings.xml` files and `website/src/i18n/*.json` synchronized.
+- **Automated Parity Checks:** `AccessibilityAuditTest` and `lintDebug` (`UnusedResources` / missing translations) verify string consistency across locales.
 
 ---
 
