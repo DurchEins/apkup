@@ -343,6 +343,14 @@ internal class ShizukuAutoUpdateRunner(
                             if (!ok || tempPayload.length() <= 0L) {
                                 throw IOException("Failed downloading APKMirror payload for ${update.packageName}")
                             }
+                            (update.link as? Link.Url)?.expectedSha256?.takeIf { it.isNotBlank() }?.let { expectedBundleSha ->
+                                try {
+                                    ApkIntegrityVerifier.verifyFileSha256(tempPayload, expectedBundleSha)
+                                } catch (t: Throwable) {
+                                    tempPayload.delete()
+                                    throw t
+                                }
+                            }
                             if (ApkmExtractor.isApkmArchive(tempPayload)) {
                                 val extractedFiles = ApkmExtractor.extractApkm(tempPayload, stagingDir)
                                 tempPayload.delete()

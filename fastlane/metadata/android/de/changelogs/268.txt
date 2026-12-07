@@ -1,0 +1,4 @@
+Neu in ApkUp v1.50.2:
+- Community-Fix für Hintergrund-Installationen über Shizuku
+- SHA-256-Prüfung für heruntergeladene App-Bundles vor dem Entpacken
+- Gespeicherte Prüfsummen für lokale Rollback-Backups & strengere Staging-Limits
