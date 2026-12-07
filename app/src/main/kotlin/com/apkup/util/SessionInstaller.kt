@@ -683,23 +683,59 @@ class SessionInstaller internal constructor(
     }
 
     /**
-     * Resolves the original `installingPackageName` for `packageName` so Shizuku updates preserve
+     * Resolves the original `installingPackageName` for `packageName` so Shizuku/Root updates preserve
      * the app's existing Play Store / F-Droid / Droid-ify install origin (F-12a).
      */
     private fun resolvePreservedInstallerPackage(ctx: Context, targetPackageName: String): String {
         val existing = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                ctx.packageManager.getInstallSourceInfo(targetPackageName).installingPackageName
+                val info = ctx.packageManager.getInstallSourceInfo(targetPackageName)
+                val candidates = buildList {
+                    info.installingPackageName?.let { add(it) }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        info.updateOwnerPackageName?.let { add(it) }
+                    }
+                    info.initiatingPackageName?.let { add(it) }
+                    info.originatingPackageName?.let { add(it) }
+                }
+                candidates.firstOrNull { pkg ->
+                    ApkIntegrityVerifier.isValidPackageName(pkg) &&
+                        !com.apkup.data.ui.isSelfOrGenericInstallerPackage(pkg)
+                }
             } else {
                 @Suppress("DEPRECATION")
                 ctx.packageManager.getInstallerPackageName(targetPackageName)
+                    ?.takeIf {
+                        ApkIntegrityVerifier.isValidPackageName(it) &&
+                            !com.apkup.data.ui.isSelfOrGenericInstallerPackage(it)
+                    }
             }
         }.getOrNull()
 
-        return if (ApkIntegrityVerifier.isValidPackageName(existing)) {
-            existing!!
-        } else {
-            ctx.packageName
+        if (existing != null) {
+            return existing
+        }
+
+        val persistedOrigin = prefs.readOriginalInstallOriginsSafe()[targetPackageName]
+        val persistedPkg = mapPersistedOriginToInstallerPackage(persistedOrigin)
+        if (persistedPkg != null && ApkIntegrityVerifier.isValidPackageName(persistedPkg)) {
+            return persistedPkg
+        }
+
+        return ctx.packageName
+    }
+
+    private fun mapPersistedOriginToInstallerPackage(persistedOrigin: String?): String? {
+        val raw = persistedOrigin?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        return when (raw.uppercase(java.util.Locale.ROOT)) {
+            com.apkup.data.ui.InstallOrigin.PLAY_STORE.name -> "com.android.vending"
+            com.apkup.data.ui.InstallOrigin.FDROID.name -> "org.fdroid.fdroid"
+            com.apkup.data.ui.InstallOrigin.APKMIRROR.name -> "com.apkmirror.helper.prod"
+            else -> raw.takeIf {
+                ApkIntegrityVerifier.isValidPackageName(it) &&
+                    !com.apkup.data.ui.isSelfOrGenericInstallerPackage(it)
+            }
         }
     }
 

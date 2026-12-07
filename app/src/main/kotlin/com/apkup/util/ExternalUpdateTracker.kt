@@ -2,6 +2,7 @@ package com.apkup.util
 
 import com.apkup.data.ui.AppInstalled
 import com.apkup.data.ui.AppUpdate
+import com.apkup.data.ui.InstallOrigin
 import com.apkup.data.ui.UpdateHistoryEntry
 import com.apkup.data.ui.UpdateInstallMode
 import com.apkup.prefs.Prefs
@@ -24,7 +25,8 @@ object ExternalUpdateTracker {
         val targetVersion: String,
         val targetVersionCode: Long,
         val oldLastUpdateTime: Long,
-        val openedAtMillis: Long = System.currentTimeMillis()
+        val openedAtMillis: Long = System.currentTimeMillis(),
+        val installOriginName: String = ""
     )
 
     private val pendingByPackage = ConcurrentHashMap<String, PendingExternalUpdate>()
@@ -37,6 +39,9 @@ object ExternalUpdateTracker {
     ) {
         val pkg = update.packageName.trim()
         if (pkg.isBlank()) return
+        if (prefs != null && update.installOrigin != InstallOrigin.SIDELOAD) {
+            prefs.recordOriginalInstallOriginIfAbsent(pkg, update.installOrigin)
+        }
         val entry = PendingExternalUpdate(
             packageName = pkg,
             appName = update.name,
@@ -46,7 +51,8 @@ object ExternalUpdateTracker {
             targetVersion = update.version,
             targetVersionCode = update.versionCode,
             oldLastUpdateTime = oldLastUpdateTime,
-            openedAtMillis = nowMillis
+            openedAtMillis = nowMillis,
+            installOriginName = update.installOrigin.name
         )
         pendingByPackage[pkg] = entry
         if (prefs != null) {
@@ -97,6 +103,13 @@ object ExternalUpdateTracker {
             if (versionIncreased || timestampIncreased) {
                 iterator.remove()
                 dirty = true
+                val pendingOrigin = runCatching {
+                    val raw = (pending.installOriginName as String?).orEmpty()
+                    if (raw.isNotBlank()) InstallOrigin.valueOf(raw) else null
+                }.getOrNull()
+                if (pendingOrigin != null && pendingOrigin != InstallOrigin.SIDELOAD) {
+                    prefs.recordOriginalInstallOriginIfAbsent(pkg, pendingOrigin)
+                }
                 prefs.recordUpdateHistory(
                     UpdateHistoryEntry(
                         packageName = pkg,

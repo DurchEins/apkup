@@ -539,6 +539,7 @@ class DownloadCoordinator(
                         maxAgeDays = maxAgeDays
                     )
             }
+            prefs.recordOriginalInstallOriginIfAbsent(update.packageName, update.installOrigin)
             val started = installer.installParts(update.id, update.packageName, parts)
             AppJournal.record(
                 "Install",

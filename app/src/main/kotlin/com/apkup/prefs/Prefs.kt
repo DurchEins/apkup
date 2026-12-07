@@ -273,6 +273,15 @@ class Prefs(
     private val _lastInstalledUpdateSourcesFlow = MutableStateFlow(readLastInstalledUpdateSourcesSafe())
     val lastInstalledUpdateSourcesFlow: StateFlow<Map<String, String>> = _lastInstalledUpdateSourcesFlow.asStateFlow()
 
+    val originalInstallOrigins: PrefSlot<Map<String, String>> = jsonSlot(
+        key = "originalInstallOrigins",
+        type = object : TypeToken<Map<String, String>>() {}.type,
+        defProvider = { emptyMap() },
+        onChanged = { _originalInstallOriginsFlow.value = it }
+    )
+    private val _originalInstallOriginsFlow = MutableStateFlow(readOriginalInstallOriginsSafe())
+    val originalInstallOriginsFlow: StateFlow<Map<String, String>> = _originalInstallOriginsFlow.asStateFlow()
+
     val customRepoBindings: PrefSlot<Map<String, RepoBinding>> = jsonSlot(
         key = "customRepoBindings",
         type = object : TypeToken<Map<String, RepoBinding>>() {}.type,
@@ -654,6 +663,31 @@ class Prefs(
         val current = readLastInstalledUpdateSourcesSafe()
         if (current[pkg] == src) return@synchronized
         lastInstalledUpdateSources.put(current + (pkg to src))
+    }
+
+    fun readOriginalInstallOriginsSafe(): Map<String, String> = synchronized(lock) {
+        runCatching { originalInstallOrigins.get() }.getOrElse {
+            runCatching { originalInstallOrigins.put(emptyMap()) }
+            emptyMap()
+        }
+    }
+
+    fun recordOriginalInstallOriginIfAbsent(
+        packageName: String,
+        origin: com.apkup.data.ui.InstallOrigin
+    ) {
+        if (origin == com.apkup.data.ui.InstallOrigin.SIDELOAD) return
+        recordOriginalInstallOriginIfAbsent(packageName, origin.name)
+    }
+
+    fun recordOriginalInstallOriginIfAbsent(packageName: String, originName: String) = synchronized(lock) {
+        val pkg = packageName.trim()
+        val origin = originName.trim()
+        if (pkg.isBlank() || origin.isBlank()) return@synchronized
+        if (origin.equals(com.apkup.data.ui.InstallOrigin.SIDELOAD.name, ignoreCase = true)) return@synchronized
+        val current = readOriginalInstallOriginsSafe()
+        if (current.containsKey(pkg)) return@synchronized
+        originalInstallOrigins.put(current + (pkg to origin))
     }
 
     fun ensureFirstLaunchTimestamp(nowMillis: Long = System.currentTimeMillis()): Long = synchronized(lock) {

@@ -481,15 +481,24 @@ fun Settings(
 		if (uri != null) {
 			coroutineScope.launch(Dispatchers.IO) {
 				val rawJson = readUtf8FromSafUri(context, uri)
+				val installedPkgs = if (!rawJson.isNullOrBlank()) {
+					runCatching {
+						context.packageManager.getInstalledPackages(android.content.pm.PackageManager.MATCH_ALL)
+							.mapTo(HashSet()) { it.packageName }
+					}.getOrElse { emptySet() }
+				} else {
+					emptySet()
+				}
 				withContext(Dispatchers.Main) {
 					if (!rawJson.isNullOrBlank()) {
-						val installedPkgs = (appsViewModel.state().value as? AppsUiState.Success)?.apps
+						val fallbackInstalledPkgs = (appsViewModel.state().value as? AppsUiState.Success)?.apps
 							?.filterNot { it.isWatchedOnly }
 							?.mapTo(HashSet()) { it.packageName }
 							.orEmpty()
+						val effectiveInstalledPkgs = if (installedPkgs.isNotEmpty()) installedPkgs else fallbackInstalledPkgs
 						when {
 							com.apkup.data.obtainium.ObtainiumManager.isObtainiumJson(rawJson) -> {
-								val preview = viewModel.parseObtainiumImportPreview(rawJson, installedPkgs)
+								val preview = viewModel.parseObtainiumImportPreview(rawJson, effectiveInstalledPkgs)
 								if (preview == null) {
 									returnToBackupHubSheet = false
 									viewModel.notifyObtainiumImportInvalid()
@@ -498,7 +507,7 @@ fun Settings(
 								}
 							}
 							com.apkup.util.AppWatcherImporter.isAppWatcherJson(rawJson) -> {
-								val summary = viewModel.previewAppWatcherJson(rawJson, installedPkgs)
+								val summary = viewModel.previewAppWatcherJson(rawJson, effectiveInstalledPkgs)
 								if (summary == null) {
 									returnToBackupHubSheet = false
 									viewModel.importAppWatcherJson(rawJson, installedPkgs)
@@ -607,25 +616,30 @@ fun Settings(
 				)
 			},
 			text = {
+				val targetRepos = if (backupMergeMode) diff.customReposMerged else diff.customReposBackup
+				val targetWatched = if (backupMergeMode) diff.watchedAppsMerged else diff.watchedAppsBackup
+				val targetIgnored = if (backupMergeMode) diff.ignoredAppsMerged else diff.ignoredAppsBackup
+				val targetSkipped = if (backupMergeMode) diff.skippedVersionsMerged else diff.skippedVersionsBackup
+				val targetFDroid = if (backupMergeMode) diff.customFDroidMerged else diff.customFDroidBackup
 				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 					Text(
-						text = stringResource(R.string.backup_diff_repos, diff.customReposCurrent, diff.customReposBackup),
+						text = stringResource(R.string.backup_diff_repos, diff.customReposCurrent, targetRepos),
 						style = MaterialTheme.typography.bodyMedium
 					)
 					Text(
-						text = stringResource(R.string.backup_diff_watchlist, diff.watchedAppsCurrent, diff.watchedAppsBackup),
+						text = stringResource(R.string.backup_diff_watchlist, diff.watchedAppsCurrent, targetWatched),
 						style = MaterialTheme.typography.bodyMedium
 					)
 					Text(
-						text = stringResource(R.string.backup_diff_ignored, diff.ignoredAppsCurrent, diff.ignoredAppsBackup),
+						text = stringResource(R.string.backup_diff_ignored, diff.ignoredAppsCurrent, targetIgnored),
 						style = MaterialTheme.typography.bodyMedium
 					)
 					Text(
-						text = stringResource(R.string.backup_diff_skipped, diff.skippedVersionsCurrent, diff.skippedVersionsBackup),
+						text = stringResource(R.string.backup_diff_skipped, diff.skippedVersionsCurrent, targetSkipped),
 						style = MaterialTheme.typography.bodyMedium
 					)
 					Text(
-						text = stringResource(R.string.backup_diff_fdroid, diff.customFDroidCurrent, diff.customFDroidBackup),
+						text = stringResource(R.string.backup_diff_fdroid, diff.customFDroidCurrent, targetFDroid),
 						style = MaterialTheme.typography.bodyMedium
 					)
 					SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -3317,9 +3331,7 @@ fun Settings(
 					importFDroidRepos = importFDroidRepos,
 					selectedWatchedPackages = selectedWatchedPackages
 				)
-				if (selectedWatchedPackages.isNotEmpty()) {
-					appsViewModel.refresh(false)
-				}
+				appsViewModel.refresh(false)
 				configRefreshKey++
 				obtainiumImportPreview = null
 			}
@@ -6652,7 +6664,7 @@ private fun buildForgeLiveSubtitle(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ObtainiumImportBottomSheet(
+internal fun ObtainiumImportBottomSheet(
 	preview: ObtainiumImportPreview,
 	onDismiss: () -> Unit,
 	onConfirmImport: (importMappings: Boolean, importFDroidRepos: Boolean, selectedWatchedPackages: Set<String>) -> Unit
@@ -6660,10 +6672,28 @@ private fun ObtainiumImportBottomSheet(
 	val sheetState = rememberExpandedModalSheetState()
 	var importMappings by remember { mutableStateOf(preview.matchedInstalledBindings.isNotEmpty()) }
 	var importFDroidRepos by remember { mutableStateOf(preview.detectedFDroidRepos.isNotEmpty()) }
+	var showSkippedDetails by remember { mutableStateOf(false) }
 	val selectedWatched = remember(preview) {
 		mutableStateMapOf<String, Boolean>().apply {
 			preview.uninstalledCandidateApps.forEach { put(it.packageName, false) }
 		}
+	}
+
+	val chosenWatchedSet = selectedWatched.filterValues { it }.keys
+	val selectedActionCount = (if (importMappings) preview.matchedInstalledBindings.size else 0) +
+		(if (importFDroidRepos) preview.detectedFDroidRepos.size else 0) +
+		chosenWatchedSet.size +
+		preview.matchedFDroidInstalledApps.size +
+		preview.matchedIzzyInstalledApps.size
+	val hasSelection = (importMappings && preview.matchedInstalledBindings.isNotEmpty()) ||
+		(importFDroidRepos && preview.detectedFDroidRepos.isNotEmpty()) ||
+		preview.enableOfficialFDroid ||
+		preview.enableIzzyOnDroid ||
+		chosenWatchedSet.isNotEmpty()
+	val displayCount = if (selectedActionCount > 0) {
+		selectedActionCount
+	} else {
+		(if (preview.enableOfficialFDroid) 1 else 0) + (if (preview.enableIzzyOnDroid) 1 else 0)
 	}
 
 	ModalBottomSheet(
@@ -6685,167 +6715,247 @@ private fun ObtainiumImportBottomSheet(
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
-				.verticalScroll(rememberScrollState())
 				.navigationBarsPadding()
 				.imePadding()
-				.padding(horizontal = 24.dp)
-				.padding(bottom = 28.dp),
-			verticalArrangement = Arrangement.spacedBy(12.dp)
 		) {
-			Text(
-				text = stringResource(R.string.obtainium_import_title),
-				style = MaterialTheme.typography.titleMedium,
-				fontWeight = FontWeight.Bold
-			)
-			Text(
-				text = stringResource(R.string.obtainium_import_subtitle, preview.totalEntries),
-				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurfaceVariant
-			)
+			Column(
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(horizontal = 24.dp)
+					.padding(bottom = 8.dp),
+				verticalArrangement = Arrangement.spacedBy(4.dp)
+			) {
+				Text(
+					text = stringResource(R.string.obtainium_import_title),
+					style = MaterialTheme.typography.titleMedium,
+					fontWeight = FontWeight.Bold
+				)
+				Text(
+					text = stringResource(R.string.obtainium_import_subtitle, preview.totalEntries),
+					style = MaterialTheme.typography.bodySmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			}
 
-			if (!preview.hasAnyImportableData) {
-				Surface(
-					modifier = Modifier.fillMaxWidth(),
-					shape = RoundedCornerShape(14.dp),
-					color = MaterialTheme.colorScheme.surfaceContainer
-				) {
-					Text(
-						text = stringResource(R.string.obtainium_import_nothing),
-						style = MaterialTheme.typography.bodyMedium,
-						modifier = Modifier.padding(14.dp)
-					)
-				}
-			} else {
-				if (preview.matchedInstalledBindings.isNotEmpty()) {
-					Surface(
-						modifier = Modifier.fillMaxWidth(),
-						shape = RoundedCornerShape(14.dp),
-						color = MaterialTheme.colorScheme.surfaceContainer
-					) {
-						Row(
-							modifier = Modifier
-								.fillMaxWidth()
-								.clip(RoundedCornerShape(14.dp))
-								.toggleable(
-									value = importMappings,
-									role = Role.Checkbox,
-									onValueChange = { importMappings = it }
-								)
-								.padding(horizontal = 12.dp, vertical = 10.dp),
-							verticalAlignment = Alignment.CenterVertically,
-							horizontalArrangement = Arrangement.spacedBy(8.dp)
-						) {
-							Checkbox(checked = importMappings, onCheckedChange = null)
-							Column(modifier = Modifier.weight(1f)) {
-								Text(
-									text = stringResource(R.string.obtainium_import_section_mappings, preview.matchedInstalledBindings.size),
-									style = MaterialTheme.typography.bodyMedium,
-									fontWeight = FontWeight.SemiBold
-								)
-								val sampleNames = preview.matchedInstalledBindings.keys.take(4).joinToString(", ") { pkg ->
-									preview.matchedInstalledNames[pkg] ?: pkg
-								}
-								Text(
-									text = sampleNames,
-									style = MaterialTheme.typography.bodySmall,
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
-									maxLines = 2,
-									overflow = TextOverflow.Ellipsis
-								)
-							}
-						}
-					}
-				}
-
-				if (preview.detectedFDroidRepos.isNotEmpty()) {
-					Surface(
-						modifier = Modifier.fillMaxWidth(),
-						shape = RoundedCornerShape(14.dp),
-						color = MaterialTheme.colorScheme.surfaceContainer
-					) {
-						Row(
-							modifier = Modifier
-								.fillMaxWidth()
-								.clip(RoundedCornerShape(14.dp))
-								.toggleable(
-									value = importFDroidRepos,
-									role = Role.Checkbox,
-									onValueChange = { importFDroidRepos = it }
-								)
-								.padding(horizontal = 12.dp, vertical = 10.dp),
-							verticalAlignment = Alignment.CenterVertically,
-							horizontalArrangement = Arrangement.spacedBy(8.dp)
-						) {
-							Checkbox(checked = importFDroidRepos, onCheckedChange = null)
-							Column(modifier = Modifier.weight(1f)) {
-								Text(
-									text = stringResource(R.string.obtainium_import_section_fdroid, preview.detectedFDroidRepos.size),
-									style = MaterialTheme.typography.bodyMedium,
-									fontWeight = FontWeight.SemiBold
-								)
-								Text(
-									text = preview.detectedFDroidRepos.joinToString(", ") { it.name },
-									style = MaterialTheme.typography.bodySmall,
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
-									maxLines = 2,
-									overflow = TextOverflow.Ellipsis
-								)
-							}
-						}
-					}
-				}
-
-				if (preview.enableOfficialFDroid || preview.enableIzzyOnDroid) {
-					Surface(
-						modifier = Modifier.fillMaxWidth(),
-						shape = RoundedCornerShape(14.dp),
-						color = MaterialTheme.colorScheme.surfaceContainer
-					) {
-						val enabledSourcesLabel = buildList {
-							if (preview.enableOfficialFDroid) add("F-Droid")
-							if (preview.enableIzzyOnDroid) add("IzzyOnDroid")
-						}.joinToString(" & ")
-						Text(
-							text = stringResource(R.string.obtainium_import_official_fdroid_hint, enabledSourcesLabel),
-							style = MaterialTheme.typography.bodySmall,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
-							modifier = Modifier.padding(12.dp)
-						)
-					}
-				}
-
-				if (preview.uninstalledCandidateApps.isNotEmpty()) {
-					Surface(
-						modifier = Modifier.fillMaxWidth(),
-						shape = RoundedCornerShape(14.dp),
-						color = MaterialTheme.colorScheme.surfaceContainer
-					) {
-						Column(
-							modifier = Modifier.padding(12.dp),
-							verticalArrangement = Arrangement.spacedBy(6.dp)
+			LazyColumn(
+				modifier = Modifier
+					.fillMaxWidth()
+					.weight(1f, fill = false),
+				contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+				verticalArrangement = Arrangement.spacedBy(12.dp)
+			) {
+				if (!preview.hasAnyImportableData) {
+					item(key = "empty") {
+						Surface(
+							modifier = Modifier.fillMaxWidth(),
+							shape = RoundedCornerShape(14.dp),
+							color = MaterialTheme.colorScheme.surfaceContainer
 						) {
 							Text(
-								text = stringResource(R.string.obtainium_import_section_watched, preview.uninstalledCandidateApps.size),
+								text = stringResource(R.string.obtainium_import_nothing),
 								style = MaterialTheme.typography.bodyMedium,
-								fontWeight = FontWeight.SemiBold
+								modifier = Modifier.padding(14.dp)
 							)
-							Text(
-								text = stringResource(R.string.obtainium_import_watched_desc),
-								style = MaterialTheme.typography.bodySmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant
-							)
-							preview.uninstalledCandidateApps.forEach { candidate ->
-								val checked = selectedWatched[candidate.packageName] == true
+						}
+					}
+				} else {
+					if (preview.matchedInstalledBindings.isNotEmpty()) {
+						item(key = "matched_forge") {
+							Surface(
+								modifier = Modifier.fillMaxWidth(),
+								shape = RoundedCornerShape(14.dp),
+								color = MaterialTheme.colorScheme.surfaceContainer
+							) {
 								Row(
 									modifier = Modifier
 										.fillMaxWidth()
-										.clip(RoundedCornerShape(10.dp))
+										.clip(RoundedCornerShape(14.dp))
+										.toggleable(
+											value = importMappings,
+											role = Role.Checkbox,
+											onValueChange = { importMappings = it }
+										)
+										.padding(horizontal = 12.dp, vertical = 10.dp),
+									verticalAlignment = Alignment.CenterVertically,
+									horizontalArrangement = Arrangement.spacedBy(8.dp)
+								) {
+									Checkbox(checked = importMappings, onCheckedChange = null)
+									Column(modifier = Modifier.weight(1f)) {
+										Text(
+											text = stringResource(R.string.obtainium_import_section_mappings, preview.matchedInstalledBindings.size),
+											style = MaterialTheme.typography.bodyMedium,
+											fontWeight = FontWeight.SemiBold
+										)
+										val sampleNames = preview.matchedInstalledBindings.keys.take(4).joinToString(", ") { pkg ->
+											preview.matchedInstalledNames[pkg] ?: pkg
+										}
+										Text(
+											text = sampleNames,
+											style = MaterialTheme.typography.bodySmall,
+											color = MaterialTheme.colorScheme.onSurfaceVariant,
+											maxLines = 2,
+											overflow = TextOverflow.Ellipsis
+										)
+									}
+								}
+							}
+						}
+					}
+
+					if (preview.matchedFDroidInstalledApps.isNotEmpty() || preview.matchedIzzyInstalledApps.isNotEmpty()) {
+						item(key = "matched_fdroid_izzy") {
+							Surface(
+								modifier = Modifier.fillMaxWidth(),
+								shape = RoundedCornerShape(14.dp),
+								color = MaterialTheme.colorScheme.surfaceContainer
+							) {
+								Column(
+									modifier = Modifier.padding(12.dp),
+									verticalArrangement = Arrangement.spacedBy(4.dp)
+								) {
+									val totalStoreApps = preview.matchedFDroidInstalledApps.size + preview.matchedIzzyInstalledApps.size
+									Text(
+										text = stringResource(R.string.obtainium_import_section_store_apps, totalStoreApps),
+										style = MaterialTheme.typography.bodyMedium,
+										fontWeight = FontWeight.SemiBold
+									)
+									if (preview.matchedFDroidInstalledApps.isNotEmpty()) {
+										val names = preview.matchedFDroidInstalledApps.take(4).joinToString(", ") { it.appName }
+										Text(
+											text = stringResource(
+												R.string.obtainium_import_store_line,
+												"F-Droid",
+												preview.matchedFDroidInstalledApps.size,
+												names
+											),
+											style = MaterialTheme.typography.bodySmall,
+											color = MaterialTheme.colorScheme.onSurfaceVariant,
+											maxLines = 2,
+											overflow = TextOverflow.Ellipsis
+										)
+									}
+									if (preview.matchedIzzyInstalledApps.isNotEmpty()) {
+										val names = preview.matchedIzzyInstalledApps.take(4).joinToString(", ") { it.appName }
+										Text(
+											text = stringResource(
+												R.string.obtainium_import_store_line,
+												"IzzyOnDroid",
+												preview.matchedIzzyInstalledApps.size,
+												names
+											),
+											style = MaterialTheme.typography.bodySmall,
+											color = MaterialTheme.colorScheme.onSurfaceVariant,
+											maxLines = 2,
+											overflow = TextOverflow.Ellipsis
+										)
+									}
+								}
+							}
+						}
+					}
+
+					if (preview.detectedFDroidRepos.isNotEmpty()) {
+						item(key = "detected_fdroid_repos") {
+							Surface(
+								modifier = Modifier.fillMaxWidth(),
+								shape = RoundedCornerShape(14.dp),
+								color = MaterialTheme.colorScheme.surfaceContainer
+							) {
+								Row(
+									modifier = Modifier
+										.fillMaxWidth()
+										.clip(RoundedCornerShape(14.dp))
+										.toggleable(
+											value = importFDroidRepos,
+											role = Role.Checkbox,
+											onValueChange = { importFDroidRepos = it }
+										)
+										.padding(horizontal = 12.dp, vertical = 10.dp),
+									verticalAlignment = Alignment.CenterVertically,
+									horizontalArrangement = Arrangement.spacedBy(8.dp)
+								) {
+									Checkbox(checked = importFDroidRepos, onCheckedChange = null)
+									Column(modifier = Modifier.weight(1f)) {
+										Text(
+											text = stringResource(R.string.obtainium_import_section_fdroid, preview.detectedFDroidRepos.size),
+											style = MaterialTheme.typography.bodyMedium,
+											fontWeight = FontWeight.SemiBold
+										)
+										Text(
+											text = preview.detectedFDroidRepos.joinToString(", ") { it.name },
+											style = MaterialTheme.typography.bodySmall,
+											color = MaterialTheme.colorScheme.onSurfaceVariant,
+											maxLines = 2,
+											overflow = TextOverflow.Ellipsis
+										)
+									}
+								}
+							}
+						}
+					}
+
+					if (preview.enableOfficialFDroid || preview.enableIzzyOnDroid) {
+						item(key = "official_fdroid_hint") {
+							Surface(
+								modifier = Modifier.fillMaxWidth(),
+								shape = RoundedCornerShape(14.dp),
+								color = MaterialTheme.colorScheme.surfaceContainer
+							) {
+								val enabledSourcesLabel = buildList {
+									if (preview.enableOfficialFDroid) add("F-Droid")
+									if (preview.enableIzzyOnDroid) add("IzzyOnDroid")
+								}.joinToString(" & ")
+								Text(
+									text = stringResource(R.string.obtainium_import_official_fdroid_hint, enabledSourcesLabel),
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onSurfaceVariant,
+									modifier = Modifier.padding(12.dp)
+								)
+							}
+						}
+					}
+
+					if (preview.uninstalledCandidateApps.isNotEmpty()) {
+						item(key = "watched_header") {
+							Surface(
+								modifier = Modifier.fillMaxWidth(),
+								shape = RoundedCornerShape(14.dp),
+								color = MaterialTheme.colorScheme.surfaceContainer
+							) {
+								Column(
+									modifier = Modifier.padding(12.dp),
+									verticalArrangement = Arrangement.spacedBy(4.dp)
+								) {
+									Text(
+										text = stringResource(R.string.obtainium_import_section_watched, preview.uninstalledCandidateApps.size),
+										style = MaterialTheme.typography.bodyMedium,
+										fontWeight = FontWeight.SemiBold
+									)
+									Text(
+										text = stringResource(R.string.obtainium_import_watched_desc),
+										style = MaterialTheme.typography.bodySmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								}
+							}
+						}
+						items(preview.uninstalledCandidateApps, key = { "watch_${it.packageName}" }) { candidate ->
+							val checked = selectedWatched[candidate.packageName] == true
+							Surface(
+								modifier = Modifier.fillMaxWidth(),
+								shape = RoundedCornerShape(12.dp),
+								color = MaterialTheme.colorScheme.surfaceContainer
+							) {
+								Row(
+									modifier = Modifier
+										.fillMaxWidth()
+										.clip(RoundedCornerShape(12.dp))
 										.toggleable(
 											value = checked,
 											role = Role.Checkbox,
 											onValueChange = { selectedWatched[candidate.packageName] = it }
 										)
-										.padding(vertical = 4.dp),
+										.padding(horizontal = 12.dp, vertical = 8.dp),
 									verticalAlignment = Alignment.CenterVertically,
 									horizontalArrangement = Arrangement.spacedBy(8.dp)
 								) {
@@ -6874,25 +6984,97 @@ private fun ObtainiumImportBottomSheet(
 						}
 					}
 				}
+
+				if (preview.skippedEntries.isNotEmpty() || preview.skippedEntriesCount > 0) {
+					val skippedTotal = maxOf(preview.skippedEntries.size, preview.skippedEntriesCount)
+					item(key = "skipped_entries") {
+						Surface(
+							modifier = Modifier.fillMaxWidth(),
+							shape = RoundedCornerShape(14.dp),
+							color = MaterialTheme.colorScheme.surfaceContainer
+						) {
+							Column(modifier = Modifier.fillMaxWidth()) {
+								Row(
+									modifier = Modifier
+										.fillMaxWidth()
+										.clip(RoundedCornerShape(14.dp))
+										.clickable(enabled = preview.skippedEntries.isNotEmpty()) {
+											showSkippedDetails = !showSkippedDetails
+										}
+										.padding(horizontal = 12.dp, vertical = 10.dp),
+									verticalAlignment = Alignment.CenterVertically,
+									horizontalArrangement = Arrangement.spacedBy(8.dp)
+								) {
+									Text(
+										text = stringResource(R.string.obtainium_import_skipped_hint, skippedTotal),
+										style = MaterialTheme.typography.labelMedium,
+										color = MaterialTheme.colorScheme.onSurfaceVariant,
+										modifier = Modifier.weight(1f)
+									)
+									if (preview.skippedEntries.isNotEmpty()) {
+										Icon(
+											imageVector = if (showSkippedDetails) {
+												Icons.Filled.KeyboardArrowUp
+											} else {
+												Icons.Filled.KeyboardArrowDown
+											},
+											contentDescription = null,
+											tint = MaterialTheme.colorScheme.onSurfaceVariant,
+											modifier = Modifier.size(18.dp)
+										)
+									}
+								}
+								AnimatedVisibility(visible = showSkippedDetails) {
+									Column(
+										modifier = Modifier
+											.fillMaxWidth()
+											.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+										verticalArrangement = Arrangement.spacedBy(6.dp)
+									) {
+										preview.skippedEntries.forEach { skipped ->
+											val reasonText = when (skipped.reason) {
+												com.apkup.data.obtainium.ObtainiumSkipReason.INVALID_PACKAGE_ID ->
+													stringResource(R.string.obtainium_skip_reason_invalid_pkg)
+												com.apkup.data.obtainium.ObtainiumSkipReason.UNSUPPORTED_SOURCE ->
+													stringResource(R.string.obtainium_skip_reason_unsupported_source)
+												com.apkup.data.obtainium.ObtainiumSkipReason.INVALID_OR_UNSAFE_URL ->
+													stringResource(R.string.obtainium_skip_reason_invalid_url)
+											}
+											val metaParts = buildList {
+												if (skipped.packageId.isNotBlank()) add(skipped.packageId)
+												if (skipped.host.isNotBlank()) add(skipped.host)
+												add(reasonText)
+											}.joinToString(" · ")
+											Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+												Text(
+													text = skipped.appName,
+													style = MaterialTheme.typography.bodySmall,
+													fontWeight = FontWeight.SemiBold,
+													maxLines = 1,
+													overflow = TextOverflow.Ellipsis
+												)
+												Text(
+													text = metaParts,
+													style = MaterialTheme.typography.labelSmall,
+													color = MaterialTheme.colorScheme.onSurfaceVariant,
+													maxLines = 2,
+													overflow = TextOverflow.Ellipsis
+												)
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
 			}
 
-			if (preview.skippedEntriesCount > 0) {
-				Text(
-					text = stringResource(R.string.obtainium_import_skipped_hint, preview.skippedEntriesCount),
-					style = MaterialTheme.typography.labelSmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant
-				)
-			}
-
-			val chosenWatchedSet = selectedWatched.filterValues { it }.keys
-			val hasSelection = (importMappings && preview.matchedInstalledBindings.isNotEmpty()) ||
-				(importFDroidRepos && preview.detectedFDroidRepos.isNotEmpty()) ||
-				preview.enableOfficialFDroid ||
-				preview.enableIzzyOnDroid ||
-				chosenWatchedSet.isNotEmpty()
-
+			HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 			Row(
-				modifier = Modifier.fillMaxWidth(),
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(horizontal = 24.dp, vertical = 14.dp),
 				horizontalArrangement = Arrangement.spacedBy(10.dp)
 			) {
 				FilledTonalButton(
@@ -6908,7 +7090,15 @@ private fun ObtainiumImportBottomSheet(
 					modifier = Modifier.weight(1f),
 					shape = CircleShape
 				) {
-					Text(text = stringResource(R.string.obtainium_import_btn_apply))
+					Text(
+						text = if (displayCount > 0) {
+							stringResource(R.string.starred_import_btn_apply, displayCount)
+						} else {
+							stringResource(R.string.obtainium_import_btn_apply)
+						},
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
 				}
 			}
 		}

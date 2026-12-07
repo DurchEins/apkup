@@ -160,7 +160,9 @@ data class ApkUpBackupConfig(
     val a11ySunsetMinutes: Int? = null,
     val a11yAccessibleUi: Boolean? = null,
     val appsGridColumns: Int? = null,
-    val manualAppSourceOverrides: Map<String, String>? = null
+    val manualAppSourceOverrides: Map<String, String>? = null,
+    val originalInstallOrigins: Map<String, String>? = null,
+    val lastInstalledUpdateSources: Map<String, String>? = null
 ) {
     companion object {
         const val CURRENT_SCHEMA_VERSION = 2
@@ -405,8 +407,27 @@ internal fun installOriginSortOrder(origin: InstallOrigin): Int = when (origin) 
     InstallOrigin.SYSTEM -> 6
 }
 
-private fun mapSourceNameToSubFilter(rawSource: String): AppSourceSubFilter? =
-    when (rawSource.trim().lowercase(java.util.Locale.ROOT)) {
+internal fun sourceSubFilterSortOrder(sub: AppSourceSubFilter): Int = when (sub) {
+    AppSourceSubFilter.PLAY_STORE -> 0
+    AppSourceSubFilter.FDROID_OFFICIAL -> 1
+    AppSourceSubFilter.IZZY_ON_DROID -> 2
+    AppSourceSubFilter.FDROID_CUSTOM -> 3
+    AppSourceSubFilter.GITHUB -> 4
+    AppSourceSubFilter.GITLAB -> 5
+    AppSourceSubFilter.CODEBERG -> 6
+    AppSourceSubFilter.APKMIRROR -> 7
+    AppSourceSubFilter.REVANCED -> 8
+    AppSourceSubFilter.OEM_STORE -> 9
+    AppSourceSubFilter.MANUAL_SIDELOAD -> 10
+}
+
+internal fun mapSourceNameToSubFilter(
+    rawSource: String,
+    fallbackToCustomFDroid: Boolean = false
+): AppSourceSubFilter? {
+    val normalized = rawSource.trim().lowercase(java.util.Locale.ROOT)
+    if (normalized.isEmpty()) return null
+    return when (normalized) {
         "play", "google play", "playstore", "play_store" -> AppSourceSubFilter.PLAY_STORE
         "apkmirror", "apkmirror.com" -> AppSourceSubFilter.APKMIRROR
         "fdroid", "f-droid" -> AppSourceSubFilter.FDROID_OFFICIAL
@@ -415,8 +436,57 @@ private fun mapSourceNameToSubFilter(rawSource: String): AppSourceSubFilter? =
         "github" -> AppSourceSubFilter.GITHUB
         "gitlab" -> AppSourceSubFilter.GITLAB
         "codeberg", "forgejo", "gitea" -> AppSourceSubFilter.CODEBERG
-        else -> null
+        "revanced", "vanced" -> AppSourceSubFilter.REVANCED
+        "oem", "oem_store", "oem store" -> AppSourceSubFilter.OEM_STORE
+        else -> if (fallbackToCustomFDroid && normalized !in setOf("sideload", "system", "manual", "unknown")) {
+            AppSourceSubFilter.FDROID_CUSTOM
+        } else {
+            null
+        }
     }
+}
+
+private fun InstallOrigin.toDefaultSubFilter(app: AppInstalled): AppSourceSubFilter = when (this) {
+    InstallOrigin.PLAY_STORE -> AppSourceSubFilter.PLAY_STORE
+    InstallOrigin.APKMIRROR -> AppSourceSubFilter.APKMIRROR
+    InstallOrigin.FDROID -> {
+        val isIzzy = app.installerPackageName.contains("izzy", ignoreCase = true) ||
+            app.initiatingPackageName.contains("izzy", ignoreCase = true) ||
+            app.originatingPackageName.contains("izzy", ignoreCase = true)
+        if (isIzzy) AppSourceSubFilter.IZZY_ON_DROID else AppSourceSubFilter.FDROID_OFFICIAL
+    }
+    InstallOrigin.REVANCED -> AppSourceSubFilter.REVANCED
+    InstallOrigin.OEM_STORE -> AppSourceSubFilter.OEM_STORE
+    InstallOrigin.SIDELOAD, InstallOrigin.SYSTEM -> AppSourceSubFilter.MANUAL_SIDELOAD
+}
+
+internal fun shouldShowUpdatedViaPill(
+    app: AppInstalled,
+    resolvedSourceSubFilter: AppSourceSubFilter?,
+    lastInstalledSourceName: String?
+): Boolean {
+    val clean = lastInstalledSourceName?.trim().orEmpty()
+    if (clean.isEmpty()) return false
+    val lastSub = mapSourceNameToSubFilter(clean, fallbackToCustomFDroid = true) ?: return false
+    val originSub = app.installOrigin.toDefaultSubFilter(app)
+    val effectiveSub = resolvedSourceSubFilter ?: originSub
+    return lastSub != originSub && lastSub != effectiveSub
+}
+
+internal fun formatUpdatedViaSourceLabel(rawSourceName: String): String {
+    val trimmed = rawSourceName.trim()
+    return when (trimmed.lowercase(java.util.Locale.ROOT)) {
+        "apkmirror", "apkmirror.com" -> "APKMirror"
+        "play", "playstore", "play_store" -> "Google Play"
+        "izzyondroid", "izzy" -> "IzzyOnDroid"
+        "fdroid", "f-droid" -> "F-Droid"
+        "customfdroid", "custom_fdroid" -> "Custom F-Droid"
+        "github" -> "GitHub"
+        "gitlab" -> "GitLab"
+        "codeberg" -> "Codeberg"
+        else -> trimmed
+    }
+}
 
 internal fun resolveAppSourceSubFilter(
     app: AppInstalled,
@@ -444,13 +514,33 @@ internal fun resolveAppSourceSubFilter(
         mapSourceNameToSubFilter(pinned)?.let { return it }
     }
 
-    // 2. Last update source actually installed via ApkUp (Standard, Shizuku, Root, or Browser-Fallback)
     val lastSource = lastInstalledSourceName?.trim().orEmpty()
-    if (lastSource.isNotEmpty()) {
-        mapSourceNameToSubFilter(lastSource)?.let { return it }
+
+    // 2. Preserve genuine store installOrigin over lastInstalledSourceName (#42)
+    when (app.installOrigin) {
+        InstallOrigin.PLAY_STORE -> return AppSourceSubFilter.PLAY_STORE
+        InstallOrigin.APKMIRROR -> return AppSourceSubFilter.APKMIRROR
+        InstallOrigin.REVANCED -> return AppSourceSubFilter.REVANCED
+        InstallOrigin.OEM_STORE -> return AppSourceSubFilter.OEM_STORE
+        InstallOrigin.FDROID -> {
+            val lastSub = mapSourceNameToSubFilter(lastSource, fallbackToCustomFDroid = true)
+            if (lastSub == AppSourceSubFilter.FDROID_OFFICIAL ||
+                lastSub == AppSourceSubFilter.IZZY_ON_DROID ||
+                lastSub == AppSourceSubFilter.FDROID_CUSTOM
+            ) {
+                return lastSub
+            }
+            return app.installOrigin.toDefaultSubFilter(app)
+        }
+        InstallOrigin.SIDELOAD, InstallOrigin.SYSTEM -> Unit
     }
 
-    // 3. For genuine sideloaded apps, recognize curated built-in Git bindings (#43),
+    // 3. Last update source actually installed via ApkUp (Standard, Shizuku, Root, or Browser-Fallback)
+    if (lastSource.isNotEmpty()) {
+        mapSourceNameToSubFilter(lastSource, fallbackToCustomFDroid = true)?.let { return it }
+    }
+
+    // 4. For genuine sideloaded apps, recognize curated built-in Git bindings (#43),
     // while never leaking Play Store / F-Droid / APKMirror / OEM apps (#42).
     if (app.installOrigin == InstallOrigin.SIDELOAD && builtInBinding != null) {
         return when {
@@ -461,21 +551,8 @@ internal fun resolveAppSourceSubFilter(
         }
     }
 
-    // 4. Android package installer origin fallback
-    return when (app.installOrigin) {
-        InstallOrigin.PLAY_STORE -> AppSourceSubFilter.PLAY_STORE
-        InstallOrigin.APKMIRROR -> AppSourceSubFilter.APKMIRROR
-        InstallOrigin.FDROID -> {
-            if (app.installerPackageName.contains("izzy", ignoreCase = true)) {
-                AppSourceSubFilter.IZZY_ON_DROID
-            } else {
-                AppSourceSubFilter.FDROID_OFFICIAL
-            }
-        }
-        InstallOrigin.REVANCED -> AppSourceSubFilter.REVANCED
-        InstallOrigin.OEM_STORE -> AppSourceSubFilter.OEM_STORE
-        InstallOrigin.SIDELOAD, InstallOrigin.SYSTEM -> AppSourceSubFilter.MANUAL_SIDELOAD
-    }
+    // 5. Fallback
+    return AppSourceSubFilter.MANUAL_SIDELOAD
 }
 
 internal fun filterInstalledApps(
@@ -605,11 +682,28 @@ internal fun filterAndSortInstalledApps(
             compareByDescending<AppInstalled> { it.name.trim().ifEmpty { it.packageName }.lowercase() }
                 .thenByDescending { it.packageName.lowercase() }
         )
-        AppsSortOrder.SOURCE -> filtered.sortedWith(
-            compareBy<AppInstalled> { installOriginSortOrder(it.installOrigin) }
-                .thenBy { it.name.trim().ifEmpty { it.packageName }.lowercase() }
-                .thenBy { it.packageName.lowercase() }
-        )
+        AppsSortOrder.SOURCE -> {
+            val resolvedByPkg = filtered.associate { app ->
+                val manualSub = manualSourceOverrides[app.packageName]?.let { raw ->
+                    AppSourceSubFilter.entries.firstOrNull { it.name == raw }
+                }
+                app.packageName to resolveAppSourceSubFilter(
+                    app = app,
+                    customBinding = customBindings[app.packageName],
+                    builtInBinding = builtInBindings[app.packageName],
+                    pinnedSourceKey = pinnedSources[app.packageName],
+                    lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
+                    manualOverrideSubFilter = manualSub
+                )
+            }
+            filtered.sortedWith(
+                compareBy<AppInstalled> {
+                    sourceSubFilterSortOrder(resolvedByPkg[it.packageName] ?: AppSourceSubFilter.MANUAL_SIDELOAD)
+                }
+                    .thenBy { it.name.trim().ifEmpty { it.packageName }.lowercase() }
+                    .thenBy { it.packageName.lowercase() }
+            )
+        }
         AppsSortOrder.LAST_UPDATED -> filtered.sortedWith(
             compareByDescending<AppInstalled> { it.lastUpdateTime }
                 .thenBy { it.name.trim().ifEmpty { it.packageName }.lowercase() }
@@ -642,7 +736,7 @@ internal fun filterAndSortInstalledApps(
                 .thenByDescending { it.packageName.lowercase() }
         )
         AppsSortOrder.SOURCE -> filtered.sortedWith(
-            compareBy<AppInstalled> { installOriginSortOrder(it.installOrigin) }
+            compareBy<AppInstalled> { sourceSubFilterSortOrder(resolveAppSourceSubFilter(it)) }
                 .thenBy { it.name.trim().ifEmpty { it.packageName }.lowercase() }
                 .thenBy { it.packageName.lowercase() }
         )

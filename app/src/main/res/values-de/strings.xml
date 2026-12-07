@@ -870,4 +870,12 @@
     <string name="settings_backup_import_combined_desc">Erkennt ApkUp-Backups, Obtainium, ObtainX &amp; App Watcher oder lädt deine Git-Stars.</string>
     <string name="settings_backup_import_file_short">Aus Datei</string>
     <string name="settings_backup_import_stars_short">Aus Stars</string>
+    <string name="apps_updated_via_pill">Aktualisiert über %1$s</string>
+    <string name="obtainium_import_section_store_apps">Über F-Droid / IzzyOnDroid installiert (%1$d)</string>
+    <string name="obtainium_import_store_line">%1$s (%2$d): %3$s</string>
+    <string name="obtainium_skip_reason_invalid_pkg">Ungültige Paket-ID</string>
+    <string name="obtainium_skip_reason_unsupported_source">Nicht unterstützte Update-Quelle</string>
+    <string name="obtainium_skip_reason_invalid_url">Ungültige oder unsichere URL</string>
+    <string name="obtainium_import_success_summary">%1$d App-Verknüpfungen, %2$d Repos, %3$d beobachtete Apps importiert.</string>
+    <string name="starred_import_review_hint">Auswahl unten prüfen und auf Importieren tippen.</string>
 </resources>

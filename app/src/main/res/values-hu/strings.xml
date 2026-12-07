@@ -832,4 +832,12 @@
     <string name="settings_backup_import_combined_desc">Automatikusan felismeri az ApkUp, Obtainium, ObtainX és App Watcher fájlokat, vagy importálja a Git-csillagaidat.</string>
     <string name="settings_backup_import_file_short">Fájlból</string>
     <string name="settings_backup_import_stars_short">Csillagokból</string>
+    <string name="apps_updated_via_pill">Frissítve innen: %1$s</string>
+    <string name="obtainium_import_section_store_apps">F-Droid / IzzyOnDroid forrásból telepítve (%1$d)</string>
+    <string name="obtainium_import_store_line">%1$s (%2$d): %3$s</string>
+    <string name="obtainium_skip_reason_invalid_pkg">Érvénytelen csomagazonosító</string>
+    <string name="obtainium_skip_reason_unsupported_source">Nem támogatott frissítési forrás</string>
+    <string name="obtainium_skip_reason_invalid_url">Érvénytelen vagy nem biztonságos URL</string>
+    <string name="obtainium_import_success_summary">Importálva: %1$d app-hivatkozás, %2$d tároló, %3$d figyelt alkalmazás.</string>
+    <string name="starred_import_review_hint">Ellenőrizd a kijelölést alább, majd koppints az Importálás gombra.</string>
 </resources>

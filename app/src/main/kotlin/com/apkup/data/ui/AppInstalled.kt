@@ -23,27 +23,79 @@ data class AppInstalled(
 	val lastUpdateTime: Long = 0L,
 	val installerPackageName: String = "",
 	val isWatchedOnly: Boolean = false,
-	val shortSha256: String = ""
+	val shortSha256: String = "",
+	val initiatingPackageName: String = "",
+	val originatingPackageName: String = "",
+	val updateOwnerPackageName: String = "",
+	val persistedOriginalOrigin: String = ""
 ) {
 	val installOrigin: InstallOrigin
-		get() = resolveInstallOrigin(installerPackageName, isSystemApp)
+		get() = resolveInstallOrigin(
+			installerPackageName = installerPackageName,
+			isSystemApp = isSystemApp,
+			initiatingPackageName = initiatingPackageName,
+			originatingPackageName = originatingPackageName,
+			updateOwnerPackageName = updateOwnerPackageName,
+			persistedOriginalOrigin = persistedOriginalOrigin
+		)
 }
 
-internal fun resolveInstallOrigin(
-	installerPackageName: String?,
-	isSystemApp: Boolean = false
-): InstallOrigin {
-	val pkg = installerPackageName?.trim()?.lowercase().orEmpty()
+private val GENERIC_OR_SELF_INSTALLERS = setOf(
+	"com.apkup",
+	"com.apkup.debug",
+	"com.google.android.packageinstaller",
+	"com.android.packageinstaller",
+	"com.android.shell"
+)
+
+internal fun isSelfOrGenericInstallerPackage(packageName: String?): Boolean {
+	val pkg = packageName?.trim()?.lowercase().orEmpty()
+	return pkg.isNotEmpty() && pkg in GENERIC_OR_SELF_INSTALLERS
+}
+
+private fun resolveGenuineStoreOrigin(packageName: String?): InstallOrigin? {
+	val pkg = packageName?.trim()?.lowercase().orEmpty()
+	if (pkg.isEmpty() || pkg in GENERIC_OR_SELF_INSTALLERS) return null
 	return when {
 		pkg == "com.android.vending" || pkg == "com.google.android.feedback" -> InstallOrigin.PLAY_STORE
 		pkg in FDROID_INSTALLERS || pkg.contains("fdroid") || pkg.contains("droidify") -> InstallOrigin.FDROID
 		pkg == "com.apkmirror.helper.prod" || pkg.contains("apkmirror") -> InstallOrigin.APKMIRROR
 		pkg.contains("revanced") || pkg.contains("vanced") -> InstallOrigin.REVANCED
 		pkg in OEM_AND_RESTORE_INSTALLERS -> InstallOrigin.OEM_STORE
-		isSystemApp -> InstallOrigin.SYSTEM
-		pkg.isNotEmpty() -> InstallOrigin.SIDELOAD
-		else -> InstallOrigin.SIDELOAD
+		else -> null
 	}
+}
+
+internal fun resolveInstallOrigin(
+	installerPackageName: String?,
+	isSystemApp: Boolean = false,
+	initiatingPackageName: String? = null,
+	originatingPackageName: String? = null,
+	updateOwnerPackageName: String? = null,
+	persistedOriginalOrigin: String? = null
+): InstallOrigin {
+	val candidates = listOf(
+		installerPackageName,
+		updateOwnerPackageName,
+		initiatingPackageName,
+		originatingPackageName
+	)
+	for (candidate in candidates) {
+		resolveGenuineStoreOrigin(candidate)?.let { return it }
+	}
+
+	val persistedRaw = persistedOriginalOrigin?.trim().orEmpty()
+	if (persistedRaw.isNotEmpty()) {
+		val parsedOrigin = InstallOrigin.entries.firstOrNull {
+			it.name.equals(persistedRaw, ignoreCase = true)
+		}
+		if (parsedOrigin != null && parsedOrigin != InstallOrigin.SIDELOAD && parsedOrigin != InstallOrigin.SYSTEM) {
+			return parsedOrigin
+		}
+		resolveGenuineStoreOrigin(persistedRaw)?.let { return it }
+	}
+
+	return if (isSystemApp) InstallOrigin.SYSTEM else InstallOrigin.SIDELOAD
 }
 
 internal fun hasPotentialSignatureConflict(

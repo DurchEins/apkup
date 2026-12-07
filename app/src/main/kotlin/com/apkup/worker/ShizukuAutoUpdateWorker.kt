@@ -204,6 +204,7 @@ internal class ShizukuAutoUpdateRunner(
                             maxAgeDays = maxAgeDays
                         )
                 }
+                prefs.recordOriginalInstallOriginIfAbsent(update.packageName, update.installOrigin)
                 val installed = installer.installPartsSilently(update.id, update.packageName, parts)
                 if (installed) {
                     runCatching { stagingDir.deleteRecursively() }
