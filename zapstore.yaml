@@ -27,4 +27,4 @@ description: |
   ### Migration, Backup & Customization
   * Obtainium Sync: Interactive Obtainium JSON import preview and export for seamless migration.
   * Full Settings Backup: Export and restore your entire ApkUp configuration as JSON.
-  * Modern Android Experience: Supports Android 10.0 (API 29) through Android 17 with Dynamic Color (Material You), list/grid views, collapsible headers, a built-in self-updater, and 9 languages.
+  * Modern Android Experience: Supports Android 10.0 (API 29) through Android 17 with Dynamic Color (Material You), list/grid views, collapsible headers, direct App Links for ApkUp, a built-in self-updater, and 34 languages.

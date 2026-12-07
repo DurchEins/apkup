@@ -13,21 +13,21 @@ Complete release history for ApkUp (<code class="expression">space.vars.latest_v
 {% update date="2026-12-07" tags="feature" %}
 ## v1.50.0 (266) — Feature Update
 
-**Verified App Links, 34 Languages & Tappable Source Badges** — *Connectivity & Reach*
-
-### Verified App Links & Deep Links
-
-- **Direct App Links and Repository Deep Links** Verified web links (`https://durcheins.github.io/apkup/open/`) as well as direct `fdroidrepo://`, `fdroidrepos://`, and `obtainium://` links now open straight inside ApkUp and guide you through a clear confirmation sheet before importing.
-- **Tappable Source Badges in Apps and Updates** Tapping a source badge on any app or update card now jumps straight to its matching destination, such as the linked repository page, F-Droid manager, APKMirror settings, or Play Store.
+**34 Languages, Source Badges & App Links** — *Reach & Control*
 
 ### 34 Languages & Searchable Picker
 
 - **34 Languages Including All European Locales** ApkUp now speaks every European language alongside Japanese and Simplified Chinese. The new searchable language picker in Setup displays each language in its native name with a localized subtitle and switches immediately (with Android 13+ `LocaleManager` integration).
 
-### Smarter Origin Tracking, ObtainX & Starred Import
+### Smarter Origin Tracking, Source Badges & ObtainX
 
+- **Tappable Source Badges in Apps and Updates** Tapping a source badge on any app or update card now jumps straight to its matching destination, such as the linked repository page, F-Droid manager, APKMirror settings, or Play Store.
 - **Preserved App Origin and Exact Filters** ApkUp remembers an app's original install source across updates, separates later update sources cleanly, and improves accuracy for source sorting and recent update counts.
 - **Enhanced ObtainX and Starred Repository Imports** Latest ObtainX v2 (`schemaVersion: 2`) backup exports are recognized reliably, Merge and Replace previews show clear breakdowns, and starred repository imports detect even more Android projects automatically.
+
+### Direct App Links
+
+- **Direct App Links for ApkUp** Verified web links (`https://durcheins.github.io/apkup/open/`) and supported links pointing to ApkUp now open straight inside the app and display a clear confirmation dialog before adding new sources or apps.
 
 ### General Improvements
 
