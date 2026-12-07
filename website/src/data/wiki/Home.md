@@ -10,7 +10,7 @@ Welcome to the central knowledge base for **ApkUp** — an open-source, privacy-
 ## 🟢 User Guides & FAQs
 
 ### 1. 🌐 Update Sources, Repository Linking & Signature Protection
-* **Main Guide:** [Update Sources, Repository Linking & Signature Protection](https://github.com/DurchEins/apkup/wiki/Update-Sources,-Repository-Linking-&-Signature-Protection) — How Google Play, APKMirror, F-Droid/IzzyOnDroid, GitHub, GitLab, and Codeberg/Forgejo work together, how **Source Priority & Per-App Pinning** work, how **Signature Verification** protects you, and how to link custom repositories.
+* **Main Guide:** [Update Sources, Repository Linking & Signature Protection](https://github.com/DurchEins/apkup/wiki/Update-Sources,-Repository-Linking-&-Signature-Protection) — How Google Play, APKMirror, F-Droid/IzzyOnDroid, GitHub, GitLab, and Codeberg/Forgejo work together, how **Source Priority, Per-App Pinning & Tappable Source Badges** work, how **Verified App Links & Deep Links** import repos/apps directly, and how **Signature Verification** protects you.
 * **Specialized Guides:**
   * [📦 F-Droid & Index V2 Repositories](https://github.com/DurchEins/apkup/wiki/F-Droid-&-Index-V2-Repositories)
   * [🔑 Configuring GitHub, GitLab & Codeberg Personal Access Tokens](https://github.com/DurchEins/apkup/wiki/Configuring-GitHub-&-GitLab-Tokens)
@@ -40,17 +40,18 @@ Comprehensive architectural and engineering documentation for developers, contri
 1. 🌐 **[Update Sources, Networking & Parsing](https://github.com/DurchEins/apkup/wiki/Tech-Update-Sources,-Networking-&-Parsing)** — Multi-source aggregation, `gplayapi`, F-Droid Index-V2 (`RFC 7396`), APKMirror `.apkm` & Cloudflare handling, GitHub GraphQL & token isolation.
 2. ⚡ **[Installation, Shizuku, Root & WorkManager](https://github.com/DurchEins/apkup/wiki/Tech-Installation,-Shizuku,-Root-&-WorkManager)** — `UpdateDownloadWorker`, 24h cache, `SessionInstaller` (`PackageInstaller`), Shizuku Binder IPC, `RootInstaller` (`su`), and rollback backups.
 3. 🛡️ **[Security, Cryptography & Privacy](https://github.com/DurchEins/apkup/wiki/Tech-Security,-Cryptography-&-Privacy)** — `ApkIntegrityVerifier` (v2/v3 signatures, SHA-256, downgrade guard), Google Tink `AES-256-GCM`, Zip-Slip/decompression-bomb limits, Tapjacking & `AppJournal` redaction.
-4. 🎨 **[UI, Accessibility & Website Architecture](https://github.com/DurchEins/apkup/wiki/Tech-UI,-Accessibility-&-Website-Architecture)** — Jetpack Compose Material 3 Expressive, `a11yAccessibleUi`, `AccessibleTypography`, `SolarScheduleCalculator`, Astro 9-language site & `check-a11y.mjs`.
+4. 🎨 **[UI, Accessibility & Website Architecture](https://github.com/DurchEins/apkup/wiki/Tech-UI,-Accessibility-&-Website-Architecture)** — Jetpack Compose Material 3 Expressive, `a11yAccessibleUi`, `AccessibleTypography`, `SolarScheduleCalculator`, Astro 34-language site & `check-a11y.mjs`.
 5. 🚀 **[CI/CD, Single-Artifact Releases & Checksums](https://github.com/DurchEins/apkup/wiki/Tech-CI-CD,-Single-Artifact-Releases-&-Checksums)** — SemVer 2.0.0 CI pipeline, PR checks, `release.yml` canonical APK, `SHA256SUMS`, Self-Updater & mirrors.
 6. 🏷️ **[Versioning Standard (Legacy vs. SemVer 2.0.0)](https://github.com/DurchEins/apkup/wiki/Tech-Versioning,-SemVer-2.0.0-&-Migration)** — Centralized `version.properties`, automatic short Git hash, `-build<N>` asset naming, Self-Updater precedence & two-stage Major rule.
 7. 💾 **[Data Storage, Prefs, Backups, Logs & Widget](https://github.com/DurchEins/apkup/wiki/Tech-Data-Storage,-Prefs,-Backups,-Logs-&-Widget)** — `SecurePrefsStore` allowlist, `CachedUpdateSnapshot`, `ApkUpBackupConfig` schema, `AppJournal`, and `UpdatesWidgetProvider` (`RemoteViews` Preview).
 8. 🧪 **[Build System, R8 & Automated Tests](https://github.com/DurchEins/apkup/wiki/Tech-Build-System,-R8-&-Automated-Tests)** — Gradle configuration, Debug vs. Release (R8), `PrefsTest`, `ChangelogBottomSheetTest`, `AccessibilityAuditTest`, and `lintDebug`.
-9. 🌍 **[Localization, Weblate & Asset Pipeline](https://github.com/DurchEins/apkup/wiki/Tech-Localization,-Weblate-&-Assets)** — 9-locale `strings.xml` & `website/src/i18n/*.json` parity, Hosted Weblate, changelog asset parser, Fastlane & adaptive SVGs.
+9. 🌍 **[Localization, Weblate & Asset Pipeline](https://github.com/DurchEins/apkup/wiki/Tech-Localization,-Weblate-&-Assets)** — 34-locale `strings.xml` & `website/src/i18n/*.json` parity, `AppLocaleManager`, searchable language picker, Hosted Weblate, changelog asset parser, Fastlane & adaptive SVGs.
 
 ---
 
 ## 🔗 Quick Project Links
 - 🏠 **[ApkUp GitHub Repository & README](https://github.com/DurchEins/apkup)**
+- 💬 **[Official ApkUp Reddit Community (r/ApkUp)](https://www.reddit.com/r/ApkUp/)**
 - 📦 **[Latest Releases & Checksums](https://github.com/DurchEins/apkup/releases)**
 - 🐛 **[Report a Bug or Request a Feature](https://github.com/DurchEins/apkup/issues)**
 - 🛡️ **[Security Policy (`SECURITY.md`)](https://github.com/DurchEins/apkup/blob/main/SECURITY.md)**
