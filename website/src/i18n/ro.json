@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Actualizator Android multi-sursă",
+    "defaultDescription": "Actualizator de aplicații Android open-source și axat pe confidențialitate pentru Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab și Codeberg cu instalări silențioase în fundal prin Shizuku.",
+    "skipToContent": "Sari la conținutul principal",
+    "backToTop": "Înapoi sus",
+    "copiedToast": "✓ Copiat în clipboard",
+    "shareTitle": "ApkUp — Actualizator Android multi-sursă",
+    "shareText": "ApkUp: Actualizator de aplicații Android open-source pentru Google Play, F-Droid, GitHub și altele — fără reclame și compatibil cu Shizuku.",
+    "devModeTitle": "⚡ Mod dezvoltator ApkUp"
+  },
+  "nav": {
+    "homeAria": "Pagina principală ApkUp",
+    "primaryAria": "Navigare principală",
+    "mobileAria": "Navigare mobilă",
+    "toggleMenuAria": "Comută meniul de navigare",
+    "toggleThemeAria": "Schimbă tema: Întunecată, Luminoasă, Accesibilitate AAA (Solară)",
+    "themeModeDark": "Temă: Întunecată (comută la Luminoasă)",
+    "themeModeLight": "Temă: Luminoasă (comută la Accesibilitate AAA)",
+    "themeModeA11y": "Temă: Accesibilitate AAA Solară (comută la Întunecată)",
+    "features": "Funcții",
+    "showcase": "Prezentare",
+    "sources": "Surse",
+    "whatsNew": "Noutăți?",
+    "wiki": "Wiki",
+    "privacy": "Confidențialitate",
+    "downloads": "Descărcări",
+    "download": "Descarcă"
+  },
+  "footer": {
+    "navAria": "Linkuri subsol",
+    "downloads": "Descărcări",
+    "installUnknownApps": "Aplicații necunoscute",
+    "googleLock": "Blocarea Google 24h",
+    "whatsNew": "Noutăți?",
+    "wiki": "Wiki",
+    "sourceChecker": "Verificator surse",
+    "privacy": "Confidențialitate",
+    "security": "Securitate",
+    "accessibility": "Accesibilitate",
+    "openSourceLicenses": "Licențe open-source",
+    "canonicalRelease": "Lansare canonică",
+    "langPickerAria": "Selectează limba",
+    "helpTranslate": "Ajută la traducere →"
+  },
+  "kaoBanner": {
+    "warningLabel": "AVERTISMENT: SIDELOADING-UL ANDROID ÎN PERICOL (2026 / 2027)",
+    "normalText": "Google Play Protect introduce verificarea obligatorie a identității dezvoltatorilor și o blocare de 24 de ore în Opțiunile dezvoltator pentru APK-urile neverificate.",
+    "miniText": "Blocarea Google de 24h amenință instalarea liberă a APK-urilor.",
+    "ctaLabel": "Ghid deblocare 24h",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Închide bannerul de avertizare pentru această sesiune"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Open Source",
+    "title": "Fiecare actualizare Android. Un singur hub privat.",
+    "lead": "ApkUp descoperă, verifică și instalează autonom actualizări de aplicații prin Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab și Codeberg — fără reclame, fără urmărire și cu instalări silențioase în fundal prin Shizuku sau Root.",
+    "downloadPrefix": "Descarcă",
+    "downloadSuffix": "",
+    "qrCode": "Cod QR",
+    "share": "Distribuie",
+    "linkCopied": "Link copiat!",
+    "meta": "Android 10.0 – 17 (API 29+) • SHA-256 verificat • 9 limbi",
+    "androidDetected": "📱 Instalează direct pe acest dispozitiv Android",
+    "sideloadTrigger": "Cum instalezi APK-uri necunoscute și deblochezi limita Google de 24h?",
+    "popoverTitle": "Ghid rapid de instalare (Android 10–17)",
+    "popoverStep1": "Atinge APK-ul descărcat și activează „Permite din această sursă”.",
+    "popoverStep2": "Blocarea Play Protect de 24h (2026/27): Opțiuni dezvoltator (7× Nr. compilare) → Aplicații de la dezvoltatori neverificați → Repornește → După 24h alege Permite pe termen nelimitat.",
+    "popoverInstallGuide": "Ghid de instalare →",
+    "popoverGoogleLock": "Blocarea Google 24h →",
+    "screenAlt": "Ecranul Actualizări al ApkUp cu actualizări disponibile și buton de instalare în lot",
+    "trust": [
+      "Fără reclame și fără telemetrie",
+      "Surse independente de actualizare",
+      "Verificarea semnăturii APK",
+      "Stocare locală criptată Google Tink"
+    ]
+  },
+  "bento": {
+    "title": "Construit pentru actualizări fără efort și încredere criptografică",
+    "subtitle": "Interfață curată Material 3 Expressive la suprafață, susținută de verificări de securitate verificabile și control avansat dedesubt.",
+    "cards": [
+      {
+        "badge": "7+ Surse",
+        "title": "Descoperire multi-sursă cu prioritate și fixare",
+        "desc": "Verifică actualizări prin Google Play, APKMirror (.apkm + alternativă Cloudflare), F-Droid Index V2 cu diferențe RFC 7396, IzzyOnDroid, GitHub, GitLab (inclusiv subgrupuri imbricate) și Codeberg / Forgejo găzduit propriu. Reordonează sursele prin glisare și fixează aplicații individuale la depozitul preferat."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Instalări silențioase în fundal",
+        "desc": "Instalări automate în fundal prin Shizuku (fără Root) sau Root opțional (su), protejate prin reguli doar Wi-Fi, doar la încărcare și intervale orare active."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Verificare de securitate în profunzime",
+        "desc": "Verifică certificatele de semnare APK față de aplicația instalată, validează sumele SHA-256, verifică compatibilitatea minSdk / ABI, blochează retrogradările și criptează tokenurile prin Google Tink AES-256-GCM."
+      },
+      {
+        "badge": "Auto-Import & Stele",
+        "title": "Import Obtainium, ObtainX și depozite cu stea",
+        "desc": "Importă automat backup-urile ApkUp alături de fișiere Obtainium, ObtainX și App Watcher dintr-o atingere, exportă configurațiile înapoi în JSON sau transformă depozitele tale cu stea de pe GitHub, GitLab și Codeberg în aplicații urmărite."
+      },
+      {
+        "badge": "Revenire + SAF",
+        "title": "Backup-uri de revenire, Listă de urmărire și Salvare APK",
+        "desc": "Urmărește aplicații neinstalate, salvează APK-urile existente (inclusiv split-uri) înainte de actualizare, păstrează descărcările verificate într-un cache inteligent de 24h și exportă pachete .apk sau .apks în orice dosar SAF."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, canale prelansare și auto-actualizare",
+        "desc": "Teme Brand Amber și Off-White, Culoare dinamică opțională (Material You), bară de navigare adaptivă pentru tablete, canale Beta/RC/Alpha/Nightly configurabile per aplicație și auto-actualizator verificat prin SHA256SUMS cu canal Beta opțional."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Proiectat pentru ergonomie cu o singură mână",
+    "subtitle": "Explorează interfața reală a aplicației — comută între ecrane mai jos sau atinge previzualizarea telefonului pentru a mări.",
+    "tablistAria": "Capturi de ecran ale aplicației",
+    "pauseAria": "Pune în pauză rotirea automată a capturilor",
+    "playAria": "Reia rotirea automată a capturilor",
+    "lightboxAria": "Previzualizare captură de ecran",
+    "closePreviewAria": "Închide previzualizarea",
+    "screens": {
+      "updates": {
+        "label": "Actualizări",
+        "title": "O atingere pentru actualizare sau selecție multiplă la apăsare lungă",
+        "desc": "Vezi diferențele de versiune, notele de lansare, etichetele surselor și progresul live WorkManager cu timp estimat într-o interfață calmă Material 3 Expressive.",
+        "alt": "Ecranul Actualizări ApkUp"
+      },
+      "details": {
+        "label": "Detalii actualizare",
+        "title": "Transparență deplină înainte de fiecare instalare",
+        "desc": "Inspectează jurnalele de modificări, salvează APK-uri individuale sau pachete .apks, omite o anumită versiune sau ignoră o aplicație permanent.",
+        "alt": "Ecranul Detalii actualizare ApkUp"
+      },
+      "apps-list": {
+        "label": "Listă aplicații",
+        "title": "Gestionează aplicațiile de utilizator și de sistem instalate",
+        "desc": "Separare clară între aplicațiile de utilizator și cele de sistem cu căutare instantanee, secțiuni A–Z, Listă de urmărire și filtre de sursă.",
+        "alt": "Ecranul Listă aplicații ApkUp"
+      },
+      "apps-grid": {
+        "label": "Grilă aplicații",
+        "title": "Comută între dale compacte și listă detaliată",
+        "desc": "Schimbă densitatea afișării din mers și filtrează după GitHub/Sideload, Urmărite sau Actualizate recent.",
+        "alt": "Ecranul Grilă aplicații ApkUp"
+      },
+      "app-actions": {
+        "label": "Acțiuni aplicație",
+        "title": "Asocieri personalizate, canale de prelansare și fixarea sursei",
+        "desc": "Fixează aplicații individuale la o sursă preferată, configurează canale Beta/RC/Alpha/Nightly sau asociază depozite GitHub/GitLab/Codeberg proprii.",
+        "alt": "Ecranul Acțiuni aplicație ApkUp"
+      },
+      "sources": {
+        "label": "Surse și Temă",
+        "title": "Reordonează sursele și personalizează Material 3 Expressive",
+        "desc": "Stabilește prioritatea surselor prin glisare, activează Culoarea dinamică (Material You) sau comută între temele Întunecată, Luminoasă Off-White și Sistem.",
+        "alt": "Ecranul Surse și Temă ApkUp"
+      },
+      "schedule": {
+        "label": "Fundal și Shizuku",
+        "title": "Actualizări silențioase opționale în fundal cu Shizuku și Root",
+        "desc": "Configurează regulile doar Wi-Fi și la încărcare, intervalele orare active, backup-urile automate de revenire și instalările Shizuku sau Root (su).",
+        "alt": "Ecranul Fundal și Shizuku ApkUp"
+      },
+      "about": {
+        "label": "Backup și Despre",
+        "title": "Sincronizare Obtainium, auto-actualizator și înscriere Beta",
+        "desc": "Importă/exportă configurații JSON Obtainium, fă backup tuturor setărilor, exportă jurnale de diagnostic curățate sau înscrie-te la lansările beta ApkUp.",
+        "alt": "Ecranul Backup și Despre ApkUp"
+      },
+      "whats-new": {
+        "label": "Noutăți",
+        "title": "Jurnal de modificări în aplicație grupat lunar",
+        "desc": "Note de lansare curate grupate pe lunile reale ale lansărilor, cu bannere de evidențiere și explicații ușor de înțeles.",
+        "alt": "Ecranul Noutăți ApkUp"
+      },
+      "history": {
+        "label": "Istoric actualizări",
+        "title": "Istoric al actualizărilor cu backup-uri de revenire",
+        "desc": "Fiecare actualizare este înregistrată local, cu linkuri rapide de revenire pentru a restaura versiunile anterioare dacă este nevoie.",
+        "alt": "Ecranul Istoric actualizări ApkUp"
+      }
+    }
+  },
+  "sources": {
+    "title": "Toate sursele tale de aplicații, unificate și prioritizate",
+    "subtitle": "Consimțământul la prima lansare garantează zero solicitări externe până nu alegi ce să activezi. Reordonează prioritățile global sau fixează aplicații individuale.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Lansări",
+        "desc": "Asocieri FOSS integrate, verificări GraphQL grupate cu PAT opțional, filtre regex pentru fișiere și verificare SHA-256."
+      },
+      "gitlab": {
+        "tag": "Subgrupuri imbricate",
+        "desc": "Suportă gitlab.com și instanțe găzduite propriu, inclusiv căi de subgrupuri pe mai multe niveluri și tokenuri izolate pe gazdă."
+      },
+      "codeberg": {
+        "tag": "Pregătit pentru Self-Hosted",
+        "desc": "Urmărește lansările direct de pe instanțe Codeberg, Forgejo sau Gitea cu potrivire automată a arhitecturii."
+      },
+      "fdroid": {
+        "tag": "Diferențe RFC 7396 + TOFU",
+        "desc": "Diferențe incrementale native Index V2 cu verificare criptografică a certificatelor JAR și presetări HTTPS personalizate."
+      },
+      "izzy": {
+        "tag": "Index V2 semnat",
+        "desc": "Comparare locală a versiunilor fără scurgeri de date față de indecșii semnați IzzyOnDroid — lista ta de aplicații rămâne pe dispozitiv."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Descărcări directe în aplicație și extragerea pachetelor divizate .apkm cu WebView Cloudflare automat și alternativă în browser."
+      },
+      "playstore": {
+        "tag": "Delta anonim",
+        "desc": "Sesiuni Play Store anonime direct pe dispozitiv (fără server dispenser extern) cu un profil minimizat al dispozitivului — fără cont Google."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Verifică lansările oficiale GitHub cu validare SHA256SUMS + certificat și un canal Beta opțional."
+      }
+    },
+    "quickTest": {
+      "title": "Test rapid URL:",
+      "placeholder": "https://github.com/owner/repo sau https://gitlab.com/group/sub/repo",
+      "ariaLabel": "URL depozit sau magazin",
+      "checkerLink": "Verificator JSON Obtainium →",
+      "hint": "Apasă un exemplu sau lipește orice URL de depozit",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "Lansări GitHub",
+          "msg": "Suportat nativ — acceptă grupări GraphQL (cu PAT), filtre regex pentru fișiere și verificare SHA-256."
+        },
+        "gitlab": {
+          "source": "GitLab (incl. Subgrupuri)",
+          "msg": "Suportat nativ — gestionează căi de subgrupuri pe mai multe niveluri și tokenuri de acces personale izolate pe gazdă."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Suportat nativ — potrivire automată ABI și suport pentru instanțe Forgejo/Gitea găzduite propriu."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Suportat nativ — folosește diferențe incrementale RFC 7396 cu verificare criptografică a amprentei JAR."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Suportat nativ — descărcări directe în aplicație, extragere pachete divizate .apkm și alternativă WebView Cloudflare."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Suportat anonim — verifică actualizările compatibile direct pe dispozitiv fără cont Google sau server dispenser extern."
+        },
+        "custom": {
+          "source": "Gazdă personalizată",
+          "msg": "Ar putea fi un GitLab, Forgejo găzduit propriu sau un depozit HTTPS F-Droid personalizat — adaugă-l prin Asociere depozit sau F-Droid ?fingerprint= în Setări."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Opțional • Shizuku sau Root (su)",
+      "title": "Actualizări silențioase opționale în fundal",
+      "desc": "Instalările standard Android funcționează imediat fără configurare suplimentară. Dacă dorești instalări automate în fundal, asociază ApkUp cu Shizuku (fără Root) sau activează opțional Root (su) cu reguli pentru Wi-Fi și încărcare.",
+      "modeAria": "Mod de instalare",
+      "shizukuBtn": "Shizuku (Fără Root)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Ghid configurare Shizuku",
+      "rootGuideBtn": "Ghid Root și fundal",
+      "shizukuSteps": [
+        {
+          "title": "Pornește Shizuku prin Depanare wireless",
+          "desc": "Activează Shizuku pe Android 11+ în mai puțin de un minut fără a debloca bootloader-ul."
+        },
+        {
+          "title": "Acordă permisiunea ApkUp și setează regulile",
+          "desc": "Activează actualizările silențioase în Setări și configurează regulile doar Wi-Fi, doar la încărcare și orele de liniște."
+        },
+        {
+          "title": "Auto-instalare verificată cu siguranță la revenire",
+          "desc": "Fiecare APK trece mai întâi prin verificările de semnătură v2/v3 și compatibilitate, cu backup opțional înainte de actualizare."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Acordă Superuser (su) o singură dată",
+          "desc": "Selectează Root (su) în setările ApkUp și confirmă solicitarea Magisk / KernelSU / APatch."
+        },
+        {
+          "title": "pm-install direct fără serviciul Shizuku",
+          "desc": "Funcționează imediat după fiecare repornire fără a avea nevoie de Depanare wireless sau asociere ADB."
+        },
+        {
+          "title": "Reveniri directe cu o singură atingere",
+          "desc": "Root permite retrogradări (-d) fără întreruperi direct din Istoricul actualizărilor dacă o actualizare creează probleme."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Descarcă ApkUp",
+    "subtitle": "Necesită Android 10.0 (API 29) sau mai nou. GitHub Releases oferă versiunea canonică principală cu fișierul SHA256SUMS aferent.",
+    "recommended": "Recomandat",
+    "cardTitle": "GitHub Releases (APK semnat direct)",
+    "cardDesc": "Artefact de lansare oficial semnat în CI cu verificare SHA256SUMS și suport integrat pentru auto-actualizare.",
+    "downloadPrefix": "Descarcă",
+    "downloadSuffix": "",
+    "qrCode": "Cod QR",
+    "whatsNew": "Noutăți?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABI-uri: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "De ce ApkUp?",
+    "installUnknownApps": "Aplicații necunoscute",
+    "googleLock": "Blocarea Google 24h",
+    "mirrorsTitle": "Oglinzi alternative și sume de control",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store și verificare SHA-256 live.",
+    "mirrorsBtn": "Toate cele 8 oglinzi și SHA-256 →",
+    "supportTitle": "Susține dezvoltarea ApkUp",
+    "supportDesc": "ApkUp este gratuit, fără reclame și open source. Dacă îți economisește timp păstrând aplicațiile la zi, oferă o stea depozitului pe GitHub sau cumpără o cafea.",
+    "starOnGithub": "Stea pe GitHub",
+    "shareWebsite": "Distribuie site-ul",
+    "linkCopied": "Link copiat!"
+  },
+  "permissions": {
+    "title": "Permisiuni transparente și criptare locală",
+    "subtitle": "Fiecare permisiune Android din AndroidManifest.xml explicată pe înțelesul tuturor. Preferințele și tokenurile opționale sunt criptate prin Google Tink (AES-256-GCM).",
+    "privacyLink": "Politica de confidențialitate →",
+    "securityLink": "Arhitectura de securitate →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Inspectează aplicațiile instalate și certificatele de semnare",
+        "desc": "Folosită strict local pe dispozitiv pentru a citi numele pachetelor instalate, codurile de versiune și certificatele de semnare v2/v3, astfel încât ApkUp să poată detecta actualizările și să blocheze nepotrivirile de certificate."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Instalează APK-uri verificate și actualizări fluide",
+        "desc": "Necesară pentru a preda pachetele verificate către PackageInstaller-ul de sistem sau o sesiune Shizuku autorizată și pentru a aplica actualizări automate pe Android 12+."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Dezinstalează aplicații și reveniri ghidate fără Root",
+        "desc": "Folosită doar când declanșezi explicit dezinstalarea unei aplicații sau o revenire în doi pași fără Root la o versiune APK anterioară salvată."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Preia actualizări doar din sursele consimțite",
+        "desc": "Zero solicitări externe au loc înainte de consimțământul la prima lansare. Folosită doar pentru a interoga sursele activate prin HTTPS și a aplica restricția doar Wi-Fi."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Descărcări fiabile în lot cu timp estimat live",
+        "desc": "Susține serviciile de prim-plan AndroidX WorkManager pentru sincronizarea datelor și sarcinile de transfer inițiate de utilizator pentru loturi mari de actualizări."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Alerte opționale de actualizare și feedback haptic",
+        "desc": "Permisiune opțională pentru a te notifica despre actualizările disponibile, rezumatele instalărilor în fundal și progresul descărcării."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Fiabilitate opțională pentru verificările în fundal",
+        "desc": "Exceptare opțională pe care o poți acorda în Setări pentru ca verificările programate în fundal să nu fie amânate de economizoarele agresive de baterie."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Protecție anti-tapjacking în timpul instalărilor",
+        "desc": "Împiedică ferestrele suprapuse terțe malițioase să acopere dialogurile sensibile de instalare sau permisiuni cât timp ApkUp este activ."
+      }
+    }
+  },
+  "faq": {
+    "title": "Întrebări frecvente",
+    "subtitle": "Răspunsuri clare despre permisiuni, verificarea semnăturilor, confidențialitate și migrarea de la alte aplicații de actualizare.",
+    "wikiCta": "Ai nevoie de ghiduri pas cu pas? Deschide Wiki ApkUp →",
+    "items": [
+      {
+        "q": "Am nevoie de Root pentru actualizări silențioase în fundal?",
+        "a": "Nu. ApkUp suportă nativ Shizuku, care acordă permisiuni ridicate PackageInstaller pe Android standard (Android 11+ prin Depanare wireless sau ADB) fără root. Opțional este suportat și Root (su) pentru utilizatorii cu dispozitive deja rootate sau pentru reveniri directe."
+      },
+      {
+        "q": "Verificarea Google Play Store necesită contul meu Google?",
+        "a": "Nu. ApkUp generează sesiuni anonime Play Store direct pe dispozitiv (niciun server dispenser terț nu îți vede solicitările) împreună cu un profil de compatibilitate minimizat (ABI CPU, SDK Android, densitate și limbă) pentru a prelua actualizări compatibile fără autentificare personală."
+      },
+      {
+        "q": "Cum mă protejează ApkUp de APK-uri modificate sau incompatibile?",
+        "a": "Înainte de orice instalare, ApkUp verifică criptografic certificatele APK Signature Scheme v2/v3 față de aplicația instalată, validează sumele SHA-256 și indecșii semnați F-Droid, blochează retrogradările, verifică compatibilitatea minSdk/ABI și izolează extragerea .apkm împotriva atacurilor Zip-Slip."
+      },
+      {
+        "q": "Pot migra aplicațiile urmărite din Obtainium sau App Watcher?",
+        "a": "Da. ApkUp include o previzualizare interactivă de import JSON Obtainium (pentru asocieri de aplicații, depozite F-Droid proprii și candidați pentru Lista de urmărire), precum și export JSON Obtainium și import direct din App Watcher."
+      },
+      {
+        "q": "Cum funcționează auto-actualizările ApkUp și canalul Beta?",
+        "a": "ApkUp verifică lansările oficiale GitHub (implicit doar versiunile stabile) și validează sumele SHA256SUMS plus certificatele de semnare înainte de a se actualiza. La Setări → Despre te poți înscrie oricând în canalul Beta și poți reveni curat la versiunea stabilă."
+      },
+      {
+        "q": "Colectează ApkUp date de analiză, rapoarte de erori sau telemetrie?",
+        "a": "Zero. ApkUp nu are server de dezvoltator, reclame, SDK-uri de analiză și nici telemetrie. Consimțământul la prima lansare asigură zero solicitări de rețea până nu alegi sursele, iar preferințele și tokenurile sunt criptate local cu Google Tink (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Scanează pentru a descărca pe Android",
+    "closeAria": "Închide dialogul QR",
+    "whatsNewPrefix": "Ce este nou în",
+    "fullChangelog": "Jurnal complet de modificări →",
+    "hint": "Trimite direct către cel mai recent APK semnat din GitHub Releases."
+  },
+  "downloadsPage": {
+    "title": "Descărcări, oglinzi și verificare SHA-256 — ApkUp",
+    "metaDesc": "Descarcă APK-ul canonic semnat ApkUp de pe GitHub Releases, verifică sumele SHA256SUMS și explorează toate cele 8 oglinzi oficiale și comunitare.",
+    "h1": "Descărcări, oglinzi și verificare",
+    "lead": "Principiul artefactului unic: GitHub Releases oferă APK-ul canonic semnat în CI și suma de control SHA-256. Mai jos găsești verificarea live și toate cele 8 oglinzi.",
+    "canonicalBadge": "Build CI semnat canonic",
+    "cardTitle": "GitHub Releases (APK semnat direct)",
+    "cardDesc": "APK universal cu auto-actualizator integrat și verificare criptografică SHA-256.",
+    "downloadPrefix": "Descarcă",
+    "downloadSuffix": "",
+    "whatsNew": "Noutăți?",
+    "installUnknown": "Instalează aplicații necunoscute →",
+    "googleLock": "Blocarea Google 24h →",
+    "shaTitle": "Sumă de control SHA-256 live",
+    "shaHelpAria": "Ce este SHA-256?",
+    "shaHelpBody": "O sumă de control SHA-256 este o amprentă digitală unică de 64 de caractere a APK-ului. Dacă măcar un singur octet a fost modificat sau corupt, hash-ul nu se va mai potrivi.",
+    "shaHelpWiki": "Citește ghidul complet în Wiki →",
+    "shaLead": "Sumă SHA-256 live a celui mai recent fișier APK semnat din GitHub Releases.",
+    "shaLoading": "Se încarcă SHA-256…",
+    "shaUnavailable": "Suma de control este indisponibilă — deschide SHA256SUMS pe GitHub Releases.",
+    "shaComparePlaceholder": "Lipește SHA-256 local pentru verificare…",
+    "shaCompareAria": "Lipește hash-ul SHA-256 local pentru verificare",
+    "shaMatch": "Potrivire ✓",
+    "shaMismatch": "Nepotrivire ✕",
+    "copy": "Copiază",
+    "copied": "Copiat ✓",
+    "cmdTitle": "Comenzi locale de verificare",
+    "cmdHelpAria": "Cum funcționează comenzile locale de verificare?",
+    "cmdHelpBody": "Rulează comanda pentru sistemul tău de operare în dosarul Descărcări pentru a calcula hash-ul SHA-256 al fișierului și a-l compara cu suma oficială din stânga.",
+    "cmdHelpWiki": "Ghid pas cu pas în Wiki →",
+    "officialMirrorsTitle": "Oglinzi oficiale",
+    "officialMirrorsLead": "Menținute direct alături de GitHub Releases.",
+    "communityMirrorsTitle": "Magazine comunitare și directoare",
+    "communityMirrorsLead": "Platforme și directoare terțe care indexează sau găzduiesc ApkUp.",
+    "mirrorBadges": {
+      "Zapstore": "Lansări Nostr semnate",
+      "GitLab Releases": "Oglindă oficială",
+      "APKPure": "Actualizări întârziate",
+      "itch.io": "Descărcare directă APK",
+      "Appteka": "Învechit",
+      "Komi Store": "Magazin FOSS",
+      "AlternativeTo": "Recenzii și informații",
+      "Amazon Appstore": "Învechit"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Magazin de aplicații Android descentralizat bazat pe Nostr cu semnături criptografice ale dezvoltatorului.",
+      "GitLab Releases": "Oglindă completă a codului sursă și a lansărilor automate sincronizată din main.",
+      "APKPure": "Oglindă APK terță cu coadă de revizuire manuală; actualizările pot sosi cu întârziere.",
+      "itch.io": "Pagină de distribuție indie cu descărcare directă APK și note de versiune.",
+      "Appteka": "Listare veche — nu mai primește versiuni curente. Preferă GitHub Releases.",
+      "Komi Store": "Magazin de aplicații Android FOSS îngrijit de comunitate.",
+      "AlternativeTo": "Recenzii comunitare, etichete de funcții și listare de alternative open-source.",
+      "Amazon Appstore": "Listare veche — nu mai primește versiuni curente. Preferă GitHub Releases."
+    }
+  },
+  "changelogPage": {
+    "title": "Noutăți? — ApkUp",
+    "metaDesc": "Istoricul lunar al lansărilor sincronizat din jurnalul de modificări publicat în aplicația ApkUp.",
+    "h1": "Noutăți?",
+    "lead": "Istoricul lunar al lansărilor sincronizat din jurnalul de modificări publicat în aplicația ApkUp. Apasă pe orice lună de mai jos pentru a extinde sau restrânge.",
+    "langNote": "Notele de lansare de mai jos sunt afișate în limba engleză (limba jurnalului publicat în aplicație).",
+    "filterAria": "Filtrează lansările",
+    "filterAll": "Toate lansările",
+    "filterFeature": "Actualizare funcții",
+    "filterPatch": "Corecții și remedieri",
+    "searchPlaceholder": "Filtrează jurnalul…",
+    "searchAria": "Filtrează jurnalul",
+    "releasesWord": "lansări"
+  },
+  "comparePage": {
+    "title": "De ce ApkUp? Comparație și verificator de surse — ApkUp",
+    "metaDesc": "Compară ApkUp cu Obtainium, Aurora Store și F-Droid și testează exportul tău JSON Obtainium 100% offline.",
+    "h1": "De ce ApkUp? Comparație de funcții",
+    "lead": "Cum combină ApkUp descoperirea automată multi-sursă, verificarea criptografică și interoperabilitatea Obtainium față de aplicațiile individuale.",
+    "thCapability": "Capacitate / Funcție",
+    "rows": [
+      {
+        "cap": "Scanare de actualizări fără configurare pentru aplicațiile deja instalate",
+        "apkup": "✓ Automat (7 surse)",
+        "obt": "✕ URL manual per aplicație",
+        "aur": "✓ Doar Play Store",
+        "fdr": "✓ Doar F-Droid"
+      },
+      {
+        "cap": "Ecosistem unificat (Play Store + FOSS + Git Forges + APKMirror într-o aplicație)",
+        "apkup": "✓ Toate combinate",
+        "obt": "◐ Fără Play Store",
+        "aur": "✕ Doar Play Store",
+        "fdr": "✕ Doar F-Droid"
+      },
+      {
+        "cap": "Actualizări anonime Google Play Store fără cont Google",
+        "apkup": "✓ Integrat (Aurora Delta)",
+        "obt": "✕ Nesuportat",
+        "aur": "✓ Integrat",
+        "fdr": "✕ Nesuportat"
+      },
+      {
+        "cap": "Descărcări directe APKMirror în aplicație și instalare pachete .apkm",
+        "apkup": "✓ Nativ + WebView Cloudflare",
+        "obt": "◐ Doar urmărire versiune",
+        "aur": "✕ Nesuportat",
+        "fdr": "✕ Nesuportat"
+      },
+      {
+        "cap": "Diferențe incrementale F-Droid Index V2 (RFC 7396) și fixare certificate X.509 TOFU",
+        "apkup": "✓ Index V2 nativ + Diferențe",
+        "obt": "◐ Descărcare index complet",
+        "aur": "✕ Nesuportat",
+        "fdr": "✓ Index V2 nativ"
+      },
+      {
+        "cap": "Interogări GitHub GraphQL grupate, subgrupuri GitLab imbricate și Codeberg/Forgejo",
+        "apkup": "✓ Suport complet + filtre Regex",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Nesuportat",
+        "fdr": "✕ Nesuportat"
+      },
+      {
+        "cap": "Prioritate globală a surselor (glisare) și fixare per aplicație cu rezervă",
+        "apkup": "✓ Prioritate + Fixare",
+        "obt": "✕ O singură sursă per aplicație",
+        "aur": "✕ O singură sursă",
+        "fdr": "◐ Doar prioritate depozit"
+      },
+      {
+        "cap": "Verificare semnătură APK v2/v3 înainte de instalare și protecție la retrogradare",
+        "apkup": "✓ Verificare apksig înainte",
+        "obt": "◐ Doar solicitare Android OS",
+        "aur": "◐ Doar solicitare Android OS",
+        "fdr": "✓ Semnătură index depozit"
+      },
+      {
+        "cap": "Backup-uri locale automate APK pentru revenire (inclusiv split APK) înainte de actualizare",
+        "apkup": "✓ Până la 2 GB + revenire 1-atingere",
+        "obt": "✕ Indisponibil",
+        "aur": "✕ Indisponibil",
+        "fdr": "◐ Doar arhiva depozitului"
+      },
+      {
+        "cap": "Protecție de compatibilitate minSdk și arhitectură CPU ABI înainte de instalare",
+        "apkup": "✓ Previne buclele de instalare",
+        "obt": "◐ Potrivire nume fișier",
+        "aur": "✓ Profil dispozitiv",
+        "fdr": "✓ Metadate index"
+      },
+      {
+        "cap": "Canale de prelansare per aplicație și globale (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 canale granulare",
+        "obt": "◐ Comutator general prelansare",
+        "aur": "✕ Doar Stabil / Play",
+        "fdr": "◐ Comutator instabil"
+      },
+      {
+        "cap": "Actualizări silențioase în fundal prin Shizuku (fără Root) și Root opțional (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Ext. privilegiată"
+      },
+      {
+        "cap": "Intervale orare active în fundal, ore de liniște și reguli Wi-Fi / încărcare",
+        "apkup": "✓ Intervale + recuperare",
+        "obt": "◐ Interval + Wi-Fi/încărcare",
+        "aur": "◐ Doar interval",
+        "fdr": "◐ Doar Wi-Fi / încărcare"
+      },
+      {
+        "cap": "Listă de urmărire pentru aplicații neinstalate + import/export Obtainium și App Watcher",
+        "apkup": "✓ Obtainium bidirecțional + Watcher",
+        "obt": "✓ Doar urmărire + JSON",
+        "aur": "✕ Fără sincronizare Obtainium",
+        "fdr": "✕ Fără sincronizare Obtainium"
+      },
+      {
+        "cap": "Export pachete .apk sau .apks în orice dosar SAF și cache de 24h",
+        "apkup": "✓ Salvare APK / .apks + cache 24h",
+        "obt": "◐ Dosar standard de descărcare",
+        "aur": "✓ Export pachet",
+        "fdr": "◐ Doar cache"
+      },
+      {
+        "cap": "Criptare hardware Google Tink AES-256-GCM pentru tokenuri și izolare gazde",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Stocare aplicație",
+        "aur": "◐ Stocare aplicație",
+        "fdr": "✓ Nu necesită tokenuri"
+      }
+    ],
+    "checkerTitle": "Verificator Obtainium și surse",
+    "checkerLead": "100% offline în browserul tău — nimic nu este încărcat. Lipește un export JSON Obtainium sau alege un fișier pentru a previzualiza cum mapează ApkUp aplicațiile și depozitele tale F-Droid.",
+    "chooseFile": "Alege fișier JSON Obtainium",
+    "loadSample": "Încarcă export exemplu",
+    "textareaAria": "Conținut export JSON Obtainium",
+    "report": {
+      "invalidJson": "Format JSON nevalid. Verifică exportul tău Obtainium.",
+      "appsFound": "aplicații analizate",
+      "supported": "Suportat",
+      "custom": "Personalizat / Rezervă",
+      "empty": "Nu s-a găsit niciun tablou apps în JSON."
+    }
+  },
+  "privacyPage": {
+    "title": "Politica de confidențialitate — ApkUp",
+    "metaDesc": "Zero telemetrie, stocare pe dispozitiv și detalii despre acreditările criptate pentru ApkUp.",
+    "h1": "Politica de confidențialitate",
+    "lead": "Ultima actualizare: 24 noiembrie 2026 • Bazată pe PRIVACY.md din depozitul ApkUp.",
+    "onDeviceBadge": "✓ 100% Pe dispozitiv",
+    "onDeviceItems": [
+      "Scanare aplicații, potrivire versiuni și verificare SHA-256",
+      "Tokenuri criptate hardware Google Tink (AES-256-GCM)"
+    ],
+    "neverSentBadge": "✕ Niciodată trimise",
+    "neverSentItems": [
+      "Zero telemetrie, urmărire erori sau ID-uri de publicitate",
+      "Fără server de dezvoltator, conturi de utilizator sau analize"
+    ],
+    "s1Title": "1. Fără server de dezvoltator, analize sau reclame",
+    "s1Items": [
+      "Nu există servere ApkUp, servere proxy sau baze de date care să înregistreze solicitările sau adresele IP ale utilizatorilor.",
+      "Fără înregistrare, conturi de utilizator, sisteme de raportare a erorilor (Firebase, Sentry, Crashlytics) sau telemetrie comportamentală.",
+      "Nu colectează niciodată IMEI, serii hardware, adrese MAC sau ID-uri de publicitate."
+    ],
+    "s2Title": "2. Consimțământ explicit pentru surse și activitate de rețea",
+    "s2Items": [
+      "La prima lansare, ApkUp prezintă un dialog Alege sursele de actualizare — anterior nu au loc zero solicitări externe.",
+      "Indecșii F-Droid și IzzyOnDroid sunt descărcați și comparați local pe dispozitiv fără a transmite lista ta de aplicații.",
+      "Verificările Google Play generează sesiuni anonime direct pe dispozitiv fără un server dispenser terț, folosind un profil de compatibilitate minimizat — nu este utilizat niciun cont Google personal."
+    ],
+    "s3Title": "3. Stocare locală criptată și auditare",
+    "s3Body": "Toate preferințele, asocierile și tokenurile API opționale sunt criptate local prin Google Tink (AES-256-GCM) susținut de Android Keystore. Backup-urile în cloud și traficul HTTP necriptat sunt dezactivate.",
+    "s4Title": "4. Site-ul însoțitor (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Găzduit static pe GitHub Pages (github.io) fără cookie-uri de urmărire proprii, SDK-uri de analiză sau rețele de publicitate.",
+      "Secțiunea de sprijin integrează butonul oficial live GitHub Sponsors (<iframe> de pe github.com/sponsors/DurchEins/button), care trimite o solicitare de browser către GitHub la încărcare.",
+      "Interogările opționale din browser către GitHub API (api.github.com) preiau metadatele celei mai recente lansări și numărul de stele; Google Fonts furnizează fonturile paginii."
+    ],
+    "viewGithub": "Vezi PRIVACY.md pe GitHub"
+  },
+  "securityPage": {
+    "title": "Politica de securitate — ApkUp",
+    "metaDesc": "Versiuni suportate, verificare criptografică a semnăturii APK și SHA-256 și divulgare responsabilă a vulnerabilităților pentru ApkUp.",
+    "shieldBadge": "Zero urmărire • Semnătură APK v2/v3",
+    "h1": "Politica și arhitectura de securitate",
+    "lead": "Documentație completă de securitate bazată pe SECURITY.md — acoperind versiunile suportate, verificarea criptografică și divulgarea responsabilă a vulnerabilităților.",
+    "supportedTitle": "Versiuni suportate",
+    "supportedLead": "Oferim activ corecții de securitate pentru următoarele versiuni ApkUp:",
+    "thVersion": "Versiune",
+    "thStatus": "Stare",
+    "orNewer": "sau mai nouă",
+    "statusSupported": "✓ Suportată",
+    "statusEol": "✕ Sfârșit de ciclu",
+    "archTitle": "Arhitectură de securitate în profunzime",
+    "archLead": "ApkUp aplică verificări pe mai multe niveluri în fiecare etapă a ciclului de actualizare:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Verificare criptografică a semnăturii APK",
+        "body": "Înainte de a preda orice APK descărcat sau pachet divizat .apkm către PackageInstaller, Shizuku sau Root (su), ApkIntegrityVerifier verifică certificatele de semnare APK Signature Scheme v2/v3 față de aplicația instalată și blochează nepotrivirile sau retrogradările."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Indecși F-Droid / IzzyOnDroid semnați și sume SHA-256",
+        "body": "Indecșii depozitelor (entry.jar / index-v1.jar) sunt verificați față de amprentele de certificate X.509 SHA-256 fixate, iar APK-urile descărcate (inclusiv auto-actualizările ApkUp prin SHA256SUMS) sunt validate față de sumele SHA-256 așteptate."
+      },
+      {
+        "badge": "Protecție Zip-Slip + cacheDir",
+        "title": "Izolare întărită a arhivelor și stocării",
+        "body": "Toate descărcările rămân în stocarea internă privată a aplicației (cacheDir), pachetele divizate .apkm aplică limite stricte anti-Zip-Slip și împotriva bombelor de decompresie, iar traficul HTTP necriptat și backup-urile cloud sunt dezactivate."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Acreditări criptate și izolare pe gazdă",
+        "body": "Preferințele locale și tokenurile opționale sunt criptate local folosind Google Tink (AES-256-GCM prin Android Keystore). Antetele Authorization sunt fixate strict la gazdele API țintă și eliminate la redirecționări între domenii."
+      }
+    ],
+    "disclosureTitle": "Raportarea unei vulnerabilități",
+    "disclosureBody": "Dacă descoperi o potențială vulnerabilitate de securitate în ApkUp (în special legată de verificarea semnăturii APK, extragerea arhivelor .apkm, IPC Shizuku / execuția opțională Root su, stocarea acreditărilor sau transportul de rețea), te rugăm să NU o divulgi public prin GitHub Issues, discuții sau rețele sociale.",
+    "disclosureSteps": [
+      "Folosește sistemul confidențial Private Vulnerability Reporting de pe GitHub.",
+      "Detaliază problema, pașii de reproducere, versiunile afectate și include un proof-of-concept dacă este disponibil.",
+      "Vom analiza prompt rapoartele primite, vom investiga impactul și vom lansa o corecție înainte de orice divulgare publică."
+    ],
+    "reportBtn": "Raportează o vulnerabilitate (Confidențial)",
+    "viewGithub": "Vezi SECURITY.md pe GitHub"
+  },
+  "sideloadingPage": {
+    "title": "Instalarea aplicațiilor necunoscute (APK Sideloading) — ApkUp",
+    "metaDesc": "Ghid pas cu pas pentru activarea opțiunii Instalează aplicații necunoscute pe Android 10–17, utilizarea Shizuku sau ADB și gestionarea blocării Google de 24 de ore.",
+    "badge": "Android 10 – 17 • Ghid Sideloading",
+    "h1": "Instalarea aplicațiilor necunoscute pe Android",
+    "lead": "Cum să activezi permisiunea Android „Instalează aplicații necunoscute” în 30 de secunde — sau să folosești Shizuku, ADB ori Root pentru actualizări silențioase în fundal.",
+    "way1Badge": "Android standard • 30 secunde",
+    "way1Title": "Permisiunea clasică „Instalează aplicații necunoscute”",
+    "way1Steps": [
+      {
+        "title": "Descarcă și deschide cel mai recent APK semnat",
+        "bodyBefore": "Descarcă cel mai recent fișier .apk(Up) semnat prin",
+        "bodyLink": "pagina de Descărcări",
+        "bodyAfter": "sau GitHub Releases și atinge fișierul în browser ori în managerul de fișiere."
+      },
+      {
+        "title": "Activează „Permite din această sursă”",
+        "body": "Când Android îți solicită, atinge Setări, activează Permite din această sursă pentru browserul tău și atinge Instalează."
+      },
+      {
+        "title": "Acordă permisiunea o dată și pentru ApkUp",
+        "body": "La prima actualizare de aplicație din ApkUp, acordă aceeași permisiune pentru ApkUp o singură dată — sau folosește Shizuku/Root pentru actualizări complet silențioase."
+      }
+    ],
+    "powerTitle": "Calea pentru utilizatori avansați prin Shizuku sau ADB",
+    "powerDesc": "Instalarea prin Shizuku (Depanare wireless pe Android 11+), adb install -r ApkUp.apk de pe PC sau Root (su) utilizează direct canalul de instalare pentru dezvoltatori al Android.",
+    "generalWiki": "Wiki general →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Avertisment • Blocare 2026 / 2027",
+    "lockTitle": "Blocat de blocarea Google de 24h pentru dezvoltatori?",
+    "lockDesc": "Google Play Protect introduce verificarea obligatorie a identității dezvoltatorilor și o așteptare de 24 de ore în Opțiunile dezvoltator. Află cum să deblochezi permanent APK-urile neverificate și de ce susținem Keep Android Open.",
+    "lockBtn": "⚠ Blocarea 24h și Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ Blocarea Google de 24h și Keep Android Open — ApkUp",
+    "metaDesc": "Analiză detaliată și ghid de deblocare permanentă pentru blocarea de 24 de ore a verificării dezvoltatorilor Google (2026/2027), soluții ADB/Shizuku și Keep Android Open.",
+    "backLink": "← Înapoi la Instalarea aplicațiilor necunoscute",
+    "alertPill": "ALERTĂ CRITICĂ • RESTRICȚIE ANDROID 2026 / 2027",
+    "countdownPill": "Lansare globală: Ian 2027",
+    "h1": "Blocarea Google de 24h și Keep Android Open",
+    "lead": "Android se confruntă cu cea mai mare restricție privind instalarea liberă a aplicațiilor din istoria sa. Începând cu 30 septembrie 2026 (regiuni pilot) și global din ianuarie 2027, Google Play Protect blochează APK-urile de la dezvoltatori care nu au trimis acte de identitate și chei la Google — obligând utilizatorii la o așteptare ascunsă de 24 de ore în Opțiunile dezvoltator.",
+    "jumpStepsBtn": "Deblochează pas cu pas ↓",
+    "joinKaoBtn": "Alătură-te Keep Android Open ↗",
+    "shareBtn": "Distribuie și avertizează ↗",
+    "checkerBadge": "Verificare în 2 clicuri",
+    "checkerTitle": "Sunt afectat de blocarea Google de 24h?",
+    "checkerQ1": "1. Dispozitivul folosește Google Play Services / Play Protect?",
+    "checkerQ1Yes": "Da (Android standard)",
+    "checkerQ1No": "Nu (GrapheneOS / Lineage / fără Google)",
+    "checkerQ2": "2. Cum instalezi ApkUp / aplicațiile FOSS?",
+    "checkerQ2Apk": "Ating APK-ul direct pe telefon",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Afectat: Parcurge o singură dată cei 4 pași „Permite pe termen nelimitat” de mai jos.",
+    "checkerResultAdb": "✓ Ocolit: Instalările prin ADB / Shizuku / Root ocolesc blocarea de 24h a Play Protect.",
+    "checkerResultDeGoogled": "✓ Neafectat: Dispozitivele fără Google Play Services nu au blocare de 24h.",
+    "factsBadge": "Calendar și fapte",
+    "factsHeading": "Ce introduce Google — și când",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Aplicare pilot activă",
+        "body": "Google Play Protect a început aplicarea verificării obligatorii a dezvoltatorilor în țările pilot inițiale (inclusiv Brazilia, Indonezia, Singapore și Thailanda), blocând implicit APK-urile neînregistrate."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Lansare globală Play Protect",
+        "body": "Din ianuarie 2027, Google Play Services extinde această restricție la nivel mondial pe telefoanele Android certificate — chiar și pentru aplicații care nu au fost distribuite niciodată pe Play Store."
+      },
+      {
+        "date": "ID + CHEIE",
+        "title": "Identitate și asociere pachete obligatorii",
+        "body": "Autorii independenți trebuie să încarce un act de identitate, să plătească o taxă de înregistrare și să asocieze ID-ul fiecărui pachet și certificatul de semnare în registrul central Google."
+      }
+    ],
+    "whyBadge": "⚠ De ce contează",
+    "whyHeading": "De la un computer deschis la o platformă închisă",
+    "whyItems": [
+      {
+        "title": "1. Pierzi controlul asupra propriului hardware",
+        "body": "Ai cumpărat și deții smartphone-ul, însă Google Play Protect decide de la distanță ce software are voie să ruleze dacă nu treci printr-o așteptare de 24 de ore."
+      },
+      {
+        "title": "2. Efect descurajant asupra aplicațiilor independente și de confidențialitate",
+        "body": "Pasionații, cercetătorii de securitate, studenții și dezvoltatorii axați pe confidențialitate care nu pot sau nu vor să predea acte personale către Google sunt marcați automat drept „neverificați” și blocați."
+      },
+      {
+        "title": "3. Bariere create pentru a împinge utilizatorii înapoi spre Play Store",
+        "body": "Verificările reale contra malware-ului se fac prin semnături criptografice și cod sursă reproductibil — nu prin ascunderea unui comutator în Opțiunile dezvoltator cu o așteptare de 24h și o capcană de resetare la 7 zile."
+      }
+    ],
+    "kaoTitle": "Susține Keep Android Open",
+    "kaoBody": "Coaliția Keep Android Open documentează implementarea, mobilizează dezvoltatori și utilizatori din întreaga lume și informează despre ecosistemele mobile deschise. Distribuie campania sau află mai multe pe site-ul lor.",
+    "kaoBannerBtn": "Banner campanie ↗",
+    "impactBadge": "Impact zilnic • Soluții",
+    "impactTitle": "Ce înseamnă acest lucru pentru tine ca utilizator",
+    "impactBody": "Fără deblocarea Opțiunilor dezvoltator, atingerea APK-urilor directe de pe GitHub, GitLab, Codeberg sau site-uri independente poate fi blocată de Play Protect. După ce selectezi Permite pe termen nelimitat după 24h — sau actualizezi prin ADB, Shizuku ori Root (su) — ApkUp continuă să funcționeze fără restricții.",
+    "wikiChapterBtn": "Capitol Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Opțiuni dezvoltator • Deblocare permanentă",
+    "unlockHeading": "Cum deblochezi permanent „Aplicații de la dezvoltatori neverificați”",
+    "unlockLead": "Urmează exact acești 4 pași o dată per dispozitiv pentru a continua instalarea ApkUp și a aplicațiilor open-source independente fără blocări viitoare (apasă pe fiecare pas pentru a-l bifa):",
+    "checklistProgress": "Progres listă",
+    "resetBtn": "Resetează",
+    "steps": [
+      {
+        "title": "Activează Opțiunile dezvoltator (7× Număr compilare)",
+        "body": "Deschide Setări → Despre telefon (pe Samsung: Informații software) și atinge Număr compilare de 7 ori până când Android confirmă „Acum ești dezvoltator!”.",
+        "chips": [
+          "Setări",
+          "Despre telefon",
+          "Număr compilare (7×)"
+        ],
+        "toast": "🎉 Acum ești dezvoltator!"
+      },
+      {
+        "title": "Activează „Aplicații de la dezvoltatori neverificați”",
+        "body": "Deschide Setări → Sistem → Opțiuni dezvoltator (sau caută Opțiuni dezvoltator în Setări), găsește Aplicații de la dezvoltatori neverificați și activează Permite aplicații de la dezvoltatori neverificați.",
+        "chips": [
+          "Sistem",
+          "Opțiuni dezvoltator",
+          "Dezvoltatori neverificați"
+        ]
+      },
+      {
+        "title": "Confirmă blocarea ecranului și repornește dispozitivul",
+        "body": "Verifică codul PIN, modelul sau biometria la solicitare, apoi repornește telefonul. Cronometrul obligatoriu de 24 de ore pornește imediat după repornire.",
+        "icsBtn": "📅 Salvează memento în calendar (.ics) pentru 24h"
+      },
+      {
+        "title": "După 24 de ore: Selectează „Permite pe termen nelimitat”",
+        "body": "Revino la Opțiuni dezvoltator → Aplicații de la dezvoltatori neverificați după expirarea celor 24 de ore și alege Permite pe termen nelimitat."
+      }
+    ],
+    "trapTitle": "⚠ Atenție la capcana resetării la 7 zile!",
+    "trapBody": "Android oferă o opțiune temporară de 7 zile lângă Permite pe termen nelimitat. Dacă alegi 7 zile, Android reactivează automat blocarea după o săptămână — obligându-te să aștepți din nou 24 de ore. Alege întotdeauna Permite pe termen nelimitat!",
+    "trapTab7d": "Dacă alegi „7 zile”",
+    "trapTabForever": "Dacă alegi „Permite pe termen nelimitat”",
+    "trapRes7d": "Zilele 1–7: Permis → Ziua 8: ✕ Blocat din nou automat (+24h așteptare!)",
+    "trapResForever": "Ziua 1+: ✓ Deblocat permanent — fără resetare la 7 zile!",
+    "compareBadge": "Comparație",
+    "compareHeading": "Play Protect blocat vs. Deblocat / ADB și Shizuku",
+    "compareThScenario": "Scenariu",
+    "compareThLocked": "Cu blocarea 24h activă",
+    "compareThSafe": "Deblocat / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "APK direct din browser",
+        "locked": "✕ Blocat dacă autorul nu are ID Google",
+        "safe": "✓ Se instalează normal"
+      },
+      {
+        "scenario": "Actualizări multi-sursă ApkUp",
+        "locked": "⚠ Play Protect blochează APK-urile neverificate",
+        "safe": "✓ Toate cele 7 surse funcționează fără probleme"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Canalul pentru dezvoltatori rămâne deschis",
+        "safe": "✓ Actualizări silențioase în fundal"
+      }
+    ],
+    "adbHeading": "Ieșire imediată pentru dezvoltatori (fără așteptare 24h)",
+    "adbLead": "Dacă nu poți aștepta 24 de ore, poți instala ApkUp imediat de pe orice PC prin ADB (USB sau Depanare wireless), iar apoi poți activa Shizuku sau Root în ApkUp:",
+    "copy": "Copiază",
+    "copied": "Copiat ✓",
+    "backUnknownBtn": "← Ghid aplicații necunoscute",
+    "generalWikiBtn": "Wiki general →",
+    "quickJump": "Soluție 24h ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki și Ghiduri — ApkUp",
+    "metaDesc": "Documentație completă ApkUp în 22 de capitole: surse de actualizare, F-Droid Index V2, tokenuri PAT, actualizări silențioase Shizuku și Root, import JSON Obtainium, sideloading, blocarea Google de 24h și depanare.",
+    "h1": "Wiki și Documentație ApkUp",
+    "lead": "Toate cele 22 de ghiduri oficiale într-un singur loc ușor de căutat — schimbă capitolele în stânga sau caută în toate subiectele de mai jos.",
+    "langNote": "Notă: Articolele de referință complete de mai jos sunt sincronizate din GitHub Wiki în engleză. Rezumatele capitolelor, pașii rapizi și tabelele sunt traduse în limba ta.",
+    "searchPlaceholder": "Caută în toate cele 22 de ghiduri (de ex. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Caută în ghidurile Wiki",
+    "prevMatchAria": "Rezultatul anterior",
+    "nextMatchAria": "Rezultatul următor",
+    "tocBtn": "Cuprins (12 capitole)",
+    "techGroup": "Prezentare tehnică",
+    "minRead": "min de citit",
+    "openOnGithub": "Citește articolul complet pe GitHub Wiki ↗",
+    "chapters": {
+      "home": {
+        "title": "Prezentare generală și pornire rapidă",
+        "lead": "ApkUp este un actualizator de aplicații Android multi-sursă pe dispozitiv pentru Android 10–17 (API 29+). Verifică, validează și instalează actualizări din 7 ecosisteme fără telemetrie sau servere ale dezvoltatorului.",
+        "cards": [
+          {
+            "badge": "Consimțământ întâi",
+            "title": "Zero apeluri de rețea înainte de alegerea surselor",
+            "body": "La prima lansare, ApkUp afișează dialogul explicit Alege sursele de actualizare. Doar sursele pe care le activezi sunt interogate prin HTTPS."
+          },
+          {
+            "badge": "3 file principale",
+            "title": "Aplicații, Actualizări și Setări",
+            "body": "Gestionează aplicațiile instalate și Lista de urmărire în Aplicații, rulează actualizări individuale sau în lot în Actualizări și configurează surse, programări și backup-uri în Setări."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Protecție criptografică a semnăturii și ABI",
+            "body": "Fiecare APK sau pachet .apkm descărcat este verificat față de certificatul de semnare instalat, minSdk și CPU ABI înainte de instalare."
+          },
+          {
+            "badge": "Android 10–17 și 9 limbi",
+            "title": "Cerințe, limbi și automatizare opțională",
+            "body": "Rulează pe Android 10.0+ (API 29+) în 9 limbi (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Funcționează prin solicitări standard Android sau silențios cu Shizuku / Root (su)."
+          }
+        ],
+        "stepsTitle": "Pornire rapidă la prima rulare în 3 pași",
+        "steps": [
+          {
+            "title": "Alege sursele de actualizare active",
+            "body": "Activează F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror sau Google Play Store în fereastra de configurare inițială (modificabil oricând în Setări)."
+          },
+          {
+            "title": "Ordonează prioritatea surselor și fixarea opțională",
+            "body": "Glisează și plasează ordinea preferată a surselor în Setări (de ex. GitHub → F-Droid → Play Store → APKMirror) sau fixează anumite aplicații în Aplicații."
+          },
+          {
+            "title": "Scanează și actualizează (interactiv sau silențios)",
+            "body": "Trage pentru reîmprospătare în Actualizări, inspectează notele de lansare sau salvează APK-uri din Detalii și instalează aplicații individual ori apasă Instalează tot."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Surse de actualizare, asocierea depozitelor și protecția semnăturii",
+        "lead": "Cum interoghează ApkUp fiecare sursă, cum funcționează asocierile personalizate pe 3 căi și de ce apar nepotriviri de semnătură la schimbarea ecosistemelor.",
+        "cards": [
+          {
+            "badge": "Prioritate și fixare",
+            "title": "Ordine globală de prioritate cu rezervă automată",
+            "body": "ApkUp evaluează sursele activate în ordinea listei tale de prioritate. Fixarea unei aplicații prioritizează acea sursă prima și trece curat la rezervă dacă nu găsește nicio actualizare acolo."
+          },
+          {
+            "badge": "Asociere pe 3 căi",
+            "title": "Linkuri personalizate GitHub, GitLab și Codeberg / Forgejo",
+            "body": "Asociază orice aplicație instalată sau urmărită cu owner/repo, subgrupuri GitLab pe mai multe niveluri (group/sub/project) sau instanțe GitLab/Forgejo găzduite propriu."
+          },
+          {
+            "badge": "Filtrare fișiere",
+            "title": "Potrivire ABI, variantă FOSS și filtre Regex",
+            "body": "Selectează automat fișiere arm64-v8a / armeabi-v7a / x86_64 înaintea APK-urilor universale, preferă variantele FOSS/fdroid când sunt activate și suportă filtre Regex personalizate."
+          },
+          {
+            "badge": "Protecție semnătură",
+            "title": "De ce blochează Android schimbările de certificat între surse",
+            "body": "Versiunile oficiale F-Droid sunt semnate cu cheia F-Droid, în timp ce versiunile GitHub/Play/IzzyOnDroid folosesc cheia dezvoltatorului. ApkUp detectează nepotrivirile înainte de instalare și îți permite totuși să salvezi APK-ul."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Sursă",
+          "h2": "Protocol și autentificare",
+          "h3": "Capacități speciale"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + GraphQL grupat (cu PAT opțional)",
+            "col3": "Asocieri FOSS integrate, owner/repo personalizat, auto-actualizator SHA256SUMS"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com și self-hosted + PAT opțional)",
+            "col3": "Suportă căi imbricate de subgrupuri pe mai multe niveluri (group/sub/project)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "API Lansări Gitea/Forgejo (codeberg.org și gazde personalizate)",
+            "col3": "Rezoluție directă a fișierelor cu filtrare ABI și Regex"
+          },
+          {
+            "col1": "F-Droid & IzzyOnDroid",
+            "col2": "Index V2 semnat (entry.jar) + rezervă Index V1",
+            "col3": "Diferențe incrementale RFC 7396, fixare X.509 TOFU, potrivire exclusiv locală"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "API/Feed-uri HTTPS + rezervă WebView Cloudflare în aplicație",
+            "col3": "Extragere directă .apk și .apkm divizate cu pauză de 10 min per aplicație"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Sesiune anonimă direct pe dispozitiv (fără cont Google, fără server dispenser)",
+            "col3": "Profil minimizat al dispozitivului (ABI, SDK, densitate, limbă) și recuperare HTTP 429"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "Depozite F-Droid și Index V2",
+        "lead": "ApkUp include un motor nativ F-Droid Index V2 cu diferențe incrementale RFC 7396 JSON Merge Patch, verificare criptografică a certificatelor JAR și presetări într-o atingere.",
+        "cards": [
+          {
+            "badge": "Diferențe RFC 7396",
+            "title": "Cu până la 95% mai puțin trafic la scanările repetate",
+            "body": "În loc să descarce un index complet de peste 50 MB de fiecare dată, ApkUp verifică entry.jar și aplică doar mica diferență JSON de la ultima verificare."
+          },
+          {
+            "badge": "Fixare X.509 TOFU",
+            "title": "Verificare criptografică a amprentei",
+            "body": "Semnăturile JAR ale depozitelor sunt verificate față de amprenta SHA-256 X.509 de 64 de caractere hex fixată. Orice index sau diferență modificată este respinsă imediat."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Presetare depozit",
+          "h2": "URL oficial al indexului",
+          "h3": "Amprentă certificat SHA-256 (Prefix)"
+        },
+        "deepDives": [
+          {
+            "q": "Cum adaugi orice depozit F-Droid HTTPS personalizat",
+            "a": "Deschide Setări → Surse de actualizare → IzzyOnDroid / F-Droid → Adaugă depozit. Poți lipi un link F-Droid complet inclusiv ?fingerprint=<64-hex> sau poți lăsa amprenta goală la prima adăugare pentru ca ApkUp să verifice semnătura JAR și să afișeze amprenta pentru fixarea Trust-On-First-Use (TOFU)."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "Configurarea tokenurilor personale de acces GitHub, GitLab și Codeberg",
+        "lead": "Depozitele publice funcționează imediat fără tokenuri. Adăugarea unui token personal de acces doar pentru citire elimină limitele API (60 → 5.000 solicitări/oră pe GitHub) și activează interogările GraphQL grupate.",
+        "cards": [
+          {
+            "badge": "5.000 req/h + GraphQL",
+            "title": "Token GitHub Fine-Grained (Doar citire)",
+            "body": "Creează un token Fine-grained la github.com/settings/personal-access-tokens cu Public Repositories (read-only) — nu sunt necesare permisiuni de scriere. ApkUp verifică tokenul și afișează cota rămasă live."
+          },
+          {
+            "badge": "Domeniu read_api",
+            "title": "Tokenuri GitLab și Codeberg / Forgejo",
+            "body": "Pentru GitLab, creează un Personal Access Token cu domeniul read_api. Pentru Codeberg sau Forgejo găzduit propriu, generează un token doar pentru citire din User Settings → Applications."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Criptare hardware și eliminare la redirecționare",
+            "body": "Tokenurile sunt criptate local cu Google Tink (AES-256-GCM) în Android Keystore. Interceptorul OkHttp al ApkUp elimină strict antetele Authorization la orice redirecționare către altă gazdă (de ex. servere CDN)."
+          },
+          {
+            "badge": "Test cu 1 atingere",
+            "title": "Fereastră integrată de verificare a tokenului",
+            "body": "Atinge Verifică tokenul în Setări → Surse de actualizare → GitHub / GitLab pentru a confirma imediat validitatea, numele contului și cota API rămasă."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Configurarea Shizuku (Ghid rapid)",
+        "lead": "Shizuku este complet opțional — instalările standard Android funcționează fără el. Asocierea Shizuku permite actualizări silențioase fără atingere pe dispozitive Android 11+ standard, fără root.",
+        "stepsTitle": "Configurare prin Depanare wireless (Android 11+ — fără PC sau Root)",
+        "steps": [
+          {
+            "title": "Instalează Shizuku și activează Opțiunile dezvoltator",
+            "body": "Instalează aplicația oficială Shizuku (din Google Play sau GitHub) și atinge Număr compilare de 7 ori în Setări Android → Despre telefon pentru a debloca Opțiunile dezvoltator."
+          },
+          {
+            "title": "Asociază Shizuku cu Depanarea wireless",
+            "body": "Conectează-te la Wi-Fi, atinge Asociere în Shizuku, deschide Opțiuni dezvoltator → Depanare wireless → Asociază dispozitivul cu cod de asociere și introdu codul de 6 cifre în notificarea Shizuku."
+          },
+          {
+            "title": "Pornește Shizuku și autorizează ApkUp",
+            "body": "Atinge Pornire în Shizuku, apoi deschide ApkUp → Setări → Instalare și automatizare → activează Folosește Shizuku pentru instalări în fundal și atinge Permite la solicitare."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternativă: Pornirea Shizuku prin PC (ADB) sau Root",
+            "a": "Pe Android 10 (sau dacă preferi depanarea USB), rulează \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\" de pe un PC. Pe dispozitivele cu root, alege pur și simplu \"Start (for rooted devices)\" în Shizuku — sau folosește comutatorul direct Root (su) din ApkUp."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku și instalarea în fundal (Arhitectură și protecții)",
+        "lead": "Analiză detaliată a modului în care ApkUp orchestrează instalările nesupravegheate în fundal, rezerva Root (su), regulile Wi-Fi/încărcare, intervalele orare active și revenirile.",
+        "cards": [
+          {
+            "badge": "Canal IPC",
+            "title": "Sesiune PackageInstaller cu privilegii ridicate prin Binder",
+            "body": "După trecerea verificărilor apksig v2/v3 și ABI, ApkUp transmite APK-ul verificat (sau split-urile .apkm extrase) într-o sesiune PackageInstaller prin Shizuku Binder IPC sau su pm install-create."
+          },
+          {
+            "badge": "Siguranță auto-actualizare",
+            "title": "Auto-actualizare amânată la finalul unui lot",
+            "body": "La actualizarea mai multor aplicații inclusiv ApkUp însuși, ApkUp instalează mai întâi toate celelalte aplicații și programează propria actualizare ultima, pentru ca procesul activ să nu fie întrerupt la jumătate."
+          },
+          {
+            "badge": "Intervale orare",
+            "title": "Ore active, ore de liniște și recuperare automată",
+            "body": "Restricționează verificările în fundal și auto-actualizările la un interval activ (de ex. 02:00–06:00 la încărcare pe Wi-Fi). Verificările amânate se recuperează automat la următorul interval permis."
+          },
+          {
+            "badge": "Seif revenire 2 GB",
+            "title": "Backup-uri automate înainte de actualizare și revenire cu 1 atingere",
+            "body": "Când Backup-urile de revenire sunt activate, ApkUp arhivează APK-urile de bază + split instalate curent în stocarea privată (până la 2 GB LRU) înainte de a instala actualizarea."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Cum funcționează revenirea Root pe loc (-r -d) față de revenirea ghidată fără Root",
+            "a": "Android blochează în mod normal retrogradările de versiune dacă aplicația nu este dezinstalată întâi. Cu Root (su), ApkUp poate executa o retrogradare pe loc (pm install -r -d) păstrând datele aplicației intacte acolo unde aplicația o permite. Fără Root, ApkUp te ghidează printr-un flux curat în doi pași: dezinstalarea versiunii noi și reinstalarea imediată a APK-ului anterior salvat (sau exportarea lui în Descărcări)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Ghid de migrare și sincronizare Obtainium",
+        "lead": "Importă fără efort configurațiile de aplicații Obtainium, depozitele F-Droid personalizate și listele de urmărire în ApkUp — sau exportă asocierile tale ApkUp înapoi în JSON Obtainium.",
+        "stepsTitle": "Migrarea din Obtainium în 3 pași",
+        "steps": [
+          {
+            "title": "Exportă fișierul JSON în Obtainium",
+            "body": "În Obtainium, deschide Import/Export → Export Obtainium pentru a salva fișierul JSON de configurare (sau testează-l mai întâi offline pe pagina noastră Verificator surse)."
+          },
+          {
+            "title": "Deschide previzualizarea interactivă de import în ApkUp",
+            "body": "În ApkUp, navighează la Setări → Setări avansate → Backup și export → Import Obtainium și selectează fișierul tău JSON."
+          },
+          {
+            "title": "Verifică asocierile potrivite, depozitele F-Droid și elementele de urmărit",
+            "body": "ApkUp previzualizează asocierile de depozite ale aplicațiilor instalate (GitHub, subgrupuri GitLab, Codeberg), depozitele F-Droid proprii și aplicațiile neinstalate (care pot fi adăugate la Lista de urmărire cu o atingere)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Gestionarea aplicațiilor, Lista de urmărire, filtre, programări și backup",
+        "lead": "Stăpânește instrumentele zilnice din ApkUp: urmărirea aplicațiilor neinstalate, canale de prelansare, cache inteligent de 24 de ore, export APK SAF și backup-uri JSON complete.",
+        "cards": [
+          {
+            "badge": "Listă urmărire + App Watcher",
+            "title": "Urmărește lansări pentru aplicații înainte de a le instala",
+            "body": "Atinge butonul + din Aplicații pentru a urmări orice aplicație GitHub, GitLab, Codeberg, F-Droid sau APKMirror fără a o instala încă, marchează versiunile ca Văzute sau importă liste din App Watcher."
+          },
+          {
+            "badge": "Canale de prelansare",
+            "title": "Suport selectiv Beta, RC, Alpha și Nightly",
+            "body": "Păstrează sistemul stabil în mod implicit și activează versiunile Beta, Release Candidate (RC), Alpha sau Nightly fie global, fie individual pentru anumite aplicații."
+          },
+          {
+            "badge": "Cache 24h și Salvare APK",
+            "title": "Reîncercare instantanee fără redescărcare și export SAF",
+            "body": "Descărcările verificate rămân pregătite în cache-ul privat timp de 24 de ore. Folosește Salvează APK în Detalii pentru a exporta fișiere .apk unice sau pachete divizate .apks în Download/ApkUp/ sau orice dosar personalizat."
+          },
+          {
+            "badge": "Backup JSON complet",
+            "title": "Setări portabile și jurnale de diagnostic curățate",
+            "body": "Exportă toate prioritățile surselor, aplicațiile fixate, listele ascunse, depozitele proprii și programările ca backup JSON (tokenurile sunt excluse pentru securitate) și exportă jurnale .txt fără tokenuri pentru depanare."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Depanarea erorilor de sursă și întrebări frecvente",
+        "lead": "Tabel rapid de referință pentru fiecare cod de stare de rețea, limită de rată, verificare Cloudflare și eroare de instalare a pachetelor — cu soluții directe.",
+        "tableHeaders": {
+          "h1": "Eroare / Simptom",
+          "h2": "Cauză",
+          "h3": "Soluție în ApkUp"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Limita de rată IP GitHub neautentificată (60 solicitări/oră) a fost atinsă",
+            "col3": "Adaugă un token de acces personal GitHub doar pentru citire în Setări (ridică limita la 5.000/h + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Verificare anti-bot sau pauză de răcire per aplicație activă pe APKMirror",
+            "col3": "Finalizează verificarea automată în WebView-ul din aplicație sau verifică Setări → Starea surselor și pauze de răcire"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Limită temporară de rată pentru sesiunea anonimă Play Store",
+            "col3": "ApkUp așteaptă automat și reîncearcă cu un nou token de sesiune anonim"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Token de acces personal expirat, revocat sau incorect",
+            "col3": "Deschide Setări → Surse de actualizare → GitHub → Verifică tokenul și înlocuiește sau șterge tokenul"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Subgrupuri)",
+            "col2": "Cale de subgrup incompletă sau depozit privat fără token",
+            "col3": "Introdu calea completă group/subgroup/project (plus token read_api pentru depozite private)"
+          },
+          {
+            "col1": "Nepotrivire amprentă F-Droid",
+            "col2": "Certificatul JAR al indexului nu corespunde cu amprenta SHA-256 fixată",
+            "col3": "Verifică URL-ul oficial al depozitului și ?fingerprint= înainte de a refixa în Setări"
+          },
+          {
+            "col1": "Nepotrivire semnătură blocată",
+            "col2": "APK-ul de actualizare este semnat cu o altă cheie decât aplicația instalată",
+            "col3": "Fixează aplicația la sursa ei originală sau folosește Salvează APK și reinstalează curat dacă schimbi ecosistemele"
+          },
+          {
+            "col1": "ABI / minSdk incompatibil",
+            "col2": "Fișierul lansării necesită o versiune Android mai nouă sau altă arhitectură CPU",
+            "col3": "ApkUp blochează automat fișierele incompatibile pentru a preveni buclele de instalare eșuate"
+          },
+          {
+            "col1": "Shizuku deconectat",
+            "col2": "Serviciul de fundal Shizuku s-a oprit după repornirea dispozitivului sau schimbarea Wi-Fi",
+            "col3": "Repornește Shizuku prin Depanare wireless (sau activează pornirea automată wireless la boot în Shizuku)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "Sume de control SHA-256 și verificarea semnăturii APK",
+        "lead": "Ce sunt sumele de control SHA-256, de ce te protejează de descărcările alterate și cum să verifici APK-urile pe Windows, macOS, Linux și Android.",
+        "cards": [
+          {
+            "badge": "Amprentă",
+            "title": "Ce este SHA-256?",
+            "body": "O amprentă criptografică de 64 de caractere a unui fișier APK. Modificarea chiar și a unui singur octet produce un hash complet diferit."
+          },
+          {
+            "badge": "Automat",
+            "title": "Semnătură APK v2/v3",
+            "body": "În ApkUp, certificatul de semnare al fiecărei actualizări este verificat automat față de aplicația instalată înainte de instalare."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Instalarea aplicațiilor necunoscute pe Android",
+        "lead": "Instrucțiuni pas cu pas pentru permisiunea clasică Android „Instalează aplicații necunoscute”, plus instalări avansate prin Shizuku, ADB și Root.",
+        "cards": [
+          {
+            "badge": "30 sec",
+            "title": "Sideloading Android clasic",
+            "body": "Atinge APK-ul descărcat, deschide Setări la solicitare, activează „Permite din această sursă” și instalează."
+          },
+          {
+            "badge": "Utilizator avansat",
+            "title": "Shizuku, ADB și Root (su)",
+            "body": "Folosește Shizuku (Depanare wireless), adb install -r sau Root (su) pentru instalări fluide în fundal."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Blocarea Google 24h și Keep Android Open",
+        "lead": "Cum să deblochezi permanent așteptarea de 24 de ore din Opțiunile dezvoltator Google 2026/2027 („Permite pe termen nelimitat”), de ce critică F-Droid verificarea ID și campania Keep Android Open.",
+        "cards": [
+          {
+            "badge": "Blocare 24h",
+            "title": "Fluxul Opțiuni dezvoltator Google 2026/2027",
+            "body": "Activează Opțiunile dezvoltator (7× Număr compilare) → Permite aplicații de la dezvoltatori neverificați → Repornește → După 24h alege „Permite pe termen nelimitat”."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid și keepandroidopen.org",
+            "body": "F-Droid construiește APK-uri open-source reproductibile fără a obliga dezvoltatorii anonimi să trimită acte de identitate guvernamentale către Google."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Accesibilitate și Modul Accesibil",
+        "lead": "Cum să activezi Modul Accesibil, să configurezi tema solară cu contrast ridicat Auto / Luminos / Întunecat și să folosești TalkBack sau comenzile cu o atingere."
+      },
+      "tech-sources": {
+        "title": "Tehnic: Surse de actualizare, rețelistică și analiză",
+        "lead": "Prezentare tehnică a agregării multi-sursă, gplayapi, F-Droid Index-V2 (RFC 7396), APKMirror .apkm și gestionarea Cloudflare, și platformele Git."
+      },
+      "tech-install": {
+        "title": "Tehnic: Instalare, Shizuku, Root și WorkManager",
+        "lead": "Prezentare tehnică a UpdateDownloadWorker, cache 24h, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller și backup-uri de revenire."
+      },
+      "tech-security": {
+        "title": "Tehnic: Securitate, criptografie și confidențialitate",
+        "lead": "Prezentare tehnică a ApkIntegrityVerifier (semnături v2/v3, SHA-256, protecție retrogradare), Google Tink AES-256-GCM, protecție Zip-Slip și curățare AppJournal."
+      },
+      "tech-ui": {
+        "title": "Tehnic: Interfață UI, accesibilitate și arhitectura site-ului",
+        "lead": "Prezentare tehnică a UI Compose Material 3 Expressive, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, site-ul Astro în 9 limbi și check-a11y.mjs."
+      },
+      "tech-cicd": {
+        "title": "Tehnic: CI/CD, lansări cu artefact unic și sume de control",
+        "lead": "Prezentare tehnică a versionării semantice, porților CI pentru PR, semnării canonice release.yml APK, SHA256SUMS, Self-Updater și distribuției pe oglinzi."
+      },
+      "tech-versioning": {
+        "title": "Tehnic: Standard de versionare (Vechi vs. SemVer 2.0.0)",
+        "lead": "Comparație tehnică între versionarea veche ApkUp (până la v1.46.0) și SemVer 2.0.0 (v1.47.0+), version.properties, precedența Self-Updater, regulile Major și izolarea worktree."
+      },
+      "tech-storage": {
+        "title": "Tehnic: Stocare date, preferințe, backup-uri, jurnale și widget",
+        "lead": "Prezentare tehnică a listei permise SecurePrefsStore, CachedUpdateSnapshot, schema JSON ApkUpBackupConfig, AppJournal și UpdatesWidgetProvider (Previzualizare)."
+      },
+      "tech-build": {
+        "title": "Tehnic: Sistem de compilare, R8 și teste automate",
+        "lead": "Prezentare tehnică a variantelor de build Gradle, micșorării/obfuscării R8, celor peste 413 teste unitare (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) și lintDebug."
+      },
+      "tech-i18n": {
+        "title": "Tehnic: Localizare, Weblate și fluxul de resurse",
+        "lead": "Prezentare tehnică a parității în 9 limbi între strings.xml și website i18n, Hosted Weblate, parser-ul de changelog, metadatele Fastlane și SVG-urile adaptive."
+      },
+      "licensing": {
+        "title": "Licențiere și notificări ale terților",
+        "lead": "GPL-3.0-or-later, codul moștenit de la APKUpdater, exemple practice de licențe copyleft slabe și ce trebuie să ofere distribuitorii pentru dependențe."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Declarație de accesibilitate — ApkUp",
+    "metaDesc": "Angajamentul de accesibilitate, starea WCAG 2.2 AA și EN 301 549, suportul Android TalkBack / Voice Access, limitările cunoscute și procesul de feedback pentru ApkUp.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Declarație de accesibilitate",
+    "lead": "ApkUp este proiectat pentru o operare fiabilă cu Android TalkBack, Voice Access, Switch Access, tastaturi hardware și mărirea ecranului — atât în aplicația Android, cât și pe acest site web.",
+    "statusTitle": "Starea conformității și data auditului",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Atât aplicația Android ApkUp, cât și site-ul însoțitor urmăresc conformitatea deplină cu WCAG 2.2 Nivel AA, EN 301 549, Android Accessibility Guidelines și WAI-ARIA 1.2 (ultimul audit complet: 24 noiembrie 2026).",
+    "appTitle": "Funcții de accesibilitate în aplicația Android",
+    "appLead": "Verificat în Actualizări, Aplicații, Setări, dialoguri inițiale, foi inferioare și notificări de sistem:",
+    "appItems": [
+      "Semantică completă Jetpack Compose cu etichete descriptive contentDescription, carduri de actualizare grupate, titluri și anunțuri live-region pentru scanări, cozi și descărcări.",
+      "Consistență WCAG 2.5.3 Label-in-Name pentru Voice Access și alternative prin clic/acțiuni personalizate pentru tragerea de reîmprospătare, selecția prin apăsare lungă și reordonarea surselor.",
+      "Zone de atingere de minimum 48 dp pe controalele interactive, grilă mare configurabilă pe 2 coloane (preselectată în tema Accesibilitate), parcurgere curată a focalizării și foi inferioare accesibile din tastatură.",
+      "Palete standard Material 3 Light și Dark WCAG 2.2 AA (>= 4,5:1), plus o temă dedicată Accesibilitate AAA (>= 7,0:1) cu comutare solară offline răsărit/apus, contururi clare de 1,5 dp și pauză automată pentru Culoare dinamică.",
+      "Respectă curat setările Android pentru mișcare redusă în toate animațiile, efectele shimmer și efectele vizuale."
+    ],
+    "webTitle": "Funcții de accesibilitate pe site",
+    "webLead": "Construit cu HTML5 semantic și controale ARIA native fără dependențe în toate cele 9 limbi:",
+    "webItems": [
+      "Repere semantice, navigare pentru sărirea la conținut, meniuri/file/dialoguri accesibile din tastatură și indicatori vizibili de focalizare de 3 px.",
+      "Previzualizare a capturilor cu opțiune de pauză care respectă prefers-reduced-motion, alături de mărirea imaginii acționabilă din tastatură și restaurarea focalizării la închiderea dialogului.",
+      "Comutator de temă cu trei moduri (Întunecată, Luminoasă și modul Solar cu contrast ridicat WCAG 2.2 AAA >= 7,0:1) validat pentru text, accente, erori, insigne copiate și contururi.",
+      "Readaptare responsivă a aspectului până la o lățime de 320 px și zoom de browser de 400% fără capcane de derulare orizontală.",
+      "Interfețe localizate în 9 limbi cu atribute lang exacte pe document și secțiuni și tabele de cod și comparație derulabile din tastatură."
+    ],
+    "limitsTitle": "Limitări cunoscute și testare continuă",
+    "limitsBody": "Notele de lansare ale terților preluate dinamic din depozitele sursă (cum ar fi lansările GitHub sau GitLab) sunt scrise de dezvoltatori externi și pot conține formatări variate. Solicitările sistemului Android (Opțiuni dezvoltator, Instalează aplicații necunoscute și asocierea Shizuku) depind de interfața producătorului dispozitivului. Verificarea manuală pe dispozitiv cu TalkBack și Voice Access pe diferite interfețe Android OEM continuă constant.",
+    "soloTitle": "O notă personală de la dezvoltatorul independent",
+    "soloBody": "ApkUp este creat de un singur dezvoltator independent. Mă străduiesc să implementez fiecare funcție cât mai accesibil posibil, după cele mai bune cunoștințe și conștiința mea — învățând continuu pe parcurs. Accesibilitatea în aplicație și pe site este un efort continuu și sunt sincer recunoscător pentru fiecare sfat, indiciu sau mână de ajutor din partea comunității prin Issues sau Discussions! ❤️",
+    "soloIssuesCta": "GitHub Issues (Sfaturi și erori) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Idei și feedback) ↗",
+    "feedbackTitle": "Raportează o barieră de accesibilitate",
+    "feedbackLead": "Ai găsit un buton neetichetat, o capcană de tastatură, text cu contrast scăzut sau o problemă cu cititorul de ecran în ApkUp ori pe acest site? Raportează direct pe GitHub.",
+    "feedbackCta": "Deschide un Issue de accesibilitate pe GitHub ↗",
+    "feedbackSecondary": "Citește politica tehnică (ACCESSIBILITY.md) ↗"
+  }
+}

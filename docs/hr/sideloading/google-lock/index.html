@@ -1,0 +1,882 @@
+<!DOCTYPE html><html lang="hr" data-theme="dark" data-lang="hr"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>⚠ Googleova 24h blokada sideloadinga i Keep Android Open — ApkUp</title><meta name="description" content="Detaljna analiza i vodič za trajno otključavanje Googleove 24-satne blokade provjere razvojnih programera za Android 2026./2027., utjecaj na korisnike, ADB/Shizuku zaobilaznice i Keep Android Open."><meta name="theme-color" content="#121316" id="meta-theme-color"><link rel="canonical" href="https://durcheins.github.io/apkup/hr/sideloading/google-lock/"><link rel="alternate" hreflang="en" href="https://durcheins.github.io/apkup/sideloading/google-lock/"><link rel="alternate" hreflang="de" href="https://durcheins.github.io/apkup/de/sideloading/google-lock/"><link rel="alternate" hreflang="bg" href="https://durcheins.github.io/apkup/bg/sideloading/google-lock/"><link rel="alternate" hreflang="ca" href="https://durcheins.github.io/apkup/ca/sideloading/google-lock/"><link rel="alternate" hreflang="cs" href="https://durcheins.github.io/apkup/cs/sideloading/google-lock/"><link rel="alternate" hreflang="da" href="https://durcheins.github.io/apkup/da/sideloading/google-lock/"><link rel="alternate" hreflang="el" href="https://durcheins.github.io/apkup/el/sideloading/google-lock/"><link rel="alternate" hreflang="es" href="https://durcheins.github.io/apkup/es/sideloading/google-lock/"><link rel="alternate" hreflang="et" href="https://durcheins.github.io/apkup/et/sideloading/google-lock/"><link rel="alternate" hreflang="fi" href="https://durcheins.github.io/apkup/fi/sideloading/google-lock/"><link rel="alternate" hreflang="fr" href="https://durcheins.github.io/apkup/fr/sideloading/google-lock/"><link rel="alternate" hreflang="ga" href="https://durcheins.github.io/apkup/ga/sideloading/google-lock/"><link rel="alternate" hreflang="hr" href="https://durcheins.github.io/apkup/hr/sideloading/google-lock/"><link rel="alternate" hreflang="hu" href="https://durcheins.github.io/apkup/hu/sideloading/google-lock/"><link rel="alternate" hreflang="is" href="https://durcheins.github.io/apkup/is/sideloading/google-lock/"><link rel="alternate" hreflang="it" href="https://durcheins.github.io/apkup/it/sideloading/google-lock/"><link rel="alternate" hreflang="ja" href="https://durcheins.github.io/apkup/ja/sideloading/google-lock/"><link rel="alternate" hreflang="lt" href="https://durcheins.github.io/apkup/lt/sideloading/google-lock/"><link rel="alternate" hreflang="lv" href="https://durcheins.github.io/apkup/lv/sideloading/google-lock/"><link rel="alternate" hreflang="mt" href="https://durcheins.github.io/apkup/mt/sideloading/google-lock/"><link rel="alternate" hreflang="nb" href="https://durcheins.github.io/apkup/nb/sideloading/google-lock/"><link rel="alternate" hreflang="nl" href="https://durcheins.github.io/apkup/nl/sideloading/google-lock/"><link rel="alternate" hreflang="pl" href="https://durcheins.github.io/apkup/pl/sideloading/google-lock/"><link rel="alternate" hreflang="pt" href="https://durcheins.github.io/apkup/pt/sideloading/google-lock/"><link rel="alternate" hreflang="ro" href="https://durcheins.github.io/apkup/ro/sideloading/google-lock/"><link rel="alternate" hreflang="ru" href="https://durcheins.github.io/apkup/ru/sideloading/google-lock/"><link rel="alternate" hreflang="sk" href="https://durcheins.github.io/apkup/sk/sideloading/google-lock/"><link rel="alternate" hreflang="sl" href="https://durcheins.github.io/apkup/sl/sideloading/google-lock/"><link rel="alternate" hreflang="sq" href="https://durcheins.github.io/apkup/sq/sideloading/google-lock/"><link rel="alternate" hreflang="sr" href="https://durcheins.github.io/apkup/sr/sideloading/google-lock/"><link rel="alternate" hreflang="sv" href="https://durcheins.github.io/apkup/sv/sideloading/google-lock/"><link rel="alternate" hreflang="tr" href="https://durcheins.github.io/apkup/tr/sideloading/google-lock/"><link rel="alternate" hreflang="uk" href="https://durcheins.github.io/apkup/uk/sideloading/google-lock/"><link rel="alternate" hreflang="zh-CN" href="https://durcheins.github.io/apkup/zh-cn/sideloading/google-lock/"><link rel="alternate" hreflang="x-default" href="https://durcheins.github.io/apkup/sideloading/google-lock/"><link rel="alternate" type="text/plain" title="LLMs.txt" href="/apkup/llms.txt"><link rel="icon" type="image/png" href="/apkup/assets/logo.png"><link rel="apple-touch-icon" href="/apkup/assets/logo.png"><link rel="stylesheet" href="/apkup/assets/styles.css"><!-- OpenGraph & Social --><meta property="og:type" content="website"><meta property="og:url" content="https://durcheins.github.io/apkup/hr/sideloading/google-lock/"><meta property="og:locale" content="hr"><meta property="og:title" content="⚠ Googleova 24h blokada sideloadinga i Keep Android Open — ApkUp"><meta property="og:description" content="Detaljna analiza i vodič za trajno otključavanje Googleove 24-satne blokade provjere razvojnih programera za Android 2026./2027., utjecaj na korisnike, ADB/Shizuku zaobilaznice i Keep Android Open."><meta property="og:image" content="https://durcheins.github.io/apkup/og-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="⚠ Googleova 24h blokada sideloadinga i Keep Android Open — ApkUp"><meta name="twitter:description" content="Detaljna analiza i vodič za trajno otključavanje Googleove 24-satne blokade provjere razvojnih programera za Android 2026./2027., utjecaj na korisnike, ADB/Shizuku zaobilaznice i Keep Android Open."><meta name="twitter:image" content="https://durcheins.github.io/apkup/og-card.png"><!-- Google Fonts CDN (Plus Jakarta Sans + JetBrains Mono) --><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"⚠ Googleova 24h blokada sideloadinga i Keep Android Open — ApkUp","url":"https://durcheins.github.io/apkup/hr/sideloading/google-lock/","author":{"@type":"Person","name":"DurchEins","url":"https://github.com/DurchEins"},"about":{"@type":"SoftwareApplication","name":"ApkUp"}}</script><!-- Prevent theme flash & auto-detect language on default root URLs before first paint --><script>(function(){const currentLang = "hr";
+const basePath = "/apkup/";
+const cleanSubPath = "sideloading/google-lock/";
+
+      (function () {
+        var ZONE_COORDS = {
+          'Europe/Berlin': [52.52, 13.405],
+          'Europe/Vienna': [48.208, 16.373],
+          'Europe/Zurich': [47.377, 8.542],
+          'Europe/London': [51.507, -0.128],
+          'Europe/Paris': [48.857, 2.352],
+          'Europe/Madrid': [40.417, -3.704],
+          'Europe/Rome': [41.903, 12.496],
+          'Europe/Amsterdam': [52.368, 4.904],
+          'Europe/Warsaw': [52.23, 21.012],
+          'Europe/Moscow': [55.756, 37.617],
+          'America/New_York': [40.713, -74.006],
+          'America/Chicago': [41.878, -87.63],
+          'America/Denver': [39.739, -104.99],
+          'America/Los_Angeles': [34.052, -118.244],
+          'America/Sao_Paulo': [-23.55, -46.633],
+          'Asia/Tokyo': [35.676, 139.65],
+          'Asia/Shanghai': [31.23, 121.474],
+          'Asia/Seoul': [37.566, 126.978],
+          'Asia/Kolkata': [22.573, 88.364],
+          'Australia/Sydney': [-33.869, 151.209]
+        };
+
+        function resolveSolarDark(now) {
+          var tz = '';
+          try {
+            tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+          } catch (e) {}
+          var coords = ZONE_COORDS[tz];
+          var offsetEastMin = -now.getTimezoneOffset();
+          var lat = coords ? coords[0] : (tz.indexOf('Australia/') === 0 || tz.indexOf('Auckland') !== -1 || tz.indexOf('Sao_Paulo') !== -1 ? -33 : 48);
+          var lon = coords ? coords[1] : Math.max(-180, Math.min(180, (offsetEastMin / 60) * 15));
+          var start = new Date(now.getFullYear(), 0, 0);
+          var doy = Math.floor((now - start) / 86400000);
+          var gamma = (2 * Math.PI / 365) * (doy - 1);
+          var eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma) - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
+          var decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma) - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma) - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
+          var latRad = lat * (Math.PI / 180);
+          var cosHa = Math.cos(90.833 * Math.PI / 180) / (Math.cos(latRad) * Math.cos(decl)) - Math.tan(latRad) * Math.tan(decl);
+          var sr = 540, ss = 900;
+          if (cosHa >= -1 && cosHa <= 1) {
+            var haDeg = Math.acos(cosHa) * (180 / Math.PI);
+            sr = ((720 - 4 * (lon + haDeg) - eqTime + offsetEastMin) % 1440 + 1440) % 1440;
+            ss = ((720 - 4 * (lon - haDeg) - eqTime + offsetEastMin) % 1440 + 1440) % 1440;
+          } else if (cosHa < -1) {
+            sr = 300; ss = 1260;
+          }
+          var mins = now.getHours() * 60 + now.getMinutes();
+          return sr < ss ? (mins < sr || mins >= ss) : (mins < sr && mins >= ss);
+        }
+
+        window.__apkupApplyThemeMode = function (mode) {
+          var root = document.documentElement;
+          var normalized = mode === 'light' || mode === 'a11y' || mode === 'dark' ? mode : 'dark';
+          var resolved = normalized === 'a11y' ? (resolveSolarDark(new Date()) ? 'dark' : 'light') : normalized;
+          root.setAttribute('data-theme-mode', normalized);
+          root.setAttribute('data-theme', resolved);
+          if (normalized === 'a11y') root.setAttribute('data-a11y', 'true');
+          else root.removeAttribute('data-a11y');
+          var meta = document.getElementById('meta-theme-color');
+          if (meta) {
+            meta.setAttribute('content', resolved === 'light' ? (normalized === 'a11y' ? '#FFFFFF' : '#F4F1EA') : (normalized === 'a11y' ? '#090A0D' : '#121316'));
+          }
+          return normalized;
+        };
+
+        try {
+          var savedTheme = localStorage.getItem('apkup-theme');
+          window.__apkupApplyThemeMode(savedTheme);
+
+          if (currentLang === 'en') {
+            var nonDefault = [
+              'de', 'bg', 'ca', 'cs', 'da', 'el', 'es', 'et', 'fi',
+              'fr', 'ga', 'hr', 'hu', 'is', 'it', 'ja', 'lt', 'lv', 'mt',
+              'nb', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sq', 'sr',
+              'sv', 'tr', 'uk', 'zh-cn'
+            ];
+            var savedLang = null;
+            try {
+              savedLang = localStorage.getItem('apkup-lang');
+            } catch (e) {}
+
+            var targetLang = null;
+            if (savedLang === 'en') {
+              targetLang = 'en';
+            } else if (savedLang && nonDefault.indexOf(savedLang) !== -1) {
+              targetLang = savedLang;
+            } else {
+              var langs = navigator.languages && navigator.languages.length
+                ? navigator.languages
+                : [navigator.language || 'en'];
+              for (var i = 0; i < langs.length; i++) {
+                var raw = String(langs[i] || '').toLowerCase().replace(/_/g, '-');
+                if (!raw) continue;
+                var primary = raw.split('-')[0];
+                if (primary === 'en') { targetLang = 'en'; break; }
+                if (
+                  raw === 'zh' ||
+                  raw === 'zh-cn' ||
+                  raw === 'zh-sg' ||
+                  raw === 'zh-hans' ||
+                  raw.indexOf('zh-hans-') === 0
+                ) {
+                  targetLang = 'zh-cn';
+                  break;
+                }
+                if (primary === 'no') { targetLang = 'nb'; break; }
+                if (nonDefault.indexOf(primary) !== -1) { targetLang = primary; break; }
+              }
+            }
+
+            if (targetLang && targetLang !== 'en') {
+              var dest = basePath + targetLang + '/' + cleanSubPath + window.location.search + window.location.hash;
+              window.location.replace(dest);
+            }
+          }
+        } catch (e) {}
+      })();
+    })();</script><link rel="stylesheet" href="/apkup/_astro/Footer.DynvLPsv.css"><link rel="stylesheet" href="/apkup/_astro/GoogleLockPage.C3CdjZVY.css"><style>.kao-signal-banner[data-astro-cid-46uzc7rt]{color:#fff7ed;z-index:105;background:linear-gradient(135deg,#5c0b0e 0%,#7c2d12 55%,#451a03 100%);border-block-end:2px solid #f59e0b;position:relative}[data-theme=light] .kao-signal-banner[data-astro-cid-46uzc7rt]{color:#fffbeb;background:linear-gradient(135deg,#991b1b 0%,#b45309 55%,#7c2d12 100%)}.kao-signal-banner[data-astro-cid-46uzc7rt].is-normal{padding-block:12px}.kao-signal-banner[data-astro-cid-46uzc7rt].is-mini{padding-block:8px}.kao-banner-inner[data-astro-cid-46uzc7rt]{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 20px;display:flex}.kao-banner-content[data-astro-cid-46uzc7rt]{flex-direction:column;flex:320px;gap:3px;min-width:0;display:flex}.kao-signal-bar[data-astro-cid-46uzc7rt]{letter-spacing:.04em;color:#fde68a;align-items:center;gap:6px;font-size:.72rem;font-weight:800;display:inline-flex}.kao-banner-text[data-astro-cid-46uzc7rt]{color:#fff7ed;margin:0;font-size:.88rem;font-weight:500;line-height:1.4}.kao-signal-banner[data-astro-cid-46uzc7rt].is-mini .kao-banner-text[data-astro-cid-46uzc7rt]{font-size:.82rem}.kao-banner-actions[data-astro-cid-46uzc7rt]{flex-wrap:wrap;flex-shrink:0;align-items:center;gap:10px;display:flex}.kao-cta-btn[data-astro-cid-46uzc7rt]{color:#18120b;white-space:nowrap;background:#fbbf24;border-radius:999px;justify-content:center;align-items:center;min-height:34px;padding:6px 14px;font-size:.82rem;font-weight:800;text-decoration:none;transition:transform .14s ease-out,background-color .14s ease-out;display:inline-flex;box-shadow:0 2px 10px #00000047}@media (hover:hover){.kao-cta-btn[data-astro-cid-46uzc7rt]:hover{background:#fcd34d;transform:translateY(-1px)}}.kao-secondary-link[data-astro-cid-46uzc7rt]{color:#fde68a;text-underline-offset:3px;white-space:nowrap;font-size:.8rem;font-weight:700;text-decoration:underline}.kao-dismiss-btn[data-astro-cid-46uzc7rt]{color:#fffbeb;background:#00000038;border:1px solid #fef3c759;border-radius:999px;justify-content:center;align-items:center;width:30px;height:30px;padding:0;font-size:1.1rem;line-height:1;transition:background-color .14s ease-out;display:inline-flex}@media (hover:hover){.kao-dismiss-btn[data-astro-cid-46uzc7rt]:hover{background:#0000006b}}@media (width<=640px){.kao-banner-actions[data-astro-cid-46uzc7rt]{justify-content:flex-start;width:100%}.kao-dismiss-btn[data-astro-cid-46uzc7rt]{margin-inline-start:auto}}
+</style></head> <body> <a class="skip-link" href="#main-content"> Preskoči na glavni sadržaj </a> <aside id="kao-local-banner" class="kao-signal-banner is-normal" aria-label="UPOZORENJE: ANDROID SIDELOADING U OPASNOSTI (2026. / 2027.)" data-astro-cid-46uzc7rt> <div class="container kao-banner-inner" data-astro-cid-46uzc7rt> <div class="kao-banner-content" data-astro-cid-46uzc7rt> <div class="kao-signal-bar mono" data-astro-cid-46uzc7rt> <span class="kao-signal-icon" aria-hidden="true" data-astro-cid-46uzc7rt>⚠️</span> <span data-astro-cid-46uzc7rt>UPOZORENJE: ANDROID SIDELOADING U OPASNOSTI (2026. / 2027.)</span> </div> <p class="kao-banner-text" data-astro-cid-46uzc7rt> Google Play Protect uvodi obveznu provjeru identiteta razvojnih programera i 24-satnu blokadu u Opcijama za razvojne programere za neprovjerene APK-ove. </p> </div> <div class="kao-banner-actions" data-astro-cid-46uzc7rt> <a class="kao-cta-btn" href="/apkup/hr/sideloading/google-lock/" data-astro-cid-46uzc7rt> Vodič za 24h otključavanje →
+</a> <a class="kao-secondary-link" href="https://keepandroidopen.org" target="_blank" rel="noopener noreferrer" data-astro-cid-46uzc7rt> keepandroidopen.org ↗ </a> <button type="button" id="kao-banner-dismiss" class="kao-dismiss-btn" aria-label="Odbaci natpis upozorenja za ovu sesiju" title="Odbaci natpis upozorenja za ovu sesiju" data-astro-cid-46uzc7rt>
+×
+</button> </div> </div> </aside> <script>
+  (function () {
+    var banner = document.getElementById('kao-local-banner');
+    var dismiss = document.getElementById('kao-banner-dismiss');
+    if (!banner) return;
+    try {
+      if (sessionStorage.getItem('apkup-kao-dismissed') === '1') {
+        banner.hidden = true;
+        return;
+      }
+    } catch (e) {}
+    if (dismiss) {
+      dismiss.addEventListener('click', function () {
+        banner.hidden = true;
+        try {
+          sessionStorage.setItem('apkup-kao-dismissed', '1');
+        } catch (e) {}
+      });
+    }
+  })();
+</script>  <header class="site-header" data-astro-cid-l7arcky5> <div class="container nav-inner" data-astro-cid-l7arcky5> <a class="brand" href="/apkup/hr/" aria-label="ApkUp početna" data-astro-cid-l7arcky5> <img src="/apkup/assets/logo.png" alt="" width="36" height="36" class="brand-icon" data-astro-cid-l7arcky5> <span class="brand-name" data-astro-cid-l7arcky5>ApkUp</span> </a> <nav class="nav-links" aria-label="Glavna navigacija" data-astro-cid-l7arcky5> <a href="/apkup/hr/#features" data-astro-cid-l7arcky5>Značajke</a> <a href="/apkup/hr/#showcase" data-astro-cid-l7arcky5>Prikaz</a> <a href="/apkup/hr/#sources" data-astro-cid-l7arcky5>Izvori</a> <a href="/apkup/hr/changelog/" data-astro-cid-l7arcky5>Što je novo?</a> <a href="/apkup/hr/wiki/" data-astro-cid-l7arcky5>Wiki</a> <a href="/apkup/hr/privacy/" data-astro-cid-l7arcky5>Privatnost</a> <a href="/apkup/hr/downloads/" data-astro-cid-l7arcky5>Preuzimanja</a> </nav> <div class="nav-actions" data-astro-cid-l7arcky5> <button id="theme-toggle" type="button" class="icon-pill icon-only" aria-label="Promijeni temu: Tamna, Svijetla, Pristupačnost AAA (Solarna)" title="Promijeni temu: Tamna, Svijetla, Pristupačnost AAA (Solarna)" data-label-dark="Tema: Tamna (prijeđi na Svijetlu)" data-label-light="Tema: Svijetla (prijeđi na Pristupačnost AAA)" data-label-a11y="Tema: Pristupačnost AAA Solarna (prijeđi na Tamnu)" data-astro-cid-l7arcky5> <svg class="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-l7arcky5> <circle cx="12" cy="12" r="4" data-astro-cid-l7arcky5></circle> <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" data-astro-cid-l7arcky5></path> </svg> <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-l7arcky5> <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" data-astro-cid-l7arcky5></path> </svg> <svg class="theme-icon-a11y" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-l7arcky5> <circle cx="12" cy="12" r="9" data-astro-cid-l7arcky5></circle> <path d="M12 3v18M12 12l6.4-6.4M12 16l7.5-7.5M12 20l5-5" data-astro-cid-l7arcky5></path> </svg> </button> <a class="btn btn-primary nav-cta" href="/apkup/hr/#downloads" data-astro-cid-l7arcky5> Preuzmi </a> <button id="mobile-menu-toggle" type="button" class="icon-pill icon-only mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav-panel" aria-label="Uključi/isključi navigacijski izbornik" data-astro-cid-l7arcky5> <svg class="menu-icon-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" data-astro-cid-l7arcky5> <line x1="4" y1="7" x2="20" y2="7" data-astro-cid-l7arcky5></line> <line x1="4" y1="12" x2="20" y2="12" data-astro-cid-l7arcky5></line> <line x1="4" y1="17" x2="20" y2="17" data-astro-cid-l7arcky5></line> </svg> <svg class="menu-icon-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" data-astro-cid-l7arcky5> <path d="M18 6 6 18M6 6l12 12" data-astro-cid-l7arcky5></path> </svg> </button> </div> </div> <nav id="mobile-nav-panel" class="mobile-nav-panel" aria-label="Mobilna navigacija" hidden data-astro-cid-l7arcky5> <div class="container mobile-nav-list" data-astro-cid-l7arcky5> <a href="/apkup/hr/#features" data-astro-cid-l7arcky5>Značajke</a> <a href="/apkup/hr/#showcase" data-astro-cid-l7arcky5>Prikaz</a> <a href="/apkup/hr/#sources" data-astro-cid-l7arcky5>Izvori</a> <a href="/apkup/hr/changelog/" data-astro-cid-l7arcky5>Što je novo?</a> <a href="/apkup/hr/wiki/" data-astro-cid-l7arcky5>Wiki</a> <a href="/apkup/hr/privacy/" data-astro-cid-l7arcky5>Privatnost</a> <a href="/apkup/hr/downloads/" data-astro-cid-l7arcky5>Preuzimanja</a> <a class="btn btn-primary mobile-nav-cta" href="/apkup/hr/#downloads" data-astro-cid-l7arcky5> Preuzmi </a> </div> </nav> </header> <script>
+  (function () {
+    var btn = document.getElementById('mobile-menu-toggle');
+    var panel = document.getElementById('mobile-nav-panel');
+
+    var path = window.location.pathname.replace(/\/$/, '');
+    var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav-links a'));
+    navLinks.forEach(function (a) {
+      var href = (a.getAttribute('href') || '').replace(/\/$/, '');
+      if (href.indexOf('#') === -1 && href && path === href) {
+        a.classList.add('is-current');
+        a.setAttribute('aria-current', 'page');
+      }
+    });
+
+    var secIds = ['features', 'showcase', 'sources'];
+    var secEls = secIds.map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    if (secEls.length && 'IntersectionObserver' in window) {
+      var spy = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          var hash = '#' + entry.target.id;
+          navLinks.forEach(function (a) {
+            var h = a.getAttribute('href') || '';
+            if (h.indexOf('#') !== -1) {
+              var isMatch = h.slice(h.indexOf('#')) === hash;
+              a.classList.toggle('is-current', isMatch);
+              if (isMatch) a.setAttribute('aria-current', 'true');
+              else a.removeAttribute('aria-current');
+            }
+          });
+        });
+      }, { rootMargin: '-30% 0px -60% 0px' });
+      secEls.forEach(function (el) { spy.observe(el); });
+    }
+
+    if (!btn || !panel) return;
+
+    function closeMenu(focusBtn) {
+      panel.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      if (focusBtn) btn.focus();
+    }
+
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var nextOpen = panel.hidden;
+      panel.hidden = !nextOpen;
+      btn.setAttribute('aria-expanded', String(nextOpen));
+      if (nextOpen) {
+        var firstLink = panel.querySelector('a');
+        if (firstLink) firstLink.focus();
+      }
+    });
+
+    panel.querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function () { closeMenu(false); });
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !panel.hidden) closeMenu(true);
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) {
+        closeMenu(false);
+      }
+    });
+
+    // Easter Egg: 5 rapid clicks on ApkUp logo -> amber sparks + toast
+    var brand = document.querySelector('.site-header .brand');
+    if (brand) {
+      var clicks = 0;
+      var clickTimer = null;
+      var prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      brand.addEventListener('click', function (e) {
+        clicks++;
+        clearTimeout(clickTimer);
+        clickTimer = setTimeout(function () { clicks = 0; }, 1200);
+        if (clicks >= 5) {
+          e.preventDefault();
+          clicks = 0;
+          if (!prefersReducedMotion) {
+            var rect = brand.getBoundingClientRect();
+            for (var i = 0; i < 12; i++) {
+              var spark = document.createElement('span');
+              spark.className = 'brand-spark';
+              spark.setAttribute('aria-hidden', 'true');
+              var angle = (Math.PI * 2 * i) / 12;
+              var dist = 28 + Math.random() * 24;
+              spark.style.left = rect.left + 20 + 'px';
+              spark.style.top = rect.top + 20 + 'px';
+              spark.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
+              spark.style.setProperty('--dy', Math.sin(angle) * dist + 'px');
+              document.body.appendChild(spark);
+              setTimeout((function (el) { return function () { el.remove(); }; })(spark), 700);
+            }
+          }
+          var toast = document.createElement('div');
+          toast.className = 'brand-toast mono';
+          toast.setAttribute('role', 'status');
+          toast.setAttribute('aria-live', 'polite');
+          toast.textContent = 'Open Source since 2026 ⚡';
+          document.body.appendChild(toast);
+          setTimeout(function () { toast.remove(); }, 2400);
+        }
+      });
+    }
+  })();
+</script> <div class="kao-scroll-progress" id="kao-scroll-progress" aria-hidden="true" data-astro-cid-vdmrezhi></div> <main id="main-content" class="section" data-astro-cid-vdmrezhi> <div class="container subpage-wrap" data-astro-cid-vdmrezhi> <nav class="sl-breadcrumb" aria-label="Breadcrumb" data-astro-cid-vdmrezhi> <a href="/apkup/hr/sideloading/" class="mono" data-astro-cid-vdmrezhi> ← Natrag na Instaliranje nepoznatih aplikacija </a> </nav> <header class="kao-hero" id="kao-hero" data-astro-cid-vdmrezhi> <div class="kao-hero-top" data-astro-cid-vdmrezhi> <span class="pill-badge pill-danger mono kao-alert-pill" data-astro-cid-vdmrezhi> <span class="kao-pulse-dot" aria-hidden="true" data-astro-cid-vdmrezhi></span> <span data-astro-cid-vdmrezhi>KRITIČNO UPOZORENJE • ZAKLJUČAVANJE ANDROIDA 2026. / 2027.</span> </span> <span class="pill-badge pill-neutral mono kao-countdown-pill" id="kao-global-countdown" data-astro-cid-vdmrezhi> Globalno uvođenje: sij. 2027. </span> <span class="pill-badge pill-neutral mono" data-astro-cid-vdmrezhi>keepandroidopen.org</span> </div> <h1 class="kao-title" data-astro-cid-vdmrezhi>Googleova 24h blokada i Keep Android Open</h1> <p class="kao-lead" data-astro-cid-vdmrezhi>Android se suočava s najvećim ograničenjem sideloadinga u svojoj povijesti. Od 30. rujna 2026. (pilot-regije) te globalno u siječnju 2027., Google Play Protect blokira APK-ove razvojnih programera koji Googleu nisu predali osobni dokument i ključeve paketa — prisiljavajući korisnike na skriveno 24-satno čekanje u Opcijama za razvojne programere.</p> <div class="kao-hero-actions" data-astro-cid-vdmrezhi> <a href="#sl-lock-steps" class="btn btn-danger" data-kao-jump-steps data-astro-cid-vdmrezhi> Otključaj 24h blokadu korak po korak ↓ </a> <a href="https://keepandroidopen.org" target="_blank" rel="noopener noreferrer" class="btn btn-danger-outline" data-astro-cid-vdmrezhi> Pridruži se Keep Android Open ↗ </a> <button type="button" class="btn btn-danger-outline kao-share-btn" id="kao-share-btn" data-astro-cid-vdmrezhi> Podijeli i upozori druge ↗ </button> </div> </header> <section class="kao-checker" id="kao-checker" aria-labelledby="kao-checker-title" data-astro-cid-vdmrezhi> <div class="kao-checker-head" data-astro-cid-vdmrezhi> <span class="pill-badge pill-danger mono" data-astro-cid-vdmrezhi>Provjera u 2 klika</span> <h2 id="kao-checker-title" data-astro-cid-vdmrezhi>Utječe li Googleova 24h blokada na mene?</h2> </div> <div class="kao-checker-grid" data-astro-cid-vdmrezhi> <div class="kao-q" data-astro-cid-vdmrezhi> <span class="kao-q-label" id="kao-q1-label" data-astro-cid-vdmrezhi>1. Uređaj koristi Google Play Services / Play Protect?</span> <div class="kao-q-btns" role="group" aria-labelledby="kao-q1-label" data-astro-cid-vdmrezhi> <button type="button" class="kao-q-btn is-selected" data-q="gms" data-val="yes" aria-pressed="true" data-astro-cid-vdmrezhi> Da (standardni Android) </button> <button type="button" class="kao-q-btn" data-q="gms" data-val="no" aria-pressed="false" data-astro-cid-vdmrezhi> Ne (GrapheneOS / Lineage / DeGoogled) </button> </div> </div> <div class="kao-q" data-astro-cid-vdmrezhi> <span class="kao-q-label" id="kao-q2-label" data-astro-cid-vdmrezhi>2. Kako instalirate ApkUp / FOSS aplikacije?</span> <div class="kao-q-btns" role="group" aria-labelledby="kao-q2-label" data-astro-cid-vdmrezhi> <button type="button" class="kao-q-btn is-selected" data-q="method" data-val="apk" aria-pressed="true" data-astro-cid-vdmrezhi> Izravni dodir na APK na telefonu </button> <button type="button" class="kao-q-btn" data-q="method" data-val="adb" aria-pressed="false" data-astro-cid-vdmrezhi> ADB / Shizuku / Root (su) </button> </div> </div> </div> <div class="kao-checker-result is-affected mono" id="kao-checker-result" role="status" aria-live="polite" data-astro-cid-vdmrezhi> ⚠ Zahvaćeno: Dovršite jednokratno otključavanje “Dopusti neograničeno” u 4 koraka ispod. </div> </section> <section class="kao-section" aria-labelledby="kao-timeline-heading" data-astro-cid-vdmrezhi> <div class="kao-sec-head" data-astro-cid-vdmrezhi> <span class="pill-badge pill-danger mono" data-astro-cid-vdmrezhi>Uvođenje i činjenice</span> <h2 id="kao-timeline-heading" data-astro-cid-vdmrezhi>Što Google uvodi — i kada</h2> </div> <div class="kao-facts-grid" data-astro-cid-vdmrezhi> <article class="kao-fact-card kao-spotlight" data-astro-cid-vdmrezhi> <span class="kao-fact-date mono" data-astro-cid-vdmrezhi>30.09.2026.</span> <h3 data-astro-cid-vdmrezhi>Aktivna pilot-provedba</h3> <p data-astro-cid-vdmrezhi>Google Play Protect počeo je provoditi obveznu provjeru razvojnih programera u prvim pilot-zemljama (uključujući Brazil, Indoneziju, Singapur i Tajland), zadano blokirajući neregistrirane APK-ove.</p> </article><article class="kao-fact-card kao-spotlight" data-astro-cid-vdmrezhi> <span class="kao-fact-date mono" data-astro-cid-vdmrezhi>01 / 2027</span> <h3 data-astro-cid-vdmrezhi>Globalno uvođenje Play Protecta</h3> <p data-astro-cid-vdmrezhi>Od siječnja 2027. Google Play Services šalje ovo ograničenje diljem svijeta na certificirane Android pametne telefone — čak i za aplikacije koje se nikada ne distribuiraju putem Trgovine Play.</p> </article><article class="kao-fact-card kao-spotlight" data-astro-cid-vdmrezhi> <span class="kao-fact-date mono" data-astro-cid-vdmrezhi>ID + KLJUČ</span> <h3 data-astro-cid-vdmrezhi>Obvezni osobni dokument i vezanje paketa</h3> <p data-astro-cid-vdmrezhi>Neovisni autori moraju učitati službeni osobni dokument, platiti naknadu za registraciju i vezati ID paketa te certifikat potpisa svake aplikacije za Googleov središnji registar.</p> </article> </div> </section> <section class="sl-card sl-card-danger" aria-labelledby="kao-why-heading" data-astro-cid-vdmrezhi> <div class="sl-card-head" data-astro-cid-vdmrezhi> <span class="pill-badge pill-danger mono" data-astro-cid-vdmrezhi>⚠ Zašto je važno</span> <h2 id="kao-why-heading" data-astro-cid-vdmrezhi>Od otvorenog računala do zaključanog vratara</h2> </div> <div class="kao-danger-list" id="kao-danger-list" data-astro-cid-vdmrezhi> <div class="kao-danger-item" style="--stagger-i: 0;" data-astro-cid-vdmrezhi> <strong data-astro-cid-vdmrezhi>1. Gubite kontrolu nad vlastitim hardverom</strong> <p data-astro-cid-vdmrezhi>Kupili ste i posjedujete svoj pametni telefon, no Google Play Protect daljinski odlučuje koji softver smije raditi ako ne prođete kroz 24-satno čekanje.</p> </div><div class="kao-danger-item" style="--stagger-i: 1;" data-astro-cid-vdmrezhi> <strong data-astro-cid-vdmrezhi>2. Zastrašujući učinak na neovisne i privatne aplikacije</strong> <p data-astro-cid-vdmrezhi>Hobisti, sigurnosni istraživači, studenti i programeri usmjereni na privatnost koji ne mogu ili ne žele predati osobne dokumente Googleu automatski se označavaju kao “neprovjereni” i zastrašujuće blokiraju.</p> </div><div class="kao-danger-item" style="--stagger-i: 2;" data-astro-cid-vdmrezhi> <strong data-astro-cid-vdmrezhi>3. Prepreke osmišljene da vrate korisnike u Trgovinu Play</strong> <p data-astro-cid-vdmrezhi>Prave provjere zlonamjernog softvera odvijaju se kriptografskim potpisima i ponovljivim izvornim kodom — a ne skrivanjem prekidača u Opcijama za razvojne programere s 24-satnim čekanjem i zamkom automatskog resetiranja nakon 7 dana.</p> </div> </div> </section> <div class="sl-two-col" data-astro-cid-vdmrezhi> <article class="sl-card sl-card-danger" data-astro-cid-vdmrezhi> <span class="pill-badge pill-danger mono" data-astro-cid-vdmrezhi>keepandroidopen.org</span> <h2 data-astro-cid-vdmrezhi>Podržite Keep Android Open</h2> <p data-astro-cid-vdmrezhi>Koalicija Keep Android Open dokumentira uvođenje, mobilizira razvojne programere i korisnike diljem svijeta te podiže svijest o otvorenim mobilnim ekosustavima. Podijelite kampanju ili saznajte više na njihovoj stranici.</p> <div class="sl-actions" data-astro-cid-vdmrezhi> <a href="https://keepandroidopen.org" target="_blank" rel="noopener noreferrer" class="btn btn-danger" data-astro-cid-vdmrezhi>
+keepandroidopen.org ↗
+</a> <a href="https://keepandroidopen.org/banner/" target="_blank" rel="noopener noreferrer" class="btn btn-danger-outline" data-astro-cid-vdmrezhi> Natpis kampanje ↗ </a> </div> </article> <article class="sl-card has-spotlight" data-astro-cid-vdmrezhi> <span class="pill-badge pill-amber mono" data-astro-cid-vdmrezhi>Svakodnevni utjecaj • Izlazi</span> <h2 data-astro-cid-vdmrezhi>Što ovo znači za vas kao korisnika</h2> <p data-astro-cid-vdmrezhi>Bez otključavanja Opcija za razvojne programere, dodirivanje izravnih APK-ova s GitHuba, GitLaba, Codeberga ili neovisnih stranica može biti blokirano od strane Play Protecta. Jednom kad nakon 24 h odaberete Dopusti neograničeno — ili ažurirate putem ADB-a, Shizukua ili Roota (su) — ApkUp nastavlja raditi bez ograničenja.</p> <div class="sl-actions" data-astro-cid-vdmrezhi> <a href="/apkup/hr/wiki/#doc-google-lock" class="btn btn-secondary" data-astro-cid-vdmrezhi> Poglavlje na Wikiju → </a> <a href="/apkup/hr/wiki/#doc-shizuku-deep" class="btn btn-ghost" data-astro-cid-vdmrezhi> Root → </a> <a href="/apkup/hr/wiki/#doc-shizuku-setup" class="btn btn-ghost" data-astro-cid-vdmrezhi> Shizuku → </a> </div> </article> </div> <section class="sl-card sl-card-danger" id="sl-lock-section" aria-labelledby="sl-lock-steps" data-astro-cid-vdmrezhi> <div class="sl-card-head" data-astro-cid-vdmrezhi> <span class="pill-badge pill-danger mono" data-astro-cid-vdmrezhi>Opcije za razvojne programere • Trajno otključavanje</span> <h2 id="sl-lock-steps" data-astro-cid-vdmrezhi>Kako trajno otključati “Aplikacije neprovjerenih razvojnih programera”</h2> <p class="sl-lead" data-astro-cid-vdmrezhi>Slijedite ova točna 4 koraka jednom po uređaju kako biste nastavili instalirati ApkUp i neovisne aplikacije otvorenog koda bez budućih blokada (kliknite/dodirnite svaki korak za označavanje):</p> <div class="kao-progress-wrap" aria-live="polite" data-astro-cid-vdmrezhi> <div class="kao-progress-head mono" data-astro-cid-vdmrezhi> <span data-astro-cid-vdmrezhi>Napredak popisa</span> <span class="kao-progress-right" data-astro-cid-vdmrezhi> <span id="kao-steps-count" data-astro-cid-vdmrezhi>0 / 4</span> <button type="button" class="kao-reset-btn" id="kao-steps-reset" hidden data-astro-cid-vdmrezhi> Poništi </button> </span> </div> <div class="kao-progress-track" data-astro-cid-vdmrezhi> <div class="kao-progress-fill" id="kao-steps-fill" data-astro-cid-vdmrezhi></div> </div> </div> </div> <ol class="sl-steps" id="kao-steps-list" data-astro-cid-vdmrezhi> <li data-step-idx="0" data-astro-cid-vdmrezhi> <button type="button" role="checkbox" aria-checked="false" class="sl-num sl-num-danger mono" id="kao-step1-badge" data-step-toggle="0" aria-label="01 — Omogućite Opcije za razvojne programere (7× Broj međuverzije)" title="Tap 7×!" data-astro-cid-vdmrezhi> <span class="sl-num-text" aria-hidden="true" data-astro-cid-vdmrezhi>01</span> <svg class="sl-num-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-vdmrezhi><path d="M20 6 9 17l-5-5" data-astro-cid-vdmrezhi></path></svg> </button> <div data-astro-cid-vdmrezhi> <strong class="sl-step-title" data-astro-cid-vdmrezhi>Omogućite Opcije za razvojne programere (7× Broj međuverzije)</strong> <p data-astro-cid-vdmrezhi>Otvorite Postavke → O telefonu (na Samsungu: Podaci o softveru) i dodirnite Broj međuverzije 7 puta dok Android ne potvrdi “Sada ste razvojni programer!”.</p> <div class="kao-path-chips mono" data-astro-cid-vdmrezhi> <span class="kao-chip" data-astro-cid-vdmrezhi>Postavke</span> <span class="kao-chip-arrow" aria-hidden="true" data-astro-cid-vdmrezhi>→</span> <span class="kao-chip" data-astro-cid-vdmrezhi>O telefonu</span> <span class="kao-chip-arrow" aria-hidden="true" data-astro-cid-vdmrezhi>→</span> <span class="kao-chip kao-chip-hl" data-astro-cid-vdmrezhi>Broj međuverzije (7×)</span> </div> <div class="kao-dev-toast mono" id="kao-dev-toast" hidden role="status" aria-live="polite" data-astro-cid-vdmrezhi> 🎉 Sada ste razvojni programer! </div> </div> </li> <li data-step-idx="1" data-astro-cid-vdmrezhi> <button type="button" role="checkbox" aria-checked="false" class="sl-num sl-num-danger mono" data-step-toggle="1" aria-label="02 — Uključite “Aplikacije neprovjerenih razvojnih programera”" data-astro-cid-vdmrezhi> <span class="sl-num-text" aria-hidden="true" data-astro-cid-vdmrezhi>02</span> <svg class="sl-num-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-vdmrezhi><path d="M20 6 9 17l-5-5" data-astro-cid-vdmrezhi></path></svg> </button> <div data-astro-cid-vdmrezhi> <strong class="sl-step-title" data-astro-cid-vdmrezhi>Uključite “Aplikacije neprovjerenih razvojnih programera”</strong> <p data-astro-cid-vdmrezhi>Otvorite Postavke → Sustav → Opcije za razvojne programere (ili potražite Opcije za razvojne programere u Postavkama), pronađite Aplikacije neprovjerenih razvojnih programera i uključite Dopusti aplikacije neprovjerenih razvojnih programera.</p> <div class="kao-path-chips mono" data-astro-cid-vdmrezhi> <span class="kao-chip" data-astro-cid-vdmrezhi>Sustav</span> <span class="kao-chip-arrow" aria-hidden="true" data-astro-cid-vdmrezhi>→</span> <span class="kao-chip" data-astro-cid-vdmrezhi>Opcije za razvojne programere</span> <span class="kao-chip-arrow" aria-hidden="true" data-astro-cid-vdmrezhi>→</span> <span class="kao-chip kao-chip-hl" data-astro-cid-vdmrezhi>Neprovjereni razvojni programeri</span> </div> </div> </li> <li data-step-idx="2" data-astro-cid-vdmrezhi> <button type="button" role="checkbox" aria-checked="false" class="sl-num sl-num-danger mono" data-step-toggle="2" aria-label="03 — Potvrdite zaključani zaslon i ponovno pokrenite uređaj" data-astro-cid-vdmrezhi> <span class="sl-num-text" aria-hidden="true" data-astro-cid-vdmrezhi>03</span> <svg class="sl-num-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-vdmrezhi><path d="M20 6 9 17l-5-5" data-astro-cid-vdmrezhi></path></svg> </button> <div data-astro-cid-vdmrezhi> <strong class="sl-step-title" data-astro-cid-vdmrezhi>Potvrdite zaključani zaslon i ponovno pokrenite uređaj</strong> <p data-astro-cid-vdmrezhi>Na upit potvrdite svoj PIN, uzorak ili biometriju zaključanog zaslona te ponovno pokrenite pametni telefon. Obvezni 24-satni odbrojavač počinje odmah nakon ponovnog pokretanja.</p> <div class="kao-ics-hint" data-astro-cid-vdmrezhi> <button type="button" class="kao-ics-link mono" id="kao-timer-ics" data-astro-cid-vdmrezhi> 📅 Spremi 24h podsjetnik u kalendar (.ics) </button> </div> </div> </li> <li data-step-idx="3" data-astro-cid-vdmrezhi> <button type="button" role="checkbox" aria-checked="false" class="sl-num sl-num-danger mono" data-step-toggle="3" aria-label="04 — Nakon 24 sata: odaberite “Dopusti neograničeno”" data-astro-cid-vdmrezhi> <span class="sl-num-text" aria-hidden="true" data-astro-cid-vdmrezhi>04</span> <svg class="sl-num-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-vdmrezhi><path d="M20 6 9 17l-5-5" data-astro-cid-vdmrezhi></path></svg> </button> <div data-astro-cid-vdmrezhi> <strong class="sl-step-title" data-astro-cid-vdmrezhi>Nakon 24 sata: odaberite “Dopusti neograničeno”</strong> <p data-astro-cid-vdmrezhi>Vratite se u Opcije za razvojne programere → Aplikacije neprovjerenih razvojnih programera kad istekne 24 sata i odaberite Dopusti neograničeno.</p> </div> </li> </ol> <div class="kao-trap-alert" role="note" data-astro-cid-vdmrezhi> <strong data-astro-cid-vdmrezhi>⚠ Pripazite na zamku 7-dnevnog poništavanja!</strong> <p data-astro-cid-vdmrezhi>Android nudi privremenu opciju od 7 dana pokraj Dopusti neograničeno. Ako odaberete 7 dana, Android automatski ponovno uključuje blokadu nakon tjedan dana — prisiljavajući vas da čekate još puna 24 sata. Uvijek odaberite Dopusti neograničeno!</p> <div class="kao-trap-sim" id="kao-trap-sim" data-astro-cid-vdmrezhi> <div class="kao-trap-tabs" role="tablist" aria-label="⚠ Pripazite na zamku 7-dnevnog poništavanja!" data-astro-cid-vdmrezhi> <button type="button" class="kao-trap-tab is-active" id="kao-trap-tab-7d" data-trap-mode="7d" role="tab" aria-selected="true" aria-controls="kao-trap-result" tabindex="0" data-astro-cid-vdmrezhi> Ako odaberete “7 dana” </button> <button type="button" class="kao-trap-tab" id="kao-trap-tab-forever" data-trap-mode="forever" role="tab" aria-selected="false" aria-controls="kao-trap-result" tabindex="-1" data-astro-cid-vdmrezhi> Ako odaberete “Dopusti neograničeno” </button> </div> <div class="kao-trap-result is-bad mono" id="kao-trap-result" role="tabpanel" aria-labelledby="kao-trap-tab-7d" aria-live="polite" data-astro-cid-vdmrezhi> Dan 1–7: Dopušteno → Dan 8: ✕ Ponovno automatski zaključano (+24h novo čekanje!) </div> </div> </div> </section> <section class="sl-card" aria-labelledby="kao-compare-heading" data-astro-cid-vdmrezhi> <div class="sl-card-head" data-astro-cid-vdmrezhi> <span class="pill-badge pill-neutral mono" data-astro-cid-vdmrezhi>Usporedba</span> <h2 id="kao-compare-heading" data-astro-cid-vdmrezhi>Zaključani Play Protect vs. Otključano / ADB i Shizuku</h2> </div> <div class="kao-table-wrap" tabindex="0" role="region" aria-label="Zaključani Play Protect vs. Otključano / ADB i Shizuku" data-astro-cid-vdmrezhi> <table class="kao-table" id="kao-compare-table" data-astro-cid-vdmrezhi> <thead data-astro-cid-vdmrezhi> <tr data-astro-cid-vdmrezhi> <th data-astro-cid-vdmrezhi>Scenarij</th> <th data-astro-cid-vdmrezhi>Uz aktivnu 24h blokadu</th> <th class="kao-col-safe-th" id="kao-col-safe-th" data-astro-cid-vdmrezhi> Otključano / ADB / Shizuku </th> </tr> </thead> <tbody data-astro-cid-vdmrezhi> <tr class="kao-row-warn" data-astro-cid-vdmrezhi> <td data-astro-cid-vdmrezhi><strong data-astro-cid-vdmrezhi>Izravni APK iz preglednika</strong></td> <td class="kao-td-bad" data-astro-cid-vdmrezhi>✕ Blokirano ako programer nema Google ID</td> <td class="kao-td-good" data-astro-cid-vdmrezhi>✓ Instalira se normalno</td> </tr><tr class="kao-row-warn" data-astro-cid-vdmrezhi> <td data-astro-cid-vdmrezhi><strong data-astro-cid-vdmrezhi>ApkUp višeizvorna ažuriranja</strong></td> <td class="kao-td-bad" data-astro-cid-vdmrezhi>⚠ Play Protect blokira neprovjerene APK-ove</td> <td class="kao-td-good" data-astro-cid-vdmrezhi>✓ Svih 7 izvora radi besprijekorno</td> </tr><tr class="kao-row-safe" data-astro-cid-vdmrezhi> <td data-astro-cid-vdmrezhi><strong data-astro-cid-vdmrezhi>ADB / Shizuku / Root (su)</strong></td> <td class="kao-td-good" data-astro-cid-vdmrezhi>✓ Razvojni kanal ostaje otvoren</td> <td class="kao-td-good" data-astro-cid-vdmrezhi>✓ Tiha pozadinska ažuriranja</td> </tr> </tbody> </table> </div> </section> <section class="sl-card" aria-labelledby="kao-adb-heading" data-astro-cid-vdmrezhi> <div class="sl-card-head" data-astro-cid-vdmrezhi> <span class="pill-badge pill-green mono" data-astro-cid-vdmrezhi>ADB • Shizuku • Root</span> <h2 id="kao-adb-heading" data-astro-cid-vdmrezhi>Trenutačni razvojni izlaz (bez 24h čekanja)</h2> <p data-astro-cid-vdmrezhi>Ako ne možete čekati 24 sata, možete odmah instalirati ApkUp s bilo kojeg računala putem ADB-a (USB ili bežično otklanjanje pogrešaka), a zatim omogućiti Shizuku ili Root unutar ApkUpa:</p> </div> <div class="kao-code-wrap" data-astro-cid-vdmrezhi> <pre class="kao-code mono" data-astro-cid-vdmrezhi><code data-astro-cid-vdmrezhi>adb install -r ApkUp.apk</code></pre> <button type="button" class="kao-copy-btn mono" id="kao-copy-adb" aria-label="Kopiraj — adb install -r ApkUp.apk" data-astro-cid-vdmrezhi> <span class="kao-copy-icon kao-icon-default" aria-hidden="true" data-astro-cid-vdmrezhi> <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-vdmrezhi><rect width="14" height="14" x="8" y="8" rx="2" data-astro-cid-vdmrezhi></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" data-astro-cid-vdmrezhi></path></svg> </span> <span class="kao-copy-icon kao-icon-done" aria-hidden="true" data-astro-cid-vdmrezhi> <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-vdmrezhi><path d="M20 6 9 17l-5-5" data-astro-cid-vdmrezhi></path></svg> </span> <span class="kao-copy-label" data-astro-cid-vdmrezhi>Kopiraj</span> </button> </div> <div class="sl-actions" data-astro-cid-vdmrezhi> <a href="/apkup/hr/sideloading/" class="btn btn-secondary" data-astro-cid-vdmrezhi> ← Vodič za nepoznate aplikacije </a> <a href="/apkup/hr/wiki/#doc-sideloading" class="btn btn-ghost" data-astro-cid-vdmrezhi> Opći Wiki → </a> <a href="/apkup/hr/wiki/#doc-shizuku-deep" class="btn btn-ghost" data-astro-cid-vdmrezhi> Root → </a> <a href="/apkup/hr/wiki/#doc-shizuku-setup" class="btn btn-ghost" data-astro-cid-vdmrezhi> Shizuku → </a> </div> </section> </div> </main> <a href="#sl-lock-steps" class="kao-quick-jump mono" id="kao-quick-jump" data-kao-jump-steps hidden data-astro-cid-vdmrezhi> 24h popravak ↓ </a> <footer class="site-footer" data-astro-cid-jo6i4kqk> <div class="container footer-inner" data-astro-cid-jo6i4kqk> <div class="footer-brand" data-astro-cid-jo6i4kqk> <img src="/apkup/assets/logo.png" alt="" width="34" height="34" class="footer-icon" data-astro-cid-jo6i4kqk> <div class="footer-brand-text" data-astro-cid-jo6i4kqk> <strong data-astro-cid-jo6i4kqk>ApkUp</strong> <p class="footer-copy" data-astro-cid-jo6i4kqk>
+Copyright © 2026  <a href="https://github.com/DurchEins" target="_blank" rel="noopener noreferrer" class="footer-author-link" data-astro-cid-jo6i4kqk>DurchEins</a> </p> </div> </div> <nav class="footer-links" aria-label="Poveznice u podnožju" data-astro-cid-jo6i4kqk> <div class="footer-links-row" data-astro-cid-jo6i4kqk> <a href="/apkup/hr/downloads/" data-astro-cid-jo6i4kqk>Preuzimanja</a> <a href="/apkup/hr/changelog/" data-astro-cid-jo6i4kqk>Što je novo?</a> <a href="/apkup/hr/wiki/" data-astro-cid-jo6i4kqk>Wiki</a> <a href="/apkup/hr/compare/" data-astro-cid-jo6i4kqk>Provjera izvora</a> <a href="/apkup/hr/sideloading/" data-astro-cid-jo6i4kqk>Nepoznate aplikacije</a> <a href="/apkup/hr/sideloading/google-lock/" data-astro-cid-jo6i4kqk>Googleova 24h blokada</a> </div> <div class="footer-links-row footer-links-secondary" data-astro-cid-jo6i4kqk> <a href="https://github.com/DurchEins/apkup" target="_blank" rel="noopener noreferrer" data-astro-cid-jo6i4kqk>GitHub</a> <a href="https://github.com/DurchEins/apkup/wiki" target="_blank" rel="noopener noreferrer" data-astro-cid-jo6i4kqk>GitHub Wiki</a> <a href="https://www.reddit.com/r/ApkUp/" target="_blank" rel="noopener noreferrer" data-astro-cid-jo6i4kqk>Reddit</a> <a href="https://github.com/sponsors/DurchEins" target="_blank" rel="noopener noreferrer" data-astro-cid-jo6i4kqk>Sponsor</a> <span class="footer-sep" aria-hidden="true" data-astro-cid-jo6i4kqk>·</span> <a href="/apkup/hr/privacy/" data-astro-cid-jo6i4kqk>Privatnost</a> <a href="/apkup/hr/security/" data-astro-cid-jo6i4kqk>Sigurnost</a> <a href="/apkup/hr/accessibility/" data-astro-cid-jo6i4kqk>Pristupačnost</a> <a href="/apkup/hr/wiki/#doc-licensing" data-astro-cid-jo6i4kqk>Licence otvorenog koda</a> </div> <div class="footer-badges" data-astro-cid-jo6i4kqk> <a href="https://github.com/DurchEins/apkup/releases/latest" target="_blank" rel="noopener noreferrer" class="footer-build-pill mono" title="Kanonsko izdanje" data-astro-cid-jo6i4kqk>
+v1.50.0 (266)
+</a> <a href="https://github.com/DurchEins/apkup/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="footer-build-pill mono" data-astro-cid-jo6i4kqk>GPL-3.0-or-later</a> <a href="https://u24.gov.ua/" target="_blank" rel="noopener noreferrer" class="footer-build-pill footer-ukraine-pill" aria-label="Stand with Ukraine — Official United24 Support" data-astro-cid-jo6i4kqk> <svg width="16" height="11" viewBox="0 0 16 11" aria-hidden="true" class="ua-flag" data-astro-cid-jo6i4kqk> <defs data-astro-cid-jo6i4kqk> <clipPath id="ua-clip" data-astro-cid-jo6i4kqk><rect width="16" height="11" rx="2" data-astro-cid-jo6i4kqk></rect></clipPath> </defs> <g clip-path="url(#ua-clip)" data-astro-cid-jo6i4kqk> <rect width="16" height="5.5" fill="#0057B7" data-astro-cid-jo6i4kqk></rect> <rect y="5.5" width="16" height="5.5" fill="#FFD700" data-astro-cid-jo6i4kqk></rect> </g> </svg> <span data-astro-cid-jo6i4kqk>Stand with Ukraine</span> </a> </div> </nav> <div class="footer-i18n-bar" data-astro-cid-jo6i4kqk> <div class="lang-picker-wrap" id="footer-lang-wrap" data-astro-cid-jo6i4kqk> <button type="button" id="footer-lang-btn" class="lang-picker-btn" aria-expanded="false" aria-haspopup="menu" aria-controls="footer-lang-menu" aria-label="Hrvatski (HR) — Odaberi jezik" data-astro-cid-jo6i4kqk> <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-jo6i4kqk> <circle cx="12" cy="12" r="10" data-astro-cid-jo6i4kqk></circle> <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" data-astro-cid-jo6i4kqk></path> </svg> <span data-astro-cid-jo6i4kqk>Hrvatski <span class="mono lang-code" data-astro-cid-jo6i4kqk>(HR)</span></span> <svg class="lang-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-jo6i4kqk> <path d="m6 9 6 6 6-6" data-astro-cid-jo6i4kqk></path> </svg> </button> <div id="footer-lang-menu" class="lang-picker-menu" role="menu" aria-label="Odaberi jezik" hidden data-astro-cid-jo6i4kqk> <a href="/apkup/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="en" lang="en" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>English</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>EN</span>  </span> </a><a href="/apkup/de/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="de" lang="de" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Deutsch</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>DE</span>  </span> </a><a href="/apkup/bg/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="bg" lang="bg" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Български</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>BG</span>  </span> </a><a href="/apkup/ca/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="ca" lang="ca" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Català</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>CA</span>  </span> </a><a href="/apkup/cs/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="cs" lang="cs" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Čeština</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>CS</span>  </span> </a><a href="/apkup/da/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="da" lang="da" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Dansk</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>DA</span>  </span> </a><a href="/apkup/el/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="el" lang="el" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Ελληνικά</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>EL</span>  </span> </a><a href="/apkup/es/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="es" lang="es" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Español</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>ES</span>  </span> </a><a href="/apkup/et/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="et" lang="et" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Eesti</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>ET</span>  </span> </a><a href="/apkup/fi/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="fi" lang="fi" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Suomi</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>FI</span>  </span> </a><a href="/apkup/fr/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="fr" lang="fr" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Français</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>FR</span>  </span> </a><a href="/apkup/ga/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="ga" lang="ga" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Gaeilge</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>GA</span>  </span> </a><a href="/apkup/hr/sideloading/google-lock/" role="menuitemradio" aria-checked="true" class="lang-menu-item is-active" data-lang-option="hr" lang="hr" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Hrvatski</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>HR</span> <span aria-hidden="true" data-astro-cid-jo6i4kqk>✓</span> </span> </a><a href="/apkup/hu/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="hu" lang="hu" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Magyar</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>HU</span>  </span> </a><a href="/apkup/is/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="is" lang="is" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Íslenska</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>IS</span>  </span> </a><a href="/apkup/it/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="it" lang="it" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Italiano</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>IT</span>  </span> </a><a href="/apkup/ja/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="ja" lang="ja" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>日本語</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>JA</span>  </span> </a><a href="/apkup/lt/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="lt" lang="lt" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Lietuvių</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>LT</span>  </span> </a><a href="/apkup/lv/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="lv" lang="lv" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Latviešu</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>LV</span>  </span> </a><a href="/apkup/mt/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="mt" lang="mt" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Malti</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>MT</span>  </span> </a><a href="/apkup/nb/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="nb" lang="nb" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Norsk bokmål</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>NB</span>  </span> </a><a href="/apkup/nl/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="nl" lang="nl" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Nederlands</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>NL</span>  </span> </a><a href="/apkup/pl/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="pl" lang="pl" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Polski</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>PL</span>  </span> </a><a href="/apkup/pt/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="pt" lang="pt" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Português</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>PT</span>  </span> </a><a href="/apkup/ro/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="ro" lang="ro" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Română</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>RO</span>  </span> </a><a href="/apkup/ru/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="ru" lang="ru" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Русский</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>RU</span>  </span> </a><a href="/apkup/sk/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="sk" lang="sk" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Slovenčina</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>SK</span>  </span> </a><a href="/apkup/sl/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="sl" lang="sl" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Slovenščina</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>SL</span>  </span> </a><a href="/apkup/sq/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="sq" lang="sq" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Shqip</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>SQ</span>  </span> </a><a href="/apkup/sr/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="sr" lang="sr" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Српски</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>SR</span>  </span> </a><a href="/apkup/sv/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="sv" lang="sv" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Svenska</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>SV</span>  </span> </a><a href="/apkup/tr/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="tr" lang="tr" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Türkçe</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>TR</span>  </span> </a><a href="/apkup/uk/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="uk" lang="uk" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Українська</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>UK</span>  </span> </a><a href="/apkup/zh-cn/sideloading/google-lock/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="zh-cn" lang="zh-CN" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>简体中文</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>ZH-CN</span>  </span> </a> </div> </div> <a href="https://hosted.weblate.org/engage/apkup/" target="_blank" rel="noopener noreferrer" class="help-translate-link" data-astro-cid-jo6i4kqk> Pomozite s prijevodom → </a> </div> </div> </footer> <script>
+  (function () {
+    var wrap = document.getElementById('footer-lang-wrap');
+    var btn = document.getElementById('footer-lang-btn');
+    var menu = document.getElementById('footer-lang-menu');
+    if (!wrap || !btn || !menu) return;
+
+    var menuItems = Array.prototype.slice.call(menu.querySelectorAll('[role="menuitemradio"]'));
+
+    function closeMenu(focusBtn) {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      if (focusBtn) btn.focus();
+    }
+
+    function openMenu(focusTarget) {
+      menu.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      var target = focusTarget || menu.querySelector('[aria-checked="true"]') || menuItems[0];
+      if (target) target.focus();
+    }
+
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (menu.hidden) openMenu();
+      else closeMenu(false);
+    });
+
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        openMenu(e.key === 'ArrowUp' ? menuItems[menuItems.length - 1] : menuItems[0]);
+      }
+    });
+
+    menu.addEventListener('keydown', function (e) {
+      if (!menuItems.length) return;
+      var idx = menuItems.indexOf(document.activeElement);
+      var nextIdx = -1;
+      if (e.key === 'ArrowDown') nextIdx = (idx + 1) % menuItems.length;
+      else if (e.key === 'ArrowUp') nextIdx = (idx - 1 + menuItems.length) % menuItems.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = menuItems.length - 1;
+      else if (e.key === 'Tab') {
+        closeMenu(false);
+        return;
+      }
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        menuItems[nextIdx].focus();
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!menu.hidden && !wrap.contains(e.target)) {
+        closeMenu(false);
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !menu.hidden) {
+        closeMenu(true);
+      }
+    });
+
+    menu.querySelectorAll('[data-lang-option]').forEach(function (link) {
+      link.addEventListener('click', function (e) {
+        var targetLang = link.getAttribute('data-lang-option');
+        if (targetLang) {
+          try {
+            localStorage.setItem('apkup-lang', targetLang);
+          } catch (err) {}
+        }
+        var dest = link.getAttribute('href');
+        if (dest && (window.location.search || window.location.hash)) {
+          e.preventDefault();
+          window.location.href = dest + window.location.search + window.location.hash;
+        }
+      });
+    });
+  })();
+</script>  <button type="button" id="back-to-top-btn" class="back-to-top-pill" aria-label="Povratak na vrh" title="Povratak na vrh"> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m18 15-6-6-6 6"></path> </svg> </button> <aside id="dev-mode-hud" class="dev-mode-hud mono" aria-label="⚡ ApkUp razvojni način" hidden> <div class="dev-hud-head"> <strong>⚡ ApkUp razvojni način</strong> <button type="button" id="dev-hud-close" aria-label="Close Developer HUD">✕</button> </div> <div class="dev-hud-grid"> <span>Release: <strong>v1.50.0 (266)</strong></span> <span>SDK: <strong>API 29 – 37 (Android 10–17)</strong></span> <span>ABIs: <strong>arm64-v8a • armeabi-v7a • x86_64</strong></span> <span>Signature: <strong>APK Scheme v2/v3 + SHA-256</strong></span> <span id="dev-hud-perf">DOM Ready: <strong>-- ms</strong></span> </div> </aside> <script>(function(){const copiedToastMsg = "✓ Kopirano u međuspremnik";
+const shareTitleMsg = "ApkUp — Višeizvorni alat za ažuriranje Android aplikacija";
+const shareTextMsg = "ApkUp: Alat otvorenog koda za ažuriranje Android aplikacija s Google Playa, F-Droida, GitHuba i drugih izvora — bez oglasa i spreman za Shizuku.";
+const canonicalShareUrl = "https://durcheins.github.io/apkup/hr/sideloading/google-lock/";
+
+      (function () {
+        var root = document.documentElement;
+        var themeBtn = document.getElementById('theme-toggle');
+
+        function syncThemeButtonLabel(mode) {
+          if (!themeBtn) return;
+          themeBtn.setAttribute('data-theme-state', mode);
+          themeBtn.setAttribute('aria-pressed', String(mode !== 'dark'));
+          var labelKey = mode === 'a11y' ? 'data-label-a11y' : (mode === 'light' ? 'data-label-light' : 'data-label-dark');
+          var nextLabel = themeBtn.getAttribute(labelKey);
+          if (nextLabel) {
+            themeBtn.setAttribute('aria-label', nextLabel);
+            themeBtn.setAttribute('title', nextLabel);
+          }
+        }
+
+        function applyTheme(next) {
+          root.classList.add('theme-switching');
+          var normalized = window.__apkupApplyThemeMode ? window.__apkupApplyThemeMode(next) : next;
+          try {
+            localStorage.setItem('apkup-theme', normalized);
+          } catch (e) {}
+          syncThemeButtonLabel(normalized);
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              root.classList.remove('theme-switching');
+            });
+          });
+        }
+
+        if (themeBtn) {
+          var initialMode = root.getAttribute('data-theme-mode') || 'dark';
+          syncThemeButtonLabel(initialMode);
+          try {
+            if (!localStorage.getItem('apkup-theme')) themeBtn.classList.add('is-system-sync');
+          } catch (e) {}
+          themeBtn.addEventListener('click', function () {
+            themeBtn.classList.remove('is-system-sync');
+            var current = root.getAttribute('data-theme-mode') || 'dark';
+            var next = current === 'dark' ? 'light' : (current === 'light' ? 'a11y' : 'dark');
+            applyTheme(next);
+          });
+          setInterval(function () {
+            if (root.getAttribute('data-theme-mode') === 'a11y' && window.__apkupApplyThemeMode) {
+              window.__apkupApplyThemeMode('a11y');
+            }
+          }, 60000);
+          document.addEventListener('visibilitychange', function () {
+            if (!document.hidden && root.getAttribute('data-theme-mode') === 'a11y' && window.__apkupApplyThemeMode) {
+              window.__apkupApplyThemeMode('a11y');
+            }
+          });
+        }
+
+        function showCopied(btn) {
+          var lbl = btn.querySelector('[data-share-label]');
+          var copied = btn.querySelector('[data-share-copied]');
+          if (!lbl || !copied) return;
+          lbl.hidden = true;
+          copied.hidden = false;
+          btn.classList.add('is-copied');
+          if (window.innerWidth <= 860) {
+            var t = document.createElement('div');
+            t.className = 'brand-toast mono';
+            t.textContent = copiedToastMsg;
+            document.body.appendChild(t);
+            setTimeout(function () { t.remove(); }, 1800);
+          }
+          clearTimeout(btn._shareTimer);
+          btn._shareTimer = setTimeout(function () {
+            lbl.hidden = false;
+            copied.hidden = true;
+            btn.classList.remove('is-copied');
+          }, 2000);
+        }
+
+        // Konami Code (↑↑↓↓←→←→BA) & Alt+D Developer Mode HUD
+        var devHud = document.getElementById('dev-mode-hud');
+        var devClose = document.getElementById('dev-hud-close');
+        var devPerf = document.getElementById('dev-hud-perf');
+        var konami = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+        var kPos = 0;
+        function toggleDevHud() {
+          if (!devHud) return;
+          devHud.hidden = !devHud.hidden;
+          if (!devHud.hidden && devPerf && window.performance) {
+            devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
+          }
+        }
+        if (devClose) devClose.addEventListener('click', function () { if (devHud) devHud.hidden = true; });
+        document.addEventListener('keydown', function (e) {
+          if (e.altKey && (e.key === 'd' || e.key === 'D')) {
+            e.preventDefault();
+            toggleDevHud();
+            return;
+          }
+          var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+          if (key === konami[kPos]) {
+            kPos++;
+            if (kPos === konami.length) {
+              kPos = 0;
+              toggleDevHud();
+            }
+          } else {
+            kPos = 0;
+          }
+        });
+
+        var topBtn = document.getElementById('back-to-top-btn');
+        if (topBtn) {
+          function syncTopBtn() {
+            topBtn.classList.toggle('is-visible', window.scrollY > 480);
+          }
+          window.addEventListener('scroll', syncTopBtn, { passive: true });
+          syncTopBtn();
+          topBtn.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        }
+
+        // TV/D-Pad keyboard focus mode
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Tab' || e.key.indexOf('Arrow') === 0) {
+            root.classList.add('kbd-nav');
+          }
+        });
+        document.addEventListener('pointerdown', function () {
+          root.classList.remove('kbd-nav');
+        });
+
+        // Global mouse-tracking spotlight on .has-spotlight cards
+        if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          document.querySelectorAll('.has-spotlight').forEach(function (card) {
+            card.addEventListener('pointermove', function (e) {
+              var r = card.getBoundingClientRect();
+              card.style.setProperty('--mx', e.clientX - r.left + 'px');
+              card.style.setProperty('--my', e.clientY - r.top + 'px');
+            });
+          });
+        }
+
+        document.querySelectorAll('[data-share-btn]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var shareData = {
+              title: shareTitleMsg,
+              text: shareTextMsg,
+              url: canonicalShareUrl
+            };
+            if (navigator.share) {
+              navigator.share(shareData).catch(function (err) {
+                if (err && err.name === 'AbortError') return;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  navigator.clipboard.writeText(canonicalShareUrl).then(function () { showCopied(btn); }).catch(function () {});
+                }
+              });
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(canonicalShareUrl).then(function () { showCopied(btn); }).catch(function () {});
+            }
+          });
+        });
+      })();
+    })();</script> </body> </html> <script>(function(){const resAffected = "⚠ Zahvaćeno: Dovršite jednokratno otključavanje “Dopusti neograničeno” u 4 koraka ispod.";
+const resAdb = "✓ Zaobiđeno: Instalacije putem ADB-a / Shizukua / Roota zaobilaze Play Protectovu 24h blokadu.";
+const resDeGoogled = "✓ Nije zahvaćeno: Uređaji bez usluga Google Play nemaju 24h blokadu.";
+const trap7dText = "Dan 1–7: Dopušteno → Dan 8: ✕ Ponovno automatski zaključano (+24h novo čekanje!)";
+const trapForeverText = "Dan 1+: ✓ Trajno otključano — bez 7-dnevnog poništavanja!";
+const shareTitle = "Googleova 24h blokada i Keep Android Open";
+const shareLead = "Android se suočava s najvećim ograničenjem sideloadinga u svojoj povijesti. Od 30. rujna 2026. (pilot-regije) te globalno u siječnju 2027., Google Play Protect blokira APK-ove razvojnih programera koji Googleu nisu predali osobni dokument i ključeve paketa — prisiljavajući korisnike na skriveno 24-satno čekanje u Opcijama za razvojne programere.";
+const copiedToast = "✓ Kopirano u međuspremnik";
+
+  (function () {
+    var ROLLOUT_UTC_MS = Date.UTC(2027, 0, 1, 0, 0, 0);
+    var HOURS_24_MS = 24 * 3600 * 1000;
+    var CHECKLIST_STORAGE_KEY = 'apkup-24h-steps-v1';
+    var ADB_INSTALL_COMMAND = 'adb install -r ApkUp.apk';
+
+    function initGlobalCountdown() {
+      var countdownEl = document.getElementById('kao-global-countdown');
+      if (!countdownEl) return;
+
+      function render() {
+        var remainingMs = ROLLOUT_UTC_MS - Date.now();
+        if (remainingMs <= 0) {
+          countdownEl.textContent = 'Global Rollout: Active';
+          return;
+        }
+        var days = Math.floor(remainingMs / 86400000);
+        var hours = Math.floor((remainingMs % 86400000) / 3600000);
+        countdownEl.textContent = 'Jan 2027 • ' + days + 'd ' + hours + 'h';
+      }
+
+      render();
+      setInterval(render, 60000);
+    }
+
+    function initCardSpotlights() {
+      document.querySelectorAll('.kao-spotlight').forEach(function (card) {
+        card.addEventListener('pointermove', function (event) {
+          var rect = card.getBoundingClientRect();
+          card.style.setProperty('--mx', (event.clientX - rect.left) + 'px');
+          card.style.setProperty('--my', (event.clientY - rect.top) + 'px');
+        });
+      });
+    }
+
+    function initScrollReveal() {
+      var dangerItems = document.querySelectorAll('.kao-danger-item');
+      if (!dangerItems.length) return;
+      if (!('IntersectionObserver' in window)) {
+        dangerItems.forEach(function (item) { item.classList.add('is-visible'); });
+        return;
+      }
+
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        });
+      }, { threshold: 0.15 });
+
+      dangerItems.forEach(function (item) { observer.observe(item); });
+    }
+
+    function loadSavedSteps() {
+      try {
+        var parsed = JSON.parse(localStorage.getItem(CHECKLIST_STORAGE_KEY) || '[]');
+        if (Array.isArray(parsed) && parsed.length === 4) return parsed.map(Boolean);
+      } catch (e) {}
+      return [false, false, false, false];
+    }
+
+    function initUnlockChecklist() {
+      var stepsList = document.getElementById('kao-steps-list');
+      if (!stepsList) return;
+
+      var countEl = document.getElementById('kao-steps-count');
+      var fillEl = document.getElementById('kao-steps-fill');
+      var resetBtn = document.getElementById('kao-steps-reset');
+      var stepItems = stepsList.querySelectorAll('li[data-step-idx]');
+      var stepState = loadSavedSteps();
+
+      function render() {
+        var doneCount = 0;
+        stepItems.forEach(function (li, index) {
+          var isDone = stepState[index];
+          if (isDone) doneCount++;
+          li.classList.toggle('is-done', isDone);
+          var toggleBtn = li.querySelector('[data-step-toggle]');
+          if (toggleBtn) toggleBtn.setAttribute('aria-checked', isDone ? 'true' : 'false');
+        });
+        if (countEl) countEl.textContent = doneCount + ' / 4';
+        if (fillEl) fillEl.style.width = (doneCount * 25) + '%';
+        if (resetBtn) resetBtn.hidden = doneCount < 4;
+        try { localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(stepState)); } catch (e) {}
+      }
+
+      stepItems.forEach(function (li, index) {
+        function toggle() {
+          stepState[index] = !stepState[index];
+          render();
+        }
+        var toggleBtn = li.querySelector('[data-step-toggle]');
+        if (toggleBtn) {
+          toggleBtn.addEventListener('click', function () {
+            toggle();
+          });
+        }
+        li.addEventListener('click', function (event) {
+          if (event.target && event.target.closest('button, a')) return;
+          toggle();
+        });
+      });
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          stepState = [false, false, false, false];
+          render();
+        });
+      }
+
+      render();
+    }
+
+    function initTrapSimulator() {
+      var simulator = document.getElementById('kao-trap-sim');
+      var resultEl = document.getElementById('kao-trap-result');
+      if (!simulator || !resultEl) return;
+
+      var tabs = Array.prototype.slice.call(simulator.querySelectorAll('.kao-trap-tab'));
+      function activateTrapTab(tab, focusTab) {
+        var isForever = tab.getAttribute('data-trap-mode') === 'forever';
+        tabs.forEach(function (btn) {
+          var active = btn === tab;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          btn.setAttribute('tabindex', active ? '0' : '-1');
+        });
+        if (focusTab) tab.focus();
+        resultEl.setAttribute('aria-labelledby', tab.id);
+        resultEl.classList.toggle('is-good', isForever);
+        resultEl.classList.toggle('is-bad', !isForever);
+        resultEl.textContent = isForever ? trapForeverText : trap7dText;
+      }
+
+      tabs.forEach(function (tab, index) {
+        tab.addEventListener('click', function () {
+          activateTrapTab(tab, false);
+        });
+        tab.addEventListener('keydown', function (event) {
+          var nextIndex = index;
+          if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = (index + 1) % tabs.length;
+          else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextIndex = (index - 1 + tabs.length) % tabs.length;
+          else if (event.key === 'Home') nextIndex = 0;
+          else if (event.key === 'End') nextIndex = tabs.length - 1;
+          else return;
+          event.preventDefault();
+          activateTrapTab(tabs[nextIndex], true);
+        });
+      });
+    }
+
+    function initAdbCopyButton() {
+      var copyBtn = document.getElementById('kao-copy-adb');
+      if (!copyBtn) return;
+
+      var resetTimer = null;
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard) navigator.clipboard.writeText(ADB_INSTALL_COMMAND);
+        copyBtn.classList.add('is-copied');
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(function () { copyBtn.classList.remove('is-copied'); }, 1800);
+      });
+    }
+
+    function initQuickJumpButton() {
+      var heroEl = document.getElementById('kao-hero');
+      var stepsHeading = document.getElementById('sl-lock-steps');
+      var jumpBtn = document.getElementById('kao-quick-jump');
+      if (!heroEl || !stepsHeading || !jumpBtn || !('IntersectionObserver' in window)) return;
+
+      var heroVisible = true;
+      var stepsVisible = false;
+      function syncVisibility() {
+        jumpBtn.hidden = heroVisible || stepsVisible;
+      }
+
+      new IntersectionObserver(function (entries) {
+        heroVisible = entries[0].isIntersecting;
+        syncVisibility();
+      }).observe(heroEl);
+
+      new IntersectionObserver(function (entries) {
+        stepsVisible = entries[0].isIntersecting;
+        syncVisibility();
+      }).observe(stepsHeading);
+    }
+
+    function initScrollProgressBar() {
+      var progressBar = document.getElementById('kao-scroll-progress');
+      if (!progressBar) return;
+
+      function update() {
+        var scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
+        var ratio = scrollableHeight > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollableHeight)) : 0;
+        progressBar.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+      }
+
+      window.addEventListener('scroll', update, { passive: true });
+      update();
+    }
+
+    function initShareButton() {
+      var shareBtn = document.getElementById('kao-share-btn');
+      if (!shareBtn) return;
+
+      var resetTimer = null;
+      shareBtn.addEventListener('click', function () {
+        var url = window.location.href;
+        if (navigator.share) {
+          navigator.share({
+            title: shareTitle,
+            text: shareLead,
+            url: url,
+          }).catch(function () {});
+          return;
+        }
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText(url);
+        var previousText = shareBtn.textContent;
+        shareBtn.textContent = copiedToast;
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(function () { shareBtn.textContent = previousText; }, 1800);
+      });
+    }
+
+    function initAffectedChecker() {
+      var checker = document.getElementById('kao-checker');
+      var resultEl = document.getElementById('kao-checker-result');
+      if (!checker || !resultEl) return;
+
+      var answers = { gms: 'yes', method: 'apk' };
+
+      function renderResult() {
+        var isSafe = answers.gms === 'no' || answers.method === 'adb';
+        resultEl.classList.toggle('is-safe', isSafe);
+        resultEl.classList.toggle('is-affected', !isSafe);
+
+        if (answers.gms === 'no') {
+          resultEl.textContent = resDeGoogled;
+          return;
+        }
+        if (answers.method === 'adb') {
+          resultEl.textContent = resAdb;
+          return;
+        }
+        resultEl.textContent = resAffected;
+      }
+
+      checker.querySelectorAll('.kao-q-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var question = btn.getAttribute('data-q');
+          answers[question] = btn.getAttribute('data-val');
+          checker.querySelectorAll('.kao-q-btn[data-q="' + question + '"]').forEach(function (option) {
+            var isSel = option === btn;
+            option.classList.toggle('is-selected', isSel);
+            option.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+          });
+          renderResult();
+        });
+      });
+    }
+
+    function initDeveloperEasterEgg() {
+      var stepBadge = document.getElementById('kao-step1-badge');
+      var toast = document.getElementById('kao-dev-toast');
+      if (!stepBadge || !toast) return;
+
+      var tapCount = 0;
+      var hideTimer = null;
+      stepBadge.addEventListener('click', function (event) {
+        event.stopPropagation();
+        tapCount++;
+        if (tapCount < 7) return;
+        tapCount = 0;
+        toast.hidden = false;
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(function () { toast.hidden = true; }, 2600);
+      });
+    }
+
+    function formatIcsUtc(date) {
+      return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    }
+
+    function initCalendarReminder() {
+      var icsBtn = document.getElementById('kao-timer-ics');
+      if (!icsBtn) return;
+
+      icsBtn.addEventListener('click', function (event) {
+        event.stopPropagation();
+        var startTime = new Date(Date.now() + HOURS_24_MS);
+        var endTime = new Date(startTime.getTime() + 15 * 60 * 1000);
+        var summary = 'Android 24h Lock: Allow indefinitely';
+        var description = 'Settings -> System -> Developer Options -> Apps from unverified developers -> Allow indefinitely';
+        var icsText = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//ApkUp//24h Lock Reminder//EN',
+          'BEGIN:VEVENT',
+          'UID:apkup-24h-' + startTime.getTime() + '@durcheins.github.io',
+          'DTSTAMP:' + formatIcsUtc(new Date()),
+          'DTSTART:' + formatIcsUtc(startTime),
+          'DTEND:' + formatIcsUtc(endTime),
+          'SUMMARY:' + summary,
+          'DESCRIPTION:' + description,
+          'BEGIN:VALARM',
+          'TRIGGER:-PT0M',
+          'ACTION:DISPLAY',
+          'DESCRIPTION:' + summary,
+          'END:VALARM',
+          'END:VEVENT',
+          'END:VCALENDAR',
+        ].join('\r\n');
+        var blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
+        var downloadLink = document.createElement('a');
+        downloadLink.href = URL.createObjectURL(blob);
+        downloadLink.download = 'apkup-android-24h-unlock.ics';
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        document.body.removeChild(downloadLink);
+        setTimeout(function () { URL.revokeObjectURL(downloadLink.href); }, 1000);
+      });
+    }
+
+    function initSafeColumnHighlight() {
+      var table = document.getElementById('kao-compare-table');
+      var safeHeader = document.getElementById('kao-col-safe-th');
+      if (!table || !safeHeader) return;
+
+      safeHeader.addEventListener('mouseenter', function () { table.classList.add('is-col-safe-hl'); });
+      safeHeader.addEventListener('mouseleave', function () { table.classList.remove('is-col-safe-hl'); });
+      safeHeader.addEventListener('click', function () { table.classList.toggle('is-col-safe-hl'); });
+    }
+
+    function initAnchorHighlightFlash() {
+      var lockSection = document.getElementById('sl-lock-section');
+      if (!lockSection) return;
+
+      document.querySelectorAll('[data-kao-jump-steps]').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+          lockSection.classList.remove('kao-anchor-flash');
+          void lockSection.offsetWidth;
+          lockSection.classList.add('kao-anchor-flash');
+        });
+      });
+    }
+
+    initGlobalCountdown();
+    initCardSpotlights();
+    initScrollReveal();
+    initUnlockChecklist();
+    initTrapSimulator();
+    initAdbCopyButton();
+    initQuickJumpButton();
+    initScrollProgressBar();
+    initShareButton();
+    initAffectedChecker();
+    initDeveloperEasterEgg();
+    initCalendarReminder();
+    initSafeColumnHighlight();
+    initAnchorHighlightFlash();
+  })();
+})();</script>

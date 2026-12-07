@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Multi-bronnen Android-app-updater",
+    "defaultDescription": "Open-source, privacyvriendelijke Android-app-updater voor Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab & Codeberg met stille achtergrondupdates via Shizuku.",
+    "skipToContent": "Naar hoofdinhoud",
+    "backToTop": "Terug naar boven",
+    "copiedToast": "✓ Gekopieerd naar klembord",
+    "shareTitle": "ApkUp — Multi-bronnen Android-app-updater",
+    "shareText": "ApkUp: Open-source Android-app-updater voor Google Play, F-Droid, GitHub & meer — reclamevrij & klaar voor Shizuku.",
+    "devModeTitle": "⚡ ApkUp-ontwikkelaarsmodus"
+  },
+  "nav": {
+    "homeAria": "ApkUp-startpagina",
+    "primaryAria": "Hoofdnavigatie",
+    "mobileAria": "Mobiele navigatie",
+    "toggleMenuAria": "Navigatiemenu in-/uitschakelen",
+    "toggleThemeAria": "Thema wisselen: Donker, Licht, Toegankelijkheid AAA (Zon)",
+    "themeModeDark": "Thema: Donker (wissel naar Licht)",
+    "themeModeLight": "Thema: Licht (wissel naar Toegankelijkheid AAA)",
+    "themeModeA11y": "Thema: Toegankelijkheid AAA Zon (wissel naar Donker)",
+    "features": "Functies",
+    "showcase": "Overzicht",
+    "sources": "Bronnen",
+    "whatsNew": "Wat is nieuw?",
+    "wiki": "Wiki",
+    "privacy": "Privacy",
+    "downloads": "Downloads",
+    "download": "Downloaden"
+  },
+  "footer": {
+    "navAria": "Voettekstlinks",
+    "downloads": "Downloads",
+    "installUnknownApps": "Onbekende apps installeren",
+    "googleLock": "Google 24u-vergrendeling",
+    "whatsNew": "Wat is nieuw?",
+    "wiki": "Wiki",
+    "sourceChecker": "Broncontrole",
+    "privacy": "Privacy",
+    "security": "Beveiliging",
+    "accessibility": "Toegankelijkheid",
+    "openSourceLicenses": "Open-source-licenties",
+    "canonicalRelease": "Officiële release",
+    "langPickerAria": "Taal kiezen",
+    "helpTranslate": "Help vertalen →"
+  },
+  "kaoBanner": {
+    "warningLabel": "WAARSCHUWING: ANDROID-SIDELOADING IN GEVAAR (2026 / 2027)",
+    "normalText": "Google Play Protect rolt verplichte identiteitsverificatie voor ontwikkelaars en een 24-uursblokkering in Opties voor ontwikkelaars uit voor niet-geverifieerde APK’s.",
+    "miniText": "De 24u-ontwikkelaarsblokkering van Google bedreigt vrij APK-sideloading.",
+    "ctaLabel": "24u-ontgrendelingsgids",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Waarschuwingsbanner voor deze sessie sluiten"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Open Source",
+    "title": "Elke Android-app-update. Eén privacyvriendelijk middelpunt.",
+    "lead": "ApkUp ontdekt, verifieert en installeert autonoom app-updates via Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab en Codeberg — zonder advertenties, zonder tracking en met stille Shizuku- of Root-achtergrondinstallaties.",
+    "downloadPrefix": "Download",
+    "downloadSuffix": "nu",
+    "qrCode": "QR-code",
+    "share": "Delen",
+    "linkCopied": "Link gekopieerd!",
+    "meta": "Android 10.0 – 17 (API 29+) • Geverifieerde SHA-256 • 9 talen",
+    "androidDetected": "📱 Direct op dit Android-apparaat installeren",
+    "sideloadTrigger": "Hoe onbekende APK’s installeren & de 24u-blokkering van Google ontgrendelen?",
+    "popoverTitle": "Snelle installatiegids (Android 10–17)",
+    "popoverStep1": "Tik op de gedownloade APK en schakel “Toestaan van deze bron” in.",
+    "popoverStep2": "Nieuwe 24u Play Protect-vergrendeling (2026/27): Opties voor ontwikkelaars (7× Buildnummer) → Apps van niet-geverifieerde ontwikkelaars → Herstarten → Kies na 24u Voor onbepaalde tijd toestaan.",
+    "popoverInstallGuide": "Installatiegids →",
+    "popoverGoogleLock": "Google 24u-blokkering →",
+    "screenAlt": "ApkUp-scherm Updates met beschikbare app-updates en knop voor batchinstallatie",
+    "trust": [
+      "Geen advertenties & geen telemetrie",
+      "Onafhankelijke updatebronnen",
+      "APK-handtekeningverificatie",
+      "Lokale Google Tink Keystore"
+    ]
+  },
+  "bento": {
+    "title": "Gebouwd voor moeiteloze updates en cryptografisch vertrouwen",
+    "subtitle": "Overzichtelijk Material 3 Expressive-gebruiksgemak aan de buitenkant, ondersteund door verifieerbare beveiligingscontroles en geavanceerde controle eronder.",
+    "cards": [
+      {
+        "badge": "7+ bronnen",
+        "title": "Multi-bronnen-detectie met prioriteit & vastzetten",
+        "desc": "Controleer updates via Google Play, APKMirror (.apkm + Cloudflare-terugval), F-Droid Index V2 met RFC 7396-diffs, IzzyOnDroid, GitHub, GitLab (inclusief geneste subgroepen) en Codeberg / zelf-gehost Forgejo. Sleep bronprioriteiten en zet losse apps vast aan je voorkeursrepository."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Stille achtergrondinstallaties",
+        "desc": "Volautomatische achtergrondinstallaties via Shizuku (geen Root vereist) of optionele Root (su), beveiligd door regels voor alleen wifi, alleen tijdens opladen en actieve tijdvensters."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Meerlaagse verificatie",
+        "desc": "Verifieert APK-ondertekeningscertificaten tegen de geïnstalleerde app, valideert SHA-256-digests, controleert minSdk-/ABI-compatibiliteit, blokkeert downgrades en versleutelt tokens via Google Tink AES-256-GCM."
+      },
+      {
+        "badge": "Auto-import & Sterren",
+        "title": "Obtainium-, ObtainX- & Starred-import",
+        "desc": "Importeer ApkUp-back-ups naast Obtainium-, ObtainX- en App Watcher-bestanden met één tik, exporteer configuraties terug naar JSON, of zet je met sterren gemarkeerde GitHub-, GitLab- & Codeberg-repo’s om in gevolgde apps."
+      },
+      {
+        "badge": "Rollback + SAF",
+        "title": "Rollback-back-ups, Kijklijst & APK opslaan",
+        "desc": "Volg niet-geïnstalleerde apps, maak vóór het bijwerken een back-up van bestaande APK’s (inclusief splits), bewaar geverifieerde downloads in een slimme 24u-cache en exporteer .apk- of .apks-bundels naar elke SAF-map."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, vooruitgavekanalen & zelf-updater",
+        "desc": "Brand Amber- & Off-White-thema’s, optionele Dynamic Color (Material You), adaptieve navigatiebalk voor tablets, instelbare Beta/RC/Alpha/Nightly-kanalen per app en een met SHA256SUMS geverifieerde zelf-updater met opt-in Bèta-builds."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Ontworpen voor duimzone-ergonomie",
+    "subtitle": "Verken de echte app-interface — wissel hieronder tussen schermen of tik op het telefoonvoorbeeld om in te zoomen.",
+    "tablistAria": "App-schermafbeeldingen",
+    "pauseAria": "Automatische schermafbeeldingen pauzeren",
+    "playAria": "Automatische schermafbeeldingen hervatten",
+    "lightboxAria": "Voorbeeld van schermafbeelding",
+    "closePreviewAria": "Voorbeeld sluiten",
+    "screens": {
+      "updates": {
+        "label": "Updates",
+        "title": "Eén tik om bij te werken, of batchselectie bij lang indrukken",
+        "desc": "Bekijk versieverschillen, releaseopmerkingen, bronbadges en live totale WorkManager-voortgang met resterende tijd in één rustige Material 3 Expressive-weergave.",
+        "alt": "ApkUp-scherm Updates"
+      },
+      "details": {
+        "label": "Updatedetails",
+        "title": "Volledige transparantie vóór elke installatie",
+        "desc": "Bekijk releasechangelogs, sla losse APK’s of .apks-bundels op, sla een specifieke versie over of negeer een app permanent.",
+        "alt": "ApkUp-scherm Updatedetails"
+      },
+      "apps-list": {
+        "label": "Apps-lijst",
+        "title": "Beheer geïnstalleerde gebruikers- & systeem-apps",
+        "desc": "Duidelijke scheiding tussen gebruikers- en systeem-apps met direct zoeken, A–Z-secties, Kijklijst-opvolging en bronfilters.",
+        "alt": "ApkUp-scherm Apps-lijst"
+      },
+      "apps-grid": {
+        "label": "Apps-raster",
+        "title": "Wissel tussen compacte rastertegels en gedetailleerde lijst",
+        "desc": "Pas de weergavedichtheid direct aan en filter op GitHub/Sideload, Gevolgd of Recent bijgewerkt.",
+        "alt": "ApkUp-scherm Apps-raster"
+      },
+      "app-actions": {
+        "label": "App-acties",
+        "title": "Aangepaste koppelingen, vooruitgavekanalen & bron vastzetten",
+        "desc": "Zet losse apps vast aan een voorkeursbron, configureer Beta/RC/Alpha/Nightly-kanalen of koppel eigen GitHub-/GitLab-/Codeberg-repo’s.",
+        "alt": "ApkUp-scherm App-acties"
+      },
+      "sources": {
+        "label": "Bronnen & Thema",
+        "title": "Bronnen herschikken & Material 3 Expressive aanpassen",
+        "desc": "Sleep bronprioriteiten, schakel Dynamic Color (Material You) in of wissel tussen Donker, Off-White Licht en Systeemthema’s.",
+        "alt": "ApkUp-scherm Bronnen & Thema"
+      },
+      "schedule": {
+        "label": "Achtergrond & Shizuku",
+        "title": "Optionele stille achtergrondupdates via Shizuku & Root",
+        "desc": "Stel alleen-wifi- en oplaadregels, actieve tijdvensters, automatische rollback-back-ups en Shizuku- of Root-installaties (su) in.",
+        "alt": "ApkUp-scherm Achtergrond & Shizuku"
+      },
+      "about": {
+        "label": "Back-up & Over",
+        "title": "Obtainium-synchronisatie, zelf-updater & Bèta-opt-in",
+        "desc": "Importeer/exporteer Obtainium JSON-configuraties, maak back-ups van alle instellingen, exporteer opgeschoonde diagnoselogboeken of meld je aan voor ApkUp-bètaversies.",
+        "alt": "ApkUp-scherm Back-up & Over"
+      },
+      "whats-new": {
+        "label": "Wat is nieuw",
+        "title": "Per maand gegroepeerd in-app-changelog",
+        "desc": "Overzichtelijke releaseopmerkingen gegroepeerd per echte releasemaand met functie-banners en begrijpelijke uitleg.",
+        "alt": "ApkUp-scherm Wat is nieuw"
+      },
+      "history": {
+        "label": "Updategeschiedenis",
+        "title": "Updategeschiedenis met rollback-back-ups",
+        "desc": "Elke update wordt lokaal vastgelegd met snelle rollback-links om eerdere versies zo nodig te herstellen.",
+        "alt": "ApkUp-scherm Updategeschiedenis"
+      }
+    }
+  },
+  "sources": {
+    "title": "Al je app-bronnen, verenigd & geprioriteerd",
+    "subtitle": "Toestemming voor bronnen bij de eerste start garandeert nul externe verzoeken totdat jij kiest wat je inschakelt. Herschik prioriteiten wereldwijd of zet losse apps vast.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Releases",
+        "desc": "Ingebouwde FOSS-koppelingen, gebundelde GraphQL-controles met optioneel PAT, regex-bestandsfilters en SHA-256-verificatie."
+      },
+      "gitlab": {
+        "tag": "Geneste subgroepen",
+        "desc": "Ondersteunt gitlab.com en zelf-gehoste instanties, inclusief subgroepen met meerdere niveaus en host-geïsoleerde tokens."
+      },
+      "codeberg": {
+        "tag": "Klaar voor Self-Hosted",
+        "desc": "Volg releases rechtstreeks van Codeberg-, Forgejo- of Gitea-instanties met automatische architectuurherkenning."
+      },
+      "fdroid": {
+        "tag": "RFC 7396 Diffs + TOFU",
+        "desc": "Systeemeigen Index V2 incrementele diffs met cryptografische JAR-certificaatverificatie en voorinstellingen voor eigen HTTPS-repo’s."
+      },
+      "izzy": {
+        "tag": "Ondertekende Index V2",
+        "desc": "Lokale versievergelijking zonder datalekken tegen ondertekende IzzyOnDroid-indexen — je app-lijst blijft op je apparaat."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Directe in-app-downloads en extractie van .apkm-split-bundels met automatische Cloudflare-WebView- & browserterugval."
+      },
+      "playstore": {
+        "tag": "Anonieme Delta",
+        "desc": "Directe anonieme Play Store-sessies op het apparaat (geen externe dispenser-server) met een geminimaliseerd apparaatprofiel — geen Google-account vereist."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Controleert officiële GitHub-releases met SHA256SUMS- + certificaatvalidatie en een opt-in bètakanaal."
+      }
+    },
+    "quickTest": {
+      "title": "Snelle URL-test:",
+      "placeholder": "https://github.com/owner/repo of https://gitlab.com/group/sub/repo",
+      "ariaLabel": "Repository- of winkel-URL",
+      "checkerLink": "Obtainium JSON-controle →",
+      "hint": "Klik op een voorbeeld of plak een willekeurige repo-URL",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Standaard ondersteund — ondersteunt GraphQL-bundeling (met PAT), regex-bestandsfilters en SHA-256-verificatie."
+        },
+        "gitlab": {
+          "source": "GitLab (incl. Subgroepen)",
+          "msg": "Standaard ondersteund — verwerkt subgroep-paden met meerdere niveaus en host-geïsoleerde persoonlijke toegangstokens."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Standaard ondersteund — automatische ABI-koppeling en ondersteuning voor zelf-gehoste Forgejo-/Gitea-instanties."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Standaard ondersteund — gebruikt incrementele RFC 7396-diffs met cryptografische JAR-vingerafdrukverificatie."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Standaard ondersteund — directe in-app-downloads, .apkm-split-extractie en Cloudflare-WebView-terugval."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Anoniem ondersteund — controleert compatibele updates direct op het apparaat zonder Google-account of externe dispenser-server."
+        },
+        "custom": {
+          "source": "Aangepaste host",
+          "msg": "Dit kan een zelf-gehoste GitLab-, Forgejo- of aangepaste HTTPS F-Droid-repo zijn — voeg deze toe via Aangepaste repo-koppeling of F-Droid ?fingerprint= in Instellingen."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Optioneel • Shizuku of Root (su)",
+      "title": "Optionele stille achtergrondupdates",
+      "desc": "Standaard Android-installaties werken direct zonder extra instellingen. Wil je handsfree achtergrondinstallaties, koppel ApkUp dan aan Shizuku (geen Root nodig) of schakel optioneel Root (su) in met wifi- en oplaadregels.",
+      "modeAria": "Installatiemodus",
+      "shizukuBtn": "Shizuku (Geen Root)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Shizuku-installatiegids",
+      "rootGuideBtn": "Root- & achtergrondgids",
+      "shizukuSteps": [
+        {
+          "title": "Start Shizuku via Draadloze foutopsporing",
+          "desc": "Schakel Shizuku op Android 11+ in minder dan een minuut in zonder je bootloader te ontgrendelen."
+        },
+        {
+          "title": "Verleen ApkUp machtiging & stel regels in",
+          "desc": "Zet stille updates aan in Instellingen en configureer alleen-wifi, alleen-opladen en stille uren."
+        },
+        {
+          "title": "Geverifieerde auto-installatie met rollback-veiligheid",
+          "desc": "Elke APK doorloopt eerst v2/v3-handtekening- en compatibiliteitscontroles, met optionele back-up vooraf."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Verleen eenmalig Superuser (su)",
+          "desc": "Selecteer Root (su) in ApkUp-instellingen en bevestig het Magisk- / KernelSU- / APatch-verzoek."
+        },
+        {
+          "title": "Directe pm-install zonder Shizuku-service",
+          "desc": "Werkt direct na elke herstart zonder dat Draadloze foutopsporing of ADB-koppeling nodig is."
+        },
+        {
+          "title": "Directe in-place rollbacks met één tik",
+          "desc": "Root maakt naadloze downgrades (-d) vanuit je Updategeschiedenis mogelijk als een app-update problemen geeft."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "ApkUp downloaden",
+    "subtitle": "Vereist Android 10.0 (API 29) of hoger. GitHub Releases levert de primaire canonieke build met bijbehorende SHA256SUMS.",
+    "recommended": "Aanbevolen",
+    "cardTitle": "GitHub Releases (Directe ondertekende APK)",
+    "cardDesc": "Officieel door CI ondertekend release-artefact met SHA256SUMS-verificatie en ingebouwde zelf-updater.",
+    "downloadPrefix": "Download",
+    "downloadSuffix": "nu",
+    "qrCode": "QR-code",
+    "whatsNew": "Wat is nieuw?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABI’s: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Waarom ApkUp?",
+    "installUnknownApps": "Onbekende apps installeren",
+    "googleLock": "Google 24u-vergrendeling",
+    "mirrorsTitle": "Alternatieve mirrors & controlesommen",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store & live SHA-256-verificatie.",
+    "mirrorsBtn": "Alle 8 mirrors & SHA-256 →",
+    "supportTitle": "Steun de ontwikkeling van ApkUp",
+    "supportDesc": "ApkUp is gratis, reclamevrij en open source. Bespaart de app je tijd bij het bijhouden van updates, overweeg dan een ster op GitHub of trakteer op een kopje koffie.",
+    "starOnGithub": "Ster op GitHub",
+    "shareWebsite": "Website delen",
+    "linkCopied": "Link gekopieerd!"
+  },
+  "permissions": {
+    "title": "Transparante machtigingen & lokale versleuteling",
+    "subtitle": "Elke Android-machtiging uit AndroidManifest.xml in begrijpelijke taal uitgelegd. Voorkeuren en optionele tokens zijn versleuteld via Google Tink (AES-256-GCM).",
+    "privacyLink": "Privacybeleid →",
+    "securityLink": "Beveiligingsarchitectuur →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Geïnstalleerde apps & ondertekeningscertificaten inspecteren",
+        "desc": "Wordt strikt op het apparaat gebruikt om geïnstalleerde pakketnamen, versiecodes en v2/v3-ondertekeningscertificaten te lezen zodat ApkUp updates kan detecteren en certificaatconflicten vóór installatie kan blokkeren."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Geverifieerde APK’s & naadloze updates installeren",
+        "desc": "Vereist om geverifieerde pakketten door te geven aan de Android PackageInstaller of een gemachtigde Shizuku-sessie, en om onbeheerde updates soepel uit te voeren op Android 12+."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Apps verwijderen & begeleide non-Root rollbacks",
+        "desc": "Alleen gebruikt wanneer je expliciet een app verwijdert of een tweestaps-rollback zonder root start om een oudere opgeslagen APK-versie terug te zetten."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Updates alleen ophalen uit toegestane bronnen",
+        "desc": "Vóór de bronkeuze bij de eerste start vinden nul externe verzoeken plaats. Alleen gebruikt om ingeschakelde bronnen via HTTPS te raadplegen en alleen-wifi-regels af te dwingen."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Betrouwbare batchdownloads met live resterende tijd",
+        "desc": "Drijft AndroidX WorkManager-voorgrondservices voor gegevenssynchronisatie en door de gebruiker gestarte overdrachtstaken aan zodat grote updatebatches betrouwbaar afronden."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Optionele updatemeldingen & haptische feedback",
+        "desc": "Optionele machtiging om je op de hoogte te houden van beschikbare updates, samenvattingen van achtergrondinstallaties en downloadvoortgang met subtiele trilling."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Optionele betrouwbaarheid van achtergrondcontroles",
+        "desc": "Optionele uitzondering die je in Instellingen kunt verlenen zodat geplande achtergrondcontroles en inhaalacties na stille uren niet worden uitgesteld door agressieve batterijbesparing."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Tapjacking-bescherming tijdens installaties",
+        "desc": "Voorkomt dat kwaadaardige schermoverlays van derden gevoelige installatie- of machtigingsvensters afdekken terwijl ApkUp actief is."
+      }
+    }
+  },
+  "faq": {
+    "title": "Veelgestelde vragen",
+    "subtitle": "Duidelijke antwoorden over machtigingen, handtekeningcontroles, privacy en overstappen vanaf andere updaters.",
+    "wikiCta": "Stapsgewijze handleidingen nodig? Open de ApkUp Wiki →",
+    "items": [
+      {
+        "q": "Heb ik Root nodig voor stille achtergrondupdates?",
+        "a": "Nee. ApkUp ondersteunt Shizuku direct uit de doos, waarmee verhoogde PackageInstaller-rechten worden verleend op standaard Android (Android 11+ via Draadloze foutopsporing of ADB) zonder je apparaat te rooten. Optionele Root (su) wordt ook ondersteund voor gebruikers met een geroot apparaat of directe in-place rollbacks."
+      },
+      {
+        "q": "Is mijn Google-account nodig voor controles in de Google Play Store?",
+        "a": "Nee. ApkUp genereert anonieme Play Store-sessies rechtstreeks op het apparaat (geen externe dispenser-server ziet je verzoeken) samen met een privacyvriendelijk apparaatprofiel (CPU-ABI, Android SDK, schermdichtheid en taal) om compatibele updates op te halen zonder persoonlijke aanmelding."
+      },
+      {
+        "q": "Hoe beschermt ApkUp mij tegen gemanipuleerde of incompatibele APK’s?",
+        "a": "Voordat een installatieprogramma start, verifieert ApkUp cryptografisch APK Signature Scheme v2/v3-certificaten tegen de geïnstalleerde app, valideert SHA-256-digests en ondertekende F-Droid-indexen, blokkeert versiedowngrades, controleert minSdk/ABI-compatibiliteit en isoleert .apkm-extractie tegen Zip-Slip en decompressiebommen."
+      },
+      {
+        "q": "Kan ik mijn gevolgde apps overzetten vanuit Obtainium of App Watcher?",
+        "a": "Ja. ApkUp bevat een interactief Obtainium JSON-importvoorbeeld (voor app-koppelingen, aangepaste F-Droid-repo’s en kijklijst-kandidaten) evenals Obtainium JSON-export en directe App Watcher-kijklijstimport."
+      },
+      {
+        "q": "Hoe werken zelf-updates van ApkUp en het bètakanaal?",
+        "a": "ApkUp controleert officiële GitHub-releases (standaard alleen stabiel) en valideert zowel SHA256SUMS-digests als ondertekeningscertificaten vóór de zelf-update. Onder Instellingen → Over kun je altijd het bètakanaal inschakelen en bij uitschakeling netjes terugkeren naar stabiel."
+      },
+      {
+        "q": "Verzamelt ApkUp analyses, crashlogboeken of telemetrie?",
+        "a": "Nul. ApkUp heeft geen ontwikkelaarsbackend, geen advertenties, geen analyse-SDK’s en geen telemetrie. Bronkeuze bij de eerste start zorgt voor nul netwerkverzoeken totdat jij kiest, en voorkeuren/tokens worden versleuteld opgeslagen met Google Tink (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Scan om te downloaden op Android",
+    "closeAria": "QR-venster sluiten",
+    "whatsNewPrefix": "Wat is nieuw in",
+    "fullChangelog": "Volledig changelog →",
+    "hint": "Verwijst rechtstreeks naar de nieuwste ondertekende GitHub Release APK."
+  },
+  "downloadsPage": {
+    "title": "Downloads, Mirrors & SHA-256-verificatie — ApkUp",
+    "metaDesc": "Download de canonieke ondertekende ApkUp APK van GitHub Releases, verifieer SHA256SUMS-controlesommen en bekijk alle 8 officiële & community-mirrors.",
+    "h1": "Downloads, Mirrors & Verificatie",
+    "lead": "Single-Artifact-principe: GitHub Releases levert de canonieke CI-ondertekende APK en SHA-256-controlesom. Hieronder vind je live verificatie en alle 8 mirrors.",
+    "canonicalBadge": "Canonieke Ondertekende CI-Build",
+    "cardTitle": "GitHub Releases (Directe ondertekende APK)",
+    "cardDesc": "Universele APK met ingebouwde zelf-updater en cryptografische SHA-256-verificatie.",
+    "downloadPrefix": "Download",
+    "downloadSuffix": "nu",
+    "whatsNew": "Wat is nieuw?",
+    "installUnknown": "Onbekende apps installeren →",
+    "googleLock": "Google 24u-vergrendeling →",
+    "shaTitle": "Live SHA-256-controlesom",
+    "shaHelpAria": "Wat is SHA-256?",
+    "shaHelpBody": "Een SHA-256-controlesom is een unieke digitale vingerafdruk van 64 tekens van de APK. Als zelfs maar één byte is gewijzigd of beschadigd, komt de hash niet meer overeen.",
+    "shaHelpWiki": "Lees volledige gids in Wiki →",
+    "shaLead": "Live SHA-256-digest van het nieuwste ondertekende APK-bestand uit GitHub Releases.",
+    "shaLoading": "SHA-256 laden…",
+    "shaUnavailable": "Controlesom niet beschikbaar — open SHA256SUMS op GitHub Releases.",
+    "shaComparePlaceholder": "Plak lokale SHA-256 om te verifiëren…",
+    "shaCompareAria": "Plak lokale SHA-256-hash om te verifiëren",
+    "shaMatch": "Komt overeen ✓",
+    "shaMismatch": "Afwijking ✕",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd ✓",
+    "cmdTitle": "Lokale verificatieopdrachten",
+    "cmdHelpAria": "Hoe werken lokale verificatieopdrachten?",
+    "cmdHelpBody": "Voer de opdracht voor jouw besturingssysteem uit in je map Downloads om de SHA-256-hash van het bestand te berekenen en te vergelijken met de officiële controlesom links.",
+    "cmdHelpWiki": "Stapsgewijze gids in Wiki →",
+    "officialMirrorsTitle": "Officiële mirrors",
+    "officialMirrorsLead": "Direct onderhouden naast GitHub Releases.",
+    "communityMirrorsTitle": "Community-winkels & overzicht",
+    "communityMirrorsLead": "Platforms en overzichten van derden die ApkUp indexeren of hosten.",
+    "mirrorBadges": {
+      "Zapstore": "Ondertekende Nostr-releases",
+      "GitLab Releases": "Officiële mirror",
+      "APKPure": "Vertraagde updates",
+      "itch.io": "Directe APK-download",
+      "Appteka": "Verouderd",
+      "Komi Store": "FOSS-winkel",
+      "AlternativeTo": "Beoordelingen & info",
+      "Amazon Appstore": "Verouderd"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Gedecentraliseerde op Nostr gebaseerde Android-appwinkel met cryptografische ontwikkelaarshandtekeningen.",
+      "GitLab Releases": "Volledige broncode-mirror & geautomatiseerde release-mirror gesynchroniseerd vanaf main.",
+      "APKPure": "APK-mirror van derden met handmatige beoordelingswachtrij; updates kunnen vertraagd verschijnen.",
+      "itch.io": "Indie-distributiepagina met directe APK-download & versieopmerkingen.",
+      "Appteka": "Verouderde vermelding — ontvangt geen actuele builds meer. Gebruik bij voorkeur GitHub Releases.",
+      "Komi Store": "Door de community samengestelde FOSS Android-appwinkel.",
+      "AlternativeTo": "Community-beoordelingen, functietags en overzicht van open-source-alternatieven.",
+      "Amazon Appstore": "Verouderde vermelding — ontvangt geen actuele builds meer. Gebruik bij voorkeur GitHub Releases."
+    }
+  },
+  "changelogPage": {
+    "title": "Wat is nieuw? — ApkUp",
+    "metaDesc": "Maandelijkse releasegeschiedenis gesynchroniseerd met het gepubliceerde in-app-changelog van ApkUp.",
+    "h1": "Wat is nieuw?",
+    "lead": "Maandelijkse releasegeschiedenis gesynchroniseerd met het gepubliceerde in-app-changelog van ApkUp. Klik op een maand om uit of in te vouwen.",
+    "langNote": "De releaseopmerkingen hieronder worden in het Engels weergegeven (gepubliceerde taal van het in-app-changelog).",
+    "filterAria": "Releases filteren",
+    "filterAll": "Alle releases",
+    "filterFeature": "Functie-update",
+    "filterPatch": "Patch & fix",
+    "searchPlaceholder": "Changelog filteren…",
+    "searchAria": "Changelog filteren",
+    "releasesWord": "releases"
+  },
+  "comparePage": {
+    "title": "Waarom ApkUp? Vergelijking & Broncontrole — ApkUp",
+    "metaDesc": "Vergelijk ApkUp met Obtainium, Aurora Store & F-Droid en test je Obtainium JSON-export 100% offline.",
+    "h1": "Waarom ApkUp? Functievergelijking",
+    "lead": "Hoe ApkUp automatische multi-bronnen-detectie, cryptografische verificatie en interoperabiliteit met Obtainium combineert in vergelijking met losse updaters en winkels.",
+    "thCapability": "Mogelijkheid / Functie",
+    "rows": [
+      {
+        "cap": "Zero-config updatescan voor reeds geïnstalleerde apps",
+        "apkup": "✓ Automatisch (7 bronnen)",
+        "obt": "✕ Handmatige URL per app",
+        "aur": "✓ Alleen Play Store",
+        "fdr": "✓ Alleen F-Droid"
+      },
+      {
+        "cap": "Eén ecosysteem (Play Store + FOSS + Git-forges + APKMirror in één app)",
+        "apkup": "✓ Alles gecombineerd",
+        "obt": "◐ Geen Play Store",
+        "aur": "✕ Alleen Play Store",
+        "fdr": "✕ Alleen F-Droid"
+      },
+      {
+        "cap": "Anonieme Google Play Store-updates zonder Google-account",
+        "apkup": "✓ Ingebouwd (Aurora Delta)",
+        "obt": "✕ Niet ondersteund",
+        "aur": "✓ Ingebouwd",
+        "fdr": "✕ Niet ondersteund"
+      },
+      {
+        "cap": "Directe in-app APKMirror-downloads & installatie van .apkm-splitbundels",
+        "apkup": "✓ Natief + Cloudflare WebView",
+        "obt": "◐ Alleen versietracking",
+        "aur": "✕ Niet ondersteund",
+        "fdr": "✕ Niet ondersteund"
+      },
+      {
+        "cap": "F-Droid Index V2 incrementele diffs (RFC 7396) & X.509 TOFU-certificaatpinning",
+        "apkup": "✓ Natief Index V2 + Diffs",
+        "obt": "◐ Volledige indexdownload",
+        "aur": "✕ Niet ondersteund",
+        "fdr": "✓ Natief Index V2"
+      },
+      {
+        "cap": "Gebundelde GitHub GraphQL-verzoeken, geneste GitLab-subgroepen & Codeberg/Forgejo",
+        "apkup": "✓ Volledig + Regex-filters",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Niet ondersteund",
+        "fdr": "✕ Niet ondersteund"
+      },
+      {
+        "cap": "Globale bronprioriteit (Drag & Drop) & vastzetten per app met terugval",
+        "apkup": "✓ Prioriteit + Vastzetten",
+        "obt": "✕ Eén bron per app",
+        "aur": "✕ Eén bron",
+        "fdr": "◐ Alleen repoprioriteit"
+      },
+      {
+        "cap": "Pre-install APK Signature Scheme v2/v3-verificatie & downgradebeveiliging",
+        "apkup": "✓ Pre-install apksig-check",
+        "obt": "◐ Alleen Android OS-prompt",
+        "aur": "◐ Alleen Android OS-prompt",
+        "fdr": "✓ Repo-indexhandtekening"
+      },
+      {
+        "cap": "Automatische lokale APK-rollback-back-ups (incl. split-APK’s) vóór bijwerken",
+        "apkup": "✓ Tot 2 GB + 1-tik rollback",
+        "obt": "✕ Niet beschikbaar",
+        "aur": "✕ Niet beschikbaar",
+        "fdr": "◐ Alleen repo-archief"
+      },
+      {
+        "cap": "Pre-install minSdk & CPU-ABI-architectuurcompatibiliteitscontrole",
+        "apkup": "✓ Voorkomt installatielussen",
+        "obt": "◐ Bestandsnaamherkenning",
+        "aur": "✓ Apparaatprofiel",
+        "fdr": "✓ Indexmetadata"
+      },
+      {
+        "cap": "Vooruitgavekanalen per app & globaal (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 aparte kanalen",
+        "obt": "◐ Algemene pre-release-optie",
+        "aur": "✕ Alleen stabiel / Play-track",
+        "fdr": "◐ Onstabiele optie"
+      },
+      {
+        "cap": "Stille achtergrondupdates via Shizuku (geen Root) & optioneel Root (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Geprivilegieerde ext."
+      },
+      {
+        "cap": "Actieve achtergrondtijdvensters, stille uren & wifi-/oplaadregels",
+        "apkup": "✓ Tijdvensters + inhalen",
+        "obt": "◐ Interval + wifi/opladen",
+        "aur": "◐ Alleen interval",
+        "fdr": "◐ Alleen wifi / opladen"
+      },
+      {
+        "cap": "Kijklijst voor niet-geïnstalleerde apps + Obtainium- & App Watcher-import/export",
+        "apkup": "✓ 2-weg Obtainium + Watcher",
+        "obt": "✓ Alleen tracken + JSON",
+        "aur": "✕ Geen Obtainium-sync",
+        "fdr": "✕ Geen Obtainium-sync"
+      },
+      {
+        "cap": "Exporteer losse .apk of gesplitste .apks naar eigen SAF-map & 24u-cache",
+        "apkup": "✓ APK / .apks opslaan + 24u-cache",
+        "obt": "◐ Standaard downloadmap",
+        "aur": "✓ Bundel exporteren",
+        "fdr": "◐ Alleen cache"
+      },
+      {
+        "cap": "Hardware-ondersteunde Google Tink AES-256-GCM tokenversleuteling & host-isolatie",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ App-opslag",
+        "aur": "◐ App-opslag",
+        "fdr": "✓ Geen tokens vereist"
+      }
+    ],
+    "checkerTitle": "Obtainium- & Broncontrole",
+    "checkerLead": "100% offline in je browser — er wordt niets geüpload. Plak een Obtainium JSON-export of kies een bestand om te zien hoe ApkUp jouw apps en eigen F-Droid-repositories koppelt.",
+    "chooseFile": "Obtainium JSON-bestand kiezen",
+    "loadSample": "Voorbeeldexport laden",
+    "textareaAria": "Inhoud van Obtainium JSON-export",
+    "report": {
+      "invalidJson": "Ongeldig JSON-formaat. Controleer je Obtainium-export.",
+      "appsFound": "apps geanalyseerd",
+      "supported": "Ondersteund",
+      "custom": "Aangepast / Terugval",
+      "empty": "Geen apps-array gevonden in JSON."
+    }
+  },
+  "privacyPage": {
+    "title": "Privacybeleid — ApkUp",
+    "metaDesc": "Nul telemetrie, opslag op het apparaat en details over versleutelde inloggegevens voor ApkUp.",
+    "h1": "Privacybeleid",
+    "lead": "Laatst bijgewerkt: 24 november 2026 • Gebaseerd op PRIVACY.md in de ApkUp-repository.",
+    "onDeviceBadge": "✓ 100% op apparaat",
+    "onDeviceItems": [
+      "App-scan, versievergelijking & SHA-256-verificatie",
+      "Hardware-beschermde Google Tink-tokens (AES-256-GCM)"
+    ],
+    "neverSentBadge": "✕ Nooit verzonden",
+    "neverSentItems": [
+      "Nul telemetrie, crashtrackers of advertentie-ID’s",
+      "Geen ontwikkelaarsbackend, gebruikersaccounts of analyses"
+    ],
+    "s1Title": "1. Geen ontwikkelaarsbackend, analyses of advertenties",
+    "s1Items": [
+      "Geen ApkUp-servers, proxyservers of databases die zoekopdrachten of IP-adressen vastleggen.",
+      "Geen registratie, gebruikersaccounts, crashtrackers (Firebase, Sentry, Crashlytics) of gedragstelemetrie.",
+      "Verzamelt nooit IMEI, hardware-serienummers, MAC-adressen of advertentie-ID’s."
+    ],
+    "s2Title": "2. Expliciete bronkeuze & netwerkactiviteit",
+    "s2Items": [
+      "Bij de eerste start toont ApkUp het dialoogvenster Updatebronnen kiezen — daarvoor vinden nul externe verzoeken plaats.",
+      "F-Droid- & IzzyOnDroid-indexen worden gedownload en lokaal op je apparaat vergeleken zonder je app-lijst te verzenden.",
+      "Google Play-controles genereren anonieme sessies rechtstreeks op het apparaat zonder dispenser-server van derden, met een geminimaliseerd compatibiliteitsprofiel — er wordt geen persoonlijk Google-account gebruikt."
+    ],
+    "s3Title": "3. Versleutelde lokale opslag & auditing",
+    "s3Body": "Alle voorkeuren, koppelingen en optionele API-tokens worden versleuteld opgeslagen via Google Tink (AES-256-GCM) met Android Keystore. Cloudback-ups en onversleuteld HTTP zijn uitgeschakeld.",
+    "s4Title": "4. Begeleidende website (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Statisch gehost op GitHub Pages (github.io) zonder first-party trackingcookies, analyse-SDK’s of advertentienetwerken.",
+      "De sectie Steunen bevat de officiële live GitHub Sponsors-knop (<iframe> van github.com/sponsors/DurchEins/button), die bij het laden een browserverzoek naar GitHub stuurt.",
+      "Optionele client-side GitHub API-verzoeken (api.github.com) halen de nieuwste releasemetadata en het aantal sterren op; Google Fonts levert de paginatypografie."
+    ],
+    "viewGithub": "PRIVACY.md bekijken op GitHub"
+  },
+  "securityPage": {
+    "title": "Beveiligingsbeleid — ApkUp",
+    "metaDesc": "Ondersteunde versies, cryptografische APK-handtekening- & SHA-256-verificatie en verantwoorde melding van kwetsbaarheden voor ApkUp.",
+    "shieldBadge": "Nul tracking • APK-handtekening v2/v3",
+    "h1": "Beveiligingsbeleid & Architectuur",
+    "lead": "Volledige beveiligingsdocumentatie op basis van SECURITY.md — met ondersteunde versies, cryptografische verificatie en verantwoorde melding van kwetsbaarheden.",
+    "supportedTitle": "Ondersteunde versies",
+    "supportedLead": "We leveren actief beveiligingspatches voor de volgende versies van ApkUp:",
+    "thVersion": "Versie",
+    "thStatus": "Status",
+    "orNewer": "of nieuwer",
+    "statusSupported": "✓ Ondersteund",
+    "statusEol": "✕ Einde ondersteuning",
+    "archTitle": "Meerlaagse beveiligingsarchitectuur",
+    "archLead": "ApkUp dwingt meerlaagse verificatie af in elke fase van de updatecyclus:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Cryptografische APK-handtekeningverificatie",
+        "body": "Voordat een gedownloade APK of .apkm-splitbundel wordt overgedragen aan PackageInstaller, Shizuku of Root (su), verifieert ApkIntegrityVerifier APK Signature Scheme v2/v3-ondertekeningscertificaten tegen de geïnstalleerde applicatie en blokkeert certificaatconflicten of versiedowngrades."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Ondertekende F-Droid-/IzzyOnDroid-indexen & SHA-256-controlesommen",
+        "body": "Repository-indexen (entry.jar / index-v1.jar) worden geverifieerd tegen vastgezette 64-hex SHA-256 X.509-certificaatvingerafdrukken, en gedownloade APK’s (inclusief ApkUp zelf-updates via SHA256SUMS) worden gevalideerd tegen verwachte SHA-256-digests."
+      },
+      {
+        "badge": "Zip-Slip-bescherming + cacheDir",
+        "title": "Geharde archief- & opslagisolatie",
+        "body": "Alle downloads staan in privé interne app-opslag (cacheDir), .apkm-splitbundels handhaven strikte limieten tegen Zip-Slip en decompressiebommen, en onversleuteld HTTP-verkeer en cloudback-ups zijn strikt uitgeschakeld."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Versleutelde inloggegevens & host-isolatie",
+        "body": "Lokale voorkeuren en optionele tokens worden versleuteld opgeslagen met Google Tink (AES-256-GCM via Android Keystore). Autorisatieheaders worden strikt beperkt tot hun doel-API-hosts en verwijderd bij cross-host-omleidingen."
+      }
+    ],
+    "disclosureTitle": "Een kwetsbaarheid melden",
+    "disclosureBody": "Als je een mogelijke beveiligingskwetsbaarheid in ApkUp ontdekt (met name rond APK-handtekeningverificatie, extractie van .apkm-archieven, Shizuku IPC / optionele Root su-uitvoering, opslag van inloggegevens of netwerkverkeer), maak deze dan NIET openbaar via publieke GitHub-issues, discussies of sociale media.",
+    "disclosureSteps": [
+      "Gebruik het vertrouwelijke Private Vulnerability Reporting van GitHub.",
+      "Beschrijf het probleem, de stappen om te reproduceren, getroffen versies en voeg indien beschikbaar een proof-of-concept toe.",
+      "We beoordelen meldingen snel, onderzoeken de omvang en brengen een patch uit vóór openbaarmaking."
+    ],
+    "reportBtn": "Kwetsbaarheid melden (Vertrouwelijk)",
+    "viewGithub": "SECURITY.md bekijken op GitHub"
+  },
+  "sideloadingPage": {
+    "title": "Onbekende apps installeren (APK-sideloading) — ApkUp",
+    "metaDesc": "Stapsgewijze gids voor het inschakelen van Onbekende apps installeren op Android 10–17, het gebruik van Shizuku of ADB voor stille updates en de omgang met Google’s 24-uursblokkering.",
+    "badge": "Android 10 – 17 • Sideloading-gids",
+    "h1": "Onbekende apps installeren op Android",
+    "lead": "Hoe je de machtiging “Onbekende apps installeren” in 30 seconden inschakelt — of Shizuku, ADB of Root gebruikt voor stille achtergrondupdates.",
+    "way1Badge": "Standaard Android • 30 seconden",
+    "way1Title": "Klassieke machtiging “Onbekende apps installeren”",
+    "way1Steps": [
+      {
+        "title": "Download & open de nieuwste ondertekende APK",
+        "bodyBefore": "Download het nieuwste ondertekende .apk(Up)-bestand via onze",
+        "bodyLink": "Downloadspagina",
+        "bodyAfter": "of GitHub Releases en tik op het bestand in je browser of bestandsbeheerder."
+      },
+      {
+        "title": "Schakel “Toestaan van deze bron” in",
+        "body": "Wanneer Android erom vraagt, tik je op Instellingen, schakel je Toestaan van deze bron in voor je browser en tik je op Installeren."
+      },
+      {
+        "title": "Verleen eenmalig machtiging aan ApkUp",
+        "body": "Bij je eerste app-update binnen ApkUp verleen je eenmalig dezelfde machtiging aan ApkUp — of gebruik Shizuku/Root voor volledig stille achtergrondupdates."
+      }
+    ],
+    "powerTitle": "Geavanceerde route via Shizuku of ADB",
+    "powerDesc": "Installeren via Shizuku (Draadloze foutopsporing op Android 11+), adb install -r ApkUp.apk vanaf een pc of Root (su) maakt direct gebruik van de ontwikkelaarspijplijn van Android’s pakketinstallatie.",
+    "generalWiki": "Algemene Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Waarschuwing • 2026 / 2027 Blokkering",
+    "lockTitle": "Geblokkeerd door Google’s 24u-ontwikkelaarsvergrendeling?",
+    "lockDesc": "Google Play Protect rolt verplichte ID-verificatie en een 24-uurswachttijd in Opties voor ontwikkelaars uit. Leer hoe je niet-geverifieerde APK’s permanent ontgrendelt en waarom wij Keep Android Open steunen.",
+    "lockBtn": "⚠ 24u-blokkering & Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ Google’s 24u-sideloadingblokkering & Keep Android Open — ApkUp",
+    "metaDesc": "Gedetailleerde analyse & permanente ontgrendelingsgids voor Google’s 2026/2027 Android Developer Verification 24-uursblokkering, gevolgen voor gebruikers, ADB/Shizuku-alternatieven en Keep Android Open.",
+    "backLink": "← Terug naar Onbekende apps installeren",
+    "alertPill": "KRITIEKE WAARSCHUWING • ANDROID-BLOKKERING 2026 / 2027",
+    "countdownPill": "Wereldwijde uitrol: jan 2027",
+    "h1": "Google’s 24u-ontwikkelaarsblokkering & Keep Android Open",
+    "lead": "Android staat voor de grootste beperking op sideloading in zijn geschiedenis. Vanaf 30 september 2026 (pilotregio’s) en wereldwijd in januari 2027 blokkeert Google Play Protect APK’s van ontwikkelaars die geen identiteitsbewijs en pakketsleutels bij Google hebben ingediend — en dwingt gebruikers door een verborgen 24-uurswachttijd in Opties voor ontwikkelaars.",
+    "jumpStepsBtn": "24u-blokkering stap voor stap ontgrendelen ↓",
+    "joinKaoBtn": "Sluit je aan bij Keep Android Open ↗",
+    "shareBtn": "Deel & waarschuw anderen ↗",
+    "checkerBadge": "2-klik-check",
+    "checkerTitle": "Word ik getroffen door Google’s 24u-blokkering?",
+    "checkerQ1": "1. Gebruikt het apparaat Google Play Services / Play Protect?",
+    "checkerQ1Yes": "Ja (Standaard Android)",
+    "checkerQ1No": "Nee (GrapheneOS / Lineage / DeGoogled)",
+    "checkerQ2": "2. Hoe installeer je ApkUp / FOSS-apps?",
+    "checkerQ2Apk": "APK direct op telefoon aantikken",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Getroffen: Voltooi eenmalig de 4 stappen voor “Voor onbepaalde tijd toestaan” hieronder.",
+    "checkerResultAdb": "✓ Omzeild: Installaties via ADB / Shizuku / Root omzeilen de 24u-blokkering van Play Protect.",
+    "checkerResultDeGoogled": "✓ Niet getroffen: Apparaten zonder Google Play Services hebben geen 24u-blokkering.",
+    "factsBadge": "Uitrol & feiten",
+    "factsHeading": "Wat Google uitrolt — en wanneer",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Pilot-handhaving actief",
+        "body": "Google Play Protect begon verplichte ontwikkelaarsverificatie af te dwingen in de eerste pilotlanden (waaronder Brazilië, Indonesië, Singapore en Thailand), waardoor niet-geregistreerde APK’s standaard worden geblokkeerd."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Wereldwijde Play Protect-uitrol",
+        "body": "Vanaf januari 2027 pusht Google Play Services deze beperking wereldwijd naar gecertificeerde Android-smartphones — zelfs voor apps die nooit in de Play Store hebben gestaan."
+      },
+      {
+        "date": "ID + KEY",
+        "title": "Verplichte ID- & pakketkoppeling",
+        "body": "Onafhankelijke makers moeten een overheids-ID uploaden, registratiekosten betalen en elke pakket-ID en ondertekeningscertificaat koppelen aan Google’s centrale register."
+      }
+    ],
+    "whyBadge": "⚠ Waarom dit belangrijk is",
+    "whyHeading": "Van een open computer naar een gesloten poortwachter",
+    "whyItems": [
+      {
+        "title": "1. Je verliest controle over je eigen hardware",
+        "body": "Je hebt je smartphone gekocht en bent eigenaar, maar Google Play Protect bepaalt op afstand welke software mag draaien tenzij je door een hoepel van 24 uur wachttijd springt."
+      },
+      {
+        "title": "2. Afschrikkend effect op onafhankelijke & privacy-apps",
+        "body": "Hobbyisten, beveiligingsonderzoekers, studenten en op privacy gerichte ontwikkelaars die geen persoonlijke ID’s aan Google willen of kunnen afstaan, worden automatisch als “niet-geverifieerd” gemarkeerd en geblokkeerd."
+      },
+      {
+        "title": "3. Wrijving ontworpen om gebruikers terug naar de Play Store te duwen",
+        "body": "Echte malwarecontroles gebeuren via cryptografische handtekeningen en reproduceerbare broncode — niet door een schakelaar te verstoppen in Opties voor ontwikkelaars met 24 uur wachttijd en een 7-daagse terugvalval."
+      }
+    ],
+    "kaoTitle": "Steun Keep Android Open",
+    "kaoBody": "De Keep Android Open-coalitie documenteert de uitrol, mobiliseert ontwikkelaars en gebruikers wereldwijd en vergroot het bewustzijn over open mobiele ecosystemen. Deel de campagne of lees meer op hun website.",
+    "kaoBannerBtn": "Campagnebanner ↗",
+    "impactBadge": "Dagelijkse gevolgen • Uitwegen",
+    "impactTitle": "Wat dit betekent voor jou als gebruiker",
+    "impactBody": "Zonder ontgrendeling in Opties voor ontwikkelaars kan het aantikken van directe APK’s van GitHub, GitLab, Codeberg of onafhankelijke sites door Play Protect worden geblokkeerd. Zodra je na 24u Voor onbepaalde tijd toestaan kiest — of bijwerkt via ADB, Shizuku of Root (su) — blijft ApkUp zonder beperkingen werken.",
+    "wikiChapterBtn": "Wiki-hoofdstuk →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Opties voor ontwikkelaars • Permanente ontgrendeling",
+    "unlockHeading": "Zo ontgrendel je “Apps van niet-geverifieerde ontwikkelaars” permanent",
+    "unlockLead": "Volg eenmalig per apparaat deze exacte 4 stappen om ApkUp en onafhankelijke open-source-apps zonder toekomstige blokkades te blijven installeren (tik op elke stap om af te vinken):",
+    "checklistProgress": "Voortgang checklist",
+    "resetBtn": "Resetten",
+    "steps": [
+      {
+        "title": "Opties voor ontwikkelaars inschakelen (7× Buildnummer)",
+        "body": "Open Instellingen → Over telefoon (op Samsung: Softwaregegevens) en tik 7 keer op Buildnummer totdat Android bevestigt: “Je bent nu ontwikkelaar!”.",
+        "chips": [
+          "Instellingen",
+          "Over telefoon",
+          "Buildnummer (7×)"
+        ],
+        "toast": "🎉 Je bent nu ontwikkelaar!"
+      },
+      {
+        "title": "Schakel “Apps van niet-geverifieerde ontwikkelaars” in",
+        "body": "Open Instellingen → Systeem → Opties voor ontwikkelaars (of zoek op Opties voor ontwikkelaars), zoek Apps van niet-geverifieerde ontwikkelaars en schakel Apps van niet-geverifieerde ontwikkelaars toestaan in.",
+        "chips": [
+          "Systeem",
+          "Opties voor ontwikkelaars",
+          "Niet-geverifieerde ontwikkelaars"
+        ]
+      },
+      {
+        "title": "Schermvergrendeling bevestigen & apparaat herstarten",
+        "body": "Bevestig je pincode, patroon of biometrie wanneer daarom wordt gevraagd en herstart je smartphone. De verplichte wachttijd van 24 uur start direct na de herstart.",
+        "icsBtn": "📅 24u-agendaherinnering (.ics) opslaan"
+      },
+      {
+        "title": "Na 24 uur: Kies “Voor onbepaalde tijd toestaan”",
+        "body": "Ga na afloop van de 24 uur terug naar Opties voor ontwikkelaars → Apps van niet-geverifieerde ontwikkelaars en kies Voor onbepaalde tijd toestaan."
+      }
+    ],
+    "trapTitle": "⚠ Pas op voor de 7-dagen-resetval!",
+    "trapBody": "Android biedt naast Voor onbepaalde tijd toestaan een tijdelijke optie voor 7 dagen. Als je 7 dagen kiest, schakelt Android de blokkering na een week automatisch weer in — waardoor je opnieuw 24 uur moet wachten. Kies altijd Voor onbepaalde tijd toestaan!",
+    "trapTab7d": "Als je “7 dagen” kiest",
+    "trapTabForever": "Als je “Voor onbepaalde tijd” kiest",
+    "trapRes7d": "Dag 1–7: Toegestaan → Dag 8: ✕ Opnieuw automatisch geblokkeerd (+24u wachttijd!)",
+    "trapResForever": "Dag 1+: ✓ Permanent ontgrendeld — geen 7-dagen-reset!",
+    "compareBadge": "Vergelijking",
+    "compareHeading": "Geblokkeerde Play Protect vs. Ontgrendeld / ADB & Shizuku",
+    "compareThScenario": "Scenario",
+    "compareThLocked": "Met actieve 24u-blokkering",
+    "compareThSafe": "Ontgrendeld / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "Directe APK uit browser",
+        "locked": "✕ Geblokkeerd als dev geen Google-ID heeft",
+        "safe": "✓ Installeert normaal"
+      },
+      {
+        "scenario": "ApkUp multi-bronnen-updates",
+        "locked": "⚠ Play Protect blokkeert niet-geverifieerde APK’s",
+        "safe": "✓ Alle 7 bronnen werken naadloos"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Ontwikkelaarspijplijn blijft open",
+        "safe": "✓ Stille achtergrondupdates"
+      }
+    ],
+    "adbHeading": "Directe ontwikkelaarsuitweg (Geen 24u wachten)",
+    "adbLead": "Als je geen 24 uur kunt wachten, kun je ApkUp direct vanaf elke pc installeren via ADB (USB of Draadloze foutopsporing) en daarna Shizuku of Root inschakelen in ApkUp:",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd ✓",
+    "backUnknownBtn": "← Gids onbekende apps",
+    "generalWikiBtn": "Algemene Wiki →",
+    "quickJump": "24u-oplossing ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki & Handleidingen — ApkUp",
+    "metaDesc": "Volledige 22-hoofdstukken referentiedocumentatie van ApkUp over updatebronnen, F-Droid Index V2, PAT-tokens, stille Shizuku & Root-updates, Obtainium JSON-import, sideloading, Google’s 24u-vergrendeling en probleemoplossing.",
+    "h1": "ApkUp Wiki & Documentatie",
+    "lead": "Alle 22 officiële handleidingen op één doorzoekbare plek — kies links een hoofdstuk of zoek hieronder door elk onderwerp.",
+    "langNote": "Opmerking: De volledige referentie-artikelen hieronder worden gesynchroniseerd vanuit de Engelse GitHub Wiki. Samenvattingen per hoofdstuk, snelstartstappen en tabellen zijn vertaald in jouw taal.",
+    "searchPlaceholder": "Doorzoek alle 22 gidsen (bijv. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Wiki-gidsen doorzoeken",
+    "prevMatchAria": "Vorige overeenkomst",
+    "nextMatchAria": "Volgende overeenkomst",
+    "tocBtn": "Inhoudsopgave (12 hoofdstukken)",
+    "techGroup": "Technisch overzicht",
+    "minRead": "min leestijd",
+    "openOnGithub": "Volledig artikel lezen op GitHub Wiki ↗",
+    "chapters": {
+      "home": {
+        "title": "Overzicht & Snelstart",
+        "lead": "ApkUp is een client-side multi-bronnen Android-app-updater voor Android 10–17 (API 29+). Het controleert, verifieert en installeert updates over 7 ecosystemen zonder telemetrie of ontwikkelaarsservers.",
+        "cards": [
+          {
+            "badge": "Toestemming eerst",
+            "title": "Nul netwerkverzoeken vóór bronselectie",
+            "body": "Bij de eerste start toont ApkUp een expliciet dialoogvenster Updatebronnen kiezen. Alleen de door jou ingeschakelde bronnen worden via HTTPS geraadpleegd."
+          },
+          {
+            "badge": "3 hoofdtabbladen",
+            "title": "Apps, Updates & Instellingen",
+            "body": "Beheer geïnstalleerde gebruikers-/systeem-apps en Kijklijst-items onder Apps, voer losse of batchupdates uit onder Updates en configureer bronnen, schema’s en back-ups onder Instellingen."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Cryptografische handtekening- & ABI-bescherming",
+            "body": "Elke gedownloade APK of .apkm-bundel wordt vóór installatie gecontroleerd tegen het geïnstalleerde ondertekeningscertificaat, minSdk en CPU-ABI."
+          },
+          {
+            "badge": "Android 10–17 & 9 talen",
+            "title": "Vereisten, talen & optionele automatisering",
+            "body": "Draait op Android 10.0+ (API 29+) in 9 talen (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Werkt via standaard Android-meldingen of stil met Shizuku / Root (su)."
+          }
+        ],
+        "stepsTitle": "Snelstart bij eerste gebruik in 3 stappen",
+        "steps": [
+          {
+            "title": "Kies je actieve updatebronnen",
+            "body": "Schakel F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror of Google Play Store in tijdens de introductie (altijd aanpasbaar in Instellingen)."
+          },
+          {
+            "title": "Bepaal bronprioriteit & optioneel vastzetten",
+            "body": "Sleep je gewenste bronvolgorde in Instellingen (bijv. GitHub → F-Droid → Play Store → APKMirror) of zet specifieke apps vast in Apps."
+          },
+          {
+            "title": "Scannen & bijwerken (interactief of stil)",
+            "body": "Trek omlaag om te vernieuwen in Updates, bekijk releaseopmerkingen of sla APK’s op via Details en installeer losse apps of tik op Alles installeren."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Updatebronnen, Repository-koppeling & Handtekeningbescherming",
+        "lead": "Hoe ApkUp elke bron bevraagt, hoe aangepaste 3-weg repositorykoppelingen werken en waarom handtekeningconflicten optreden bij het wisselen van ecosysteem.",
+        "cards": [
+          {
+            "badge": "Prioriteit & Vastzetten",
+            "title": "Globale prioriteitsvolgorde met automatische terugval",
+            "body": "ApkUp evalueert ingeschakelde bronnen volgens jouw sleepbare prioriteitenlijst. Een app vastzetten geeft die bron voorrang en valt netjes terug als daar geen update is."
+          },
+          {
+            "badge": "3-weg repo-koppeling",
+            "title": "Eigen GitHub-, GitLab- & Codeberg-/Forgejo-links",
+            "body": "Koppel elke geïnstalleerde of gevolgde app aan eigenaar/repo, geneste GitLab-subgroepen (groep/sub/project) of zelf-gehoste GitLab-/Forgejo-instanties."
+          },
+          {
+            "badge": "Bestandsfiltering",
+            "title": "ABI-matching, FOSS-variant & Regex-filters",
+            "body": "Kiest automatisch arm64-v8a / armeabi-v7a / x86_64-bestanden boven universele APK’s, geeft indien ingeschakeld de voorkeur aan FOSS/fdroid-varianten en ondersteunt eigen Regex-bestandsfilters."
+          },
+          {
+            "badge": "Handtekeningbescherming",
+            "title": "Waarom Android certificaatwijzigingen tussen bronnen blokkeert",
+            "body": "Officiële F-Droid-builds zijn ondertekend met de F-Droid-sleutel, terwijl GitHub/Play/IzzyOnDroid de ontwikkelaarssleutel gebruiken. ApkUp detecteert conflicten vóór installatie en laat je nog steeds APK opslaan."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Bron",
+          "h2": "Protocol & Authenticatie",
+          "h3": "Speciale mogelijkheden"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + Gebundeld GraphQL (met optioneel PAT)",
+            "col3": "Ingebouwde FOSS-koppelingen, eigen owner/repo, SHA256SUMS zelf-updater"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com & zelf-gehost + optioneel PAT)",
+            "col3": "Ondersteunt geneste subgroepspaden met meerdere niveaus (groep/sub/project)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Releases API (codeberg.org & eigen hosts)",
+            "col3": "Directe bestandsoplossing met ABI- & Regex-filtering"
+          },
+          {
+            "col1": "F-Droid & IzzyOnDroid",
+            "col2": "Ondertekende Index V2 (entry.jar) + Index V1-terugval",
+            "col3": "Incrementele RFC 7396-diffs, X.509 TOFU-pinning, puur lokale vergelijking"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/Feeds + In-App Cloudflare WebView-terugval",
+            "col3": "Directe .apk- & .apkm-splitbundel-extractie met 10 min wachttijd per app"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Directe anonieme sessie op het apparaat (geen Google-login, geen dispenser-server)",
+            "col3": "Geminimaliseerd apparaatprofiel (ABI, SDK, dichtheid, taal) & HTTP 429-herstel"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "F-Droid & Index V2 Repositories",
+        "lead": "ApkUp beschikt over een ingebouwde F-Droid Index V2-engine met incrementele RFC 7396 JSON Merge Patch-diffs, cryptografische JAR-certificaatverificatie en voorinstellingen met 1 tik.",
+        "cards": [
+          {
+            "badge": "RFC 7396 Diffs",
+            "title": "Tot 95% minder dataverbruik bij herhaalscans",
+            "body": "In plaats van elke keer een volledige index van 50+ MB te downloaden, verifieert ApkUp entry.jar en past alleen het kleine JSON-verschil sinds je laatste controle toe."
+          },
+          {
+            "badge": "X.509 TOFU Pinning",
+            "title": "Cryptografische vingerafdrukverificatie",
+            "body": "JAR-handtekeningen van repositories worden geverifieerd tegen de vastgezette 64-hex SHA-256 X.509-certificaatvingerafdruk. Elke gemanipuleerde index of diff wordt direct geweigerd."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Repository-voorinstelling",
+          "h2": "Officiële Index-URL",
+          "h3": "SHA-256 Certificaatvingerafdruk (Voorvoegsel)"
+        },
+        "deepDives": [
+          {
+            "q": "Hoe je een willekeurige eigen HTTPS F-Droid-repository toevoegt",
+            "a": "Open Instellingen → Updatebronnen → IzzyOnDroid / F-Droid → Repository toevoegen. Je kunt een volledige F-Droid-deellink inclusief ?fingerprint=<64-hex> plakken of de vingerafdruk leeg laten bij de eerste toevoeging zodat ApkUp de JAR-handtekening verifieert en de vingerafdruk toont voor Trust-On-First-Use (TOFU) pinning."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "Persoonlijke Toegangstokens (PAT) voor GitHub, GitLab & Codeberg instellen",
+        "lead": "Openbare repositories werken direct zonder tokens. Een alleen-lezen Persoonlijk Toegangstoken voorkomt API-limieten (60 → 5.000 verzoeken/uur op GitHub) en schakelt gebundelde GraphQL-controles in.",
+        "cards": [
+          {
+            "badge": "5.000 verz./u + GraphQL",
+            "title": "GitHub Fine-Grained Token (Alleen lezen)",
+            "body": "Maak een Fine-grained token aan op github.com/settings/personal-access-tokens met Public Repositories (read-only) — geen schrijfrechten nodig. ApkUp verifieert het token en toont je resterende live quota."
+          },
+          {
+            "badge": "read_api-bereik",
+            "title": "GitLab- & Codeberg-/Forgejo-tokens",
+            "body": "Maak voor GitLab een Persoonlijk Toegangstoken met het bereik read_api. Voor Codeberg of zelf-gehoste Forgejo genereer je een alleen-lezen repositorytoken onder Gebruikersinstellingen → Applicaties."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Hardware-versleuteling & omleidingsstripping",
+            "body": "Tokens worden lokaal versleuteld met Google Tink (AES-256-GCM) in Android Keystore. ApkUp’s OkHttp-interceptor verwijdert Autorisatieheaders strikt bij elke cross-host-omleiding (bijv. naar CDN-servers)."
+          },
+          {
+            "badge": "1-tik-test",
+            "title": "Ingebouwd tokenverificatievenster",
+            "body": "Tik op Token verifiëren in Instellingen → Updatebronnen → GitHub / GitLab om direct geldigheid, accountnaam en resterende API-quota te bevestigen."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Shizuku instellen (Snelgids)",
+        "lead": "Shizuku is volledig optioneel — standaard Android-installaties werken ook zonder. Koppelen met Shizuku maakt stille achtergrondupdates zonder interactie mogelijk op niet-geroote apparaten met Android 11+.",
+        "stepsTitle": "Instellen via Draadloze foutopsporing (Android 11+ — Geen pc of Root nodig)",
+        "steps": [
+          {
+            "title": "Shizuku installeren & Opties voor ontwikkelaars inschakelen",
+            "body": "Installeer de officiële Shizuku-app (via Google Play of GitHub) en tik 7 keer op Buildnummer in Android Instellingen → Over telefoon om Opties voor ontwikkelaars te ontgrendelen."
+          },
+          {
+            "title": "Shizuku koppelen met Draadloze foutopsporing",
+            "body": "Verbind met wifi, tik op Koppelen in Shizuku, open Opties voor ontwikkelaars → Draadloze foutopsporing → Apparaat koppelen met koppelcode en voer de 6-cijferige code in bij de Shizuku-melding."
+          },
+          {
+            "title": "Shizuku starten & ApkUp machtigen",
+            "body": "Tik op Starten in Shizuku, open daarna ApkUp → Instellingen → Installatie & automatisering → schakel Shizuku gebruiken voor achtergrondinstallaties in en tik op Toestaan."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternatief: Shizuku starten via pc (ADB) of Root",
+            "a": "Op Android 10 (of als je de voorkeur geeft aan USB-foutopsporing), voer \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\" uit vanaf een pc. Op geroote apparaten kies je simpelweg \"Starten (voor geroote apparaten)\" in Shizuku — of gebruik ApkUp’s directe Root (su)-schakelaar."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku & Achtergrondinstallatie (Architectuur & Regels)",
+        "lead": "Verdieping in hoe ApkUp onbeheerde achtergrondinstallaties, Root (su)-sessies als reserve, wifi-/oplaadregels, actieve tijdvensters en rollbacks regelt.",
+        "cards": [
+          {
+            "badge": "IPC-pijplijn",
+            "title": "Verhoogde PackageInstaller-sessie via Binder",
+            "body": "Nadat apksig v2/v3- en ABI-controles zijn geslaagd, streamt ApkUp de geverifieerde APK (of uitgepakte .apkm-splits) naar een verhoogde PackageInstaller-sessie via Shizuku Binder IPC of su pm install-create."
+          },
+          {
+            "badge": "Zelf-update-veiligheid",
+            "title": "Uitgestelde zelf-update aan het einde van een batch",
+            "body": "Bij het bijwerken van meerdere apps inclusief ApkUp zelf, installeert ApkUp eerst alle andere apps en plant de eigen update als laatste zodat de actieve taak nooit tussentijds wordt afgebroken."
+          },
+          {
+            "badge": "Tijdvensters",
+            "title": "Actieve uren, stille uren & automatisch inhalen",
+            "body": "Beperk achtergrondcontroles en auto-updates tot een actief venster (bijv. 02:00–06:00 tijdens opladen op wifi). Uitgestelde controles worden automatisch ingehaald bij het eerstvolgende toegestane venster."
+          },
+          {
+            "badge": "2 GB Rollback-kluis",
+            "title": "Automatische back-ups vooraf & rollback met 1 tik",
+            "body": "Wanneer Rollback-back-ups zijn ingeschakeld, archiveert ApkUp de huidig geïnstalleerde basis- + split-APK’s in privé-opslag (tot 2 GB LRU) vóór het installeren van de update."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Hoe directe Root-rollback (-r -d) vs. begeleide non-Root-rollback werkt",
+            "a": "Android blokkeert normaal gesproken versiedowngrades tenzij de app eerst wordt verwijderd. Met Root (su) kan ApkUp een directe downgrade uitvoeren (pm install -r -d) met behoud van je app-gegevens waar ondersteund. Zonder Root begeleidt ApkUp je in twee heldere stappen: eerst de nieuwere versie verwijderen en direct daarna de opgeslagen eerdere APK opnieuw installeren (of exporteren naar Downloads)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Obtainium-migratie & Synchronisatiegids",
+        "lead": "Importeer moeiteloos je bestaande Obtainium-appconfiguraties, aangepaste F-Droid-repositories en kijklijsten in ApkUp — of exporteer je eigen ApkUp-koppelingen terug naar Obtainium JSON.",
+        "stepsTitle": "Overstappen vanaf Obtainium in 3 stappen",
+        "steps": [
+          {
+            "title": "Exporteer je JSON in Obtainium",
+            "body": "Open in Obtainium Import/Export → Obtainium Export om je configuratiebestand op te slaan (of test het eerst offline op onze Broncontrole-pagina)."
+          },
+          {
+            "title": "Open interactief importvoorbeeld in ApkUp",
+            "body": "Ga in ApkUp naar Instellingen → Geavanceerde instellingen → Back-up & export → Obtainium-import en selecteer je JSON-bestand."
+          },
+          {
+            "title": "Controleer gekoppelde repo’s, F-Droid-repo’s & Kijklijst-items",
+            "body": "ApkUp toont een voorbeeld van app-koppelingen (GitHub, GitLab-subgroepen, Codeberg), eigen F-Droid-repositories en niet-geïnstalleerde apps (met één tik toe te voegen aan je Kijklijst)."
+          }
+        ]
+      },
+      "management": {
+        "title": "App-beheer, Kijklijst, Filters, Schema’s & Back-up",
+        "lead": "Beheers de dagelijkse functies van ApkUp: kijklijst voor niet-geïnstalleerde apps, vooruitgavekanalen, slimme 24-uurscache, SAF APK-export en volledige JSON-back-ups.",
+        "cards": [
+          {
+            "badge": "Kijklijst + App Watcher",
+            "title": "Volg releases van apps voordat je ze installeert",
+            "body": "Tik op de +-knop in Apps om elke GitHub-, GitLab-, Codeberg-, F-Droid- of APKMirror-app te volgen zonder deze te installeren, versies als Gezien te markeren of lijsten uit App Watcher te importeren."
+          },
+          {
+            "badge": "Vooruitgavekanalen",
+            "title": "Selectieve ondersteuning voor Beta, RC, Alpha & Nightly",
+            "body": "Houd je systeem standaard stabiel en schakel Beta-, Release Candidate (RC)-, Alpha- of Nightly-builds globaal of afzonderlijk voor specifieke apps in."
+          },
+          {
+            "badge": "24u-cache & APK opslaan",
+            "title": "Direct opnieuw proberen zonder opnieuw te downloaden & SAF-export",
+            "body": "Geverifieerde downloads blijven 24 uur klaarstaan in privé-cache. Gebruik APK opslaan in Details om losse .apk-bestanden of gebundelde .apks-pakketten te exporteren naar Download/ApkUp/ of een eigen map."
+          },
+          {
+            "badge": "Volledige JSON-back-up",
+            "title": "Draagbare instellingen & opgeschoonde diagnoselogboeken",
+            "body": "Exporteer alle bronprioriteiten, vastgezette apps, verborgen lijsten, aangepaste repo’s en schema’s als JSON-back-up (tokens worden voor de veiligheid uitgesloten) en exporteer opgeschoonde .txt-logboeken voor foutopsporing."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Bronfouten oplossen & Veelgestelde vragen",
+        "lead": "Snelle referentietabel voor elke netwerkstatuscode, API-limiet, Cloudflare-uitdaging en pakketinstallatiefout — met directe oplossingen.",
+        "tableHeaders": {
+          "h1": "Fout / Symptoom",
+          "h2": "Oorzaak",
+          "h3": "Oplossing in ApkUp"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Niet-geauthenticeerde GitHub IP-limiet (60 verzoeken/uur) bereikt",
+            "col3": "Voeg een alleen-lezen GitHub Persoonlijk Toegangstoken toe in Instellingen (verhoogt limiet naar 5.000/u + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Anti-botcontrole of wachttijd per app actief op APKMirror",
+            "col3": "Voltooi de automatische in-app WebView-controle of bekijk Instellingen → Bronstatus & wachttijden"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Tijdelijke anonieme Play Store-snelheidslimiet",
+            "col3": "ApkUp wacht automatisch even en probeert het opnieuw met een nieuw anoniem sessietoken"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Verlopen, ingetrokken of ongeldig Persoonlijk Toegangstoken",
+            "col3": "Open Instellingen → Updatebronnen → GitHub → Token verifiëren en vervang of wis het token"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Subgroepen)",
+            "col2": "Onvolledig subgroep-pad of privé-repository zonder token",
+            "col3": "Voer het volledige groep/subgroep/project-pad in (plus read_api-token voor privé-repo’s)"
+          },
+          {
+            "col1": "F-Droid Vingerafdrukconflict",
+            "col2": "Index JAR-certificaat komt niet overeen met de vastgezette SHA-256-vingerafdruk",
+            "col3": "Controleer de officiële repository-URL & ?fingerprint= voordat je opnieuw vastzet in Instellingen"
+          },
+          {
+            "col1": "Handtekeningconflict geblokkeerd",
+            "col2": "Update-APK is ondertekend met een andere sleutel dan de geïnstalleerde app",
+            "col3": "Zet de app vast aan zijn oorspronkelijke bron, of gebruik APK opslaan en herinstalleer schoon bij wisseling van ecosysteem"
+          },
+          {
+            "col1": "Incompatibele ABI / minSdk",
+            "col2": "Release-bestand vereist een nieuwere Android-versie of andere CPU-architectuur",
+            "col3": "ApkUp blokkeert incompatibele bestanden automatisch om defecte installatielussen te voorkomen"
+          },
+          {
+            "col1": "Shizuku verbroken",
+            "col2": "Shizuku-achtergrondservice gestopt na herstart of wifi-wissel",
+            "col3": "Herstart Shizuku via Draadloze foutopsporing (of schakel draadloze autostart bij opstarten in binnen Shizuku)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "SHA-256-controlesommen & Verificatie van APK-handtekeningen",
+        "lead": "Wat SHA-256-controlesommen zijn, waarom ze je beschermen tegen gemanipuleerde downloads en hoe je APK’s verifieert op Windows, macOS, Linux en Android.",
+        "cards": [
+          {
+            "badge": "Vingerafdruk",
+            "title": "Wat is SHA-256?",
+            "body": "Een cryptografische vingerafdruk van 64 tekens van een APK-bestand. Zelfs 1 gewijzigde byte levert een volledig andere hash op."
+          },
+          {
+            "badge": "Automatisch",
+            "title": "APK-handtekening v2/v3",
+            "body": "Binnen ApkUp wordt het ondertekeningscertificaat van elke update vóór installatie automatisch geverifieerd tegen de geïnstalleerde app."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Onbekende apps installeren op Android",
+        "lead": "Stapsgewijze instructies voor de klassieke Android-machtiging “Onbekende apps installeren” plus geavanceerde installaties via Shizuku, ADB en Root.",
+        "cards": [
+          {
+            "badge": "30 sec",
+            "title": "Klassiek Android-sideloading",
+            "body": "Tik op de gedownloade APK, open Instellingen wanneer gevraagd, schakel “Toestaan van deze bron” in en installeer."
+          },
+          {
+            "badge": "Power User",
+            "title": "Shizuku, ADB & Root (su)",
+            "body": "Gebruik Shizuku (Draadloze foutopsporing), adb install -r of Root (su) voor gestroomlijnde achtergrondinstallaties."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Google’s 24u-blokkering & Keep Android Open",
+        "lead": "Hoe je Google’s 2026/2027 24-uursblokkering in Opties voor ontwikkelaars permanent ontgrendelt (“Voor onbepaalde tijd toestaan”), waarom F-Droid ID-verificatie bekritiseert en de Keep Android Open-campagne.",
+        "cards": [
+          {
+            "badge": "24u-blokkering",
+            "title": "Google’s 2026/2027 Opties voor ontwikkelaars-stappen",
+            "body": "Opties voor ontwikkelaars inschakelen (7× Buildnummer) → Apps van niet-geverifieerde ontwikkelaars toestaan → Herstarten → Na 24u kiezen voor “Voor onbepaalde tijd toestaan”."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid & keepandroidopen.org",
+            "body": "F-Droid bouwt reproduceerbare open-source-APK’s zonder anonieme ontwikkelaars te dwingen een overheids-ID aan Google af te geven."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Toegankelijkheid & Toegankelijke modus",
+        "lead": "Hoe je de Toegankelijke modus inschakelt, het hoog-contrast zonne-thema Auto / Licht / Donker instelt en TalkBack of bediening met één tik gebruikt."
+      },
+      "tech-sources": {
+        "title": "Techniek: Updatebronnen, Netwerk & Parsing",
+        "lead": "Technisch overzicht van multi-bronnen-aggregatie, gplayapi, F-Droid Index-V2 (RFC 7396), APKMirror .apkm- & Cloudflare-afhandeling en Git-forges."
+      },
+      "tech-install": {
+        "title": "Techniek: Installatie, Shizuku, Root & WorkManager",
+        "lead": "Technisch overzicht van UpdateDownloadWorker, 24u-cache, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller en rollback-back-ups."
+      },
+      "tech-security": {
+        "title": "Techniek: Beveiliging, Cryptografie & Privacy",
+        "lead": "Technisch overzicht van ApkIntegrityVerifier (v2/v3-handtekeningen, SHA-256, downgrade-beveiliging), Google Tink AES-256-GCM, Zip-Slip-bescherming en AppJournal-opschoning."
+      },
+      "tech-ui": {
+        "title": "Techniek: UI, Toegankelijkheid & Website-architectuur",
+        "lead": "Technisch overzicht van Material 3 Expressive Compose UI, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, Astro-website voor 9 talen en check-a11y.mjs."
+      },
+      "tech-cicd": {
+        "title": "Techniek: CI/CD, Single-Artifact-releases & Controlesommen",
+        "lead": "Technisch overzicht van semantische versionering, PR CI-controles, canonieke release.yml APK-ondertekening, SHA256SUMS, Self-Updater en mirror-distributie."
+      },
+      "tech-versioning": {
+        "title": "Techniek: Versioneringsstandaard (Legacy vs. SemVer 2.0.0)",
+        "lead": "Technische vergelijking van ApkUp’s legacy-versionering (tot v1.46.0) en SemVer 2.0.0 (v1.47.0+), version.properties, Self-Updater-voorrang, Major-regels en worktree-isolatie."
+      },
+      "tech-storage": {
+        "title": "Techniek: Gegevensopslag, Voorkeuren, Back-ups, Logboeken & Widget",
+        "lead": "Technisch overzicht van SecurePrefsStore-allowlist, CachedUpdateSnapshot, ApkUpBackupConfig JSON-schema, AppJournal en UpdatesWidgetProvider (Preview)."
+      },
+      "tech-build": {
+        "title": "Techniek: Buildsysteem, R8 & Geautomatiseerde Tests",
+        "lead": "Technisch overzicht van Gradle-buildvarianten, R8-shrinking/obfuscatie, 413+ unittests (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) en lintDebug."
+      },
+      "tech-i18n": {
+        "title": "Techniek: Lokalisatie, Weblate & Asset-pijplijn",
+        "lead": "Technisch overzicht van 9-talige strings.xml & website-i18n-pariteit, Hosted Weblate, changelog-assetparser, Fastlane-metadata en adaptieve SVG’s."
+      },
+      "licensing": {
+        "title": "Licenties & Kennisgevingen van Derden",
+        "lead": "GPL-3.0-or-later, de overgenomen APKUpdater-code, praktijkvoorbeelden van zwakke copyleft-licenties en wat distributeurs moeten meeleveren voor afhankelijkheden."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Toegankelijkheidsverklaring — ApkUp",
+    "metaDesc": "Toegankelijkheidsbelofte, WCAG 2.2 AA & EN 301 549-status, ondersteuning voor Android TalkBack / Voice Access, bekende beperkingen en feedbackproces voor ApkUp.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Toegankelijkheidsverklaring",
+    "lead": "ApkUp is ontworpen voor betrouwbare bediening met Android TalkBack, Voice Access, Schakelaarbediening, hardwaretoetsenborden en schermvergroting — zowel in de Android-app als op deze website.",
+    "statusTitle": "Conformiteitsstatus & Auditdatum",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Zowel de ApkUp Android-applicatie als de begeleidende website streven naar volledige conformiteit met WCAG 2.2 Level AA, EN 301 549, Android Accessibility Guidelines en WAI-ARIA 1.2 (laatste volledige audit: 24 november 2026).",
+    "appTitle": "Toegankelijkheidsfuncties van de Android-app",
+    "appLead": "Gecontroleerd in Updates, Apps, Instellingen, introductiedialogen, onderste schermen en systeemmeldingen:",
+    "appItems": [
+      "Volledige Jetpack Compose-semantiek met beschrijvende contentDescription-labels, gegroepeerde updatekaarten, koppen en live-region statusmeldingen voor scans, wachtrijen en downloads.",
+      "WCAG 2.5.3 Label-in-Name-consistentie voor Voice Access en klik-/aangepaste actiealternatieven voor pull-to-refresh, batchselectie door lang indrukken en slepen van bronvolgorde.",
+      "Minimaal 48 dp aanraakgebieden op interactieve bedieningselementen, instelbaar groot 2-koloms app-raster (voorgeselecteerd in Toegankelijkheidsthema), nette focusvolgorde en met toetsenbord bedienbare onderste schermen.",
+      "Standaard WCAG 2.2 AA Lichte en Donkere Material 3-paletten (>= 4,5:1) plus een speciaal Toegankelijkheids-AAA-thema (>= 7,0:1) met offline zonsopgang/-ondergang-schakeling, strakke 1,5 dp-randen en automatische pauze van Dynamic Color.",
+      "Respecteert de Android-instellingen voor verminderde beweging consequent bij animaties, shimmer-laders en visuele effecten."
+    ],
+    "webTitle": "Toegankelijkheidsfuncties van de website",
+    "webLead": "Gebouwd met semantisch HTML5 en native WAI-ARIA-bediening zonder afhankelijkheden in alle 9 talen:",
+    "webItems": [
+      "Semantische oriëntatiepunten, skip-to-content-navigatie, toetsenbordtoegankelijke menu’s/tabbladen/dialogen en duidelijk zichtbare 3 px focusindicatoren.",
+      "Pauzeerbare schermafbeeldingen met respect voor prefers-reduced-motion naast met toetsenbord te activeren beeldzoom en focusherstel bij het sluiten van dialogen.",
+      "Drieweg-themaschakelaar (Donker, Licht en WCAG 2.2 AAA >= 7,0:1 Hoog-contrast Zonnemodus) gevalideerd voor tekst, accenten, fouten, gekopieerde badges en randen.",
+      "Responsieve lay-out herschikt moeiteloos tot 320 px viewport-breedte en 400% browserzoom zonder horizontale scrollvallen.",
+      "Gelokaliseerde interfaces in 9 talen met nauwkeurige lang-attributen voor document en secties en met toetsenbord scrollbare code- en vergelijkingstabellen."
+    ],
+    "limitsTitle": "Bekende beperkingen & Voortdurend testen",
+    "limitsBody": "Releaseopmerkingen van derden die dynamisch worden opgehaald uit upstream-repositories (zoals GitHub- of GitLab-releases) worden geschreven door externe ontwikkelaars en kunnen wisselende opmaak hebben. Systeemvensters van Android OS (Opties voor ontwikkelaars, Onbekende apps installeren en Shizuku-koppeling) hangen af van de systeeminterface van de fabrikant. Handmatige TalkBack- en Voice Access-verificatie op verschillende Android-fabrikanten blijft doorlopen.",
+    "soloTitle": "Een persoonlijk bericht van de solo-ontwikkelaar",
+    "soloBody": "ApkUp wordt gebouwd door één enkele onafhankelijke ontwikkelaar. Ik streef ernaar elke functie naar beste weten en geweten zo toegankelijk mogelijk te maken — terwijl ik gaandeweg blijf bijleren. Toegankelijkheid in de app en op de website is een doorlopend proces, en ik ben oprecht dankbaar voor elke tip, hint of helpende hand vanuit de community via onze Issues of Discussions! ❤️",
+    "soloIssuesCta": "GitHub Issues (Tips & Bugs) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Ideeën & Feedback) ↗",
+    "feedbackTitle": "Een toegankelijkheidsdrempel melden",
+    "feedbackLead": "Een ongelabelde knop, toetsenbordval, tekst met laag contrast of schermlezerprobleem gevonden in ApkUp of op deze website? Meld het direct op GitHub.",
+    "feedbackCta": "Toegankelijkheidsissue openen op GitHub ↗",
+    "feedbackSecondary": "Technisch beleid lezen (ACCESSIBILITY.md) ↗"
+  }
+}

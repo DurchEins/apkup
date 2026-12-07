@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Përditësues Android me shumë burime",
+    "defaultDescription": "Përditësues aplikacionesh Android me burim të hapur dhe privatësi në plan të parë për Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab dhe Codeberg me përditësime të heshtura në sfond përmes Shizuku.",
+    "skipToContent": "Kalo te përmbajtja kryesore",
+    "backToTop": "Kthehu lart",
+    "copiedToast": "✓ U kopjua në kujtesë",
+    "shareTitle": "ApkUp — Përditësues Android me shumë burime",
+    "shareText": "ApkUp: Përditësues aplikacionesh Android me burim të hapur për Google Play, F-Droid, GitHub e më shumë — pa reklama dhe gati për Shizuku.",
+    "devModeTitle": "⚡ Modaliteti i zhvilluesit ApkUp"
+  },
+  "nav": {
+    "homeAria": "Faqja kryesore ApkUp",
+    "primaryAria": "Lundrimi kryesor",
+    "mobileAria": "Lundrimi celular",
+    "toggleMenuAria": "Shfaq/fshih menynë e lundrimit",
+    "toggleThemeAria": "Ndrysho temën: E errët, E çelët, Qasshmëri AAA (Diellore)",
+    "themeModeDark": "Tema: E errët (kalo në të çelët)",
+    "themeModeLight": "Tema: E çelët (kalo në Qasshmëri AAA)",
+    "themeModeA11y": "Tema: Qasshmëri AAA Diellore (kalo në të errët)",
+    "features": "Veçoritë",
+    "showcase": "Pamje",
+    "sources": "Burimet",
+    "whatsNew": "Çfarë ka të re?",
+    "wiki": "Wiki",
+    "privacy": "Privatësia",
+    "downloads": "Shkarkimet",
+    "download": "Shkarko"
+  },
+  "footer": {
+    "navAria": "Lidhjet në fund të faqes",
+    "downloads": "Shkarkimet",
+    "installUnknownApps": "Aplikacione të panjohura",
+    "googleLock": "Bllokimi 24h i Google",
+    "whatsNew": "Çfarë ka të re?",
+    "wiki": "Wiki",
+    "sourceChecker": "Kontrolluesi i burimeve",
+    "privacy": "Privatësia",
+    "security": "Siguria",
+    "accessibility": "Qasshmëria",
+    "openSourceLicenses": "Licencat me burim të hapur",
+    "canonicalRelease": "Lëshimi kanonik",
+    "langPickerAria": "Zgjidh gjuhën",
+    "helpTranslate": "Ndihmo me përkthimin →"
+  },
+  "kaoBanner": {
+    "warningLabel": "PARALAJMËRIM: SIDELOADING NË ANDROID NË RREZIK (2026 / 2027)",
+    "normalText": "Google Play Protect po vendos verifikim të detyrueshëm të identitetit të zhvilluesve dhe një bllokim 24-orësh në Opsionet e zhvilluesit për APK-të e paverifikuara.",
+    "miniText": "Bllokimi 24h i Google kërcënon instalimin e lirë të APK-ve.",
+    "ctaLabel": "Udhëzuesi i zhbllokimit 24h",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Mbyll shiritin paralajmërues për këtë sesion"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Burim i Hapur",
+    "title": "Çdo përditësim aplikacioni Android. Një qendër private.",
+    "lead": "ApkUp zbulon, verifikon dhe instalon në mënyrë autonome përditësimet e aplikacioneve nëpër Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab dhe Codeberg — pa reklama, pa gjurmim dhe me instalime të heshtura në sfond përmes Shizuku ose Root.",
+    "downloadPrefix": "Shkarko",
+    "downloadSuffix": "",
+    "qrCode": "Kodi QR",
+    "share": "Shpërndaj",
+    "linkCopied": "Lidhja u kopjua!",
+    "meta": "Android 10.0 – 17 (API 29+) • Verifikuar me SHA-256 • 9 gjuhë",
+    "androidDetected": "📱 Instalo drejtpërdrejt në këtë pajisje Android",
+    "sideloadTrigger": "Si të instaloni APK të panjohura dhe të zhbllokoni bllokimin 24h të Google?",
+    "popoverTitle": "Udhëzues i shpejtë instalimi (Android 10–17)",
+    "popoverStep1": "Prekni APK-në e shkarkuar dhe aktivizoni “Lejo nga ky burim”.",
+    "popoverStep2": "Bllokimi i ri 24h Play Protect (2026/27): Opsionet e zhvilluesit (7× Numri i ndërtimit) → Aplikacione nga zhvillues të paverifikuar → Rinis → Pas 24h zgjidhni Lejo pa afat.",
+    "popoverInstallGuide": "Udhëzuesi i instalimit →",
+    "popoverGoogleLock": "Bllokimi 24h i Google →",
+    "screenAlt": "Ekrani Përditësimet i ApkUp me përditësimet e disponueshme dhe butonin e instalimit në grup",
+    "trust": [
+      "Zero reklama dhe zero telemetri",
+      "Burime të pavarura përditësimi",
+      "Verifikim i nënshkrimit APK",
+      "Ruajtje lokale me Google Tink"
+    ]
+  },
+  "bento": {
+    "title": "Ndërtuar për përditësime pa mundim dhe besim kriptografik",
+    "subtitle": "Përdorshmëri e pastër Material 3 Expressive në sipërfaqe, e mbështetur nga kontrolle të verifikueshme sigurie dhe kontroll i avancuar nën të.",
+    "cards": [
+      {
+        "badge": "7+ Burime",
+        "title": "Zbulim me shumë burime, përparësi dhe fiksim",
+        "desc": "Kontrolloni përditësimet në Google Play, APKMirror (.apkm + rezervë Cloudflare), F-Droid Index V2 me ndryshime RFC 7396, IzzyOnDroid, GitHub, GitLab (përfshirë nëngrupe të ndërfutura) dhe Codeberg / Forgejo të vetë-strehuar. Renditni përparësinë me zvarritje dhe fiksoni aplikacione individuale te depoja e preferuar."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Instalime të heshtura në sfond",
+        "desc": "Instalime automatike në sfond përmes Shizuku (pa Root) ose Root opsional (su), të mbrojtura nga rregullat vetëm Wi-Fi, vetëm gjatë karikimit dhe dritaret kohore aktive."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Verifikim sigurie në thellësi",
+        "desc": "Verifikon certifikatat e nënshkrimit APK kundrejt aplikacionit të instaluar, vërteton shumat SHA-256, kontrollon përputhshmërinë minSdk / ABI, bllokon uljet e versionit dhe kodon tokenët me Google Tink AES-256-GCM."
+      },
+      {
+        "badge": "Auto-Import & Yje",
+        "title": "Import Obtainium, ObtainX dhe depove me yll",
+        "desc": "Auto-importoni rezervat ApkUp së bashku me skedarët Obtainium, ObtainX dhe App Watcher me një prekje, eksportoni konfigurimet në JSON ose ktheni depot tuaja me yll në GitHub, GitLab dhe Codeberg në aplikacione të ndjekura."
+      },
+      {
+        "badge": "Rikthim + SAF",
+        "title": "Kopje rikthimi, Listë vëzhgimi dhe Ruaj APK",
+        "desc": "Ndiqni aplikacionet e painstaluara, rezervoni APK-të ekzistuese (përfshirë ndarjet) para përditësimit, mbani shkarkimet e verifikuara në një memorie të zgjuar 24h dhe eksportoni paketa .apk ose .apks në çdo dosje SAF."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, kanale paralëshimi dhe vetë-përditësues",
+        "desc": "Temat Brand Amber dhe Off-White, Ngjyra dinamike opsionale (Material You), shirit lundrimi përshtatës për tableta, kanale Beta/RC/Alpha/Nightly për çdo aplikacion dhe vetë-përditësues i verifikuar me SHA256SUMS me kanal Beta opsional."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Dizajnuar për ergonomi me një dorë",
+    "subtitle": "Eksploroni ndërfaqen reale të aplikacionit — kaloni mes ekraneve më poshtë ose prekni parapamjen e telefonit për ta zmadhuar.",
+    "tablistAria": "Pamjet e ekranit të aplikacionit",
+    "pauseAria": "Pezullo rrotullimin automatik të pamjeve",
+    "playAria": "Rinis rrotullimin automatik të pamjeve",
+    "lightboxAria": "Parapamja e ekranit",
+    "closePreviewAria": "Mbyll parapamjen",
+    "screens": {
+      "updates": {
+        "label": "Përditësimet",
+        "title": "Një prekje për përditësim, ose përzgjedhje në grup me shtypje të gjatë",
+        "desc": "Shihni ndryshimet e versionit, shënimet e lëshimit, etiketat e burimeve dhe ecurinë live të WorkManager me kohën e mbetur në një pamje të qetë Material 3 Expressive.",
+        "alt": "Ekrani Përditësimet i ApkUp"
+      },
+      "details": {
+        "label": "Detajet e përditësimit",
+        "title": "Transparencë e plotë para çdo instalimi",
+        "desc": "Shqyrtoni shënimet e ndryshimeve, ruani APK individuale ose paketa .apks, anashkaloni një version specifik ose shpërfillni një aplikacion përgjithmonë.",
+        "alt": "Ekrani Detajet e përditësimit i ApkUp"
+      },
+      "apps-list": {
+        "label": "Lista e aplikacioneve",
+        "title": "Menaxhoni aplikacionet e instaluara të përdoruesit dhe sistemit",
+        "desc": "Ndarje e pastër mes aplikacioneve të përdoruesit dhe sistemit me kërkim të menjëhershëm, seksione A–Z, Listë vëzhgimi dhe filtra burimesh.",
+        "alt": "Ekrani Lista e aplikacioneve i ApkUp"
+      },
+      "apps-grid": {
+        "label": "Rrjeta e aplikacioneve",
+        "title": "Kaloni mes pllakave kompakte dhe listës së detajuar",
+        "desc": "Ndryshoni dendësinë e shfaqjes në çast dhe filtroni sipas GitHub/Sideload, Të vëzhguara ose Të përditësuara së fundmi.",
+        "alt": "Ekrani Rrjeta e aplikacioneve i ApkUp"
+      },
+      "app-actions": {
+        "label": "Veprimet e aplikacionit",
+        "title": "Lidhje të personalizuara, kanale paralëshimi dhe fiksim burimi",
+        "desc": "Fiksoni aplikacione individuale te një burim i preferuar, konfiguroni kanale Beta/RC/Alpha/Nightly ose lidhni depo të personalizuara GitHub/GitLab/Codeberg.",
+        "alt": "Ekrani Veprimet e aplikacionit i ApkUp"
+      },
+      "sources": {
+        "label": "Burimet dhe Tema",
+        "title": "Renditni burimet dhe personalizoni Material 3 Expressive",
+        "desc": "Renditni përparësinë e burimeve me zvarritje, aktivizoni Ngjyrën dinamike (Material You) ose kaloni mes temave E errët, E çelët Off-White dhe Sistemi.",
+        "alt": "Ekrani Burimet dhe Tema i ApkUp"
+      },
+      "schedule": {
+        "label": "Sfondi dhe Shizuku",
+        "title": "Përditësime opsionale të heshtura në sfond me Shizuku dhe Root",
+        "desc": "Konfiguroni rregullat vetëm Wi-Fi dhe karikim, dritaret kohore aktive, kopjet automatike të rikthimit dhe instalimet Shizuku ose Root (su).",
+        "alt": "Ekrani Sfondi dhe Shizuku i ApkUp"
+      },
+      "about": {
+        "label": "Rezervat dhe Rreth",
+        "title": "Sinkronizimi Obtainium, vetë-përditësuesi dhe kanali Beta",
+        "desc": "Importoni/eksportoni konfigurime JSON Obtainium, rezervoni të gjitha cilësimet, eksportoni regjistra diagnostikë të pastruar ose provoni versionet beta të ApkUp.",
+        "alt": "Ekrani Rezervat dhe Rreth i ApkUp"
+      },
+      "whats-new": {
+        "label": "Çfarë ka të re",
+        "title": "Regjistër ndryshimesh në aplikacion i grupuar sipas muajit",
+        "desc": "Shënime të pastra lëshimi të grupuara sipas muajve realë me shiritat kryesorë dhe shpjegime të thjeshta për përdoruesin.",
+        "alt": "Ekrani Çfarë ka të re i ApkUp"
+      },
+      "history": {
+        "label": "Historiku i përditësimeve",
+        "title": "Historiku i përditësimeve me kopje rikthimi",
+        "desc": "Çdo përditësim regjistrohet lokalisht me lidhje të shpejta rikthimi për të rivendosur versionet e mëparshme kur nevojitet.",
+        "alt": "Ekrani Historiku i përditësimeve i ApkUp"
+      }
+    }
+  },
+  "sources": {
+    "title": "Të gjitha burimet tuaja të aplikacioneve, të bashkuara dhe me përparësi",
+    "subtitle": "Pëlqimi në nisjen e parë garanton zero kërkesa të jashtme derisa të zgjidhni çfarë të aktivizoni. Renditni përparësitë globalisht ose fiksoni aplikacione individuale.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Lëshimet",
+        "desc": "Lidhje të integruara FOSS, kontrolle GraphQL në grup me PAT opsional, filtra regex për skedarët dhe verifikim SHA-256."
+      },
+      "gitlab": {
+        "tag": "Nëngrupe të ndërfutura",
+        "desc": "Mbështet gitlab.com dhe instancat e vetë-strehuara, përfshirë shtigjet e nëngrupeve me shumë nivele dhe tokenët e izoluar sipas pritësit."
+      },
+      "codeberg": {
+        "tag": "Gati për Self-Hosted",
+        "desc": "Ndiqni lëshimet drejtpërdrejt nga instancat Codeberg, Forgejo ose Gitea me përshtatje automatike të arkitekturës."
+      },
+      "fdroid": {
+        "tag": "Ndryshime RFC 7396 + TOFU",
+        "desc": "Ndryshime inkrementale native Index V2 me verifikim kriptografik të certifikatave JAR dhe paracaktime të personalizuara HTTPS."
+      },
+      "izzy": {
+        "tag": "Index V2 i nënshkruar",
+        "desc": "Krahasim lokal i versioneve pa rrjedhje të dhënash kundrejt indekseve të nënshkruara IzzyOnDroid — lista juaj e aplikacioneve mbetet në pajisje."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Shkarkime direkte në aplikacion dhe nxjerrje e paketave të ndara .apkm me WebView automatik Cloudflare dhe rezervë në shfletues."
+      },
+      "playstore": {
+        "tag": "Delta anonim",
+        "desc": "Sesione anonime Play Store drejtpërdrejt në pajisje (pa server të jashtëm shpërndarës) me profil të minimizuar pajisjeje — pa llogari Google."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Kontrollon lëshimet zyrtare në GitHub me vërtetim SHA256SUMS + certifikatë dhe një kanal opsional Beta."
+      }
+    },
+    "quickTest": {
+      "title": "Test i shpejtë URL:",
+      "placeholder": "https://github.com/owner/repo ose https://gitlab.com/group/sub/repo",
+      "ariaLabel": "URL e depos ose dyqanit",
+      "checkerLink": "Kontrolluesi JSON Obtainium →",
+      "hint": "Klikoni një shembull ose ngjisni çdo URL depoje",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Mbështetet nativisht — mbështet grupimin GraphQL (me PAT), filtrat regex të skedarëve dhe verifikimin SHA-256."
+        },
+        "gitlab": {
+          "source": "GitLab (përfshirë nëngrupet)",
+          "msg": "Mbështetet nativisht — trajton shtigjet e nëngrupeve me shumë nivele dhe tokenët personalë të izoluar sipas pritësit."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Mbështetet nativisht — përshtatje automatike ABI dhe mbështetje për instancat e vetë-strehuara Forgejo/Gitea."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Mbështetet nativisht — përdor ndryshime inkrementale RFC 7396 me verifikim kriptografik të gjurmës JAR."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Mbështetet nativisht — shkarkime direkte në aplikacion, nxjerrje e paketave .apkm dhe rezervë Cloudflare WebView."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Mbështetet në mënyrë anonime — kontrollon përditësimet e përputhshme drejtpërdrejt në pajisje pa llogari Google ose server të jashtëm."
+        },
+        "custom": {
+          "source": "Pritës i personalizuar",
+          "msg": "Mund të jetë një GitLab, Forgejo i vetë-strehuar ose depo e personalizuar HTTPS F-Droid — shtojeni përmes Lidhjes së depos ose F-Droid ?fingerprint= te Cilësimet."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Opsionale • Shizuku ose Root (su)",
+      "title": "Përditësime opsionale të heshtura në sfond",
+      "desc": "Instalimet standarde Android funksionojnë menjëherë pa asnjë konfigurim shtesë. Nëse dëshironi instalime automatike në sfond, lidhni ApkUp me Shizuku (pa Root) ose aktivizoni Root opsional (su) me rregulla për Wi-Fi dhe karikimin.",
+      "modeAria": "Modaliteti i instalimit",
+      "shizukuBtn": "Shizuku (Pa Root)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Udhëzuesi i konfigurimit Shizuku",
+      "rootGuideBtn": "Udhëzuesi Root dhe sfondi",
+      "shizukuSteps": [
+        {
+          "title": "Nisni Shizuku përmes Korrigjimit me valë",
+          "desc": "Aktivizoni Shizuku në Android 11+ në më pak se një minutë pa zhbllokuar bootloader-in."
+        },
+        {
+          "title": "Jepni leje ApkUp dhe vendosni rregullat",
+          "desc": "Aktivizoni përditësimet e heshtura te Cilësimet dhe konfiguroni rregullat vetëm Wi-Fi, vetëm gjatë karikimit dhe orët e qeta."
+        },
+        {
+          "title": "Vetë-instalim i verifikuar me siguri rikthimi",
+          "desc": "Çdo APK kalon fillimisht kontrollet e nënshkrimit v2/v3 dhe përputhshmërisë, me kopje rezervë opsionale para përditësimit."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Jepni Superuser (su) një herë",
+          "desc": "Zgjidhni Root (su) te cilësimet e ApkUp dhe konfirmoni kërkesën Magisk / KernelSU / APatch."
+        },
+        {
+          "title": "pm-install direkt pa shërbimin Shizuku",
+          "desc": "Funksionon menjëherë pas çdo rinisjeje pa pasur nevojë për Korrigjimin me valë ose çiftimin ADB."
+        },
+        {
+          "title": "Rikthime direkte me një prekje",
+          "desc": "Root mundëson ulje të qeta versioni (-d) drejtpërdrejt nga Historiku i përditësimeve nëse një përditësim sjell probleme."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Shkarko ApkUp",
+    "subtitle": "Kërkon Android 10.0 (API 29) ose më të ri. GitHub Releases është versioni kryesor kanonik me SHA256SUMS përkatës.",
+    "recommended": "E rekomanduar",
+    "cardTitle": "GitHub Releases (APK e nënshkruar direkt)",
+    "cardDesc": "Artefakt zyrtar i nënshkruar nga CI me verifikim SHA256SUMS dhe mbështetje të integruar të vetë-përditësimit.",
+    "downloadPrefix": "Shkarko",
+    "downloadSuffix": "",
+    "qrCode": "Kodi QR",
+    "whatsNew": "Çfarë ka të re?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABI: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Pse ApkUp?",
+    "installUnknownApps": "Aplikacione të panjohura",
+    "googleLock": "Bllokimi 24h i Google",
+    "mirrorsTitle": "Pasqyra alternative dhe shuma kontrolli",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store dhe verifikim SHA-256 live.",
+    "mirrorsBtn": "Të 8 pasqyrat dhe SHA-256 →",
+    "supportTitle": "Mbështetni zhvillimin e ApkUp",
+    "supportDesc": "ApkUp është falas, pa reklama dhe me burim të hapur. Nëse ju kursen kohë duke i mbajtur aplikacionet të përditësuara, jepni një yll depos në GitHub ose blini një kafe.",
+    "starOnGithub": "Yll në GitHub",
+    "shareWebsite": "Shpërndaj faqen",
+    "linkCopied": "Lidhja u kopjua!"
+  },
+  "permissions": {
+    "title": "Leje transparente dhe kriptim lokal",
+    "subtitle": "Çdo leje Android nga AndroidManifest.xml e shpjeguar me gjuhë të thjeshtë. Preferencat dhe tokenët opsionalë kodohen me Google Tink (AES-256-GCM).",
+    "privacyLink": "Politika e privatësisë →",
+    "securityLink": "Arkitektura e sigurisë →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Shqyrton aplikacionet e instaluara dhe certifikatat e nënshkrimit",
+        "desc": "Përdoret rreptësisht në pajisje për të lexuar emrat e paketave të instaluara, kodet e versionit dhe certifikatat v2/v3, që ApkUp të zbulojë përditësimet dhe të bllokojë mospërputhjet."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Instalon APK të verifikuara dhe përditësime të qeta",
+        "desc": "Kërkohet për t’ia dorëzuar paketat e verifikuara PackageInstaller-it të sistemit ose një sesioni të autorizuar Shizuku dhe për të kryer përditësime pa ndërhyrje në Android 12+."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Çinstalon aplikacione dhe rikthime të udhëzuara pa Root",
+        "desc": "Përdoret vetëm kur nisni shprehimisht çinstalimin e një aplikacioni ose një rikthim me dy hapa pa Root te një version i mëparshëm APK i ruajtur."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Merr përditësime vetëm nga burimet e miratuara",
+        "desc": "Asnjë kërkesë e jashtme nuk ndodh para pëlqimit në nisjen e parë. Përdoret vetëm për të pyetur burimet e aktivizuara përmes HTTPS dhe për të zbatuar rregullin vetëm Wi-Fi."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Shkarkime të besueshme në grup me kohë të mbetur live",
+        "desc": "Mundëson shërbimet në plan të parë AndroidX WorkManager për sinkronizimin e të dhënave dhe detyrat e transferimit të nisura nga përdoruesi për grupe të mëdha përditësimesh."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Njoftime opsionale përditësimi dhe dridhje haptike",
+        "desc": "Leje opsionale për t’ju njoftuar rreth përditësimeve të disponueshme, përmbledhjeve të instalimeve në sfond dhe ecurisë së shkarkimit."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Besueshmëri opsionale e kontrolleve në sfond",
+        "desc": "Përjashtim opsional që mund ta jepni te Cilësimet në mënyrë që kontrollet e planifikuara në sfond të mos shtyhen nga kursyesit agresivë të baterisë."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Mbrojtje kundër tapjacking gjatë instalimeve",
+        "desc": "Pengon dritaret mbivendosëse keqdashëse të palëve të treta që të mbulojnë dialogët e ndjeshëm të instalimit ose lejeve ndërsa ApkUp është aktiv."
+      }
+    }
+  },
+  "faq": {
+    "title": "Pyetje të shpeshta",
+    "subtitle": "Përgjigje të qarta mbi lejet, kontrollet e nënshkrimit, privatësinë dhe kalimin nga përditësues të tjerë.",
+    "wikiCta": "Keni nevojë për udhëzues hap pas hapi? Hapni Wiki-n e ApkUp →",
+    "items": [
+      {
+        "q": "A më duhet Root për përditësime të heshtura në sfond?",
+        "a": "Jo. ApkUp mbështet Shizuku drejtpërdrejt, i cili jep leje të zgjeruara PackageInstaller në Android standard (Android 11+ përmes Korrigjimit me valë ose ADB) pa bërë root pajisjen. Root opsional (su) mbështetet gjithashtu për pajisjet që e kanë tashmë."
+      },
+      {
+        "q": "A kërkon kontrolli i Google Play Store llogarinë time Google?",
+        "a": "Jo. ApkUp gjeneron sesione anonime Play Store drejtpërdrejt në pajisje (asnjë server i palëve të treta nuk i sheh kërkesat tuaja) së bashku me një profil të minimizuar përputhshmërie (ABI CPU, Android SDK, dendësi dhe gjuhë) pa hyrje personale."
+      },
+      {
+        "q": "Si më mbron ApkUp nga APK-të e manipuluara ose të papërputhshme?",
+        "a": "Para çdo instalimi, ApkUp verifikon kriptografikisht certifikatat APK Signature Scheme v2/v3 kundrejt aplikacionit të instaluar, vërteton shumat SHA-256 dhe indekset e nënshkruara F-Droid, bllokon uljet e versionit, kontrollon minSdk/ABI dhe izolon nxjerrjen e .apkm kundër Zip-Slip."
+      },
+      {
+        "q": "A mund t’i transferoj aplikacionet e mia të ndjekura nga Obtainium ose App Watcher?",
+        "a": "Po. ApkUp përfshin një parapamje interaktive importi JSON nga Obtainium (për lidhjet e aplikacioneve, depot e personalizuara F-Droid dhe kandidatët e vëzhgimit), si edhe eksport JSON Obtainium dhe import direkt nga App Watcher."
+      },
+      {
+        "q": "Si funksionojnë vetë-përditësimet e ApkUp dhe kanali Beta?",
+        "a": "ApkUp kontrollon lëshimet zyrtare në GitHub (parazgjedhur vetëm të qëndrueshme) dhe vërteton shumat SHA256SUMS plus certifikatat e nënshkrimit para se të përditësohet. Te Cilësimet → Rreth aplikacionit mund të hyni kurdoherë në kanalin Beta dhe të ktheheni lehtësisht."
+      },
+      {
+        "q": "A mbledh ApkUp analitikë, raporte gabimesh apo telemetri?",
+        "a": "Zero. ApkUp nuk ka server zhvilluesi, reklama, SDK analitike apo telemetri. Pëlqimi në nisjen e parë garanton zero kërkesa rrjeti derisa të zgjidhni burimet, dhe cilësimet e tokenët ruhen të koduar me Google Tink (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Skanoni për ta shkarkuar në Android",
+    "closeAria": "Mbyll dialogun QR",
+    "whatsNewPrefix": "Çfarë ka të re në",
+    "fullChangelog": "Regjistri i plotë i ndryshimeve →",
+    "hint": "Tregon drejtpërdrejt te APK-ja më e fundit e nënshkruar në GitHub Releases."
+  },
+  "downloadsPage": {
+    "title": "Shkarkimet, pasqyrat dhe verifikimi SHA-256 — ApkUp",
+    "metaDesc": "Shkarkoni APK-në kanonike të nënshkruar të ApkUp nga GitHub Releases, verifikoni shumat SHA256SUMS dhe shfletoni të 8 pasqyrat zyrtare dhe të komunitetit.",
+    "h1": "Shkarkimet, pasqyrat dhe verifikimi",
+    "lead": "Parimi i artefaktit të vetëm: GitHub Releases ofron APK-në kanonike të nënshkruar nga CI dhe shumën e kontrollit SHA-256. Më poshtë gjeni verifikimin live dhe të 8 pasqyrat.",
+    "canonicalBadge": "Ndërtim CI i nënshkruar kanonik",
+    "cardTitle": "GitHub Releases (APK e nënshkruar direkt)",
+    "cardDesc": "APK universale me vetë-përditësues të integruar dhe verifikim kriptografik SHA-256.",
+    "downloadPrefix": "Shkarko",
+    "downloadSuffix": "",
+    "whatsNew": "Çfarë ka të re?",
+    "installUnknown": "Instalo aplikacione të panjohura →",
+    "googleLock": "Bllokimi 24h i Google →",
+    "shaTitle": "Shuma e kontrollit SHA-256 live",
+    "shaHelpAria": "Çfarë është SHA-256?",
+    "shaHelpBody": "Një shumës kontrolli SHA-256 është një gjurmë digjitale unike me 64 karaktere e APK-së. Nëse qoftë edhe një bajt i vetëm është ndryshuar ose dëmtuar, hash-i nuk do të përputhet.",
+    "shaHelpWiki": "Lexo udhëzuesin e plotë në Wiki →",
+    "shaLead": "Shuma SHA-256 live e skedarit më të fundit APK të nënshkruar nga GitHub Releases.",
+    "shaLoading": "Duke ngarkuar SHA-256…",
+    "shaUnavailable": "Shuma e kontrollit nuk është e disponueshme — hapni SHA256SUMS në GitHub Releases.",
+    "shaComparePlaceholder": "Ngjisni SHA-256 lokal për verifikim…",
+    "shaCompareAria": "Ngjisni hash-in lokal SHA-256 për verifikim",
+    "shaMatch": "Përputhet ✓",
+    "shaMismatch": "Nuk përputhet ✕",
+    "copy": "Kopjo",
+    "copied": "U kopjua ✓",
+    "cmdTitle": "Komanda lokale verifikimi",
+    "cmdHelpAria": "Si funksionojnë komandat lokale të verifikimit?",
+    "cmdHelpBody": "Ekzekutoni komandën për sistemin tuaj operativ në dosjen Shkarkimet për të llogaritur hash-in SHA-256 të skedarit dhe krahasojeni me shumën zyrtare majtas.",
+    "cmdHelpWiki": "Udhëzues hap pas hapi në Wiki →",
+    "officialMirrorsTitle": "Pasqyra zyrtare",
+    "officialMirrorsLead": "Mirëmbahen drejtpërdrejt krahas GitHub Releases.",
+    "communityMirrorsTitle": "Dyqanet e komunitetit dhe katalogët",
+    "communityMirrorsLead": "Platforma dhe katalogë të palëve të treta që indeksojnë ose strehojnë ApkUp.",
+    "mirrorBadges": {
+      "Zapstore": "Lëshime Nostr të nënshkruara",
+      "GitLab Releases": "Pasqyrë zyrtare",
+      "APKPure": "Përditësime me vonesë",
+      "itch.io": "Shkarkim direkt APK",
+      "Appteka": "I vjetruar",
+      "Komi Store": "Dyqan FOSS",
+      "AlternativeTo": "Vlerësime dhe info",
+      "Amazon Appstore": "I vjetruar"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Dyqan i decentralizuar aplikacionesh Android bazuar në Nostr me nënshkrime kriptografike të zhvilluesit.",
+      "GitLab Releases": "Pasqyrë e plotë e kodit burimor dhe e lëshimeve automatike e sinkronizuar nga main.",
+      "APKPure": "Pasqyrë APK e palëve të treta me rishikim manual; përditësimet mund të mbërrijnë me vonesë.",
+      "itch.io": "Faqe shpërndarjeje indie me shkarkim direkt APK dhe shënime versioni.",
+      "Appteka": "Listim i vjetër — nuk merr më versione aktuale. Parapëlqeni GitHub Releases.",
+      "Komi Store": "Dyqan aplikacionesh Android FOSS i kuruar nga komuniteti.",
+      "AlternativeTo": "Vlerësime nga komuniteti, etiketa veçorish dhe listim alternativash me burim të hapur.",
+      "Amazon Appstore": "Listim i vjetër — nuk merr më versione aktuale. Parapëlqeni GitHub Releases."
+    }
+  },
+  "changelogPage": {
+    "title": "Çfarë ka të re? — ApkUp",
+    "metaDesc": "Historiku mujor i lëshimeve i sinkronizuar nga regjistri i ndryshimeve i publikuar në aplikacionin ApkUp.",
+    "h1": "Çfarë ka të re?",
+    "lead": "Historiku mujor i lëshimeve i sinkronizuar nga regjistri i ndryshimeve i publikuar në aplikacionin ApkUp. Klikoni çdo muaj më poshtë për ta zgjeruar ose palosur.",
+    "langNote": "Shënimet e lëshimeve më poshtë shfaqen në anglisht (gjuha e regjistrit të publikuar në aplikacion).",
+    "filterAria": "Filtro lëshimet",
+    "filterAll": "Të gjitha lëshimet",
+    "filterFeature": "Përditësim veçorish",
+    "filterPatch": "Arnim dhe rregullim",
+    "searchPlaceholder": "Filtro regjistrin e ndryshimeve…",
+    "searchAria": "Filtro regjistrin e ndryshimeve",
+    "releasesWord": "lëshime"
+  },
+  "comparePage": {
+    "title": "Pse ApkUp? Krahasimi dhe Kontrolluesi i burimeve — ApkUp",
+    "metaDesc": "Krahasoni ApkUp me Obtainium, Aurora Store dhe F-Droid dhe testoni eksportin tuaj JSON Obtainium 100% jashtë linje.",
+    "h1": "Pse ApkUp? Krahasimi i veçorive",
+    "lead": "Si i bashkon ApkUp zbulimin automatik me shumë burime, verifikimin kriptografik dhe ndërveprimin me Obtainium krahasuar me aplikacionet e veçanta.",
+    "thCapability": "Aftësia / Veçoria",
+    "rows": [
+      {
+        "cap": "Skanim përditësimesh pa konfigurim për aplikacionet e instaluara",
+        "apkup": "✓ Automatikisht (7 burime)",
+        "obt": "✕ URL manuale për çdo aplikacion",
+        "aur": "✓ Vetëm Play Store",
+        "fdr": "✓ Vetëm F-Droid"
+      },
+      {
+        "cap": "Ekosistem i unifikuar (Play Store + FOSS + Git Forges + APKMirror në një aplikacion)",
+        "apkup": "✓ Të gjitha së bashku",
+        "obt": "◐ Pa Play Store",
+        "aur": "✕ Vetëm Play Store",
+        "fdr": "✕ Vetëm F-Droid"
+      },
+      {
+        "cap": "Përditësime anonime të Google Play Store pa llogari Google",
+        "apkup": "✓ I integruar (Aurora Delta)",
+        "obt": "✕ Nuk mbështetet",
+        "aur": "✓ I integruar",
+        "fdr": "✕ Nuk mbështetet"
+      },
+      {
+        "cap": "Shkarkime direkte APKMirror në aplikacion dhe instalim paketash të ndara .apkm",
+        "apkup": "✓ Nativ + Cloudflare WebView",
+        "obt": "◐ Vetëm ndjekje versioni",
+        "aur": "✕ Nuk mbështetet",
+        "fdr": "✕ Nuk mbështetet"
+      },
+      {
+        "cap": "Ndryshime inkrementale F-Droid Index V2 (RFC 7396) dhe fiksim certifikatash X.509 TOFU",
+        "apkup": "✓ Index V2 nativ + Ndryshime",
+        "obt": "◐ Shkarkim i plotë i indeksit",
+        "aur": "✕ Nuk mbështetet",
+        "fdr": "✓ Index V2 nativ"
+      },
+      {
+        "cap": "Pyetje në grup GitHub GraphQL, nëngrupe të ndërfutura GitLab dhe Codeberg/Forgejo",
+        "apkup": "✓ Mbështetje e plotë + filtra Regex",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Nuk mbështetet",
+        "fdr": "✕ Nuk mbështetet"
+      },
+      {
+        "cap": "Përparësi globale e burimeve (Zvarritje) dhe fiksim për aplikacion me rezervë",
+        "apkup": "✓ Përparësi + Fiksim",
+        "obt": "✕ Një burim për aplikacion",
+        "aur": "✕ Një burim",
+        "fdr": "◐ Vetëm përparësi depoje"
+      },
+      {
+        "cap": "Verifikim i nënshkrimit APK v2/v3 para instalimit dhe mbrojtje nga ulja e versionit",
+        "apkup": "✓ Kontroll apksig para instalimit",
+        "obt": "◐ Vetëm njoftim Android OS",
+        "aur": "◐ Vetëm njoftim Android OS",
+        "fdr": "✓ Nënshkrim i indeksit të depos"
+      },
+      {
+        "cap": "Kopje rezervë lokale automatike APK për rikthim (përfshirë split APK) para përditësimit",
+        "apkup": "✓ Deri në 2 GB + rikthim me 1 prekje",
+        "obt": "✕ E padisponueshme",
+        "aur": "✕ E padisponueshme",
+        "fdr": "◐ Vetëm arkivi i depos"
+      },
+      {
+        "cap": "Mbrojtje përputhshmërie minSdk dhe arkitekturë CPU ABI para instalimit",
+        "apkup": "✓ Parandalon ciklet e dështimit",
+        "obt": "◐ Përputhje emri skedari",
+        "aur": "✓ Profil pajisjeje",
+        "fdr": "✓ Të dhëna indeksi"
+      },
+      {
+        "cap": "Kanale paralëshimi globale dhe për aplikacion (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 kanale të ndara",
+        "obt": "◐ Çelës i përgjithshëm paralëshimi",
+        "aur": "✕ Vetëm e qëndrueshme / Play",
+        "fdr": "◐ Çelës i paqëndrueshëm"
+      },
+      {
+        "cap": "Përditësime të heshtura në sfond përmes Shizuku (pa Root) dhe Root opsional (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Shtojcë e privilegjuar"
+      },
+      {
+        "cap": "Dritare kohore aktive në sfond, orë të qeta dhe rregulla Wi-Fi / karikimi",
+        "apkup": "✓ Dritare kohore + rikuperim",
+        "obt": "◐ Interval + Wi-Fi/karikim",
+        "aur": "◐ Vetëm interval",
+        "fdr": "◐ Vetëm Wi-Fi / karikim"
+      },
+      {
+        "cap": "Listë vëzhgimi për aplikacione të painstaluara + import/eksport Obtainium dhe App Watcher",
+        "apkup": "✓ Obtainium dypalësh + Watcher",
+        "obt": "✓ Vetëm ndjekje + JSON",
+        "aur": "✕ Pa sinkronizim Obtainium",
+        "fdr": "✕ Pa sinkronizim Obtainium"
+      },
+      {
+        "cap": "Eksport skedarësh .apk ose paketash të ndara .apks në çdo dosje SAF dhe memorie 24h",
+        "apkup": "✓ Ruaj APK / .apks + memorie 24h",
+        "obt": "◐ Dosje standarde shkarkimi",
+        "aur": "✓ Eksport pakete",
+        "fdr": "◐ Vetëm memorie"
+      },
+      {
+        "cap": "Kodim harduerik i tokenëve Google Tink AES-256-GCM dhe izolim pritësish",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Ruajtje aplikacioni",
+        "aur": "◐ Ruajtje aplikacioni",
+        "fdr": "✓ Nuk kërkon tokene"
+      }
+    ],
+    "checkerTitle": "Kontrolluesi i Obtainium dhe burimeve",
+    "checkerLead": "100% jashtë linje në shfletuesin tuaj — asgjë nuk ngarkohet. Ngjitni një eksport JSON Obtainium ose zgjidhni një skedar për të parë se si i lidh ApkUp aplikacionet dhe depot tuaja F-Droid.",
+    "chooseFile": "Zgjidh skedar JSON Obtainium",
+    "loadSample": "Ngarko eksport shembull",
+    "textareaAria": "Përmbajtja e eksportit JSON Obtainium",
+    "report": {
+      "invalidJson": "Format i pavlefshëm JSON. Kontrolloni eksportin tuaj Obtainium.",
+      "appsFound": "aplikacione të analizuara",
+      "supported": "Mbështetet",
+      "custom": "E personalizuar / Rezervë",
+      "empty": "Nuk u gjet asnjë varg apps në JSON."
+    }
+  },
+  "privacyPage": {
+    "title": "Politika e privatësisë — ApkUp",
+    "metaDesc": "Zero telemetri, ruajtje në pajisje dhe detaje të kredencialeve të koduara për ApkUp.",
+    "h1": "Politika e privatësisë",
+    "lead": "Përditësimi i fundit: 24 nëntor 2026 • Bazuar në PRIVACY.md në depon e ApkUp.",
+    "onDeviceBadge": "✓ 100% Në pajisje",
+    "onDeviceItems": [
+      "Skanim aplikacionesh, përputhje versionesh dhe verifikim SHA-256",
+      "Tokenë të mbrojtur me harduer Google Tink (AES-256-GCM)"
+    ],
+    "neverSentBadge": "✕ Nuk dërgohet kurrë",
+    "neverSentItems": [
+      "Zero telemetri, gjurmues gabimesh apo ID reklamash",
+      "Asnjë server zhvilluesi, llogari përdoruesish apo analitikë"
+    ],
+    "s1Title": "1. Pa server zhvilluesi, analitikë apo reklama",
+    "s1Items": [
+      "Nuk ka serverë ApkUp, serverë proxy apo baza të dhënash që regjistrojnë kërkesat ose adresat IP të përdoruesve.",
+      "Pa regjistrim, llogari përdoruesish, gjurmues gabimesh (Firebase, Sentry, Crashlytics) apo telemetri sjelljeje.",
+      "Nuk mbledh kurrë IMEI, numra serikë hardueri, adresa MAC apo ID reklamash."
+    ],
+    "s2Title": "2. Pëlqim i shprehur për burimet dhe aktiviteti i rrjetit",
+    "s2Items": [
+      "Në nisjen e parë, ApkUp shfaq dialogun Zgjidhni burimet e përditësimit — më parë nuk kryhet asnjë kërkesë e jashtme.",
+      "Indekset F-Droid dhe IzzyOnDroid shkarkohen dhe krahasohen lokalisht në pajisjen tuaj pa transmetuar listën e aplikacioneve.",
+      "Kontrollet e Google Play gjenerojnë sesione anonime drejtpërdrejt në pajisje pa server të jashtëm shpërndarës, duke përdorur një profil të minimizuar përputhshmërie — nuk përdoret asnjë llogari personale Google."
+    ],
+    "s3Title": "3. Ruajtje lokale e koduar dhe auditim",
+    "s3Body": "Të gjitha preferencat, lidhjet dhe tokenët opsionalë API ruhen të koduar përmes Google Tink (AES-256-GCM) të mbështetur nga Android Keystore. Rezervat në re dhe HTTP i pakoduar janë të çaktivizuara.",
+    "s4Title": "4. Faqja shoqëruese (durcheins.github.io/apkup)",
+    "s4Items": [
+      "E strehuar statikisht në GitHub Pages (github.io) me zero cookie gjurmuese të palës së parë, SDK analitike ose rrjete reklamash.",
+      "Seksioni Mbështetje integron butonin zyrtar live të GitHub Sponsors (<iframe> nga github.com/sponsors/DurchEins/button), i cili dërgon një kërkesë shfletuesi te GitHub kur ngarkohet.",
+      "Pyetjet opsionale nga shfletuesi te GitHub API (api.github.com) marrin metadatat e lëshimit më të fundit dhe numrin e yjeve; Google Fonts ofron tipografinë e faqes."
+    ],
+    "viewGithub": "Shiko PRIVACY.md në GitHub"
+  },
+  "securityPage": {
+    "title": "Politika e sigurisë — ApkUp",
+    "metaDesc": "Versionet e mbështetura, verifikimi kriptografik i nënshkrimit APK dhe SHA-256 dhe raportimi i përgjegjshëm i dobësive për ApkUp.",
+    "shieldBadge": "Zero gjurmim • Nënshkrim APK v2/v3",
+    "h1": "Politika dhe arkitektura e sigurisë",
+    "lead": "Dokumentacion i plotë i sigurisë bazuar në SECURITY.md — duke mbuluar versionet e mbështetura, verifikimin kriptografik dhe raportimin e përgjegjshëm të dobësive.",
+    "supportedTitle": "Versionet e mbështetura",
+    "supportedLead": "Ne ofrojmë aktivisht arna sigurie për versionet e mëposhtme të ApkUp:",
+    "thVersion": "Versioni",
+    "thStatus": "Gjendja",
+    "orNewer": "ose më i ri",
+    "statusSupported": "✓ Mbështetet",
+    "statusEol": "✕ Fundi i ciklit",
+    "archTitle": "Arkitekturë sigurie në thellësi",
+    "archLead": "ApkUp zbaton verifikim me shumë shtresa në çdo fazë të ciklit të përditësimit:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Verifikim kriptografik i nënshkrimit APK",
+        "body": "Përpara dorëzimit të çdo APK-je të shkarkuar ose pakete të ndarë .apkm te PackageInstaller, Shizuku ose Root (su), ApkIntegrityVerifier verifikon certifikatat APK Signature Scheme v2/v3 kundrejt aplikacionit të instaluar dhe bllokon mospërputhjet ose uljet e versionit."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Indekse të nënshkruara F-Droid / IzzyOnDroid dhe shuma SHA-256",
+        "body": "Indekset e depove (entry.jar / index-v1.jar) verifikohen kundrejt gjurmëve X.509 SHA-256 prej 64 karakteresh heksadecimale të fiksuara, dhe APK-të e shkarkuara (përfshirë vetë-përditësimet e ApkUp përmes SHA256SUMS) vërtetohen kundrejt shumave të pritura SHA-256."
+      },
+      {
+        "badge": "Mbrojtje Zip-Slip + cacheDir",
+        "title": "Izolim i forcuar i arkivave dhe ruajtjes",
+        "body": "Të gjitha shkarkimet qëndrojnë në ruajtjen e brendshme private të aplikacionit (cacheDir), paketat e ndara .apkm zbatojnë kufij të rreptë kundër Zip-Slip dhe bombave të çkompresimit, dhe trafiku HTTP i pakoduar e rezervat në re janë çaktivizuar rreptësisht."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Kredenciale të koduara dhe izolim pritësish",
+        "body": "Preferencat lokale dhe tokenët opsionalë kodohen me Google Tink (AES-256-GCM përmes Android Keystore). Kokët Authorization fiksohen rreptësisht te pritësit API të synuar dhe hiqen në ridrejtimet drejt domeneve të tjera."
+      }
+    ],
+    "disclosureTitle": "Raportimi i një dobësie",
+    "disclosureBody": "Nëse zbuloni një dobësi të mundshme sigurie brenda ApkUp (veçanërisht lidhur me verifikimin e nënshkrimit APK, nxjerrjen e arkivave .apkm, Shizuku IPC / ekzekutimin opsional Root su, ruajtjen e kredencialeve ose transportin në rrjet), ju lutemi MOS e publikoni atë në GitHub Issues publike, diskutime ose rrjete sociale.",
+    "disclosureSteps": [
+      "Përdorni raportimin konfidencial Private Vulnerability Reporting të GitHub.",
+      "Përshkruani hollësisht problemin, hapat e riprodhimit, versionet e prekura dhe përfshini një proof-of-concept nëse është i disponueshëm.",
+      "Do t’i shqyrtojmë menjëherë raportet e marra, do të hetojmë shtrirjen dhe do të lëshojmë një rregullim përpara çdo publikimi publik."
+    ],
+    "reportBtn": "Raporto një dobësi (Konfidenciale)",
+    "viewGithub": "Shiko SECURITY.md në GitHub"
+  },
+  "sideloadingPage": {
+    "title": "Instalimi i aplikacioneve të panjohura (APK Sideloading) — ApkUp",
+    "metaDesc": "Udhëzues hap pas hapi për aktivizimin e lejes Instalo aplikacione të panjohura në Android 10–17, përdorimin e Shizuku ose ADB dhe trajtimin e bllokimit 24-orësh të Google.",
+    "badge": "Android 10 – 17 • Udhëzues Sideloading",
+    "h1": "Instalimi i aplikacioneve të panjohura në Android",
+    "lead": "Si të aktivizoni lejen e Android “Instalo aplikacione të panjohura” në 30 sekonda — ose të përdorni Shizuku, ADB apo Root për përditësime të heshtura në sfond.",
+    "way1Badge": "Android standard • 30 sekonda",
+    "way1Title": "Leja klasike “Instalo aplikacione të panjohura”",
+    "way1Steps": [
+      {
+        "title": "Shkarkoni dhe hapni APK-në më të fundit të nënshkruar",
+        "bodyBefore": "Shkarkoni skedarin më të fundit të nënshkruar .apk(Up) përmes",
+        "bodyLink": "faqes Shkarkimet",
+        "bodyAfter": "ose GitHub Releases dhe prekni skedarin në shfletues ose në menaxherin e skedarëve."
+      },
+      {
+        "title": "Aktivizoni “Lejo nga ky burim”",
+        "body": "Kur Android ju kërkon, prekni Cilësimet, aktivizoni Lejo nga ky burim për shfletuesin tuaj dhe prekni Instalo."
+      },
+      {
+        "title": "Jepni lejen një herë edhe për ApkUp",
+        "body": "Në përditësimin tuaj të parë në ApkUp, jepni të njëjtën leje për ApkUp një herë — ose përdorni Shizuku/Root për përditësime plotësisht të heshtura."
+      }
+    ],
+    "powerTitle": "Rruga për përdorues të avancuar përmes Shizuku ose ADB",
+    "powerDesc": "Instalimi përmes Shizuku (Korrigjimi me valë në Android 11+), adb install -r ApkUp.apk nga një PC ose Root (su) përdor drejtpërdrejt kanalin e zhvilluesve të instaluesit të paketave Android.",
+    "generalWiki": "Wiki i përgjithshëm →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Paralajmërim • Bllokimi 2026 / 2027",
+    "lockTitle": "I bllokuar nga bllokimi 24h i zhvilluesit të Google?",
+    "lockDesc": "Google Play Protect po vendos verifikimin e detyrueshëm të identitetit të zhvilluesit dhe një pritje 24-orëshe në Opsionet e zhvilluesit. Mësoni si t’i zhbllokoni përgjithmonë APK-të e paverifikuara dhe pse mbështesim Keep Android Open.",
+    "lockBtn": "⚠ Bllokimi 24h dhe Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ Bllokimi 24h i Google dhe Keep Android Open — ApkUp",
+    "metaDesc": "Analizë e detajuar dhe udhëzues zhbllokimi të përhershëm për bllokimin 24-orësh të verifikimit të zhvilluesve Google (2026/2027), zgjidhjet ADB/Shizuku dhe Keep Android Open.",
+    "backLink": "← Kthehu te Instalimi i aplikacioneve të panjohura",
+    "alertPill": "SINJALIZIM KRITIK • KUFIZIM ANDROID 2026 / 2027",
+    "countdownPill": "Shtrirja globale: Jan 2027",
+    "h1": "Bllokimi 24h i Google dhe Keep Android Open",
+    "lead": "Android po përballet me kufizimin më të madh të sideloading-ut në historinë e tij. Duke filluar nga 30 shtatori 2026 (rajonet pilot) dhe globalisht në janar 2027, Google Play Protect bllokon APK-të nga zhvilluesit që nuk i kanë dorëzuar dokument identifikimi dhe çelësa Google-it — duke i detyruar përdoruesit në një pritje të fshehur 24-orëshe te Opsionet e zhvilluesit.",
+    "jumpStepsBtn": "Zhblloko bllokimin 24h hap pas hapi ↓",
+    "joinKaoBtn": "Bashkohu me Keep Android Open ↗",
+    "shareBtn": "Shpërndaj dhe paralajmëro të tjerët ↗",
+    "checkerBadge": "Kontroll me 2 klikime",
+    "checkerTitle": "A prekem nga bllokimi 24h i Google?",
+    "checkerQ1": "1. Pajisja përdor Google Play Services / Play Protect?",
+    "checkerQ1Yes": "Po (Android standard)",
+    "checkerQ1No": "Jo (GrapheneOS / Lineage / pa Google)",
+    "checkerQ2": "2. Si i instaloni ApkUp / aplikacionet FOSS?",
+    "checkerQ2Apk": "Prek APK-në direkt në telefon",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ I prekur: Kryeni një herë 4 hapat “Lejo pa afat” më poshtë.",
+    "checkerResultAdb": "✓ Anashkaluar: Instalimet me ADB / Shizuku / Root e anashkalojnë bllokimin 24h të Play Protect.",
+    "checkerResultDeGoogled": "✓ I paprekur: Pajisjet pa Google Play Services nuk kanë bllokim 24h.",
+    "factsBadge": "Afati dhe faktet",
+    "factsHeading": "Çfarë po vendos Google — dhe kur",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Zbatimi pilot aktiv",
+        "body": "Google Play Protect filloi zbatimin e verifikimit të detyrueshëm të zhvilluesve në vendet e para pilot (përfshirë Brazilin, Indonezinë, Singaporin dhe Tajlandën), duke bllokuar APK-të e paregjistruara."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Shtrirja globale e Play Protect",
+        "body": "Nga janari 2027, Google Play Services e shtrin këtë kufizim në mbarë botën në telefonat e certifikuar Android — edhe për aplikacione të pashpërndara kurrë në Play Store."
+      },
+      {
+        "date": "ID + ÇELËS",
+        "title": "ID dhe lidhje e detyrueshme paketash",
+        "body": "Autorët e pavarur duhet të ngarkojnë dokument identifikimi shtetëror, të paguajnë tarifë regjistrimi dhe të lidhin ID-në e çdo pakete dhe certifikatën e nënshkrimit në regjistrin qendror të Google."
+      }
+    ],
+    "whyBadge": "⚠ Pse ka rëndësi",
+    "whyHeading": "Nga një kompjuter i hapur te një platformë e mbyllur",
+    "whyItems": [
+      {
+        "title": "1. Humbisni kontrollin mbi pajisjen tuaj",
+        "body": "E bletë dhe e zotëroni telefonin tuaj, megjithatë Google Play Protect vendos nga larg se cili softuer lejohet të punojë nëse nuk kaloni nëpër një pritje 24-orëshe."
+      },
+      {
+        "title": "2. Efekt frenues mbi aplikacionet e pavarura dhe të privatësisë",
+        "body": "Zhvilluesit hobistë, studiuesit e sigurisë, studentët dhe krijuesit e orientuar nga privatësia që nuk munden ose nuk duan t’i dorëzojnë dokumente Google-it shënohen automatikisht si “të paverifikuar” dhe bllokohen."
+      },
+      {
+        "title": "3. Pengesa të krijuara për t’i kthyer përdoruesit në Play Store",
+        "body": "Kontrollet e vërteta kundër malware bëhen përmes nënshkrimeve kriptografike dhe kodit të riprodhueshëm — jo duke fshehur një çelës në Opsionet e zhvilluesit me pritje 24h dhe kurth rivendosjeje 7-ditore."
+      }
+    ],
+    "kaoTitle": "Mbështetni Keep Android Open",
+    "kaoBody": "Koalicioni Keep Android Open dokumenton shtrirjen, mobilizon zhvilluesit dhe përdoruesit në mbarë botën dhe ndërgjegjëson për ekosistemet e hapura celulare. Shpërndani fushatën ose mësoni më shumë në faqen e tyre.",
+    "kaoBannerBtn": "Baneri i fushatës ↗",
+    "impactBadge": "Ndikimi ditor • Rrugëdalje",
+    "impactTitle": "Çfarë do të thotë kjo për ju si përdorues",
+    "impactBody": "Pa zhbllokuar Opsionet e zhvilluesit, prekja e APK-ve direkte nga GitHub, GitLab, Codeberg ose faqe të pavarura mund të bllokohet nga Play Protect. Pasi të zgjidhni Lejo pa afat pas 24h — ose të përditësoni përmes ADB, Shizuku ose Root (su) — ApkUp vazhdon të punojë pa kufizime.",
+    "wikiChapterBtn": "Kapitulli Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Opsionet e zhvilluesit • Zhbllokim i përhershëm",
+    "unlockHeading": "Si të zhbllokoni përgjithmonë “Aplikacione nga zhvillues të paverifikuar”",
+    "unlockLead": "Ndiqni saktësisht këta 4 hapa një herë për pajisje për të vazhduar instalimin e ApkUp dhe aplikacioneve të pavarura me burim të hapur pa bllokime të ardhshme (klikoni çdo hap për ta shënuar):",
+    "checklistProgress": "Ecuria e listës",
+    "resetBtn": "Rivendos",
+    "steps": [
+      {
+        "title": "Aktivizoni Opsionet e zhvilluesit (7× Numri i ndërtimit)",
+        "body": "Hapni Cilësimet → Rreth telefonit (te Samsung: Informacioni i softuerit) dhe prekni Numrin e ndërtimit 7 herë derisa Android të konfirmojë “Tani jeni zhvillues!”.",
+        "chips": [
+          "Cilësimet",
+          "Rreth telefonit",
+          "Numri i ndërtimit (7×)"
+        ],
+        "toast": "🎉 Tani jeni zhvillues!"
+      },
+      {
+        "title": "Aktivizoni “Aplikacione nga zhvillues të paverifikuar”",
+        "body": "Hapni Cilësimet → Sistemi → Opsionet e zhvilluesit (ose kërkoni Opsionet e zhvilluesit te Cilësimet), gjeni Aplikacione nga zhvillues të paverifikuar dhe aktivizoni Lejo aplikacione nga zhvillues të paverifikuar.",
+        "chips": [
+          "Sistemi",
+          "Opsionet e zhvilluesit",
+          "Zhvillues të paverifikuar"
+        ]
+      },
+      {
+        "title": "Konfirmoni kyçjen e ekranit dhe rinisni pajisjen",
+        "body": "Verifikoni kodin PIN, modelin ose biometrinë kur kërkohet, pastaj rinisni telefonin. Kohëmatësi i detyrueshëm 24-orësh fillon menjëherë pas rinisjes.",
+        "icsBtn": "📅 Ruaj kujtesën 24h në kalendar (.ics)"
+      },
+      {
+        "title": "Pas 24 orësh: Zgjidhni “Lejo pa afat”",
+        "body": "Kthehuni te Opsionet e zhvilluesit → Aplikacione nga zhvillues të paverifikuar pasi të kalojnë 24 orët dhe zgjidhni Lejo pa afat."
+      }
+    ],
+    "trapTitle": "⚠ Kujdes nga kurthi i rivendosjes 7-ditore!",
+    "trapBody": "Android ofron një opsion të përkohshëm 7-ditor pranë Lejo pa afat. Nëse zgjidhni 7 ditë, Android riaktivizon automatikisht bllokimin pas një jave — duke ju detyruar të prisni sërish 24 orë. Zgjidhni gjithmonë Lejo pa afat!",
+    "trapTab7d": "Nëse zgjidhni “7 ditë”",
+    "trapTabForever": "Nëse zgjidhni “Lejo pa afat”",
+    "trapRes7d": "Dita 1–7: Lejuar → Dita 8: ✕ Bllokuar sërish automatikisht (+24h pritje e re!)",
+    "trapResForever": "Dita 1+: ✓ Zhbllokuar përgjithmonë — pa rivendosje 7-ditore!",
+    "compareBadge": "Krahasim",
+    "compareHeading": "Play Protect i bllokuar kundrejt Zhbllokuar / ADB dhe Shizuku",
+    "compareThScenario": "Skenari",
+    "compareThLocked": "Me bllokimin 24h aktiv",
+    "compareThSafe": "Zhbllokuar / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "APK direkt nga shfletuesi",
+        "locked": "✕ Bllokohet nëse autori s’ka ID Google",
+        "safe": "✓ Instalohet normalisht"
+      },
+      {
+        "scenario": "Përditësime me shumë burime ApkUp",
+        "locked": "⚠ Play Protect bllokon APK-të e paverifikuara",
+        "safe": "✓ Të 7 burimet punojnë pa pengesa"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Kanali i zhvilluesve mbetet i hapur",
+        "safe": "✓ Përditësime të heshtura në sfond"
+      }
+    ],
+    "adbHeading": "Rrugëdalje e menjëhershme e zhvilluesve (pa pritje 24h)",
+    "adbLead": "Nëse nuk prisni dot 24 orë, mund ta instaloni ApkUp menjëherë nga çdo PC përmes ADB (USB ose Korrigjim me valë) dhe pastaj të aktivizoni Shizuku ose Root brenda ApkUp:",
+    "copy": "Kopjo",
+    "copied": "U kopjua ✓",
+    "backUnknownBtn": "← Udhëzuesi i aplikacioneve të panjohura",
+    "generalWikiBtn": "Wiki i përgjithshëm →",
+    "quickJump": "Zgjidhja 24h ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki dhe Udhëzues — ApkUp",
+    "metaDesc": "Dokumentacioni i plotë referues me 22 kapituj i ApkUp që mbulon burimet e përditësimit, F-Droid Index V2, tokenët PAT, përditësimet e heshtura Shizuku dhe Root, importin JSON Obtainium, sideloading, bllokimin 24h të Google dhe zgjidhjen e problemeve.",
+    "h1": "Wiki dhe Dokumentacioni i ApkUp",
+    "lead": "Të 22 udhëzuesit zyrtarë në një vend të kërkueshëm — ndërroni kapitujt majtas ose kërkoni në të gjitha temat më poshtë.",
+    "langNote": "Shënim: Artikujt e plotë referues më poshtë janë të sinkronizuar nga GitHub Wiki në anglisht. Përmbledhjet e kapitujve, hapat e shpejtë dhe tabelat janë të përkthyera në gjuhën tuaj.",
+    "searchPlaceholder": "Kërko në të 22 udhëzuesit (p.sh. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Kërko në udhëzuesit Wiki",
+    "prevMatchAria": "Përputhja e mëparshme",
+    "nextMatchAria": "Përputhja tjetër",
+    "tocBtn": "Përmbajtja (12 kapituj)",
+    "techGroup": "Pasqyra teknike",
+    "minRead": "min lexim",
+    "openOnGithub": "Lexo artikullin e plotë në GitHub Wiki ↗",
+    "chapters": {
+      "home": {
+        "title": "Pasqyrë dhe nisje e shpejtë",
+        "lead": "ApkUp është një përditësues aplikacionesh Android me shumë burime në pajisje për Android 10–17 (API 29+). Kontrollon, verifikon dhe instalon përditësime në 7 ekosisteme pa telemetri apo serverë të zhvilluesit.",
+        "cards": [
+          {
+            "badge": "Pëlqimi së pari",
+            "title": "Zero thirrje rrjeti para zgjedhjes së burimeve",
+            "body": "Në nisjen e parë, ApkUp shfaq dialogun e shprehur Zgjidhni burimet e përditësimit. Vetëm burimet që aktivizoni pyeten përmes HTTPS."
+          },
+          {
+            "badge": "3 skeda kryesore",
+            "title": "Aplikacionet, Përditësimet dhe Cilësimet",
+            "body": "Menaxhoni aplikacionet e instaluara dhe Listën e vëzhgimit te Aplikacionet, kryeni përditësime të veçanta ose në grup te Përditësimet dhe konfiguroni burimet, oraret dhe rezervat te Cilësimet."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Mbrojtje kriptografike e nënshkrimit dhe ABI",
+            "body": "Çdo APK ose paketë .apkm e shkarkuar kontrollohet kundrejt certifikatës së nënshkrimit të instaluar, minSdk dhe CPU ABI përpara instalimit."
+          },
+          {
+            "badge": "Android 10–17 dhe 9 gjuhë",
+            "title": "Kërkesat, gjuhët dhe automatizimi opsional",
+            "body": "Punon në Android 10.0+ (API 29+) në 9 gjuhë (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Funksionon me kërkesat standarde Android ose në heshtje me Shizuku / Root (su)."
+          }
+        ],
+        "stepsTitle": "Nisje e shpejtë në hapjen e parë në 3 hapa",
+        "steps": [
+          {
+            "title": "Zgjidhni burimet aktive të përditësimit",
+            "body": "Aktivizoni F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror ose Google Play Store në panelin hyrës (e ndryshueshme kurdoherë te Cilësimet)."
+          },
+          {
+            "title": "Renditni përparësinë e burimeve dhe fiksimin opsional",
+            "body": "Zvarritni renditjen tuaj të preferuar të burimeve te Cilësimet (p.sh. GitHub → F-Droid → Play Store → APKMirror) ose fiksoni aplikacione specifike te Aplikacionet."
+          },
+          {
+            "title": "Skanoni dhe përditësoni (në mënyrë interaktive ose të heshtur)",
+            "body": "Tërhiqni për rifreskim te Përditësimet, shqyrtoni shënimet e lëshimit ose ruani APK-të përmes Detaje dhe instaloni aplikacione veç e veç ose prekni Instalo të gjitha."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Burimet e përditësimit, lidhja e depove dhe mbrojtja e nënshkrimit",
+        "lead": "Si i pyet ApkUp burimet, si funksionojnë lidhjet e personalizuara me 3 drejtime dhe pse ndodhin mospërputhje nënshkrimi kur ndryshohen ekosistemet.",
+        "cards": [
+          {
+            "badge": "Përparësi dhe fiksim",
+            "title": "Renditje globale përparësie me rezervë automatike",
+            "body": "ApkUp vlerëson burimet e aktivizuara sipas listës suaj të përparësisë. Fiksimi i një aplikacioni i jep përparësi atij burimi dhe kalon pastër te rezerva nëse nuk gjen përditësim."
+          },
+          {
+            "badge": "Lidhje 3-palëshe",
+            "title": "Lidhje të personalizuara GitHub, GitLab dhe Codeberg / Forgejo",
+            "body": "Lidhni çdo aplikacion të instaluar ose të vëzhguar me owner/repo, nëngrupe GitLab me shumë nivele (group/sub/project) ose instanca të vetë-strehuara GitLab/Forgejo."
+          },
+          {
+            "badge": "Filtrim skedarësh",
+            "title": "Përshtatje ABI, varianti FOSS dhe filtra Regex",
+            "body": "Zgjedh automatikisht skedarët arm64-v8a / armeabi-v7a / x86_64 para APK-ve universale, parapëlqen variantet FOSS/fdroid kur aktivizohen dhe mbështet filtra Regex të personalizuar."
+          },
+          {
+            "badge": "Mbrojtje nënshkrimi",
+            "title": "Pse Android bllokon ndryshimet e certifikatës mes burimeve",
+            "body": "Ndërtimet zyrtare F-Droid nënshkruhen me çelësin F-Droid, ndërsa ndërtimet GitHub/Play/IzzyOnDroid përdorin çelësin e zhvilluesit. ApkUp zbulon mospërputhjet para instalimit dhe prapë ju lejon të ruani APK-në."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Burimi",
+          "h2": "Protokolli dhe vërtetimi",
+          "h3": "Aftësi të veçanta"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + GraphQL në grup (me PAT opsional)",
+            "col3": "Lidhje të integruara FOSS, owner/repo i personalizuar, vetë-përditësues SHA256SUMS"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com dhe self-hosted + PAT opsional)",
+            "col3": "Mbështet shtigje nëngrupesh me shumë nivele (group/sub/project)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "API Lëshimesh Gitea/Forgejo (codeberg.org dhe pritës të personalizuar)",
+            "col3": "Gjetje direkte skedarësh me filtrim ABI dhe Regex"
+          },
+          {
+            "col1": "F-Droid & IzzyOnDroid",
+            "col2": "Index V2 i nënshkruar (entry.jar) + rezervë Index V1",
+            "col3": "Ndryshime inkrementale RFC 7396, fiksim X.509 TOFU, përputhje vetëm lokale"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/Feeds + rezervë Cloudflare WebView në aplikacion",
+            "col3": "Nxjerrje direkte .apk dhe paketash të ndara .apkm me pushim 10-min për aplikacion"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Sesion anonim direkt në pajisje (pa hyrje Google, pa server shpërndarës)",
+            "col3": "Profil i minimizuar pajisjeje (ABI, SDK, dendësi, gjuhë) dhe rikuperim HTTP 429"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "Depot F-Droid dhe Index V2",
+        "lead": "ApkUp ka një motor nativ F-Droid Index V2 me ndryshime inkrementale RFC 7396 JSON Merge Patch, verifikim kriptografik të certifikatave JAR dhe paracaktime me 1 prekje.",
+        "cards": [
+          {
+            "badge": "Ndryshime RFC 7396",
+            "title": "Deri në 95% më pak trafik në kontrollet e përsëritura",
+            "body": "Në vend që të shkarkojë një indeks të plotë mbi 50 MB çdo herë, ApkUp verifikon entry.jar dhe zbaton vetëm ndryshimin e vogël JSON që nga kontrolli i fundit."
+          },
+          {
+            "badge": "Fiksim X.509 TOFU",
+            "title": "Verifikim kriptografik i gjurmës",
+            "body": "Nënshkrimet JAR të depove verifikohen kundrejt gjurmës së fiksuar 64-shifrore heksadecimale SHA-256 të certifikatës X.509. Çdo indeks ose ndryshim i manipuluar refuzohet menjëherë."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Paracaktimi i depos",
+          "h2": "URL zyrtare e indeksit",
+          "h3": "Gjurma e certifikatës SHA-256 (Prefiks)"
+        },
+        "deepDives": [
+          {
+            "q": "Si të shtoni çdo depo të personalizuar HTTPS F-Droid",
+            "a": "Hapni Cilësimet → Burimet e përditësimit → IzzyOnDroid / F-Droid → Shto depo. Mund të ngjitni një lidhje të plotë ndarjeje F-Droid përfshirë ?fingerprint=<64-hex> ose ta lini gjurmën bosh në shtimin e parë që ApkUp të verifikojë nënshkrimin JAR dhe të shfaqë gjurmën për fiksimin Trust-On-First-Use (TOFU)."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "Konfigurimi i tokenëve personalë të qasjes për GitHub, GitLab dhe Codeberg",
+        "lead": "Depot publike punojnë menjëherë pa tokene. Shtimi i një tokeni personal vetëm për lexim heq kufijtë e API (60 → 5.000 kërkesa/orë në GitHub) dhe mundëson pyetjet në grup GraphQL.",
+        "cards": [
+          {
+            "badge": "5.000 req/h + GraphQL",
+            "title": "Token GitHub Fine-Grained (Vetëm lexim)",
+            "body": "Krijoni një token Fine-grained te github.com/settings/personal-access-tokens me Public Repositories (read-only) — nuk nevojiten leje shkrimi. ApkUp verifikon tokenin dhe shfaq kuotën e mbetur live."
+          },
+          {
+            "badge": "Shtrirja read_api",
+            "title": "Tokenët GitLab dhe Codeberg / Forgejo",
+            "body": "Për GitLab, krijoni një Personal Access Token me shtrirjen read_api. Për Codeberg ose Forgejo të vetë-strehuar, gjeneroni një token vetëm për lexim te User Settings → Applications."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Kodim harduerik dhe pastrim te ridrejtimet",
+            "body": "Tokenët kodohen lokalisht me Google Tink (AES-256-GCM) në Android Keystore. Ndërhyrësi OkHttp i ApkUp heq rreptësisht kokat Authorization në çdo ridrejtim te një pritës tjetër (p.sh. te serverët CDN)."
+          },
+          {
+            "badge": "Test me 1 prekje",
+            "title": "Panel i integruar i verifikimit të tokenit",
+            "body": "Prekni Verifiko tokenin te Cilësimet → Burimet e përditësimit → GitHub / GitLab për të konfirmuar vlefshmërinë, emrin e llogarisë dhe kuotën e mbetur API menjëherë."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Konfigurimi i Shizuku (Udhëzues i shpejtë)",
+        "lead": "Shizuku është plotësisht opsional — instalimet standarde Android funksionojnë pa të. Çiftimi i Shizuku mundëson përditësime të heshtura në sfond në pajisjet standarde Android 11+ pa root.",
+        "stepsTitle": "Konfigurimi me Korrigjim me valë (Android 11+ — pa PC ose Root)",
+        "steps": [
+          {
+            "title": "Instaloni Shizuku dhe aktivizoni Opsionet e zhvilluesit",
+            "body": "Instaloni aplikacionin zyrtar Shizuku (nga Google Play ose GitHub) dhe prekni Numrin e ndërtimit 7 herë te Cilësimet Android → Rreth telefonit për të hapur Opsionet e zhvilluesit."
+          },
+          {
+            "title": "Çiftoni Shizuku me Korrigjimin me valë",
+            "body": "Lidheni me Wi-Fi, prekni Çiftimi në Shizuku, hapni Opsionet e zhvilluesit → Korrigjimi me valë → Çifto pajisjen me kod çiftimi dhe jepni kodin 6-shifror te njoftimi i Shizuku."
+          },
+          {
+            "title": "Nisni Shizuku dhe autorizoni ApkUp",
+            "body": "Prekni Nis në Shizuku, pastaj hapni ApkUp → Cilësimet → Instalimi dhe automatizimi → aktivizoni Përdor Shizuku për instalime në sfond dhe prekni Lejo."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternativë: Nisja e Shizuku përmes PC (ADB) ose Root",
+            "a": "Në Android 10 (ose nëse parapëlqeni korrigjimin USB), ekzekutoni \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\" nga një PC. Në pajisjet me root, zgjidhni thjesht \"Start (for rooted devices)\" brenda Shizuku — ose përdorni çelësin direkt Root (su) në ApkUp."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku dhe instalimi në sfond (Arkitektura dhe mbrojtjet)",
+        "lead": "Vështrim i hollësishëm se si ApkUp drejton instalimet e pambikëqyrura në sfond, rezervën Root (su), rregullat Wi-Fi/karikim, dritaret kohore aktive dhe rikthimet.",
+        "cards": [
+          {
+            "badge": "Kanali IPC",
+            "title": "Sesion i privilegjuar PackageInstaller përmes Binder",
+            "body": "Pas kalimit të kontrolleve apksig v2/v3 dhe ABI, ApkUp transmeton APK-në e verifikuar (ose ndarjet .apkm të nxjerra) në një sesion të privilegjuar PackageInstaller përmes Shizuku Binder IPC ose su pm install-create."
+          },
+          {
+            "badge": "Siguria e vetë-përditësimit",
+            "title": "Vetë-përditësim i shtyrë në fund të grupit",
+            "body": "Kur përditëson disa aplikacione përfshirë vetë ApkUp, ApkUp instalon fillimisht të gjitha aplikacionet e tjera dhe planifikon përditësimin e vet të fundit që procesi të mos mbyllet në mes."
+          },
+          {
+            "badge": "Dritaret kohore",
+            "title": "Orët aktive, orët e qeta dhe rikuperimi automatik",
+            "body": "Kufizoni kontrollet në sfond dhe vetë-përditësimet në një dritare aktive (p.sh. 02:00–06:00 gjatë karikimit në Wi-Fi). Kontrollet e shtyra rikuperohen automatikisht në dritaren tjetër të lejuar."
+          },
+          {
+            "badge": "Kasaforta 2 GB e rikthimit",
+            "title": "Rezerva automatike para përditësimit dhe rikthim me 1 prekje",
+            "body": "Kur Kopjet rezervë për rikthim janë aktive, ApkUp arkivon APK-të bazë + split të instaluara aktualisht në ruajtjen private (deri në 2 GB LRU) para se të instalojë përditësimin."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Si funksionon rikthimi Root në vend (-r -d) kundrejt rikthimit të udhëzuar pa Root",
+            "a": "Android normalisht bllokon uljet e versionit nëse aplikacioni nuk çinstalohet fillimisht. Me Root (su), ApkUp mund të ekzekutojë një ulje në vend (pm install -r -d) duke ruajtur të dhënat e aplikacionit ku mbështetet. Pa Root, ApkUp ju udhëzon nëpër një rrjedhë të pastër me dy hapa: çinstalimin e versionit të ri dhe riinstalimin e menjëhershëm të APK-së së mëparshme të ruajtur (ose eksportimin e saj te Shkarkimet)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Udhëzuesi i migrimit dhe sinkronizimit Obtainium",
+        "lead": "Importoni pa pengesa konfigurimet tuaja ekzistuese Obtainium, depot e personalizuara F-Droid dhe listat e vëzhgimit në ApkUp — ose eksportoni lidhjet tuaja ApkUp përsëri në Obtainium JSON.",
+        "stepsTitle": "Migrimi nga Obtainium në 3 hapa",
+        "steps": [
+          {
+            "title": "Eksportoni skedarin tuaj JSON në Obtainium",
+            "body": "Në Obtainium, hapni Import/Export → Obtainium Export për të ruajtur skedarin JSON të konfigurimit (ose testojeni fillimisht jashtë linje te faqja jonë Kontrolluesi i burimeve)."
+          },
+          {
+            "title": "Hapni parapamjen interaktive të importit në ApkUp",
+            "body": "Në ApkUp, shkoni te Cilësimet → Cilësime të avancuara → Kopja rezervë dhe eksporti → Import Obtainium dhe zgjidhni skedarin tuaj JSON."
+          },
+          {
+            "title": "Shqyrtoni lidhjet e gjetura, depot F-Droid dhe artikujt në vëzhgim",
+            "body": "ApkUp shfaq paraprakisht lidhjet e depove të aplikacioneve të instaluara (GitHub, nëngrupet GitLab, Codeberg), depot e personalizuara F-Droid dhe aplikacionet e painstaluara (të cilat shtohen në Listën e vëzhgimit me një prekje)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Menaxhimi i aplikacioneve, Lista e vëzhgimit, filtrat, oraret dhe kopja rezervë",
+        "lead": "Zotëroni mjetet e përditshme të ApkUp: ndjekjen e aplikacioneve të painstaluara, kanalet e paralëshimit, memorien inteligjente 24-orëshe, eksportin APK SAF dhe kopjet e plota JSON.",
+        "cards": [
+          {
+            "badge": "Vëzhgimi + App Watcher",
+            "title": "Ndiqni lëshimet e aplikacioneve para se t’i instaloni",
+            "body": "Prekni butonin + te Aplikacionet për të vëzhguar çdo aplikacion GitHub, GitLab, Codeberg, F-Droid ose APKMirror pa e instaluar ende, shënoni versionet si Të para ose importoni lista nga App Watcher."
+          },
+          {
+            "badge": "Kanalet e paralëshimit",
+            "title": "Mbështetje selektive për Beta, RC, Alpha dhe Nightly",
+            "body": "Mbajeni sistemin të qëndrueshëm si parazgjedhje dhe aktivizoni versionet Beta, Release Candidate (RC), Alpha ose Nightly globalisht ose veçmas për aplikacione të caktuara."
+          },
+          {
+            "badge": "Memorie 24h dhe Ruaj APK",
+            "title": "Riprovim i menjëhershëm pa rishkarkim dhe eksport SAF",
+            "body": "Shkarkimet e verifikuara mbeten gati në memorien private për 24 orë. Përdorni Ruaj APK te Detajet për të eksportuar skedarë .apk ose paketa të ndara .apks në Download/ApkUp/ ose çdo dosje të personalizuar."
+          },
+          {
+            "badge": "Kopje e plotë JSON",
+            "title": "Cilësime të bartshme dhe regjistra diagnostikë të pastruar",
+            "body": "Eksportoni të gjitha përparësitë e burimeve, aplikacionet e fiksuara, listat e fshehura, depot e personalizuara dhe oraret si kopje JSON (tokenët përjashtohen për siguri) dhe eksportoni regjistra .txt pa tokene."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Zgjidhja e gabimeve të burimeve dhe pyetje të shpeshta",
+        "lead": "Tabelë e shpejtë referimi për çdo kod statusi rrjeti, kufi kërkesash, verifikim Cloudflare dhe gabim të instaluesit të paketave — me zgjidhje direkte.",
+        "tableHeaders": {
+          "h1": "Gabimi / Simptoma",
+          "h2": "Shkaku",
+          "h3": "Zgjidhja në ApkUp"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "U arrit kufiri i kërkesave IP të paautentikuara të GitHub (60 kërkesa/orë)",
+            "col3": "Shtoni një token personal GitHub vetëm për lexim te Cilësimet (e rrit kufirin në 5.000/h + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Verifikim kundër robotëve ose pushim aktiv për aplikacionin në APKMirror",
+            "col3": "Përfundoni kontrollin automatik në aplikacion përmes WebView ose kontrolloni Cilësimet → Gjendja e burimeve dhe pushimet"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Kufi i përkohshëm kërkesash për sesionin anonim Play Store",
+            "col3": "ApkUp pret automatikisht dhe riprovon me një token të ri sesioni anonim"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Token personal qasjeje i skaduar, i revokuar ose i gabuar",
+            "col3": "Hapni Cilësimet → Burimet e përditësimit → GitHub → Verifiko tokenin dhe zëvendësojeni ose fshijeni"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Nëngrupet)",
+            "col2": "Shteg i paplotë nëngrupi ose depo private pa token",
+            "col3": "Jepni shtegun e plotë group/subgroup/project (plus tokenin read_api për depot private)"
+          },
+          {
+            "col1": "Mospërputhje gjurme F-Droid",
+            "col2": "Certifikata JAR e indeksit nuk përputhet me gjurmën SHA-256 të fiksuar",
+            "col3": "Kontrolloni URL-në zyrtare të depos dhe ?fingerprint= përpara se ta rifiksoni te Cilësimet"
+          },
+          {
+            "col1": "Mospërputhje nënshkrimi e bllokuar",
+            "col2": "APK-ja e përditësimit është nënshkruar me tjetër çelës zhvilluesi/F-Droid nga aplikacioni i instaluar",
+            "col3": "Fiksoni aplikacionin te burimi origjinal ose përdorni Ruaj APK dhe riinstaloni pastër nëse ndërroni ekosisteme"
+          },
+          {
+            "col1": "ABI / minSdk i papërputhshëm",
+            "col2": "Skedari i lëshimit kërkon një version më të ri Android ose arkitekturë tjetër CPU",
+            "col3": "ApkUp bllokon automatikisht skedarët e papërputhshëm për të shmangur ciklet e instalimeve të dështuara"
+          },
+          {
+            "col1": "Shizuku u shkëput",
+            "col2": "Shërbimi Shizuku në sfond u ndal pas rinisjes së pajisjes ose ndërrimit të Wi-Fi",
+            "col3": "Rinisni Shizuku përmes Korrigjimit me valë (ose aktivizoni nisjen automatike me valë në Shizuku)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "Shumat e kontrollit SHA-256 dhe verifikimi i nënshkrimit APK",
+        "lead": "Çfarë janë shumat e kontrollit SHA-256, pse ju mbrojnë nga shkarkimet e manipuluara dhe si t’i verifikoni APK-të në Windows, macOS, Linux dhe Android.",
+        "cards": [
+          {
+            "badge": "Gjurmë",
+            "title": "Çfarë është SHA-256?",
+            "body": "Një gjurmë kriptografike me 64 karaktere e një skedari APK. Ndryshimi qoftë edhe i 1 bajti prodhon një hash krejt të ndryshëm."
+          },
+          {
+            "badge": "Automatikisht",
+            "title": "Nënshkrimi APK v2/v3",
+            "body": "Brenda ApkUp, certifikata e nënshkrimit e çdo përditësimi verifikohet automatikisht kundrejt aplikacionit të instaluar para instalimit."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Instalimi i aplikacioneve të panjohura në Android",
+        "lead": "Udhëzime hap pas hapi për lejen klasike të Android “Instalo aplikacione të panjohura” plus instalimet e avancuara përmes Shizuku, ADB dhe Root.",
+        "cards": [
+          {
+            "badge": "30 sek",
+            "title": "Sideloading klasik Android",
+            "body": "Prekni APK-në e shkarkuar, hapni Cilësimet kur kërkohet, aktivizoni “Lejo nga ky burim” dhe instaloni."
+          },
+          {
+            "badge": "Përdorues i avancuar",
+            "title": "Shizuku, ADB dhe Root (su)",
+            "body": "Përdorni Shizuku (Korrigjimi me valë), adb install -r ose Root (su) për instalime të qeta në sfond."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Bllokimi 24h i Google dhe Keep Android Open",
+        "lead": "Si të zhbllokoni përgjithmonë pritjen 24-orëshe në Opsionet e zhvilluesit Google 2026/2027 (“Lejo pa afat”), pse F-Droid kritikon verifikimin e ID-së dhe fushata Keep Android Open.",
+        "cards": [
+          {
+            "badge": "Bllokimi 24h",
+            "title": "Rrjedha e Opsioneve të zhvilluesit 2026/2027",
+            "body": "Aktivizoni Opsionet e zhvilluesit (7× Numri i ndërtimit) → Lejo aplikacione nga zhvillues të paverifikuar → Rinis → Pas 24h zgjidhni “Lejo pa afat”."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid dhe keepandroidopen.org",
+            "body": "F-Droid ndërton APK të riprodhueshme me burim të hapur pa i detyruar zhvilluesit anonimë t’i dorëzojnë Google-it dokumente shtetërore identifikimi."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Qasshmëria dhe Modaliteti i qasshëm",
+        "lead": "Si të aktivizoni Modalitetin e qasshëm, të konfiguroni temën diellore me kontrast të lartë Auto / E çelët / E errët dhe të përdorni TalkBack ose kontrollet me një prekje."
+      },
+      "tech-sources": {
+        "title": "Teknike: Burimet e përditësimit, rrjeti dhe analizimi",
+        "lead": "Pasqyrë teknike e grumbullimit nga shumë burime, gplayapi, F-Droid Index-V2 (RFC 7396), trajtimit APKMirror .apkm dhe Cloudflare dhe platformave Git."
+      },
+      "tech-install": {
+        "title": "Teknike: Instalimi, Shizuku, Root dhe WorkManager",
+        "lead": "Pasqyrë teknike e UpdateDownloadWorker, memories 24h, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller dhe kopjeve të rikthimit."
+      },
+      "tech-security": {
+        "title": "Teknike: Siguria, kriptografia dhe privatësia",
+        "lead": "Pasqyrë teknike e ApkIntegrityVerifier (nënshkrimet v2/v3, SHA-256, mbrojtja nga ulja e versionit), Google Tink AES-256-GCM, mbrojtja Zip-Slip dhe pastrimi i AppJournal."
+      },
+      "tech-ui": {
+        "title": "Teknike: UI, qasshmëria dhe arkitektura e faqes",
+        "lead": "Pasqyrë teknike e Material 3 Expressive Compose UI, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, faqes Astro në 9 gjuhë dhe check-a11y.mjs."
+      },
+      "tech-cicd": {
+        "title": "Teknike: CI/CD, lëshimet me artefakt të vetëm dhe shumat e kontrollit",
+        "lead": "Pasqyrë teknike e versionimit semantik, kontrolleve CI të PR, nënshkrimit kanonik APK në release.yml, SHA256SUMS, Self-Updater dhe shpërndarjes në pasqyra."
+      },
+      "tech-versioning": {
+        "title": "Teknike: Standardi i versionimit (I vjetër kundrejt SemVer 2.0.0)",
+        "lead": "Krahasim teknik i versionimit të vjetër të ApkUp (deri në v1.46.0) dhe SemVer 2.0.0 (v1.47.0+), version.properties, përparësia e Self-Updater, rregullat Major dhe izolimi worktree."
+      },
+      "tech-storage": {
+        "title": "Teknike: Ruajtja e të dhënave, preferencat, rezervat, regjistrat dhe widget",
+        "lead": "Pasqyrë teknike e listës së lejuar SecurePrefsStore, CachedUpdateSnapshot, skemës JSON ApkUpBackupConfig, AppJournal dhe UpdatesWidgetProvider (Parapamje)."
+      },
+      "tech-build": {
+        "title": "Teknike: Sistemi i ndërtimit, R8 dhe testet e automatizuara",
+        "lead": "Pasqyrë teknike e varianteve të ndërtimit Gradle, zvogëlimit/obfuskacionit R8, 413+ testeve njësi (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) dhe lintDebug."
+      },
+      "tech-i18n": {
+        "title": "Teknike: Lokalizimi, Weblate dhe linja e resurseve",
+        "lead": "Pasqyrë teknike e barazisë 9-gjuhëshe mes strings.xml dhe i18n të faqes, Hosted Weblate, analizuesit të regjistrit të ndryshimeve, metadatave Fastlane dhe SVG-ve përshtatëse."
+      },
+      "licensing": {
+        "title": "Licencimi dhe njoftimet e palëve të treta",
+        "lead": "GPL-3.0-or-later, kodi i trashëguar nga APKUpdater, shembuj praktikë të licencave të dobëta copyleft dhe çfarë duhet të ofrojnë shpërndarësit për varësitë."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Deklarata e qasshmërisë — ApkUp",
+    "metaDesc": "Angazhimi i qasshmërisë, statusi WCAG 2.2 AA dhe EN 301 549, mbështetja Android TalkBack / Voice Access, kufizimet e njohura dhe procesi i komenteve për ApkUp.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Deklarata e qasshmërisë",
+    "lead": "ApkUp është dizajnuar për përdorim të besueshëm me Android TalkBack, Voice Access, Switch Access, tastiera harduerike dhe zmadhimin e ekranit — si brenda aplikacionit Android ashtu edhe në këtë faqe interneti.",
+    "statusTitle": "Statusi i pajtueshmërisë dhe data e auditimit",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Si aplikacioni Android ApkUp ashtu edhe faqja shoqëruese synojnë pajtueshmëri të plotë me WCAG 2.2 Niveli AA, EN 301 549, Android Accessibility Guidelines dhe WAI-ARIA 1.2 (auditimi i fundit i plotë: 24 nëntor 2026).",
+    "appTitle": "Veçoritë e qasshmërisë në aplikacionin Android",
+    "appLead": "Verifikuar në Përditësimet, Aplikacionet, Cilësimet, dialogët hyrës, panelet e poshtme dhe njoftimet e sistemit:",
+    "appItems": [
+      "Semantikë e plotë Jetpack Compose me etiketa përshkruese contentDescription, karta të grupuara përditësimesh, tituj dhe njoftime live-region për skanimet, radhët dhe shkarkimet.",
+      "Pajtueshmëri WCAG 2.5.3 Label-in-Name për Voice Access dhe alternativa klikimi/veprimi të personalizuara për tërheqjen për rifreskim, përzgjedhjen me shtypje të gjatë dhe renditjen e burimeve me zvarritje.",
+      "Zona prekjeje minimumi 48 dp në kontrollet interaktive, rrjetë e madhe e konfigurueshme me 2 kolona (e parazgjedhur në temën Qasshmëri), kalim i pastër fokusi dhe panele të poshtme të qasshme me tastierë.",
+      "Paletat standarde Material 3 E çelët dhe E errët WCAG 2.2 AA (>= 4,5:1) plus një temë e dedikuar Qasshmëri AAA (>= 7,0:1) me ndërrim diellor lindje/perëndim jashtë linje, kufij të qartë 1,5 dp dhe pezullim automatik të Ngjyrës dinamike.",
+      "Respekton pastër cilësimet Android për lëvizje të reduktuar nëpër animacione, efekte ngarkimi dhe efekte pamore."
+    ],
+    "webTitle": "Veçoritë e qasshmërisë në faqen e internetit",
+    "webLead": "Ndërtuar me HTML5 semantik dhe kontrolle ARIA native pa varësi në të gjitha 9 gjuhët:",
+    "webItems": [
+      "Pika referimi semantike, lundrim për kalim te përmbajtja, meny/skeda/dialogë të qasshëm me tastierë dhe tregues të dukshëm fokusi prej 3 px.",
+      "Prezantim pamjesh i pezullueshëm që respekton prefers-reduced-motion së bashku me zmadhimin e figurës me tastierë dhe rikthimin e fokusit në mbylljen e dialogut.",
+      "Ndërrues teme me tre drejtime (E errët, E çelët dhe modaliteti Diellor me kontrast të lartë WCAG 2.2 AAA >= 7,0:1) i vërtetuar për tekstet, theksimet, gabimet, etiketat e kopjuara dhe kufijtë.",
+      "Ripërshtatje reaguese e paraqitjes deri në gjerësinë 320 px dhe zmadhim 400% të shfletuesit pa kurthe lëvizjeje horizontale.",
+      "Ndërfaqe të lokalizuara në 9 gjuhë me atribute të sakta lang në dokument e seksione dhe tabela kodi e krahasimi të lëvizshme me tastierë."
+    ],
+    "limitsTitle": "Kufizimet e njohura dhe testimi i vazhdueshëm",
+    "limitsBody": "Shënimet e lëshimeve të palëve të treta të marra dinamikisht nga depot burimore (si lëshimet GitHub ose GitLab) shkruhen nga zhvillues të jashtëm dhe mund të kenë formatim të ndryshëm. Kërkesat e sistemit Android OS (Opsionet e zhvilluesit, Instalo aplikacione të panjohura dhe çiftimi Shizuku) varen nga ndërfaqja e prodhuesit të pajisjes. Verifikimi manual në pajisje me TalkBack dhe Voice Access në ndërfaqe të ndryshme Android OEM vazhdon rregullisht.",
+    "soloTitle": "Një shënim personal nga zhvilluesi i pavarur",
+    "soloBody": "ApkUp ndërtohet nga një zhvillues i vetëm i pavarur. Përpiqem ta zbatoj çdo veçori sa më të qasshme sipas njohurive dhe ndërgjegjes sime më të mirë — duke mësuar vazhdimisht gjatë rrugës. Qasshmëria në aplikacion dhe në faqe është një përpjekje e vazhdueshme dhe jam vërtet mirënjohës për çdo këshillë, sugjerim apo dorë ndihme nga komuniteti përmes Issues ose Discussions! ❤️",
+    "soloIssuesCta": "GitHub Issues (Këshilla dhe gabime) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Ide dhe komente) ↗",
+    "feedbackTitle": "Raporto një pengesë qasshmërie",
+    "feedbackLead": "Keni gjetur një buton pa etiketë, kurth tastiere, tekst me kontrast të ulët ose problem me lexuesin e ekranit në ApkUp ose në këtë faqe? Ju lutemi raportojeni drejtpërdrejt në GitHub.",
+    "feedbackCta": "Hap një Issue qasshmërie në GitHub ↗",
+    "feedbackSecondary": "Lexo politikën teknike (ACCESSIBILITY.md) ↗"
+  }
+}

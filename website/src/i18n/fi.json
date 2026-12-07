@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Monilähteinen Android-sovellusten päivittäjä",
+    "defaultDescription": "Avoimen lähdekoodin ja yksityisyyttä kunnioittava Android-sovellusten päivittäjä Google Playlle, F-Droid Index V2:lle, IzzyOnDroidille, APKMirrorille, GitHubille, GitLabille ja Codebergille huomaamattomilla Shizuku-taustapäivityksillä.",
+    "skipToContent": "Siirry pääsisältöön",
+    "backToTop": "Takaisin ylös",
+    "copiedToast": "✓ Kopioitu leikepöydälle",
+    "shareTitle": "ApkUp — Monilähteinen Android-sovellusten päivittäjä",
+    "shareText": "ApkUp: Avoimen lähdekoodin Android-sovellusten päivittäjä Google Playlle, F-Droidille, GitHubille & muille — mainokseton & Shizuku-valmis.",
+    "devModeTitle": "⚡ ApkUp-kehittäjätila"
+  },
+  "nav": {
+    "homeAria": "ApkUp-etusivu",
+    "primaryAria": "Päänavigointi",
+    "mobileAria": "Mobiilinavigointi",
+    "toggleMenuAria": "Vaihda navigointivalikko",
+    "toggleThemeAria": "Vaihda teemaa: Tumma, Vaalea, Saavutettavuus AAA (Aurinko)",
+    "themeModeDark": "Teema: Tumma (vaihda Vaaleaan)",
+    "themeModeLight": "Teema: Vaalea (vaihda Saavutettavuus AAA:han)",
+    "themeModeA11y": "Teema: Saavutettavuus AAA Aurinko (vaihda Tummaan)",
+    "features": "Ominaisuudet",
+    "showcase": "Esittely",
+    "sources": "Lähteet",
+    "whatsNew": "Uutta?",
+    "wiki": "Wiki",
+    "privacy": "Tietosuoja",
+    "downloads": "Lataukset",
+    "download": "Lataa"
+  },
+  "footer": {
+    "navAria": "Alatunnisteen linkit",
+    "downloads": "Lataukset",
+    "installUnknownApps": "Tuntemattomat sovellukset",
+    "googleLock": "Googlen 24t lukitus",
+    "whatsNew": "Uutta?",
+    "wiki": "Wiki",
+    "sourceChecker": "Lähteiden tarkistin",
+    "privacy": "Tietosuoja",
+    "security": "Turvallisuus",
+    "accessibility": "Saavutettavuus",
+    "openSourceLicenses": "Avoimen lähdekoodin lisenssit",
+    "canonicalRelease": "Virallinen julkaisu",
+    "langPickerAria": "Valitse kieli",
+    "helpTranslate": "Auta kääntämisessä →"
+  },
+  "kaoBanner": {
+    "warningLabel": "VAROITUS: ANDROIDIN SIDELOADING VAARASSA (2026 / 2027)",
+    "normalText": "Google Play Protect tuo käyttöön pakollisen kehittäjän henkilöllisyyden varmennuksen ja 24 tunnin kehittäjäasetusten lukituksen vahvistamattomille APK-tiedostoille.",
+    "miniText": "Googlen 24t kehittäjälukitus uhkaa vapaata APK-sideloadingia.",
+    "ctaLabel": "24t avausohje",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Sulje varoitusbanneri tästä istunnosta"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Avoin lähdekoodi",
+    "title": "Kaikki Android-sovelluspäivitykset. Yksi yksityinen keskus.",
+    "lead": "ApkUp löytää, varmentaa ja asentaa itsenäisesti sovelluspäivitykset Google Playsta, F-Droid Index V2:sta, IzzyOnDroidista, APKMirrorista, GitHubista, GitLabista ja Codebergista — ilman mainoksia, ilman seurantaa ja huomaamattomilla Shizuku- tai Root-tausta-asennuksilla.",
+    "downloadPrefix": "Lataa",
+    "downloadSuffix": "APK",
+    "qrCode": "QR-koodi",
+    "share": "Jaa",
+    "linkCopied": "Linkki kopioitu!",
+    "meta": "Android 10.0 – 17 (API 29+) • Vahvistettu SHA-256 • 9 kieltä",
+    "androidDetected": "📱 Asenna suoraan tähän Android-laitteeseen",
+    "sideloadTrigger": "Kuinka asentaa tuntemattomia APK-tiedostoja & avata Googlen 24t lukitus?",
+    "popoverTitle": "Pikaohje asennukseen (Android 10–17)",
+    "popoverStep1": "Napauta ladattua APK-tiedostoa ja ota käyttöön ”Salli tästä lähteestä”.",
+    "popoverStep2": "Uusi 24t Play Protect -lukitus (2026/27): Kehittäjäasetukset (7× Koontiversio) → Vahvistamattomien kehittäjien sovellukset → Käynnistä uudelleen → 24t kuluttua valitse Salli pysyvästi.",
+    "popoverInstallGuide": "Asennusohje →",
+    "popoverGoogleLock": "Googlen 24t lukitus →",
+    "screenAlt": "ApkUpin Päivitykset-näkymä saatavilla olevine päivityksineen ja Asenna kaikki -painikkeineen",
+    "trust": [
+      "Ei mainoksia & ei telemetriaa",
+      "Riippumattomat päivityslähteet",
+      "APK-allekirjoituksen tarkistus",
+      "Google Tink -paikallissalaus"
+    ]
+  },
+  "bento": {
+    "title": "Tehty vaivattomiin päivityksiin ja kryptografiseen luottamukseen",
+    "subtitle": "Selkeä Material 3 Expressive -käytettävyys pinnalla, ja sen alla varmennettavat turvatarkistukset sekä tehokäyttäjän hallinta.",
+    "cards": [
+      {
+        "badge": "7+ lähdettä",
+        "title": "Monilähteinen haku prioriteetilla & kiinnityksellä",
+        "desc": "Tarkista päivitykset Google Playsta, APKMirrorista (.apkm + Cloudflare-vararatkaisu), F-Droid Index V2:sta RFC 7396 -eroilla, IzzyOnDroidista, GitHubista, GitLabista (mukaan lukien sisäkkäiset alaryhmät) sekä Codebergista / itse isännöidystä Forgejosta. Järjestä lähteet vetämällä ja kiinnitä yksittäisiä sovelluksia haluamaasi arkistoon."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Huomaamattomat tausta-asennukset",
+        "desc": "Kosketusvapaat tausta-asennukset Shizukulla (ilman Rootia) tai valinnaisella Rootilla (su), suojattuna vain Wi-Fi-, vain ladattaessa- ja aktiivisen aikaikkunan säännöillä."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Syvällinen suojausvarmennus",
+        "desc": "Varmistaa APK-allekirjoitusvarmenteet asennettua sovellusta vasten, tarkistaa SHA-256-tiivisteet, tarkistaa minSdk / ABI -yhteensopivuuden, estää versiopalautukset ja salaa tunnukset Google Tink AES-256-GCM:llä."
+      },
+      {
+        "badge": "Automaattituonti & Tähdet",
+        "title": "Obtainium-, ObtainX- & Tähtien tuonti",
+        "desc": "Tuo automaattisesti ApkUp-varmuuskopiot sekä Obtainium-, ObtainX- ja App Watcher -tiedostot yhdellä napautuksella, vie määritykset takaisin JSON-muotoon tai muunna tähdellä merkityt GitHub-, GitLab- & Codeberg-arkistosi seuratuiksi sovelluksiksi."
+      },
+      {
+        "badge": "Palautus + SAF",
+        "title": "Palautusvarmuuskopiot, Seurantalista & Tallenna APK",
+        "desc": "Seuraa asentamattomia sovelluksia, varmuuskopioi nykyiset APK:t (myös splitit) ennen päivitystä, säilytä varmennetut lataukset 24t älyvälimuistissa ja vie .apk- tai .apks-paketteja mihin tahansa SAF-kansioon."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, Esiversiokanavat & Itsepäivittäjä",
+        "desc": "Brand Amber- & Off-White-teemat, valinnainen Dynamic Color (Material You), mukautuva tablettinavigointipalkki, sovelluskohtaiset Beta/RC/Alpha/Nightly-kanavat ja SHA256SUMS-varmennettu itsepäivittäjä valinnaisella Beta-kanavalla."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Suunniteltu peukaloalueen ergonomiaan",
+    "subtitle": "Tutustu todelliseen käyttöliittymään — vaihda näkymiä alla tai suurenna napauttamalla puhelimen esikatselua.",
+    "tablistAria": "Sovelluksen kuvakaappaukset",
+    "pauseAria": "Keskeytä automaattinen kuvakaappausten vaihto",
+    "playAria": "Jatka automaattista kuvakaappausten vaihtoa",
+    "lightboxAria": "Kuvakaappauksen esikatselu",
+    "closePreviewAria": "Sulje esikatselu",
+    "screens": {
+      "updates": {
+        "label": "Päivitykset",
+        "title": "Päivitä yhdellä napautuksella tai valitse useita pitkällä painalluksella",
+        "desc": "Näe versioerot, julkaisutiedot, lähdemerkit ja reaaliaikainen WorkManager-kokonaisedistyminen aika-arvioineen yhdessä rauhallisessa Material 3 Expressive -näkymässä.",
+        "alt": "ApkUpin Päivitykset-näkymä"
+      },
+      "details": {
+        "label": "Päivityksen tiedot",
+        "title": "Täysi läpinäkyvyys ennen jokaista asennusta",
+        "desc": "Tarkastele muutoslokeja, tallenna yksittäisiä APK-tiedostoja tai .apks-paketteja, ohita tietty versio tai piilota sovellus pysyvästi.",
+        "alt": "ApkUpin Päivityksen tiedot -näkymä"
+      },
+      "apps-list": {
+        "label": "Sovellusluettelo",
+        "title": "Hallitse asennettuja käyttäjä- & järjestelmäsovelluksia",
+        "desc": "Selkeä jako Käyttäjän ja Järjestelmän sovelluksiin välittömällä haulla, A–Ö-osioilla, Seurantalistalla ja lähdesuodattimilla.",
+        "alt": "ApkUpin Sovellusluettelo-näkymä"
+      },
+      "apps-grid": {
+        "label": "Sovellusruudukko",
+        "title": "Vaihda tiiviin ruudukon ja yksityiskohtaisen luettelon välillä",
+        "desc": "Vaihda näkymän tiheyttä lennosta ja suodata GitHub/Sideload-, Seuratut- tai Äskettäin päivitetyt -ehdoilla.",
+        "alt": "ApkUpin Sovellusruudukko-näkymä"
+      },
+      "app-actions": {
+        "label": "Sovellustoiminnot",
+        "title": "Mukautetut linkitykset, esiversiokanavat & lähteen kiinnitys",
+        "desc": "Kiinnitä yksittäisiä sovelluksia haluttuun lähteeseen, määritä Beta/RC/Alpha/Nightly-kanavat tai yhdistä mukautettuja GitHub-/GitLab-/Codeberg-arkistoja.",
+        "alt": "ApkUpin Sovellustoiminnot-näkymä"
+      },
+      "sources": {
+        "label": "Lähteet & Teema",
+        "title": "Järjestä lähteet & mukauta Material 3 Expressive -teemaa",
+        "desc": "Järjestä lähteiden prioriteetti vetämällä, ota käyttöön Dynamic Color (Material You) tai vaihda Tumman, Off-White Vaalean ja Järjestelmäteeman välillä.",
+        "alt": "ApkUpin Lähteet & Teema -näkymä"
+      },
+      "schedule": {
+        "label": "Tausta & Shizuku",
+        "title": "Valinnaiset huomaamattomat Shizuku- & Root-taustapäivitykset",
+        "desc": "Määritä vain Wi-Fi- ja lataussuojat, aktiiviset aikaikkunat, automaattiset palautusvarmuuskopiot sekä Shizuku- tai Root (su) -asennukset.",
+        "alt": "ApkUpin Tausta & Shizuku -näkymä"
+      },
+      "about": {
+        "label": "Varmuuskopio & Tietoja",
+        "title": "Obtainium-synkronointi, itsepäivittäjä & Beta-kanava",
+        "desc": "Tuo/vie Obtainium JSON -asetuksia, varmuuskopioi kaikki asetukset, vie siistittyjä diagnostiikkalokeja tai liity ApkUpin beta-julkaisuihin.",
+        "alt": "ApkUpin Varmuuskopio & Tietoja -näkymä"
+      },
+      "whats-new": {
+        "label": "Uutta",
+        "title": "Kuukausittain ryhmitelty sovelluksen sisäinen muutosloki",
+        "desc": "Selkeät julkaisutiedot todellisten julkaisukuukausien mukaan ryhmiteltynä korostusbanneireineen ja käyttäjäystävällisine selityksineen.",
+        "alt": "ApkUpin Uutta-näkymä"
+      },
+      "history": {
+        "label": "Päivityshistoria",
+        "title": "Päivityshistoria palautusvarmuuskopioilla",
+        "desc": "Jokainen päivitys kirjataan paikallisesti nopeine palautuslinkkeineen aiempien versioiden palauttamiseksi tarvittaessa.",
+        "alt": "ApkUpin Päivityshistoria-näkymä"
+      }
+    }
+  },
+  "sources": {
+    "title": "Kaikki sovelluslähteesi yhdistettynä & priorisoituna",
+    "subtitle": "Ensikäynnistyksen lähdesuostumus takaa nolla ulkoista pyyntöä, kunnes valitset mitä otetaan käyttöön. Järjestä prioriteetit yleisesti tai kiinnitä yksittäisiä sovelluksia.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Julkaisut",
+        "desc": "Sisäänrakennetut FOSS-määritykset, eräajetut GraphQL-tarkistukset valinnaisella PAT-tunnuksella, Regex-tiedostosuodattimet ja SHA-256-varmennus."
+      },
+      "gitlab": {
+        "tag": "Sisäkkäiset alaryhmät",
+        "desc": "Tukee gitlab.com-palvelua ja itse isännöityjä instansseja, mukaan lukien monitasoiset alaryhmäpolut ja palvelinkohtaisesti eristetyt tunnukset."
+      },
+      "codeberg": {
+        "tag": "Itse isännöinti valmiina",
+        "desc": "Seuraa julkaisuja suoraan Codeberg-, Forgejo- tai Gitea-instansseista automaattisella arkkitehtuurintunnistuksella."
+      },
+      "fdroid": {
+        "tag": "RFC 7396 -erot + TOFU",
+        "desc": "Natiivi Index V2 -moottori inkrementaalisilla eroilla, kryptografisella JAR-varmennetarkistuksella ja mukautetuilla HTTPS-arkistoesiasetuksilla."
+      },
+      "izzy": {
+        "tag": "Allekirjoitettu Index V2",
+        "desc": "Vuodoton paikallinen versiovertailu allekirjoitettuja IzzyOnDroid-indeksejä vasten — sovellusluettelosi pysyy laitteellasi."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Suorat sovelluksen sisäiset lataukset ja .apkm split-pakettien purku automaattisella Cloudflare WebView- & selainvararatkaisulla."
+      },
+      "playstore": {
+        "tag": "Anonyymi Delta",
+        "desc": "Suorat laitteella toimivat anonyymit Play Store -istunnot (ei ulkoista jakelupalvelinta) minimoidulla laiteprofiililla — Google-tiliä ei tarvita."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Tarkistaa viralliset GitHub-julkaisut SHA256SUMS + varmennetarkistuksella ja valinnaisella Beta-kanavalla."
+      }
+    },
+    "quickTest": {
+      "title": "Nopea URL-testi:",
+      "placeholder": "https://github.com/owner/repo tai https://gitlab.com/group/sub/repo",
+      "ariaLabel": "Arkiston tai kaupan URL",
+      "checkerLink": "Obtainium JSON -tarkistin →",
+      "hint": "Napsauta esiasetusta tai liitä mikä tahansa arkiston URL",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Tuettu natiivisti — tukee GraphQL-eräajoa (PAT:lla), tiedostojen Regex-suodattimia ja SHA-256-varmennusta."
+        },
+        "gitlab": {
+          "source": "GitLab (sis. alaryhmät)",
+          "msg": "Tuettu natiivisti — käsittelee monitasoiset alaryhmäpolut ja palvelinkohtaisesti eristetyt henkilökohtaiset tunnukset."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Tuettu natiivisti — automaattinen ABI-yhteensovitus ja mukautettujen itse isännöityjen Forgejo/Gitea-instanssien tuki."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Tuettu natiivisti — käyttää RFC 7396 -inkrementaalieroja kryptografisella JAR-sormenjälkivarmennuksella."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Tuettu natiivisti — suorat sovelluksen sisäiset lataukset, .apkm split-pakettien purku ja Cloudflare WebView -vararatkaisu."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Tuettu anonyymisti — tarkistaa yhteensopivat päivitykset suoraan laitteella ilman Google-tiliä tai ulkoista jakelupalvelinta."
+        },
+        "custom": {
+          "source": "Mukautettu palvelin",
+          "msg": "Voi olla itse isännöity GitLab, Forgejo tai mukautettu HTTPS F-Droid -arkisto — lisää se Asetuksissa Mukautetun arkiston linkityksellä tai F-Droid ?fingerprint= -parametrilla."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Valinnainen • Shizuku tai Root (su)",
+      "title": "Valinnaiset huomaamattomat taustapäivitykset",
+      "desc": "Tavalliset Android-asennukset toimivat sellaisenaan ilman lisämäärityksiä. Jos haluat kädettömät tausta-asennukset, yhdistä ApkUp Shizukuun (ei vaadi Rootia) tai ota käyttöön valinnainen Root (su) Wi-Fi- ja lataussuojauksilla.",
+      "modeAria": "Asennustapa",
+      "shizukuBtn": "Shizuku (Ei Rootia)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Shizukun asennusohje",
+      "rootGuideBtn": "Root- & taustaohje",
+      "shizukuSteps": [
+        {
+          "title": "Käynnistä Shizuku langattoman virheenkorjauksen kautta",
+          "desc": "Ota Shizuku käyttöön Android 11+ -laitteessa alle minuutissa avaamatta käynnistyslatainta."
+        },
+        {
+          "title": "Myönnä ApkUpille lupa & aseta suojaukset",
+          "desc": "Ota huomaamattomat päivitykset käyttöön Asetuksissa ja määritä vain Wi-Fi-, vain ladattaessa- ja hiljaisten tuntien säännöt."
+        },
+        {
+          "title": "Varmennettu automaattiasennus palautusturvalla",
+          "desc": "Jokainen APK läpäisee ensin v2/v3-allekirjoitus- ja yhteensopivuustarkistukset, valinnaisella päivitystä edeltävällä varmuuskopiolla."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Myönnä Superuser (su) kerran",
+          "desc": "Valitse Root (su) ApkUpin Asetuksissa ja vahvista Magisk / KernelSU / APatch -kehote."
+        },
+        {
+          "title": "Suora pm-install ilman Shizuku-palvelua",
+          "desc": "Toimii välittömästi jokaisen uudelleenkäynnistyksen jälkeen ilman langatonta virheenkorjausta tai ADB-paritusta."
+        },
+        {
+          "title": "Yhden napautuksen paikalliset palautukset",
+          "desc": "Root mahdollistaa saumattomat versiopalautukset (-d) suoraan Päivityshistoriasta, jos sovelluspäivitys toimii virheellisesti."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Lataa ApkUp",
+    "subtitle": "Vaatii Android 10.0 (API 29) tai uudemman. GitHub Releases on ensisijainen virallinen koontiversio vastaavine SHA256SUMS-tarkistussummineen.",
+    "recommended": "Suositeltu",
+    "cardTitle": "GitHub Releases (Suora allekirjoitettu APK)",
+    "cardDesc": "Virallinen CI-allekirjoitettu julkaisutiedosto SHA256SUMS-varmennuksella ja sisäänrakennetulla itsepäivittäjätuella.",
+    "downloadPrefix": "Lataa",
+    "downloadSuffix": "APK",
+    "qrCode": "QR-koodi",
+    "whatsNew": "Uutta?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABI:t: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Miksi ApkUp?",
+    "installUnknownApps": "Tuntemattomat sovellukset",
+    "googleLock": "Googlen 24t lukitus",
+    "mirrorsTitle": "Vaihtoehtoiset peilit & tarkistussummat",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store & reaaliaikainen SHA-256-varmennus.",
+    "mirrorsBtn": "Kaikki 8 peiliä & SHA-256 →",
+    "supportTitle": "Tue ApkUpin kehitystä",
+    "supportDesc": "ApkUp on ilmainen, mainokseton ja avointa lähdekoodia. Jos se säästää aikaasi sovellusten pitämisessä ajan tasalla, harkitse tähden antamista arkistolle GitHubissa tai kahvin ostamista.",
+    "starOnGithub": "Tähti GitHubissa",
+    "shareWebsite": "Jaa verkkosivusto",
+    "linkCopied": "Linkki kopioitu!"
+  },
+  "permissions": {
+    "title": "Läpinäkyvät käyttöoikeudet & paikallinen salaus",
+    "subtitle": "Jokainen Android-käyttöoikeus AndroidManifest.xml-tiedostosta selitettynä selkokielellä. Asetukset ja valinnaiset tunnukset salataan Google Tinkillä (AES-256-GCM).",
+    "privacyLink": "Tietosuojakäytäntö →",
+    "securityLink": "Turvallisuusarkkitehtuuri →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Tarkista asennetut sovellukset & allekirjoitusvarmenteet",
+        "desc": "Käytetään tiukasti laitteessa pakettinimien, versiokoodien ja v2/v3-allekirjoitusvarmenteiden lukemiseen, jotta ApkUp voi havaita päivitykset ja estää varmenneristiriidat ennen asennusta."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Asenna varmennetut APK:t & saumattomat päivitykset",
+        "desc": "Vaaditaan varmennettujen pakettien luovuttamiseen järjestelmän PackageInstallerille tai valtuutetulle Shizuku-istunnolle sekä valvomattomien päivitysten sujuvaan asentamiseen Android 12+ -laitteissa."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Poista sovelluksia & ohjatut Rootittomat palautukset",
+        "desc": "Käytetään vain silloin, kun käynnistät itse sovelluksen poiston tai kaksivaiheisen Rootittoman palautuksen aiemmin varmuuskopioidun APK-version palauttamiseksi."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Hae päivityksiä vain hyväksytyistä lähteistä",
+        "desc": "Yhtään ulkoista pyyntöä ei tehdä ennen ensikäynnistyksen lähdesuostumusta. Käytetään vain HTTPS-kyselyihin sallituille lähteille ja vain Wi-Fi -rajoitusten valvontaan."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Luotettavat erälataukset reaaliaikaisella aika-arviolla",
+        "desc": "Mahdollistaa AndroidX WorkManagerin tietosynkronoinnin etualapalvelut ja käyttäjän käynnistämät siirtotyöt, jotta suuret usean sovelluksen päivityserät valmistuvat luotettavasti."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Valinnaiset päivityshälytykset & haptinen palaute",
+        "desc": "Valinnainen lupa ilmoittaa saatavilla olevista päivityksistä, tausta-asennusten yhteenvedoista ja latauksen edistymisestä hienovaraisella haptisella palautteella."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Valinnainen taustatarkistusten luotettavuus",
+        "desc": "Valinnainen poikkeus, jonka voit myöntää Asetuksissa, jotta aggressiiviset valmistajien virransäästötilat eivät viivästytä ajastettuja taustatarkistuksia tai hiljaisten tuntien jälkitöitä."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Tapjacking-suoja asennusten aikana",
+        "desc": "Estää haitallisia kolmannen osapuolen näytön päällekkäiskerroksia peittämästä arkaluonteisia asennus- tai lupavalintaikkunoita ApkUpin ollessa aktiivinen."
+      }
+    }
+  },
+  "faq": {
+    "title": "Usein kysytyt kysymykset",
+    "subtitle": "Selkeitä vastauksia käyttöoikeuksista, allekirjoitustarkistuksista, yksityisyydestä ja siirtymisestä muista päivittäjistä.",
+    "wikiCta": "Tarvitsetko vaiheittaisia ohjeita? Avaa ApkUp Wiki →",
+    "items": [
+      {
+        "q": "Tarvitsenko Rootin huomaamattomiin taustapäivityksiin?",
+        "a": "Et. ApkUp tukee suoraan Shizukua, joka antaa korotetut PackageInstaller-oikeudet tavallisella Androidilla (Android 11+ langattoman virheenkorjauksen tai ADB:n kautta) ilman laitteen roottausta. Myös valinnainen Root (su) on tuettu käyttäjille, joilla on jo rootattu laite tai jotka haluavat yhden napautuksen paikalliset palautukset."
+      },
+      {
+        "q": "Vaatiiko Google Play Storen tarkistus Google-tiliäni?",
+        "a": "Ei. ApkUp luo anonyymejä Play Store -istuntoja suoraan laitteella (mikään kolmannen osapuolen jakelupalvelin ei näe pyyntöjäsi) yhdessä yksityisyyttä suojaavan laitteen yhteensopivuusprofiilin (CPU ABI, Android SDK, näytöntiheys ja kieli) kanssa yhteensopivien päivitysten hakemiseksi ilman henkilökohtaista kirjautumista."
+      },
+      {
+        "q": "Miten ApkUp suojaa minua peukaloiduilta tai yhteensopimattomilta APK-tiedostoilta?",
+        "a": "Ennen minkään asentajan käynnistystä ApkUp varmistaa kryptografisesti APK Signature Scheme v2/v3 -varmenteet asennettua sovellusta vasten, tarkistaa SHA-256-tiivisteet ja allekirjoitetut F-Droid-indeksit, estää versiopalautukset, tarkistaa minSdk/ABI-yhteensopivuuden ja eristää .apkm-purun Zip-Slip- ja purkupommeilta."
+      },
+      {
+        "q": "Voinko tuoda seuraamani sovellukset Obtainiumista tai App Watcherista?",
+        "a": "Kyllä. ApkUp sisältää interaktiivisen Obtainium JSON -tuonnin esikatselun (sovelluslinkityksille, mukautetuille F-Droid-arkistoille ja seurantalistaehdokkaille) sekä Obtainium JSON -viennin ja suoran App Watcher -seurantalistan tuonnin."
+      },
+      {
+        "q": "Miten ApkUpin itsepäivitykset ja Beta-kanava toimivat?",
+        "a": "ApkUp tarkistaa viralliset GitHub-julkaisut (oletuksena vain vakaat) ja varmistaa SHA256SUMS-tiivisteet sekä allekirjoitusvarmenteet ennen itsensä päivittämistä. Kohdassa Asetukset → Tietoja voit liittyä Beta-kanavalle milloin tahansa ja palata siististi vakaaseen versioon poistuessasi."
+      },
+      {
+        "q": "Kerääkö ApkUp analytiikkaa, kaatumislokeja tai telemetriaa?",
+        "a": "Ei lainkaan. ApkUpilla ei ole kehittäjän taustapalvelinta, mainoksia, analytiikka-SDK:ita eikä telemetriaa. Ensikäynnistyksen lähdesuostumus varmistaa, ettei verkkopyyntöjä suoriteta ennen kuin valitset lähteesi, ja asetukset/tunnukset salataan laitteella Google Tinkillä (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Skannaa ladataksesi Androidilla",
+    "closeAria": "Sulje QR-valintaikkuna",
+    "whatsNewPrefix": "Uutta versiossa",
+    "fullChangelog": "Koko muutosloki →",
+    "hint": "Osoittaa suoraan uusimpaan allekirjoitettuun GitHub Release APK:hon."
+  },
+  "downloadsPage": {
+    "title": "Lataukset, peilit & SHA-256-varmennus — ApkUp",
+    "metaDesc": "Lataa virallinen allekirjoitettu ApkUp APK GitHub Releasesistä, varmenna SHA256SUMS-tarkistussummat ja selaa kaikkia 8 virallista & yhteisöpeiliä.",
+    "h1": "Lataukset, peilit & varmennus",
+    "lead": "Yksittäisen artefaktin periaate: GitHub Releases toimittaa virallisen CI-allekirjoitetun APK:n ja SHA-256-tarkistussumman. Alta löydät reaaliaikaisen varmennuksen ja kaikki 8 peiliä.",
+    "canonicalBadge": "Virallinen allekirjoitettu CI-kooste",
+    "cardTitle": "GitHub Releases (Suora allekirjoitettu APK)",
+    "cardDesc": "Yleiskäyttöinen APK sisäänrakennetulla itsepäivittäjällä ja kryptografisella SHA-256-varmennuksella.",
+    "downloadPrefix": "Lataa",
+    "downloadSuffix": "APK",
+    "whatsNew": "Uutta?",
+    "installUnknown": "Asenna tuntemattomia sovelluksia →",
+    "googleLock": "Googlen 24t lukitus →",
+    "shaTitle": "Reaaliaikainen SHA-256-tarkistussumma",
+    "shaHelpAria": "Mikä on SHA-256?",
+    "shaHelpBody": "SHA-256-tarkistussumma on APK:n yksilöllinen 64-merkkinen digitaalinen sormenjälki. Jos yksikin tavu muuttuu tai vioittuu, tiiviste ei enää täsmää.",
+    "shaHelpWiki": "Lue koko opas Wikistä →",
+    "shaLead": "Uusimman allekirjoitetun APK-tiedoston reaaliaikainen SHA-256-tiiviste GitHub Releasesistä.",
+    "shaLoading": "Ladataan SHA-256…",
+    "shaUnavailable": "Tarkistussumma ei saatavilla — avaa SHA256SUMS GitHub Releasesissä.",
+    "shaComparePlaceholder": "Liitä paikallinen SHA-256 varmistaaksesi…",
+    "shaCompareAria": "Liitä paikallinen SHA-256-tiiviste varmistusta varten",
+    "shaMatch": "Täsmää ✓",
+    "shaMismatch": "Ei täsmää ✕",
+    "copy": "Kopioi",
+    "copied": "Kopioitu ✓",
+    "cmdTitle": "Paikalliset varmennuskomennot",
+    "cmdHelpAria": "Miten paikalliset varmennuskomennot toimivat?",
+    "cmdHelpBody": "Suorita käyttöjärjestelmäsi komento Lataukset-kansiossasi laskeaksesi tiedostosi SHA-256-tiivisteen ja verrataksesi sitä vasemmalla olevaan viralliseen tarkistussummaan.",
+    "cmdHelpWiki": "Vaiheittainen opas Wikissä →",
+    "officialMirrorsTitle": "Viralliset peilit",
+    "officialMirrorsLead": "Ylläpidetään suoraan GitHub Releasesin rinnalla.",
+    "communityMirrorsTitle": "Yhteisökaupat & hakemistot",
+    "communityMirrorsLead": "Kolmannen osapuolen alustat ja hakemistot, jotka indeksoivat tai isännöivät ApkUpia.",
+    "mirrorBadges": {
+      "Zapstore": "Allekirjoitetut Nostr-julkaisut",
+      "GitLab Releases": "Virallinen peili",
+      "APKPure": "Viivästyneet päivitykset",
+      "itch.io": "Suora APK-lataus",
+      "Appteka": "Vanhentunut",
+      "Komi Store": "FOSS-kauppa",
+      "AlternativeTo": "Arvostelut & tiedot",
+      "Amazon Appstore": "Vanhentunut"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Hajautettu Nostr-pohjainen Android-sovelluskauppa kryptografisilla kehittäjäallekirjoituksilla.",
+      "GitLab Releases": "Täydellinen lähdekoodipeili & automatisoitu julkaisupeili synkronoituna main-haarasta.",
+      "APKPure": "Kolmannen osapuolen APK-peili manuaalisella tarkistusjonolla; päivitykset voivat saapua viiveellä.",
+      "itch.io": "Itsenäinen jakelusivu suoralla APK-latauksella & versiotiedoilla.",
+      "Appteka": "Vanha listaus — ei saa enää ajantasaisia koosteita. Suosi GitHub Releasesiä.",
+      "Komi Store": "Yhteisön kuratoima FOSS Android -sovelluskauppa.",
+      "AlternativeTo": "Yhteisön arvostelut, ominaisuustunnisteet ja avoimen lähdekoodin vaihtoehtoluettelo.",
+      "Amazon Appstore": "Vanha listaus — ei saa enää ajantasaisia koosteita. Suosi GitHub Releasesiä."
+    }
+  },
+  "changelogPage": {
+    "title": "Uutta? — ApkUp",
+    "metaDesc": "Kuukausittainen julkaisuhistoria synkronoituna ApkUpin julkaistusta sovelluksen sisäisestä muutoslokista.",
+    "h1": "Uutta?",
+    "lead": "Kuukausittainen julkaisuhistoria synkronoituna ApkUpin julkaistusta sovelluksen sisäisestä muutoslokista. Laajenna tai tiivistä klikkaamalla mitä tahansa kuukautta alla.",
+    "langNote": "Alla olevat julkaisutiedot näytetään englanniksi (julkaistu sovelluksen sisäisen muutoslokin kieli).",
+    "filterAria": "Suodata julkaisuja",
+    "filterAll": "Kaikki julkaisut",
+    "filterFeature": "Ominaisuuspäivitys",
+    "filterPatch": "Paikkaus & korjaus",
+    "searchPlaceholder": "Suodata muutoslokia…",
+    "searchAria": "Suodata muutoslokia",
+    "releasesWord": "julkaisua"
+  },
+  "comparePage": {
+    "title": "Miksi ApkUp? Vertailu & Lähteiden tarkistin — ApkUp",
+    "metaDesc": "Vertaa ApkUpia Obtainiumiin, Aurora Storeen & F-Droidiin ja testaa Obtainium JSON -vientiäsi 100 % offline-tilassa.",
+    "h1": "Miksi ApkUp? Ominaisuusvertailu",
+    "lead": "Miten ApkUp yhdistää automaattisen monilähteisen haun, kryptografisen varmennuksen ja Obtainium-yhteensopivuuden verrattuna erillisiin päivittäjiin ja kauppoihin.",
+    "thCapability": "Kyvykkyys / Ominaisuus",
+    "rows": [
+      {
+        "cap": "Asetusvapaa päivityshaku jo asennetuille sovelluksille",
+        "apkup": "✓ Automaattinen (7 lähdettä)",
+        "obt": "✕ Manuaalinen URL per sovellus",
+        "aur": "✓ Vain Play Store",
+        "fdr": "✓ Vain F-Droid"
+      },
+      {
+        "cap": "Yhdistetty ekosysteemi (Play Store + FOSS + Git-palvelut + APKMirror yhdessä sovelluksessa)",
+        "apkup": "✓ Kaikki yhdistetty",
+        "obt": "◐ Ei Play Storea",
+        "aur": "✕ Vain Play Store",
+        "fdr": "✕ Vain F-Droid"
+      },
+      {
+        "cap": "Anonyymit Google Play Store -päivitykset ilman Google-tiliä",
+        "apkup": "✓ Sisäänrakennettu (Aurora Delta)",
+        "obt": "✕ Ei tuettu",
+        "aur": "✓ Sisäänrakennettu",
+        "fdr": "✕ Ei tuettu"
+      },
+      {
+        "cap": "Suorat sovelluksen sisäiset APKMirror-lataukset & .apkm split-pakettiasennus",
+        "apkup": "✓ Natiivi + Cloudflare WebView",
+        "obt": "◐ Vain versioseuranta",
+        "aur": "✕ Ei tuettu",
+        "fdr": "✕ Ei tuettu"
+      },
+      {
+        "cap": "F-Droid Index V2 inkrementaaliset erot (RFC 7396) & X.509 TOFU -varmennekiinnitys",
+        "apkup": "✓ Natiivi Index V2 + Erot",
+        "obt": "◐ Täyden indeksin lataus",
+        "aur": "✕ Ei tuettu",
+        "fdr": "✓ Natiivi Index V2"
+      },
+      {
+        "cap": "Eräajetut GitHub GraphQL -kyselyt, sisäkkäiset GitLab-alaryhmät & Codeberg/Forgejo",
+        "apkup": "✓ Täysi tuki + Regex-suodattimet",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Ei tuettu",
+        "fdr": "✕ Ei tuettu"
+      },
+      {
+        "cap": "Yleinen lähteiden prioriteetti (Vedä & pudota) & sovelluskohtainen lähteen kiinnitys varalähteellä",
+        "apkup": "✓ Prioriteetti + Kiinnitys",
+        "obt": "✕ Yksi lähde per sovellus",
+        "aur": "✕ Yksi lähde",
+        "fdr": "◐ Vain arkistoprioriteetti"
+      },
+      {
+        "cap": "Asennusta edeltävä APK Signature Scheme v2/v3 -varmennus & versiopalautussuoja",
+        "apkup": "✓ Ennakko-apksig-tarkistus",
+        "obt": "◐ Vain Android OS -kehote",
+        "aur": "◐ Vain Android OS -kehote",
+        "fdr": "✓ Arkistoindeksin allekirjoitus"
+      },
+      {
+        "cap": "Automaattiset paikalliset APK-palautusvarmuuskopiot (ml. split APK:t) ennen päivitystä",
+        "apkup": "✓ Jopa 2 GB + 1-napautuspalautus",
+        "obt": "✕ Ei saatavilla",
+        "aur": "✕ Ei saatavilla",
+        "fdr": "◐ Vain arkistoarkistointi"
+      },
+      {
+        "cap": "Asennusta edeltävä minSdk- & CPU ABI -arkkitehtuurin yhteensopivuussuoja",
+        "apkup": "✓ Estää asennussilmukat",
+        "obt": "◐ Tiedostonimen täsmäys",
+        "aur": "✓ Laiteprofiili",
+        "fdr": "✓ Indeksin metatiedot"
+      },
+      {
+        "cap": "Sovelluskohtaiset & yleiset esiversiokanavat (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 tarkkaa kanavaa",
+        "obt": "◐ Yleinen esiversiokytkin",
+        "aur": "✕ Vain vakaa / Play-kanava",
+        "fdr": "◐ Epävakaa-kytkin"
+      },
+      {
+        "cap": "Huomaamattomat taustapäivitykset Shizukulla (ilman Rootia) & valinnaisella Rootilla (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Järjestelmälaaj."
+      },
+      {
+        "cap": "Aktiiviset tausta-aikaikkunat, hiljaiset tunnit & Wi-Fi / lataussuojaukset",
+        "apkup": "✓ Aikaikkunat + jälkiotto",
+        "obt": "◐ Väli + Wi-Fi/lataus",
+        "aur": "◐ Vain aikaväli",
+        "fdr": "◐ Vain Wi-Fi / lataus"
+      },
+      {
+        "cap": "Seurantalista asentamattomille sovelluksille + Obtainium- & App Watcher -tuonti/vienti",
+        "apkup": "✓ 2-suuntainen Obtainium + Watcher",
+        "obt": "✓ Seurantasovellukset + JSON",
+        "aur": "✕ Ei Obtainium-synkronointia",
+        "fdr": "✕ Ei Obtainium-synkronointia"
+      },
+      {
+        "cap": "Vie yksittäisiä .apk- tai split .apks -paketteja mihin tahansa SAF-kansioon & 24t välimuisti",
+        "apkup": "✓ Tallenna APK / .apks + 24t välimuisti",
+        "obt": "◐ Tavallinen latauskansio",
+        "aur": "✓ Pakettivienti",
+        "fdr": "◐ Vain välimuisti"
+      },
+      {
+        "cap": "Laitteistopohjainen Google Tink AES-256-GCM -tunnussalaus & palvelineristys",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Sovellustallennustila",
+        "aur": "◐ Sovellustallennustila",
+        "fdr": "✓ Tunnuksia ei tarvita"
+      }
+    ],
+    "checkerTitle": "Obtainium- & lähteiden tarkistin",
+    "checkerLead": "100 % offline selaimessasi — mitään ei ladata palvelimelle. Liitä Obtainium JSON -vienti tai valitse tiedosto esikatsellaksesi, miten ApkUp yhdistää sovelluksesi ja mukautetut F-Droid-arkistot.",
+    "chooseFile": "Valitse Obtainium JSON -tiedosto",
+    "loadSample": "Lataa esimerkkivienti",
+    "textareaAria": "Obtainium JSON -viennin sisältö",
+    "report": {
+      "invalidJson": "Virheellinen JSON-muoto. Tarkista Obtainium-vientisi.",
+      "appsFound": "sovellusta analysoitu",
+      "supported": "Tuettu",
+      "custom": "Mukautettu / Vararatkaisu",
+      "empty": "JSON-tiedostosta ei löytynyt apps-taulukkoa."
+    }
+  },
+  "privacyPage": {
+    "title": "Tietosuojakäytäntö — ApkUp",
+    "metaDesc": "Nolla telemetriaa, laitteen sisäinen tallennus ja salatut tunnistetiedot ApkUpille.",
+    "h1": "Tietosuojakäytäntö",
+    "lead": "Päivitetty viimeksi: 24. marraskuuta 2026 • Perustuu PRIVACY.md-tiedostoon ApkUp-arkistossa.",
+    "onDeviceBadge": "✓ 100 % laitteella",
+    "onDeviceItems": [
+      "Sovellusskannaus, versiovertailu & SHA-256-varmennus",
+      "Laitteistopohjaiset Google Tink (AES-256-GCM) -tunnukset"
+    ],
+    "neverSentBadge": "✕ Ei koskaan lähetetä",
+    "neverSentItems": [
+      "Nolla telemetriaa, kaatumisseuraimia tai mainostunnisteita",
+      "Ei kehittäjän taustapalvelinta, käyttäjätilejä tai analytiikkaa"
+    ],
+    "s1Title": "1. Ei kehittäjän taustapalvelinta, analytiikkaa tai mainoksia",
+    "s1Items": [
+      "Ei ApkUp-palvelimia, välityspalvelimia tai tietokantoja, jotka lokittaisivat käyttäjien kyselyitä tai IP-osoitteita.",
+      "Ei rekisteröintiä, käyttäjätilejä, kaatumisseuraimia (Firebase, Sentry, Crashlytics) tai käyttäytymistelemetriaa.",
+      "Ei koskaan kerää IMEI-tunnusta, laitteiston sarjanumeroita, MAC-osoitteita tai mainostunnisteita."
+    ],
+    "s2Title": "2. Selkeä lähdesuostumus & verkkoliikenne",
+    "s2Items": [
+      "Ensikäynnistyksellä ApkUp näyttää Valitse päivityslähteet -suostumusikkunan — yhtään ulkoista pyyntöä ei tapahdu ennen sitä.",
+      "F-Droid- & IzzyOnDroid-indeksit ladataan ja vertaillaan paikallisesti laitteellasi lähettämättä sovellusluetteloasi.",
+      "Google Play -tarkistukset luovat anonyymejä istuntoja suoraan laitteella ilman kolmannen osapuolen jakelupalvelinta käyttäen minimoitua yhteensopivuusprofiilia — henkilökohtaista Google-tiliä ei käytetä."
+    ],
+    "s3Title": "3. Salattu paikallinen tallennus & auditointi",
+    "s3Body": "Kaikki asetukset, linkitykset ja valinnaiset API-tunnukset salataan levossa Google Tinkillä (AES-256-GCM) Android Keystoren tukemana. Pilvivarmuuskopiot ja salaamaton HTTP on poistettu käytöstä.",
+    "s4Title": "4. Oheisverkkosivusto (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Isännöidään staattisesti GitHub Pagesissa (github.io) ilman ensimmäisen osapuolen seurantaevästeitä, analytiikka-SDK:ita tai mainosverkkoja.",
+      "Tukiosio upottaa virallisen reaaliaikaisen GitHub Sponsors -painikkeen (<iframe> osoitteesta github.com/sponsors/DurchEins/button), joka lähettää selainpyynnön GitHubiin ladattaessa.",
+      "Valinnaiset asiakaspuolen GitHub API (api.github.com) -kyselyt hakevat uusimman julkaisun metatiedot ja tähtimäärän; Google Fonts toimittaa sivun typografian."
+    ],
+    "viewGithub": "Näytä PRIVACY.md GitHubissa"
+  },
+  "securityPage": {
+    "title": "Turvallisuuskäytäntö — ApkUp",
+    "metaDesc": "Tuetut versiot, kryptografinen APK-allekirjoituksen & SHA-256-varmennus ja vastuullinen haavoittuvuuksien ilmoittaminen ApkUpille.",
+    "shieldBadge": "Nolla seurantaa • APK-allekirjoitus v2/v3",
+    "h1": "Turvallisuuskäytäntö & arkkitehtuuri",
+    "lead": "Kattava turvallisuusdokumentaatio SECURITY.md-tiedoston pohjalta — sisältää tuetut versiot, kryptografisen varmennuksen ja vastuullisen haavoittuvuuksien ilmoittamisen.",
+    "supportedTitle": "Tuetut versiot",
+    "supportedLead": "Tarjoamme aktiivisesti tietoturvakorjauksia seuraaville ApkUp-versioille:",
+    "thVersion": "Versio",
+    "thStatus": "Tila",
+    "orNewer": "tai uudempi",
+    "statusSupported": "✓ Tuettu",
+    "statusEol": "✕ Tuki päättynyt",
+    "archTitle": "Syvällinen turvallisuusarkkitehtuuri",
+    "archLead": "ApkUp valvoo monitasoista varmennusta jokaisessa päivityksen elinkaaren vaiheessa:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Kryptografinen APK-allekirjoituksen varmennus",
+        "body": "Ennen kuin mikään ladattu APK tai .apkm split-paketti luovutetaan PackageInstallerille, Shizukulle tai Rootille (su), ApkIntegrityVerifier varmistaa APK Signature Scheme v2/v3 -allekirjoitusvarmenteet parhaillaan asennettua sovellusta vasten ja estää varmenneristiriidat tai versiopalautukset."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Allekirjoitetut F-Droid / IzzyOnDroid -indeksit & SHA-256-tarkistussummat",
+        "body": "Arkistoindeksit (entry.jar / index-v1.jar) varmennetaan kiinnitettyjä 64-heksadesimaalisia SHA-256 X.509 -allekirjoitusvarmenteen sormenjälkiä vasten, ja ladatut APK:t (mukaan lukien ApkUp-itsepäivitykset SHA256SUMS-tiedoston kautta) vahvistetaan odotettuja SHA-256-tiivisteitä vasten."
+      },
+      {
+        "badge": "Zip-Slip-suoja + cacheDir",
+        "title": "Kovennettu arkisto- & tallennustilan eristys",
+        "body": "Kaikki lataukset sijaitsevat yksityisessä sisäisessä sovellustallennustilassa (cacheDir), .apkm split-paketit valvovat tiukkoja Zip-Slip- ja purkupommirajoja, ja salaamaton HTTP-liikenne sekä pilvivarmuuskopiot on tiukasti estetty."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Salatut tunnistetiedot & palvelineristys",
+        "body": "Paikalliset asetukset ja valinnaiset tunnukset salataan levossa Google Tinkillä (AES-256-GCM Android Keystoren kautta). Valtuutusotsikot on sidottu tiukasti kohde-API-palvelimiin ja poistetaan verkkotunnusten välisissä uudelleenohjauksissa."
+      }
+    ],
+    "disclosureTitle": "Haavoittuvuudesta ilmoittaminen",
+    "disclosureBody": "Jos löydät mahdollisen tietoturvahaavoittuvuuden ApkUpista (erityisesti liittyen APK-allekirjoituksen varmennukseen, .apkm-arkistojen purkuun, Shizuku IPC / valinnaiseen Root su -suoritukseen, tunnistetietojen tallennukseen tai verkkoliikenteeseen), ÄLÄ paljasta sitä julkisissa GitHub-ongelmissa, keskusteluissa tai sosiaalisessa mediassa.",
+    "disclosureSteps": [
+      "Käytä GitHubin luottamuksellista yksityistä haavoittuvuusilmoitusta (Private Vulnerability Reporting).",
+      "Kuvaa ongelma, toistovaiheet ja vaikutuksen alaiset versiot sekä liitä mukaan konseptitodistus (PoC), jos saatavilla.",
+      "Käsittelemme saapuvat ilmoitukset viipymättä, tutkimme laajuuden ja julkaisemme korjauksen ennen julkista paljastamista."
+    ],
+    "reportBtn": "Ilmoita haavoittuvuudesta (Luottamuksellinen)",
+    "viewGithub": "Näytä SECURITY.md GitHubissa"
+  },
+  "sideloadingPage": {
+    "title": "Tuntemattomien sovellusten asentaminen (APK Sideloading) — ApkUp",
+    "metaDesc": "Vaiheittainen opas Tuntemattomien sovellusten asentamisen käyttöönottoon Android 10–17:ssä, Shizukun tai ADB:n käyttöön huomaamattomiin päivityksiin sekä Googlen 24 tunnin varmennuslukituksen käsittelyyn.",
+    "badge": "Android 10 – 17 • Sideloading-opas",
+    "h1": "Tuntemattomien sovellusten asentaminen Androidissa",
+    "lead": "Kuinka otat Androidin ”Asenna tuntemattomia sovelluksia” -luvan käyttöön 30 sekunnissa — tai käytät Shizukua, ADB:tä tai Rootia huomaamattomiin taustapäivityksiin.",
+    "way1Badge": "Vakio-Android • 30 sekuntia",
+    "way1Title": "Perinteinen ”Asenna tuntemattomia sovelluksia” -lupa",
+    "way1Steps": [
+      {
+        "title": "Lataa & avaa uusin allekirjoitettu APK",
+        "bodyBefore": "Lataa uusin allekirjoitettu .apk(Up)-tiedosto",
+        "bodyLink": "Lataukset-sivumme",
+        "bodyAfter": "tai GitHub Releasesin kautta ja napauta tiedostoa selaimessasi tai tiedostonhallinnassa."
+      },
+      {
+        "title": "Ota käyttöön ”Salli tästä lähteestä”",
+        "body": "Kun Android kysyy lupaa, napauta Asetukset, kytke päälle Salli tästä lähteestä selaimellesi ja napauta Asenna."
+      },
+      {
+        "title": "Myönnä lupa kerran ApkUpille",
+        "body": "Ensimmäisen sovelluspäivityksen yhteydessä ApkUpin sisällä myönnä sama lupa kerran ApkUpille — tai käytä Shizukua/Rootia täysin huomaamattomiin taustapäivityksiin."
+      }
+    ],
+    "powerTitle": "Tehokäyttäjän reitti Shizukulla tai ADB:llä",
+    "powerDesc": "Asennus Shizukun (Langaton virheenkorjaus Android 11+:ssa), tietokoneelta ajettavan adb install -r ApkUp.apk -komennon tai Rootin (su) kautta käyttää suoraan Androidin kehittäjän pakettiasentajaputkea.",
+    "generalWiki": "Yleinen Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Varoitus • 2026 / 2027 lukitus",
+    "lockTitle": "Estikö Googlen 24t kehittäjälukitus?",
+    "lockDesc": "Google Play Protect tuo käyttöön pakollisen kehittäjän henkilöllisyyden varmennuksen ja 24 tunnin kehittäjäasetusten jäähyn. Opi avaamaan vahvistamattomat APK:t pysyvästi ja miksi tuemme Keep Android Open -kampanjaa.",
+    "lockBtn": "⚠ 24t lukitus & Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ Googlen 24t sideloading-lukitus & Keep Android Open — ApkUp",
+    "metaDesc": "Yksityiskohtainen analyysi & pysyvä avausopas Googlen 2026/2027 Android-kehittäjävarmennuksen 24 tunnin sideloading-lukitukselle, käyttäjävaikutuksille, ADB/Shizuku-kiertoteille ja Keep Android Openille.",
+    "backLink": "← Takaisin tuntemattomien sovellusten asentamiseen",
+    "alertPill": "KRIITTINEN HÄLYTYS • 2026 / 2027 ANDROID-RAJOITUS",
+    "countdownPill": "Maailmanlaajuinen jakelu: Tammi 2027",
+    "h1": "Googlen 24t kehittäjälukitus & Keep Android Open",
+    "lead": "Android kohtaa historiansa suurimman sideloading-rajoituksen. 30. syyskuuta 2026 alkaen (pilottialueet) ja maailmanlaajuisesti tammikuussa 2027 Google Play Protect estää APK-tiedostot kehittäjiltä, jotka eivät ole toimittaneet henkilöllisyystodistusta ja pakettiavaimia Googlelle — pakottaen käyttäjät piilotettuun 24 tunnin kehittäjäasetusten jäähyyn.",
+    "jumpStepsBtn": "Avaa 24t lukitus vaihe vaiheelta ↓",
+    "joinKaoBtn": "Liity Keep Android Openiin ↗",
+    "shareBtn": "Jaa & varoita muita ↗",
+    "checkerBadge": "2 klikkauksen tarkistus",
+    "checkerTitle": "Koskeeko Googlen 24t lukitus minua?",
+    "checkerQ1": "1. Käyttääkö laite Google Play Servicesiä / Play Protectia?",
+    "checkerQ1Yes": "Kyllä (Tavallinen Android)",
+    "checkerQ1No": "Ei (GrapheneOS / Lineage / Ilman Googlea)",
+    "checkerQ2": "2. Miten asennat ApkUpin / FOSS-sovellukset?",
+    "checkerQ2Apk": "Napautan APK-tiedostoa suoraan puhelimella",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Vaikuttaa: Suorita alla oleva 4-vaiheinen ”Salli pysyvästi” -avaus kerran.",
+    "checkerResultAdb": "✓ Ohitettu: ADB / Shizuku / Root -asennukset ohittavat Play Protectin 24t lukituksen.",
+    "checkerResultDeGoogled": "✓ Ei vaikuta: Laitteilla ilman Google Play Servicesiä ei ole 24t lukitusta.",
+    "factsBadge": "Aikataulu & Faktat",
+    "factsHeading": "Mitä Google tuo käyttöön — ja milloin",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Pilottikäyttöönotto aktiivinen",
+        "body": "Google Play Protect aloitti pakollisen kehittäjävarmennuksen valvonnan ensimmäisissä pilottimaissa (mukaan lukien Brasilia, Indonesia, Singapore ja Thaimaa), estäen rekisteröimättömät APK:t oletuksena."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Maailmanlaajuinen Play Protect -jakelu",
+        "body": "Tammikuusta 2027 alkaen Google Play Services tuo tämän rajoituksen maailmanlaajuisesti sertifioituihin Android-älypuhelimiin — jopa sovelluksille, joita ei koskaan ole jaeltu Play Storessa."
+      },
+      {
+        "date": "ID + KEY",
+        "title": "Pakollinen henkilötodistus & pakettisidonta",
+        "body": "Itsenäisten tekijöiden on ladattava virallinen henkilötodistus, maksettava rekisteröintimaksu ja sidottava jokaisen sovelluksen pakettitunnus ja allekirjoitusvarmenne Googlen keskusrekisteriin."
+      }
+    ],
+    "whyBadge": "⚠ Miksi tällä on väliä",
+    "whyHeading": "Avoimesta tietokoneesta lukituksi portinvartijaksi",
+    "whyItems": [
+      {
+        "title": "1. Menetät hallinnan omaan laitteistoosi",
+        "body": "Ostit ja omistat älypuhelimesi, mutta Google Play Protect päättää etänä, mitä ohjelmistoja saa ajaa, ellet käy läpi 24 tunnin odotusta."
+      },
+      {
+        "title": "2. Lamaannuttava vaikutus itsenäisiin & yksityisyyssovelluksiin",
+        "body": "Harrastajat, tietoturvatutkijat, opiskelijat ja yksityisyyteen keskittyneet kehittäjät, jotka eivät voi tai halua luovuttaa henkilöllisyystodistuksiaan Googlelle, leimataan automaattisesti ”vahvistamattomiksi” ja estetään pelottavilla varoituksilla."
+      },
+      {
+        "title": "3. Kitkaa, joka on suunniteltu ajamaan käyttäjät takaisin Play Storeen",
+        "body": "Todelliset haittaohjelmatarkistukset tehdään kryptografisilla allekirjoituksilla ja toistettavalla lähdekoodilla — ei piilottamalla virtakytkintä Kehittäjäasetuksiin 24 tunnin jäähyllä ja 7 päivän automaattisella nollausansalla."
+      }
+    ],
+    "kaoTitle": "Tue Keep Android Openia",
+    "kaoBody": "Keep Android Open -liittouma dokumentoi käyttöönottoa, aktivoi kehittäjiä ja käyttäjiä maailmanlaajuisesti sekä lisää tietoisuutta avoimista mobiiliekosysteemeistä. Jaa kampanja tai lue lisää heidän sivustollaan.",
+    "kaoBannerBtn": "Kampanjabanneri ↗",
+    "impactBadge": "Arjen vaikutus • Pakotiet",
+    "impactTitle": "Mitä tämä tarkoittaa sinulle käyttäjänä",
+    "impactBody": "Ilman Kehittäjäasetusten avaamista Play Protect voi estää suorat APK-tiedostot GitHubista, GitLabista, Codebergista tai itsenäisiltä sivustoilta. Kun valitset Salli pysyvästi 24t jälkeen — tai päivität ADB:n, Shizukun tai Rootin (su) kautta — ApkUp jatkaa toimintaansa ilman rajoituksia.",
+    "wikiChapterBtn": "Wiki-luku →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Kehittäjäasetukset • Pysyvä avaus",
+    "unlockHeading": "Kuinka avata ”Vahvistamattomien kehittäjien sovellukset” pysyvästi",
+    "unlockLead": "Noudata näitä tarkkoja 4 vaihetta kerran laitetta kohden jatkaaksesi ApkUpin ja itsenäisten avoimen lähdekoodin sovellusten asentamista ilman tulevia estoja (merkitse vaiheet tehdyiksi napsauttamalla/napauttamalla):",
+    "checklistProgress": "Tarkistuslistan edistyminen",
+    "resetBtn": "Nollaa",
+    "steps": [
+      {
+        "title": "Ota Kehittäjäasetukset käyttöön (7× Koontiversio)",
+        "body": "Avaa Asetukset → Tietoja puhelimesta (Samsungilla: Ohjelmiston tiedot) ja napauta Koontiversiota (Build-numero) 7 kertaa, kunnes Android vahvistaa ”Olet nyt kehittäjä!”.",
+        "chips": [
+          "Asetukset",
+          "Tietoja puhelimesta",
+          "Koontiversio (7×)"
+        ],
+        "toast": "🎉 Olet nyt kehittäjä!"
+      },
+      {
+        "title": "Kytke päälle ”Vahvistamattomien kehittäjien sovellukset”",
+        "body": "Avaa Asetukset → Järjestelmä → Kehittäjäasetukset (tai hae Asetuksista Kehittäjäasetukset), etsi Vahvistamattomien kehittäjien sovellukset ja ota käyttöön Salli vahvistamattomien kehittäjien sovellukset.",
+        "chips": [
+          "Järjestelmä",
+          "Kehittäjäasetukset",
+          "Vahvistamattomat kehittäjät"
+        ]
+      },
+      {
+        "title": "Vahvista lukitusnäyttö & Käynnistä laite uudelleen",
+        "body": "Vahvista lukitusnäytön PIN-koodi, kuvio tai biometria pyydettäessä ja käynnistä sitten älypuhelin uudelleen. Pakollinen 24 tunnin jäähyajastin alkaa välittömästi uudelleenkäynnistyksen jälkeen.",
+        "icsBtn": "📅 Tallenna 24t kalenterimuistutus (.ics)"
+      },
+      {
+        "title": "24 tunnin kuluttua: Valitse ”Salli pysyvästi”",
+        "body": "Palaa kohtaan Kehittäjäasetukset → Vahvistamattomien kehittäjien sovellukset, kun 24 tuntia on kulunut, ja valitse Salli pysyvästi."
+      }
+    ],
+    "trapTitle": "⚠ Varo 7 päivän nollausansaa!",
+    "trapBody": "Android tarjoaa tilapäisen 7 päivän vaihtoehdon Salli pysyvästi -valinnan vieressä. Jos valitset 7 päivää, Android kytkee lukituksen automaattisesti takaisin päälle viikon kuluttua — pakottaen sinut odottamaan uudet 24 tuntia. Valitse aina Salli pysyvästi!",
+    "trapTab7d": "Jos valitset ”7 päivää”",
+    "trapTabForever": "Jos valitset ”Salli pysyvästi”",
+    "trapRes7d": "Päivä 1–7: Sallittu → Päivä 8: ✕ Lukittuu automaattisesti uudelleen (+24t uusi odotus!)",
+    "trapResForever": "Päivä 1+: ✓ Pysyvästi avattu — ei 7 päivän nollausta!",
+    "compareBadge": "Vertailu",
+    "compareHeading": "Lukittu Play Protect vs. Avattu / ADB & Shizuku",
+    "compareThScenario": "Tilanne",
+    "compareThLocked": "24t lukitus aktiivisena",
+    "compareThSafe": "Avattu / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "Suora APK selaimesta",
+        "locked": "✕ Estetty, jos kehittäjällä ei ole Google-tunnusta",
+        "safe": "✓ Asentuu normaalisti"
+      },
+      {
+        "scenario": "ApkUpin monilähdepäivitykset",
+        "locked": "⚠ Play Protect estää vahvistamattomat APK:t",
+        "safe": "✓ Kaikki 7 lähdettä toimivat saumattomasti"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Kehittäjäputki pysyy auki",
+        "safe": "✓ Huomaamattomat taustapäivitykset"
+      }
+    ],
+    "adbHeading": "Välitön kehittäjän pakotie (Ei 24t odotusta)",
+    "adbLead": "Jos et voi odottaa 24 tuntia, voit asentaa ApkUpin välittömästi miltä tahansa tietokoneelta ADB:n kautta (USB tai Langaton virheenkorjaus) ja ottaa sitten Shizukun tai Rootin käyttöön ApkUpin sisällä:",
+    "copy": "Kopioi",
+    "copied": "Kopioitu ✓",
+    "backUnknownBtn": "← Tuntemattomien sovellusten opas",
+    "generalWikiBtn": "Yleinen Wiki →",
+    "quickJump": "24t korjaus ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki & Oppaat — ApkUp",
+    "metaDesc": "Täydellinen 22-lukuinen ApkUp-viitedokumentaatio, joka kattaa päivityslähteet, F-Droid Index V2:n, PAT-tunnukset, Shizuku- & Root-taustapäivitykset, Obtainium JSON -tuonnin, sideloadingin, Googlen 24t lukituksen ja vianmäärityksen.",
+    "h1": "ApkUp Wiki & Dokumentaatio",
+    "lead": "Kaikki 22 virallista opasta yhdessä haettavassa paikassa — vaihda lukuja vasemmalla tai hae kaikista aiheista alta.",
+    "langNote": "Huomautus: Alla olevat täydelliset viiteartikkelit on synkronoitu englanninkielisestä GitHub Wikistä. Lukujen tiivistelmät, pika-aloitusvaiheet ja taulukot on käännetty kielellesi.",
+    "searchPlaceholder": "Hae kaikista 22 oppaasta (esim. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Hae Wiki-oppaista",
+    "prevMatchAria": "Edellinen osuma",
+    "nextMatchAria": "Seuraava osuma",
+    "tocBtn": "Sisällysluettelo (12 lukua)",
+    "techGroup": "Tekninen yleiskatsaus",
+    "minRead": "min lukuaika",
+    "openOnGithub": "Lue koko artikkeli GitHub Wikissä ↗",
+    "chapters": {
+      "home": {
+        "title": "Yleiskatsaus & Pika-aloitus",
+        "lead": "ApkUp on asiakaspuolen monilähteinen Android-sovellusten päivittäjä Android 10–17:lle (API 29+). Se tarkistaa, varmentaa ja asentaa päivityksiä 7 ekosysteemistä ilman telemetriaa tai kehittäjän palvelimia.",
+        "cards": [
+          {
+            "badge": "Suostumus ensin",
+            "title": "Nolla verkkokutsua ennen lähteen valintaa",
+            "body": "Ensikäynnistyksellä ApkUp näyttää selkeän Valitse päivityslähteet -valintaikkunan. Vain käyttöön ottamiasi lähteitä kysellään HTTPS:n yli."
+          },
+          {
+            "badge": "3 päävälilehteä",
+            "title": "Sovellukset, Päivitykset & Asetukset",
+            "body": "Hallitse asennettuja Käyttäjä-/Järjestelmäsovelluksia ja Seurantalistan kohteita kohdassa Sovellukset, suorita yksittäis- tai eräpäivityksiä kohdassa Päivitykset ja määritä lähteet, aikataulut sekä varmuuskopiot kohdassa Asetukset."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Kryptografinen allekirjoitus- & ABI-suoja",
+            "body": "Jokainen ladattu APK tai .apkm-paketti tarkistetaan asennettua allekirjoitusvarmennetta, minSdk:ta ja CPU ABI:ta vasten ennen asennusta."
+          },
+          {
+            "badge": "Android 10–17 & 9 kieltä",
+            "title": "Vaatimukset, kielet & valinnainen automaatio",
+            "body": "Toimii Android 10.0+ (API 29+) -laitteissa 9 kielellä (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Toimii tavallisilla Android-kehotteilla tai huomaamatta Shizukulla / Rootilla (su)."
+          }
+        ],
+        "stepsTitle": "Ensikäynnistyksen pika-aloitus 3 vaiheessa",
+        "steps": [
+          {
+            "title": "Valitse aktiiviset päivityslähteesi",
+            "body": "Ota käyttöön F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror tai Google Play Store aloitussivulla (muutettavissa milloin tahansa Asetuksissa)."
+          },
+          {
+            "title": "Järjestä lähteiden prioriteetti & valinnainen kiinnitys",
+            "body": "Vedä ja pudota haluamasi lähdejärjestys Asetuksissa (esim. GitHub → F-Droid → Play Store → APKMirror) tai kiinnitä tiettyjä sovelluksia kohdassa Sovellukset."
+          },
+          {
+            "title": "Skannaa & päivitä (interaktiivisesti tai huomaamatta)",
+            "body": "Vedä alas päivittääksesi Päivitykset-välilehdellä, tutki julkaisutietoja tai tallenna APK:t Tiedot-näkymästä ja asenna yksittäisiä sovelluksia tai napauta Asenna kaikki."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Päivityslähteet, Arkistolinkitys & Allekirjoitussuoja",
+        "lead": "Kuinka ApkUp kyselee kustakin lähteestä, kuinka mukautetut 3-suuntaiset arkistomääritykset toimivat ja miksi allekirjoitusristiriitoja ilmenee ekosysteemiä vaihdettaessa.",
+        "cards": [
+          {
+            "badge": "Prioriteetti & Kiinnitys",
+            "title": "Yleinen prioriteettijärjestys automaattisella vararatkaisulla",
+            "body": "ApkUp arvioi käytössä olevat lähteet vetämällä määrittelemäsi prioriteettiluettelon mukaisesti. Sovelluksen kiinnittäminen asettaa kyseisen lähteen etusijalle ja siirtyy siististi varalähteeseen, jos päivitystä ei löydy."
+          },
+          {
+            "badge": "3-suuntainen arkistolinkki",
+            "title": "Mukautetut GitHub-, GitLab- & Codeberg / Forgejo -linkit",
+            "body": "Yhdistä mikä tahansa asennettu tai seurattu sovellus owner/repo-osoitteeseen, monitasoisiin GitLab-alaryhmiin (group/sub/project) tai itse isännöityihin GitLab-/Forgejo-instansseihin."
+          },
+          {
+            "badge": "Tiedostosuodatus",
+            "title": "ABI-yhteensovitus, FOSS-versio & Regex-suodattimet",
+            "body": "Valitsee automaattisesti arm64-v8a / armeabi-v7a / x86_64 -tiedostot yleisten APK:iden sijaan, suosii FOSS/fdroid-versioita käytössä ollessa ja tukee mukautettuja Regex-tiedostosuodattimia."
+          },
+          {
+            "badge": "Allekirjoitussuoja",
+            "title": "Miksi Android estää lähteiden väliset varmennemuutokset",
+            "body": "Viralliset F-Droid-koosteet on allekirjoitettu F-Droid-avaimella, kun taas GitHub-/Play-/IzzyOnDroid-koosteet käyttävät kehittäjän avainta. ApkUp havaitsee ristiriidat ennen asennusta ja antaa silti tallentaa APK:n."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Lähde",
+          "h2": "Protokolla & Todennus",
+          "h3": "Erityisominaisuudet"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + Eräajettu GraphQL (valinnaisella PAT:lla)",
+            "col3": "Sisäänrakennetut FOSS-määritykset, mukautettu owner/repo, SHA256SUMS-itsepäivittäjä"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com & itse isännöity + valinnainen PAT)",
+            "col3": "Tukee sisäkkäisiä monitasoisia alaryhmäpolkuja (group/sub/project)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Releases API (codeberg.org & mukautetut palvelimet)",
+            "col3": "Suora tiedostojen selvitys ABI- & Regex-suodatuksella"
+          },
+          {
+            "col1": "F-Droid & IzzyOnDroid",
+            "col2": "Allekirjoitettu Index V2 (entry.jar) + Index V1 -vararatkaisu",
+            "col3": "RFC 7396 -inkrementaalierot, X.509 TOFU -kiinnitys, vain paikallinen vertailu"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/Syötteet + Sovelluksen sisäinen Cloudflare WebView -vararatkaisu",
+            "col3": "Suora .apk- & .apkm split-pakettien purku 10 min sovelluskohtaisella jäähyllä"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Suora laitteella toimiva anonyymi istunto (ei Google-kirjautumista, ei jakelupalvelinta)",
+            "col3": "Minimoitu laiteprofiili (ABI, SDK, tiheys, kieli) & HTTP 429 -palautuminen"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "F-Droid- & Index V2 -arkistot",
+        "lead": "ApkUpissa on natiivi F-Droid Index V2 -moottori inkrementaalisilla RFC 7396 JSON Merge Patch -eroilla, kryptografisella JAR-varmennetarkistuksella ja yhden napautuksen esiasetuksilla.",
+        "cards": [
+          {
+            "badge": "RFC 7396 -erot",
+            "title": "Jopa 95 % vähemmän kaistanleveyttä toistuvissa skannauksissa",
+            "body": "Sen sijaan, että ApkUp lataisi yli 50 MB:n täyden indeksin joka kerta, se varmistaa entry.jar-tiedoston ja käyttää vain pientä JSON-eroa edellisestä tarkistuksesta."
+          },
+          {
+            "badge": "X.509 TOFU -kiinnitys",
+            "title": "Kryptografinen sormenjälkivarmennus",
+            "body": "Arkiston JAR-allekirjoitukset varmennetaan niiden kiinnitettyä 64-heksadesimaalista SHA-256 X.509 -varmenteen sormenjälkeä vasten. Jokainen peukaloitu indeksi tai ero hylätään välittömästi."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Arkiston esiasetus",
+          "h2": "Virallinen Index-URL",
+          "h3": "SHA-256-varmenteen sormenjälki (Etuliite)"
+        },
+        "deepDives": [
+          {
+            "q": "Kuinka lisätä mikä tahansa mukautettu HTTPS F-Droid -arkisto",
+            "a": "Avaa Asetukset → Päivityslähteet → IzzyOnDroid / F-Droid → Lisää arkisto. Voit liittää täyden F-Droid-jakolinkin mukaan lukien ?fingerprint=<64-hex> tai jättää sormenjäljen tyhjäksi ensimmäisellä lisäyskerralla, jolloin ApkUp varmistaa JAR-allekirjoituksen ja näyttää sormenjäljen Trust-On-First-Use (TOFU) -kiinnitystä varten."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "GitHub-, GitLab- & Codeberg-käyttöoikeustunnusten (PAT) määritys",
+        "lead": "Julkiset arkistot toimivat suoraan ilman tunnuksia. Vain lukuoikeudella varustetun henkilökohtaisen käyttöoikeustunnuksen lisääminen poistaa API-nopeusrajoitukset (60 → 5 000 pyyntöä/tunti GitHubissa) ja ottaa käyttöön eräajetut GraphQL-kyselyt.",
+        "cards": [
+          {
+            "badge": "5 000 pyyntöä/t + GraphQL",
+            "title": "GitHub Fine-Grained Token (Vain luku)",
+            "body": "Luo Fine-grained-tunnus osoitteessa github.com/settings/personal-access-tokens oikeudella Public Repositories (read-only) — kirjoitusoikeuksia ei tarvita. ApkUp varmistaa tunnuksen ja näyttää reaaliaikaisen jäljellä olevan kiintiön."
+          },
+          {
+            "badge": "read_api-laajuus",
+            "title": "GitLab- & Codeberg / Forgejo -tunnukset",
+            "body": "Luo GitLabia varten henkilökohtainen käyttöoikeustunnus read_api-laajuudella. Luo Codebergia tai itse isännöityä Forgejoa varten vain lukuoikeudella oleva arkistotunnus kohdassa Käyttäjäasetukset → Sovellukset."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Laitteistopohjainen salaus & uudelleenohjausten siistiminen",
+            "body": "Tunnukset salataan paikallisesti Google Tinkillä (AES-256-GCM) Android Keystoressa. ApkUpin OkHttp-sieppari poistaa tiukasti Authorization-otsikot kaikissa verkkotunnusten välisissä uudelleenohjauksissa (esim. CDN-tiedostopalvelimille)."
+          },
+          {
+            "badge": "1-napautustesti",
+            "title": "Sisäänrakennettu tunnuksen varmennussivu",
+            "body": "Napauta Vahvista tunnus kohdassa Asetukset → Päivityslähteet → GitHub / GitLab vahvistaaksesi kelpoisuuden, tilin nimen ja jäljellä olevan API-kiintiön välittömästi."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Shizukun määritys (Pikaopas)",
+        "lead": "Shizuku on täysin valinnainen — tavalliset Android-asennukset toimivat ilman sitä. Shizukun parittaminen mahdollistaa kosketusvapaat huomaamattomat taustapäivitykset tavallisilla, roottaamattomilla Android 11+ -laitteilla.",
+        "stepsTitle": "Langattoman virheenkorjauksen määritys (Android 11+ — Ei tietokonetta tai Rootia)",
+        "steps": [
+          {
+            "title": "Asenna Shizuku & ota Kehittäjäasetukset käyttöön",
+            "body": "Asenna virallinen Shizuku-sovellus (Google Playsta tai GitHubista) ja napauta Koontiversiota 7 kertaa kohdassa Androidin Asetukset → Tietoja puhelimesta avataksesi Kehittäjäasetukset."
+          },
+          {
+            "title": "Parita Shizuku langattomalla virheenkorjauksella",
+            "body": "Yhdistä Wi-Fi-verkkoon, napauta Shizukussa Pairing, avaa Kehittäjäasetukset → Langaton virheenkorjaus → Yhdistä laite parikoodilla ja syötä 6-numeroinen koodi Shizuku-ilmoitukseen."
+          },
+          {
+            "title": "Käynnistä Shizuku & valtuuta ApkUp",
+            "body": "Napauta Shizukussa Start, avaa sitten ApkUp → Asetukset → Asennus & automaatio → kytke päälle Käytä Shizukua tausta-asennuksiin ja napauta kehotteessa Salli."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Vaihtoehto: Shizukun käynnistäminen tietokoneella (ADB) tai Rootilla",
+            "a": "Android 10:ssä (tai jos suosit USB-virheenkorjausta) suorita tietokoneelta \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\". Rootatuissa laitteissa valitse Shizukussa yksinkertaisesti \"Start (for rooted devices)\" — tai käytä ApkUpin suoraa Root (su) -asentajakytkintä."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku & Tausta-asennus (Arkkitehtuuri & Suojaukset)",
+        "lead": "Syväsukellus siihen, miten ApkUp hallitsee valvomattomia tausta-asennuksia, Root (su) -istunnon vararatkaisuja, Wi-Fi-/lataussuojauksia, aktiivisia aikaikkunoita ja palautuksia.",
+        "cards": [
+          {
+            "badge": "IPC-putki",
+            "title": "Korotettu PackageInstaller-istunto Binderin kautta",
+            "body": "Kun apksig v2/v3- ja ABI-tarkistukset on läpäisty, ApkUp syöttää varmennetun APK:n (tai puretut .apkm-splitit) korotettuun PackageInstaller-istuntoon Shizuku Binder IPC:n tai su pm install-create -komennon kautta."
+          },
+          {
+            "badge": "Itsepäivitysturva",
+            "title": "Viivästetty itsepäivitys erän lopussa",
+            "body": "Päivitettäessä useita sovelluksia mukaan lukien ApkUp itse, ApkUp asentaa ensin kaikki muut sovellukset ja ajoittaa oman päivityksensä viimeiseksi, jotta käynnissä oleva taustatyö ei koskaan keskeydy kesken erän."
+          },
+          {
+            "badge": "Aikaikkunat",
+            "title": "Aktiiviset tunnit, hiljaiset tunnit & automaattinen jälkiotto",
+            "body": "Rajoita taustatarkistukset ja automaattipäivitykset aktiiviseen aikaikkunaan (esim. 02:00–06:00 ladattaessa Wi-Fi-verkossa). Lykätyt tarkistukset otetaan kiinni automaattisesti seuraavassa sallitussa ikkunassa."
+          },
+          {
+            "badge": "2 GB palautusholvi",
+            "title": "Automaattiset päivitystä edeltävät varmuuskopiot & 1-napautuspalautus",
+            "body": "Kun Palautusvarmuuskopiot ovat käytössä, ApkUp arkistoi parhaillaan asennetun perus- + split-APK:n yksityiseen tallennustilaan (jopa 2 GB LRU) ennen päivityksen asentamista."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Kuinka paikallinen Root-palautus (-r -d) vs. ohjattu Rootiton palautus toimii",
+            "a": "Android estää normaalisti versiopalautukset, ellei sovellusta poisteta ensin. Rootilla (su) ApkUp voi suorittaa paikallisen versiopalautuksen (pm install -r -d) säilyttäen sovellustietosi silloin, kun sovellus tukee sitä. Ilman Rootia ApkUp opastaa sinut selkeän kaksivaiheisen prosessin läpi: uudemman koontiversion poistaminen ja varmuuskopioidun aiemman APK:n välitön uudelleenasennus (tai vienti Latauksiin)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Obtainium-siirto- & synkronointiopas",
+        "lead": "Tuo olemassa olevat Obtainium-sovellusmäärityksesi, mukautetut F-Droid-arkistot ja seurantakandidaatit saumattomasti ApkUpiin — tai vie mukautetut ApkUp-linkityksesi takaisin Obtainium JSON -muotoon.",
+        "stepsTitle": "Siirtyminen Obtainiumista 3 vaiheessa",
+        "steps": [
+          {
+            "title": "Vie JSON-tiedostosi Obtainiumissa",
+            "body": "Avaa Obtainiumissa Import/Export → Obtainium Export tallentaaksesi määritysten JSON-tiedoston (tai testaa se ensin offline-tilassa Lähteiden tarkistin -sivullamme)."
+          },
+          {
+            "title": "Avaa interaktiivinen tuonnin esikatselu ApkUpissa",
+            "body": "Siirry ApkUpissa kohtaan Asetukset → Lisäasetukset → Varmuuskopiointi & vienti → Obtainium-tuonti ja valitse JSON-tiedostosi."
+          },
+          {
+            "title": "Tarkista täsmätyt linkitykset, F-Droid-arkistot & Seurantalistan kohteet",
+            "body": "ApkUp esikatselee asennettujen sovellusten arkistolinkitykset (GitHub, GitLab-alaryhmät, Codeberg), mukautetut F-Droid-arkistot sekä asentamattomat sovellukset (jotka voidaan lisätä Seurantalistalle yhdellä napautuksella)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Sovellushallinta, Seurantalista, Suodattimet, Aikataulut & Varmuuskopiointi",
+        "lead": "Hallitse ApkUpin päivittäiset työkalut: Seurantalista asentamattomille sovelluksille, esiversiokanavat, 24 tunnin älyvälimuisti, SAF APK -vienti ja täydelliset JSON-varmuuskopiot.",
+        "cards": [
+          {
+            "badge": "Seurantalista + App Watcher",
+            "title": "Seuraa sovellusten julkaisuja ennen niiden asentamista",
+            "body": "Napauta + -painiketta Sovelluksissa seurataksesi mitä tahansa GitHub-, GitLab-, Codeberg-, F-Droid- tai APKMirror-sovellusta asentamatta sitä vielä, merkitse versioita Nähdyksi tai tuo luetteloita App Watcherista."
+          },
+          {
+            "badge": "Esiversiokanavat",
+            "title": "Valikoiva Beta-, RC-, Alpha- & Nightly-tuki",
+            "body": "Pidä järjestelmäsi oletuksena vakaana ja ota käyttöön Beta-, Release Candidate (RC)-, Alpha- tai Nightly-koosteet joko yleisesti tai yksittäisille sovelluksille."
+          },
+          {
+            "badge": "24t välimuisti & Tallenna APK",
+            "title": "Välitön uudelleenyritys ilman uudelleenlatausta & SAF-vienti",
+            "body": "Varmennetut lataukset pysyvät valmiina yksityisessä välimuistissa 24 tuntia. Käytä Tiedot-näkymän Tallenna APK -toimintoa viedäksesi yksittäisiä .apk-tiedostoja tai .apks split-paketteja kansioon Download/ApkUp/ tai mihin tahansa mukautettuun kansioon."
+          },
+          {
+            "badge": "Täysi JSON-varmuuskopio",
+            "title": "Siirrettävät asetukset & siistityt diagnostiikkalokit",
+            "body": "Vie kaikki lähdeprioriteetit, kiinnitetyt sovellukset, piilotetut luettelot, mukautetut arkistot ja aikataulut JSON-varmuuskopiona (tunnukset jätetään pois turvallisuussyistä) ja vie tunnuksista siistityt .txt-lokit vianmääritystä varten."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Lähdevirheiden vianmääritys & Yleiset kysymykset",
+        "lead": "Pikaviitetaulukko jokaiselle verkon tilakoodille, nopeusrajoitukselle, Cloudflare-tarkistukselle ja pakettiasentajan virheelle — suorine ratkaisuineen.",
+        "tableHeaders": {
+          "h1": "Virhe / Oire",
+          "h2": "Syy",
+          "h3": "Ratkaisu ApkUpissa"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Todentamaton GitHub IP -nopeusrajoitus (60 pyyntöä/tunti) saavutettu",
+            "col3": "Lisää vain lukuoikeudella oleva GitHub-tunnus Asetuksissa (nostaa rajan 5 000/t + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Robottitarkistus tai sovelluskohtainen jäähy aktiivisena APKMirrorissa",
+            "col3": "Suorita automaattinen sovelluksen sisäinen WebView-tarkistus tai katso Asetukset → Lähteiden tila & jäähyt"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Tilapäinen anonyymin Play Storen nopeusrajoitus",
+            "col3": "ApkUp odottaa automaattisesti ja yrittää uudelleen tuoreella anonyymillä istuntotunnuksella"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Vanhentunut, kumottu tai virheellinen henkilökohtainen käyttöoikeustunnus",
+            "col3": "Avaa Asetukset → Päivityslähteet → GitHub → Vahvista tunnus ja korvaa tai tyhjennä tunnus"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Alaryhmät)",
+            "col2": "Puutteellinen alaryhmäpolku tai yksityinen arkisto ilman tunnusta",
+            "col3": "Syötä täydellinen group/subgroup/project-polku (sekä read_api-tunnus yksityisille arkistoille)"
+          },
+          {
+            "col1": "F-Droid-sormenjälkiristiriita",
+            "col2": "Indeksin JAR-varmenne ei täsmää kiinnitettyyn SHA-256-sormenjälkeen",
+            "col3": "Tarkista virallinen arkiston URL & ?fingerprint= ennen uudelleenkiinnitystä Asetuksissa"
+          },
+          {
+            "col1": "Allekirjoitusristiriita estetty",
+            "col2": "Päivityksen APK on allekirjoitettu eri kehittäjän/F-Droidin avaimella kuin asennettu sovellus",
+            "col3": "Kiinnitä sovellus alkuperäiseen lähteeseensä tai käytä Tallenna APK -toimintoa ja asenna puhtaasti uudelleen ekosysteemiä vaihdettaessa"
+          },
+          {
+            "col1": "Yhteensopimaton ABI / minSdk",
+            "col2": "Julkaisutiedosto vaatii uudemman Android-version tai eri suoritinarkkitehtuurin",
+            "col3": "ApkUp estää yhteensopimattomat tiedostot automaattisesti rikkinäisten asennussilmukoiden välttämiseksi"
+          },
+          {
+            "col1": "Shizuku-yhteys katkennut",
+            "col2": "Shizuku-taustapalvelu pysähtyi laitteen uudelleenkäynnistyksen tai Wi-Fi-vaihdon jälkeen",
+            "col3": "Käynnistä Shizuku uudelleen langattoman virheenkorjauksen kautta (tai ota käyttöön langaton automaattikäynnistys Shizukun sisällä)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "SHA-256-tarkistussummat & APK-allekirjoituksen varmennus",
+        "lead": "Mitä SHA-256-tarkistussummat ovat, miksi ne suojaavat peukaloiduilta latauksilta ja miten APK-tiedostot varmennetaan Windowsissa, macOS:ssä, Linuxissa ja Androidissa.",
+        "cards": [
+          {
+            "badge": "Sormenjälki",
+            "title": "Mikä on SHA-256?",
+            "body": "APK-tiedoston 64-merkkinen kryptografinen sormenjälki. Yhdenkin tavun muuttaminen tuottaa täysin erilaisen tiivisteen."
+          },
+          {
+            "badge": "Automaattinen",
+            "title": "APK-allekirjoitus v2/v3",
+            "body": "ApkUpin sisällä jokaisen päivityksen allekirjoitusvarmenne varmennetaan automaattisesti asennettua sovellusta vasten ennen asennusta."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Tuntemattomien sovellusten asentaminen Androidissa",
+        "lead": "Vaiheittaiset ohjeet Androidin perinteiselle ”Asenna tuntemattomia sovelluksia” -luvalle sekä tehokäyttäjien asennuksille Shizukun, ADB:n ja Rootin kautta.",
+        "cards": [
+          {
+            "badge": "30 sek",
+            "title": "Perinteinen Android-sideloading",
+            "body": "Napauta ladattua APK:ta, avaa Asetukset pyydettäessä, ota käyttöön ”Salli tästä lähteestä” ja asenna."
+          },
+          {
+            "badge": "Tehokäyttäjä",
+            "title": "Shizuku, ADB & Root (su)",
+            "body": "Käytä Shizukua (Langaton virheenkorjaus), komentoa adb install -r tai Rootia (su) virtaviivaisiin tausta-asennuksiin."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Googlen 24t lukitus & Keep Android Open",
+        "lead": "Kuinka avata pysyvästi Googlen 2026/2027 24 tunnin Kehittäjäasetusten jäähy (”Salli pysyvästi”), miksi F-Droid kritisoi henkilötodistusvarmennusta sekä Keep Android Open -kampanja.",
+        "cards": [
+          {
+            "badge": "24t lukitus",
+            "title": "Googlen 2026/2027 Kehittäjäasetusten kulku",
+            "body": "Ota Kehittäjäasetukset käyttöön (7× Koontiversio) → Salli vahvistamattomien kehittäjien sovellukset → Käynnistä uudelleen → 24t kuluttua valitse ”Salli pysyvästi”."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid & keepandroidopen.org",
+            "body": "F-Droid rakentaa toistettavia avoimen lähdekoodin APK-tiedostoja pakottamatta anonyymejä kehittäjiä lähettämään virallisia henkilötodistuksia Googlelle."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Saavutettavuus & Saavutettava tila",
+        "lead": "Kuinka otat Saavutettavan tilan käyttöön, määrität korkeakontrastisen aurinkopohjaisen Automaattinen / Vaalea / Tumma -teeman ja käytät TalkBackia tai yhden napautuksen ohjaimia."
+      },
+      "tech-sources": {
+        "title": "Tekniikka: Päivityslähteet, Verkkotoiminnot & Jäsentäminen",
+        "lead": "Tekninen yleiskatsaus monilähteisestä yhdistämisestä, gplayapista, F-Droid Index-V2:sta (RFC 7396), APKMirror .apkm & Cloudflare -käsittelystä ja Git-palveluista."
+      },
+      "tech-install": {
+        "title": "Tekniikka: Asennus, Shizuku, Root & WorkManager",
+        "lead": "Tekninen yleiskatsaus UpdateDownloadWorkerista, 24t välimuistista, SessionInstallerista (PackageInstaller), Shizuku Binder IPC:stä, RootInstallerista ja palautusvarmuuskopioista."
+      },
+      "tech-security": {
+        "title": "Tekniikka: Turvallisuus, Kryptografia & Yksityisyys",
+        "lead": "Tekninen yleiskatsaus ApkIntegrityVerifieristä (v2/v3-allekirjoitukset, SHA-256, palautussuoja), Google Tink AES-256-GCM:stä, Zip-Slip-suojauksesta ja AppJournal-siistimisestä."
+      },
+      "tech-ui": {
+        "title": "Tekniikka: Käyttöliittymä, Saavutettavuus & Verkkosivuston arkkitehtuuri",
+        "lead": "Tekninen yleiskatsaus Material 3 Expressive Compose UI:sta, a11yAccessibleUi:sta, AccessibleTypographysta, SolarScheduleCalculatorista, 9-kielisestä Astro-sivustosta ja check-a11y.mjs:stä."
+      },
+      "tech-cicd": {
+        "title": "Tekniikka: CI/CD, Yhden artefaktin julkaisut & Tarkistussummat",
+        "lead": "Tekninen yleiskatsaus semanttisesta versioinnista, PR CI -porteista, release.yml:n virallisesta APK-allekirjoituksesta, SHA256SUMS:sta, itsepäivittäjästä ja peilijakelusta."
+      },
+      "tech-versioning": {
+        "title": "Tekniikka: Versiointistandardi (Perinteinen vs. SemVer 2.0.0)",
+        "lead": "Tekninen vertailu ApkUpin perinteisestä versioinnista (v1.46.0 asti) ja SemVer 2.0.0:sta (v1.47.0+), version.properties-tiedostosta, Self-Updaterin ensisijaisuudesta, Major-säännöistä ja worktree-eristyksestä."
+      },
+      "tech-storage": {
+        "title": "Tekniikka: Tiedontallennus, Asetukset, Varmuuskopiot, Lokit & Widget",
+        "lead": "Tekninen yleiskatsaus SecurePrefsStore-sallittujen listasta, CachedUpdateSnapshotista, ApkUpBackupConfig JSON -skeemasta, AppJournalista ja UpdatesWidgetProviderista (Esikatselu)."
+      },
+      "tech-build": {
+        "title": "Tekniikka: Käännösjärjestelmä, R8 & Automaattiset testit",
+        "lead": "Tekninen yleiskatsaus Gradle-käännösvarianteista, R8-kutistamisesta/obfuskoinnista, 413+ yksikkötestistä (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) ja lintDebugista."
+      },
+      "tech-i18n": {
+        "title": "Tekniikka: Lokalisointi, Weblate & Resurssiputki",
+        "lead": "Tekninen yleiskatsaus 9 kielen strings.xml- & verkkosivuston i18n-pariteetista, Hosted Weblatesta, muutoslokijäsentimestä, Fastlane-metatiedoista ja mukautuvista SVG:istä."
+      },
+      "licensing": {
+        "title": "Lisenssit & Kolmannen osapuolen ilmoitukset",
+        "lead": "GPL-3.0-or-later, peritty APKUpdater-koodi, käytännön esimerkkejä heikosta copyleft-lisenssistä ja mitä jakelijoiden on tarjottava riippuvuuksista."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Saavutettavuusseloste — ApkUp",
+    "metaDesc": "Saavutettavuussitoumus, WCAG 2.2 AA & EN 301 549 -tila, Android TalkBack / Voice Access -tuki, tunnetut rajoitukset ja palauteprosessi ApkUpille.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Saavutettavuusseloste",
+    "lead": "ApkUp on suunniteltu luotettavaan käyttöön Android TalkBackin, Voice Accessin, Switch Accessin, laitteistonäppäimistöjen ja näytönsuurennuksen kanssa — sekä Android-sovelluksessa että tällä verkkosivustolla.",
+    "statusTitle": "Vaatimustenmukaisuustila & Auditointipäivämäärä",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Sekä ApkUp-Android-sovellus että oheisverkkosivusto tavoittelevat täyttä vaatimustenmukaisuutta standardien WCAG 2.2 taso AA, EN 301 549, Androidin saavutettavuusohjeiden ja WAI-ARIA 1.2:n kanssa (viimeisin täysi auditointi: 24. marraskuuta 2026).",
+    "appTitle": "Android-sovelluksen saavutettavuusominaisuudet",
+    "appLead": "Varmennettu näkymissä Päivitykset, Sovellukset, Asetukset, aloitusvalintaikkunoissa, alalehdissä ja järjestelmäilmoituksissa:",
+    "appItems": [
+      "Täydellinen Jetpack Compose -semantiikka kuvaavilla contentDescription-tunnisteilla, ryhmitellyillä päivityskorteilla, otsikoilla ja live-region-tilailmoituksilla skannauksille, jonoille ja latauksille.",
+      "WCAG 2.5.3 Label-in-Name -yhdenmukaisuus Voice Accessille sekä klikkaus-/mukautetut toimintovaihtoehdot vetämällä päivittämiselle, pitkällä painalluksella tehtävälle erävalinnalle ja lähteiden järjestämiselle vetämällä.",
+      "Vähintään 48 dp kosketuskohteet interaktiivisissa säätimissä, määritettävä suuri 2-sarakkeinen sovellusruudukko (esivalittu Saavutettavuus-teemassa), siisti kohdistuksen kulku ja näppäimistöllä käytettävät alalehdet.",
+      "Tavalliset WCAG 2.2 AA Vaalea ja Tumma Material 3 -paletit (>= 4,5:1) sekä erillinen Saavutettavuus AAA -teema (>= 7,0:1) offline-auringonnousu/-laskuvaihdolla, terävillä 1,5 dp -reunoilla ja automaattisella Dynamic Color -tauolla.",
+      "Kunnioittaa siististi Androidin vähennetyn liikkeen asetuksia animaatioissa, välkehtivissä latausindikaattoreissa ja visuaalisissa tehosteissa."
+    ],
+    "webTitle": "Verkkosivuston saavutettavuusominaisuudet",
+    "webLead": "Rakennettu semanttisella HTML5:llä ja riippuvuudettomilla natiiveilla ARIA-säätimillä kaikilla 9 kielellä:",
+    "webItems": [
+      "Semanttiset maamerkit, siirry pääsisältöön -navigointi, näppäimistöllä käytettävät valikot/välilehdet/valintaikkunat ja näkyvät 3 px kohdistusilmaisimet.",
+      "Keskeytettävä kuvakaappausesittely, joka kunnioittaa prefers-reduced-motion-asetusta sekä näppäimistöllä käynnistettävä kuvansuurennus ja kohdistuksen palautus valintaikkunan sulkemisen yhteydessä.",
+      "Kolmesuuntainen teemakytkin (Tumma, Vaalea ja WCAG 2.2 AAA >= 7,0:1 Korkean kontrastin aurinkotila), validoituna tekstien, korostusten, virheiden, kopioitujen merkkien ja reunojen osalta.",
+      "Mukautuva asettelun uudelleenrivitys jopa 320 px näkymän leveyteen ja 400 % selainsuurennukseen ilman vaakavieritysansoja.",
+      "Lokalisoidut käyttöliittymät 9 kielellä tarkkoine asiakirjan ja osion lang-attribuutteineen sekä näppäimistöllä vieritettävine koodi- ja vertailutaulukkoineen."
+    ],
+    "limitsTitle": "Tunnetut rajoitukset & Jatkuva testaus",
+    "limitsBody": "Alkuperäisistä arkistoista (kuten GitHub- tai GitLab-julkaisuista) dynaamisesti haetut kolmannen osapuolen julkaisutiedot ovat ulkoisten kehittäjien kirjoittamia ja voivat sisältää vaihtelevaa muotoilua. Android-käyttöjärjestelmän järjestelmäkehotteet (Kehittäjäasetukset, Asenna tuntemattomia sovelluksia ja Shizuku-paritus) riippuvat laitevalmistajan järjestelmäkäyttöliittymästä. Manuaalinen laitteella tehtävä TalkBack- ja Voice Access -varmennus eri Android-laitevalmistajien käyttöliittymissä jatkuu.",
+    "soloTitle": "Henkilökohtainen viesti yksittäiseltä kehittäjältä",
+    "soloBody": "ApkUp on yhden itsenäisen kehittäjän rakentama. Pyrin toteuttamaan jokaisen ominaisuuden mahdollisimman saavutettavasti parhaan tietoni ja omantuntoni mukaan — oppien samalla jatkuvasti lisää. Saavutettavuus sovelluksessa ja verkkosivustolla on jatkuvaa työtä, ja olen aidosti kiitollinen jokaisesta yksittäisestä vinkistä, vihjeestä tai auttavasta kädestä yhteisöltä Issues- tai Discussions-osiossamme! ❤️",
+    "soloIssuesCta": "GitHub Issues (Vinkit & Virheet) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Ideat & Palaute) ↗",
+    "feedbackTitle": "Ilmoita saavutettavuusesteestä",
+    "feedbackLead": "Löysitkö merkitsemättömän painikkeen, näppäimistöansan, matalan kontrastin tekstiä tai ruudunlukuohjelmaongelman ApkUpista tai tältä verkkosivustolta? Ilmoita siitä suoraan GitHubissa.",
+    "feedbackCta": "Avaa saavutettavuusilmoitus GitHubissa ↗",
+    "feedbackSecondary": "Lue tekninen käytäntö (ACCESSIBILITY.md) ↗"
+  }
+}

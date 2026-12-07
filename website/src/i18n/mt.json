@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Aġġornatur tal-Apps Android minn Bosta Sorsi",
+    "defaultDescription": "Aġġornatur open-source tal-apps Android li jħares il-privatezza għal Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab & Codeberg b'aġġornamenti siekta fl-isfond permezz ta' Shizuku.",
+    "skipToContent": "Aqbeż għall-kontenut ewlieni",
+    "backToTop": "Lura fil-quċċata",
+    "copiedToast": "✓ Ikkupjat fil-clipboard",
+    "shareTitle": "ApkUp — Aġġornatur tal-Apps Android minn Bosta Sorsi",
+    "shareText": "ApkUp: Aġġornatur open-source tal-apps Android għal Google Play, F-Droid, GitHub & aktar — mingħajr reklami & lest għal Shizuku.",
+    "devModeTitle": "⚡ Modalità tal-Iżviluppatur ta' ApkUp"
+  },
+  "nav": {
+    "homeAria": "ApkUp Paġna Ewlenija",
+    "primaryAria": "Navigazzjoni ewlenija",
+    "mobileAria": "Navigazzjoni mobbli",
+    "toggleMenuAria": "Ibdel il-menu tan-navigazzjoni",
+    "toggleThemeAria": "Ibdel it-tema: Skura, Ċara, Aċċessibilità AAA (Solari)",
+    "themeModeDark": "Tema: Skura (ibdel għal Ċara)",
+    "themeModeLight": "Tema: Ċara (ibdel għal Aċċessibilità AAA)",
+    "themeModeA11y": "Tema: Aċċessibilità AAA Solari (ibdel għal Skura)",
+    "features": "Funzjonijiet",
+    "showcase": "Vetrina",
+    "sources": "Sorsi",
+    "whatsNew": "X’hemm Ġdid?",
+    "wiki": "Wiki",
+    "privacy": "Privatezza",
+    "downloads": "Downloads",
+    "download": "Niżżel"
+  },
+  "footer": {
+    "navAria": "Links ta' taħt",
+    "downloads": "Downloads",
+    "installUnknownApps": "Installa Apps Mhux Magħrufa",
+    "googleLock": "Serratura ta' 24s ta' Google",
+    "whatsNew": "X’hemm Ġdid?",
+    "wiki": "Wiki",
+    "sourceChecker": "Kontrollur tas-Sorsi",
+    "privacy": "Privatezza",
+    "security": "Sigurtà",
+    "accessibility": "Aċċessibilità",
+    "openSourceLicenses": "Liċenzji open-source",
+    "canonicalRelease": "Rilaxx Kanoniku",
+    "langPickerAria": "Agħżel il-lingwa",
+    "helpTranslate": "Għin fit-traduzzjoni →"
+  },
+  "kaoBanner": {
+    "warningLabel": "TWISSIJA: IS-SIDELOADING FUQ ANDROID F’PERIKLU (2026 / 2027)",
+    "normalText": "Google Play Protect qed jintroduċi verifika obbligatorja tal-ID tal-iżviluppatur u stennija ta' 24 siegħa fl-Għażliet għall-Iżviluppaturi għal APKs mhux ivverifikati.",
+    "miniText": "Is-serratura ta' 24s ta' Google thedded is-sideloading ħieles tal-APKs.",
+    "ctaLabel": "Gwida tal-Ftuħ ta' 24s",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Neħħi l-banner ta' twissija għal din is-sessjoni"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Open Source",
+    "title": "Kull aġġornament tal-apps Android. Ċentru wieħed li jħares il-privatezza.",
+    "lead": "ApkUp jiskopri, jivverifika u jinstalla b'mod awtonomu l-aġġornamenti tal-apps minn Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab u Codeberg — mingħajr reklami, mingħajr traċċar u b'installazzjonijiet siekta fl-isfond b'Shizuku jew Root.",
+    "downloadPrefix": "Niżżel",
+    "downloadSuffix": "issa",
+    "qrCode": "Kodiċi QR",
+    "share": "Aqsam",
+    "linkCopied": "Link ikkupjat!",
+    "meta": "Android 10.0 – 17 (API 29+) • SHA-256 Ivverifikat • 9 Lingwi",
+    "androidDetected": "📱 Installa direttament fuq dan l-apparat Android",
+    "sideloadTrigger": "Kif tinstalla APKs mhux magħrufa & tiftaħ is-serratura ta' 24s ta' Google?",
+    "popoverTitle": "Gwida Rapida tal-Installazzjoni (Android 10–17)",
+    "popoverStep1": "Tektek l-APK imniżżla u attiva “Ħalli minn dan is-sors”.",
+    "popoverStep2": "Serratura Ġdida ta' 24s ta' Play Protect (2026/27): Għażliet għall-Iżviluppaturi (7× Numru tal-Build) → Apps minn żviluppaturi mhux ivverifikati → Restart → Wara 24s agħżel Ħalli b'mod indefinit.",
+    "popoverInstallGuide": "Gwida tal-installazzjoni →",
+    "popoverGoogleLock": "Serratura ta' 24s ta' Google →",
+    "screenAlt": "Skrin tal-Aġġornamenti ta' ApkUp li juri l-aġġornamenti disponibbli u l-buttuna għall-installazzjoni f'daqqa",
+    "trust": [
+      "L-ebda Reklami & L-ebda Telemetrija",
+      "Sorsi ta' Aġġornament Indipendenti",
+      "Verifika tal-Firma tal-APK",
+      "Google Tink Keystore Lokali"
+    ]
+  },
+  "bento": {
+    "title": "Mibni għal aġġornamenti bla xkiel u fiduċja kriptografika",
+    "subtitle": "Użu nadif ta' Material 3 Expressive fuq il-wiċċ, sostnut minn kontrolli tas-sigurtà verifikabbli u kontroll għal utenti avvanzati taħt.",
+    "cards": [
+      {
+        "badge": "7+ Sorsi",
+        "title": "Sejbien minn Bosta Sorsi bi Prijorità & Iffissar",
+        "desc": "Iċċekkja għal aġġornamenti fuq Google Play, APKMirror (.apkm + riżerva Cloudflare), F-Droid Index V2 b'differenzi RFC 7396, IzzyOnDroid, GitHub, GitLab (inkluż sottogruppi mdaħħla) u Codeberg / Forgejo self-hosted. Irranġa l-prijorità billi tkaxkar u waħħal apps individwali mar-repożitorju preferut tiegħek."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Installazzjonijiet Siekta fl-Isfond",
+        "desc": "Installazzjonijiet fl-isfond mingħajr intervent permezz ta' Shizuku (mingħajr Root) jew Root fakultattiv (su), protetti b'regoli ta' Wi-Fi biss, waqt l-iċċarġjar biss u twieqi ta' ħin attivi."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Verifika b'Difiża f'Saffi",
+        "desc": "Jivverifika ċ-ċertifikati tal-firma tal-APK mal-app installata, jivvalida d-digests SHA-256, jiċċekkja l-kompatibilità minSdk / ABI, jimblokka d-downgrades u jikkripta t-tokens permezz ta' Google Tink AES-256-GCM."
+      },
+      {
+        "badge": "Awto-Importazzjoni & Stilel",
+        "title": "Importazzjoni ta' Obtainium, ObtainX & Stilel",
+        "desc": "Importa awtomatikament backups ta' ApkUp flimkien ma' fajls ta' Obtainium, ObtainX u App Watcher b'tektika waħda, esporta l-konfigurazzjonijiet lura lejn JSON, jew ibdel ir-repożitorji tiegħek bi stilla fuq GitHub, GitLab & Codeberg f'apps segwiti."
+      },
+      {
+        "badge": "Rollback + SAF",
+        "title": "Backups tar-Rollback, Lista ta' Stennija & Issejvja APK",
+        "desc": "Segwi apps mhux installati, agħmel backup tal-APKs eżistenti (inkluż splits) qabel taġġorna, żomm downloads ivverifikati f'cache intelliġenti ta' 24s u esporta pakketti .apk jew .apks lejn kwalunkwe folder SAF."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, Kanali ta' Pre-Rilaxx & Awto-Aġġornatur",
+        "desc": "Temi Brand Amber & Off-White, Dynamic Color fakultattiv (Material You), navigation rail adattiva għat-tablets, kanali konfigurabbli Beta/RC/Alpha/Nightly għal kull app u awto-aġġornatur ivverifikat b'SHA256SUMS b'għażla għal builds Beta."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Iddisinjata għall-ergonomija tal-behem",
+    "subtitle": "Esplora l-interfaċċja vera tal-app — aqleb bejn l-iskrins hawn taħt jew tektek il-previżjoni tat-telefon biex tkabbar.",
+    "tablistAria": "Screenshots tal-app",
+    "pauseAria": "Waqqaf it-tibdil awtomatiku tal-iskrins",
+    "playAria": "Kompli t-tibdil awtomatiku tal-iskrins",
+    "lightboxAria": "Previżjoni tal-iskrin",
+    "closePreviewAria": "Agħlaq il-previżjoni",
+    "screens": {
+      "updates": {
+        "label": "Aġġornamenti",
+        "title": "Tektika waħda biex taġġorna, jew għażla f'daqqa billi żżomm magħfus",
+        "desc": "Ara d-differenzi tal-verżjoni, in-noti tar-rilaxx, il-badges tas-sorsi u l-progress ġenerali dirett ta' WorkManager b'ETA f'dehra kalma ta' Material 3 Expressive.",
+        "alt": "Skrin tal-Aġġornamenti ta' ApkUp"
+      },
+      "details": {
+        "label": "Dettalji tal-Aġġornament",
+        "title": "Trasparenza sħiħa qabel kull installazzjoni",
+        "desc": "Spezzjona l-changelogs tar-rilaxx, issejvja APKs individwali jew pakketti .apks, aqbeż verżjoni speċifika jew injora app b'mod permanenti.",
+        "alt": "Skrin tad-Dettalji tal-Aġġornament ta' ApkUp"
+      },
+      "apps-list": {
+        "label": "Lista tal-Apps",
+        "title": "Immaniġġja l-apps tal-utent & tas-sistema installati",
+        "desc": "Separazzjoni nadifa bejn l-apps tal-Utent u tas-Sistema b'tiftix immedjat, sezzjonijiet A–Z, segwitu tal-Lista ta' Stennija u filtri tas-sorsi.",
+        "alt": "Skrin tal-Lista tal-Apps ta' ApkUp"
+      },
+      "apps-grid": {
+        "label": "Gradilja tal-Apps",
+        "title": "Aqleb bejn madum kompatt fi gradilja u lista dettaljata",
+        "desc": "Ibdel id-densità tal-wiri mill-ewwel u iffiltra skont GitHub/Sideload, Segwiti jew Aġġornati Reċentement.",
+        "alt": "Skrin tal-Gradilja tal-Apps ta' ApkUp"
+      },
+      "app-actions": {
+        "label": "Azzjonijiet tal-App",
+        "title": "Rabtiet personalizzati, kanali ta' pre-rilaxx & iffissar tas-sors",
+        "desc": "Waħħal apps individwali ma' sors preferut, ikkonfigura kanali Beta/RC/Alpha/Nightly jew orbot repożitorji personalizzati ta' GitHub/GitLab/Codeberg.",
+        "alt": "Skrin tal-Azzjonijiet tal-App ta' ApkUp"
+      },
+      "sources": {
+        "label": "Sorsi & Tema",
+        "title": "Irranġa s-sorsi & ippersonalizza Material 3 Expressive",
+        "desc": "Kaxkar u qiegħed il-prijorità tas-sorsi, ixgħel Dynamic Color (Material You) jew aqleb bejn it-temi Skura, Ċara Off-White u tas-Sistema.",
+        "alt": "Skrin tas-Sorsi & Tema ta' ApkUp"
+      },
+      "schedule": {
+        "label": "Isfond & Shizuku",
+        "title": "Aġġornamenti siekta fakultattivi fl-isfond b'Shizuku & Root",
+        "desc": "Ikkonfigura regoli ta' Wi-Fi biss u iċċarġjar, twieqi ta' ħin attivi, backups awtomatiċi tar-rollback u installazzjonijiet b'Shizuku jew Root (su).",
+        "alt": "Skrin tal-Isfond & Shizuku ta' ApkUp"
+      },
+      "about": {
+        "label": "Backup & Dwar",
+        "title": "Sinkronizzazzjoni Obtainium, awto-aġġornatur & għażla Beta",
+        "desc": "Importa/esporta konfigurazzjonijiet JSON ta' Obtainium, agħmel backup tas-settings kollha, esporta reġistri dijanjostiċi nodfa jew ingħaqad mar-rilaxxi beta ta' ApkUp.",
+        "alt": "Skrin tal-Backup & Dwar ta' ApkUp"
+      },
+      "whats-new": {
+        "label": "X’hemm Ġdid",
+        "title": "Changelog fl-app miġbur skont ix-xahar",
+        "desc": "Noti tar-rilaxx nodfa miġbura skont xhur reali ta' rilaxx b'banners ta' punti ewlenin u spjegazzjonijiet faċli għall-utent.",
+        "alt": "Skrin ta' X'hemm Ġdid ta' ApkUp"
+      },
+      "history": {
+        "label": "Storja tal-Aġġornamenti",
+        "title": "Storja tal-aġġornamenti b'backups tar-rollback",
+        "desc": "Kull aġġornament jiġi rreġistrat lokalment b'links rapidi ta' rollback biex tirrestawra verżjonijiet preċedenti jekk meħtieġ.",
+        "alt": "Skrin tal-Istorja tal-Aġġornamenti ta' ApkUp"
+      }
+    }
+  },
+  "sources": {
+    "title": "Is-sorsi kollha tal-apps tiegħek, magħquda & bi prijorità",
+    "subtitle": "Il-kunsens għas-sorsi mal-ewwel ftuħ jiggarantixxi żero talbiet esterni sakemm tagħżel x'tattiva. Irranġa l-prijoritajiet globalment jew waħħal apps individwali.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Rilaxxi",
+        "desc": "Rabtiet FOSS integrati, kontrolli GraphQL miġbura b'PAT fakultattiv, filtri tal-fajls regex u verifika SHA-256."
+      },
+      "gitlab": {
+        "tag": "Sottogruppi mdaħħla",
+        "desc": "Jappoġġja gitlab.com u istanzi self-hosted, inkluż mogħdijiet ta' sottogruppi f'ħafna livelli u tokens iżolati għal kull host."
+      },
+      "codeberg": {
+        "tag": "Lest għal Self-Hosted",
+        "desc": "Segwi r-rilaxxi direttament minn istanzi ta' Codeberg, Forgejo jew Gitea b'tqabbil awtomatiku tal-arkitettura."
+      },
+      "fdroid": {
+        "tag": "Differenzi RFC 7396 + TOFU",
+        "desc": "Differenzi inkrementali nattivi Index V2 b'verifika kriptografika taċ-ċertifikat JAR u presets ta' repożitorji HTTPS personalizzati."
+      },
+      "izzy": {
+        "tag": "Index V2 Iffirmat",
+        "desc": "Tqabbil lokali tal-verżjonijiet mingħajr ħruġ ta' data ma' indiċijiet iffirmati ta' IzzyOnDroid — il-lista tal-apps tiegħek tibqa' fuq l-apparat tiegħek."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Tniżżil dirett fl-app u estrazzjoni ta' pakketti maqsuma .apkm b'riżerva awtomatika ta' Cloudflare WebView & browser."
+      },
+      "playstore": {
+        "tag": "Delta Anonima",
+        "desc": "Sessjonijiet anonimi diretti ta' Play Store fuq l-apparat (l-ebda server dispenser estern) bi profil minimizzat tal-apparat — l-ebda kont Google meħtieġ."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Jiċċekkja r-rilaxxi uffiċjali ta' GitHub b'validazzjoni SHA256SUMS + ċertifikat u kanal Beta b'għażla."
+      }
+    },
+    "quickTest": {
+      "title": "Test Rapidu tal-URL:",
+      "placeholder": "https://github.com/owner/repo jew https://gitlab.com/group/sub/repo",
+      "ariaLabel": "URL tar-repożitorju jew tal-maħżen",
+      "checkerLink": "Kontrollur JSON Obtainium →",
+      "hint": "Ikklikkja preset jew waħħal kwalunkwe URL ta' repo",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Appoġġjat b'mod nattiv — jappoġġja miġburin GraphQL (b'PAT), filtri regex tal-fajls u verifika SHA-256."
+        },
+        "gitlab": {
+          "source": "GitLab (inkl. Sottogruppi)",
+          "msg": "Appoġġjat b'mod nattiv — jimmaniġġja mogħdijiet ta' sottogruppi f'ħafna livelli u personal access tokens iżolati għall-host."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Appoġġjat b'mod nattiv — tqabbil awtomatiku tal-ABI u appoġġ għal istanzi self-hosted ta' Forgejo/Gitea."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Appoġġjat b'mod nattiv — juża differenzi inkrementali RFC 7396 b'verifika kriptografika tal-marka tas-swaba' JAR."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Appoġġjat b'mod nattiv — tniżżil dirett fl-app, estrazzjoni ta' pakketti .apkm u riżerva ta' Cloudflare WebView."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Appoġġjat b'mod anonimu — jiċċekkja aġġornamenti kompatibbli direttament fuq l-apparat mingħajr kont Google jew server dispenser estern."
+        },
+        "custom": {
+          "source": "Host Personalizzat",
+          "msg": "Jista' jkun GitLab self-hosted, Forgejo, jew repo HTTPS F-Droid personalizzat — żidu permezz ta' Rabta ta' Repo Personalizzata jew F-Droid ?fingerprint= fis-Settings."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Fakultattiv • Shizuku jew Root (su)",
+      "title": "Aġġornamenti siekta fakultattivi fl-isfond",
+      "desc": "Installazzjonijiet standard ta' Android jaħdmu mill-ewwel mingħajr ebda konfigurazzjoni żejda. Jekk trid installazzjonijiet fl-isfond mingħajr intervent, qabbad lil ApkUp ma' Shizuku (mingħajr Root) jew attiva Root fakultattiv (su) b'regoli ta' Wi-Fi u iċċarġjar.",
+      "modeAria": "Modalità ta' installazzjoni",
+      "shizukuBtn": "Shizuku (Mingħajr Root)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Gwida tas-Setup ta' Shizuku",
+      "rootGuideBtn": "Gwida ta' Root & Isfond",
+      "shizukuSteps": [
+        {
+          "title": "Ibda Shizuku permezz ta' Wireless Debugging",
+          "desc": "Attiva Shizuku fuq Android 11+ f'inqas minn minuta mingħajr ma tiftaħ il-bootloader."
+        },
+        {
+          "title": "Agħti permess lil ApkUp & issettja r-regoli",
+          "desc": "Ixgħel l-aġġornamenti siekta fis-Settings u ikkonfigura Wi-Fi biss, waqt l-iċċarġjar biss u sigħat ta' mistrieħ."
+        },
+        {
+          "title": "Awto-installazzjoni vverifikata b'sigurtà tar-rollback",
+          "desc": "Kull APK l-ewwel jgħaddi minn kontrolli tal-firma v2/v3 u tal-kompatibilità, b'backup fakultattiv qabel l-aġġornament."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Agħti Superuser (su) darba",
+          "desc": "Agħżel Root (su) fis-Settings ta' ApkUp u kkonferma t-talba ta' Magisk / KernelSU / APatch."
+        },
+        {
+          "title": "pm-install dirett mingħajr servizz Shizuku",
+          "desc": "Jaħdem immedjatament wara kull restart mingħajr bżonn ta' Wireless Debugging jew pairing b'ADB."
+        },
+        {
+          "title": "Rollbacks diretti fuq il-post b'tektika waħda",
+          "desc": "Root jippermetti downgrades bla xkiel (-d) mill-Istorja tal-Aġġornamenti jekk aġġornament ta' app jagħti problemi."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Niżżel ApkUp",
+    "subtitle": "Jeħtieġ Android 10.0 (API 29) jew aktar ġdid. GitHub Releases hija l-build kanonika ewlenija b'SHA256SUMS li jaqblu.",
+    "recommended": "Rakkomandat",
+    "cardTitle": "GitHub Releases (APK Diretta Iffirmata)",
+    "cardDesc": "Artefatt ta' rilaxx uffiċjali ffirmat mis-CI b'verifika SHA256SUMS u awto-aġġornatur integrat.",
+    "downloadPrefix": "Niżżel",
+    "downloadSuffix": "issa",
+    "qrCode": "Kodiċi QR",
+    "whatsNew": "X’hemm Ġdid?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABIs: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Għaliex ApkUp?",
+    "installUnknownApps": "Installa Apps Mhux Magħrufa",
+    "googleLock": "Serratura ta' 24s ta' Google",
+    "mirrorsTitle": "Mirrors Alternattivi & Checksums",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store & verifika SHA-256 diretta.",
+    "mirrorsBtn": "It-8 Mirrors Kollha & SHA-256 →",
+    "supportTitle": "Appoġġja l-iżvilupp ta' ApkUp",
+    "supportDesc": "ApkUp huwa b'xejn, mingħajr reklami u open source. Jekk jiffrankalek il-ħin biex iżżomm l-apps aġġornati, ikkunsidra li tagħti stilla fuq GitHub jew tixtri kafè.",
+    "starOnGithub": "Stilla fuq GitHub",
+    "shareWebsite": "Aqsam il-Website",
+    "linkCopied": "Link ikkupjat!"
+  },
+  "permissions": {
+    "title": "Permessi trasparenti & kriptaġġ lokali",
+    "subtitle": "Kull permess ta' Android minn AndroidManifest.xml spjegat b'lingwaġġ sempliċi. Il-preferenzi u t-tokens fakultattivi huma kriptati permezz ta' Google Tink (AES-256-GCM).",
+    "privacyLink": "Politika tal-Privatezza →",
+    "securityLink": "Arkitettura tas-Sigurtà →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Spezzjona apps installati & ċertifikati tal-firma",
+        "desc": "Jintuża strettament fuq l-apparat biex jaqra ismijiet tal-pakketti installati, kodiċijiet tal-verżjoni u ċertifikati tal-firma v2/v3 ħalli ApkUp ikun jista' jiskopri aġġornamenti u jimblokka kunflitti taċ-ċertifikati qabel l-installazzjoni."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Installa APKs ivverifikati & aġġornamenti bla xkiel",
+        "desc": "Meħtieġ biex jgħaddi pakketti vverifikati lill-PackageInstaller tas-sistema jew lil sessjoni awtorizzata ta' Shizuku, u biex japplika aġġornamenti awtomatiċi bla xkiel fuq Android 12+."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Iddisinstalla apps & rollbacks iggwidati mingħajr Root",
+        "desc": "Jintuża biss meta tqanqal b'mod espliċitu diżinstallazzjoni ta' app jew rollback f'żewġ passi mingħajr root biex tirrestawra verżjoni APK eqdem issejvjata."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Ġib aġġornamenti biss minn sorsi li tajt kunsens għalihom",
+        "desc": "Żero talbiet esterni ma jseħħu qabel il-kunsens tas-sorsi mal-ewwel ftuħ. Jintuża biss biex jikkonsulta sorsi attivati fuq HTTPS u jħares ir-regoli ta' Wi-Fi biss."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Tniżżil affidabbli f'daqqa b'ETA diretta",
+        "desc": "Iħaddem is-servizzi foreground tas-sinkronizzazzjoni tad-data ta' AndroidX WorkManager u xogħlijiet ta' trasferiment mibdija mill-utent sabiex gruppi kbar ta' aġġornamenti jitlestew b'mod affidabbli."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Twissijiet fakultattivi ta' aġġornament & rispons aptiku",
+        "desc": "Permess fakultattiv biex jinnotifikak dwar aġġornamenti disponibbli, sommarji tal-installazzjoni fl-isfond u l-progress tat-tniżżil b'vibrazzjoni ħafifa."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Affidabbiltà fakultattiva tal-kontrolli fl-isfond",
+        "desc": "Eżenzjoni fakultattiva li tista' tagħti fis-Settings ħalli l-kontrolli skedati fl-isfond u l-irkupru wara l-ħinijiet ta' mistrieħ ma jiġux ttardjati minn modalità aggressiva tal-batterija."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Protezzjoni kontra tapjacking waqt l-installazzjonijiet",
+        "desc": "Iżomm overlays malizzjużi ta' partijiet terzi milli jgħattu djalogi sensittivi ta' installazzjoni jew permess waqt li ApkUp ikun attiv."
+      }
+    }
+  },
+  "faq": {
+    "title": "Mistoqsijiet frekwenti",
+    "subtitle": "Tweġibiet ċari dwar permessi, kontrolli tal-firma, privatezza u migrazzjoni minn aġġornaturi oħra.",
+    "wikiCta": "Għandek bżonn gwidi pass pass? Iftaħ il-Wiki ta' ApkUp →",
+    "items": [
+      {
+        "q": "Għandi bżonn Root għal aġġornamenti siekta fl-isfond?",
+        "a": "Le. ApkUp jappoġġja lil Shizuku mill-ewwel, li jagħti permessi elevati ta' PackageInstaller fuq Android standard (Android 11+ permezz ta' Wireless Debugging jew ADB) mingħajr ma tagħmel root lill-apparat. Root fakultattiv (su) huwa appoġġjat ukoll għal utenti li diġà għandhom root jew jixtiequ rollbacks fuq il-post b'tektika waħda."
+      },
+      {
+        "q": "Il-kontroll fil-Google Play Store jeħtieġ il-kont tiegħi ta' Google?",
+        "a": "Le. ApkUp jiġġenera sessjonijiet anonimi tal-Play Store direttament fuq l-apparat (l-ebda server dispenser ta' parti terza ma jara t-talbiet tiegħek) flimkien ma' profil ta' kompatibilità minimizzat (CPU ABI, Android SDK, densità u lingwa) biex iġib aġġornamenti kompatibbli mingħajr login personali."
+      },
+      {
+        "q": "Kif jipproteġini ApkUp minn APKs imbagħbsa jew inkompatibbli?",
+        "a": "Qabel ma jibda kwalunkwe installatur, ApkUp jivverifika kriptografikament iċ-ċertifikati tal-APK Signature Scheme v2/v3 mal-app installata, jivvalida d-digests SHA-256 u l-indiċijiet iffirmati ta' F-Droid, jimblokka d-downgrades, jiċċekkja l-kompatibilità minSdk/ABI u jiżola l-estrazzjoni ta' .apkm kontra Zip-Slip u bombi ta' dekompressjoni."
+      },
+      {
+        "q": "Nista' nittrasferixxi l-apps segwiti tiegħi minn Obtainium jew App Watcher?",
+        "a": "Iva. ApkUp jinkludi previżjoni interattiva tal-importazzjoni JSON ta' Obtainium (għal rabtiet ta' apps, repożitorji F-Droid personalizzati u kandidati għal-lista ta' stennija) kif ukoll esportazzjoni JSON ta' Obtainium u importazzjoni diretta tal-lista ta' App Watcher."
+      },
+      {
+        "q": "Kif jaħdmu l-awto-aġġornamenti ta' ApkUp u l-kanal Beta?",
+        "a": "ApkUp jiċċekkja r-rilaxxi uffiċjali ta' GitHub (stabbli biss b'default) u jivvalida d-digests SHA256SUMS flimkien maċ-ċertifikati tal-firma qabel ma jaġġorna lilu nnifsu. Taħt Settings → Dwar tista' tidħol fil-kanal Beta fi kwalunkwe ħin u terġa' lura għal stabbli meta titfih."
+      },
+      {
+        "q": "ApkUp jiġbor xi analitika, crash logs jew telemetrija?",
+        "a": "Żero. ApkUp m'għandux backend tal-iżviluppatur, l-ebda reklami, l-ebda SDKs tal-analitika u l-ebda telemetrija. Il-kunsens tas-sorsi mal-ewwel ftuħ jiżgura żero talbiet tan-netwerk sakemm tagħżel is-sorsi tiegħek, u l-preferenzi/tokens huma kriptati b'Google Tink (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Skennja biex tniżżel fuq Android",
+    "closeAria": "Agħlaq id-djalogu QR",
+    "whatsNewPrefix": "X’hemm ġdid f'",
+    "fullChangelog": "Changelog sħiħ →",
+    "hint": "Jipponta direttament lejn l-aħħar APK iffirmat ta' GitHub Release."
+  },
+  "downloadsPage": {
+    "title": "Downloads, Mirrors & Verifika SHA-256 — ApkUp",
+    "metaDesc": "Niżżel l-APK kanonika ffirmata ta' ApkUp minn GitHub Releases, ivverifika l-checksums SHA256SUMS u ara t-8 mirrors uffiċjali & tal-komunità.",
+    "h1": "Downloads, Mirrors & Verifika",
+    "lead": "Prinċipju ta' Artefatt Wieħed: GitHub Releases iwassal l-APK kanonika ffirmata mis-CI u l-checksum SHA-256. Hawn taħt issib verifika diretta u t-8 mirrors kollha.",
+    "canonicalBadge": "Build Kanonika Iffirmata mis-CI",
+    "cardTitle": "GitHub Releases (APK Diretta Iffirmata)",
+    "cardDesc": "APK universali b'awto-aġġornatur integrat u verifika kriptografika SHA-256.",
+    "downloadPrefix": "Niżżel",
+    "downloadSuffix": "issa",
+    "whatsNew": "X’hemm Ġdid?",
+    "installUnknown": "Installa Apps Mhux Magħrufa →",
+    "googleLock": "Serratura ta' 24s ta' Google →",
+    "shaTitle": "Checksum SHA-256 Diretta",
+    "shaHelpAria": "X'inhu SHA-256?",
+    "shaHelpBody": "Checksum SHA-256 hija marka tas-swaba' diġitali unika ta' 64 karattru tal-APK. Jekk anke byte wieħed jinbidel jew jitħassar, il-hash ma jaqbilx.",
+    "shaHelpWiki": "Aqra l-gwida sħiħa fil-Wiki →",
+    "shaLead": "Digest SHA-256 dirett tal-aħħar fajl APK iffirmat minn GitHub Releases.",
+    "shaLoading": "Qed jgħabbi SHA-256…",
+    "shaUnavailable": "Checksum mhux disponibbli — iftaħ SHA256SUMS fuq GitHub Releases.",
+    "shaComparePlaceholder": "Waħħal SHA-256 lokali biex tivverifika…",
+    "shaCompareAria": "Waħħal hash SHA-256 lokali biex tivverifika",
+    "shaMatch": "Jaqbel ✓",
+    "shaMismatch": "Ma jaqbilx ✕",
+    "copy": "Ikkopja",
+    "copied": "Ikkupjat ✓",
+    "cmdTitle": "Kmandi tal-Verifika Lokali",
+    "cmdHelpAria": "Kif jaħdmu l-kmandi tal-verifika lokali?",
+    "cmdHelpBody": "Ħaddem il-kmand għas-sistema operattiva tiegħek fil-folder Downloads biex tikkalkula l-hash SHA-256 tal-fajl u tqabblu mal-checksum uffiċjali fuq ix-xellug.",
+    "cmdHelpWiki": "Gwida pass pass fil-Wiki →",
+    "officialMirrorsTitle": "Mirrors Uffiċjali",
+    "officialMirrorsLead": "Miżmuma direttament flimkien ma' GitHub Releases.",
+    "communityMirrorsTitle": "Ħwienet tal-Komunità & Direttorju",
+    "communityMirrorsLead": "Pjattaformi ta' partijiet terzi u direttorji li jindiċjaw jew jospitaw lil ApkUp.",
+    "mirrorBadges": {
+      "Zapstore": "Rilaxxi Nostr Iffirmati",
+      "GitLab Releases": "Mirror Uffiċjali",
+      "APKPure": "Aġġornamenti Mdewwma",
+      "itch.io": "Tniżżil Dirett tal-APK",
+      "Appteka": "Skadut",
+      "Komi Store": "Ħanut FOSS",
+      "AlternativeTo": "Reviżjonijiet & Info",
+      "Amazon Appstore": "Skadut"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Ħanut tal-apps Android deċentralizzat ibbażat fuq Nostr b'firem kriptografiċi tal-iżviluppaturi.",
+      "GitLab Releases": "Mirror sħiħ tal-kodiċi tas-sors & mirror awtomatizzat tar-rilaxxi sinkronizzat minn main.",
+      "APKPure": "Mirror APK ta' parti terza b'kju ta' reviżjoni manwali; l-aġġornamenti jistgħu jaslu b'dewmien.",
+      "itch.io": "Paġna ta' distribuzzjoni indie b'tniżżil dirett tal-APK & noti tal-verżjoni.",
+      "Appteka": "Entrata antika — m'għadhiex tirċievi builds attwali. Ippreferi GitHub Releases.",
+      "Komi Store": "Ħanut tal-apps FOSS għal Android ikkurat mill-komunità.",
+      "AlternativeTo": "Reviżjonijiet tal-komunità, tikketti tal-funzjonijiet u lista ta' alternattivi open-source.",
+      "Amazon Appstore": "Entrata antika — m'għadhiex tirċievi builds attwali. Ippreferi GitHub Releases."
+    }
+  },
+  "changelogPage": {
+    "title": "X’hemm Ġdid? — ApkUp",
+    "metaDesc": "Storja ta' rilaxxi ta' kull xahar sinkronizzata mill-changelog ippubblikat fl-app ta' ApkUp.",
+    "h1": "X’hemm Ġdid?",
+    "lead": "Storja ta' rilaxxi ta' kull xahar sinkronizzata mill-changelog ippubblikat fl-app ta' ApkUp. Ikklikkja fuq kwalunkwe xahar hawn taħt biex tespandi jew tiġbor.",
+    "langNote": "In-noti tar-rilaxx hawn taħt jintwerew bl-Ingliż (il-lingwa ppubblikata tal-changelog fl-app).",
+    "filterAria": "Iffiltra r-rilaxxi",
+    "filterAll": "Ir-Rilaxxi Kollha",
+    "filterFeature": "Aġġornament tal-Funzjonijiet",
+    "filterPatch": "Patch & Tiswija",
+    "searchPlaceholder": "Iffiltra l-changelog…",
+    "searchAria": "Iffiltra l-changelog",
+    "releasesWord": "rilaxxi"
+  },
+  "comparePage": {
+    "title": "Għaliex ApkUp? Tqabbil & Kontrollur tas-Sorsi — ApkUp",
+    "metaDesc": "Qabbel lil ApkUp ma' Obtainium, Aurora Store & F-Droid u ittestja l-esportazzjoni JSON ta' Obtainium 100% offline.",
+    "h1": "Għaliex ApkUp? Tqabbil tal-Funzjonijiet",
+    "lead": "Kif ApkUp jgħaqqad sejbien awtomatiku minn bosta sorsi, verifika kriptografika u interoperabilità ma' Obtainium meta mqabbel ma' aġġornaturi u ħwienet waħedhom.",
+    "thCapability": "Kapaċità / Funzjoni",
+    "rows": [
+      {
+        "cap": "Skan tal-aġġornamenti mingħajr konfigurazzjoni għal apps diġà installati",
+        "apkup": "✓ Awtomatiku (7 Sorsi)",
+        "obt": "✕ URL manwali għal kull app",
+        "aur": "✓ Play Store biss",
+        "fdr": "✓ F-Droid biss"
+      },
+      {
+        "cap": "Ekosistema magħquda (Play Store + FOSS + Git Forges + APKMirror f'app waħda)",
+        "apkup": "✓ Kollox flimkien",
+        "obt": "◐ L-ebda Play Store",
+        "aur": "✕ Play Store biss",
+        "fdr": "✕ F-Droid biss"
+      },
+      {
+        "cap": "Aġġornamenti anonimi ta' Google Play Store mingħajr kont Google",
+        "apkup": "✓ Integrat (Aurora Delta)",
+        "obt": "✕ Mhux appoġġjat",
+        "aur": "✓ Integrat",
+        "fdr": "✕ Mhux appoġġjat"
+      },
+      {
+        "cap": "Tniżżil dirett minn APKMirror fl-app & installazzjoni ta' pakketti .apkm",
+        "apkup": "✓ Nattiv + Cloudflare WebView",
+        "obt": "◐ Segwitu tal-verżjoni biss",
+        "aur": "✕ Mhux appoġġjat",
+        "fdr": "✕ Mhux appoġġjat"
+      },
+      {
+        "cap": "Differenzi inkrementali F-Droid Index V2 (RFC 7396) & iffissar ta' ċertifikat X.509 TOFU",
+        "apkup": "✓ Index V2 Nattiv + Differenzi",
+        "obt": "◐ Tniżżil sħiħ tal-indiċi",
+        "aur": "✕ Mhux appoġġjat",
+        "fdr": "✓ Index V2 Nattiv"
+      },
+      {
+        "cap": "Talbiet miġbura GitHub GraphQL, sottogruppi mdaħħla GitLab & Codeberg/Forgejo",
+        "apkup": "✓ Appoġġ sħiħ + filtri Regex",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Mhux appoġġjat",
+        "fdr": "✕ Mhux appoġġjat"
+      },
+      {
+        "cap": "Prijorità globali tas-sorsi (Drag & Drop) & iffissar għal kull app b'riżerva",
+        "apkup": "✓ Prijorità + Iffissar",
+        "obt": "✕ Sors wieħed għal kull app",
+        "aur": "✕ Sors wieħed",
+        "fdr": "◐ Prijorità tar-repo biss"
+      },
+      {
+        "cap": "Verifika APK Signature Scheme v2/v3 qabel l-installazzjoni & protezzjoni kontra downgrade",
+        "apkup": "✓ Kontroll apksig qabel l-installazzjoni",
+        "obt": "◐ Prompt tal-OS Android biss",
+        "aur": "◐ Prompt tal-OS Android biss",
+        "fdr": "✓ Firma tal-indiċi tar-repo"
+      },
+      {
+        "cap": "Backups lokali awtomatiċi tar-rollback tal-APK (inkluż split APKs) qabel taġġorna",
+        "apkup": "✓ Sa 2 GB + rollback b'tektika",
+        "obt": "✕ Mhux disponibbli",
+        "aur": "✕ Mhux disponibbli",
+        "fdr": "◐ Arkivju tar-repo biss"
+      },
+      {
+        "cap": "Għassa tal-kompatibilità minSdk & arkitettura CPU ABI qabel l-installazzjoni",
+        "apkup": "✓ Jipprevjeni loops tal-installazzjoni",
+        "obt": "◐ Tqabbil tal-isem tal-fajl",
+        "aur": "✓ Profil tal-apparat",
+        "fdr": "✓ Metadata tal-indiċi"
+      },
+      {
+        "cap": "Kanali ta' pre-rilaxx għal kull app & globalment (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 kanali granulari",
+        "obt": "◐ Għażla ġenerali ta' pre-rilaxx",
+        "aur": "✕ Stabbli / Play track biss",
+        "fdr": "◐ Għażla instabbli"
+      },
+      {
+        "cap": "Aġġornamenti siekta fl-isfond permezz ta' Shizuku (mingħajr Root) & Root fakultattiv (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Estensjoni Priv."
+      },
+      {
+        "cap": "Twieqi ta' ħin attivi fl-isfond, sigħat ta' mistrieħ & regoli ta' Wi-Fi / iċċarġjar",
+        "apkup": "✓ Twieqi ta' ħin + irkupru",
+        "obt": "◐ Intervall + Wi-Fi/iċċarġjar",
+        "aur": "◐ Intervall biss",
+        "fdr": "◐ Wi-Fi / iċċarġjar biss"
+      },
+      {
+        "cap": "Lista ta' stennija għal apps mhux installati + importazzjoni/esportazzjoni Obtainium & App Watcher",
+        "apkup": "✓ 2-direzzjonijiet Obtainium + Watcher",
+        "obt": "✓ Apps ta' segwitu + JSON",
+        "aur": "✕ L-ebda sinkronizzazzjoni Obtainium",
+        "fdr": "✕ L-ebda sinkronizzazzjoni Obtainium"
+      },
+      {
+        "cap": "Esporta .apk waħda jew pakketti .apks lejn kwalunkwe folder SAF & cache ta' 24s",
+        "apkup": "✓ Issejvja APK / .apks + cache 24s",
+        "obt": "◐ Folder standard tat-tniżżil",
+        "aur": "✓ Esportazzjoni tal-pakkett",
+        "fdr": "◐ Cache biss"
+      },
+      {
+        "cap": "Kriptaġġ tat-tokens b'hardware Google Tink AES-256-GCM & iżolament tal-host",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Ħażna tal-app",
+        "aur": "◐ Ħażna tal-app",
+        "fdr": "✓ L-ebda token meħtieġ"
+      }
+    ],
+    "checkerTitle": "Kontrollur ta' Obtainium & Sorsi",
+    "checkerLead": "100% offline fil-browser tiegħek — xejn ma jittella'. Waħħal esportazzjoni JSON ta' Obtainium jew agħżel fajl biex tara kif ApkUp jorbot l-apps u r-repożitorji F-Droid personalizzati tiegħek.",
+    "chooseFile": "Agħżel Fajl JSON ta' Obtainium",
+    "loadSample": "Għabbi Esportazzjoni ta' Eżempju",
+    "textareaAria": "Kontenut tal-esportazzjoni JSON ta' Obtainium",
+    "report": {
+      "invalidJson": "Format JSON invalidu. Jekk jogħġbok iċċekkja l-esportazzjoni tiegħek ta' Obtainium.",
+      "appsFound": "apps analizzati",
+      "supported": "Appoġġjat",
+      "custom": "Personalizzat / Riżerva",
+      "empty": "Ma nstabet l-ebda lista apps fil-JSON."
+    }
+  },
+  "privacyPage": {
+    "title": "Politika tal-Privatezza — ApkUp",
+    "metaDesc": "Żero telemetrija, ħażna fuq l-apparat u dettalji tal-kredenzjali kriptati għal ApkUp.",
+    "h1": "Politika tal-Privatezza",
+    "lead": "L-Aħħar Aġġornament: 24 ta' Novembru 2026 • Ibbażata fuq PRIVACY.md fir-repożitorju ta' ApkUp.",
+    "onDeviceBadge": "✓ 100% Fuq l-Apparat",
+    "onDeviceItems": [
+      "Skan tal-apps, tqabbil tal-verżjonijiet & verifika SHA-256",
+      "Tokens Google Tink protetti mill-hardware (AES-256-GCM)"
+    ],
+    "neverSentBadge": "✕ Qatt Mibgħuta",
+    "neverSentItems": [
+      "Żero telemetrija, trackers tal-kraxxijiet jew IDs tar-reklamar",
+      "L-ebda backend tal-iżviluppatur, kontijiet tal-utenti jew analitika"
+    ],
+    "s1Title": "1. L-ebda Backend tal-Iżviluppatur, Analitika jew Reklami",
+    "s1Items": [
+      "L-ebda servers ta' ApkUp, proxy servers jew databases li jirreġistraw talbiet tal-utenti jew indirizzi IP.",
+      "L-ebda reġistrazzjoni, kontijiet tal-utenti, trackers tal-kraxxijiet (Firebase, Sentry, Crashlytics) jew telemetrija tal-imġiba.",
+      "Qatt ma jiġbor IMEI, numri tas-serje tal-hardware, indirizzi MAC jew IDs tar-reklamar."
+    ],
+    "s2Title": "2. Kunsens Espliċitu tas-Sorsi & Attività tan-Netwerk",
+    "s2Items": [
+      "Mal-ewwel ftuħ, ApkUp juri djalogu Agħżel is-sorsi tal-aġġornamenti — qabel dan ma jseħħu żero talbiet esterni.",
+      "L-indiċijiet ta' F-Droid & IzzyOnDroid jitniżżlu u jitqabblu lokalment fuq l-apparat tiegħek mingħajr ma tintbagħat il-lista tal-apps tiegħek.",
+      "Il-kontrolli ta' Google Play jiġġeneraw sessjonijiet anonimi direttament fuq l-apparat mingħajr server dispenser ta' parti terza, b'profil minimizzat ta' kompatibilità — l-ebda kont personali ta' Google ma jintuża."
+    ],
+    "s3Title": "3. Ħażna Lokali Kriptata & Verifika",
+    "s3Body": "Il-preferenzi, ir-rabtiet u t-tokens fakultattivi tal-API kollha huma kriptati waqt li huma maħżuna permezz ta' Google Tink (AES-256-GCM) sostnuta minn Android Keystore. Backups fil-cloud u HTTP mhux kriptat huma diżattivati.",
+    "s4Title": "4. Website Anċillari (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Ospitata b'mod statiku fuq GitHub Pages (github.io) b'żero cookies ta' traċċar tal-ewwel parti, SDKs tal-analitika jew netwerks ta' reklamar.",
+      "Is-sezzjoni tal-Appoġġ tinkludi l-buttuna uffiċjali diretta ta' GitHub Sponsors (<iframe> minn github.com/sponsors/DurchEins/button), li tibgħat talba mill-browser lil GitHub meta titgħabba.",
+      "Talbiet fakultattivi mill-klijent lill-API ta' GitHub (api.github.com) iġibu l-metadata tal-aħħar rilaxx u n-numru ta' stilel; Google Fonts iwassal it-tipografija tal-paġna."
+    ],
+    "viewGithub": "Ara PRIVACY.md fuq GitHub"
+  },
+  "securityPage": {
+    "title": "Politika tas-Sigurtà — ApkUp",
+    "metaDesc": "Verżjonijiet appoġġjati, verifika kriptografika tal-firma tal-APK & SHA-256 u żvelar responsabbli ta' vulnerabbiltajiet għal ApkUp.",
+    "shieldBadge": "Żero Traċċar • Firma APK v2/v3",
+    "h1": "Politika & Arkitettura tas-Sigurtà",
+    "lead": "Dokumentazzjoni sħiħa tas-sigurtà bbażata fuq SECURITY.md — li tkopri l-verżjonijiet appoġġjati, il-verifika kriptografika u l-iżvelar responsabbli ta' vulnerabbiltajiet.",
+    "supportedTitle": "Verżjonijiet Appoġġjati",
+    "supportedLead": "Aħna nipprovdu b'mod attiv aġġornamenti tas-sigurtà għal dawn il-verżjonijiet ta' ApkUp:",
+    "thVersion": "Verżjoni",
+    "thStatus": "Status",
+    "orNewer": "jew aktar ġdida",
+    "statusSupported": "✓ Appoġġjata",
+    "statusEol": "✕ Tmiem il-Ħajja",
+    "archTitle": "Arkitettura tas-Sigurtà b'Difiża f'Saffi",
+    "archLead": "ApkUp jinforza verifika f'diversi saffi f'kull stadju taċ-ċiklu tal-aġġornament:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Verifika Kriptografika tal-Firma tal-APK",
+        "body": "Qabel ma jgħaddi kwalunkwe APK imniżżla jew pakkett maqsum .apkm lill-PackageInstaller, Shizuku jew Root (su), ApkIntegrityVerifier jivverifika ċ-ċertifikati tal-firma APK Signature Scheme v2/v3 mal-applikazzjoni installata u jimblokka differenzi fiċ-ċertifikat jew tnaqqis fil-verżjoni."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Indiċijiet Iffirmati ta' F-Droid / IzzyOnDroid & Checksums SHA-256",
+        "body": "L-indiċijiet tar-repożitorju (entry.jar / index-v1.jar) jiġu vverifikati kontra marki tas-swaba' taċ-ċertifikat X.509 SHA-256 ta' 64-hex iffissati, u APKs imniżżla (inkluż awto-aġġornamenti ta' ApkUp permezz ta' SHA256SUMS) jiġu vvalidati kontra digests SHA-256 mistennija."
+      },
+      {
+        "badge": "Protezzjoni Zip-Slip + cacheDir",
+        "title": "Iżolament Imħaffef tal-Arkivji & Ħażna",
+        "body": "It-tniżżil kollu joqgħod f'ħażna interna privata tal-app (cacheDir), il-pakketti maqsuma .apkm jinfurzaw limiti stretti kontra Zip-Slip u bombi ta' dekompressjoni, u t-traffiku HTTP mhux kriptat kif ukoll backups fil-cloud huma strettament diżattivati."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Kredenzjali Kriptati & Iżolament tal-Host",
+        "body": "Il-preferenzi lokali u t-tokens fakultattivi huma kriptati waqt il-ħażna bl-użu ta' Google Tink (AES-256-GCM permezz ta' Android Keystore). Il-headers tal-awtorizzazzjoni huma marbuta strettament mal-hosts API fil-mira tagħhom u jitneħħew f'redirects bejn hosts."
+      }
+    ],
+    "disclosureTitle": "Rappurtar ta' Vulnerabbiltà",
+    "disclosureBody": "Jekk tiskopri vulnerabbiltà potenzjali tas-sigurtà fi ħdan ApkUp (speċjalment dwar verifika tal-firma tal-APK, estrazzjoni ta' arkivji .apkm, Shizuku IPC / eżekuzzjoni fakultattiva Root su, ħażna ta' kredenzjali jew trasport tan-netwerk), jekk jogħġbok TIŻVELAHIEX permezz ta' issues pubbliċi ta' GitHub, diskussjonijiet jew midja soċjali.",
+    "disclosureSteps": [
+      "Uża r-Rappurtar Kunfidenzjali ta' Vulnerabbiltà Privata ta' GitHub.",
+      "Iddeskrivi l-problema, il-passi biex tirriproduċiha, il-verżjonijiet affettwati u inkludi proof-of-concept jekk disponibbli.",
+      "Se nirrevedu r-rapporti li jaslu malajr, ninvestigaw l-ambitu u noħorġu tiswija qabel ma jseħħ kwalunkwe żvelar pubbliku."
+    ],
+    "reportBtn": "Irrapporta Vulnerabbiltà (Kunfidenzjali)",
+    "viewGithub": "Ara SECURITY.md fuq GitHub"
+  },
+  "sideloadingPage": {
+    "title": "Installa Apps Mhux Magħrufa (APK Sideloading) — ApkUp",
+    "metaDesc": "Gwida pass pass biex tattiva Installa Apps Mhux Magħrufa fuq Android 10–17, tuża Shizuku jew ADB għal aġġornamenti siekta u timmaniġġja s-serratura ta' verifika ta' 24 siegħa ta' Google.",
+    "badge": "Android 10 – 17 • Gwida tas-Sideloading",
+    "h1": "Installazzjoni ta' Apps Mhux Magħrufa fuq Android",
+    "lead": "Kif tattiva l-permess ta' Android “Installa apps mhux magħrufa” fi 30 sekonda — jew tuża Shizuku, ADB jew Root għal aġġornamenti siekta fl-isfond.",
+    "way1Badge": "Android Standard • 30 Sekonda",
+    "way1Title": "Permess Klassiku “Installa Apps Mhux Magħrufa”",
+    "way1Steps": [
+      {
+        "title": "Niżżel & iftaħ l-aħħar APK iffirmata",
+        "bodyBefore": "Niżżel l-aħħar fajl iffirmat .apk(Up) permezz tal-",
+        "bodyLink": "paġna tad-Downloads",
+        "bodyAfter": "tagħna jew GitHub Releases u tektek il-fajl fil-browser jew fil-file manager tiegħek."
+      },
+      {
+        "title": "Attiva “Ħalli minn dan is-sors”",
+        "body": "Meta Android jistaqsik, tektek Settings, ixgħel Ħalli minn dan is-sors għall-browser tiegħek u tektek Installa."
+      },
+      {
+        "title": "Agħti permess darba lil ApkUp",
+        "body": "Fl-ewwel aġġornament tal-app ġewwa ApkUp, agħti l-istess permess lil ApkUp darba — jew uża Shizuku/Root għal aġġornamenti kompletament siekta fl-isfond."
+      }
+    ],
+    "powerTitle": "Triq għal Utenti Avvanzati permezz ta' Shizuku jew ADB",
+    "powerDesc": "L-installazzjoni permezz ta' Shizuku (Wireless Debugging fuq Android 11+), adb install -r ApkUp.apk minn PC, jew Root (su) tuża direttament il-pipeline tal-installatur tal-pakketti għall-iżviluppaturi ta' Android.",
+    "generalWiki": "Wiki Ġenerali →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Twissija • Serratura 2026 / 2027",
+    "lockTitle": "Imblukkat mis-Serratura ta' 24s tal-Iżviluppaturi ta' Google?",
+    "lockDesc": "Google Play Protect qed jintroduċi verifika obbligatorja tal-ID tal-iżviluppatur u stennija ta' 24 siegħa fl-Għażliet għall-Iżviluppaturi. Tgħallem kif tiftaħ b'mod permanenti APKs mhux ivverifikati u għaliex nappoġġjaw Keep Android Open.",
+    "lockBtn": "⚠ Serratura 24s & Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ Serratura tas-Sideloading ta' 24s ta' Google & Keep Android Open — ApkUp",
+    "metaDesc": "Analiżi dettaljata & gwida tal-ftuħ permanenti għas-serratura ta' 24 siegħa ta' Google Android Developer Verification 2026/2027, impatt fuq l-utenti, soluzzjonijiet ADB/Shizuku u Keep Android Open.",
+    "backLink": "← Lura għal Installazzjoni ta' Apps Mhux Magħrufa",
+    "alertPill": "TWISSIJA KRITIKA • GĦELUQ TA' ANDROID 2026 / 2027",
+    "countdownPill": "Tnedija Globali: Jan 2027",
+    "h1": "Is-Serratura ta' 24s ta' Google & Keep Android Open",
+    "lead": "Android qed jiffaċċja l-akbar restrizzjoni fuq is-sideloading fl-istorja tiegħu. Mill-30 ta' Settembru 2026 (reġjuni pilota) u b'mod globali f'Jannar 2027, Google Play Protect jimblokka APKs minn żviluppaturi li ma bagħtux ID tal-gvern u ċwievet tal-pakketti lil Google — u jġiegħel lill-utenti jgħaddu minn stennija moħbija ta' 24 siegħa fl-Għażliet għall-Iżviluppaturi.",
+    "jumpStepsBtn": "Iftaħ is-Serratura ta' 24s Pass Pass ↓",
+    "joinKaoBtn": "Ingħaqad ma' Keep Android Open ↗",
+    "shareBtn": "Aqsam & Wissi lill-Oħrajn ↗",
+    "checkerBadge": "Kontroll b'2 Klikks",
+    "checkerTitle": "Jien Affettwat mis-Serratura ta' 24s ta' Google?",
+    "checkerQ1": "1. L-apparat juża Google Play Services / Play Protect?",
+    "checkerQ1Yes": "Iva (Android Standard)",
+    "checkerQ1No": "Le (GrapheneOS / Lineage / DeGoogled)",
+    "checkerQ2": "2. Kif tinstalla ApkUp / apps FOSS?",
+    "checkerQ2Apk": "Tektek l-APK direttament fuq it-telefon",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Affettwat: Imla l-4 passi ta' “Ħalli b'mod indefinit” hawn taħt darba.",
+    "checkerResultAdb": "✓ Maqbuża: Installazzjonijiet b'ADB / Shizuku / Root jaqbżu s-serratura ta' 24s ta' Play Protect.",
+    "checkerResultDeGoogled": "✓ Mhux affettwat: Apparati mingħajr Google Play Services m'għandhomx serratura ta' 24s.",
+    "factsBadge": "Tnedija & Fatti",
+    "factsHeading": "X'qed Tniedi Google — U Meta",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Infurzar Pilota Attiv",
+        "body": "Google Play Protect beda jinforza verifika obbligatorja tal-iżviluppaturi fl-ewwel pajjiżi pilota (inklużi l-Brażil, l-Indoneżja, Singapor u t-Tajlandja), fejn jimblokka APKs mhux irreġistrati b'default."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Tnedija Globali ta' Play Protect",
+        "body": "Minn Jannar 2027, Google Play Services timbotta din ir-restrizzjoni madwar id-dinja lejn smartphones Android iċċertifikati — anke għal apps li qatt ma tqassmu fuq il-Play Store."
+      },
+      {
+        "date": "ID + KEY",
+        "title": "Rabta Obbligatorja tal-ID & Pakkett",
+        "body": "Awturi indipendenti jridu jtellgħu ID tal-gvern, iħallsu ħlas ta' reġistrazzjoni u jorbtu l-ID tal-pakkett u ċ-ċertifikat tal-firma ta' kull app mar-reġistru ċentrali ta' Google."
+      }
+    ],
+    "whyBadge": "⚠ Għaliex Jimporta",
+    "whyHeading": "Minn Kompjuter Miftuħ għal Gwardjan Imsakkar",
+    "whyItems": [
+      {
+        "title": "1. Titlef il-kontroll fuq il-hardware tiegħek stess",
+        "body": "Int xtrajt u tippossjedi l-ismartphone tiegħek, madankollu Google Play Protect jiddeċiedi mill-bogħod liema software jista' jaħdem sakemm ma taqbiżx minn stennija ta' 24 siegħa."
+      },
+      {
+        "title": "2. Effett ta' tkessiħ fuq apps indipendenti & tal-privatezza",
+        "body": "Dilettanti, riċerkaturi tas-sigurtà, studenti u żviluppaturi ffukati fuq il-privatezza li ma jistgħux jew ma jridux jagħtu IDs personali lil Google jiġu mmarkati awtomatikament bħala “mhux ivverifikati” u mblukkati."
+      },
+      {
+        "title": "3. Frikzjoni mfassla biex timbotta l-utenti lura lejn il-Play Store",
+        "body": "Kontrolli veri tal-malware iseħħu permezz ta' firem kriptografiċi u kodiċi tas-sors riproduċibbli — mhux billi taħbi swiċċ fl-Għażliet għall-Iżviluppaturi b'stennija ta' 24 siegħa u nassa ta' reset wara 7 ijiem."
+      }
+    ],
+    "kaoTitle": "Appoġġja lil Keep Android Open",
+    "kaoBody": "Il-koalizzjoni Keep Android Open tiddokumenta t-tnedija, timmobilizza żviluppaturi u utenti madwar id-dinja u tqajjem għarfien dwar ekosistemi mobbli miftuħa. Aqsam il-kampanja jew tgħallem aktar fuq is-sit tagħhom.",
+    "kaoBannerBtn": "Banner tal-Kampanja ↗",
+    "impactBadge": "Impatt ta' Kuljum • Toroq ta' Ħrib",
+    "impactTitle": "Xi Jfisser Dan għalik bħala Utent",
+    "impactBody": "Mingħajr ma tiftaħ l-Għażliet għall-Iżviluppaturi, it-tektek fuq APKs diretti minn GitHub, GitLab, Codeberg jew siti indipendenti jista' jiġi mblukkat minn Play Protect. Ladarba tagħżel Ħalli b'mod indefinit wara 24s — jew taġġorna permezz ta' ADB, Shizuku jew Root (su) — ApkUp jibqa' jaħdem mingħajr restrizzjonijiet.",
+    "wikiChapterBtn": "Kapitlu tal-Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Għażliet għall-Iżviluppaturi • Ftuħ Permanenti",
+    "unlockHeading": "Kif Tiftaħ b'Mod Permanenti “Apps minn żviluppaturi mhux ivverifikati”",
+    "unlockLead": "Segwi dawn l-4 passi eżatti darba għal kull apparat biex tibqa' tinstalla lil ApkUp u apps open-source indipendenti mingħajr imblukkar fil-futur (ikklikkja/tektek kull pass biex timmarkah):",
+    "checklistProgress": "Progress tal-Lista",
+    "resetBtn": "Irrisettja",
+    "steps": [
+      {
+        "title": "Attiva l-Għażliet għall-Iżviluppaturi (7× Numru tal-Build)",
+        "body": "Iftaħ Settings → Dwar it-Telefon (fuq Samsung: Informazzjoni dwar is-software) u tektek Numru tal-Build 7 darbiet sakemm Android jikkonferma “Issa int żviluppatur!”.",
+        "chips": [
+          "Settings",
+          "Dwar it-Telefon",
+          "Numru tal-Build (7×)"
+        ],
+        "toast": "🎉 Issa int żviluppatur!"
+      },
+      {
+        "title": "Ixgħel “Apps minn żviluppaturi mhux ivverifikati”",
+        "body": "Iftaħ Settings → Sistema → Għażliet għall-Iżviluppaturi (jew fittex Għażliet għall-Iżviluppaturi fis-Settings), sib Apps minn żviluppaturi mhux ivverifikati u attiva Ħalli apps minn żviluppaturi mhux ivverifikati.",
+        "chips": [
+          "Sistema",
+          "Għażliet għall-Iżviluppaturi",
+          "Żviluppaturi mhux ivverifikati"
+        ]
+      },
+      {
+        "title": "Ikkonferma l-Lock Screen & Irristartja l-Apparat",
+        "body": "Ivverifika l-PIN, il-pattern jew il-bijometrija tal-lock screen tiegħek meta tintalab, imbagħad irristartja l-ismartphone tiegħek. It-tajmer obbligatorju ta' 24 siegħa jibda immedjatament wara r-restart.",
+        "icsBtn": "📅 Issejvja tfakkira ta' 24s fil-kalendarju (.ics)"
+      },
+      {
+        "title": "Wara 24 Siegħa: Agħżel “Ħalli b'mod indefinit”",
+        "body": "Erġa' lura għal Għażliet għall-Iżviluppaturi → Apps minn żviluppaturi mhux ivverifikati ladarba jgħaddu l-24 siegħa u agħżel Ħalli b'mod indefinit."
+      }
+    ],
+    "trapTitle": "⚠ Oqgħod Attent għan-Nassa tar-Reset ta' 7 Ijiem!",
+    "trapBody": "Android joffri għażla temporanja ta' 7 ijiem ħdejn Ħalli b'mod indefinit. Jekk tagħżel 7 ijiem, Android awtomatikament jerġa' jattiva s-serratura wara ġimgħa — u jġiegħlek tistenna 24 siegħa oħra sħaħ. Dejjem agħżel Ħalli b'mod indefinit!",
+    "trapTab7d": "Jekk tagħżel “7 Ijiem”",
+    "trapTabForever": "Jekk tagħżel “Ħalli b'mod indefinit”",
+    "trapRes7d": "Jum 1–7: Permess → Jum 8: ✕ Imsakkar awtomatikament mill-ġdid (+24s stennija ġdida!)",
+    "trapResForever": "Jum 1+: ✓ Miftuħ b'mod permanenti — l-ebda reset ta' 7 ijiem!",
+    "compareBadge": "Tqabbil",
+    "compareHeading": "Play Protect Imsakkar vs. Miftuħ / ADB & Shizuku",
+    "compareThScenario": "Xenarju",
+    "compareThLocked": "B'Serratura ta' 24s Attiva",
+    "compareThSafe": "Miftuħ / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "APK Diretta mill-Browser",
+        "locked": "✕ Imblukkata jekk l-iżviluppatur m'għandux ID ta' Google",
+        "safe": "✓ Tinstalla b'mod normali"
+      },
+      {
+        "scenario": "Aġġornamenti minn Bosta Sorsi ta' ApkUp",
+        "locked": "⚠ Play Protect jimblokka APKs mhux ivverifikati",
+        "safe": "✓ Is-7 sorsi kollha jaħdmu bla xkiel"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Il-pipeline tal-iżviluppatur tibqa' miftuħa",
+        "safe": "✓ Aġġornamenti siekta fl-isfond"
+      }
+    ],
+    "adbHeading": "Triq ta' Ħrib Immedjata għall-Iżviluppaturi (Mingħajr Stennija ta' 24s)",
+    "adbLead": "Jekk ma tistax tistenna 24 siegħa, tista' tinstalla lil ApkUp immedjatament minn kwalunkwe PC permezz ta' ADB (USB jew Wireless Debugging), u mbagħad tattiva Shizuku jew Root ġewwa ApkUp:",
+    "copy": "Ikkopja",
+    "copied": "Ikkupjat ✓",
+    "backUnknownBtn": "← Gwida tal-Apps Mhux Magħrufa",
+    "generalWikiBtn": "Wiki Ġenerali →",
+    "quickJump": "Soluzzjoni 24s ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki & Gwidi — ApkUp",
+    "metaDesc": "Dokumentazzjoni sħiħa ta' referenza ta' 22 kapitlu ta' ApkUp li tkopri sorsi tal-aġġornamenti, F-Droid Index V2, tokens PAT, aġġornamenti siekta Shizuku & Root, importazzjoni JSON Obtainium, sideloading, serratura ta' 24s ta' Google u soluzzjoni tal-problemi.",
+    "h1": "Wiki & Dokumentazzjoni ta' ApkUp",
+    "lead": "It-22 gwida uffiċjali kollha f'post wieħed li tista' tfittex fih — ibdel il-kapitli fuq ix-xellug jew fittex f'kull suġġett hawn taħt.",
+    "langNote": "Nota: L-artikli sħaħ ta' referenza hawn taħt huma sinkronizzati mill-GitHub Wiki bl-Ingliż. Sommarji tal-kapitli, passi tal-bidu rapidu u tabelli huma lokalizzati fil-lingwa tiegħek.",
+    "searchPlaceholder": "Fittex fit-22 gwida kollha (eż. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Fittex fil-gwidi tal-wiki",
+    "prevMatchAria": "Riżultat preċedenti",
+    "nextMatchAria": "Riżultat li jmiss",
+    "tocBtn": "Werrej (12-il Kapitlu)",
+    "techGroup": "Ħarsa Teknika",
+    "minRead": "min qari",
+    "openOnGithub": "Aqra l-artiklu sħiħ fuq GitHub Wiki ↗",
+    "chapters": {
+      "home": {
+        "title": "Ħarsa Ġenerali & Bidu Rapidu",
+        "lead": "ApkUp huwa aġġornatur tal-apps Android fuq in-naħa tal-klijent minn bosta sorsi għal Android 10–17 (API 29+). Jiċċekkja, jivverifika u jinstalla aġġornamenti fuq 7 ekosistemi mingħajr telemetrija jew servers tal-iżviluppatur.",
+        "cards": [
+          {
+            "badge": "Kunsens l-Ewwel",
+            "title": "Żero sejħiet tan-netwerk qabel l-għażla tas-sors",
+            "body": "Mal-ewwel ftuħ, ApkUp juri djalogu espliċitu Agħżel is-sorsi tal-aġġornamenti. Is-sorsi li tattiva int biss jiġu kkonsultati fuq HTTPS."
+          },
+          {
+            "badge": "3 Tabs Ewlenin",
+            "title": "Apps, Aġġornamenti & Settings",
+            "body": "Immaniġġja apps tal-Utent/Sistema installati u entrati tal-Lista ta' Stennija f'Apps, mexxi aġġornamenti singoli jew f'daqqa f'Aġġornamenti u ikkonfigura sorsi, skedi u backups f'Settings."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Għassa kriptografika tal-firma & ABI",
+            "body": "Kull APK imniżżla jew pakkett .apkm jiġi iċċekkjat maċ-ċertifikat tal-firma installat, minSdk u CPU ABI qabel l-installazzjoni."
+          },
+          {
+            "badge": "Android 10–17 & 9 Lingwi",
+            "title": "Rekwiżiti, lingwi & awtomazzjoni fakultattiva",
+            "body": "Jaħdem fuq Android 10.0+ (API 29+) f'9 lingwi (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Jaħdem permezz ta' djalogi standard ta' Android jew fis-skiet b'Shizuku / Root (su)."
+          }
+        ],
+        "stepsTitle": "Bidu Rapidu mal-Ewwel Ftuħ fi 3 Passi",
+        "steps": [
+          {
+            "title": "Agħżel is-sorsi attivi tiegħek tal-aġġornamenti",
+            "body": "Attiva F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror jew Google Play Store fl-iskrin tal-bidu (aġġustabbli fi kwalunkwe ħin f'Settings)."
+          },
+          {
+            "title": "Irranġa l-prijorità tas-sorsi & iffissar fakultattiv",
+            "body": "Kaxkar u qiegħed l-ordni tas-sorsi preferuta tiegħek f'Settings (eż. GitHub → F-Droid → Play Store → APKMirror) jew waħħal apps speċifiċi f'Apps."
+          },
+          {
+            "title": "Skennja & aġġorna (b'mod interattiv jew fis-skiet)",
+            "body": "Iġbed biex taġġorna f'Aġġornamenti, spezzjona n-noti tar-rilaxx jew issejvja l-APKs permezz ta' Dettalji u installa apps individwali jew tektek Installa kollha."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Sorsi tal-Aġġornamenti, Rabta tar-Repożitorju & Protezzjoni tal-Firma",
+        "lead": "Kif ApkUp jikkonsulta kull sors, kif jaħdmu rabtiet personalizzati ta' repożitorji fi 3 direzzjonijiet u għaliex iseħħu kunflitti tal-firma meta taqleb l-ekosistemi.",
+        "cards": [
+          {
+            "badge": "Prijorità & Iffissar",
+            "title": "Ordni ta' prijorità globali b'riżerva awtomatika",
+            "body": "ApkUp jevalwa s-sorsi attivati skont il-lista ta' prijorità tiegħek. L-iffissar ta' app jagħti prijorità lil dak is-sors l-ewwel u jaqa' lura b'mod nadif jekk ma jinstab l-ebda aġġornament hemmhekk."
+          },
+          {
+            "badge": "Rabta Repo 3-Direzzjonijiet",
+            "title": "Links personalizzati ta' GitHub, GitLab & Codeberg / Forgejo",
+            "body": "Orbot kwalunkwe app installata jew segwita ma' sid/repo, sottogruppi GitLab f'ħafna livelli (grupp/sub/proġett), jew istanzi self-hosted ta' GitLab/Forgejo."
+          },
+          {
+            "badge": "Filtrazzjoni tal-Fajls",
+            "title": "Tqabbil ABI, verżjoni FOSS & filtri Regex",
+            "body": "Jiskopri awtomatikament fajls arm64-v8a / armeabi-v7a / x86_64 fuq APKs universali, jippreferi verżjonijiet FOSS/fdroid meta attivati u jappoġġja filtri Regex personalizzati."
+          },
+          {
+            "badge": "Għassa tal-Firma",
+            "title": "Għaliex Android jimblokka tibdiliet taċ-ċertifikat bejn is-sorsi",
+            "body": "Builds uffiċjali ta' F-Droid huma ffirmati biċ-ċavetta ta' F-Droid, filwaqt li builds ta' GitHub/Play/IzzyOnDroid jużaw iċ-ċavetta tal-iżviluppatur. ApkUp jiskopri differenzi qabel l-installazzjoni u xorta jħallik Tissejvja l-APK."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Sors",
+          "h2": "Protokoll & Awtentikazzjoni",
+          "h3": "Kapaċitajiet Speċjali"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + GraphQL Miġbur (b'PAT fakultattiv)",
+            "col3": "Rabtiet FOSS integrati, sid/repo personalizzat, awto-aġġornatur SHA256SUMS"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com & self-hosted + PAT fakultattiv)",
+            "col3": "Jappoġġja mogħdijiet ta' sottogruppi mdaħħla f'ħafna livelli (grupp/sub/proġett)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Releases API (codeberg.org & hosts personalizzati)",
+            "col3": "Riżoluzzjoni diretta tal-fajls b'filtrazzjoni ABI & Regex"
+          },
+          {
+            "col1": "F-Droid & IzzyOnDroid",
+            "col2": "Index V2 Iffirmat (entry.jar) + riżerva Index V1",
+            "col3": "Differenzi inkrementali RFC 7396, iffissar X.509 TOFU, tqabbil lokali biss"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/Feeds + riżerva In-App Cloudflare WebView",
+            "col3": "Estrazzjoni diretta ta' .apk & .apkm b'10 min stennija għal kull app"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Sessjoni anonima diretta fuq l-apparat (l-ebda login Google, l-ebda server dispenser)",
+            "col3": "Profil minimizzat tal-apparat (ABI, SDK, densità, lingwa) & irkupru HTTP 429"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "Repożitorji F-Droid & Index V2",
+        "lead": "ApkUp fih magna nattiva F-Droid Index V2 b'differenzi inkrementali RFC 7396 JSON Merge Patch, verifika kriptografika taċ-ċertifikat JAR u presets b'tektika waħda.",
+        "cards": [
+          {
+            "badge": "Differenzi RFC 7396",
+            "title": "Sa 95% inqas użu ta' data fuq skans ripetuti",
+            "body": "Minflok iniżżel indiċi sħiħ ta' 50+ MB kull darba, ApkUp jivverifika entry.jar u japplika biss id-differenza żgħira JSON mill-aħħar kontroll tiegħek."
+          },
+          {
+            "badge": "Iffissar X.509 TOFU",
+            "title": "Verifika kriptografika tal-marka tas-swaba'",
+            "body": "Il-firem JAR tar-repożitorju jiġu vverifikati kontra l-marka tas-swaba' taċ-ċertifikat X.509 SHA-256 ta' 64-hex iffissata. Kwalunkwe indiċi jew differenza mbagħbsa tiġi miċħuda immedjatament."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Preset tar-Repożitorju",
+          "h2": "URL Uffiċjali tal-Indiċi",
+          "h3": "Marka tas-swaba' SHA-256 taċ-Ċertifikat (Prefiss)"
+        },
+        "deepDives": [
+          {
+            "q": "Kif iżżid kwalunkwe repożitorju HTTPS F-Droid personalizzat",
+            "a": "Iftaħ Settings → Sorsi tal-Aġġornamenti → IzzyOnDroid / F-Droid → Żid Repożitorju. Tista' twaħħal link sħiħ ta' qsim F-Droid inkluż ?fingerprint=<64-hex> jew tħalli l-marka tas-swaba' vojta mal-ewwel żieda biex ApkUp jivverifika l-firma JAR u juri l-marka tas-swaba' għall-iffissar Trust-On-First-Use (TOFU)."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "Konfigurazzjoni ta' Personal Access Tokens (PAT) għal GitHub, GitLab & Codeberg",
+        "lead": "Repożitorji pubbliċi jaħdmu mill-ewwel mingħajr tokens. Iż-żieda ta' Personal Access Token għall-qari biss telimina l-limiti tal-API (60 → 5,000 talba/siegħa fuq GitHub) u tattiva kontrolli GraphQL miġbura.",
+        "cards": [
+          {
+            "badge": "5,000 talba/s + GraphQL",
+            "title": "Token Fine-Grained ta' GitHub (Qari Biss)",
+            "body": "Oħloq Fine-grained token fuq github.com/settings/personal-access-tokens b'Public Repositories (read-only) — l-ebda permess ta' kitba meħtieġ. ApkUp jivverifika t-token u juri l-kwota li fadal diretta tiegħek."
+          },
+          {
+            "badge": "Ambitu read_api",
+            "title": "Tokens ta' GitLab & Codeberg / Forgejo",
+            "body": "Għal GitLab, oħloq Personal Access Token bl-ambitu read_api. Għal Codeberg jew Forgejo self-hosted, iġġenera token ta' repożitorju għall-qari biss f'Settings tal-Utent → Applikazzjonijiet."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Kriptaġġ b'hardware & tneħħija fuq redirect",
+            "body": "It-tokens huma kriptati lokalment b'Google Tink (AES-256-GCM) f'Android Keystore. L-interċettur OkHttp ta' ApkUp ineħħi strettament il-headers tal-Awtorizzazzjoni fuq kwalunkwe redirect bejn hosts (eż. lejn servers CDN)."
+          },
+          {
+            "badge": "Test b'1-Tektika",
+            "title": "Sheet Integrata għall-Verifika tat-Token",
+            "body": "Tektek Ivverifika t-Token f'Settings → Sorsi tal-Aġġornamenti → GitHub / GitLab biex tikkonferma l-validità, l-isem tal-kont u l-kwota tal-API li fadal immedjatament."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Issettjar ta' Shizuku (Gwida Rapida)",
+        "lead": "Shizuku huwa kompletament fakultattiv — l-installazzjonijiet standard ta' Android jaħdmu mingħajru. It-tqabbil ta' Shizuku jippermetti aġġornamenti siekta fl-isfond mingħajr intervent fuq apparati standard Android 11+ mingħajr root.",
+        "stepsTitle": "Setup b'Wireless Debugging (Android 11+ — L-ebda PC jew Root Meħtieġ)",
+        "steps": [
+          {
+            "title": "Installa Shizuku & attiva l-Għażliet għall-Iżviluppaturi",
+            "body": "Installa l-app uffiċjali ta' Shizuku (minn Google Play jew GitHub) u tektek Numru tal-Build 7 darbiet f'Android Settings → Dwar it-Telefon biex tiftaħ l-Għażliet għall-Iżviluppaturi."
+          },
+          {
+            "title": "Qabbad lil Shizuku ma' Wireless Debugging",
+            "body": "Qabbad ma' Wi-Fi, tektek Pairing f'Shizuku, iftaħ Għażliet għall-Iżviluppaturi → Wireless Debugging → Pair device with pairing code, u daħħal il-kodiċi ta' 6 ċifri fin-notifika ta' Shizuku."
+          },
+          {
+            "title": "Ibda Shizuku & awtorizza lil ApkUp",
+            "body": "Tektek Start f'Shizuku, imbagħad iftaħ ApkUp → Settings → Installazzjoni & Awtomazzjoni → ixgħel Uża Shizuku għal installazzjonijiet fl-isfond u tektek Ħalli."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternattiva: Tnedija ta' Shizuku permezz ta' PC (ADB) jew Root",
+            "a": "Fuq Android 10 (jew jekk tippreferi USB debugging), ħaddem \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\" minn PC. Fuq apparati b'root, agħżel sempliċement \"Start (for rooted devices)\" ġewwa Shizuku — jew uża l-iswiċċ dirett tal-installatur Root (su) ta' ApkUp."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku & Installazzjoni fl-Isfond (Arkitettura & Regoli)",
+        "lead": "Ħarsa fil-fond dwar kif ApkUp jikkoordina installazzjonijiet fl-isfond bla ħtieġa ta' attenzjoni, riżervi ta' sessjoni Root (su), regoli ta' Wi-Fi/iċċarġjar, twieqi ta' ħin attivi u rollbacks.",
+        "cards": [
+          {
+            "badge": "Pipeline IPC",
+            "title": "Sessjoni Elevata ta' PackageInstaller permezz ta' Binder",
+            "body": "Wara li jgħaddu l-kontrolli apksig v2/v3 u ABI, ApkUp jgħaddi l-APK ivverifikata (jew splits .apkm estratti) f'sessjoni elevata ta' PackageInstaller permezz ta' Shizuku Binder IPC jew su pm install-create."
+          },
+          {
+            "badge": "Sigurtà tal-Awto-Aġġornament",
+            "title": "Awto-aġġornament pospost fl-aħħar ta' batch",
+            "body": "Meta taġġorna bosta apps inkluż lil ApkUp innifsu, ApkUp jinstalla l-apps l-oħra kollha l-ewwel u jippjana l-aġġornament tiegħu fl-aħħar ħalli l-worker li qed jaħdem qatt ma jinqatel f'nofs il-proċess."
+          },
+          {
+            "badge": "Twieqi ta' Ħin",
+            "title": "Sigħat attivi, sigħat ta' mistrieħ & irkupru awtomatiku",
+            "body": "Irrestrinġi l-kontrolli fl-isfond u l-awto-aġġornamenti għal tieqa attiva (eż. 02:00–06:00 waqt l-iċċarġjar fuq Wi-Fi). Kontrolli posposti jirkupraw awtomatikament fit-tieqa permessa li jmiss."
+          },
+          {
+            "badge": "Kaxxa-Forti ta' 2 GB għal Rollback",
+            "title": "Backups awtomatiċi qabel l-aġġornament & rollback b'1-tektika",
+            "body": "Meta Backups tar-Rollback ikunu attivati, ApkUp jarkivja l-bażi + split APKs installati bħalissa f'ħażna privata (sa 2 GB LRU) qabel ma jinstalla l-aġġornament."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Kif jaħdem ir-rollback fuq il-post b'Root (-r -d) vs. rollback iggwidat mingħajr Root",
+            "a": "Android normalment jimblokka tnaqqis fil-verżjoni sakemm l-app ma tiġix iddisinstallata l-ewwel. B'Root (su), ApkUp jista' jwettaq downgrade fuq il-post (pm install -r -d) filwaqt li jżomm id-data tal-app fejn ikun appoġġjat. Mingħajr Root, ApkUp jiggwidak permezz ta' proċess nadif f'żewġ passi: tiddisinstalla l-build il-ġdida u terġa' tinstalla immedjatament l-APK preċedenti issejvjata (jew tesportaha lejn Downloads)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Gwida tal-Migrazzjoni & Sinkronizzazzjoni ma' Obtainium",
+        "lead": "Importa bla xkiel il-konfigurazzjonijiet eżistenti tiegħek tal-apps ta' Obtainium, repożitorji F-Droid personalizzati u listi ta' stennija f'ApkUp — jew esporta r-rabtiet personalizzati tiegħek ta' ApkUp lura lejn JSON ta' Obtainium.",
+        "stepsTitle": "Migrazzjoni minn Obtainium fi 3 Passi",
+        "steps": [
+          {
+            "title": "Esporta l-JSON tiegħek f'Obtainium",
+            "body": "F'Obtainium, iftaħ Import/Export → Obtainium Export biex tissejvja l-fajl JSON tal-konfigurazzjoni tiegħek (jew ittestjah offline l-ewwel fuq il-paġna tagħna tal-Kontrollur tas-Sorsi)."
+          },
+          {
+            "title": "Iftaħ il-Previżjoni Interattiva tal-Importazzjoni f'ApkUp",
+            "body": "F'ApkUp, mur Settings → Settings Avvanzati → Backup & Esportazzjoni → Importazzjoni Obtainium u agħżel il-fajl JSON tiegħek."
+          },
+          {
+            "title": "Irrevedi r-rabtiet imqabbla, repożitorji F-Droid & oġġetti tal-Lista ta' Stennija",
+            "body": "ApkUp juri previżjoni tar-rabtiet tar-repo tal-apps installati (GitHub, sottogruppi GitLab, Codeberg), repożitorji F-Droid personalizzati u apps mhux installati (li jistgħu jiġu miżjuda mal-Lista ta' Stennija b'tektika waħda)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Ġestjoni tal-Apps, Lista ta' Stennija, Filtri, Skedi & Backup",
+        "lead": "Ħakem l-għodod ta' kuljum ta' ApkUp: segwitu tal-Lista ta' Stennija għal apps mhux installati, kanali ta' pre-rilaxx, cache intelliġenti ta' 24 siegħa, esportazzjoni APK b'SAF u backups sħaħ JSON.",
+        "cards": [
+          {
+            "badge": "Lista ta' Stennija + App Watcher",
+            "title": "Segwi r-rilaxxi għal apps qabel ma tinstallahom",
+            "body": "Tektek il-buttuna + f'Apps biex issegwi kwalunkwe app ta' GitHub, GitLab, Codeberg, F-Droid jew APKMirror mingħajr ma tinstallaha għadha, immarka l-verżjonijiet bħala Meqjusa jew importa listi minn App Watcher."
+          },
+          {
+            "badge": "Kanali ta' Pre-Rilaxx",
+            "title": "Appoġġ selettiv għal Beta, RC, Alpha & Nightly",
+            "body": "Żomm is-sistema tiegħek stabbli b'default u attiva builds ta' Beta, Release Candidate (RC), Alpha jew Nightly jew globalment jew individwalment għal apps speċifiċi."
+          },
+          {
+            "badge": "Cache 24s & Issejvja APK",
+            "title": "Tentattiv mill-ġdid immedjat mingħajr tniżżil mill-ġdid & esportazzjoni SAF",
+            "body": "Downloads ivverifikati jibqgħu lesti f'cache privata għal 24 siegħa. Uża Issejvja APK f'Dettalji biex tesporta fajls .apk singoli jew pakketti .apks miġbura lejn Download/ApkUp/ jew kwalunkwe folder personalizzat."
+          },
+          {
+            "badge": "Backup Sħiħ JSON",
+            "title": "Settings portabbli & reġistri dijanjostiċi nodfa",
+            "body": "Esporta l-prijoritajiet kollha tas-sorsi, apps iffissati, listi moħbija, repożitorji personalizzati u skedi bħala backup JSON (it-tokens huma esklużi għas-sigurtà), u esporta reġistri .txt mingħajr tokens għad-debugging."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Soluzzjoni ta' Żbalji tas-Sorsi & Mistoqsijiet Komuni",
+        "lead": "Tabella ta' referenza rapida għal kull kodiċi ta' status tan-netwerk, limitu tar-rata, sfida ta' Cloudflare u żball tal-installatur tal-pakketti — b'soluzzjonijiet diretti.",
+        "tableHeaders": {
+          "h1": "Żball / Sintomu",
+          "h2": "Kawża",
+          "h3": "Soluzzjoni f'ApkUp"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Intlaħaq il-limitu tal-IP ta' GitHub mhux awtentikat (60 talba/siegħa)",
+            "col3": "Żid Personal Access Token ta' GitHub għall-qari biss fis-Settings (jgħolli l-limitu għal 5,000/s + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Sfida kontra l-bots jew stennija għal kull app attiva fuq APKMirror",
+            "col3": "Imla l-kontroll awtomatiku ta' WebView fl-app jew iċċekkja Settings → Saħħa tas-Sorsi & Stennija"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Limitu temporanju anonimu tar-rata ta' Play Store",
+            "col3": "ApkUp jistenna awtomatikament u jerġa' jipprova b'token ta' sessjoni anonima ġdid"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Personal Access Token skadut, revokat jew ħażin",
+            "col3": "Iftaħ Settings → Sorsi tal-Aġġornamenti → GitHub → Ivverifika t-Token u ibdel jew neħħi t-token"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Sottogruppi)",
+            "col2": "Mogħdija ta' sottogrupp mhux kompluta jew repożitorju privat mingħajr token",
+            "col3": "Daħħal il-mogħdija sħiħa grupp/sottogrupp/proġett (flimkien ma' token read_api għal repożitorji privati)"
+          },
+          {
+            "col1": "Differenza fil-Marka tas-Swaba' ta' F-Droid",
+            "col2": "Iċ-ċertifikat JAR tal-indiċi ma jaqbilx mal-marka tas-swaba' SHA-256 iffissata",
+            "col3": "Iċċekkja l-URL uffiċjali tar-repożitorju & ?fingerprint= qabel terġa' tiffissa fis-Settings"
+          },
+          {
+            "col1": "Differenza tal-Firma Imblukkata",
+            "col2": "L-APK tal-aġġornament hija ffirmata b'ċavetta tal-iżviluppatur/F-Droid differenti mill-app installata",
+            "col3": "Waħħal l-app mas-sors oriġinali tagħha, jew uża Issejvja APK u erġa' installa mill-ġdid nadif jekk tbiddel l-ekosistemi"
+          },
+          {
+            "col1": "ABI / minSdk Inkompatibbli",
+            "col2": "Il-fajl tar-rilaxx jeħtieġ verżjoni aktar ġdida ta' Android jew arkitettura CPU differenti",
+            "col3": "ApkUp jimblokka awtomatikament fajls inkompatibbli biex jevita loops ta' installazzjoni miksura"
+          },
+          {
+            "col1": "Shizuku Skonnettjat",
+            "col2": "Is-servizz fl-isfond ta' Shizuku waqaf wara restart tal-apparat jew bidla fil-Wi-Fi",
+            "col3": "Erġa' ibda lil Shizuku permezz ta' Wireless Debugging (jew attiva awto-start bla fili mal-boot ġewwa Shizuku)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "Checksums SHA-256 & Verifika tal-Firma tal-APK",
+        "lead": "X'inhuma l-checksums SHA-256, għaliex jipproteġuk minn downloads imbagħbsa u kif tivverifika APKs fuq Windows, macOS, Linux u Android.",
+        "cards": [
+          {
+            "badge": "Marka tas-swaba'",
+            "title": "X'inhu SHA-256?",
+            "body": "Marka tas-swaba' kriptografika ta' 64 karattru ta' fajl APK. Tibdil ta' byte 1 biss jipproduċi hash kompletament differenti."
+          },
+          {
+            "badge": "Awtomatiku",
+            "title": "Firma tal-APK v2/v3",
+            "body": "Ġewwa ApkUp, iċ-ċertifikat tal-firma ta' kull aġġornament jiġi vverifikat awtomatikament mal-app installata qabel l-installazzjoni."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Installazzjoni ta' Apps Mhux Magħrufa fuq Android",
+        "lead": "Istruzzjonijiet pass pass għall-permess klassiku ta' Android “Installa apps mhux magħrufa” flimkien ma' installazzjonijiet avvanzati permezz ta' Shizuku, ADB u Root.",
+        "cards": [
+          {
+            "badge": "30 Sek",
+            "title": "Sideloading Klassiku ta' Android",
+            "body": "Tektek l-APK imniżżla, iftaħ Settings meta tintalab, attiva “Ħalli minn dan is-sors” u installa."
+          },
+          {
+            "badge": "Utent Avvanzat",
+            "title": "Shizuku, ADB & Root (su)",
+            "body": "Uża Shizuku (Wireless Debugging), adb install -r jew Root (su) għal installazzjonijiet fluwidi fl-isfond."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Serratura ta' 24s ta' Google & Keep Android Open",
+        "lead": "Kif tiftaħ b'mod permanenti l-istennija ta' 24 siegħa fl-Għażliet għall-Iżviluppaturi ta' Google 2026/2027 (“Ħalli b'mod indefinit”), għaliex F-Droid jikkritika l-verifika tal-ID u l-kampanja Keep Android Open.",
+        "cards": [
+          {
+            "badge": "Serratura 24s",
+            "title": "Proċess tal-Għażliet għall-Iżviluppaturi ta' Google 2026/2027",
+            "body": "Attiva Għażliet għall-Iżviluppaturi (7× Numru tal-Build) → Ħalli apps minn żviluppaturi mhux ivverifikati → Restart → Wara 24s agħżel “Ħalli b'mod indefinit”."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid & keepandroidopen.org",
+            "body": "F-Droid jibni APKs open-source riproduċibbli mingħajr ma jġiegħel lil żviluppaturi anonimi jibagħtu ID tal-gvern lil Google."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Aċċessibilità & Modalità Aċċessibbli",
+        "lead": "Kif tattiva l-Modalità Aċċessibbli, tikkonfigura t-tema solari b'kuntrast għoli Awto / Ċara / Skura u tuża TalkBack jew kontrolli b'tektika waħda."
+      },
+      "tech-sources": {
+        "title": "Teknika: Sorsi tal-Aġġornamenti, Netwerking & Parsing",
+        "lead": "Ħarsa teknika ġenerali tal-aggregazzjoni minn bosta sorsi, gplayapi, F-Droid Index-V2 (RFC 7396), ġestjoni ta' APKMirror .apkm & Cloudflare u Git forges."
+      },
+      "tech-install": {
+        "title": "Teknika: Installazzjoni, Shizuku, Root & WorkManager",
+        "lead": "Ħarsa teknika ġenerali ta' UpdateDownloadWorker, cache ta' 24s, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller u backups tar-rollback."
+      },
+      "tech-security": {
+        "title": "Teknika: Sigurtà, Kriptografija & Privatezza",
+        "lead": "Ħarsa teknika ġenerali ta' ApkIntegrityVerifier (firem v2/v3, SHA-256, protezzjoni kontra downgrade), Google Tink AES-256-GCM, protezzjoni Zip-Slip u tindif ta' AppJournal."
+      },
+      "tech-ui": {
+        "title": "Teknika: UI, Aċċessibilità & Arkitettura tal-Website",
+        "lead": "Ħarsa teknika ġenerali ta' Material 3 Expressive Compose UI, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, sit Astro b'9 lingwi u check-a11y.mjs."
+      },
+      "tech-cicd": {
+        "title": "Teknika: CI/CD, Rilaxxi ta' Artefatt Wieħed & Checksums",
+        "lead": "Ħarsa teknika ġenerali tal-verżjonar semantiku, bibien CI tal-PR, iffirmar kanoniku tal-APK f'release.yml, SHA256SUMS, Self-Updater u distribuzzjoni ta' mirrors."
+      },
+      "tech-versioning": {
+        "title": "Teknika: Standard tal-Verżjonar (Legacy vs. SemVer 2.0.0)",
+        "lead": "Tqabbil tekniku tal-verżjonar legacy ta' ApkUp (sa v1.46.0) u SemVer 2.0.0 (v1.47.0+), version.properties, preċedenza tas-Self-Updater, regoli Major u iżolament tal-worktree."
+      },
+      "tech-storage": {
+        "title": "Teknika: Ħażna tad-Data, Preferenzi, Backups, Reġistri & Widget",
+        "lead": "Ħarsa teknika ġenerali tal-allowlist SecurePrefsStore, CachedUpdateSnapshot, skema JSON ApkUpBackupConfig, AppJournal u UpdatesWidgetProvider (Previżjoni)."
+      },
+      "tech-build": {
+        "title": "Teknika: Sistema tal-Build, R8 & Testijiet Awtomatizzati",
+        "lead": "Ħarsa teknika ġenerali tal-varjanti tal-build Gradle, R8 shrinking/obfuscation, 413+ unit tests (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) u lintDebug."
+      },
+      "tech-i18n": {
+        "title": "Teknika: Lokalizzazzjoni, Weblate & Pipeline tal-Assi",
+        "lead": "Ħarsa teknika ġenerali tal-parità ta' strings.xml & i18n tal-website f'9 lingwi, Hosted Weblate, parser tal-changelog, metadata ta' Fastlane u SVGs adattivi."
+      },
+      "licensing": {
+        "title": "Liċenzji & Avviżi ta' Partijiet Terzi",
+        "lead": "GPL-3.0-or-later, il-kodiċi wirt ta' APKUpdater, eżempji prattiċi ta' liċenzji copyleft dgħajfa u x'għandhom jipprovdu d-distributuri għad-dipendenzi."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Dikjarazzjoni tal-Aċċessibilità — ApkUp",
+    "metaDesc": "Impenn għall-aċċessibilità, status WCAG 2.2 AA & EN 301 549, appoġġ Android TalkBack / Voice Access, limitazzjonijiet magħrufa u proċess ta' feedback għal ApkUp.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Dikjarazzjoni tal-Aċċessibilità",
+    "lead": "ApkUp huwa ddisinjat għal tħaddim affidabbli b'Android TalkBack, Voice Access, Switch Access, tastieri tal-hardware u tkabbir tal-iskrin — kemm ġewwa l-app Android kif ukoll fuq din il-website.",
+    "statusTitle": "Status ta' Konformità & Data tal-Awditjar",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Kemm l-applikazzjoni Android ta' ApkUp kif ukoll il-website anċillari jimmiraw għal konformità sħiħa ma' WCAG 2.2 Livell AA, EN 301 549, Android Accessibility Guidelines u WAI-ARIA 1.2 (l-aħħar awditjar sħiħ: 24 ta' Novembru 2026).",
+    "appTitle": "Funzjonijiet tal-Aċċessibilità tal-App Android",
+    "appLead": "Ivverifikati f'Aġġornamenti, Apps, Settings, djalogi tal-bidu, bottom sheets u notifiki tas-sistema:",
+    "appItems": [
+      "Semantika sħiħa ta' Jetpack Compose b'tikketti deskrittivi contentDescription, kards tal-aġġornamenti miġbura, intestaturi u avviżi tal-istatus live-region għal skans, kjus u downloads.",
+      "Konsistenza WCAG 2.5.3 Label-in-Name għal Voice Access u alternattivi ta' ikklikkjar/azzjonijiet personalizzati għal pull-to-refresh, għażla f'daqqa b'żamma twila u arranġament tas-sorsi b'drag-and-drop.",
+      "Miri tal-mess ta' mill-inqas 48 dp fuq kontrolli interattivi, gradilja kbira konfigurabbli ta' 2 kolonni tal-apps (magħżula minn qabel fit-tema tal-Aċċessibilità), ordni nadifa tal-fokus u bottom sheets aċċessibbli bit-tastiera.",
+      "Paletti standard WCAG 2.2 AA Ċari u Skuri ta' Material 3 (>= 4.5:1) flimkien ma' tema dedikata tal-Aċċessibilità AAA (>= 7.0:1) b'bidla solari offline ma' tlugħ/inżul ix-xemx, truf ċari ta' 1.5 dp u waqfa awtomatika ta' Dynamic Color.",
+      "Jirrispetta s-settings ta' Android għal tnaqqis fil-moviment b'mod nadif fl-animazzjonijiet, shimmer loaders u effetti viżivi."
+    ],
+    "webTitle": "Funzjonijiet tal-Aċċessibilità tal-Website",
+    "webLead": "Mibnija b'HTML5 semantiku u kontrolli ARIA nattivi mingħajr dipendenzi fid-9 lingwi kollha:",
+    "webItems": [
+      "Landmarks semantiċi, navigazzjoni skip-to-content, menus/tabs/djalogi aċċessibbli bit-tastiera u indikaturi tal-fokus viżibbli ta' 3 px.",
+      "Vetrina tal-screenshots li tista' titwaqqaf u tirrispetta prefers-reduced-motion flimkien ma' zoom tal-immaġni attivat bit-tastiera u restawr tal-fokus meta jingħalaq id-djalogu.",
+      "Swiċċ tat-tema fi tliet direzzjonijiet (Skura, Ċara u Modalità Solari b'Kuntrast Għoli WCAG 2.2 AAA >= 7.0:1) ivvalidat fit-test, aċċenti, żbalji, badges ikkupjati u truf.",
+      "Tqassim responsiv li jadatta b'mod nadif sa wisa' ta' 320 px u 400% zoom tal-browser mingħajr nases ta' skrolljar orizzontali.",
+      "Interfaċċji lokalizzati f'9 lingwi b'attributi lang preċiżi tad-dokument u tas-sezzjonijiet u tabelli tal-kodiċi u tqabbil li jiskrolljaw bit-tastiera."
+    ],
+    "limitsTitle": "Limitazzjonijiet Magħrufa & Ittestjar Kontinwu",
+    "limitsBody": "Noti tar-rilaxx ta' partijiet terzi miġjuba dinamikament minn repożitorji upstream (bħal rilaxxi ta' GitHub jew GitLab) huma miktuba minn żviluppaturi esterni u jista' jkollhom format varju. Talbiet tas-sistema ta' Android OS (Għażliet għall-Iżviluppaturi, Installa apps mhux magħrufa u tqabbil ta' Shizuku) jiddependu mill-UI tas-sistema tal-manifattur tal-apparat. Il-verifika manwali fuq l-apparat b'TalkBack u Voice Access fuq diversi skins OEM ta' Android tibqa' għaddejja.",
+    "soloTitle": "Nota Personali mill-Iżviluppatur Waħdieni",
+    "soloBody": "ApkUp huwa mibni minn żviluppatur indipendenti wieħed. Nagħmel ħilti biex nimplimenta kull funzjoni b'mod kemm jista' jkun aċċessibbli skont l-aħjar għarfien u kuxjenza tiegħi — filwaqt li nkompli nitgħallem tul it-triq. L-aċċessibilità fl-app u fuq il-website hija sforz kontinwu, u jien sinċerament grat għal kull suġġeriment, ħjiel jew daqqa t'id mill-komunità permezz tal-Issues jew Discussions tagħna! ❤️",
+    "soloIssuesCta": "GitHub Issues (Suġġerimenti & Bugs) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Ideat & Feedback) ↗",
+    "feedbackTitle": "Irrapporta Ostaklu tal-Aċċessibilità",
+    "feedbackLead": "Sibt buttuna bla tikketta, nassa tat-tastiera, test b'kuntrast baxx jew problema bi screen reader f'ApkUp jew fuq din il-website? Jekk jogħġbok irrapportaha direttament fuq GitHub.",
+    "feedbackCta": "Iftaħ Issue tal-Aċċessibilità fuq GitHub ↗",
+    "feedbackSecondary": "Aqra l-Politika Teknika (ACCESSIBILITY.md) ↗"
+  }
+}

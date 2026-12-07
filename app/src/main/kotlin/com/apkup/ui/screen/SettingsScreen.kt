@@ -33,10 +33,12 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -110,6 +112,7 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -163,6 +166,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -196,6 +200,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 import kotlin.math.roundToInt
 import com.apkup.BuildConfig
 import com.apkup.data.fdroid.FDroidRepoConfig
@@ -5867,6 +5872,28 @@ private fun AppLanguageBottomSheet(
 ) {
 	val sheetState = rememberExpandedModalSheetState()
 	val normalizedSelected = AppLocaleManager.normalizeLanguageTag(selectedTag)
+	var searchQuery by rememberSaveable { mutableStateOf("") }
+	val configuration = LocalConfiguration.current
+	val activeLocale = remember(configuration) {
+		if (configuration.locales.isEmpty) Locale.getDefault() else configuration.locales[0] ?: Locale.getDefault()
+	}
+	val languageItems = remember(activeLocale) {
+		AppLocaleManager.SUPPORTED_LOCALES.map { option ->
+			option to AppLocaleManager.localizedDisplayName(option.tag, activeLocale)
+		}
+	}
+	val filteredItems = remember(languageItems, searchQuery) {
+		val query = searchQuery.trim()
+		if (query.isEmpty()) {
+			languageItems
+		} else {
+			languageItems.filter { (option, subtitle) ->
+				option.nativeName.contains(query, ignoreCase = true) ||
+					(subtitle?.contains(query, ignoreCase = true) == true) ||
+					option.tag.contains(query, ignoreCase = true)
+			}
+		}
+	}
 
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
@@ -5887,10 +5914,10 @@ private fun AppLanguageBottomSheet(
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
-				.verticalScroll(rememberScrollState())
 				.navigationBarsPadding()
+				.imePadding()
 				.padding(horizontal = 24.dp)
-				.padding(bottom = 28.dp),
+				.padding(bottom = 24.dp),
 			verticalArrangement = Arrangement.spacedBy(12.dp)
 		) {
 			Row(
@@ -5925,61 +5952,95 @@ private fun AppLanguageBottomSheet(
 				}
 			}
 
-			Column(
+			OutlinedTextField(
+				value = searchQuery,
+				onValueChange = { searchQuery = it },
+				singleLine = true,
+				shape = CircleShape,
+				placeholder = { Text(stringResource(R.string.settings_language_title)) },
+				leadingIcon = {
+					Icon(
+						imageVector = Icons.Filled.Search,
+						contentDescription = null
+					)
+				},
+				trailingIcon = {
+					if (searchQuery.isNotEmpty()) {
+						IconButton(onClick = { searchQuery = "" }) {
+							Icon(
+								imageVector = Icons.Filled.Clear,
+								contentDescription = stringResource(R.string.a11y_clear_search)
+							)
+						}
+					}
+				},
+				colors = OutlinedTextFieldDefaults.colors(
+					focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+					unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+				),
+				modifier = Modifier.fillMaxWidth()
+			)
+
+			LazyColumn(
 				modifier = Modifier
 					.fillMaxWidth()
+					.weight(1f, fill = false)
 					.selectableGroup(),
 				verticalArrangement = Arrangement.spacedBy(6.dp)
 			) {
-				val systemSelected = normalizedSelected == AppLocaleManager.SYSTEM_DEFAULT_TAG
-				Surface(
-					shape = RoundedCornerShape(14.dp),
-					color = if (systemSelected) {
-						MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-					} else {
-						MaterialTheme.colorScheme.surfaceContainer
-					},
-					border = if (systemSelected) {
-						BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
-					} else {
-						null
-					},
-					modifier = Modifier
-						.fillMaxWidth()
-						.heightIn(min = 48.dp)
-						.clip(RoundedCornerShape(14.dp))
-						.selectable(
-							selected = systemSelected,
-							role = Role.RadioButton,
-							onClick = { onSelectTag(AppLocaleManager.SYSTEM_DEFAULT_TAG) }
-						)
-				) {
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.heightIn(min = 48.dp)
-							.padding(horizontal = 14.dp, vertical = 10.dp),
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(12.dp)
-					) {
-						RadioButton(selected = systemSelected, onClick = null)
-						Column(modifier = Modifier.weight(1f)) {
-							Text(
-								text = stringResource(R.string.settings_language_system),
-								style = MaterialTheme.typography.bodyMedium,
-								fontWeight = if (systemSelected) FontWeight.SemiBold else FontWeight.Medium,
-								color = MaterialTheme.colorScheme.onSurface
-							)
-							Text(
-								text = stringResource(R.string.settings_language_system_desc),
-								style = MaterialTheme.typography.bodySmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant
-							)
+				if (searchQuery.isBlank()) {
+					item(key = "system_default") {
+						val systemSelected = normalizedSelected == AppLocaleManager.SYSTEM_DEFAULT_TAG
+						Surface(
+							shape = RoundedCornerShape(14.dp),
+							color = if (systemSelected) {
+								MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+							} else {
+								MaterialTheme.colorScheme.surfaceContainer
+							},
+							border = if (systemSelected) {
+								BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+							} else {
+								null
+							},
+							modifier = Modifier
+								.fillMaxWidth()
+								.heightIn(min = 48.dp)
+								.clip(RoundedCornerShape(14.dp))
+								.selectable(
+									selected = systemSelected,
+									role = Role.RadioButton,
+									onClick = { onSelectTag(AppLocaleManager.SYSTEM_DEFAULT_TAG) }
+								)
+						) {
+							Row(
+								modifier = Modifier
+									.fillMaxWidth()
+									.heightIn(min = 48.dp)
+									.padding(horizontal = 14.dp, vertical = 10.dp),
+								verticalAlignment = Alignment.CenterVertically,
+								horizontalArrangement = Arrangement.spacedBy(12.dp)
+							) {
+								RadioButton(selected = systemSelected, onClick = null)
+								Column(modifier = Modifier.weight(1f)) {
+									Text(
+										text = stringResource(R.string.settings_language_system),
+										style = MaterialTheme.typography.bodyMedium,
+										fontWeight = if (systemSelected) FontWeight.SemiBold else FontWeight.Medium,
+										color = MaterialTheme.colorScheme.onSurface
+									)
+									Text(
+										text = stringResource(R.string.settings_language_system_desc),
+										style = MaterialTheme.typography.bodySmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								}
+							}
 						}
 					}
 				}
 
-				AppLocaleManager.SUPPORTED_LOCALES.forEach { option ->
+				items(filteredItems, key = { (option, _) -> option.tag }) { (option, localizedSubtitle) ->
 					val isSelected = normalizedSelected == option.tag
 					Surface(
 						shape = RoundedCornerShape(14.dp),
@@ -6012,13 +6073,21 @@ private fun AppLanguageBottomSheet(
 							horizontalArrangement = Arrangement.spacedBy(12.dp)
 						) {
 							RadioButton(selected = isSelected, onClick = null)
-							Text(
-								text = option.nativeName,
-								style = MaterialTheme.typography.bodyMedium,
-								fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-								color = MaterialTheme.colorScheme.onSurface,
-								modifier = Modifier.weight(1f)
-							)
+							Column(modifier = Modifier.weight(1f)) {
+								Text(
+									text = option.nativeName,
+									style = MaterialTheme.typography.bodyMedium,
+									fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+									color = MaterialTheme.colorScheme.onSurface
+								)
+								if (localizedSubtitle != null) {
+									Text(
+										text = localizedSubtitle,
+										style = MaterialTheme.typography.bodySmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								}
+							}
 							Text(
 								text = option.tag,
 								style = MaterialTheme.typography.labelSmall,

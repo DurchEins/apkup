@@ -32,13 +32,37 @@ object AppLocaleManager {
 	val SUPPORTED_LOCALES: List<AppLocaleOption> = listOf(
 		AppLocaleOption("en", "English"),
 		AppLocaleOption("de", "Deutsch"),
+		AppLocaleOption("bg", "Български"),
+		AppLocaleOption("ca", "Català"),
+		AppLocaleOption("cs", "Čeština"),
+		AppLocaleOption("da", "Dansk"),
+		AppLocaleOption("el", "Ελληνικά"),
 		AppLocaleOption("es", "Español"),
+		AppLocaleOption("et", "Eesti"),
+		AppLocaleOption("fi", "Suomi"),
 		AppLocaleOption("fr", "Français"),
+		AppLocaleOption("ga", "Gaeilge"),
+		AppLocaleOption("hr", "Hrvatski"),
 		AppLocaleOption("hu", "Magyar"),
+		AppLocaleOption("is", "Íslenska"),
 		AppLocaleOption("it", "Italiano"),
 		AppLocaleOption("ja", "日本語"),
+		AppLocaleOption("lt", "Lietuvių"),
+		AppLocaleOption("lv", "Latviešu"),
+		AppLocaleOption("mt", "Malti"),
+		AppLocaleOption("nb", "Norsk bokmål"),
+		AppLocaleOption("nl", "Nederlands"),
+		AppLocaleOption("pl", "Polski"),
 		AppLocaleOption("pt", "Português"),
+		AppLocaleOption("ro", "Română"),
 		AppLocaleOption("ru", "Русский"),
+		AppLocaleOption("sk", "Slovenčina"),
+		AppLocaleOption("sl", "Slovenščina"),
+		AppLocaleOption("sq", "Shqip"),
+		AppLocaleOption("sr", "Српски"),
+		AppLocaleOption("sv", "Svenska"),
+		AppLocaleOption("tr", "Türkçe"),
+		AppLocaleOption("uk", "Українська"),
 		AppLocaleOption("zh-Hans", "简体中文")
 	)
 
@@ -46,7 +70,10 @@ object AppLocaleManager {
 		SUPPORTED_LOCALES.associateBy { it.tag }
 
 	private val SIMPLE_LANGUAGE_CODES: Set<String> = setOf(
-		"en", "de", "es", "fr", "hu", "it", "ja", "pt", "ru"
+		"en", "de", "bg", "ca", "cs", "da", "el", "es", "et", "fi",
+		"fr", "ga", "hr", "hu", "is", "it", "ja", "lt", "lv", "mt",
+		"nb", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sq", "sr",
+		"sv", "tr", "uk"
 	)
 
 	interface SystemLocaleStore {
@@ -75,6 +102,9 @@ object AppLocaleManager {
 			return "zh-Hans"
 		}
 		val languageSubtag = lower.substringBefore('-')
+		if (languageSubtag == "no") {
+			return "nb"
+		}
 		return if (languageSubtag in SIMPLE_LANGUAGE_CODES) languageSubtag else SYSTEM_DEFAULT_TAG
 	}
 
@@ -95,6 +125,25 @@ object AppLocaleManager {
 
 	fun displayNameForTag(tag: String?, systemDefaultLabel: String): String {
 		return findOption(tag)?.nativeName ?: systemDefaultLabel
+	}
+
+	/**
+	 * Returns [tag]'s language name localized for [displayLocale], or `null` when it matches
+	 * the option's native name (to avoid redundant subtitles like "Deutsch" / "Deutsch").
+	 */
+	fun localizedDisplayName(tag: String, displayLocale: Locale): String? {
+		val option = findOption(tag) ?: return null
+		val target = toJavaLocale(option.tag) ?: return null
+		val raw = if (option.tag == "zh-Hans") {
+			target.getDisplayName(displayLocale)
+		} else {
+			target.getDisplayLanguage(displayLocale)
+		}.trim()
+		if (raw.isBlank()) return null
+		val capitalized = raw.replaceFirstChar { ch ->
+			if (ch.isLowerCase()) ch.titlecase(displayLocale) else ch.toString()
+		}
+		return if (capitalized.equals(option.nativeName, ignoreCase = true)) null else capitalized
 	}
 
 	fun readLegacyLanguageTag(context: Context, prefs: Prefs? = null): String {

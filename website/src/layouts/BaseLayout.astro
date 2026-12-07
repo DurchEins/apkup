@@ -166,7 +166,12 @@ const shareUrl = absoluteLocaleUrl(lang, subPath, siteOrigin);
           window.__apkupApplyThemeMode(savedTheme);
 
           if (currentLang === 'en') {
-            var nonDefault = ['de', 'es', 'fr', 'hu', 'it', 'ja', 'pt', 'ru', 'zh-cn'];
+            var nonDefault = [
+              'de', 'bg', 'ca', 'cs', 'da', 'el', 'es', 'et', 'fi',
+              'fr', 'ga', 'hr', 'hu', 'is', 'it', 'ja', 'lt', 'lv', 'mt',
+              'nb', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sq', 'sr',
+              'sv', 'tr', 'uk', 'zh-cn'
+            ];
             var savedLang = null;
             try {
               savedLang = localStorage.getItem('apkup-lang');
@@ -184,15 +189,8 @@ const shareUrl = absoluteLocaleUrl(lang, subPath, siteOrigin);
               for (var i = 0; i < langs.length; i++) {
                 var raw = String(langs[i] || '').toLowerCase().replace(/_/g, '-');
                 if (!raw) continue;
-                if (raw === 'en' || raw.indexOf('en-') === 0) { targetLang = 'en'; break; }
-                if (raw === 'de' || raw.indexOf('de-') === 0) { targetLang = 'de'; break; }
-                if (raw === 'es' || raw.indexOf('es-') === 0) { targetLang = 'es'; break; }
-                if (raw === 'fr' || raw.indexOf('fr-') === 0) { targetLang = 'fr'; break; }
-                if (raw === 'hu' || raw.indexOf('hu-') === 0) { targetLang = 'hu'; break; }
-                if (raw === 'it' || raw.indexOf('it-') === 0) { targetLang = 'it'; break; }
-                if (raw === 'ja' || raw.indexOf('ja-') === 0) { targetLang = 'ja'; break; }
-                if (raw === 'pt' || raw.indexOf('pt-') === 0) { targetLang = 'pt'; break; }
-                if (raw === 'ru' || raw.indexOf('ru-') === 0) { targetLang = 'ru'; break; }
+                var primary = raw.split('-')[0];
+                if (primary === 'en') { targetLang = 'en'; break; }
                 if (
                   raw === 'zh' ||
                   raw === 'zh-cn' ||
@@ -203,6 +201,8 @@ const shareUrl = absoluteLocaleUrl(lang, subPath, siteOrigin);
                   targetLang = 'zh-cn';
                   break;
                 }
+                if (primary === 'no') { targetLang = 'nb'; break; }
+                if (nonDefault.indexOf(primary) !== -1) { targetLang = primary; break; }
               }
             }
 

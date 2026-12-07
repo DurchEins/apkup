@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Çok Kaynaklı Android Uygulama Güncelleyici",
+    "defaultDescription": "Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab ve Codeberg için Shizuku ile sessiz arka plan güncellemeleri sunan açık kaynaklı, gizlilik odaklı Android uygulama güncelleyici.",
+    "skipToContent": "Ana içeriğe atla",
+    "backToTop": "Başa dön",
+    "copiedToast": "✓ Panoya kopyalandı",
+    "shareTitle": "ApkUp — Çok Kaynaklı Android Uygulama Güncelleyici",
+    "shareText": "ApkUp: Google Play, F-Droid, GitHub ve daha fazlası için açık kaynaklı Android uygulama güncelleyici — reklamsız ve Shizuku uyumlu.",
+    "devModeTitle": "⚡ ApkUp Geliştirici Modu"
+  },
+  "nav": {
+    "homeAria": "ApkUp Ana Sayfa",
+    "primaryAria": "Birincil gezinme",
+    "mobileAria": "Mobil gezinme",
+    "toggleMenuAria": "Gezinme menüsünü aç/kapat",
+    "toggleThemeAria": "Temayı değiştir: Koyu, Açık, Erişilebilirlik AAA (Güneş)",
+    "themeModeDark": "Tema: Koyu (Açık temaya geç)",
+    "themeModeLight": "Tema: Açık (Erişilebilirlik AAA temasına geç)",
+    "themeModeA11y": "Tema: Erişilebilirlik AAA Güneş (Koyu temaya geç)",
+    "features": "Özellikler",
+    "showcase": "Önizleme",
+    "sources": "Kaynaklar",
+    "whatsNew": "Yenilikler",
+    "wiki": "Wiki",
+    "privacy": "Gizlilik",
+    "downloads": "İndirmeler",
+    "download": "İndir"
+  },
+  "footer": {
+    "navAria": "Alt bilgi bağlantıları",
+    "downloads": "İndirmeler",
+    "installUnknownApps": "Bilinmeyen Uygulamaları Yükle",
+    "googleLock": "Google 24s Kilidi",
+    "whatsNew": "Yenilikler",
+    "wiki": "Wiki",
+    "sourceChecker": "Kaynak Denetleyici",
+    "privacy": "Gizlilik",
+    "security": "Güvenlik",
+    "accessibility": "Erişilebilirlik",
+    "openSourceLicenses": "Açık kaynak lisansları",
+    "canonicalRelease": "Resmî Sürüm",
+    "langPickerAria": "Dil seçin",
+    "helpTranslate": "Çeviriye yardım et →"
+  },
+  "kaoBanner": {
+    "warningLabel": "UYARI: ANDROID SIDELOADING TEHLİKEDE (2026 / 2027)",
+    "normalText": "Google Play Protect, doğrulanmamış APK'lar için zorunlu geliştirici kimlik doğrulaması ve Geliştirici Seçenekleri'nde 24 saatlik bir kilit getiriyor.",
+    "miniText": "Google'ın 24s Geliştirici Kilidi özgür APK yüklemeyi tehdit ediyor.",
+    "ctaLabel": "24s Kilit Açma Rehberi",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Bu oturum için uyarı bandını kapat"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Açık Kaynak",
+    "title": "Her Android uygulama güncellemesi. Tek gizlilik odaklı merkez.",
+    "lead": "ApkUp; Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab ve Codeberg üzerinden uygulama güncellemelerini bulur, doğrular ve otonom olarak kurar — sıfır reklam, sıfır izleme ve Shizuku veya Root ile sessiz arka plan kurulumları.",
+    "downloadPrefix": "İndir",
+    "downloadSuffix": "",
+    "qrCode": "QR Kodu",
+    "share": "Paylaş",
+    "linkCopied": "Bağlantı kopyalandı!",
+    "meta": "Android 10.0 – 17 (API 29+) • Doğrulanmış SHA-256 • 9 Dil",
+    "androidDetected": "📱 Doğrudan bu Android cihaza kur",
+    "sideloadTrigger": "Bilinmeyen APK'lar nasıl kurulur & Google'ın 24s kilidi nasıl açılır?",
+    "popoverTitle": "Hızlı Kurulum Rehberi (Android 10–17)",
+    "popoverStep1": "İndirilen APK'ya dokunun ve “Bu kaynaktan izin ver” seçeneğini etkinleştirin.",
+    "popoverStep2": "Yeni 24s Play Protect Kilidi (2026/27): Geliştirici Seçenekleri (7× Derleme No.) → Doğrulanmamış geliştiricilerden uygulamalar → Yeniden Başlat → 24s sonra Süresiz izin ver'i seçin.",
+    "popoverInstallGuide": "Kurulum rehberi →",
+    "popoverGoogleLock": "Google 24s kilidi →",
+    "screenAlt": "Kullanılabilir uygulama güncellemelerini ve toplu kurulum düğmesini gösteren ApkUp Güncellemeler ekranı",
+    "trust": [
+      "Sıfır Reklam & Sıfır Telemetri",
+      "Bağımsız Güncelleme Kaynakları",
+      "APK İmza Doğrulaması",
+      "Google Tink Yerel Anahtar Deposu"
+    ]
+  },
+  "bento": {
+    "title": "Zahmetsiz güncellemeler ve kriptografik güven için tasarlandı",
+    "subtitle": "Yüzeyde sade Material 3 Expressive kullanım kolaylığı, altında ise doğrulanabilir güvenlik denetimleri ve ileri düzey kullanıcı kontrolü.",
+    "cards": [
+      {
+        "badge": "7+ Kaynak",
+        "title": "Öncelik ve Sabitleme ile Çok Kaynaklı Keşif",
+        "desc": "Google Play, APKMirror (.apkm + Cloudflare yedeği), RFC 7396 farklarıyla F-Droid Index V2, IzzyOnDroid, GitHub, GitLab (iç içe alt gruplar dahil) ve Codeberg / kendi barındırılan Forgejo üzerinden güncellemeleri denetleyin. Sürükle-bırak ile kaynak önceliğini belirleyin ve tekil uygulamaları istediğiniz depoya sabitleyin."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Sessiz Arka Plan Kurulumları",
+        "desc": "Yalnızca Wi-Fi, yalnızca şarj olurken ve etkin zaman penceresi kurallarıyla korunan, Shizuku (Root gerekmez) veya isteğe bağlı Root (su) üzerinden dokunmadan arka plan kurulumları."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Derinlemesine Savunma Doğrulaması",
+        "desc": "APK imza sertifikalarını kurulu uygulamaya karşı doğrular, SHA-256 özetlerini denetler, minSdk / ABI uyumluluğunu kontrol eder, sürüm düşürmeleri engeller ve belirteçleri Google Tink AES-256-GCM ile şifreler."
+      },
+      {
+        "badge": "Oto-İçe Aktar & Yıldızlar",
+        "title": "Obtainium, ObtainX & Yıldızlı İçe Aktarım",
+        "desc": "ApkUp yedeklerini Obtainium, ObtainX ve App Watcher dosyalarıyla tek dokunuşla otomatik içe aktarın, yapılandırmaları tekrar JSON'a dışa aktarın veya yıldızladığınız GitHub, GitLab & Codeberg depolarını takip edilen uygulamalara dönüştürün."
+      },
+      {
+        "badge": "Geri Alma + SAF",
+        "title": "Geri Alma Yedekleri, İzleme Listesi & APK Kaydet",
+        "desc": "Kurulu olmayan uygulamaları takip edin, güncellemeden önce mevcut APK'ları (bölünmüş paketler dahil) yedekleyin, doğrulanmış indirmeleri 24s akıllı önbellekte tutun ve .apk veya .apks paketlerini herhangi bir SAF klasörüne dışa aktarın."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, Ön Sürüm Kanalları & Kendini Güncelleyici",
+        "desc": "Brand Amber ve Off-White temaları, isteğe bağlı Dinamik Renk (Material You), uyarlanabilir tablet gezinme rayı, uygulama başına yapılandırılabilir Beta/RC/Alpha/Nightly kanalları ve isteğe bağlı Beta derlemeleriyle doğrulanmış SHA256SUMS kendini güncelleyici."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Başparmak bölgesi ergonomisi için tasarlandı",
+    "subtitle": "Gerçek uygulama arayüzünü keşfedin — aşağıdan ekranlar arasında geçiş yapın veya yakınlaştırmak için telefon önizlemesine dokunun.",
+    "tablistAria": "Uygulama ekran görüntüleri",
+    "pauseAria": "Otomatik ekran görüntüsü döngüsünü duraklat",
+    "playAria": "Otomatik ekran görüntüsü döngüsünü sürdür",
+    "lightboxAria": "Ekran görüntüsü önizlemesi",
+    "closePreviewAria": "Önizlemeyi kapat",
+    "screens": {
+      "updates": {
+        "label": "Güncellemeler",
+        "title": "Güncellemek için tek dokunuş, toplu seçim için uzun basma",
+        "desc": "Sakin bir Material 3 Expressive görünümünde sürüm farklarını, sürüm notlarını, kaynak etiketlerini ve canlı genel WorkManager tahmini süresini görün.",
+        "alt": "ApkUp Güncellemeler ekranı"
+      },
+      "details": {
+        "label": "Güncelleme Ayrıntıları",
+        "title": "Her kurulumdan önce tam şeffaflık",
+        "desc": "Sürüm değişiklik günlüklerini inceleyin, tekli APK'ları veya .apks paketlerini kaydedin, belirli bir sürümü atlayın ya da bir uygulamayı kalıcı olarak yoksayın.",
+        "alt": "ApkUp Güncelleme Ayrıntıları ekranı"
+      },
+      "apps-list": {
+        "label": "Uygulama Listesi",
+        "title": "Kurulu kullanıcı & sistem uygulamalarını yönetin",
+        "desc": "Anlık arama, A–Z bölümleri, İzleme Listesi takibi ve kaynak filtreleriyle Kullanıcı ve Sistem uygulamaları arasında temiz ayrım.",
+        "alt": "ApkUp Uygulama Listesi ekranı"
+      },
+      "apps-grid": {
+        "label": "Uygulama Izgarası",
+        "title": "Kompakt ızgara karoları ile ayrıntılı liste arasında geçiş yapın",
+        "desc": "Görünüm yoğunluğunu anında değiştirin ve GitHub/Sideload, İzlenenler veya Son Güncellenenler'e göre filtreleyin.",
+        "alt": "ApkUp Uygulama Izgarası ekranı"
+      },
+      "app-actions": {
+        "label": "Uygulama Eylemleri",
+        "title": "Özel bağlantılar, ön sürüm kanalları & kaynak sabitleme",
+        "desc": "Tekil uygulamaları tercih edilen bir kaynağa sabitleyin, Beta/RC/Alpha/Nightly kanallarını yapılandırın veya özel GitHub/GitLab/Codeberg depoları bağlayın.",
+        "alt": "ApkUp Uygulama Eylemleri ekranı"
+      },
+      "sources": {
+        "label": "Kaynaklar & Tema",
+        "title": "Kaynakları yeniden sıralayın & Material 3 Expressive'i özelleştirin",
+        "desc": "Kaynak önceliğini sürükleyip bırakın, Dinamik Renk'i (Material You) açıp kapatın veya Koyu, Off-White Açık ve Sistem temaları arasında geçiş yapın.",
+        "alt": "ApkUp Kaynaklar & Tema ekranı"
+      },
+      "schedule": {
+        "label": "Arka Plan & Shizuku",
+        "title": "İsteğe bağlı Shizuku & Root sessiz arka plan güncellemeleri",
+        "desc": "Wi-Fi ve şarj korumalarını, etkin zaman pencerelerini, otomatik geri alma yedeklerini ve Shizuku veya Root (su) kurulumlarını yapılandırın.",
+        "alt": "ApkUp Arka Plan & Shizuku ekranı"
+      },
+      "about": {
+        "label": "Yedekleme & Hakkında",
+        "title": "Obtainium eşitleme, kendini güncelleyici & Beta katılımı",
+        "desc": "Obtainium JSON yapılandırmalarını içe/dışa aktarın, tüm ayarları yedekleyin, temizlenmiş tanılama günlüklerini dışa aktarın veya ApkUp beta sürümlerine katılın.",
+        "alt": "ApkUp Yedekleme & Hakkında ekranı"
+      },
+      "whats-new": {
+        "label": "Yenilikler",
+        "title": "Aylık gruplanmış uygulama içi değişiklik günlüğü",
+        "desc": "Özellik öne çıkarma bantları ve kullanıcı dostu açıklamalarla gerçek yayın aylarına göre gruplanmış düzenli sürüm notları.",
+        "alt": "ApkUp Yenilikler ekranı"
+      },
+      "history": {
+        "label": "Güncelleme Geçmişi",
+        "title": "Geri alma yedekleriyle güncelleme geçmişi",
+        "desc": "Her güncelleme yerel olarak kaydedilir ve gerektiğinde önceki sürümleri geri yüklemek için hızlı geri alma bağlantıları sunar.",
+        "alt": "ApkUp Güncelleme Geçmişi ekranı"
+      }
+    }
+  },
+  "sources": {
+    "title": "Tüm uygulama kaynaklarınız, birleştirilmiş ve önceliklendirilmiş",
+    "subtitle": "İlk açılışta kaynak onayı, siz nelerin etkinleştirileceğini seçmeden sıfır harici istek yapılmasını garanti eder. Öncelikleri genel olarak sıralayın veya tekil uygulamaları sabitleyin.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Sürümler",
+        "desc": "Yerleşik FOSS eşleştirmeleri, isteğe bağlı PAT ile toplu GraphQL denetimleri, regex dosya filtreleri ve SHA-256 doğrulaması."
+      },
+      "gitlab": {
+        "tag": "İç İçe Alt Gruplar",
+        "desc": "Çok düzeyli alt grup yolları ve ana bilgisayara göre yalıtılmış belirteçler dahil olmak üzere gitlab.com ve kendi barındırılan örnekleri destekler."
+      },
+      "codeberg": {
+        "tag": "Kendi Barındırmaya Hazır",
+        "desc": "Otomatik mimari eşleştirmesi ile Codeberg, Forgejo veya Gitea örneklerinden sürümleri doğrudan takip edin."
+      },
+      "fdroid": {
+        "tag": "RFC 7396 Farkları + TOFU",
+        "desc": "Kriptografik JAR sertifika doğrulaması ve özel HTTPS depo ön ayarları ile yerel Index V2 artımlı farklar."
+      },
+      "izzy": {
+        "tag": "İmzalı Index V2",
+        "desc": "İmzalı IzzyOnDroid dizinlerine karşı sıfır sızıntılı yerel sürüm karşılaştırması — uygulama listeniz cihazınızda kalır."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Otomatik Cloudflare WebView & tarayıcı yedeği ile doğrudan uygulama içi indirmeler ve .apkm bölünmüş paket çıkarımı."
+      },
+      "playstore": {
+        "tag": "Anonim Delta",
+        "desc": "Küçültülmüş bir cihaz profiliyle doğrudan cihaz üzerinde anonim Play Store oturumları (harici dağıtıcı sunucusu yok) — Google hesabı gerekmez."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "SHA256SUMS + sertifika doğrulaması ve isteğe bağlı Beta kanalıyla resmî GitHub sürümlerini denetler."
+      }
+    },
+    "quickTest": {
+      "title": "Hızlı URL Testi:",
+      "placeholder": "https://github.com/owner/repo veya https://gitlab.com/group/sub/repo",
+      "ariaLabel": "Depo veya mağaza URL'si",
+      "checkerLink": "Obtainium JSON Denetleyici →",
+      "hint": "Bir ön ayara tıklayın veya herhangi bir depo URL'si yapıştırın",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Sürümleri",
+          "msg": "Doğal olarak desteklenir — GraphQL toplu sorgulamayı (PAT ile), dosya regex filtrelerini ve SHA-256 doğrulamasını destekler."
+        },
+        "gitlab": {
+          "source": "GitLab (Alt Gruplar dahil)",
+          "msg": "Doğal olarak desteklenir — çok düzeyli alt grup yollarını ve ana bilgisayara göre yalıtılmış kişisel erişim belirteçlerini işler."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Doğal olarak desteklenir — otomatik ABI eşleştirmesi ve özel kendi barındırılan Forgejo/Gitea örneği desteği."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Doğal olarak desteklenir — kriptografik JAR parmak izi doğrulamasıyla RFC 7396 artımlı farkları kullanır."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Doğal olarak desteklenir — doğrudan uygulama içi indirmeler, .apkm bölünmüş paket çıkarımı ve Cloudflare WebView yedeği."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Anonim olarak desteklenir — Google hesabı veya harici dağıtıcı sunucusu olmadan doğrudan cihaz üzerinde uyumlu güncellemeleri denetler."
+        },
+        "custom": {
+          "source": "Özel Ana Bilgisayar",
+          "msg": "Kendi barındırılan bir GitLab, Forgejo veya özel HTTPS F-Droid deposu olabilir — Ayarlar'da Özel Depo Bağlama veya F-Droid ?fingerprint= aracılığıyla ekleyin."
+        }
+      }
+    },
+    "silent": {
+      "badge": "İsteğe Bağlı • Shizuku veya Root (su)",
+      "title": "İsteğe bağlı sessiz arka plan güncellemeleri",
+      "desc": "Standart Android kurulumları hiçbir ek kurulum olmadan kutudan çıktığı gibi çalışır. Dokunmadan arka plan kurulumları istiyorsanız, ApkUp'ı Shizuku (Root gerekmez) ile eşleştirin veya Wi-Fi ve şarj korumalarıyla isteğe bağlı Root'u (su) etkinleştirin.",
+      "modeAria": "Kurulum modu",
+      "shizukuBtn": "Shizuku (Root Yok)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Shizuku Kurulum Rehberi",
+      "rootGuideBtn": "Root & Arka Plan Rehberi",
+      "shizukuSteps": [
+        {
+          "title": "Shizuku'yu Kablosuz Hata Ayıklama ile başlatın",
+          "desc": "Önyükleyici kilidini açmadan Android 11+ üzerinde bir dakikadan kısa sürede Shizuku'yu etkinleştirin."
+        },
+        {
+          "title": "ApkUp'a izin verin & korumaları ayarlayın",
+          "desc": "Ayarlar'da sessiz güncellemeleri açın ve yalnızca Wi-Fi, yalnızca şarj olurken ve sessiz saatleri yapılandırın."
+        },
+        {
+          "title": "Geri alma güvenliğiyle doğrulanmış otomatik kurulum",
+          "desc": "Her APK önce v2/v3 imza ve uyumluluk denetimlerinden geçer; isteğe bağlı güncelleme öncesi yedekleme ile."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Süper kullanıcı (su) iznini bir kez verin",
+          "desc": "ApkUp Ayarları'nda Root (su) seçeneğini seçin ve Magisk / KernelSU / APatch istemini onaylayın."
+        },
+        {
+          "title": "Shizuku hizmeti olmadan doğrudan pm-install",
+          "desc": "Kablosuz Hata Ayıklama veya ADB eşleştirmesi gerektirmeden her yeniden başlatmadan hemen sonra çalışır."
+        },
+        {
+          "title": "Tek dokunuşla yerinde geri alma",
+          "desc": "Bir uygulama güncellemesi sorun çıkarırsa Root, Güncelleme Geçmişinizden sorunsuz sürüm düşürmeye (-d) olanak tanır."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "ApkUp'ı İndir",
+    "subtitle": "Android 10.0 (API 29) veya üzerini gerektirir. GitHub Releases, eşleşen SHA256SUMS ile birincil resmî derlemedir.",
+    "recommended": "Önerilen",
+    "cardTitle": "GitHub Releases (Doğrudan İmzalı APK)",
+    "cardDesc": "SHA256SUMS doğrulamalı ve yerleşik kendini güncelleyici destekli resmî CI imzalı sürüm paketi.",
+    "downloadPrefix": "İndir",
+    "downloadSuffix": "",
+    "qrCode": "QR Kodu",
+    "whatsNew": "Yenilikler",
+    "reqLine": "Android 10.0 – 17 (API 29+) • Mimariler: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Neden ApkUp?",
+    "installUnknownApps": "Bilinmeyen Uygulamalar",
+    "googleLock": "Google 24s Kilidi",
+    "mirrorsTitle": "Alternatif Yansılar & Sağlama Toplamları",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store & canlı SHA-256 doğrulaması.",
+    "mirrorsBtn": "Tüm 8 Yansı & SHA-256 →",
+    "supportTitle": "ApkUp'ın gelişimini destekleyin",
+    "supportDesc": "ApkUp ücretsiz, reklamsız ve açık kaynaklıdır. Uygulamalarınızı güncel tutarken size zaman kazandırıyorsa, GitHub'da depoya yıldız vermeyi veya bir kahve ısmarlamayı düşünebilirsiniz.",
+    "starOnGithub": "GitHub'da Yıldızla",
+    "shareWebsite": "Web Sitesini Paylaş",
+    "linkCopied": "Bağlantı kopyalandı!"
+  },
+  "permissions": {
+    "title": "Şeffaf izinler & yerel şifreleme",
+    "subtitle": "AndroidManifest.xml içindeki her Android izni sade bir dille açıklanmıştır. Tercihler ve isteğe bağlı belirteçler Google Tink (AES-256-GCM) ile şifrelenir.",
+    "privacyLink": "Gizlilik Politikası →",
+    "securityLink": "Güvenlik Mimarisi →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Kurulu uygulamaları & imza sertifikalarını inceleme",
+        "desc": "ApkUp'ın güncellemeleri algılayabilmesi ve kurulumdan önce sertifika uyuşmazlıklarını engelleyebilmesi için kurulu paket adlarını, sürüm kodlarını ve v2/v3 imza sertifikalarını yalnızca cihaz üzerinde okumak amacıyla kullanılır."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Doğrulanmış APK'ları kurma & sorunsuz güncellemeler",
+        "desc": "Doğrulanmış paketleri sistem PackageInstaller'a veya yetkili bir Shizuku oturumuna teslim etmek ve Android 12+ üzerinde katılımsız güncellemeleri sorunsuz uygulamak için gereklidir."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Uygulamaları kaldırma & Root'suz rehberli geri almalar",
+        "desc": "Yalnızca açıkça bir uygulama kaldırma işlemi başlattığınızda veya yedeklenmiş daha eski bir APK sürümünü geri yüklemek için iki adımlı Root'suz geri alma başlattığınızda kullanılır."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Yalnızca onaylanan kaynaklardan güncelleme alma",
+        "desc": "İlk açılış kaynak onayından önce sıfır harici istek yapılır. Yalnızca etkin kaynakları HTTPS üzerinden sorgulamak ve yalnızca Wi-Fi korumalarını uygulamak için kullanılır."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Canlı tahmini süreyle güvenilir toplu indirmeler",
+        "desc": "Büyük çoklu uygulama güncelleme gruplarının güvenilir şekilde tamamlanması için AndroidX WorkManager veri eşitleme ön plan hizmetlerini ve kullanıcı tarafından başlatılan aktarım işlerini çalıştırır."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "İsteğe bağlı güncelleme uyarıları & dokunsal geri bildirim",
+        "desc": "Kullanılabilir güncellemeler, arka plan kurulum özetleri ve indirme ilerlemesi hakkında hafif titreşimle sizi bilgilendirmek için isteğe bağlı izin."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "İsteğe bağlı arka plan denetimi güvenilirliği",
+        "desc": "Zamanlanmış arka plan denetimlerinin ve sessiz saat telafi işlerinin agresif üretici pil tasarrufları tarafından ertelenmemesi için Ayarlar'da verebileceğiniz isteğe bağlı muafiyet."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Kurulumlar sırasında dokunma hilesi (Tapjacking) koruması",
+        "desc": "ApkUp etkinken kötü amaçlı üçüncü taraf ekran katmanlarının hassas kurulum veya izin iletişim kutularını gizlemesini önler."
+      }
+    }
+  },
+  "faq": {
+    "title": "Sıkça sorulan sorular",
+    "subtitle": "İzinler, imza denetimleri, gizlilik ve diğer güncelleyicilerden geçiş hakkında net yanıtlar.",
+    "wikiCta": "Adım adım rehberlere mi ihtiyacınız var? ApkUp Wiki'yi açın →",
+    "items": [
+      {
+        "q": "Sessiz arka plan güncellemeleri için Root'a ihtiyacım var mı?",
+        "a": "Hayır. ApkUp kutudan çıktığı gibi Shizuku'yu destekler; bu da cihazınızı root'lamadan stok Android'de (Kablosuz Hata Ayıklama veya ADB üzerinden Android 11+) yükseltilmiş PackageInstaller izinleri sağlar. Halihazırda root'lu cihaz kullanan veya tek dokunuşla yerinde geri alma isteyen kullanıcılar için isteğe bağlı Root (su) da desteklenir."
+      },
+      {
+        "q": "Google Play Store denetimi Google hesabımı gerektirir mi?",
+        "a": "Hayır. ApkUp, herhangi bir kişisel oturum açma olmadan uyumlu güncellemeleri getirmek için gizliliği en aza indirilmiş bir cihaz uyumluluk profiliyle (CPU ABI, Android SDK, yoğunluk ve dil) birlikte doğrudan cihaz üzerinde anonim Play Store oturumları oluşturur (üçüncü taraf dağıtıcı sunucusu isteklerinizi görmez)."
+      },
+      {
+        "q": "ApkUp beni kurcalanmış veya uyumsuz APK'lardan nasıl korur?",
+        "a": "Herhangi bir yükleyici çalışmadan önce ApkUp, APK Signature Scheme v2/v3 sertifikalarını kurulu uygulamaya karşı kriptografik olarak doğrular, SHA-256 özetlerini ve imzalı F-Droid dizinlerini denetler, sürüm düşürmeleri engeller, minSdk/ABI uyumluluğunu kontrol eder ve .apkm çıkarımını Zip-Slip ve sıkıştırma bombalarına karşı yalıtır."
+      },
+      {
+        "q": "Takip edilen uygulamalarımı Obtainium veya App Watcher'dan taşıyabilir miyim?",
+        "a": "Evet. ApkUp, etkileşimli bir Obtainium JSON içe aktarım önizlemesi (uygulama bağlantıları, özel F-Droid depoları ve izleme listesi adayları için) ile birlikte Obtainium JSON dışa aktarımı ve doğrudan App Watcher izleme listesi içe aktarımı içerir."
+      },
+      {
+        "q": "ApkUp kendini güncellemeleri ve Beta kanalı nasıl çalışır?",
+        "a": "ApkUp resmî GitHub sürümlerini (varsayılan olarak yalnızca kararlı) denetler ve kendini güncellemeden önce SHA256SUMS özetlerini ve imza sertifikalarını doğrular. Ayarlar → Hakkında altından istediğiniz zaman Beta kanalına katılabilir ve çıktığınızda sorunsuzca kararlı kanala dönebilirsiniz."
+      },
+      {
+        "q": "ApkUp herhangi bir analiz, çökme günlüğü veya telemetri topluyor mu?",
+        "a": "Sıfır. ApkUp'ın geliştirici sunucusu, reklamları, analiz SDK'ları ve telemetrisi yoktur. İlk açılışta kaynak onayı, siz kaynaklarınızı seçmeden hiçbir ağ isteğinin çalışmamasını sağlar; tercihler ve belirteçler cihazda Google Tink (AES-256-GCM) ile şifrelenir."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Android'de indirmek için tarayın",
+    "closeAria": "QR iletişim kutusunu kapat",
+    "whatsNewPrefix": "Yenilikler:",
+    "fullChangelog": "Tam değişiklik günlüğü →",
+    "hint": "Doğrudan en son imzalı GitHub Release APK'sına yönlendirir."
+  },
+  "downloadsPage": {
+    "title": "İndirmeler, Yansılar & SHA-256 Doğrulaması — ApkUp",
+    "metaDesc": "Resmî imzalı ApkUp APK'sını GitHub Releases'tan indirin, SHA256SUMS sağlama toplamlarını doğrulayın ve tüm 8 resmî ve topluluk yansısına göz atın.",
+    "h1": "İndirmeler, Yansılar & Doğrulama",
+    "lead": "Tek Yapıt İlkesi: GitHub Releases, kurallı CI imzalı APK'yı ve SHA-256 sağlama toplamını sunar. Aşağıda canlı doğrulamayı ve tüm 8 yansıyı bulacaksınız.",
+    "canonicalBadge": "Kurallı İmzalı CI Derlemesi",
+    "cardTitle": "GitHub Releases (Doğrudan İmzalı APK)",
+    "cardDesc": "Yerleşik kendini güncelleyici ve kriptografik SHA-256 doğrulamasına sahip evrensel APK.",
+    "downloadPrefix": "İndir",
+    "downloadSuffix": "",
+    "whatsNew": "Yenilikler",
+    "installUnknown": "Bilinmeyen Uygulamalar →",
+    "googleLock": "Google 24s Kilidi →",
+    "shaTitle": "Canlı SHA-256 Sağlama Toplamı",
+    "shaHelpAria": "SHA-256 nedir?",
+    "shaHelpBody": "SHA-256 sağlama toplamı, APK dosyasının benzersiz 64 karakterli bir dijital parmak izidir. Tek bir bayt bile değiştirilmiş veya bozulmuşsa karma eşleşmeyecektir.",
+    "shaHelpWiki": "Tam rehberi Wiki'de okuyun →",
+    "shaLead": "GitHub Releases'taki en son imzalı APK dosyasının canlı SHA-256 özeti.",
+    "shaLoading": "SHA-256 yükleniyor…",
+    "shaUnavailable": "Sağlama toplamı kullanılamıyor — GitHub Releases'ta SHA256SUMS dosyasını açın.",
+    "shaComparePlaceholder": "Doğrulamak için yerel SHA-256 yapıştırın…",
+    "shaCompareAria": "Doğrulamak için yerel SHA-256 karması yapıştırın",
+    "shaMatch": "Eşleşiyor ✓",
+    "shaMismatch": "Eşleşmiyor ✕",
+    "copy": "Kopyala",
+    "copied": "Kopyalandı ✓",
+    "cmdTitle": "Yerel Doğrulama Komutları",
+    "cmdHelpAria": "Yerel doğrulama komutları nasıl çalışır?",
+    "cmdHelpBody": "Dosyanızın SHA-256 karmasını hesaplamak ve soldaki resmî sağlama toplamıyla karşılaştırmak için İndirilenler klasörünüzde işletim sisteminize uygun komutu çalıştırın.",
+    "cmdHelpWiki": "Wiki'de adım adım rehber →",
+    "officialMirrorsTitle": "Resmî Yansılar",
+    "officialMirrorsLead": "GitHub Releases ile birlikte doğrudan sürdürülür.",
+    "communityMirrorsTitle": "Topluluk Mağazaları & Dizinler",
+    "communityMirrorsLead": "ApkUp'ı dizinleyen veya barındıran üçüncü taraf platformlar ve dizinler.",
+    "mirrorBadges": {
+      "Zapstore": "İmzalı Nostr Sürümleri",
+      "GitLab Releases": "Resmî Yansı",
+      "APKPure": "Gecikmeli Güncellemeler",
+      "itch.io": "Doğrudan APK İndirme",
+      "Appteka": "Güncel Değil",
+      "Komi Store": "FOSS Mağazası",
+      "AlternativeTo": "İncelemeler & Bilgi",
+      "Amazon Appstore": "Güncel Değil"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Kriptografik geliştirici imzalarına sahip merkeziyetsiz Nostr tabanlı Android uygulama mağazası.",
+      "GitLab Releases": "main dalından eşitlenen tam kaynak kodu yansısı ve otomatik sürüm yansısı.",
+      "APKPure": "Manuel inceleme kuyruğuna sahip üçüncü taraf APK yansısı; güncellemeler gecikmeli gelebilir.",
+      "itch.io": "Doğrudan APK indirme ve sürüm notları içeren bağımsız dağıtım sayfası.",
+      "Appteka": "Eski listeleme — artık güncel derlemeleri almıyor. GitHub Releases'ı tercih edin.",
+      "Komi Store": "Topluluk tarafından derlenen FOSS Android uygulama mağazası.",
+      "AlternativeTo": "Topluluk incelemeleri, özellik etiketleri ve açık kaynaklı alternatifler listesi.",
+      "Amazon Appstore": "Eski listeleme — artık güncel derlemeleri almıyor. GitHub Releases'ı tercih edin."
+    }
+  },
+  "changelogPage": {
+    "title": "Yenilikler — ApkUp",
+    "metaDesc": "ApkUp'ın yayınlanan uygulama içi değişiklik günlüğünden eşitlenen aylık sürüm geçmişi.",
+    "h1": "Yenilikler",
+    "lead": "ApkUp'ın yayınlanan uygulama içi değişiklik günlüğünden eşitlenen aylık sürüm geçmişi. Genişletmek veya daraltmak için aşağıdan herhangi bir aya tıklayın.",
+    "langNote": "Aşağıdaki sürüm notları İngilizce olarak görüntülenmektedir (uygulama içi değişiklik günlüğünün yayınlanan dili).",
+    "filterAria": "Sürümleri filtrele",
+    "filterAll": "Tüm Sürümler",
+    "filterFeature": "Özellik Güncellemesi",
+    "filterPatch": "Yama & Düzeltme",
+    "searchPlaceholder": "Değişiklik günlüğünü filtrele…",
+    "searchAria": "Değişiklik günlüğünü filtrele",
+    "releasesWord": "sürüm"
+  },
+  "comparePage": {
+    "title": "Neden ApkUp? Karşılaştırma & Kaynak Denetleyici — ApkUp",
+    "metaDesc": "ApkUp'ı Obtainium, Aurora Store & F-Droid ile karşılaştırın ve Obtainium JSON dışa aktarımınızı %100 çevrimdışı test edin.",
+    "h1": "Neden ApkUp? Özellik Karşılaştırması",
+    "lead": "ApkUp'ın bağımsız güncelleyiciler ve mağazalarla karşılaştırıldığında otomatik çok kaynaklı keşfi, kriptografik doğrulamayı ve Obtainium birlikte çalışabilirliğini nasıl birleştirdiği.",
+    "thCapability": "Yetenek / Özellik",
+    "rows": [
+      {
+        "cap": "Halihazırda kurulu uygulamalar için sıfır yapılandırmalı güncelleme taraması",
+        "apkup": "✓ Otomatik (7 Kaynak)",
+        "obt": "✕ Uygulama başına manuel URL",
+        "aur": "✓ Yalnızca Play Store",
+        "fdr": "✓ Yalnızca F-Droid"
+      },
+      {
+        "cap": "Birleşik ekosistem (Play Store + FOSS + Git platformları + APKMirror tek uygulamada)",
+        "apkup": "✓ Hepsi bir arada",
+        "obt": "◐ Play Store yok",
+        "aur": "✕ Yalnızca Play Store",
+        "fdr": "✕ Yalnızca F-Droid"
+      },
+      {
+        "cap": "Google hesabı olmadan anonim Google Play Store güncellemeleri",
+        "apkup": "✓ Yerleşik (Aurora Delta)",
+        "obt": "✕ Desteklenmiyor",
+        "aur": "✓ Yerleşik",
+        "fdr": "✕ Desteklenmiyor"
+      },
+      {
+        "cap": "Doğrudan uygulama içi APKMirror indirmeleri & .apkm bölünmüş paket kurulumu",
+        "apkup": "✓ Yerel + Cloudflare WebView",
+        "obt": "◐ Yalnızca sürüm takibi",
+        "aur": "✕ Desteklenmiyor",
+        "fdr": "✕ Desteklenmiyor"
+      },
+      {
+        "cap": "F-Droid Index V2 artımlı farklar (RFC 7396) & X.509 TOFU sertifika sabitleme",
+        "apkup": "✓ Yerel Index V2 + Farklar",
+        "obt": "◐ Tam dizin indirme",
+        "aur": "✕ Desteklenmiyor",
+        "fdr": "✓ Yerel Index V2"
+      },
+      {
+        "cap": "Toplu GitHub GraphQL sorguları, iç içe GitLab alt grupları & Codeberg/Forgejo",
+        "apkup": "✓ Tam destek + Regex filtreleri",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Desteklenmiyor",
+        "fdr": "✕ Desteklenmiyor"
+      },
+      {
+        "cap": "Genel kaynak önceliği (Sürükle & Bırak) & yedekli uygulama başına kaynak sabitleme",
+        "apkup": "✓ Öncelik + Sabitleme",
+        "obt": "✕ Uygulama başına tek kaynak",
+        "aur": "✕ Tek kaynak",
+        "fdr": "◐ Yalnızca depo önceliği"
+      },
+      {
+        "cap": "Kurulum öncesi APK İmza Şeması v2/v3 doğrulaması & sürüm düşürme koruması",
+        "apkup": "✓ Kurulum öncesi apksig denetimi",
+        "obt": "◐ Yalnızca Android OS istemi",
+        "aur": "◐ Yalnızca Android OS istemi",
+        "fdr": "✓ Depo dizin imzası"
+      },
+      {
+        "cap": "Güncellemeden önce otomatik yerel APK geri alma yedekleri (bölünmüş APK'lar dahil)",
+        "apkup": "✓ 2 GB'a kadar + 1 dokunuşla geri alma",
+        "obt": "✕ Kullanılamıyor",
+        "aur": "✕ Kullanılamıyor",
+        "fdr": "◐ Yalnızca depo arşivi"
+      },
+      {
+        "cap": "Kurulum öncesi minSdk & CPU ABI mimarisi uyumluluk koruması",
+        "apkup": "✓ Kurulum döngülerini önler",
+        "obt": "◐ Dosya adı eşleştirme",
+        "aur": "✓ Cihaz profili",
+        "fdr": "✓ Dizin meta verileri"
+      },
+      {
+        "cap": "Uygulama başına & genel ön sürüm kanalları (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 ayrıntılı kanal",
+        "obt": "◐ Genel ön sürüm anahtarı",
+        "aur": "✕ Yalnızca kararlı / Play kanalı",
+        "fdr": "◐ Kararsız anahtarı"
+      },
+      {
+        "cap": "Shizuku (Root'suz) & isteğe bağlı Root (su) ile sessiz arka plan güncellemeleri",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Ayrıcalıklı Eklenti"
+      },
+      {
+        "cap": "Etkin arka plan zaman pencereleri, sessiz saatler & Wi-Fi / şarj korumaları",
+        "apkup": "✓ Zaman pencereleri + telafi",
+        "obt": "◐ Aralık + Wi-Fi/şarj",
+        "aur": "◐ Yalnızca aralık",
+        "fdr": "◐ Yalnızca Wi-Fi / şarj"
+      },
+      {
+        "cap": "Kurulu olmayan uygulamalar için izleme listesi + Obtainium & App Watcher içe/dışa aktarımı",
+        "apkup": "✓ Çift yönlü Obtainium + Watcher",
+        "obt": "✓ Yalnızca takip uygulamaları + JSON",
+        "aur": "✕ Obtainium eşitlemesi yok",
+        "fdr": "✕ Obtainium eşitlemesi yok"
+      },
+      {
+        "cap": "Tekli .apk veya bölünmüş .apks paketlerini özel SAF klasörüne dışa aktarma & 24s önbellek",
+        "apkup": "✓ APK / .apks Kaydet + 24s önbellek",
+        "obt": "◐ Standart indirme klasörü",
+        "aur": "✓ Paketi dışa aktar",
+        "fdr": "◐ Yalnızca önbellek"
+      },
+      {
+        "cap": "Donanım destekli Google Tink AES-256-GCM belirteç şifrelemesi & ana bilgisayar yalıtımı",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Uygulama depolaması",
+        "aur": "◐ Uygulama depolaması",
+        "fdr": "✓ Belirteç gerekmez"
+      }
+    ],
+    "checkerTitle": "Obtainium & Kaynak Denetleyici",
+    "checkerLead": "Tarayıcınızda %100 çevrimdışı — hiçbir şey yüklenmez. ApkUp'ın uygulamalarınızı ve özel F-Droid depolarınızı nasıl eşleştirdiğini önizlemek için bir Obtainium JSON dışa aktarımı yapıştırın veya bir dosya seçin.",
+    "chooseFile": "Obtainium JSON Dosyası Seçin",
+    "loadSample": "Örnek Dışa Aktarım Yükle",
+    "textareaAria": "Obtainium JSON dışa aktarım içeriği",
+    "report": {
+      "invalidJson": "Geçersiz JSON biçimi. Lütfen Obtainium dışa aktarımınızı kontrol edin.",
+      "appsFound": "uygulama analiz edildi",
+      "supported": "Desteklenen",
+      "custom": "Özel / Yedek",
+      "empty": "JSON içinde apps dizisi bulunamadı."
+    }
+  },
+  "privacyPage": {
+    "title": "Gizlilik Politikası — ApkUp",
+    "metaDesc": "ApkUp için sıfır telemetri, cihaz içi depolama ve şifrelenmiş kimlik bilgisi ayrıntıları.",
+    "h1": "Gizlilik Politikası",
+    "lead": "Son Güncelleme: 24 Kasım 2026 • ApkUp deposundaki PRIVACY.md dosyasını temel alır.",
+    "onDeviceBadge": "✓ %100 Cihaz Üzerinde",
+    "onDeviceItems": [
+      "Uygulama taraması, sürüm eşleştirme & SHA-256 doğrulaması",
+      "Donanım destekli Google Tink (AES-256-GCM) belirteçleri"
+    ],
+    "neverSentBadge": "✕ Asla Gönderilmez",
+    "neverSentItems": [
+      "Sıfır telemetri, çökme izleyicisi veya reklam kimliği",
+      "Geliştirici sunucusu, kullanıcı hesabı veya analiz yok"
+    ],
+    "s1Title": "1. Geliştirici Sunucusu, Analiz veya Reklam Yok",
+    "s1Items": [
+      "Kullanıcı sorgularını veya IP adreslerini kaydeden ApkUp sunucuları, proxy sunucuları veya veritabanları yoktur.",
+      "Kayıt, kullanıcı hesabı, çökme izleyicisi (Firebase, Sentry, Crashlytics) veya davranışsal telemetri yoktur.",
+      "IMEI, donanım seri numaraları, MAC adresleri veya Reklam Kimliklerini asla toplamaz."
+    ],
+    "s2Title": "2. Açık Kaynak Onayı & Ağ Etkinliği",
+    "s2Items": [
+      "İlk açılışta ApkUp, Güncelleme Kaynaklarını Seçin onay iletişim kutusunu sunar — öncesinde sıfır harici istek yapılır.",
+      "F-Droid ve IzzyOnDroid dizinleri, uygulama listenizi iletmeden cihazınıza indirilir ve yerel olarak karşılaştırılır.",
+      "Google Play denetimleri, üçüncü taraf dağıtıcı sunucusu olmadan ve küçültülmüş bir uyumluluk profili kullanarak doğrudan cihaz üzerinde anonim oturumlar oluşturur — kişisel Google hesabı kullanılmaz."
+    ],
+    "s3Title": "3. Şifreli Yerel Depolama & Denetim",
+    "s3Body": "Tüm tercihler, bağlantılar ve isteğe bağlı API belirteçleri, Android Keystore destekli Google Tink (AES-256-GCM) ile beklerken şifrelenir. Bulut yedeklemeleri ve şifresiz HTTP devre dışıdır.",
+    "s4Title": "4. Yardımcı Web Sitesi (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Sıfır birinci taraf izleme çerezi, analiz SDK'sı veya reklam ağı ile GitHub Pages (github.io) üzerinde statik olarak barındırılır.",
+      "Destek bölümü, yüklendiğinde GitHub'a bir tarayıcı isteği gönderen resmî canlı GitHub Sponsors düğmesini (github.com/sponsors/DurchEins/button adresinden <iframe>) yerleştirir.",
+      "İsteğe bağlı istemci tarafı GitHub API (api.github.com) sorguları en son sürüm meta verilerini ve yıldız sayısını alır; Google Fonts sayfa tipografisini sunar."
+    ],
+    "viewGithub": "GitHub'da PRIVACY.md'yi Görüntüle"
+  },
+  "securityPage": {
+    "title": "Güvenlik Politikası — ApkUp",
+    "metaDesc": "ApkUp için desteklenen sürümler, kriptografik APK imzası & SHA-256 doğrulaması ve sorumlu güvenlik açığı bildirimi.",
+    "shieldBadge": "Sıfır İzleme • APK İmza v2/v3",
+    "h1": "Güvenlik Politikası & Mimari",
+    "lead": "SECURITY.md tabanlı eksiksiz güvenlik belgeleri — desteklenen sürümleri, kriptografik doğrulamayı ve sorumlu güvenlik açığı bildirimini kapsar.",
+    "supportedTitle": "Desteklenen Sürümler",
+    "supportedLead": "ApkUp'ın aşağıdaki sürümleri için etkin olarak güvenlik yamaları sağlıyoruz:",
+    "thVersion": "Sürüm",
+    "thStatus": "Durum",
+    "orNewer": "veya daha yeni",
+    "statusSupported": "✓ Destekleniyor",
+    "statusEol": "✕ Desteği Bitti",
+    "archTitle": "Derinlemesine Savunma Güvenlik Mimarisi",
+    "archLead": "ApkUp, her güncelleme yaşam döngüsü aşamasında çok katmanlı doğrulama uygular:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Kriptografik APK İmza Doğrulaması",
+        "body": "İndirilen herhangi bir APK veya .apkm bölünmüş paketini PackageInstaller, Shizuku veya Root'a (su) teslim etmeden önce ApkIntegrityVerifier, APK İmza Şeması v2/v3 imza sertifikalarını mevcut kurulu uygulamaya karşı doğrular ve sertifika uyuşmazlıklarını veya sürüm düşürmeleri engeller."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "İmzalı F-Droid / IzzyOnDroid Dizinleri & SHA-256 Sağlama Toplamları",
+        "body": "Depo dizinleri (entry.jar / index-v1.jar) sabitlenmiş 64-hex SHA-256 X.509 imza sertifikası parmak izlerine göre doğrulanır ve indirilen APK'lar (SHA256SUMS aracılığıyla ApkUp kendini güncellemeleri dahil) beklenen SHA-256 özetlerine göre onaylanır."
+      },
+      {
+        "badge": "Zip-Slip Koruması + cacheDir",
+        "title": "Güçlendirilmiş Arşiv & Depolama Yalıtımı",
+        "body": "Tüm indirmeler özel dahili uygulama depolamasında (cacheDir) bulunur, .apkm bölünmüş paketleri katı Zip-Slip ve sıkıştırma bombası sınırları uygular ve şifresiz HTTP trafiği ile bulut yedeklemeleri kesin olarak devre dışıdır."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Şifreli Kimlik Bilgileri & Ana Bilgisayar Yalıtımı",
+        "body": "Yerel tercihler ve isteğe bağlı belirteçler, Google Tink (Android Keystore üzerinden AES-256-GCM) kullanılarak beklerken şifrelenir. Yetkilendirme üstbilgileri kesinlikle hedef API ana bilgisayarlarına sabitlenir ve ana bilgisayarlar arası yönlendirmelerde çıkarılır."
+      }
+    ],
+    "disclosureTitle": "Güvenlik Açığı Bildirme",
+    "disclosureBody": "ApkUp içinde (özellikle APK imza doğrulaması, .apkm arşiv çıkarımı, Shizuku IPC / isteğe bağlı Root su yürütme, kimlik bilgisi depolama veya ağ aktarımı ile ilgili) olası bir güvenlik açığı keşfederseniz, lütfen bunu herkese açık GitHub sorunları, tartışmalar veya sosyal medya aracılığıyla İFŞA ETMEYİN.",
+    "disclosureSteps": [
+      "GitHub'ın gizli Private Vulnerability Reporting (Özel Güvenlik Açığı Bildirimi) özelliğini kullanın.",
+      "Sorunu, yeniden oluşturma adımlarını, etkilenen sürümleri ayrıntılı olarak açıklayın ve varsa bir kavram kanıtı (PoC) ekleyin.",
+      "Gelen raporları derhal inceleyecek, kapsamı araştıracak ve herhangi bir kamusal açıklamadan önce bir yama yayınlayacağız."
+    ],
+    "reportBtn": "Güvenlik Açığı Bildir (Gizli)",
+    "viewGithub": "GitHub'da SECURITY.md'yi Görüntüle"
+  },
+  "sideloadingPage": {
+    "title": "Bilinmeyen Uygulamaları Yükle (APK Sideloading) — ApkUp",
+    "metaDesc": "Android 10–17'de Bilinmeyen Uygulamaları Yükle iznini etkinleştirme, sessiz güncellemeler için Shizuku veya ADB kullanma ve Google'ın 24 saatlik doğrulama kilidini aşma adım adım rehberi.",
+    "badge": "Android 10 – 17 • Sideloading Rehberi",
+    "h1": "Android'de Bilinmeyen Uygulamaları Yükleme",
+    "lead": "Android'in “Bilinmeyen uygulamaları yükle” iznini 30 saniyede nasıl etkinleştireceğiniz — ya da sessiz arka plan güncellemeleri için Shizuku, ADB veya Root'u nasıl kullanacağınız.",
+    "way1Badge": "Standart Android • 30 Saniye",
+    "way1Title": "Klasik “Bilinmeyen Uygulamaları Yükle” İzni",
+    "way1Steps": [
+      {
+        "title": "En son imzalı APK'yı indirin ve açın",
+        "bodyBefore": "En son imzalı .apk(Up) dosyasını",
+        "bodyLink": "İndirmeler sayfamız",
+        "bodyAfter": "veya GitHub Releases üzerinden indirin ve tarayıcınızda ya da dosya yöneticinizde dosyaya dokunun."
+      },
+      {
+        "title": "“Bu kaynaktan izin ver” seçeneğini etkinleştirin",
+        "body": "Android size sorduğunda Ayarlar'a dokunun, tarayıcınız için Bu kaynaktan izin ver seçeneğini açın ve Yükle'ye dokunun."
+      },
+      {
+        "title": "ApkUp'a bir kez izin verin",
+        "body": "ApkUp içindeki ilk uygulama güncellemenizde aynı izni ApkUp'a bir kez verin — ya da tamamen sessiz arka plan güncellemeleri için Shizuku/Root kullanın."
+      }
+    ],
+    "powerTitle": "Shizuku veya ADB ile İleri Düzey Kullanıcı Yolu",
+    "powerDesc": "Shizuku (Android 11+ üzerinde Kablosuz Hata Ayıklama), bir bilgisayardan adb install -r ApkUp.apk veya Root (su) ile kurulum, Android'in geliştirici paket yükleyici hattını doğrudan kullanır.",
+    "generalWiki": "Genel Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Uyarı • 2026 / 2027 Kilidi",
+    "lockTitle": "Google'ın 24s Geliştirici Kilidi tarafından engellendiniz mi?",
+    "lockDesc": "Google Play Protect, zorunlu geliştirici kimlik doğrulaması ve Geliştirici Seçenekleri'nde 24 saatlik bir bekleme süresi getiriyor. Doğrulanmamış APK'ların kilidini kalıcı olarak nasıl açacağınızı ve Keep Android Open'ı neden desteklediğimizi öğrenin.",
+    "lockBtn": "⚠ 24s Kilidi & Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ Google'ın 24s Sideloading Kilidi & Keep Android Open — ApkUp",
+    "metaDesc": "Google'ın 2026/2027 Android Geliştirici Doğrulaması 24 saatlik sideloading kilidi, kullanıcı etkisi, ADB/Shizuku geçici çözümleri ve Keep Android Open için ayrıntılı analiz ve kalıcı kilit açma rehberi.",
+    "backLink": "← Bilinmeyen Uygulamaları Yüklemeye Dön",
+    "alertPill": "KRİTİK UYARI • 2026 / 2027 ANDROID KİLİTLENMESİ",
+    "countdownPill": "Küresel Yayın: Oca 2027",
+    "h1": "Google'ın 24s Geliştirici Kilidi & Keep Android Open",
+    "lead": "Android tarihindeki en büyük sideloading kısıtlamasıyla karşı karşıya. 30 Eylül 2026'dan (pilot bölgeler) başlayarak ve Ocak 2027'de küresel olarak yayınlanacak şekilde Google Play Protect, Google'a devlet kimliği ve paket anahtarı göndermemiş geliştiricilerin APK'larını engelliyor — kullanıcıları Geliştirici Seçenekleri'nde gizli 24 saatlik bir bekleme süresine zorluyor.",
+    "jumpStepsBtn": "24s Kilidini Adım Adım Aç ↓",
+    "joinKaoBtn": "Keep Android Open'a Katıl ↗",
+    "shareBtn": "Paylaş & Başkalarını Uyar ↗",
+    "checkerBadge": "2 Tıklamalık Kontrol",
+    "checkerTitle": "Google'ın 24s Kilidinden Etkileniyor muyum?",
+    "checkerQ1": "1. Cihaz Google Play Hizmetleri / Play Protect kullanıyor mu?",
+    "checkerQ1Yes": "Evet (Standart Android)",
+    "checkerQ1No": "Hayır (GrapheneOS / Lineage / DeGoogled)",
+    "checkerQ2": "2. ApkUp / FOSS uygulamalarını nasıl kuruyorsunuz?",
+    "checkerQ2Apk": "Telefonda doğrudan APK'ya dokunarak",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Etkileniyor: Aşağıdaki 4 adımlı “Süresiz izin ver” kilit açma işlemini bir kez tamamlayın.",
+    "checkerResultAdb": "✓ Aşıldı: ADB / Shizuku / Root kurulumları Play Protect'in 24s kilidini aşar.",
+    "checkerResultDeGoogled": "✓ Etkilenmiyor: Google Play Hizmetleri olmayan cihazlarda 24s kilidi yoktur.",
+    "factsBadge": "Yayın & Gerçekler",
+    "factsHeading": "Google Neyi Yayınlıyor — Ve Ne Zaman",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Pilot Uygulama Etkin",
+        "body": "Google Play Protect, ilk pilot ülkelerde (Brezilya, Endonezya, Singapur ve Tayland dahil) zorunlu geliştirici doğrulamasını uygulamaya koyarak kayıtlı olmayan APK'ları varsayılan olarak engellemeye başladı."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Küresel Play Protect Yayını",
+        "body": "Ocak 2027'den itibaren Google Play Hizmetleri bu kısıtlamayı dünya genelinde sertifikalı Android akıllı telefonlara gönderiyor — Play Store'da hiç dağıtılmamış uygulamalar için bile."
+      },
+      {
+        "date": "KİMLİK + ANAHTAR",
+        "title": "Zorunlu Kimlik & Paket Bağlama",
+        "body": "Bağımsız yazarların resmi kimlik yüklemesi, kayıt ücreti ödemesi ve her uygulamanın paket kimliği ile imza sertifikasını Google'ın merkezi kaydına bağlaması gerekiyor."
+      }
+    ],
+    "whyBadge": "⚠ Neden Önemli",
+    "whyHeading": "Açık Bir Bilgisayardan Kilitli Bir Kapı Bekçisine",
+    "whyItems": [
+      {
+        "title": "1. Kendi donanımınız üzerindeki kontrolü kaybedersiniz",
+        "body": "Akıllı telefonunuzu satın aldınız ve sahibi sizsiniz, ancak 24 saatlik bir bekleme çemberinden geçmediğiniz sürece hangi yazılımın çalışabileceğine uzaktan Google Play Protect karar veriyor."
+      },
+      {
+        "title": "2. Bağımsız & gizlilik uygulamaları üzerinde caydırıcı etki",
+        "body": "Google'a kişisel kimlik teslim edemeyen veya etmek istemeyen hobi geliştiricileri, güvenlik araştırmacıları, öğrenciler ve gizlilik odaklı geliştiriciler otomatik olarak “doğrulanmamış” diye işaretlenip korkutucu şekilde engelleniyor."
+      },
+      {
+        "title": "3. Kullanıcıları Play Store'a geri itmek için tasarlanmış sürtünme",
+        "body": "Gerçek kötü amaçlı yazılım denetimleri kriptografik imzalar ve yeniden üretilebilir kaynak kodu ile yapılır — Geliştirici Seçenekleri'ne 24 saatlik bekleme süresi ve 7 günlük otomatik sıfırlama tuzağı olan bir kapatma anahtarı gizleyerek değil."
+      }
+    ],
+    "kaoTitle": "Keep Android Open'ı Destekleyin",
+    "kaoBody": "Keep Android Open koalisyonu süreci belgeliyor, dünya çapında geliştiricileri ve kullanıcıları harekete geçiriyor ve açık mobil ekosistemler hakkında farkındalık yaratıyor. Kampanyayı paylaşın veya sitelerinde daha fazla bilgi edinin.",
+    "kaoBannerBtn": "Kampanya Afişi ↗",
+    "impactBadge": "Günlük Etki • Kaçış Yolları",
+    "impactTitle": "Bir Kullanıcı Olarak Sizin İçin Ne Anlama Geliyor",
+    "impactBody": "Geliştirici Seçenekleri'nin kilidini açmadan GitHub, GitLab, Codeberg veya bağımsız sitelerden doğrudan APK'lara dokunmak Play Protect tarafından engellenebilir. 24s sonra Süresiz izin ver'i seçtiğinizde — veya ADB, Shizuku ya da Root (su) ile güncellediğinizde — ApkUp kısıtlama olmadan çalışmaya devam eder.",
+    "wikiChapterBtn": "Wiki Bölümü →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Geliştirici Seçenekleri • Kalıcı Kilit Açma",
+    "unlockHeading": "“Doğrulanmamış geliştiricilerden uygulamalar” Kilidini Kalıcı Olarak Açma",
+    "unlockLead": "Gelecekteki engellemeler olmadan ApkUp ve bağımsız açık kaynaklı uygulamaları kurmaya devam etmek için cihaz başına bir kez tam olarak bu 4 adımı izleyin (işaretlemek için her adıma tıklayın/dokunun):",
+    "checklistProgress": "Kontrol Listesi İlerlemesi",
+    "resetBtn": "Sıfırla",
+    "steps": [
+      {
+        "title": "Geliştirici Seçeneklerini Etkinleştirin (7× Derleme Numarası)",
+        "body": "Ayarlar → Telefon Hakkında'yı açın (Samsung'da: Yazılım bilgileri) ve Android “Artık bir geliştiricisiniz!” diyene kadar Derleme Numarası'na 7 kez dokunun.",
+        "chips": [
+          "Ayarlar",
+          "Telefon Hakkında",
+          "Derleme Numarası (7×)"
+        ],
+        "toast": "🎉 Artık bir geliştiricisiniz!"
+      },
+      {
+        "title": "“Doğrulanmamış geliştiricilerden uygulamalar”ı Açın",
+        "body": "Ayarlar → Sistem → Geliştirici Seçenekleri'ni açın (veya Ayarlar'da Geliştirici Seçenekleri'ni arayın), Doğrulanmamış geliştiricilerden uygulamalar'ı bulun ve Doğrulanmamış geliştiricilerden uygulamalara izin ver'i etkinleştirin.",
+        "chips": [
+          "Sistem",
+          "Geliştirici Seçenekleri",
+          "Doğrulanmamış geliştiriciler"
+        ]
+      },
+      {
+        "title": "Kilit Ekranını Onaylayın & Cihazı Yeniden Başlatın",
+        "body": "İstendiğinde kilit ekranı PIN'inizi, deseninizi veya biyometrinizi doğrulayın, ardından akıllı telefonunuzu yeniden başlatın. Zorunlu 24 saatlik bekleme sayacı yeniden başlatmadan hemen sonra başlar.",
+        "icsBtn": "📅 24s takvim hatırlatıcısını kaydet (.ics)"
+      },
+      {
+        "title": "24 Saat Sonra: “Süresiz izin ver”i Seçin",
+        "body": "24 saat dolduğunda Geliştirici Seçenekleri → Doğrulanmamış geliştiricilerden uygulamalar'a geri dönün ve Süresiz izin ver'i seçin."
+      }
+    ],
+    "trapTitle": "⚠ 7 Günlük Sıfırlama Tuzağına Dikkat Edin!",
+    "trapBody": "Android, Süresiz izin ver'in yanında geçici bir 7 günlük seçenek sunar. 7 gün'ü seçerseniz, Android bir hafta sonra kilidi otomatik olarak yeniden etkinleştirir — sizi 24 saat daha beklemeye zorlar. Her zaman Süresiz izin ver'i seçin!",
+    "trapTab7d": "“7 Gün”ü seçerseniz",
+    "trapTabForever": "“Süresiz izin ver”i seçerseniz",
+    "trapRes7d": "1–7. Gün: İzinli → 8. Gün: ✕ Tekrar otomatik kilitlendi (+24s yeni bekleme!)",
+    "trapResForever": "1. Gün+: ✓ Kalıcı olarak açıldı — 7 günlük sıfırlama yok!",
+    "compareBadge": "Karşılaştırma",
+    "compareHeading": "Kilitli Play Protect vs. Kilitsiz / ADB & Shizuku",
+    "compareThScenario": "Senaryo",
+    "compareThLocked": "24s Kilidi Etkinken",
+    "compareThSafe": "Kilitsiz / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "Tarayıcıdan Doğrudan APK",
+        "locked": "✕ Geliştiricinin Google Kimliği yoksa engellenir",
+        "safe": "✓ Normal şekilde kurulur"
+      },
+      {
+        "scenario": "ApkUp Çok Kaynaklı Güncellemeler",
+        "locked": "⚠ Play Protect doğrulanmamış APK'ları engeller",
+        "safe": "✓ Tüm 7 kaynak sorunsuz çalışır"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Geliştirici hattı açık kalır",
+        "safe": "✓ Sessiz arka plan güncellemeleri"
+      }
+    ],
+    "adbHeading": "Anında Geliştirici Kaçış Yolu (24s Bekleme Yok)",
+    "adbLead": "24 saat bekleyemiyorsanız, herhangi bir bilgisayardan ADB (USB veya Kablosuz Hata Ayıklama) aracılığıyla ApkUp'ı hemen kurabilir ve ardından ApkUp içinden Shizuku veya Root'u etkinleştirebilirsiniz:",
+    "copy": "Kopyala",
+    "copied": "Kopyalandı ✓",
+    "backUnknownBtn": "← Bilinmeyen Uygulamalar Rehberi",
+    "generalWikiBtn": "Genel Wiki →",
+    "quickJump": "24s Çözümü ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki & Rehberler — ApkUp",
+    "metaDesc": "Güncelleme kaynakları, F-Droid Index V2, PAT belirteçleri, Shizuku & Root sessiz güncellemeleri, Obtainium JSON içe aktarımı, sideloading, Google'ın 24s kilidi ve sorun gidermeyi kapsayan eksiksiz 22 bölümlü ApkUp başvuru belgeleri.",
+    "h1": "ApkUp Wiki & Belgeler",
+    "lead": "22 resmî rehberin tamamı aranabilir tek bir yerde — soldan bölümleri değiştirin veya aşağıdan her konuda arama yapın.",
+    "langNote": "Not: Aşağıdaki tam başvuru makaleleri İngilizce GitHub Wiki'den eşitlenmiştir. Bölüm özetleri, hızlı başlangıç adımları ve tablolar dilinize yerelleştirilmiştir.",
+    "searchPlaceholder": "22 rehberin tümünde ara (örn. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Wiki rehberlerinde ara",
+    "prevMatchAria": "Önceki eşleşme",
+    "nextMatchAria": "Sonraki eşleşme",
+    "tocBtn": "İçindekiler (12 Bölüm)",
+    "techGroup": "Teknik Genel Bakış",
+    "minRead": "dk okuma",
+    "openOnGithub": "Tam makaleyi GitHub Wiki'de oku ↗",
+    "chapters": {
+      "home": {
+        "title": "Genel Bakış & Hızlı Başlangıç",
+        "lead": "ApkUp, Android 10–17 (API 29+) için istemci taraflı çok kaynaklı bir Android uygulama güncelleyicisidir. Telemetri veya geliştirici sunucusu olmadan 7 ekosistemdeki güncellemeleri denetler, doğrular ve kurar.",
+        "cards": [
+          {
+            "badge": "Önce Onay",
+            "title": "Kaynak seçiminden önce sıfır ağ çağrısı",
+            "body": "İlk açılışta ApkUp açık bir Güncelleme Kaynaklarını Seçin iletişim kutusu gösterir. Yalnızca etkinleştirdiğiniz kaynaklar HTTPS üzerinden sorgulanır."
+          },
+          {
+            "badge": "3 Ana Sekme",
+            "title": "Uygulamalar, Güncellemeler & Ayarlar",
+            "body": "Uygulamalar'da kurulu Kullanıcı/Sistem uygulamalarını ve İzleme Listesi girişlerini yönetin, Güncellemeler'de tekli veya toplu güncellemeleri çalıştırın ve Ayarlar'da kaynakları, zamanlamaları ve yedekleri yapılandırın."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Kriptografik imza & ABI koruması",
+            "body": "İndirilen her APK veya .apkm paketi, kurulumdan önce kurulu imza sertifikası, minSdk ve CPU ABI'ye karşı denetlenir."
+          },
+          {
+            "badge": "Android 10–17 & 9 Dil",
+            "title": "Gereksinimler, diller & isteğe bağlı otomasyon",
+            "body": "Android 10.0+ (API 29+) üzerinde 9 dilde (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN) çalışır. Standart Android istemleriyle veya Shizuku / Root (su) ile sessizce çalışır."
+          }
+        ],
+        "stepsTitle": "3 Adımda İlk Çalıştırma Hızlı Başlangıcı",
+        "steps": [
+          {
+            "title": "Etkin güncelleme kaynaklarınızı seçin",
+            "body": "Başlangıç sayfasında F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror veya Google Play Store'u etkinleştirin (Ayarlar'da istediğiniz zaman ayarlanabilir)."
+          },
+          {
+            "title": "Kaynak önceliğini sıralayın & isteğe bağlı sabitleyin",
+            "body": "Ayarlar'da tercih ettiğiniz kaynak sırasını sürükleyip bırakın (örn. GitHub → F-Droid → Play Store → APKMirror) veya Uygulamalar'da belirli uygulamaları sabitleyin."
+          },
+          {
+            "title": "Tarayın & güncelleyin (etkileşimli veya sessizce)",
+            "body": "Güncellemeler'de yenilemek için aşağı çekin, Ayrıntı üzerinden sürüm notlarını inceleyin veya APK'ları kaydedin ve tekli uygulamaları kurun ya da Tümünü Kur'a dokunun."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Güncelleme Kaynakları, Depo Bağlama & İmza Koruması",
+        "lead": "ApkUp'ın her kaynağı nasıl sorguladığı, özel 3 yönlü depo bağlantılarının nasıl çalıştığı ve ekosistem değiştirirken neden imza uyuşmazlıkları oluştuğu.",
+        "cards": [
+          {
+            "badge": "Öncelik & Sabitleme",
+            "title": "Otomatik yedekli genel öncelik sırası",
+            "body": "ApkUp, etkin kaynakları sürükle-bırak öncelik listenize göre değerlendirir. Bir uygulamayı sabitlemek önce o kaynağa öncelik verir ve orada güncelleme bulunamazsa temiz bir şekilde yedeğe geçer."
+          },
+          {
+            "badge": "3 Yönlü Depo Bağlama",
+            "title": "Özel GitHub, GitLab & Codeberg / Forgejo bağlantıları",
+            "body": "Kurulu veya izlenen herhangi bir uygulamayı owner/repo, çok düzeyli GitLab alt gruplarına (group/sub/project) veya kendi barındırılan GitLab/Forgejo örneklerine bağlayın."
+          },
+          {
+            "badge": "Dosya Filtreleme",
+            "title": "ABI eşleştirme, FOSS sürümü & Regex filtreleri",
+            "body": "Evrensel APK'lar yerine otomatik olarak arm64-v8a / armeabi-v7a / x86_64 dosyalarını seçer, etkinleştirildiğinde FOSS/fdroid sürümlerini tercih eder ve özel dosya Regex filtrelerini destekler."
+          },
+          {
+            "badge": "İmza Koruması",
+            "title": "Android kaynaklar arası sertifika değişikliklerini neden engeller",
+            "body": "Resmî F-Droid derlemeleri F-Droid anahtarıyla imzalanırken, GitHub/Play/IzzyOnDroid derlemeleri geliştirici anahtarını kullanır. ApkUp kurulumdan önce uyuşmazlıkları algılar ve yine de APK Kaydet'i kullanmanıza izin verir."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Kaynak",
+          "h2": "Protokol & Kimlik Doğrulama",
+          "h3": "Özel Yetenekler"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + Toplu GraphQL (isteğe bağlı PAT ile)",
+            "col3": "Yerleşik FOSS eşleştirmeleri, özel owner/repo, SHA256SUMS kendini güncelleyici"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com & kendi barındırılan + isteğe bağlı PAT)",
+            "col3": "İç içe çok düzeyli alt grup yollarını destekler (group/sub/project)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Sürümler API'si (codeberg.org & özel ana bilgisayarlar)",
+            "col3": "ABI & Regex filtrelemeli doğrudan dosya çözümleme"
+          },
+          {
+            "col1": "F-Droid & IzzyOnDroid",
+            "col2": "İmzalı Index V2 (entry.jar) + Index V1 yedeği",
+            "col3": "RFC 7396 artımlı farklar, X.509 TOFU sabitleme, yalnızca yerel eşleştirme"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/Akışlar + Uygulama İçi Cloudflare WebView yedeği",
+            "col3": "Uygulama başına 10 dk bekleme süresiyle doğrudan .apk & .apkm bölünmüş paket çıkarımı"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Doğrudan cihaz içi anonim oturum (Google girişi yok, dağıtıcı sunucusu yok)",
+            "col3": "Küçültülmüş cihaz profili (ABI, SDK, yoğunluk, yerel ayar) & HTTP 429 kurtarma"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "F-Droid & Index V2 Depoları",
+        "lead": "ApkUp; artımlı RFC 7396 JSON Merge Patch farkları, kriptografik JAR sertifika doğrulaması ve 1 dokunuşlu ön ayarlara sahip yerel bir F-Droid Index V2 motoru içerir.",
+        "cards": [
+          {
+            "badge": "RFC 7396 Farkları",
+            "title": "Tekrarlanan taramalarda %95'e kadar daha az bant genişliği",
+            "body": "Her seferinde 50+ MB tam dizin indirmek yerine ApkUp entry.jar dosyasını doğrular ve son denetiminizden bu yana yalnızca küçük JSON farkını uygular."
+          },
+          {
+            "badge": "X.509 TOFU Sabitleme",
+            "title": "Kriptografik parmak izi doğrulaması",
+            "body": "Depo JAR imzaları, sabitlenmiş 64-hex SHA-256 X.509 sertifika parmak izlerine göre doğrulanır. Kurcalanmış herhangi bir dizin veya fark hemen reddedilir."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Depo Ön Ayarı",
+          "h2": "Resmî Dizin URL'si",
+          "h3": "SHA-256 Sertifika Parmak İzi (Ön Ek)"
+        },
+        "deepDives": [
+          {
+            "q": "Herhangi bir özel HTTPS F-Droid deposu nasıl eklenir",
+            "a": "Ayarlar → Güncelleme Kaynakları → IzzyOnDroid / F-Droid → Depo Ekle'yi açın. ?fingerprint=<64-hex> içeren tam bir F-Droid paylaşım bağlantısı yapıştırabilir veya ilk eklemede ApkUp'ın JAR imzasını doğrulaması ve İlk Kullanımda Güven (TOFU) sabitlemesi için parmak izini göstermesi amacıyla parmak izini boş bırakabilirsiniz."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "GitHub, GitLab & Codeberg Kişisel Erişim Belirteçlerini Yapılandırma",
+        "lead": "Herkese açık depolar belirteç olmadan kutudan çıktığı gibi çalışır. Salt okunur bir Kişisel Erişim Belirteci eklemek API hız sınırlarını ortadan kaldırır (GitHub'da 60 → 5.000 istek/saat) ve toplu GraphQL sorgularını etkinleştirir.",
+        "cards": [
+          {
+            "badge": "5.000 istek/s + GraphQL",
+            "title": "GitHub Ayrıntılı Belirteç (Salt Okunur)",
+            "body": "github.com/settings/personal-access-tokens adresinde Public Repositories (salt okunur) izniyle bir Fine-grained token oluşturun — yazma kapsamı gerekmez. ApkUp belirteci doğrular ve kalan canlı kotanızı gösterir."
+          },
+          {
+            "badge": "read_api Kapsamı",
+            "title": "GitLab & Codeberg / Forgejo Belirteçleri",
+            "body": "GitLab için read_api kapsamına sahip bir Personal Access Token oluşturun. Codeberg veya kendi barındırılan Forgejo için Kullanıcı Ayarları → Uygulamalar'da salt okunur bir depo belirteci oluşturun."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Donanım destekli şifreleme & yönlendirmede temizleme",
+            "body": "Belirteçler Android Keystore içinde Google Tink (AES-256-GCM) ile yerel olarak şifrelenir. ApkUp'ın OkHttp kesicisi, ana bilgisayarlar arası herhangi bir yönlendirmede (örn. CDN dosya sunucularına) Authorization üstbilgilerini kesin olarak kaldırır."
+          },
+          {
+            "badge": "1 Dokunuşlu Test",
+            "title": "Yerleşik Belirteç Doğrulama Sayfası",
+            "body": "Geçerliliği, hesap adını ve kalan API kotasını hemen doğrulamak için Ayarlar → Güncelleme Kaynakları → GitHub / GitLab bölümünde Belirteci Doğrula'ya dokunun."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Shizuku Kurulumu (Hızlı Rehber)",
+        "lead": "Shizuku tamamen isteğe bağlıdır — standart Android kurulumları onsuz çalışır. Shizuku'yu eşleştirmek, root'lanmamış stok Android 11+ cihazlarda dokunmadan sessiz arka plan güncellemelerini sağlar.",
+        "stepsTitle": "Kablosuz Hata Ayıklama Kurulumu (Android 11+ — PC veya Root Gerekmez)",
+        "steps": [
+          {
+            "title": "Shizuku'yu kurun & Geliştirici Seçeneklerini etkinleştirin",
+            "body": "Resmî Shizuku uygulamasını (Google Play veya GitHub'dan) kurun ve Geliştirici Seçenekleri'nin kilidini açmak için Android Ayarlar → Telefon Hakkında'da Derleme Numarası'na 7 kez dokunun."
+          },
+          {
+            "title": "Shizuku'yu Kablosuz Hata Ayıklama ile eşleştirin",
+            "body": "Wi-Fi'a bağlanın, Shizuku'da Eşleştirme'ye dokunun, Geliştirici Seçenekleri → Kablosuz Hata Ayıklama → Cihazı eşleştirme koduyla eşleştir'i açın ve Shizuku bildirimine 6 haneli kodu girin."
+          },
+          {
+            "title": "Shizuku'yu başlatın & ApkUp'a yetki verin",
+            "body": "Shizuku'da Başlat'a dokunun, ardından ApkUp → Ayarlar → Kurulum & Otomasyon'u açın → Arka plan kurulumları için Shizuku kullan'ı açın ve istemde İzin Ver'e dokunun."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternatif: Shizuku'yu PC (ADB) veya Root üzerinden başlatma",
+            "a": "Android 10'da (veya USB hata ayıklamayı tercih ediyorsanız), bir PC'den \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\" komutunu çalıştırın. Root'lu cihazlarda Shizuku içinde \"Start (for rooted devices)\" seçeneğini seçmeniz yeterlidir — ya da ApkUp'ın doğrudan Root (su) yükleyici anahtarını kullanın."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku & Arka Plan Kurulumu (Mimari & Korumalar)",
+        "lead": "ApkUp'ın katılımsız arka plan kurulumlarını, Root (su) oturum yedeklerini, Wi-Fi/şarj korumalarını, etkin zaman pencerelerini ve geri almaları nasıl yönettiğine derinlemesine bakış.",
+        "cards": [
+          {
+            "badge": "IPC Hattı",
+            "title": "Binder üzerinden Yükseltilmiş PackageInstaller Oturumu",
+            "body": "apksig v2/v3 ve ABI denetimleri geçtikten sonra ApkUp, doğrulanan APK'yı (veya çıkarılan .apkm parçalarını) Shizuku Binder IPC veya su pm install-create aracılığıyla yükseltilmiş bir PackageInstaller oturumuna aktarır."
+          },
+          {
+            "badge": "Kendini Güncelleme Güvenliği",
+            "title": "Toplu işlem sonunda ertelenmiş kendini güncelleme",
+            "body": "ApkUp'ın kendisi dahil birden fazla uygulama güncellenirken ApkUp önce diğer tüm uygulamaları kurar ve çalışan işçinin işlem ortasında sonlandırılmaması için kendi güncellemesini en sona zamanlar."
+          },
+          {
+            "badge": "Zaman Pencereleri",
+            "title": "Etkin saatler, sessiz saatler & otomatik telafi",
+            "body": "Arka plan denetimlerini ve otomatik güncellemeleri etkin bir pencereyle sınırlayın (örn. Wi-Fi'da şarj olurken 02:00–06:00). Ertelenen denetimler bir sonraki izin verilen pencerede otomatik olarak telafi edilir."
+          },
+          {
+            "badge": "2 GB Geri Alma Kasası",
+            "title": "Otomatik güncelleme öncesi yedekler & 1 dokunuşla geri alma",
+            "body": "Geri Alma Yedekleri etkinleştirildiğinde ApkUp, güncellemeyi kurmadan önce mevcut kurulu temel + bölünmüş APK'ları özel depolamada (2 GB LRU'ya kadar) arşivler."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Yerinde Root geri alması (-r -d) vs. rehberli Root'suz geri alma nasıl çalışır",
+            "a": "Android normalde uygulama önce kaldırılmadıkça sürüm düşürmeleri engeller. Root (su) ile ApkUp, uygulama tarafından desteklendiğinde verilerinizi koruyarak yerinde sürüm düşürme (pm install -r -d) gerçekleştirebilir. Root olmadan ApkUp sizi temiz iki adımlı bir akıştan geçirir: yeni derlemeyi kaldırma ve yedeklenen önceki APK'yı hemen yeniden kurma (veya İndirilenler'e dışa aktarma)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Obtainium Geçiş & Eşitleme Rehberi",
+        "lead": "Mevcut Obtainium uygulama yapılandırmalarınızı, özel F-Droid depolarınızı ve yalnızca takip izleme listelerinizi sorunsuzca ApkUp'a aktarın — veya özel ApkUp bağlantılarınızı tekrar Obtainium JSON'a dışa aktarın.",
+        "stepsTitle": "3 Adımda Obtainium'dan Geçiş",
+        "steps": [
+          {
+            "title": "Obtainium'da JSON'unuzu dışa aktarın",
+            "body": "Obtainium'da yapılandırma JSON dosyanızı kaydetmek için İçe/Dışa Aktar → Obtainium Dışa Aktar'ı açın (veya önce Kaynak Denetleyici sayfamızda çevrimdışı test edin)."
+          },
+          {
+            "title": "ApkUp'ta Etkileşimli İçe Aktarma Önizlemesini açın",
+            "body": "ApkUp'ta Ayarlar → Gelişmiş Ayarlar → Yedekleme & Dışa Aktarma → Obtainium İçe Aktarımı'na gidin ve JSON dosyanızı seçin."
+          },
+          {
+            "title": "Eşleşen bağlantıları, F-Droid depolarını & İzleme Listesi öğelerini inceleyin",
+            "body": "ApkUp kurulu uygulama depo bağlantılarını (GitHub, GitLab alt grupları, Codeberg), özel F-Droid depolarını ve kurulu olmayan uygulamaları (tek dokunuşla İzleme Listenize eklenebilen) önizler."
+          }
+        ]
+      },
+      "management": {
+        "title": "Uygulama Yönetimi, İzleme Listesi, Filtreler, Zamanlamalar & Yedekleme",
+        "lead": "ApkUp'ın günlük araçlarında ustalaşın: kurulu olmayan uygulamalar için İzleme Listesi takibi, ön sürüm kanalları, 24 saatlik akıllı önbellek, SAF APK dışa aktarımı ve tam JSON yedeklemeleri.",
+        "cards": [
+          {
+            "badge": "İzleme Listesi + App Watcher",
+            "title": "Uygulamaları kurmadan önce sürümlerini takip edin",
+            "body": "Henüz kurmadan herhangi bir GitHub, GitLab, Codeberg, F-Droid veya APKMirror uygulamasını izlemek, sürümleri Görüldü olarak işaretlemek veya App Watcher'dan liste içe aktarmak için Uygulamalar'daki + düğmesine dokunun."
+          },
+          {
+            "badge": "Ön Sürüm Kanalları",
+            "title": "Seçici Beta, RC, Alpha & Nightly desteği",
+            "body": "Sisteminizi varsayılan olarak kararlı tutun ve Beta, Sürüm Adayı (RC), Alpha veya Nightly derlemelerini genel olarak ya da belirli uygulamalar için tekil olarak etkinleştirin."
+          },
+          {
+            "badge": "24s Önbellek & APK Kaydet",
+            "title": "Yeniden indirmeden anında yeniden deneme & SAF dışa aktarımı",
+            "body": "Doğrulanmış indirmeler 24 saat boyunca özel önbellekte hazır kalır. Tekli .apk dosyalarını veya paketlenmiş .apks bölünmüş paketlerini Download/ApkUp/ ya da herhangi bir özel klasöre dışa aktarmak için Ayrıntı'da APK Kaydet'i kullanın."
+          },
+          {
+            "badge": "Tam JSON Yedeği",
+            "title": "Taşınabilir ayarlar & temizlenmiş tanılama günlükleri",
+            "body": "Tüm kaynak önceliklerini, sabitlenen uygulamaları, gizli listeleri, özel depoları ve zamanlamaları bir JSON yedeği olarak dışa aktarın (güvenlik için belirteçler hariç tutulur) ve hata ayıklama için belirteçten arındırılmış .txt günlüklerini dışa aktarın."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Kaynak Hatalarını Giderme & Sık Sorulan Sorular",
+        "lead": "Her ağ durum kodu, hız sınırı, Cloudflare doğrulaması ve paket yükleyici hatası için — doğrudan çözümlerle — hızlı başvuru tablosu.",
+        "tableHeaders": {
+          "h1": "Hata / Belirti",
+          "h2": "Neden",
+          "h3": "ApkUp'ta Çözüm"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Kimlik doğrulamasız GitHub IP hız sınırına (60 istek/saat) ulaşıldı",
+            "col3": "Ayarlar'da salt okunur bir GitHub Kişisel Erişim Belirteci ekleyin (sınırı 5.000/s + GraphQL'e yükseltir)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "APKMirror'da bot karşıtı doğrulama veya uygulama başına bekleme süresi etkin",
+            "col3": "Otomatik uygulama içi WebView denetimini tamamlayın veya Ayarlar → Kaynak Sağlığı & Bekleme Süreleri'ni denetleyin"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Geçici anonim Play Store hız sınırı",
+            "col3": "ApkUp otomatik olarak bekler ve yeni bir anonim oturum belirteciyle yeniden dener"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Süresi dolmuş, iptal edilmiş veya hatalı biçimlendirilmiş Kişisel Erişim Belirteci",
+            "col3": "Ayarlar → Güncelleme Kaynakları → GitHub → Belirteci Doğrula'yı açın ve belirteci değiştirin veya temizleyin"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Alt Gruplar)",
+            "col2": "Eksik alt grup yolu veya belirteçsiz özel depo",
+            "col3": "Tam group/subgroup/project yolunu girin (özel depolar için ayrıca read_api belirteci)"
+          },
+          {
+            "col1": "F-Droid Parmak İzi Uyuşmazlığı",
+            "col2": "Dizin JAR sertifikası sabitlenmiş SHA-256 parmak iziyle eşleşmiyor",
+            "col3": "Ayarlar'da yeniden sabitlemeden önce resmî depo URL'sini ve ?fingerprint= parametresini denetleyin"
+          },
+          {
+            "col1": "İmza Uyuşmazlığı Engellendi",
+            "col2": "Güncelleme APK'sı kurulu uygulamadan farklı bir geliştirici/F-Droid anahtarıyla imzalanmış",
+            "col3": "Uygulamayı özgün kaynağına sabitleyin veya ekosistem değiştiriyorsanız APK Kaydet'i kullanıp temiz şekilde yeniden kurun"
+          },
+          {
+            "col1": "Uyumsuz ABI / minSdk",
+            "col2": "Sürüm dosyası daha yeni bir Android sürümü veya farklı bir CPU mimarisi gerektiriyor",
+            "col3": "ApkUp bozuk kurulum döngülerini önlemek için uyumsuz dosyaları otomatik olarak engeller"
+          },
+          {
+            "col1": "Shizuku Bağlantısı Kesildi",
+            "col2": "Cihaz yeniden başlatıldıktan veya Wi-Fi değiştikten sonra Shizuku arka plan hizmeti durdu",
+            "col3": "Shizuku'yu Kablosuz Hata Ayıklama üzerinden yeniden başlatın (veya Shizuku içinde açılışta kablosuz otomatik başlatmayı etkinleştirin)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "SHA-256 Sağlama Toplamları & APK İmza Doğrulaması",
+        "lead": "SHA-256 sağlama toplamlarının ne olduğu, sizi kurcalanmış indirmelerden neden koruduğu ve Windows, macOS, Linux ve Android'de APK'ların nasıl doğrulanacağı.",
+        "cards": [
+          {
+            "badge": "Parmak İzi",
+            "title": "SHA-256 nedir?",
+            "body": "Bir APK dosyasının 64 karakterli kriptografik parmak izidir. 1 baytı bile değiştirmek tamamen farklı bir karma üretir."
+          },
+          {
+            "badge": "Otomatik",
+            "title": "APK İmza v2/v3",
+            "body": "ApkUp içinde her güncellemenin imza sertifikası, kurulumdan önce kurulu uygulamaya karşı otomatik olarak doğrulanır."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Android'de Bilinmeyen Uygulamaları Yükleme",
+        "lead": "Android'in klasik “Bilinmeyen uygulamaları yükle” izni için adım adım yönergeler ile Shizuku, ADB ve Root aracılığıyla ileri düzey kullanıcı kurulumları.",
+        "cards": [
+          {
+            "badge": "30 Sn",
+            "title": "Klasik Android Sideloading",
+            "body": "İndirilen APK'ya dokunun, istendiğinde Ayarlar'ı açın, “Bu kaynaktan izin ver”i etkinleştirin ve kurun."
+          },
+          {
+            "badge": "İleri Düzey Kullanıcı",
+            "title": "Shizuku, ADB & Root (su)",
+            "body": "Akıcı arka plan kurulumları için Shizuku (Kablosuz Hata Ayıklama), adb install -r veya Root (su) kullanın."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Google'ın 24s Kilidi & Keep Android Open",
+        "lead": "Google'ın 2026/2027 24 saatlik Geliştirici Seçenekleri bekleme süresinin (“Süresiz izin ver”) kalıcı olarak nasıl açılacağı, F-Droid'in kimlik doğrulamasını neden eleştirdiği ve Keep Android Open kampanyası.",
+        "cards": [
+          {
+            "badge": "24s Kilidi",
+            "title": "Google'ın 2026/2027 Geliştirici Seçenekleri Akışı",
+            "body": "Geliştirici Seçenekleri'ni etkinleştirin (7× Derleme Numarası) → Doğrulanmamış geliştiricilerden uygulamalara izin ver → Yeniden Başlat → 24s sonra “Süresiz izin ver”i seçin."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid & keepandroidopen.org",
+            "body": "F-Droid, anonim geliştiricileri Google'a devlet kimliği göndermeye zorlamadan yeniden üretilebilir açık kaynaklı APK'lar derler."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Erişilebilirlik & Erişilebilir Mod",
+        "lead": "Erişilebilir Modun nasıl etkinleştirileceği, yüksek kontrastlı güneş Otomatik / Açık / Koyu temasının nasıl yapılandırılacağı ve TalkBack ya da tek dokunuşlu kontrollerin nasıl kullanılacağı."
+      },
+      "tech-sources": {
+        "title": "Teknik: Güncelleme Kaynakları, Ağ & Ayrıştırma",
+        "lead": "Çok kaynaklı birleştirme, gplayapi, F-Droid Index-V2 (RFC 7396), APKMirror .apkm & Cloudflare işleme ve Git platformlarına teknik genel bakış."
+      },
+      "tech-install": {
+        "title": "Teknik: Kurulum, Shizuku, Root & WorkManager",
+        "lead": "UpdateDownloadWorker, 24s önbellek, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller ve geri alma yedeklerine teknik genel bakış."
+      },
+      "tech-security": {
+        "title": "Teknik: Güvenlik, Kriptografi & Gizlilik",
+        "lead": "ApkIntegrityVerifier (v2/v3 imzalar, SHA-256, sürüm düşürme koruması), Google Tink AES-256-GCM, Zip-Slip koruması ve AppJournal gizliliğine teknik genel bakış."
+      },
+      "tech-ui": {
+        "title": "Teknik: Arayüz, Erişilebilirlik & Web Sitesi Mimarisi",
+        "lead": "Material 3 Expressive Compose arayüzü, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, Astro 9 dilli site ve check-a11y.mjs'e teknik genel bakış."
+      },
+      "tech-cicd": {
+        "title": "Teknik: CI/CD, Tek Yapıtlı Sürümler & Sağlama Toplamları",
+        "lead": "Anlamsal sürümleme, PR CI kapıları, release.yml kurallı APK imzalama, SHA256SUMS, Kendini Güncelleyici ve yansı dağıtımına teknik genel bakış."
+      },
+      "tech-versioning": {
+        "title": "Teknik: Sürümleme Standardı (Eski vs. SemVer 2.0.0)",
+        "lead": "ApkUp'ın eski sürümlemesi (v1.46.0'a kadar) ile SemVer 2.0.0 (v1.47.0+), version.properties, Kendini Güncelleyici önceliği, Major kuralları ve worktree yalıtımının teknik karşılaştırması."
+      },
+      "tech-storage": {
+        "title": "Teknik: Veri Depolama, Tercihler, Yedekler, Günlükler & Widget",
+        "lead": "SecurePrefsStore izin listesi, CachedUpdateSnapshot, ApkUpBackupConfig JSON şeması, AppJournal ve UpdatesWidgetProvider'a (Önizleme) teknik genel bakış."
+      },
+      "tech-build": {
+        "title": "Teknik: Derleme Sistemi, R8 & Otomatik Testler",
+        "lead": "Gradle derleme çeşitleri, R8 küçültme/karartma, 413+ birim testi (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) ve lintDebug'a teknik genel bakış."
+      },
+      "tech-i18n": {
+        "title": "Teknik: Yerelleştirme, Weblate & Varlık Hattı",
+        "lead": "9 yerel ayar strings.xml & web sitesi i18n eşliği, Hosted Weblate, değişiklik günlüğü varlık ayrıştırıcısı, Fastlane meta verileri ve uyarlanabilir SVG'lere teknik genel bakış."
+      },
+      "licensing": {
+        "title": "Lisanslama & Üçüncü Taraf Bildirimleri",
+        "lead": "GPL-3.0-or-later, devralınan APKUpdater kodu, zayıf copyleft lisanslarının pratik örnekleri ve dağıtıcıların bağımlılıklar için sağlaması gerekenler."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Erişilebilirlik Beyanı — ApkUp",
+    "metaDesc": "ApkUp için erişilebilirlik taahhüdü, WCAG 2.2 AA & EN 301 549 durumu, Android TalkBack / Voice Access desteği, bilinen sınırlamalar ve geri bildirim süreci.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Erişilebilirlik Beyanı",
+    "lead": "ApkUp, hem Android uygulaması içinde hem de bu web sitesinde Android TalkBack, Voice Access, Switch Access, donanım klavyeleri ve ekran büyütme ile güvenilir çalışma için tasarlanmıştır.",
+    "statusTitle": "Uyumluluk Durumu & Denetim Tarihi",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Hem ApkUp Android uygulaması hem de yardımcı web sitesi, WCAG 2.2 Düzey AA, EN 301 549, Android Erişilebilirlik Yönergeleri ve WAI-ARIA 1.2 ile tam uyumluluğu hedefler (son tam denetim: 24 Kasım 2026).",
+    "appTitle": "Android Uygulaması Erişilebilirlik Özellikleri",
+    "appLead": "Güncellemeler, Uygulamalar, Ayarlar, başlangıç iletişim kutuları, alt sayfalar ve sistem bildirimleri genelinde doğrulandı:",
+    "appItems": [
+      "Taramalar, sıralar ve indirmeler için açıklayıcı contentDescription etiketleri, gruplanmış güncelleme kartları, başlıklar ve canlı bölge durum duyuruları ile eksiksiz Jetpack Compose semantiği.",
+      "Voice Access için WCAG 2.5.3 Ad-Etiket tutarlılığı ve yenilemek için çekme, uzun basarak toplu seçim ve sürükle-bırak kaynak sıralama için tıklama/özel eylem alternatifleri.",
+      "Etkileşimli kontrollerde en az 48 dp dokunma hedefleri, yapılandırılabilir büyük 2 sütunlu uygulama ızgarası (Erişilebilirlik temasında önceden seçili), temiz odak geçişi ve klavyeyle erişilebilir alt sayfalar.",
+      "Standart WCAG 2.2 AA Açık ve Koyu Material 3 paletleri (>= 4.5:1) artı çevrimdışı güneş doğuşu/batışı geçişi, keskin 1.5 dp kenarlıklar ve otomatik Dinamik Renk duraklatması sunan özel Erişilebilirlik AAA teması (>= 7.0:1).",
+      "Animasyonlar, parıltılı yükleyiciler ve görsel efektler genelinde Android azaltılmış hareket ayarlarına temiz şekilde uyar."
+    ],
+    "webTitle": "Web Sitesi Erişilebilirlik Özellikleri",
+    "webLead": "Tüm 9 dilde semantik HTML5 ve bağımlılıksız yerel ARIA kontrolleri ile oluşturuldu:",
+    "webItems": [
+      "Semantik işaretçiler, içeriğe atla gezintisi, klavyeyle erişilebilir menüler/sekmeler/iletişim kutuları ve görünür 3 px odak göstergeleri.",
+      "Klavyeyle tetiklenebilen görsel yakınlaştırma ve iletişim kutusu kapatıldığında odak geri yüklemesiyle birlikte prefers-reduced-motion'a uyan duraklatılabilir ekran görüntüsü vitrini.",
+      "Metinler, vurgular, hatalar, kopyalanan rozetler ve kenarlıklar genelinde doğrulanan üç yönlü tema anahtarı (Koyu, Açık ve WCAG 2.2 AAA >= 7.0:1 Yüksek Kontrast Güneş modu).",
+      "Yatay kaydırma tuzakları olmadan 320 px görünüm alanı genişliğine ve %400 tarayıcı yakınlaştırmasına kadar duyarlı düzen akışı.",
+      "Doğru belge ve bölüm lang niteliklerine ve klavyeyle kaydırılabilen kod ve karşılaştırma tablolarına sahip 9 dilde yerelleştirilmiş arayüzler."
+    ],
+    "limitsTitle": "Bilinen Sınırlamalar & Sürekli Test",
+    "limitsBody": "Yukarı akış depolarından (GitHub veya GitLab sürümleri gibi) dinamik olarak getirilen üçüncü taraf sürüm notları harici geliştiriciler tarafından yazılır ve farklı biçimlendirmeler içerebilir. Android OS sistem istemleri (Geliştirici Seçenekleri, Bilinmeyen uygulamaları yükle ve Shizuku eşleştirme) cihaz üreticisinin sistem arayüzüne bağlıdır. Farklı Android OEM arayüzlerinde cihaz üzerinde TalkBack ve Voice Access ile manuel doğrulama devam etmektedir.",
+    "soloTitle": "Bağımsız Geliştiriciden Kişisel Bir Not",
+    "soloBody": "ApkUp tek bir bağımsız geliştirici tarafından yapılmaktadır. Her özelliği bilgim ve vicdanım elverdiğince mümkün olan en erişilebilir şekilde uygulamaya çalışıyorum — bu süreçte sürekli öğrenmeye devam ederek. Uygulama ve web sitesindeki erişilebilirlik süregelen bir çabadır ve Issues veya Discussions üzerinden topluluktan gelen her bir ipucu, öneri veya yardım eli için içtenlikle minnettarım! ❤️",
+    "soloIssuesCta": "GitHub Issues (İpuçları & Hatalar) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Fikirler & Geri Bildirim) ↗",
+    "feedbackTitle": "Bir Erişilebilirlik Engelini Bildirin",
+    "feedbackLead": "ApkUp içinde veya bu web sitesinde etiketsiz bir düğme, klavye tuzağı, düşük kontrastlı metin veya ekran okuyucu sorunu mu buldunuz? Lütfen doğrudan GitHub'da bildirin.",
+    "feedbackCta": "GitHub'da Erişilebilirlik Sorunu Aç ↗",
+    "feedbackSecondary": "Teknik Politikayı Oku (ACCESSIBILITY.md) ↗"
+  }
+}

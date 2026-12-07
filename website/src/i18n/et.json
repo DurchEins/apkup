@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Mitme allikaga Androidi rakenduste värskendaja",
+    "defaultDescription": "Avatud lähtekoodiga ja privaatsussõbralik Androidi rakenduste värskendaja Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab ja Codeberg jaoks koos vaiksete Shizuku taustavärskendustega.",
+    "skipToContent": "Liigu põhisisu juurde",
+    "backToTop": "Tagasi üles",
+    "copiedToast": "✓ Kopeeritud lõikelauale",
+    "shareTitle": "ApkUp — Mitme allikaga Androidi rakenduste värskendaja",
+    "shareText": "ApkUp: avatud lähtekoodiga Androidi rakenduste värskendaja Google Play, F-Droidi, GitHubi ja muu jaoks — reklaamivaba & Shizuku-valmis.",
+    "devModeTitle": "⚡ ApkUp arendajarežiim"
+  },
+  "nav": {
+    "homeAria": "ApkUp avaleht",
+    "primaryAria": "Põhinavigatsioon",
+    "mobileAria": "Mobiilinavigatsioon",
+    "toggleMenuAria": "Lülita navigatsioonimenüüd",
+    "toggleThemeAria": "Vaheta teemat: Tume, Hele, Hõlbustus AAA (Päikese järgi)",
+    "themeModeDark": "Teema: Tume (lülitu Heledale)",
+    "themeModeLight": "Teema: Hele (lülitu Hõlbustus AAA-le)",
+    "themeModeA11y": "Teema: Hõlbustus AAA Päikese järgi (lülitu Tumedale)",
+    "features": "Funktsioonid",
+    "showcase": "Ülevaade",
+    "sources": "Allikad",
+    "whatsNew": "Mis on uut?",
+    "wiki": "Wiki",
+    "privacy": "Privaatsus",
+    "downloads": "Allalaadimised",
+    "download": "Laadi alla"
+  },
+  "footer": {
+    "navAria": "Jaluse lingid",
+    "downloads": "Allalaadimised",
+    "installUnknownApps": "Tundmatud rakendused",
+    "googleLock": "Google'i 24t lukustus",
+    "whatsNew": "Mis on uut?",
+    "wiki": "Wiki",
+    "sourceChecker": "Allikate kontrollija",
+    "privacy": "Privaatsus",
+    "security": "Turvalisus",
+    "accessibility": "Hõlbustus",
+    "openSourceLicenses": "Avatud lähtekoodi litsentsid",
+    "canonicalRelease": "Ametlik väljalase",
+    "langPickerAria": "Vali keel",
+    "helpTranslate": "Aita tõlkida →"
+  },
+  "kaoBanner": {
+    "warningLabel": "HOIATUS: ANDROIDI SIDELOADING OHUS (2026 / 2027)",
+    "normalText": "Google Play Protect võtab kasutusele kohustusliku arendaja isikutuvastuse ja 24-tunnise Arendaja valikute lukustuse kinnitamata APK-dele.",
+    "miniText": "Google'i 24t arendajalukustus ohustab vaba APK-de sideloadingut.",
+    "ctaLabel": "24t avamisjuhend",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Sulge hoiatusriba selleks seansiks"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later avatud lähtekood",
+    "title": "Iga Androidi rakenduse värskendus. Üks privaatsuskeskne keskus.",
+    "lead": "ApkUp leiab, kontrollib ja installib iseseisvalt rakenduste värskendusi Google Playst, F-Droid Index V2-st, IzzyOnDroidist, APKMirrorist, GitHubist, GitLabist ja Codebergist — ilma reklaamide ja jälgimiseta ning vaiksete Shizuku või Rooti taustapaigaldustega.",
+    "downloadPrefix": "Laadi alla",
+    "downloadSuffix": "APK",
+    "qrCode": "QR-kood",
+    "share": "Jaga",
+    "linkCopied": "Link kopeeritud!",
+    "meta": "Android 10.0 – 17 (API 29+) • Kontrollitud SHA-256 • 9 keelt",
+    "androidDetected": "📱 Installi otse sellesse Android-seadmesse",
+    "sideloadTrigger": "Kuidas installida tundmatuid APK-sid & avada Google'i 24t lukustus?",
+    "popoverTitle": "Kiire installimisjuhend (Android 10–17)",
+    "popoverStep1": "Puudutage allalaaditud APK-d ja lubage „Luba sellest allikast”.",
+    "popoverStep2": "Uus 24t Play Protecti lukustus (2026/27): Arendaja valikud (7× Järgunumber) → Kinnitamata arendajate rakendused → Taaskäivita → 24t järel vali Luba piiramatult.",
+    "popoverInstallGuide": "Installimisjuhend →",
+    "popoverGoogleLock": "Google'i 24t lukustus →",
+    "screenAlt": "ApkUpi Värskenduste ekraan saadaolevate rakenduste värskenduste ja hulgipaigaldamise nupuga",
+    "trust": [
+      "Reklaamideta & telemeetriata",
+      "Sõltumatud värskendusallikad",
+      "APK allkirja kontroll",
+      "Google Tink kohalik krüpteerimine"
+    ]
+  },
+  "bento": {
+    "title": "Loodud vaevatuteks värskendusteks ja krüptograafiliseks usalduseks",
+    "subtitle": "Puhas Material 3 Expressive kasutusmugavus pinnal, mida toetavad kontrollitavad turvakontrollid ja võimas juhtimine pinna all.",
+    "cards": [
+      {
+        "badge": "7+ allikat",
+        "title": "Mitme allika tuvastus prioriteedi & kinnitamisega",
+        "desc": "Kontrollige värskendusi Google Plays, APKMirroris (.apkm + Cloudflare'i varuvariant), F-Droid Index V2-s koos RFC 7396 erinevustega, IzzyOnDroidis, GitHubis, GitLabis (sealhulgas pesastatud alamrühmades) ja Codebergis / ise majutatud Forgejos. Seadke järjekord lohistades ja kinnitage üksikud rakendused soovitud hoidlale."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Vaiksed taustal installimised",
+        "desc": "Puudutusvabad taustapaigaldused Shizuku kaudu (ilma Rootita) või valikulise Rootiga (su), kaitstud ainult Wi-Fi, ainult laadimise ja aktiivse ajavahemiku reeglitega."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Sügavuti kaitstud kontroll",
+        "desc": "Kontrollib APK allkirjasertifikaate installitud rakenduse vastu, valideerib SHA-256 räsid, kontrollib minSdk / ABI ühilduvust, blokeerib versiooni alandamised ja krüpteerib tõendid Google Tink AES-256-GCM abil."
+      },
+      {
+        "badge": "Automaatimport & Tähed",
+        "title": "Obtainiumi, ObtainX-i & Tärnide import",
+        "desc": "Importige automaatselt ApkUpi varukoopiaid koos Obtainiumi, ObtainX-i ja App Watcheri failidega ühe puudutusega, eksportige seadistused JSON-ina või muutke tärniga märgitud GitHubi, GitLabi & Codebergi hoidlad jälgitavateks rakendusteks."
+      },
+      {
+        "badge": "Tagasipööramine + SAF",
+        "title": "Tagasipööramise varukoopiad, Jälgimisnimekiri & Salvesta APK",
+        "desc": "Jälgige installimata rakendusi, varundage olemasolevad APK-d (sealhulgas splitid) enne värskendamist, hoidke kontrollitud allalaadimisi 24t nutikas vahemälus ja eksportige .apk või .apks pakette mis tahes SAF-kausta."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, Eelväljalaske kanalid & Enesevärskendaja",
+        "desc": "Brand Amber & Off-White teemad, valikuline Dynamic Color (Material You), kohanduv tahvelarvuti navigeerimisriba, seadistatavad Beta/RC/Alpha/Nightly kanalid rakenduse kohta ning kontrollitud SHA256SUMS enesevärskendaja koos valikulise Beta-kanaliga."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Loodud pöidlatsooni ergonoomikale",
+    "subtitle": "Tutvuge tõelise rakenduse liidesega — vahetage allpool ekraane või puudutage telefoni eelvaadet suurendamiseks.",
+    "tablistAria": "Rakenduse ekraanipildid",
+    "pauseAria": "Peata ekraanipiltide automaatne vahetumine",
+    "playAria": "Jätka ekraanipiltide automaatset vahetumist",
+    "lightboxAria": "Ekraanipildi eelvaade",
+    "closePreviewAria": "Sulge eelvaade",
+    "screens": {
+      "updates": {
+        "label": "Värskendused",
+        "title": "Üks puudutus värskendamiseks või pika vajutusega hulgivalik",
+        "desc": "Vaadake versioonimuutusi, väljalaskemärkmeid, allikasilte ja reaalajas WorkManageri ETA edenemist ühes rahulikus Material 3 Expressive vaates.",
+        "alt": "ApkUpi Värskenduste ekraan"
+      },
+      "details": {
+        "label": "Värskenduse üksikasjad",
+        "title": "Täielik läbipaistvus enne igat installimist",
+        "desc": "Kontrollige muudatuste logisid, salvestage üksikuid APK-sid või .apks pakette, jätke konkreetne versioon vahele või eirake rakendust jäädavalt.",
+        "alt": "ApkUpi Värskenduse üksikasjade ekraan"
+      },
+      "apps-list": {
+        "label": "Rakenduste loend",
+        "title": "Hallake installitud kasutaja- & süsteemirakendusi",
+        "desc": "Selge eraldatus Kasutaja ja Süsteemi rakenduste vahel koos kohese otsingu, A–Z jaotiste, Jälgimisnimekirja ja allikafiltritega.",
+        "alt": "ApkUpi Rakenduste loendi ekraan"
+      },
+      "apps-grid": {
+        "label": "Rakenduste ruudustik",
+        "title": "Vahetage kompaktse ruudustiku ja üksikasjaliku loendi vahel",
+        "desc": "Muutke kuvatihedust lennult ja filtreerige GitHub/Sideload, Jälgitavad või Hiljuti värskendatud järgi.",
+        "alt": "ApkUpi Rakenduste ruudustiku ekraan"
+      },
+      "app-actions": {
+        "label": "Rakenduse toimingud",
+        "title": "Kohandatud seosed, eelväljalaske kanalid & allika kinnitamine",
+        "desc": "Kinnitage üksikud rakendused eelistatud allikale, seadistage Beta/RC/Alpha/Nightly kanaleid või siduge kohandatud GitHubi/GitLabi/Codebergi hoidlaid.",
+        "alt": "ApkUpi Rakenduse toimingute ekraan"
+      },
+      "sources": {
+        "label": "Allikad & Teema",
+        "title": "Järjestage allikaid & kohandage Material 3 Expressive'i",
+        "desc": "Määrake allikate prioriteet lohistades, lülitage Dynamic Colorit (Material You) või valige Tumeda, Off-White Heleda ja Süsteemi teema vahel.",
+        "alt": "ApkUpi Allikate & Teema ekraan"
+      },
+      "schedule": {
+        "label": "Taust & Shizuku",
+        "title": "Valikulised Shizuku & Rooti vaiksed taustavärskendused",
+        "desc": "Seadistage ainult Wi-Fi ja laadimise kaitsed, aktiivsed ajavahemikud, automaatsed tagasipööramise varukoopiad ning Shizuku või Rooti (su) installimised.",
+        "alt": "ApkUpi Tausta & Shizuku ekraan"
+      },
+      "about": {
+        "label": "Varundamine & Teave",
+        "title": "Obtainiumi sünkroonimine, enesevärskendaja & Beta-kanal",
+        "desc": "Importige/eksportige Obtainiumi JSON-seadistusi, varundage kõik seaded, eksportige puhastatud diagnostikalogisid või liituge ApkUpi beetaväljalasetega.",
+        "alt": "ApkUpi Varundamise & Teabe ekraan"
+      },
+      "whats-new": {
+        "label": "Mis on uut",
+        "title": "Kuude kaupa rühmitatud rakendusesisene muudatuste logi",
+        "desc": "Puhtad väljalaskemärkmed tegelike väljalaskekuude kaupa koos esiletõstmise ribade ja kasutajasõbralike selgitustega.",
+        "alt": "ApkUpi Mis on uut ekraan"
+      },
+      "history": {
+        "label": "Värskenduste ajalugu",
+        "title": "Värskenduste ajalugu tagasipööramise varukoopiatega",
+        "desc": "Iga värskendus logitakse kohalikult koos kiirete tagasipööramise linkidega, et taastada vajadusel eelmised versioonid.",
+        "alt": "ApkUpi Värskenduste ajaloo ekraan"
+      }
+    }
+  },
+  "sources": {
+    "title": "Kõik teie rakenduste allikad, ühendatud & prioriseeritud",
+    "subtitle": "Esimese käivituse allikanõusolek tagab null välist päringut seni, kuni valite, mida lubada. Järjestage prioriteete globaalselt või kinnitage üksikuid rakendusi.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Väljalasked",
+        "desc": "Sisseehitatud FOSS-seosed, koondatud GraphQL-kontrollid valikulise PAT-iga, Regex-failifiltrid ja SHA-256 kontroll."
+      },
+      "gitlab": {
+        "tag": "Pesastatud alamrühmad",
+        "desc": "Toetab gitlab.com-i ja ise majutatud instantsid, sealhulgas mitmetasandilisi alamrühmade teid ja hosti järgi isoleeritud tõendeid."
+      },
+      "codeberg": {
+        "tag": "Ise majutamiseks valmis",
+        "desc": "Jälgige väljalaskeid otse Codebergist, Forgejost või Giteast koos automaatse arhitektuurituvastusega."
+      },
+      "fdroid": {
+        "tag": "RFC 7396 Diffs + TOFU",
+        "desc": "Algupärane Index V2 mootor järkjärguliste erinevustega, krüptograafilise JAR-sertifikaadi kontrolliga ja kohandatud HTTPS-hoidlate eelseadetega."
+      },
+      "izzy": {
+        "tag": "Allkirjastatud Index V2",
+        "desc": "Lekkevaba kohalik versioonivõrdlus allkirjastatud IzzyOnDroidi indeksitega — teie rakenduste loend jääb teie seadmesse."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Otsesed rakendusesisesed allalaadimised ja .apkm split-pakettide lahtipakkimine koos automaatse Cloudflare WebView & brauseri varuvariandiga."
+      },
+      "playstore": {
+        "tag": "Anonüümne Delta",
+        "desc": "Otsesed seadmesisesed anonüümsed Play Store'i seansid (ilma välise jaotusserverita) minimeeritud seadmeprofiiliga — Google'i kontot pole vaja."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Kontrollib ametlikke GitHubi väljalaskeid koos SHA256SUMS + sertifikaadikontrolli ja valikulise Beta-kanaliga."
+      }
+    },
+    "quickTest": {
+      "title": "Kiire URL-i test:",
+      "placeholder": "https://github.com/owner/repo või https://gitlab.com/group/sub/repo",
+      "ariaLabel": "Hoidla või poe URL",
+      "checkerLink": "Obtainium JSON-i kontrollija →",
+      "hint": "Klõpsake eelseadistusel või kleepige mis tahes hoidla URL",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Toetatud loomupäraselt — toetab GraphQL-i koondamist (PAT-iga), failide Regex-filtreid ja SHA-256 kontrolli."
+        },
+        "gitlab": {
+          "source": "GitLab (sh alamrühmad)",
+          "msg": "Toetatud loomupäraselt — käsitleb mitmetasandilisi alamrühmade teid ja hosti järgi isoleeritud isiklikke juurdepääsutõendeid."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Toetatud loomupäraselt — automaatne ABI sobitamine ja kohandatud ise majutatud Forgejo/Gitea instantside tugi."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Toetatud loomupäraselt — kasutab RFC 7396 järkjärgulisi erinevusi koos krüptograafilise JAR-sõrmejälje kontrolliga."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Toetatud loomupäraselt — otsesed rakendusesisesed allalaadimised, .apkm split-pakettide lahtipakkimine ja Cloudflare WebView varuvariant."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Toetatud anonüümselt — kontrollib ühilduvaid värskendusi otse seadmes ilma Google'i konto või välise jaotusserverita."
+        },
+        "custom": {
+          "source": "Kohandatud host",
+          "msg": "Võib olla ise majutatud GitLab, Forgejo või kohandatud HTTPS F-Droid hoidla — lisage see Seadetes Kohandatud hoidla sidumise või F-Droid ?fingerprint= kaudu."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Valikuline • Shizuku või Root (su)",
+      "title": "Valikulised vaiksed taustavärskendused",
+      "desc": "Tavalised Androidi paigaldused töötavad kohe ilma lisaseadistusteta. Kui soovite käed-vaba taustapaigaldusi, siduge ApkUp Shizukuga (ilma Rootita) või lubage valikuline Root (su) koos Wi-Fi ja laadimise kaitsetega.",
+      "modeAria": "Installimisrežiim",
+      "shizukuBtn": "Shizuku (Ilma Rootita)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Shizuku seadistusjuhend",
+      "rootGuideBtn": "Rooti & taustajuhend",
+      "shizukuSteps": [
+        {
+          "title": "Käivitage Shizuku juhtmevaba silumise kaudu",
+          "desc": "Lubage Shizuku Android 11+ seadmes vähem kui minutiga ilma alglaadurit avamata."
+        },
+        {
+          "title": "Andke ApkUpile luba & seadke kaitsed",
+          "desc": "Lülitage Seadetes sisse vaiksed värskendused ning seadistage ainult Wi-Fi, ainult laadimise ja vaiksete tundide reeglid."
+        },
+        {
+          "title": "Kontrollitud automaatinstallimine tagasipööramise kaitsega",
+          "desc": "Iga APK läbib esmalt v2/v3 allkirja- ja ühilduvuskontrollid koos valikulise värskenduseelse varukoopiaga."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Andke Superuseri (su) õigus üks kord",
+          "desc": "Valige ApkUpi Seadetes Root (su) ja kinnitage Magiski / KernelSU / APatchi viip."
+        },
+        {
+          "title": "Otsene pm-install ilma Shizuku teenuseta",
+          "desc": "Töötab kohe pärast igat taaskäivitamist ilma juhtmevaba silumise või ADB sidumiseta."
+        },
+        {
+          "title": "Ühe puudutusega kohapealsed tagasipööramised",
+          "desc": "Root võimaldab sujuvaid alandamisi (-d) otse Värskenduste ajaloost, kui rakenduse värskendusel esineb tõrkeid."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Laadi ApkUp alla",
+    "subtitle": "Nõuab vähemalt Android 10.0 (API 29). GitHub Releases on peamine ametlik järk koos vastava SHA256SUMS failiga.",
+    "recommended": "Soovitatav",
+    "cardTitle": "GitHub Releases (Otsene allkirjastatud APK)",
+    "cardDesc": "Ametlik CI-allkirjastatud väljalaskefail koos SHA256SUMS kontrolli ja sisseehitatud enesevärskendaja toega.",
+    "downloadPrefix": "Laadi alla",
+    "downloadSuffix": "APK",
+    "qrCode": "QR-kood",
+    "whatsNew": "Mis on uut?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABI-d: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Miks ApkUp?",
+    "installUnknownApps": "Tundmatud rakendused",
+    "googleLock": "Google'i 24t lukustus",
+    "mirrorsTitle": "Alternatiivsed peeglid & kontrollsummad",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store & reaalajas SHA-256 kontroll.",
+    "mirrorsBtn": "Kõik 8 peeglit & SHA-256 →",
+    "supportTitle": "Toeta ApkUpi arendust",
+    "supportDesc": "ApkUp on tasuta, reklaamivaba ja avatud lähtekoodiga. Kui see säästab teie aega rakenduste ajakohasena hoidmisel, kaaluge hoidlale tähe panemist GitHubis või kohvi ostmist.",
+    "starOnGithub": "Täht GitHubis",
+    "shareWebsite": "Jaga veebisaiti",
+    "linkCopied": "Link kopeeritud!"
+  },
+  "permissions": {
+    "title": "Läbipaistvad load & kohalik krüpteerimine",
+    "subtitle": "Iga Androidi luba failist AndroidManifest.xml on selgitatud lihtsas keeles. Eelistused ja valikulised tõendid on krüpteeritud Google Tinki (AES-256-GCM) abil.",
+    "privacyLink": "Privaatsuspoliitika →",
+    "securityLink": "Turvaarhitektuur →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Installitud rakenduste & allkirjasertifikaatide kontroll",
+        "desc": "Kasutatakse rangelt seadmes paketinimede, versioonikoodide ja v2/v3 allkirjasertifikaatide lugemiseks, et ApkUp saaks tuvastada värskendusi ja blokeerida sertifikaatide mittevastavused enne installimist."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Kontrollitud APK-de installimine & sujuvad värskendused",
+        "desc": "Vajalik kontrollitud pakettide üleandmiseks süsteemi PackageInstallerile või volitatud Shizuku seansile ning järelevalveta värskenduste sujuvaks rakendamiseks Android 12+ seadmetes."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Rakenduste desinstallimine & juhendatud Rootita tagasipööramised",
+        "desc": "Kasutatakse ainult siis, kui käivitate selgesõnaliselt rakenduse desinstallimise või kaheetapilise Rootita tagasipööramise vanema varundatud APK versiooni taastamiseks."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Värskenduste toomine ainult lubatud allikatest",
+        "desc": "Enne esimese käivituse allikanõusolekut ei tehta ühtegi välist päringut. Kasutatakse ainult lubatud allikate päringuteks üle HTTPS-i ja ainult Wi-Fi reeglite jõustamiseks."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Usaldusväärsed hulgiallalaadimised reaalajas ETA-ga",
+        "desc": "Toetab AndroidX WorkManageri andmesünkroonimise esiplaaniteenuseid ja kasutaja algatatud edastustöid, et suured mitme rakenduse värskenduspaketid lõppeksid usaldusväärselt."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Valikulised värskendushoiatused & haptiline tagasiside",
+        "desc": "Valikuline luba teavitada teid saadaolevatest värskendustest, taustapaigalduste kokkuvõtetest ja allalaadimise edenemisest koos peene haptilise tagasisidega."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Valikuline taustakontrolli töökindlus",
+        "desc": "Valikuline erand, mille saate Seadetes anda, et agressiivsed tootjate akusäästjad ei lükkaks edasi ajastatud taustakontrolle ega vaiksete tundide järeltöid."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Tapjacking-kaitse installimise ajal",
+        "desc": "Takistab pahatahtlikel kolmandate osapoolte ekraaniülekatetel varjata tundlikke installimis- või lubade dialooge, kui ApkUp on aktiivne."
+      }
+    }
+  },
+  "faq": {
+    "title": "Korduma kippuvad küsimused",
+    "subtitle": "Selged vastused lubade, allkirjakontrollide, privaatsuse ja teistest värskendajatest ülemineku kohta.",
+    "wikiCta": "Kas vajate samm-sammulisi juhendeid? Avage ApkUp Wiki →",
+    "items": [
+      {
+        "q": "Kas vaiksete taustavärskenduste jaoks on vaja Rooti?",
+        "a": "Ei. ApkUp toetab kohe Shizukut, mis annab kõrgendatud PackageInstalleri õigused tavalisel Androidil (Android 11+ juhtmevaba silumise või ADB kaudu) ilma seadet rootimata. Valikuline Root (su) on samuti toetatud kasutajatele, kellel on juba rootitud seade või kes soovivad ühe puudutusega kohapealseid tagasipööramisi."
+      },
+      {
+        "q": "Kas Google Play Store'i kontrollimine nõuab minu Google'i kontot?",
+        "a": "Ei. ApkUp loob anonüümsed Play Store'i seansid otse seadmes (ükski kolmanda osapoole jaotusserver ei näe teie päringuid) koos privaatsust säästva seadme ühilduvusprofiiliga (CPU ABI, Android SDK, ekraanitihedus ja keel), et tuua ühilduvaid värskendusi ilma isikliku sisselogimiseta."
+      },
+      {
+        "q": "Kuidas kaitseb ApkUp mind rikutud või sobimatute APK-de eest?",
+        "a": "Enne mis tahes installija käivitamist kontrollib ApkUp krüptograafiliselt APK Signature Scheme v2/v3 sertifikaate installitud rakenduse vastu, valideerib SHA-256 räsid ja allkirjastatud F-Droidi indeksid, blokeerib versiooni alandamised, kontrollib minSdk/ABI ühilduvust ja isoleerib .apkm lahtipakkimise Zip-Slip ja lahtipakkimispommide vastu."
+      },
+      {
+        "q": "Kas saan oma jälgitavad rakendused üle tuua Obtainiumist või App Watcherist?",
+        "a": "Jah. ApkUp sisaldab interaktiivset Obtainiumi JSON-i impordi eelvaadet (rakenduste seostele, kohandatud F-Droidi hoidlatele ja jälgimisnimekirja kandidaatidele) ning Obtainiumi JSON-eksporti ja otsest App Watcheri jälgimisnimekirja importi."
+      },
+      {
+        "q": "Kuidas töötavad ApkUpi enesevärskendused ja Beta-kanal?",
+        "a": "ApkUp kontrollib ametlikke GitHubi väljalaskeid (vaikimisi ainult stabiilseid) ning valideerib enne enda värskendamist SHA256SUMS räsid ja allkirjasertifikaadid. Jaotises Seaded → Teave saate igal ajal Beta-kanaliga liituda ja loobumisel puhtalt stabiilsele versioonile naasta."
+      },
+      {
+        "q": "Kas ApkUp kogub analüütikat, krahhilogisid või telemeetriat?",
+        "a": "Null. ApkUpil pole arendaja taustaserverit, reklaame, analüütika SDK-sid ega telemeetriat. Esimese käivituse allikanõusolek tagab, et enne allikate valimist ei tehta ühtegi võrgupäringut ning eelistused ja tõendid on krüpteeritud Google Tinkiga (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Skannige Androidis allalaadimiseks",
+    "closeAria": "Sulge QR-dialoog",
+    "whatsNewPrefix": "Mis on uut versioonis",
+    "fullChangelog": "Täielik muudatuste logi →",
+    "hint": "Viitab otse uusimale allkirjastatud GitHub Release APK-le."
+  },
+  "downloadsPage": {
+    "title": "Allalaadimised, peeglid & SHA-256 kontroll — ApkUp",
+    "metaDesc": "Laadige GitHub Releasesist alla ametlik allkirjastatud ApkUp APK, kontrollige SHA256SUMS summasid ja sirvige kõiki 8 ametlikku ja kogukonna peeglit.",
+    "h1": "Allalaadimised, peeglid & kontroll",
+    "lead": "Ühe artefakti põhimõte: GitHub Releases pakub ametlikku CI-allkirjastatud APK-d ja SHA-256 kontrollsummat. Allpool leiate reaalajas kontrolli ja kõik 8 peeglit.",
+    "canonicalBadge": "Ametlik allkirjastatud CI-järk",
+    "cardTitle": "GitHub Releases (Otsene allkirjastatud APK)",
+    "cardDesc": "Universaalne APK sisseehitatud enesevärskendaja ja krüptograafilise SHA-256 kontrolliga.",
+    "downloadPrefix": "Laadi alla",
+    "downloadSuffix": "APK",
+    "whatsNew": "Mis on uut?",
+    "installUnknown": "Tundmatute rakenduste installimine →",
+    "googleLock": "Google'i 24t lukustus →",
+    "shaTitle": "Reaalajas SHA-256 kontrollsumma",
+    "shaHelpAria": "Mis on SHA-256?",
+    "shaHelpBody": "SHA-256 kontrollsumma on APK unikaalne 64-kohaline digitaalne sõrmejälg. Kui kasvõi üksainus bait on muudetud või rikutud, siis räsi ei ühti.",
+    "shaHelpWiki": "Lugege täielikku juhendit Wikist →",
+    "shaLead": "Uusima allkirjastatud APK-faili reaalajas SHA-256 räsi GitHub Releasesist.",
+    "shaLoading": "SHA-256 laadimine…",
+    "shaUnavailable": "Kontrollsumma pole saadaval — avage SHA256SUMS GitHub Releasesis.",
+    "shaComparePlaceholder": "Kleepige kohalik SHA-256 kontrollimiseks…",
+    "shaCompareAria": "Kleepige kohalik SHA-256 räsi kontrollimiseks",
+    "shaMatch": "Ühtib ✓",
+    "shaMismatch": "Ei ühti ✕",
+    "copy": "Kopeeri",
+    "copied": "Kopeeritud ✓",
+    "cmdTitle": "Kohaliku kontrolli käsud",
+    "cmdHelpAria": "Kuidas kohaliku kontrolli käsud töötavad?",
+    "cmdHelpBody": "Käivitage oma operatsioonisüsteemi käsk kaustas Allalaadimised, et arvutada faili SHA-256 räsi ja võrrelda seda vasakul oleva ametliku kontrollsummaga.",
+    "cmdHelpWiki": "Samm-sammuline juhend Wikis →",
+    "officialMirrorsTitle": "Ametlikud peeglid",
+    "officialMirrorsLead": "Hallatakse otse kõrvuti GitHub Releasesiga.",
+    "communityMirrorsTitle": "Kogukonna poed & kataloogid",
+    "communityMirrorsLead": "Kolmandate osapoolte platvormid ja kataloogid, mis indekseerivad või majutavad ApkUpi.",
+    "mirrorBadges": {
+      "Zapstore": "Allkirjastatud Nostr-väljalasked",
+      "GitLab Releases": "Ametlik peegel",
+      "APKPure": "Viivitusega värskendused",
+      "itch.io": "Otsene APK allalaadimine",
+      "Appteka": "Aegunud",
+      "Komi Store": "FOSS pood",
+      "AlternativeTo": "Arvustused & info",
+      "Amazon Appstore": "Aegunud"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Detsentraliseeritud Nostr-põhine Androidi rakendustepood krüptograafiliste arendajaallkirjadega.",
+      "GitLab Releases": "Täielik lähtekoodi peegel & automatiseeritud väljalaskepeegel, sünkroonitud main-harust.",
+      "APKPure": "Kolmanda osapoole APK-peegel käsitsi ülevaatuse järjekorraga; värskendused võivad saabuda viivitusega.",
+      "itch.io": "Sõltumatu levitamisleht otsese APK allalaadimise & versioonimärkmetega.",
+      "Appteka": "Pärandkirje — ei saa enam praeguseid järke. Eelistage GitHub Releasesi.",
+      "Komi Store": "Kogukonna kureeritud FOSS Androidi rakendustepood.",
+      "AlternativeTo": "Kogukonna arvustused, funktsioonisildid ja avatud lähtekoodiga alternatiivide loend.",
+      "Amazon Appstore": "Pärandkirje — ei saa enam praeguseid järke. Eelistage GitHub Releasesi."
+    }
+  },
+  "changelogPage": {
+    "title": "Mis on uut? — ApkUp",
+    "metaDesc": "Igakuine väljalaskeajalugu, mis on sünkroonitud ApkUpi avaldatud rakendusesisesest muudatuste logist.",
+    "h1": "Mis on uut?",
+    "lead": "Igakuine väljalaskeajalugu, mis on sünkroonitud ApkUpi avaldatud rakendusesisesest muudatuste logist. Klõpsake allpool suvalisel kuul laiendamiseks või ahendamiseks.",
+    "langNote": "Allolevad väljalaskemärkmed kuvatakse inglise keeles (avaldatud rakendusesisese muudatuste logi keeles).",
+    "filterAria": "Filtreeri väljalaskeid",
+    "filterAll": "Kõik väljalasked",
+    "filterFeature": "Funktsioonivärskendus",
+    "filterPatch": "Paik & parandus",
+    "searchPlaceholder": "Filtreeri muudatuste logi…",
+    "searchAria": "Filtreeri muudatuste logi",
+    "releasesWord": "väljalaset"
+  },
+  "comparePage": {
+    "title": "Miks ApkUp? Võrdlus & Allikate kontrollija — ApkUp",
+    "metaDesc": "Võrrelge ApkUpi Obtainiumi, Aurora Store'i & F-Droidiga ning testige oma Obtainiumi JSON-eksporti 100% võrguühenduseta.",
+    "h1": "Miks ApkUp? Funktsioonide võrdlus",
+    "lead": "Kuidas ApkUp ühendab automaatse mitme allika tuvastamise, krüptograafilise kontrolli ja Obtainiumi koostalitlusvõime võrreldes eraldiseisvate värskendajate ja poodidega.",
+    "thCapability": "Võimekus / Funktsioon",
+    "rows": [
+      {
+        "cap": "Seadistusvaba värskenduste otsing juba installitud rakendustele",
+        "apkup": "✓ Automaatne (7 allikat)",
+        "obt": "✕ Käsitsi URL rakenduse kohta",
+        "aur": "✓ Ainult Play Store",
+        "fdr": "✓ Ainult F-Droid"
+      },
+      {
+        "cap": "Ühtne ökosüsteem (Play Store + FOSS + Git-keskkonnad + APKMirror ühes rakenduses)",
+        "apkup": "✓ Kõik ühendatud",
+        "obt": "◐ Play Store puudub",
+        "aur": "✕ Ainult Play Store",
+        "fdr": "✕ Ainult F-Droid"
+      },
+      {
+        "cap": "Anonüümsed Google Play Store'i värskendused ilma Google'i kontota",
+        "apkup": "✓ Sisseehitatud (Aurora Delta)",
+        "obt": "✕ Pole toetatud",
+        "aur": "✓ Sisseehitatud",
+        "fdr": "✕ Pole toetatud"
+      },
+      {
+        "cap": "Otsesed rakendusesisesed APKMirrori allalaadimised & .apkm split-pakettide installimine",
+        "apkup": "✓ Algupärane + Cloudflare WebView",
+        "obt": "◐ Ainult versiooni jälgimine",
+        "aur": "✕ Pole toetatud",
+        "fdr": "✕ Pole toetatud"
+      },
+      {
+        "cap": "F-Droid Index V2 järkjärgulised erinevused (RFC 7396) & X.509 TOFU sertifikaadi kinnitamine",
+        "apkup": "✓ Algupärane Index V2 + Diffs",
+        "obt": "◐ Täisindeksi allalaadimine",
+        "aur": "✕ Pole toetatud",
+        "fdr": "✓ Algupärane Index V2"
+      },
+      {
+        "cap": "Koondatud GitHubi GraphQL-päringud, pesastatud GitLabi alamrühmad & Codeberg/Forgejo",
+        "apkup": "✓ Täielik tugi + Regex-filtrid",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Pole toetatud",
+        "fdr": "✕ Pole toetatud"
+      },
+      {
+        "cap": "Globaalne allikate prioriteet (Lohistamine) & rakendusepõhine allika kinnitamine varuvariandiga",
+        "apkup": "✓ Prioriteet + Kinnitamine",
+        "obt": "✕ Üks allikas rakenduse kohta",
+        "aur": "✕ Üks allikas",
+        "fdr": "◐ Ainult hoidla prioriteet"
+      },
+      {
+        "cap": "Installimiseelne APK Signature Scheme v2/v3 kontroll & alandamise kaitse",
+        "apkup": "✓ Installimiseelne apksig kontroll",
+        "obt": "◐ Ainult Android OS viip",
+        "aur": "◐ Ainult Android OS viip",
+        "fdr": "✓ Hoidlaindeksi allkiri"
+      },
+      {
+        "cap": "Automaatsed kohalikud APK tagasipööramise varukoopiad (sh split APK-d) enne värskendamist",
+        "apkup": "✓ Kuni 2 GB + 1-puudutusega tagasipööramine",
+        "obt": "✕ Pole saadaval",
+        "aur": "✕ Pole saadaval",
+        "fdr": "◐ Ainult hoidla arhiiv"
+      },
+      {
+        "cap": "Installimiseelne minSdk & CPU ABI arhitektuuri ühilduvuse kaitse",
+        "apkup": "✓ Ennetab installitsükleid",
+        "obt": "◐ Failinime sobitamine",
+        "aur": "✓ Seadmeprofiil",
+        "fdr": "✓ Indeksi metaandmed"
+      },
+      {
+        "cap": "Rakendusepõhised & globaalsed eelväljalaske kanalid (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 täpset kanalit",
+        "obt": "◐ Üldine eelväljalaske lüliti",
+        "aur": "✕ Ainult stabiilne / Play rada",
+        "fdr": "◐ Ebastabiilne lüliti"
+      },
+      {
+        "cap": "Vaiksed taustavärskendused Shizuku (ilma Rootita) & valikulise Rooti (su) kaudu",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Eesõigusega laiendus"
+      },
+      {
+        "cap": "Aktiivsed taustaajavahemikud, vaiksed tunnid & Wi-Fi / laadimise kaitsed",
+        "apkup": "✓ Ajavahemikud + järelejõudmine",
+        "obt": "◐ Intervall + Wi-Fi/laadimine",
+        "aur": "◐ Ainult intervall",
+        "fdr": "◐ Ainult Wi-Fi / laadimine"
+      },
+      {
+        "cap": "Jälgimisnimekiri installimata rakendustele + Obtainiumi & App Watcheri import/eksport",
+        "apkup": "✓ Kahesuunaline Obtainium + Watcher",
+        "obt": "✓ Ainult jälgitavad rakendused + JSON",
+        "aur": "✕ Obtainiumi sünkroonimine puudub",
+        "fdr": "✕ Obtainiumi sünkroonimine puudub"
+      },
+      {
+        "cap": "Üksikute .apk või split .apks pakettide eksport mis tahes SAF-kausta & 24t vahemälu",
+        "apkup": "✓ Salvesta APK / .apks + 24t vahemälu",
+        "obt": "◐ Tavaline allalaadimiskaust",
+        "aur": "✓ Paketi eksport",
+        "fdr": "◐ Ainult vahemälu"
+      },
+      {
+        "cap": "Riistvarapõhine Google Tink AES-256-GCM tõendikrüpteerimine & hosti isolatsioon",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Rakenduse salvestusruum",
+        "aur": "◐ Rakenduse salvestusruum",
+        "fdr": "✓ Tõendeid pole vaja"
+      }
+    ],
+    "checkerTitle": "Obtainiumi & Allikate kontrollija",
+    "checkerLead": "100% võrguühenduseta teie brauseris — midagi ei laadita üles. Kleepige Obtainiumi JSON-eksport või valige fail, et vaadata eelvaadet, kuidas ApkUp teie rakendusi ja kohandatud F-Droidi hoidlaid kaardistab.",
+    "chooseFile": "Vali Obtainium JSON-fail",
+    "loadSample": "Laadi näidiseksport",
+    "textareaAria": "Obtainium JSON-ekspordi sisu",
+    "report": {
+      "invalidJson": "Vigane JSON-vorming. Palun kontrollige oma Obtainiumi eksporti.",
+      "appsFound": "rakendust analüüsitud",
+      "supported": "Toetatud",
+      "custom": "Kohandatud / Varuvariant",
+      "empty": "JSON-ist ei leitud apps-massiivi."
+    }
+  },
+  "privacyPage": {
+    "title": "Privaatsuspoliitika — ApkUp",
+    "metaDesc": "Null telemeetriat, seadmesisene salvestus ja krüpteeritud mandaadiandmed ApkUpi jaoks.",
+    "h1": "Privaatsuspoliitika",
+    "lead": "Viimati uuendatud: 24. november 2026 • Põhineb failil PRIVACY.md ApkUpi hoidlas.",
+    "onDeviceBadge": "✓ 100% Seadmes",
+    "onDeviceItems": [
+      "Rakenduste skannimine, versioonide sobitamine & SHA-256 kontroll",
+      "Riistvarapõhised Google Tinki (AES-256-GCM) tõendid"
+    ],
+    "neverSentBadge": "✕ Ei saadeta kunagi",
+    "neverSentItems": [
+      "Null telemeetriat, krahhijälgijaid või reklaami-ID-sid",
+      "Puudub arendaja taustaserver, kasutajakontod või analüütika"
+    ],
+    "s1Title": "1. Puudub arendaja taustaserver, analüütika ja reklaamid",
+    "s1Items": [
+      "Puuduvad ApkUpi serverid, puhverserverid või andmebaasid, mis logiksid kasutajate päringuid või IP-aadresse.",
+      "Puudub registreerimine, kasutajakontod, krahhijälgijad (Firebase, Sentry, Crashlytics) või käitumistelemeetria.",
+      "Ei kogu kunagi IMEI-d, riistvara seerianumbreid, MAC-aadresse ega reklaami-ID-sid."
+    ],
+    "s2Title": "2. Selgesõnaline allikanõusolek & Võrgutegevus",
+    "s2Items": [
+      "Esimesel käivitamisel kuvab ApkUp dialoogi Valige värskendusallikad — enne seda ei tehta ühtegi välist päringut.",
+      "F-Droidi & IzzyOnDroidi indeksid laaditakse alla ja võrreldakse kohalikult teie seadmes ilma teie rakenduste loendit saatmata.",
+      "Google Play kontrollid loovad anonüümsed seansid otse seadmes ilma kolmanda osapoole jaotusserverita, kasutades minimeeritud ühilduvusprofiili — isiklikku Google'i kontot ei kasutata."
+    ],
+    "s3Title": "3. Krüpteeritud kohalik salvestusruum & Auditeerimine",
+    "s3Body": "Kõik eelistused, seosed ja valikulised API-tõendid krüpteeritakse puhkeolekus Google Tinki (AES-256-GCM) kaudu Android Keystore'i toel. Pilvevarukoopiad ja krüpteerimata HTTP on keelatud.",
+    "s4Title": "4. Kaasnev veebisait (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Majutatud staatiliselt GitHub Pagesis (github.io) ilma esimese osapoole jälgimisküpsiste, analüütika SDK-de või reklaamivõrgustiketa.",
+      "Toetuse jaotis manustab ametliku reaalajas GitHub Sponsors nupu (<iframe> aadressilt github.com/sponsors/DurchEins/button), mis saadab laadimisel brauseripäringu GitHubile.",
+      "Valikulised kliendipoolsed GitHub API (api.github.com) päringud toovad uusima väljalaske metaandmed ja tähtede arvu; lehe tüpograafia edastab Google Fonts."
+    ],
+    "viewGithub": "Vaata PRIVACY.md GitHubis"
+  },
+  "securityPage": {
+    "title": "Turvapoliitika — ApkUp",
+    "metaDesc": "Toetatud versioonid, krüptograafiline APK allkirja & SHA-256 kontroll ning vastutustundlik haavatavustest teatamine ApkUpi jaoks.",
+    "shieldBadge": "Null jälgimist • APK allkiri v2/v3",
+    "h1": "Turvapoliitika & Arhitektuur",
+    "lead": "Täielik turvadokumentatsioon faili SECURITY.md põhjal — hõlmab toetatud versioone, krüptograafilist kontrolli ja vastutustundlikku haavatavustest teatamist.",
+    "supportedTitle": "Toetatud versioonid",
+    "supportedLead": "Pakume aktiivselt turbeparandusi järgmistele ApkUpi versioonidele:",
+    "thVersion": "Versioon",
+    "thStatus": "Olek",
+    "orNewer": "või uuem",
+    "statusSupported": "✓ Toetatud",
+    "statusEol": "✕ Tugi lõppenud",
+    "archTitle": "Sügavuti kaitstud turvaarhitektuur",
+    "archLead": "ApkUp jõustab mitmekihilise kontrolli igas värskenduse elutsükli etapis:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Krüptograafiline APK allkirja kontroll",
+        "body": "Enne mis tahes allalaaditud APK või .apkm split-paketi üleandmist PackageInstallerile, Shizukule või Rootile (su) kontrollib ApkIntegrityVerifier APK Signature Scheme v2/v3 allkirjasertifikaate hetkel installitud rakenduse vastu ning blokeerib sertifikaadi mittevastavused või versiooni alandamised."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Allkirjastatud F-Droidi / IzzyOnDroidi indeksid & SHA-256 kontrollsummad",
+        "body": "Hoidlate indekseid (entry.jar / index-v1.jar) kontrollitakse kinnitatud 64-kohaliste heksadetsimaalsete SHA-256 X.509 allkirjasertifikaadi sõrmejälgede vastu ning allalaaditud APK-d (sealhulgas ApkUpi enesevärskendused SHA256SUMS kaudu) valideeritakse oodatavate SHA-256 räside vastu."
+      },
+      {
+        "badge": "Zip-Slip kaitse + cacheDir",
+        "title": "Tugevdatud arhiivi & salvestusruumi isolatsioon",
+        "body": "Kõik allalaadimised asuvad rakenduse privaatses sisemälus (cacheDir), .apkm split-paketid jõustavad ranged Zip-Slip ja lahtipakkimispommi piirangud ning krüpteerimata HTTP-liiklus ja pilvevarukoopiad on rangelt keelatud."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Krüpteeritud mandaadid & hosti isolatsioon",
+        "body": "Kohalikud eelistused ja valikulised tõendid krüpteeritakse puhkeolekus Google Tinkiga (AES-256-GCM Android Keystore'i kaudu). Autoriseerimispäised on rangelt seotud siht-API hostidega ja eemaldatakse domeeniülestel ümbersuunamistel."
+      }
+    ],
+    "disclosureTitle": "Haavatavusest teatamine",
+    "disclosureBody": "Kui avastate ApkUpis võimaliku turvahaavatavuse (eriti seoses APK allkirja kontrolli, .apkm arhiivi lahtipakkimise, Shizuku IPC / valikulise Root su käivitamise, mandaatide salvestamise või võrguedastusega), palun ÄRGE avalikustage seda avalike GitHubi probleemide, arutelude või sotsiaalmeedia kaudu.",
+    "disclosureSteps": [
+      "Kasutage GitHubi konfidentsiaalset privaatset haavatavustest teatamist (Private Vulnerability Reporting).",
+      "Kirjeldage probleemi, reprodutseerimise samme, mõjutatud versioone ja lisage võimalusel kontseptsiooni tõend (PoC).",
+      "Vaatame saabunud teated viivitamatult üle, uurime ulatust ja avaldame paranduse enne mis tahes avalikku avalikustamist."
+    ],
+    "reportBtn": "Teata haavatavusest (Konfidentsiaalne)",
+    "viewGithub": "Vaata SECURITY.md GitHubis"
+  },
+  "sideloadingPage": {
+    "title": "Tundmatute rakenduste installimine (APK Sideloading) — ApkUp",
+    "metaDesc": "Samm-sammuline juhend Tundmatute rakenduste installimise lubamiseks Android 10–17 seadmetes, Shizuku või ADB kasutamiseks vaikseteks värskendusteks ja Google'i 24-tunnise kinnituslukustusega toimetulekuks.",
+    "badge": "Android 10 – 17 • Sideloadingu juhend",
+    "h1": "Tundmatute rakenduste installimine Androidis",
+    "lead": "Kuidas lubada Androidi „Tundmatute rakenduste installimise” luba 30 sekundiga — või kasutada Shizukut, ADB-d või Rooti vaikseteks taustavärskendusteks.",
+    "way1Badge": "Tavaline Android • 30 sekundit",
+    "way1Title": "Klassikaline luba „Tundmatute rakenduste installimine”",
+    "way1Steps": [
+      {
+        "title": "Laadige alla & avage uusim allkirjastatud APK",
+        "bodyBefore": "Laadige uusim allkirjastatud .apk(Up)-fail alla meie",
+        "bodyLink": "Allalaadimiste lehelt",
+        "bodyAfter": "või GitHub Releasesist ja puudutage faili oma brauseris või failihalduris."
+      },
+      {
+        "title": "Lubage „Luba sellest allikast”",
+        "body": "Kui Android küsib kinnitust, puudutage Seaded, lülitage oma brauseri jaoks sisse Luba sellest allikast ja puudutage Installi."
+      },
+      {
+        "title": "Andke luba üks kord ApkUpile",
+        "body": "Esimesel rakenduse värskendamisel ApkUpi sees andke sama luba ühekordselt ka ApkUpile — või kasutage täiesti vaikseteks taustavärskendusteks Shizukut/Rooti."
+      }
+    ],
+    "powerTitle": "Edasijõudnute tee Shizuku või ADB kaudu",
+    "powerDesc": "Installimine Shizuku (Juhtmevaba silumine Android 11+ seadmetes), arvutist käivitatava adb install -r ApkUp.apk või Rooti (su) kaudu kasutab otse Androidi arendaja paketihalduri kanalit.",
+    "generalWiki": "Üldine Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Hoiatus • 2026 / 2027 lukustus",
+    "lockTitle": "Blokeeritud Google'i 24t arendajalukustuse poolt?",
+    "lockDesc": "Google Play Protect võtab kasutusele kohustusliku arendaja isikutuvastuse ja 24-tunnise ooteaja Arendaja valikutes. Uurige, kuidas kinnitamata APK-d jäädavalt avada ja miks me toetame kampaaniat Keep Android Open.",
+    "lockBtn": "⚠ 24t lukustus & Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ Google'i 24t sideloadingu lukustus & Keep Android Open — ApkUp",
+    "metaDesc": "Põhjalik analüüs & püsiva avamise juhend Google'i 2026/2027 Androidi arendajakinnituse 24-tunnise sideloadingu lukustuse, kasutajamõju, ADB/Shizuku lahenduste ja Keep Android Openi kohta.",
+    "backLink": "← Tagasi tundmatute rakenduste installimise juurde",
+    "alertPill": "KRIITILINE HOIATUS • 2026 / 2027 ANDROIDI PIIRANG",
+    "countdownPill": "Ülemaailmne jõustumine: Jaan 2027",
+    "h1": "Google'i 24t arendajalukustus & Keep Android Open",
+    "lead": "Android seisab silmitsi oma ajaloo suurima sideloadingu piiranguga. Alates 30. septembrist 2026 (pilootpiirkonnad) ja ülemaailmselt jaanuaris 2027 blokeerib Google Play Protect APK-d arendajatelt, kes pole Google'ile esitanud riiklikku isikutunnistust ja paketivõtmeid — sundides kasutajaid läbima peidetud 24-tunnise ooteaja Arendaja valikutes.",
+    "jumpStepsBtn": "Ava 24t lukustus samm-sammult ↓",
+    "joinKaoBtn": "Liitu Keep Android Openiga ↗",
+    "shareBtn": "Jaga & hoiata teisi ↗",
+    "checkerBadge": "2-kliki kontroll",
+    "checkerTitle": "Kas Google'i 24t lukustus mõjutab mind?",
+    "checkerQ1": "1. Seade kasutab Google Play Services / Play Protecti?",
+    "checkerQ1Yes": "Jah (Tavaline Android)",
+    "checkerQ1No": "Ei (GrapheneOS / Lineage / Ilma Google'ita)",
+    "checkerQ2": "2. Kuidas installite ApkUpi / FOSS-rakendusi?",
+    "checkerQ2Apk": "Puudutan APK-d otse telefonis",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Mõjutatud: läbige allpool üks kord 4-sammuline avamine „Luba piiramatult”.",
+    "checkerResultAdb": "✓ Mööda mindud: ADB / Shizuku / Root installimised lähevad Play Protecti 24t lukustusest mööda.",
+    "checkerResultDeGoogled": "✓ Ei mõjuta: Google Play Servicesita seadmetel pole 24t lukustust.",
+    "factsBadge": "Ajakava & Faktid",
+    "factsHeading": "Mida Google kasutusele võtab — ja millal",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Pilootfaasi jõustamine aktiivne",
+        "body": "Google Play Protect alustas kohustusliku arendajakinnituse jõustamist esimestes pilootriikides (sealhulgas Brasiilia, Indoneesia, Singapur ja Tai), blokeerides registreerimata APK-d vaikimisi."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Ülemaailmne Play Protecti lansseerimine",
+        "body": "Alates jaanuarist 2027 lükkab Google Play Services selle piirangu ülemaailmselt sertifitseeritud Android-nutitelefonidesse — isegi rakendustele, mida pole kunagi Play Store'is levitatud."
+      },
+      {
+        "date": "ID + KEY",
+        "title": "Kohustuslik isikutunnistus & paketi sidumine",
+        "body": "Sõltumatud autorid peavad üles laadima riikliku isikutunnistuse, maksma registreerimistasu ja siduma iga rakenduse paketi ID ning allkirjasertifikaadi Google'i keskregistriga."
+      }
+    ],
+    "whyBadge": "⚠ Miks see on oluline",
+    "whyHeading": "Avatud arvutist lukustatud väravavahini",
+    "whyItems": [
+      {
+        "title": "1. Kaotate kontrolli omaenda riistvara üle",
+        "body": "Ostsite ja omate oma nutitelefoni, kuid Google Play Protect otsustab eemalt, millisel tarkvaral on lubatud töötada, kui te ei läbi 24-tunnist ooteprotseduuri."
+      },
+      {
+        "title": "2. Pidurdav mõju sõltumatutele & privaatsusrakendustele",
+        "body": "Hobiarendajad, turvauurijad, üliõpilased ja privaatsusele keskendunud arendajad, kes ei saa või ei soovi Google'ile isiklikke dokumente anda, märgitakse automaatselt „kinnitamata” ja blokeeritakse hirmutavate hoiatustega."
+      },
+      {
+        "title": "3. Takistused, mis on loodud kasutajate suunamiseks tagasi Play Store'i",
+        "body": "Tõeline pahavarakontroll toimub krüptograafiliste allkirjade ja reprodutseeritava lähtekoodi kaudu — mitte väljalülitusnupu peitmisega Arendaja valikutesse koos 24-tunnise ooteaja ja 7-päevase automaatse lähtestuslõksuga."
+      }
+    ],
+    "kaoTitle": "Toetage kampaaniat Keep Android Open",
+    "kaoBody": "Koalitsioon Keep Android Open dokumenteerib muudatuste jõustumist, mobiliseerib arendajaid ja kasutajaid kogu maailmas ning tõstab teadlikkust avatud mobiiliökosüsteemide osas. Jagage kampaaniat või lugege lähemalt nende veebisaidilt.",
+    "kaoBannerBtn": "Kampaania ribareklaam ↗",
+    "impactBadge": "Igapäevane mõju • Väljapääsud",
+    "impactTitle": "Mida see teie kui kasutaja jaoks tähendab",
+    "impactBody": "Ilma Arendaja valikutes avamiseta võib Play Protect blokeerida otseseid APK-sid GitHubist, GitLabist, Codebergist või sõltumatutelt saitidelt. Kui valite 24 tunni järel Luba piiramatult — või värskendate ADB, Shizuku või Rooti (su) kaudu — töötab ApkUp piiranguteta edasi.",
+    "wikiChapterBtn": "Wiki peatükk →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Arendaja valikud • Püsiv avamine",
+    "unlockHeading": "Kuidas püsivalt avada „Kinnitamata arendajate rakendused”",
+    "unlockLead": "Järgige neid 4 täpset sammu üks kord seadme kohta, et jätkata ApkUpi ja sõltumatute avatud lähtekoodiga rakenduste installimist ilma tulevaste blokeeringuteta (klõpsake/puudutage iga sammu märkimiseks):",
+    "checklistProgress": "Kontroll-loendi edenemine",
+    "resetBtn": "Lähtesta",
+    "steps": [
+      {
+        "title": "Lubage Arendaja valikud (7× Järgunumber)",
+        "body": "Avage Seaded → Teave telefoni kohta (Samsungis: Tarkvarateave) ja puudutage Järgunumbrit 7 korda, kuni Android kinnitab „Olete nüüd arendaja!”.",
+        "chips": [
+          "Seaded",
+          "Teave telefoni kohta",
+          "Järgunumber (7×)"
+        ],
+        "toast": "🎉 Olete nüüd arendaja!"
+      },
+      {
+        "title": "Lülitage sisse „Kinnitamata arendajate rakendused”",
+        "body": "Avage Seaded → Süsteem → Arendaja valikud (või otsige Seadetest Arendaja valikud), leidke Kinnitamata arendajate rakendused ja lubage Luba kinnitamata arendajate rakendused.",
+        "chips": [
+          "Süsteem",
+          "Arendaja valikud",
+          "Kinnitamata arendajad"
+        ]
+      },
+      {
+        "title": "Kinnitage ekraanilukk & Taaskäivitage seade",
+        "body": "Kinnitage küsimisel oma ekraaniluku PIN, muster või biomeetria ja seejärel taaskäivitage nutitelefon. Kohustuslik 24-tunnine ootetimer algab kohe pärast taaskäivitamist.",
+        "icsBtn": "📅 Salvesta 24t kalendri meeldetuletus (.ics)"
+      },
+      {
+        "title": "24 tunni pärast: Valige „Luba piiramatult”",
+        "body": "Naaske pärast 24 tunni möödumist jaotisse Arendaja valikud → Kinnitamata arendajate rakendused ja valige Luba piiramatult."
+      }
+    ],
+    "trapTitle": "⚠ Ettevaatust 7-päevase lähtestamise lõksuga!",
+    "trapBody": "Android pakub Luba piiramatult kõrval ajutist 7-päevast valikut. Kui valite 7 päeva, lülitab Android lukustuse ühe nädala pärast automaatselt uuesti sisse — sundides teid ootama veel täis 24 tundi. Valige alati Luba piiramatult!",
+    "trapTab7d": "Kui valite „7 päeva”",
+    "trapTabForever": "Kui valite „Luba piiramatult”",
+    "trapRes7d": "Päev 1–7: Lubatud → Päev 8: ✕ Automaatselt uuesti lukustatud (+24t uus ooteaeg!)",
+    "trapResForever": "Päev 1+: ✓ Püsivalt avatud — 7-päevast lähtestamist pole!",
+    "compareBadge": "Võrdlus",
+    "compareHeading": "Lukustatud Play Protect vs. Avatud / ADB & Shizuku",
+    "compareThScenario": "Stsenaarium",
+    "compareThLocked": "Aktiivse 24t lukustusega",
+    "compareThSafe": "Avatud / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "Otsene APK brauserist",
+        "locked": "✕ Blokeeritud, kui arendajal pole Google'i ID-d",
+        "safe": "✓ Installitakse tavapäraselt"
+      },
+      {
+        "scenario": "ApkUpi mitme allika värskendused",
+        "locked": "⚠ Play Protect blokeerib kinnitamata APK-d",
+        "safe": "✓ Kõik 7 allikat töötavad sujuvalt"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Arendaja kanal jääb avatuks",
+        "safe": "✓ Vaiksed taustavärskendused"
+      }
+    ],
+    "adbHeading": "Kohene arendaja väljapääs (Ilma 24t ooteajata)",
+    "adbLead": "Kui te ei saa 24 tundi oodata, saate ApkUpi installida kohe mis tahes arvutist ADB kaudu (USB või Juhtmevaba silumine) ning seejärel lubada ApkUpis Shizuku või Rooti:",
+    "copy": "Kopeeri",
+    "copied": "Kopeeritud ✓",
+    "backUnknownBtn": "← Tundmatute rakenduste juhend",
+    "generalWikiBtn": "Üldine Wiki →",
+    "quickJump": "24t lahendus ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki & Juhendid — ApkUp",
+    "metaDesc": "Täielik 22-peatükiline ApkUpi teatmedokumentatsioon, mis hõlmab värskendusallikaid, F-Droid Index V2, PAT-tõendeid, Shizuku & Rooti vaikseid värskendusi, Obtainiumi JSON-importi, sideloadingut, Google'i 24t lukustust ja tõrkeotsingut.",
+    "h1": "ApkUp Wiki & Dokumentatsioon",
+    "lead": "Kõik 22 ametlikku juhendit ühes otsitavas kohas — vahetage peatükke vasakul või otsige kõigist teemadest allpool.",
+    "langNote": "Märkus: Allpool olevad täielikud teatmeartiklid on sünkroonitud ingliskeelsest GitHub Wikist. Peatükkide kokkuvõtted, kiirstardi sammud ja tabelid on tõlgitud teie keelde.",
+    "searchPlaceholder": "Otsi kõigist 22 juhendist (nt Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Otsi Wiki juhenditest",
+    "prevMatchAria": "Eelmine vaste",
+    "nextMatchAria": "Järgmine vaste",
+    "tocBtn": "Sisukord (12 peatükki)",
+    "techGroup": "Tehniline ülevaade",
+    "minRead": "min lugemist",
+    "openOnGithub": "Loe täielikku artiklit GitHub Wikis ↗",
+    "chapters": {
+      "home": {
+        "title": "Ülevaade & Kiirstart",
+        "lead": "ApkUp on kliendipoolne mitme allikaga Androidi rakenduste värskendaja Android 10–17 (API 29+) jaoks. See kontrollib, kinnitab ja installib värskendusi 7 ökosüsteemist ilma telemeetria või arendaja serveriteta.",
+        "cards": [
+          {
+            "badge": "Nõusolek esmalt",
+            "title": "Null võrgupäringut enne allika valimist",
+            "body": "Esimesel käivitamisel kuvab ApkUp selgesõnalise dialoogi Valige värskendusallikad. HTTPS-i kaudu päritakse ainult teie lubatud allikaid."
+          },
+          {
+            "badge": "3 põhivahekaarti",
+            "title": "Rakendused, Värskendused & Seaded",
+            "body": "Hallake installitud Kasutaja/Süsteemi rakendusi ja Jälgimisnimekirja kirjeid jaotises Rakendused, käivitage üksik- või hulgivärskendusi jaotises Värskendused ning seadistage allikaid, ajakavasid ja varukoopiaid jaotises Seaded."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Krüptograafiline allkirja & ABI kaitse",
+            "body": "Iga allalaaditud APK-d või .apkm paketti kontrollitakse enne installimist installitud allkirjasertifikaadi, minSdk ja CPU ABI vastu."
+          },
+          {
+            "badge": "Android 10–17 & 9 keelt",
+            "title": "Nõuded, keeled & valikuline automatiseerimine",
+            "body": "Töötab Android 10.0+ (API 29+) seadmetes 9 keeles (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Toimib tavaliste Androidi viipade kaudu või vaikselt Shizuku / Rootiga (su)."
+          }
+        ],
+        "stepsTitle": "Esimese käivituse kiirstart 3 sammuga",
+        "steps": [
+          {
+            "title": "Valige oma aktiivsed värskendusallikad",
+            "body": "Lubage sissejuhataval lehel F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror või Google Play Store (muudetav igal ajal Seadetes)."
+          },
+          {
+            "title": "Järjestage allikate prioriteet & valikuline kinnitamine",
+            "body": "Lohistage Seadetes eelistatud allikate järjekord (nt GitHub → F-Droid → Play Store → APKMirror) või kinnitage konkreetsed rakendused jaotises Rakendused."
+          },
+          {
+            "title": "Skannige & värskendage (interaktiivselt või vaikselt)",
+            "body": "Tõmmake vahekaardil Värskendused värskendamiseks, vaadake väljalaskemärkmeid või salvestage APK-sid Üksikasjade kaudu ja installige üksikuid rakendusi või puudutage Installi kõik."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Värskendusallikad, Hoidlate sidumine & Allkirjakaitse",
+        "lead": "Kuidas ApkUp iga allikat pärib, kuidas töötavad kohandatud 3-suunalised hoidlaseosed ja miks tekivad ökosüsteemide vahetamisel allkirja mittevastavused.",
+        "cards": [
+          {
+            "badge": "Prioriteet & Kinnitamine",
+            "title": "Globaalne prioriteedijärjekord automaatse varuvariandiga",
+            "body": "ApkUp hindab lubatud allikaid vastavalt teie lohistatud prioriteediloendile. Rakenduse kinnitamine seab selle allika esikohale ja läheb puhtalt üle varuvariandile, kui seal värskendust ei leita."
+          },
+          {
+            "badge": "3-suunaline hoidlaseos",
+            "title": "Kohandatud GitHubi, GitLabi & Codebergi / Forgejo lingid",
+            "body": "Siduge mis tahes installitud või jälgitav rakendus owner/repo, mitmetasandiliste GitLabi alamrühmade (group/sub/project) või ise majutatud GitLabi/Forgejo instantsidega."
+          },
+          {
+            "badge": "Failide filtreerimine",
+            "title": "ABI sobitamine, FOSS-variant & Regex-filtrid",
+            "body": "Valib automaatselt arm64-v8a / armeabi-v7a / x86_64 failid universaalsete APK-de ees, eelistab lubamisel FOSS/fdroid variante ja toetab kohandatud Regex-failifiltreid."
+          },
+          {
+            "badge": "Allkirjakaitse",
+            "title": "Miks Android blokeerib allikatevahelised sertifikaadimuutused",
+            "body": "Ametlikud F-Droidi järgud on allkirjastatud F-Droidi võtmega, samas kui GitHubi/Play/IzzyOnDroidi järgud kasutavad arendaja võtit. ApkUp tuvastab mittevastavused enne installimist ja laseb teil endiselt APK salvestada."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Allikas",
+          "h2": "Protokoll & Autentimine",
+          "h3": "Erivõimalused"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + Koondatud GraphQL (valikulise PAT-iga)",
+            "col3": "Sisseehitatud FOSS-seosed, kohandatud owner/repo, SHA256SUMS enesevärskendaja"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com & ise majutatud + valikuline PAT)",
+            "col3": "Toetab pesastatud mitmetasandilisi alamrühmade teid (group/sub/project)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Releases API (codeberg.org & kohandatud hostid)",
+            "col3": "Otsene failide lahendamine ABI & Regex filtreerimisega"
+          },
+          {
+            "col1": "F-Droid & IzzyOnDroid",
+            "col2": "Allkirjastatud Index V2 (entry.jar) + Index V1 varuvariant",
+            "col3": "RFC 7396 järkjärgulised erinevused, X.509 TOFU kinnitamine, ainult kohalik võrdlus"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/Vood + Rakendusesisene Cloudflare WebView varuvariant",
+            "col3": "Otsene .apk & .apkm split-pakettide lahtipakkimine 10-minutilise rakendusepõhise ooteajaga"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Otsene seadmesisene anonüümne seanss (ilma Google'i sisselogimise ja jaotusserverita)",
+            "col3": "Minimeeritud seadmeprofiil (ABI, SDK, tihedus, keel) & HTTP 429 taastumine"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "F-Droid & Index V2 hoidlad",
+        "lead": "ApkUpil on algupärane F-Droid Index V2 mootor koos järkjärguliste RFC 7396 JSON Merge Patch erinevuste, krüptograafilise JAR-sertifikaadi kontrolli ja 1-puudutusega eelseadetega.",
+        "cards": [
+          {
+            "badge": "RFC 7396 Diffs",
+            "title": "Kuni 95% vähem andmemahtu kordusskannimistel",
+            "body": "Selle asemel, et iga kord 50+ MB täisindeks alla laadida, kontrollib ApkUp faili entry.jar ja rakendab ainult väikese JSON-erinevuse alates viimasest kontrollist."
+          },
+          {
+            "badge": "X.509 TOFU kinnitamine",
+            "title": "Krüptograafiline sõrmejälje kontroll",
+            "body": "Hoidla JAR-allkirju kontrollitakse kinnitatud 64-kohalise heksadetsimaalse SHA-256 X.509 sertifikaadi sõrmejälje vastu. Iga rikutud indeks või erinevus lükatakse kohe tagasi."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Hoidla eelseade",
+          "h2": "Ametlik Index URL",
+          "h3": "SHA-256 sertifikaadi sõrmejälg (Eesliide)"
+        },
+        "deepDives": [
+          {
+            "q": "Kuidas lisada mis tahes kohandatud HTTPS F-Droid hoidlat",
+            "a": "Avage Seaded → Värskendusallikad → IzzyOnDroid / F-Droid → Lisa hoidla. Võite kleepida täieliku F-Droidi jagamislingi koos parameetriga ?fingerprint=<64-hex> või jätta sõrmejälje esimesel lisamisel tühjaks, et ApkUp kontrolliks JAR-allkirja ja kuvaks sõrmejälje Trust-On-First-Use (TOFU) kinnitamiseks."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "GitHubi, GitLabi & Codebergi isiklike juurdepääsutõendite (PAT) seadistamine",
+        "lead": "Avalikud hoidlad töötavad kohe ilma tõenditeta. Ainult lugemisõigusega isikliku juurdepääsutõendi lisamine kõrvaldab API päringupiirangud (GitHubis 60 → 5000 päringut/tunnis) ja võimaldab koondatud GraphQL-päringuid.",
+        "cards": [
+          {
+            "badge": "5000 päringut/t + GraphQL",
+            "title": "GitHubi peenhäälestatud tõend (Ainult lugemine)",
+            "body": "Looge aadressil github.com/settings/personal-access-tokens peenhäälestatud tõend õigusega Public Repositories (read-only) — kirjutamisõigusi pole vaja. ApkUp kontrollib tõendit ja kuvab teie reaalajas järelejäänud limiidi."
+          },
+          {
+            "badge": "read_api õigus",
+            "title": "GitLabi & Codebergi / Forgejo tõendid",
+            "body": "GitLabi jaoks looge isiklik juurdepääsutõend õigusega read_api. Codebergi või ise majutatud Forgejo jaoks genereerige ainult lugemisõigusega hoidlatõend jaotises Kasutaja seaded → Rakendused."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Riistvarapõhine krüpteerimine & ümbersuunamise eemaldamine",
+            "body": "Tõendid krüpteeritakse kohalikult Google Tinkiga (AES-256-GCM) Android Keystore'is. ApkUpi OkHttp pealtkuulaja eemaldab rangelt Authorization-päised igal domeeniülesel ümbersuunamisel (nt CDN-failiserveritesse)."
+          },
+          {
+            "badge": "1-puudutusega test",
+            "title": "Sisseehitatud tõendikontrolli leht",
+            "body": "Puudutage Kontrolli tõendit jaotises Seaded → Värskendusallikad → GitHub / GitLab, et kinnitada kohe kehtivust, konto nime ja järelejäänud API limiiti."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Shizuku seadistamine (Kiirjuhend)",
+        "lead": "Shizuku on täiesti valikuline — tavalised Androidi installimised töötavad ka ilma selleta. Shizuku sidumine võimaldab puudutusvabasid vaikseid taustavärskendusi tavalistes rootimata Android 11+ seadmetes.",
+        "stepsTitle": "Juhtmevaba silumise seadistamine (Android 11+ — Arvutit ega Rooti pole vaja)",
+        "steps": [
+          {
+            "title": "Installige Shizuku & lubage Arendaja valikud",
+            "body": "Installige ametlik Shizuku rakendus (Google Playst või GitHubist) ja puudutage Androidi Seaded → Teave telefoni kohta jaotises Järgunumbrit 7 korda, et avada Arendaja valikud."
+          },
+          {
+            "title": "Siduge Shizuku juhtmevaba silumisega",
+            "body": "Ühenduge Wi-Fi-ga, puudutage Shizukus Sidumine, avage Arendaja valikud → Juhtmevaba silumine → Seo seade sidumiskoodiga ja sisestage 6-kohaline kood Shizuku teavitusse."
+          },
+          {
+            "title": "Käivitage Shizuku & volitage ApkUp",
+            "body": "Puudutage Shizukus Start, seejärel avage ApkUp → Seaded → Installimine & Automatiseerimine → lülitage sisse Kasuta taustal installimiseks Shizukut ja puudutage viibal Luba."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternatiiv: Shizuku käivitamine arvuti (ADB) või Rooti kaudu",
+            "a": "Android 10-s (või kui eelistate USB-silumist) käivitage arvutist \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\". Rootitud seadmetes valige Shizukus lihtsalt \"Start (for rooted devices)\" — või kasutage ApkUpi otsest Rooti (su) installija lülitit."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku & Taustal installimine (Arhitektuur & Kaitsed)",
+        "lead": "Põhjalik ülevaade sellest, kuidas ApkUp korraldab järelevalveta taustapaigaldusi, Rooti (su) seansi varuvariante, Wi-Fi/laadimise kaitseid, aktiivseid ajavahemikke ja tagasipööramisi.",
+        "cards": [
+          {
+            "badge": "IPC-konveier",
+            "title": "Kõrgendatud PackageInstalleri seanss Binderi kaudu",
+            "body": "Pärast apksig v2/v3 ja ABI kontrollide läbimist edastab ApkUp kontrollitud APK (või lahtipakitud .apkm splitid) kõrgendatud PackageInstalleri seanssi Shizuku Binder IPC või su pm install-create kaudu."
+          },
+          {
+            "badge": "Enesevärskenduse ohutus",
+            "title": "Edasilükatud enesevärskendus hulgitöö lõpus",
+            "body": "Mitme rakenduse, sealhulgas ApkUpi enda värskendamisel installib ApkUp esmalt kõik teised rakendused ja ajastab enda värskenduse viimaseks, et töötavat protsessi ei katkestataks poole pealt."
+          },
+          {
+            "badge": "Ajavahemikud",
+            "title": "Aktiivsed tunnid, vaiksed tunnid & automaatne järelejõudmine",
+            "body": "Piirake taustakontrollid ja automaatsed värskendused aktiivsele ajavahemikule (nt 02:00–06:00 Wi-Fi-s laadimise ajal). Edasilükatud kontrollid tehakse automaatselt järgmises lubatud ajavahemikus."
+          },
+          {
+            "badge": "2 GB tagasipööramise hoidla",
+            "title": "Automaatsed värskenduseelsed varukoopiad & 1-puudutusega tagasipööramine",
+            "body": "Kui Tagasipööramise varukoopiad on lubatud, arhiveerib ApkUp enne värskenduse installimist hetkel installitud põhi- + split-APK-d privaatsesse mällu (kuni 2 GB LRU)."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Kuidas töötab kohapealne Root-tagasipööramine (-r -d) vs. juhendatud Rootita tagasipööramine",
+            "a": "Android blokeerib tavaliselt versiooni alandamise, kui rakendust esmalt ei desinstallita. Rootiga (su) saab ApkUp teha kohapealse alandamise (pm install -r -d), säilitades rakenduse andmed, kui rakendus seda toetab. Ilma Rootita juhendab ApkUp teid läbi puhta kaheetapilise voo: uuema järgu desinstallimine ja varundatud eelmise APK kohene uuesti installimine (või selle eksportimine Allalaadimistesse)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Obtainiumi ülemineku & sünkroonimise juhend",
+        "lead": "Importige sujuvalt oma olemasolevad Obtainiumi rakenduste seadistused, kohandatud F-Droidi hoidlad ja jälgimisnimekirjad ApkUpi — või eksportige oma kohandatud ApkUpi seosed tagasi Obtainiumi JSON-iks.",
+        "stepsTitle": "Üleminek Obtainiumist 3 sammuga",
+        "steps": [
+          {
+            "title": "Eksportige oma JSON Obtainiumis",
+            "body": "Avage Obtainiumis Import/Export → Obtainium Export, et salvestada seadistuse JSON-fail (või testige seda esmalt võrguühenduseta meie Allikate kontrollija lehel)."
+          },
+          {
+            "title": "Avage interaktiivne impordi eelvaade ApkUpis",
+            "body": "Liikuge ApkUpis jaotisse Seaded → Täpsemad seaded → Varundamine & Eksport → Obtainiumi import ja valige oma JSON-fail."
+          },
+          {
+            "title": "Vaadake üle sobitatud seosed, F-Droidi hoidlad & Jälgimisnimekirja kirjed",
+            "body": "ApkUp kuvab eelvaate installitud rakenduste hoidlaseostest (GitHub, GitLabi alamrühmad, Codeberg), kohandatud F-Droidi hoidlatest ja installimata rakendustest (mida saab ühe puudutusega jälgimisnimekirja lisada)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Rakenduste haldus, Jälgimisnimekiri, Filtrid, Ajakavad & Varundamine",
+        "lead": "Omandage ApkUpi igapäevased tööriistad: jälgimisnimekiri installimata rakendustele, eelväljalaske kanalid, 24-tunnine nutikas vahemälu, SAF APK eksport ja täielikud JSON-varukoopiad.",
+        "cards": [
+          {
+            "badge": "Jälgimisnimekiri + App Watcher",
+            "title": "Jälgige rakenduste väljalaskeid enne nende installimist",
+            "body": "Puudutage jaotises Rakendused nuppu +, et jälgida mis tahes GitHubi, GitLabi, Codebergi, F-Droidi või APKMirrori rakendust ilma seda veel installimata, märkige versioone Nähtuks või importige loendeid App Watcherist."
+          },
+          {
+            "badge": "Eelväljalaske kanalid",
+            "title": "Valikuline Beta, RC, Alpha & Nightly tugi",
+            "body": "Hoidke oma süsteem vaikimisi stabiilsena ja lubage Beta, Release Candidate (RC), Alpha või Nightly järgud kas globaalselt või üksikute rakenduste jaoks eraldi."
+          },
+          {
+            "badge": "24t vahemälu & Salvesta APK",
+            "title": "Kohene uuesti proovimine ilma uuesti allalaadimata & SAF-eksport",
+            "body": "Kontrollitud allalaadimised püsivad privaatses vahemälus valmis 24 tundi. Kasutage Üksikasjades valikut Salvesta APK, et eksportida üksikuid .apk-faile või .apks split-pakette kausta Download/ApkUp/ või mis tahes kohandatud kausta."
+          },
+          {
+            "badge": "Täielik JSON-varukoopia",
+            "title": "Kaasaskantavad seaded & puhastatud diagnostikalogid",
+            "body": "Eksportige kõik allikate prioriteedid, kinnitatud rakendused, peidetud loendid, kohandatud hoidlad ja ajakavad JSON-varukoopiana (tõendid jäetakse turvalisuse huvides välja) ning eksportige tõrkeotsinguks tõenditeta .txt-logisid."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Allikavigade tõrkeotsing & Korduma kippuvad küsimused",
+        "lead": "Kiirviitetabel iga võrgu olekukoodi, päringupiirangu, Cloudflare'i turvakontrolli ja paketihalduri vea jaoks — koos otseste lahendustega.",
+        "tableHeaders": {
+          "h1": "Viga / Sümptom",
+          "h2": "Põhjus",
+          "h3": "Lahendus ApkUpis"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Autentimata GitHubi IP päringupiirang (60 päringut/tunnis) täis",
+            "col3": "Lisage Seadetes ainult lugemisõigusega GitHubi isiklik juurdepääsutõend (tõstab piirangu 5000/t + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "APKMirroris on aktiivne robotivastane kontroll või rakendusepõhine ooteaeg",
+            "col3": "Läbige automaatne rakendusesisene WebView kontroll või vaadake Seaded → Allikate seisund & Ooteajad"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Ajutine anonüümse Play Store'i päringupiirang",
+            "col3": "ApkUp ootab automaatselt ja proovib uuesti värske anonüümse seansitõendiga"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Aegunud, tühistatud või vigane isiklik juurdepääsutõend",
+            "col3": "Avage Seaded → Värskendusallikad → GitHub → Kontrolli tõendit ja asendage või tühjendage tõend"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Alamrühmad)",
+            "col2": "Mittetäielik alamrühma tee või privaatne hoidla ilma tõendita",
+            "col3": "Sisestage täielik group/subgroup/project tee (ja privaatsetele hoidlatele read_api tõend)"
+          },
+          {
+            "col1": "F-Droidi sõrmejälje mittevastavus",
+            "col2": "Indeksi JAR-sertifikaat ei ühti kinnitatud SHA-256 sõrmejäljega",
+            "col3": "Kontrollige ametlikku hoidla URL-i & parameetrit ?fingerprint= enne Seadetes uuesti kinnitamist"
+          },
+          {
+            "col1": "Allkirja mittevastavus blokeeritud",
+            "col2": "Värskenduse APK on allkirjastatud teise arendaja/F-Droidi võtmega kui installitud rakendus",
+            "col3": "Kinnitage rakendus selle algsele allikale või kasutage ökosüsteemi vahetamisel Salvesta APK ja installige puhtalt uuesti"
+          },
+          {
+            "col1": "Sobimatu ABI / minSdk",
+            "col2": "Väljalaskefail nõuab uuemat Androidi versiooni või teist protsessori arhitektuuri",
+            "col3": "ApkUp blokeerib sobimatud failid automaatselt, et vältida katkiseid installitsükleid"
+          },
+          {
+            "col1": "Shizuku ühendus katkes",
+            "col2": "Shizuku taustateenus peatus pärast seadme taaskäivitamist või Wi-Fi vahetust",
+            "col3": "Taaskäivitage Shizuku juhtmevaba silumise kaudu (või lubage Shizukus juhtmevaba automaatkäivitus)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "SHA-256 kontrollsummad & APK allkirja kontroll",
+        "lead": "Mis on SHA-256 kontrollsummad, miks need kaitsevad teid rikutud allalaadimiste eest ja kuidas kontrollida APK-sid Windowsis, macOS-is, Linuxis ja Androidis.",
+        "cards": [
+          {
+            "badge": "Sõrmejälg",
+            "title": "Mis on SHA-256?",
+            "body": "APK-faili 64-kohaline krüptograafiline sõrmejälg. Kasvõi 1 baidi muutmine annab täiesti teistsuguse räsi."
+          },
+          {
+            "badge": "Automaatne",
+            "title": "APK allkiri v2/v3",
+            "body": "ApkUpi sees kontrollitakse iga värskenduse allkirjasertifikaati enne installimist automaatselt installitud rakenduse vastu."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Tundmatute rakenduste installimine Androidis",
+        "lead": "Samm-sammulised juhised Androidi klassikalisele loale „Tundmatute rakenduste installimine” ning edasijõudnute paigaldustele Shizuku, ADB ja Rooti kaudu.",
+        "cards": [
+          {
+            "badge": "30 sek",
+            "title": "Klassikaline Androidi sideloading",
+            "body": "Puudutage allalaaditud APK-d, avage küsimisel Seaded, lubage „Luba sellest allikast” ja installige."
+          },
+          {
+            "badge": "Edasijõudnutele",
+            "title": "Shizuku, ADB & Root (su)",
+            "body": "Kasutage sujuvamateks taustapaigaldusteks Shizukut (Juhtmevaba silumine), käsku adb install -r või Rooti (su)."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Google'i 24t lukustus & Keep Android Open",
+        "lead": "Kuidas püsivalt avada Google'i 2026/2027 24-tunnine Arendaja valikute ooteaeg („Luba piiramatult”), miks F-Droid kritiseerib isikutuvastust ja kampaania Keep Android Open.",
+        "cards": [
+          {
+            "badge": "24t lukustus",
+            "title": "Google'i 2026/2027 Arendaja valikute voog",
+            "body": "Lubage Arendaja valikud (7× Järgunumber) → Luba kinnitamata arendajate rakendused → Taaskäivita → 24t järel valige „Luba piiramatult”."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid & keepandroidopen.org",
+            "body": "F-Droid ehitab reprodutseeritavaid avatud lähtekoodiga APK-sid, sundimata anonüümseid arendajaid Google'ile riiklikku isikutunnistust esitama."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Hõlbustus & Hõlbus režiim",
+        "lead": "Kuidas lubada hõlbustatud režiim, seadistada suure kontrastsusega päikesepõhine Automaatne / Hele / Tume teema ja kasutada TalkBacki või ühe puudutusega juhtnuppe."
+      },
+      "tech-sources": {
+        "title": "Tehniline: Värskendusallikad, Võrgundus & Parsimine",
+        "lead": "Tehniline ülevaade mitme allika koondamisest, gplayapi-st, F-Droid Index-V2-st (RFC 7396), APKMirrori .apkm & Cloudflare'i käsitlemisest ning Git-keskkondadest."
+      },
+      "tech-install": {
+        "title": "Tehniline: Installimine, Shizuku, Root & WorkManager",
+        "lead": "Tehniline ülevaade UpdateDownloadWorkerist, 24t vahemälust, SessionInstallerist (PackageInstaller), Shizuku Binder IPC-st, RootInstallerist ja tagasipööramise varukoopiatest."
+      },
+      "tech-security": {
+        "title": "Tehniline: Turvalisus, Krüptograafia & Privaatsus",
+        "lead": "Tehniline ülevaade ApkIntegrityVerifierist (v2/v3 allkirjad, SHA-256, alandamise kaitse), Google Tink AES-256-GCM-ist, Zip-Slip kaitsest ja AppJournali puhastamisest."
+      },
+      "tech-ui": {
+        "title": "Tehniline: UI, Hõlbustus & Veebisaidi arhitektuur",
+        "lead": "Tehniline ülevaade Material 3 Expressive Compose UI-st, a11yAccessibleUi-st, AccessibleTypography-st, SolarScheduleCalculatorist, 9-keelsest Astro saidist ja check-a11y.mjs-st."
+      },
+      "tech-cicd": {
+        "title": "Tehniline: CI/CD, Ühe artefakti väljalasked & Kontrollsummad",
+        "lead": "Tehniline ülevaade semantilisest versioonimisest, PR CI väravatest, release.yml ametlikust APK allkirjastamisest, SHA256SUMS-ist, Self-Updaterist ja peeglite levitamisest."
+      },
+      "tech-versioning": {
+        "title": "Tehniline: Versioonimisstandard (Pärand vs. SemVer 2.0.0)",
+        "lead": "Tehniline võrdlus ApkUpi pärandversioonimise (kuni v1.46.0) ja SemVer 2.0.0 (v1.47.0+), version.properties, Self-Updateri eelistuse, Major-reeglite ja worktree isolatsiooni vahel."
+      },
+      "tech-storage": {
+        "title": "Tehniline: Andmesalvestus, Eelistused, Varukoopiad, Logid & Vidin",
+        "lead": "Tehniline ülevaade SecurePrefsStore lubade loendist, CachedUpdateSnapshotist, ApkUpBackupConfig JSON-skeemist, AppJournalist ja UpdatesWidgetProviderist (Eelvaade)."
+      },
+      "tech-build": {
+        "title": "Tehniline: Ehitussüsteem, R8 & Automaattestid",
+        "lead": "Tehniline ülevaade Gradle'i ehitusvariantidest, R8 kahandamisest/segamisest, 413+ ühiktestist (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) ja lintDebugist."
+      },
+      "tech-i18n": {
+        "title": "Tehniline: Lokaliseerimine, Weblate & Varade torujuhe",
+        "lead": "Tehniline ülevaade 9 keele strings.xml & veebisaidi i18n pariteedist, Hosted Weblate'ist, muudatuste logi parserist, Fastlane'i metaandmetest ja kohanduvatest SVG-dest."
+      },
+      "licensing": {
+        "title": "Litsentsid & Kolmandate osapoolte teated",
+        "lead": "GPL-3.0-or-later, päritud APKUpdateri kood, praktilised näited nõrgast copyleft-litsentsist ja mida levitajad peavad sõltuvuste kohta esitama."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Hõlbustatavuse avaldus — ApkUp",
+    "metaDesc": "Hõlbustatavuse kohustus, WCAG 2.2 AA & EN 301 549 olek, Android TalkBacki / Voice Accessi tugi, teadaolevad piirangud ja tagasisideprotsess ApkUpi jaoks.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Hõlbustatavuse avaldus",
+    "lead": "ApkUp on loodud usaldusväärseks kasutamiseks Android TalkBacki, Voice Accessi, Switch Accessi, riistvaraliste klaviatuuride ja ekraanisuurendusega — nii Androidi rakenduses kui ka sellel veebisaidil.",
+    "statusTitle": "Vastavusolek & Auditi kuupäev",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Nii ApkUpi Androidi rakendus kui ka kaasnev veebisait sihivad täielikku vastavust standarditele WCAG 2.2 tase AA, EN 301 549, Androidi hõlbustussuunised ja WAI-ARIA 1.2 (viimane täielik audit: 24. november 2026).",
+    "appTitle": "Androidi rakenduse hõlbustusfunktsioonid",
+    "appLead": "Kontrollitud vaadetes Värskendused, Rakendused, Seaded, sissejuhatavates dialoogides, alumistes lehtedes ja süsteemiteavitustes:",
+    "appItems": [
+      "Täielik Jetpack Compose'i semantika kirjeldavate contentDescription siltide, rühmitatud värskenduskaartide, pealkirjade ja live-region olekuteadetega skannimiste, järjekordade ja allalaadimiste jaoks.",
+      "WCAG 2.5.3 Label-in-Name järjepidevus Voice Accessi jaoks ning klõpsu/kohandatud toimingute alternatiivid alla tõmbamisega värskendamisele, pika vajutusega hulgivalikule ja lohistamisega allikate järjestamisele.",
+      "Vähemalt 48 dp puutesihtmärgid interaktiivsetel juhtelementidel, seadistatav suur 2-veeruline rakenduste ruudustik (eelseadistatud Hõlbustusteemas), puhas fookuse läbimine ja klaviatuuriga kasutatavad alumised lehed.",
+      "Standardsed WCAG 2.2 AA Hele ja Tume Material 3 paletid (>= 4,5:1) ning eraldi Hõlbustus AAA teema (>= 7,0:1) võrguühenduseta päikesetõusu/-loojangu lülituse, teravate 1,5 dp ääriste ja automaatse Dynamic Colori pausiga.",
+      "Austab puhtalt Androidi vähendatud liikumise seadeid animatsioonides, sädeluslaadurites ja visuaalefektides."
+    ],
+    "webTitle": "Veebisaidi hõlbustusfunktsioonid",
+    "webLead": "Ehitatud semantilise HTML5 ja sõltuvusteta sisseehitatud ARIA juhtelementidega kõigis 9 keeles:",
+    "webItems": [
+      "Semantilised orientiirid, põhisisule liikumise navigeerimine, klaviatuuriga kasutatavad menüüd/vahekaardid/dialoogid ja nähtavad 3 px fookusindikaatorid.",
+      "Peatatav ekraanipiltide esitlus, mis austab seadet prefers-reduced-motion, koos klaviatuuriga käivitatava pildisuurenduse ja fookuse taastamisega dialoogi sulgemisel.",
+      "Kolmesuunaline teemalüliti (Tume, Hele ja WCAG 2.2 AAA >= 7,0:1 suure kontrastsusega päikeserežiim), kontrollitud teksti, rõhutuste, vigade, kopeeritud märkide ja ääriste osas.",
+      "Kohanduv paigutuse ümberpaigutus kuni 320 px vaateava laiuseni ja 400% brauseri suurenduseni ilma horisontaalse kerimise lõksudeta.",
+      "Lokaliseeritud liidesed 9 keeles täpsete dokumendi ja jaotise lang-atribuutidega ning klaviatuuriga keritavate koodi- ja võrdlustabelitega."
+    ],
+    "limitsTitle": "Teadaolevad piirangud & Pidev testimine",
+    "limitsBody": "Kolmandate osapoolte väljalaskemärkmed, mis tuuakse dünaamiliselt algsetest hoidlatest (näiteks GitHubi või GitLabi väljalasked), on koostatud väliste arendajate poolt ja võivad sisaldada erinevat vormindust. Android OS-i süsteemiviibad (Arendaja valikud, Tundmatute rakenduste installimine ja Shizuku sidumine) sõltuvad seadme tootja süsteemiliidesest. Käsitsi TalkBacki ja Voice Accessi testimine erinevates Androidi OEM-liidestes jätkub.",
+    "soloTitle": "Isiklik märkus üksikarendajalt",
+    "soloBody": "ApkUpi ehitab üks sõltumatu arendaja. Püüan rakendada iga funktsiooni nii hõlpsasti ligipääsetavana kui võimalik vastavalt oma parimatele teadmistele ja südametunnistusele — õppides samal ajal pidevalt juurde. Hõlbustatavus rakenduses ja veebisaidil on pidev töö ning olen südamest tänulik iga üksiku vihje, soovituse või abikäe eest kogukonnalt meie Issues või Discussions kaudu! ❤️",
+    "soloIssuesCta": "GitHub Issues (Nõuanded & Vead) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Ideed & Tagasiside) ↗",
+    "feedbackTitle": "Teata hõlbustustakistusest",
+    "feedbackLead": "Leidsite ApkUpis või sellel veebisaidil sildistamata nupu, klaviatuurilõksu, vähese kontrastsusega teksti või ekraanilugeja probleemi? Palun teatage sellest otse GitHubis.",
+    "feedbackCta": "Ava hõlbustuse teema GitHubis ↗",
+    "feedbackSecondary": "Loe tehnilist poliitikat (ACCESSIBILITY.md) ↗"
+  }
+}

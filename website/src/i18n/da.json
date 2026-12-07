@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Multi-kilde Android-app-opdaterer",
+    "defaultDescription": "Open source, privatlivsfokuseret Android-app-opdaterer til Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab & Codeberg med lydløse baggrundsopdateringer via Shizuku.",
+    "skipToContent": "Spring til hovedindhold",
+    "backToTop": "Tilbage til toppen",
+    "copiedToast": "✓ Kopieret til udklipsholder",
+    "shareTitle": "ApkUp — Multi-kilde Android-app-opdaterer",
+    "shareText": "ApkUp: Open source Android-app-opdaterer til Google Play, F-Droid, GitHub m.fl. — reklamefri & klar til Shizuku.",
+    "devModeTitle": "⚡ ApkUp Udviklertilstand"
+  },
+  "nav": {
+    "homeAria": "ApkUp Forside",
+    "primaryAria": "Hovednavigation",
+    "mobileAria": "Mobilnavigation",
+    "toggleMenuAria": "Skift navigationsmenu",
+    "toggleThemeAria": "Skift tema: Mørkt, Lyst, Tilgængelighed AAA (Sol)",
+    "themeModeDark": "Tema: Mørkt (skift til Lyst)",
+    "themeModeLight": "Tema: Lyst (skift til Tilgængelighed AAA)",
+    "themeModeA11y": "Tema: Tilgængelighed AAA Sol (skift til Mørkt)",
+    "features": "Funktioner",
+    "showcase": "Galleri",
+    "sources": "Kilder",
+    "whatsNew": "Nyheder?",
+    "wiki": "Wiki",
+    "privacy": "Privatliv",
+    "downloads": "Downloads",
+    "download": "Download"
+  },
+  "footer": {
+    "navAria": "Sidefodslinks",
+    "downloads": "Downloads",
+    "installUnknownApps": "Installer ukendte apps",
+    "googleLock": "Googles 24t-lås",
+    "whatsNew": "Nyheder?",
+    "wiki": "Wiki",
+    "sourceChecker": "Kildetjekker",
+    "privacy": "Privatliv",
+    "security": "Sikkerhed",
+    "accessibility": "Tilgængelighed",
+    "openSourceLicenses": "Open source-licenser",
+    "canonicalRelease": "Kanonisk udgivelse",
+    "langPickerAria": "Vælg sprog",
+    "helpTranslate": "Hjælp med at oversætte →"
+  },
+  "kaoBanner": {
+    "warningLabel": "ADVARSEL: ANDROID SIDELOADING I FARE (2026 / 2027)",
+    "normalText": "Google Play Protect ruller obligatorisk ID-bekræftelse af udviklere og en 24-timers lås i Udviklerindstillinger ud for ubekræftede APK'er.",
+    "miniText": "Googles 24t udviklerlås truer fri APK-sideloading.",
+    "ctaLabel": "Guide til oplåsning",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Luk advarselsbanner for denne session"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Open Source",
+    "title": "Hver eneste Android-opdatering. Én privatlivsfokuseret hub.",
+    "lead": "ApkUp finder, verificerer og installerer automatisk appopdateringer fra Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab og Codeberg — uden reklamer, uden sporing og med lydløse baggrundsinstallationer via Shizuku eller Root.",
+    "downloadPrefix": "Download",
+    "downloadSuffix": "",
+    "qrCode": "QR-kode",
+    "share": "Del",
+    "linkCopied": "Link kopieret!",
+    "meta": "Android 10.0 – 17 (API 29+) • Verificeret SHA-256 • 9 sprog",
+    "androidDetected": "📱 Installer direkte på denne Android-enhed",
+    "sideloadTrigger": "Hvordan installerer man ukendte APK'er og låser Googles 24t-lås op?",
+    "popoverTitle": "Hurtig installationsguide (Android 10–17)",
+    "popoverStep1": "Tryk på den downloadede APK, og slå “Tillad fra denne kilde” til.",
+    "popoverStep2": "Ny 24t Play Protect-lås (2026/27): Udviklerindstillinger (7× Build-nummer) → Apps fra ubekræftede udviklere → Genstart → Efter 24t vælg Tillad ubegrænset.",
+    "popoverInstallGuide": "Installationsguide →",
+    "popoverGoogleLock": "Googles 24t-lås →",
+    "screenAlt": "ApkUp Opdateringer-skærm med tilgængelige appopdateringer og knap til batch-installation",
+    "trust": [
+      "Ingen reklamer & ingen telemetri",
+      "Uafhængige opdateringskilder",
+      "APK-signaturverifikation",
+      "Google Tink lokal nøgleboks"
+    ]
+  },
+  "bento": {
+    "title": "Skabt til ubesværede opdateringer og kryptografisk tillid",
+    "subtitle": "Ren Material 3 Expressive-brugervenlighed på overfladen, understøttet af verificerbare sikkerhedstjek og kontrol til superbrugere nedenunder.",
+    "cards": [
+      {
+        "badge": "7+ kilder",
+        "title": "Multi-kilde-søgning med prioritet og fastgørelse",
+        "desc": "Tjek opdateringer på Google Play, APKMirror (.apkm + Cloudflare-reserve), F-Droid Index V2 med RFC 7396-differenser, IzzyOnDroid, GitHub, GitLab (inkl. indlejrede undergrupper) og Codeberg / selvhostet Forgejo. Sortér prioritet med træk-og-slip, og fastgør enkelte apps til dit foretrukne arkiv."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Lydløse baggrundsinstallationer",
+        "desc": "Fuldautomatiske baggrundsinstallationer via Shizuku (uden Root) eller valgfrit Root (su), beskyttet af regler for kun Wi-Fi, kun under opladning og aktive tidsvinduer."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Flerlags sikkerhedsverifikation",
+        "desc": "Verificerer APK-signeringscertifikater mod den installerede app, validerer SHA-256-kontrolsummer, tjekker minSdk / ABI-kompatibilitet, blokerer nedgraderinger og krypterer tokens via Google Tink AES-256-GCM."
+      },
+      {
+        "badge": "Auto-import & stjerner",
+        "title": "Import fra Obtainium, ObtainX & Starred",
+        "desc": "Auto-importer ApkUp-backups sammen med Obtainium-, ObtainX- og App Watcher-filer med ét tryk, eksporter konfigurationer tilbage til JSON, eller gør dine stjernemarkerede GitHub-, GitLab- & Codeberg-repos til overvågede apps."
+      },
+      {
+        "badge": "Tilbagerulning + SAF",
+        "title": "Tilbagerulningsbackups, overvågningsliste & Gem APK",
+        "desc": "Følg ikke-installerede apps, tag backup af eksisterende APK'er (inkl. splits) før opdatering, behold verificerede downloads i en 24t smart cache, og eksporter .apk- eller .apks-pakker til en valgfri SAF-mappe."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, forhåndskanaler & selvopdaterer",
+        "desc": "Brand Amber- & Off-White-temaer, valgfri Dynamic Color (Material You), adaptiv tablet-navigationsbjælke, valgfrie Beta/RC/Alpha/Nightly-kanaler pr. app og en SHA256SUMS-verificeret selvopdaterer med valgfri Beta."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Designet til enhåndsbetjening",
+    "subtitle": "Udforsk den rigtige app-brugerflade — skift mellem skærmene nedenfor, eller tryk på telefonen for at zoome ind.",
+    "tablistAria": "Skærmbilleder af appen",
+    "pauseAria": "Sæt automatisk skærmskift på pause",
+    "playAria": "Genoptag automatisk skærmskift",
+    "lightboxAria": "Forhåndsvisning af skærmbillede",
+    "closePreviewAria": "Luk forhåndsvisning",
+    "screens": {
+      "updates": {
+        "label": "Opdateringer",
+        "title": "Ét tryk for at opdatere, eller batch-vælg ved langt tryk",
+        "desc": "Se versionsforskelle, udgivelsesnoter, kildemærker og live samlet WorkManager-tid tilbage i én rolig Material 3 Expressive-visning.",
+        "alt": "ApkUp Opdateringer-skærm"
+      },
+      "details": {
+        "label": "Opdateringsdetaljer",
+        "title": "Fuld gennemsigtighed før hver installation",
+        "desc": "Gennemse ændringslogger, gem enkelte APK'er eller .apks-pakker, spring en bestemt version over, eller ignorer en app permanent.",
+        "alt": "ApkUp Opdateringsdetaljer-skærm"
+      },
+      "apps-list": {
+        "label": "Appliste",
+        "title": "Administrer installerede bruger- & system-apps",
+        "desc": "Ren adskillelse mellem bruger- og system-apps med øjeblikkelig søgning, A–Å-sektioner, overvågningsliste og kildefiltre.",
+        "alt": "ApkUp Appliste-skærm"
+      },
+      "apps-grid": {
+        "label": "Appgitter",
+        "title": "Skift mellem kompakte gitterfliser og detaljeret liste",
+        "desc": "Skift visningstæthed med det samme, og filtrer efter GitHub/Sideload, Overvågede eller Nyligt opdateret.",
+        "alt": "ApkUp Appgitter-skærm"
+      },
+      "app-actions": {
+        "label": "Apphandlinger",
+        "title": "Egne tilknytninger, forhåndskanaler & kildefastgørelse",
+        "desc": "Fastgør enkelte apps til en foretrukken kilde, opsæt Beta/RC/Alpha/Nightly-kanaler, eller tilknyt brugerdefinerede GitHub/GitLab/Codeberg-repos.",
+        "alt": "ApkUp Apphandlinger-skærm"
+      },
+      "sources": {
+        "label": "Kilder & Tema",
+        "title": "Omarranger kilder & tilpas Material 3 Expressive",
+        "desc": "Sortér kildeprioritet med træk-og-slip, slå Dynamic Color (Material You) til, eller skift mellem Mørkt, Off-White Lyst og Systemtema.",
+        "alt": "ApkUp Kilder & Tema-skærm"
+      },
+      "schedule": {
+        "label": "Baggrund & Shizuku",
+        "title": "Valgfrie lydløse baggrundsopdateringer med Shizuku & Root",
+        "desc": "Konfigurer Wi-Fi- og opladningsregler, aktive tidsvinduer, automatiske tilbagerulningsbackups og installation via Shizuku eller Root (su).",
+        "alt": "ApkUp Baggrund & Shizuku-skærm"
+      },
+      "about": {
+        "label": "Backup & Om",
+        "title": "Obtainium-synk, selvopdaterer & tilvalg af Beta",
+        "desc": "Importer/eksporter Obtainium JSON-konfigurationer, tag backup af alle indstillinger, eksporter rensede diagnostiklogger, eller tilmeld dig ApkUp beta-udgivelser.",
+        "alt": "ApkUp Backup & Om-skærm"
+      },
+      "whats-new": {
+        "label": "Nyheder",
+        "title": "Månedsvis grupperet ændringslog i appen",
+        "desc": "Overskuelige udgivelsesnoter grupperet efter faktiske udgivelsesmåneder med fremhævede bannere og brugervenlige forklaringer.",
+        "alt": "ApkUp Nyheder-skærm"
+      },
+      "history": {
+        "label": "Opdateringshistorik",
+        "title": "Opdateringshistorik med tilbagerulningsbackups",
+        "desc": "Hver opdatering logges lokalt med hurtige tilbagerulningslinks til at gendanne tidligere versioner ved behov.",
+        "alt": "ApkUp Opdateringshistorik-skærm"
+      }
+    }
+  },
+  "sources": {
+    "title": "Alle dine appkilder, samlet og prioriteret",
+    "subtitle": "Samtykke ved første opstart garanterer nul eksterne forespørgsler, før du vælger, hvad der må aktiveres. Sortér prioriteter globalt eller fastgør enkelte apps.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Udgivelser",
+        "desc": "Indbyggede FOSS-tilknytninger, samlede GraphQL-forespørgsler med valgfrit PAT, regex-filfiltre og SHA-256-verifikation."
+      },
+      "gitlab": {
+        "tag": "Indlejrede undergrupper",
+        "desc": "Understøtter gitlab.com og selvhostede instanser, inkl. undergrupper i flere niveauer og værtsisolerede tokens."
+      },
+      "codeberg": {
+        "tag": "Klar til selvhosting",
+        "desc": "Følg udgivelser direkte fra Codeberg-, Forgejo- eller Gitea-instanser med automatisk arkitekturmatch."
+      },
+      "fdroid": {
+        "tag": "RFC 7396-differenser + TOFU",
+        "desc": "Indbygget Index V2 med trinvise differenser, kryptografisk JAR-certifikatverifikation og forudindstillinger for tilpassede HTTPS-arkiver."
+      },
+      "izzy": {
+        "tag": "Signeret Index V2",
+        "desc": "Lokal versionssammenligning uden læk mod signerede IzzyOnDroid-indekser — din appliste forlader aldrig din enhed."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Direkte downloads i appen og udpakning af opdelte .apkm-pakker med automatisk Cloudflare WebView og browser-reserve."
+      },
+      "playstore": {
+        "tag": "Anonym Delta",
+        "desc": "Direkte anonyme Play Butik-sessioner på enheden (ingen ekstern dispenser-server) med en minimeret enhedsprofil — ingen Google-konto påkrævet."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Tjekker officielle GitHub-udgivelser med SHA256SUMS- & certifikatvalidering og en valgfri Beta-kanal."
+      }
+    },
+    "quickTest": {
+      "title": "Hurtig URL-test:",
+      "placeholder": "https://github.com/owner/repo eller https://gitlab.com/group/sub/repo",
+      "ariaLabel": "URL til repository eller butik",
+      "checkerLink": "Obtainium JSON-tjekker →",
+      "hint": "Klik på et eksempel eller indsæt en vilkårlig repo-URL",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Understøttes direkte — understøtter GraphQL-batching (med PAT), regex-filfiltre og SHA-256-verifikation."
+        },
+        "gitlab": {
+          "source": "GitLab (inkl. undergrupper)",
+          "msg": "Understøttes direkte — håndterer stier med flere undergrupper og værtsisolerede personlige adgangstokens."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Understøttes direkte — automatisk ABI-match og understøttelse af egne selvhostede Forgejo/Gitea-instanser."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Understøttes direkte — bruger trinvise RFC 7396-differenser med kryptografisk JAR-fingeraftryksverifikation."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Understøttes direkte — direkte downloads i appen, udpakning af .apkm-pakker og Cloudflare WebView-reserve."
+        },
+        "playstore": {
+          "source": "Google Play Butik",
+          "msg": "Understøttes anonymt — tjekker kompatible opdateringer direkte på enheden uden Google-konto eller ekstern server."
+        },
+        "custom": {
+          "source": "Tilpasset vært",
+          "msg": "Kan være et selvhostet GitLab, Forgejo eller tilpasset HTTPS F-Droid-arkiv — tilføj det via Repo-tilknytning eller F-Droid ?fingerprint= i Indstillinger."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Valgfri • Shizuku eller Root (su)",
+      "title": "Valgfrie lydløse baggrundsopdateringer",
+      "desc": "Almindelige Android-installationer virker med det samme uden ekstra opsætning. Hvis du vil have håndfrie baggrundsinstallationer, kan du koble ApkUp til Shizuku (uden Root) eller aktivere valgfrit Root (su) med Wi-Fi- og opladningsregler.",
+      "modeAria": "Installationstilstand",
+      "shizukuBtn": "Shizuku (Uden Root)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Shizuku-opsætningsguide",
+      "rootGuideBtn": "Root- & baggrundsguide",
+      "shizukuSteps": [
+        {
+          "title": "Start Shizuku via Trådløs fejlfinding",
+          "desc": "Aktivér Shizuku på Android 11+ på under et minut uden at låse din bootloader op."
+        },
+        {
+          "title": "Giv ApkUp tilladelse & sæt regler",
+          "desc": "Slå lydløse opdateringer til i Indstillinger, og vælg kun Wi-Fi, kun opladning og stille timer."
+        },
+        {
+          "title": "Verificeret autoinstallation med tilbagerulningssikkerhed",
+          "desc": "Hver APK består først v2/v3-signatur- og kompatibilitetstjek med valgfri backup før opdatering."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Giv Superbruger (su) én gang",
+          "desc": "Vælg Root (su) i ApkUp-indstillinger, og bekræft Magisk- / KernelSU- / APatch-prompten."
+        },
+        {
+          "title": "Direkte pm-install uden Shizuku-tjeneste",
+          "desc": "Virker øjeblikkeligt efter hver genstart uden behov for Trådløs fejlfinding eller ADB-parring."
+        },
+        {
+          "title": "Direkte tilbagerulninger med ét tryk",
+          "desc": "Root muliggør gnidningsløse nedgraderinger (-d) fra din Opdateringshistorik, hvis en appopdatering driller."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Download ApkUp",
+    "subtitle": "Kræver Android 10.0 (API 29) eller nyere. GitHub Releases er den primære kanoniske udgave med tilhørende SHA256SUMS.",
+    "recommended": "Anbefalet",
+    "cardTitle": "GitHub Releases (Direkte signeret APK)",
+    "cardDesc": "Officielt CI-signeret udgivelsesartefakt med SHA256SUMS-verifikation og indbygget selvopdaterer.",
+    "downloadPrefix": "Download",
+    "downloadSuffix": "",
+    "qrCode": "QR-kode",
+    "whatsNew": "Nyheder?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABI'er: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Hvorfor ApkUp?",
+    "installUnknownApps": "Installer ukendte apps",
+    "googleLock": "Googles 24t-lås",
+    "mirrorsTitle": "Alternative spejle & kontrolsummer",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store & live SHA-256-verifikation.",
+    "mirrorsBtn": "Alle 8 spejle & SHA-256 →",
+    "supportTitle": "Støt udviklingen af ApkUp",
+    "supportDesc": "ApkUp er gratis, reklamefri og open source. Hvis den sparer dig tid med at holde dine apps opdaterede, kan du give projektet en stjerne på GitHub eller give en kop kaffe.",
+    "starOnGithub": "Stjerne på GitHub",
+    "shareWebsite": "Del hjemmeside",
+    "linkCopied": "Link kopieret!"
+  },
+  "permissions": {
+    "title": "Gennemsigtige tilladelser & lokal kryptering",
+    "subtitle": "Hver Android-tilladelse fra AndroidManifest.xml forklaret i almindeligt sprog. Indstillinger og valgfrie tokens krypteres med Google Tink (AES-256-GCM).",
+    "privacyLink": "Privatlivspolitik →",
+    "securityLink": "Sikkerhedsarkitektur →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Inspicer installerede apps & signeringscertifikater",
+        "desc": "Bruges strengt på enheden til at læse installerede pakkenavne, versionskoder og v2/v3-signeringscertifikater, så ApkUp kan opdage opdateringer og blokere certifikatkonflikter før installation."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Installer verificerede APK'er & gnidningsløse opdateringer",
+        "desc": "Kræves for at overdrage verificerede pakker til systemets PackageInstaller eller en godkendt Shizuku-session og udføre automatiske opdateringer på Android 12+."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Afinstaller apps & guidet tilbagerulning uden Root",
+        "desc": "Bruges kun, når du udtrykkeligt udløser en afinstallation eller en to-trins tilbagerulning uden Root for at gendanne en ældre sikkerhedskopieret APK."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Hent kun opdateringer fra godkendte kilder",
+        "desc": "Nul eksterne forespørgsler før samtykke ved første start. Bruges kun til at kontakte aktiverede kilder via HTTPS og håndhæve kun-Wi-Fi-regler."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Pålidelige batch-downloads med live tidsestimat",
+        "desc": "Driver AndroidX WorkManager-forgrundstjenester til datasynkronisering og brugerstartede overførselsjobs, så store opdateringsbatches fuldføres sikkert."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Valgfrie opdateringsadvarsler & haptisk feedback",
+        "desc": "Valgfri tilladelse til at give dig besked om tilgængelige opdateringer, opsummeringer af baggrundsinstallationer og downloadstatus med let vibration."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Valgfri pålidelighed for baggrundstjek",
+        "desc": "Valgfri undtagelse du kan give i Indstillinger, så planlagte baggrundstjek og opfølgende jobs ikke udsættes af aggressive strømsparertilstande."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Beskyttelse mod tapjacking under installationer",
+        "desc": "Forhindrer ondsindede skærmoverlejringer fra tredjeparter i at skjule følsomme installations- eller tilladelsesdialoger, mens ApkUp er aktiv."
+      }
+    }
+  },
+  "faq": {
+    "title": "Ofte stillede spørgsmål",
+    "subtitle": "Klare svar om tilladelser, signaturtjek, privatliv og flytning fra andre opdateringsapps.",
+    "wikiCta": "Brug for trin-for-trin-guider? Åbn ApkUp Wiki →",
+    "items": [
+      {
+        "q": "Skal jeg have Root til lydløse baggrundsopdateringer?",
+        "a": "Nej. ApkUp understøtter Shizuku direkte, som giver udvidede PackageInstaller-tilladelser på almindelig Android (Android 11+ via Trådløs fejlfinding eller ADB) uden at roote enheden. Valgfri Root (su) understøttes også til brugere med rootede enheder eller direkte tilbagerulninger."
+      },
+      {
+        "q": "Kræver Google Play Butik-tjekket min Google-konto?",
+        "a": "Nej. ApkUp opretter anonyme Play Butik-sessioner direkte på enheden (ingen ekstern dispenser-server ser dine forespørgsler) sammen med en privatlivsminimeret enhedsprofil (CPU ABI, Android SDK, tæthed og sprog) uden personligt login."
+      },
+      {
+        "q": "Hvordan beskytter ApkUp mig mod manipulerede eller inkompatible APK'er?",
+        "a": "Før nogen installation kører, verificerer ApkUp kryptografisk APK Signature Scheme v2/v3-certifikater mod den installerede app, validerer SHA-256-kontrolsummer og signerede F-Droid-indekser, blokerer nedgraderinger, tjekker minSdk/ABI og isolerer .apkm-udpakning mod Zip-Slip og dekomprimeringsbomber."
+      },
+      {
+        "q": "Kan jeg flytte mine fulgte apps fra Obtainium eller App Watcher?",
+        "a": "Ja. ApkUp har en interaktiv forhåndsvisning af Obtainium JSON-import (til app-tilknytninger, egne F-Droid-arkiver og overvågningskandidater) samt Obtainium JSON-eksport og direkte App Watcher-import."
+      },
+      {
+        "q": "Hvordan fungerer ApkUps selvopdatering og Beta-kanalen?",
+        "a": "ApkUp tjekker officielle GitHub-udgivelser (kun stabile som standard) og validerer SHA256SUMS-kontrolsummer samt signeringscertifikater før opdatering. Under Indstillinger → Om kan du når som helst vælge Beta-kanalen til og pænt vende tilbage til stabil igen."
+      },
+      {
+        "q": "Indsamler ApkUp nogen analyse, nedbrudslogger eller telemetri?",
+        "a": "Nul. ApkUp har ingen udviklerserver, ingen reklamer, ingen analyse-SDK'er og ingen telemetri. Samtykke ved første opstart sikrer nul netværksforespørgsler, før du vælger kilder, og indstillinger/tokens krypteres lokalt med Google Tink (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Scan for at downloade på Android",
+    "closeAria": "Luk QR-dialog",
+    "whatsNewPrefix": "Nyheder i",
+    "fullChangelog": "Fuld ændringslog →",
+    "hint": "Peger direkte på den nyeste signerede GitHub Release APK."
+  },
+  "downloadsPage": {
+    "title": "Downloads, spejle & SHA-256-verifikation — ApkUp",
+    "metaDesc": "Download den kanoniske signerede ApkUp APK fra GitHub Releases, verificer SHA256SUMS-kontrolsummer, og gennemse alle 8 officielle og fællesskabsspejle.",
+    "h1": "Downloads, spejle & verifikation",
+    "lead": "Single-Artifact-princippet: GitHub Releases leverer den kanoniske CI-signerede APK og SHA-256-kontrolsum. Nedenfor finder du live-verifikation og alle 8 spejle.",
+    "canonicalBadge": "Kanonisk signeret CI-build",
+    "cardTitle": "GitHub Releases (Direkte signeret APK)",
+    "cardDesc": "Universel APK med indbygget selvopdaterer og kryptografisk SHA-256-verifikation.",
+    "downloadPrefix": "Download",
+    "downloadSuffix": "",
+    "whatsNew": "Nyheder?",
+    "installUnknown": "Installer ukendte apps →",
+    "googleLock": "Googles 24t-lås →",
+    "shaTitle": "Live SHA-256-kontrolsum",
+    "shaHelpAria": "Hvad er SHA-256?",
+    "shaHelpBody": "En SHA-256-kontrolsum er et unikt 64-tegns digitalt fingeraftryk af APK-filen. Hvis blot en enkelt byte er ændret eller beskadiget, matcher hashet ikke.",
+    "shaHelpWiki": "Læs hele guiden i Wiki →",
+    "shaLead": "Live SHA-256-kontrolsum for den nyeste signerede APK-fil fra GitHub Releases.",
+    "shaLoading": "Indlæser SHA-256…",
+    "shaUnavailable": "Kontrolsum utilgængelig — åbn SHA256SUMS på GitHub Releases.",
+    "shaComparePlaceholder": "Indsæt lokal SHA-256 for at verificere…",
+    "shaCompareAria": "Indsæt lokal SHA-256-hash for at verificere",
+    "shaMatch": "Matcher ✓",
+    "shaMismatch": "Matcher ikke ✕",
+    "copy": "Kopiér",
+    "copied": "Kopieret ✓",
+    "cmdTitle": "Kommandoer til lokal verifikation",
+    "cmdHelpAria": "Hvordan virker lokale verifikationskommandoer?",
+    "cmdHelpBody": "Kør kommandoen til dit OS i din mappe Overførsler for at beregne filens SHA-256-hash og sammenligne med den officielle kontrolsum til venstre.",
+    "cmdHelpWiki": "Trin-for-trin-guide i Wiki →",
+    "officialMirrorsTitle": "Officielle spejle",
+    "officialMirrorsLead": "Vedligeholdes direkte side om side med GitHub Releases.",
+    "communityMirrorsTitle": "Fællesskabsbutikker & kataloger",
+    "communityMirrorsLead": "Tredjepartsplatforme og kataloger, der indekserer eller hoster ApkUp.",
+    "mirrorBadges": {
+      "Zapstore": "Signerede Nostr-udgivelser",
+      "GitLab Releases": "Officielt spejl",
+      "APKPure": "Forsinkede opdateringer",
+      "itch.io": "Direkte APK-download",
+      "Appteka": "Forældet",
+      "Komi Store": "FOSS-butik",
+      "AlternativeTo": "Anmeldelser & info",
+      "Amazon Appstore": "Forældet"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Decentraliseret Nostr-baseret Android-appbutik med kryptografiske udviklersignaturer.",
+      "GitLab Releases": "Fuldt kildekode- og automatiseret udgivelsesspejl synkroniseret fra main.",
+      "APKPure": "Tredjeparts APK-spejl med manuel godkendelseskø; opdateringer kan komme med forsinkelse.",
+      "itch.io": "Indie-distributionsside med direkte APK-download & versionsnoter.",
+      "Appteka": "Forældet opføring — modtager ikke længere aktuelle builds. Foretræk GitHub Releases.",
+      "Komi Store": "Fællesskabskureret FOSS Android-appbutik.",
+      "AlternativeTo": "Brugeranmeldelser, funktionsmærker og oversigt over open source-alternativer.",
+      "Amazon Appstore": "Forældet opføring — modtager ikke længere aktuelle builds. Foretræk GitHub Releases."
+    }
+  },
+  "changelogPage": {
+    "title": "Nyheder? — ApkUp",
+    "metaDesc": "Månedlig udgivelseshistorik synkroniseret fra ApkUps udgivne ændringslog i appen.",
+    "h1": "Nyheder?",
+    "lead": "Månedlig udgivelseshistorik synkroniseret fra ApkUps udgivne ændringslog i appen. Klik på en måned nedenfor for at udvide eller skjule.",
+    "langNote": "Udgivelsesnoterne nedenfor vises på engelsk (udgivet sprog for ændringsloggen i appen).",
+    "filterAria": "Filtrer udgivelser",
+    "filterAll": "Alle udgivelser",
+    "filterFeature": "Funktionsopdatering",
+    "filterPatch": "Patch & rettelse",
+    "searchPlaceholder": "Filtrer ændringslog…",
+    "searchAria": "Filtrer ændringslog",
+    "releasesWord": "udgivelser"
+  },
+  "comparePage": {
+    "title": "Hvorfor ApkUp? Sammenligning & Kildetjekker — ApkUp",
+    "metaDesc": "Sammenlign ApkUp med Obtainium, Aurora Store & F-Droid, og test din Obtainium JSON-eksport 100% offline.",
+    "h1": "Hvorfor ApkUp? Funktionssammenligning",
+    "lead": "Hvordan ApkUp kombinerer automatisk multi-kilde-søgning, kryptografisk verifikation og Obtainium-kompatibilitet sammenlignet med enkeltstående opdaterere og butikker.",
+    "thCapability": "Evne / Funktion",
+    "rows": [
+      {
+        "cap": "Nul-konfigurations opdateringsscanning for allerede installerede apps",
+        "apkup": "✓ Automatisk (7 kilder)",
+        "obt": "✕ Manuel URL pr. app",
+        "aur": "✓ Kun Play Butik",
+        "fdr": "✓ Kun F-Droid"
+      },
+      {
+        "cap": "Samlet økosystem (Play Butik + FOSS + Git-forges + APKMirror i én app)",
+        "apkup": "✓ Alt kombineret",
+        "obt": "◐ Ingen Play Butik",
+        "aur": "✕ Kun Play Butik",
+        "fdr": "✕ Kun F-Droid"
+      },
+      {
+        "cap": "Anonyme Google Play Butik-opdateringer uden Google-konto",
+        "apkup": "✓ Indbygget (Aurora Delta)",
+        "obt": "✕ Ikke understøttet",
+        "aur": "✓ Indbygget",
+        "fdr": "✕ Ikke understøttet"
+      },
+      {
+        "cap": "Direkte APKMirror-downloads i appen & installation af .apkm-pakker",
+        "apkup": "✓ Indbygget + Cloudflare WebView",
+        "obt": "◐ Kun versionssporing",
+        "aur": "✕ Ikke understøttet",
+        "fdr": "✕ Ikke understøttet"
+      },
+      {
+        "cap": "F-Droid Index V2 trinvise differenser (RFC 7396) & X.509 TOFU-certifikatfastgørelse",
+        "apkup": "✓ Indbygget Index V2 + differenser",
+        "obt": "◐ Fuld indeksdownload",
+        "aur": "✕ Ikke understøttet",
+        "fdr": "✓ Indbygget Index V2"
+      },
+      {
+        "cap": "Samlede GitHub GraphQL-forespørgsler, indlejrede GitLab-undergrupper & Codeberg/Forgejo",
+        "apkup": "✓ Fuld støtte + Regex-filtre",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Ikke understøttet",
+        "fdr": "✕ Ikke understøttet"
+      },
+      {
+        "cap": "Global kildeprioritet (træk & slip) & app-fastgørelse med reserve",
+        "apkup": "✓ Prioritet + fastgørelse",
+        "obt": "✕ Enkelt kilde pr. app",
+        "aur": "✕ Enkelt kilde",
+        "fdr": "◐ Kun arkivprioritet"
+      },
+      {
+        "cap": "APK Signature Scheme v2/v3-verifikation før installation & nedgraderingsbeskyttelse",
+        "apkup": "✓ Før-installations apksig-tjek",
+        "obt": "◐ Kun Android OS-prompt",
+        "aur": "◐ Kun Android OS-prompt",
+        "fdr": "✓ Arkivindekssignatur"
+      },
+      {
+        "cap": "Automatiske lokale APK-tilbagerulningsbackups (inkl. split-APK'er) før opdatering",
+        "apkup": "✓ Op til 2 GB + 1-tryks tilbagerulning",
+        "obt": "✕ Ikke tilgængelig",
+        "aur": "✕ Ikke tilgængelig",
+        "fdr": "◐ Kun arkivets eget arkiv"
+      },
+      {
+        "cap": "Kompatibilitetsbeskyttelse for minSdk & CPU ABI-arkitektur før installation",
+        "apkup": "✓ Undgår installationsløkker",
+        "obt": "◐ Filnavnmatch",
+        "aur": "✓ Enhedsprofil",
+        "fdr": "✓ Indeksmetadata"
+      },
+      {
+        "cap": "Forhåndskanaler globalt & pr. app (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 detaljerede kanaler",
+        "obt": "◐ Generel forhåndsknap",
+        "aur": "✕ Kun stabil / Play-spor",
+        "fdr": "◐ Ustabil-knap"
+      },
+      {
+        "cap": "Lydløse baggrundsopdateringer via Shizuku (uden Root) & valgfrit Root (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Priviligeret udv."
+      },
+      {
+        "cap": "Aktive baggrundstidsvinduer, stille timer & Wi-Fi / opladningsregler",
+        "apkup": "✓ Tidsvinduer + opsamling",
+        "obt": "◐ Interval + Wi-Fi/opladning",
+        "aur": "◐ Kun interval",
+        "fdr": "◐ Kun Wi-Fi / opladning"
+      },
+      {
+        "cap": "Overvågningsliste til ikke-installerede apps + Obtainium- & App Watcher-import/eksport",
+        "apkup": "✓ 2-vejs Obtainium + Watcher",
+        "obt": "✓ Sporing + JSON",
+        "aur": "✕ Ingen Obtainium-synk",
+        "fdr": "✕ Ingen Obtainium-synk"
+      },
+      {
+        "cap": "Eksporter enkelt .apk eller opdelte .apks-pakker til valgfri SAF-mappe & 24t cache",
+        "apkup": "✓ Gem APK / .apks + 24t cache",
+        "obt": "◐ Standard downloadmappe",
+        "aur": "✓ Eksportpakke",
+        "fdr": "◐ Kun cache"
+      },
+      {
+        "cap": "Hardwarestøttet Google Tink AES-256-GCM tokenkryptering & værtsisolering",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ App-lager",
+        "aur": "◐ App-lager",
+        "fdr": "✓ Ingen tokens nødvendige"
+      }
+    ],
+    "checkerTitle": "Obtainium- & kildetjekker",
+    "checkerLead": "100% offline i din browser — intet uploades. Indsæt en Obtainium JSON-eksport eller vælg en fil for at se, hvordan ApkUp tilknytter dine apps og brugerdefinerede F-Droid-arkiver.",
+    "chooseFile": "Vælg Obtainium JSON-fil",
+    "loadSample": "Indlæs eksempeleksport",
+    "textareaAria": "Indhold af Obtainium JSON-eksport",
+    "report": {
+      "invalidJson": "Ugyldigt JSON-format. Tjek venligst din Obtainium-eksport.",
+      "appsFound": "apps analyseret",
+      "supported": "Understøttet",
+      "custom": "Tilpasset / Reserve",
+      "empty": "Intet apps-array fundet i JSON."
+    }
+  },
+  "privacyPage": {
+    "title": "Privatlivspolitik — ApkUp",
+    "metaDesc": "Nul telemetri, lagring udelukkende på enheden og krypterede adgangsoplysninger for ApkUp.",
+    "h1": "Privatlivspolitik",
+    "lead": "Sidst opdateret: 24. november 2026 • Baseret på PRIVACY.md i ApkUp-repositoriet.",
+    "onDeviceBadge": "✓ 100% på enheden",
+    "onDeviceItems": [
+      "Appscanning, versionssammenligning & SHA-256-verifikation",
+      "Hardwarebeskyttede Google Tink (AES-256-GCM) tokens"
+    ],
+    "neverSentBadge": "✕ Aldrig sendt",
+    "neverSentItems": [
+      "Nul telemetri, nedbrudssporing eller reklame-ID'er",
+      "Ingen udviklerbackend, brugerkonti eller analyser"
+    ],
+    "s1Title": "1. Ingen udviklerbackend, analyser eller reklamer",
+    "s1Items": [
+      "Ingen ApkUp-servere, proxyservere eller databaser, der logger brugerforespørgsler eller IP-adresser.",
+      "Ingen registrering, brugerkonti, nedbrudssporing (Firebase, Sentry, Crashlytics) eller adfærdstelemetri.",
+      "Indsamler aldrig IMEI, hardware-serienumre, MAC-adresser eller reklame-ID'er."
+    ],
+    "s2Title": "2. Udtrykkeligt kildesamtykke & netværksaktivitet",
+    "s2Items": [
+      "Ved første opstart viser ApkUp en dialog til valg af opdateringskilder — der sker nul eksterne forespørgsler før dette.",
+      "F-Droid- og IzzyOnDroid-indekser downloades og sammenlignes lokalt på din enhed uden at sende din appliste.",
+      "Google Play-tjek genererer anonyme sessioner direkte på enheden uden en tredjeparts dispenser-server ved hjælp af en minimeret kompatibilitetsprofil — ingen personlig Google-konto bruges."
+    ],
+    "s3Title": "3. Krypteret lokalt lager & revision",
+    "s3Body": "Alle præferencer, tilknytninger og valgfrie API-tokens krypteres i hvile via Google Tink (AES-256-GCM) understøttet af Android Keystore. Cloud-backups og ukrypteret HTTP er slået fra.",
+    "s4Title": "4. Ledsagende hjemmeside (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Hostet statisk på GitHub Pages (github.io) med nul førsteparts sporingscookies, analyse-SDK'er eller reklamenetværk.",
+      "Støttesektionen indlejrer den officielle live GitHub Sponsors-knap (<iframe> fra github.com/sponsors/DurchEins/button), som sender en browserforespørgsel til GitHub ved indlæsning.",
+      "Valgfrie klientside-forespørgsler til GitHub API (api.github.com) henter metadata for seneste udgivelse og antal stjerner; Google Fonts leverer sidetypografi."
+    ],
+    "viewGithub": "Se PRIVACY.md på GitHub"
+  },
+  "securityPage": {
+    "title": "Sikkerhedspolitik — ApkUp",
+    "metaDesc": "Understøttede versioner, kryptografisk APK-signatur- & SHA-256-verifikation og ansvarlig rapportering af sårbarheder for ApkUp.",
+    "shieldBadge": "Nul sporing • APK-signatur v2/v3",
+    "h1": "Sikkerhedspolitik & Arkitektur",
+    "lead": "Komplet sikkerhedsdokumentation baseret på SECURITY.md — dækker understøttede versioner, kryptografisk verifikation og ansvarlig rapportering af sårbarheder.",
+    "supportedTitle": "Understøttede versioner",
+    "supportedLead": "Vi leverer aktivt sikkerhedsrettelser til følgende versioner af ApkUp:",
+    "thVersion": "Version",
+    "thStatus": "Status",
+    "orNewer": "eller nyere",
+    "statusSupported": "✓ Understøttet",
+    "statusEol": "✕ Ophørt",
+    "archTitle": "Flerlags sikkerhedsarkitektur",
+    "archLead": "ApkUp håndhæver flerlagsverifikation i hver eneste fase af opdateringens livscyklus:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Kryptografisk APK-signaturverifikation",
+        "body": "Før nogen downloadet APK eller opdelt .apkm-pakke overdrages til PackageInstaller, Shizuku eller Root (su), verificerer ApkIntegrityVerifier APK Signature Scheme v2/v3-signeringscertifikater mod den aktuelt installerede app og blokerer certifikatfejl eller versionsnedgraderinger."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Signerede F-Droid / IzzyOnDroid-indekser & SHA-256-kontrolsummer",
+        "body": "Arkivindekser (entry.jar / index-v1.jar) verificeres mod fastgjorte 64-tegns hex SHA-256 X.509-certifikatfingeraftryk, og downloadede APK'er (inkl. ApkUp selvopdateringer via SHA256SUMS) valideres mod forventede SHA-256-kontrolsummer."
+      },
+      {
+        "badge": "Zip-Slip-beskyttelse + cacheDir",
+        "title": "Hærdet arkiv- & lagerisolering",
+        "body": "Alle downloads ligger i privat internt applager (cacheDir), .apkm-pakker håndhæver strenge grænser mod Zip-Slip og dekomprimeringsbomber, og ukrypteret HTTP-trafik samt cloud-backups er strengt deaktiveret."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Krypterede legitimationsoplysninger & værtsisolering",
+        "body": "Lokale præferencer og valgfrie tokens krypteres i hvile med Google Tink (AES-256-GCM via Android Keystore). Authorization-headere bindes strengt til deres mål-API-værter og fjernes ved omdirigeringer til andre værter."
+      }
+    ],
+    "disclosureTitle": "Rapportering af en sårbarhed",
+    "disclosureBody": "Hvis du opdager en potentiel sikkerhedssårbarhed i ApkUp (især vedrørende APK-signaturverifikation, udpakning af .apkm-arkiver, Shizuku IPC / valgfri Root su-kørsel, opbevaring af legitimationsoplysninger eller netværkstransport), må du IKKE offentliggøre den via offentlige GitHub issues, diskussioner eller sociale medier.",
+    "disclosureSteps": [
+      "Brug GitHubs fortrolige Private Vulnerability Reporting.",
+      "Beskriv problemet, trin til at genskabe det, berørte versioner og vedlæg et proof-of-concept, hvis det haves.",
+      "Vi vil hurtigt gennemgå indkomne rapporter, undersøge omfanget og udgive en rettelse, før nogen offentliggørelse finder sted."
+    ],
+    "reportBtn": "Rapportér en sårbarhed (Fortroligt)",
+    "viewGithub": "Se SECURITY.md på GitHub"
+  },
+  "sideloadingPage": {
+    "title": "Installer ukendte apps (APK Sideloading) — ApkUp",
+    "metaDesc": "Trin-for-trin-guide til at aktivere Installer ukendte apps på Android 10–17, bruge Shizuku eller ADB til lydløse opdateringer og håndtere Googles 24-timers lås.",
+    "badge": "Android 10 – 17 • Sideloading-guide",
+    "h1": "Installation af ukendte apps på Android",
+    "lead": "Sådan slår du Androids tilladelse “Installer ukendte apps” til på 30 sekunder — eller bruger Shizuku, ADB eller Root til lydløse baggrundsopdateringer.",
+    "way1Badge": "Standard Android • 30 sekunder",
+    "way1Title": "Klassisk “Installer ukendte apps”-tilladelse",
+    "way1Steps": [
+      {
+        "title": "Download & åbn den nyeste signerede APK",
+        "bodyBefore": "Download den nyeste signerede .apk(Up)-fil via vores",
+        "bodyLink": "Downloadside",
+        "bodyAfter": "eller GitHub Releases, og tryk på filen i din browser eller filhåndtering."
+      },
+      {
+        "title": "Aktivér “Tillad fra denne kilde”",
+        "body": "Når Android beder om det, tryk på Indstillinger, slå Tillad fra denne kilde til for din browser, og tryk på Installer."
+      },
+      {
+        "title": "Giv tilladelse én gang til ApkUp",
+        "body": "Ved din første appopdatering inde i ApkUp giver du samme tilladelse til ApkUp én gang — eller bruger Shizuku/Root til helt lydløse baggrundsopdateringer."
+      }
+    ],
+    "powerTitle": "Superbruger-vej via Shizuku eller ADB",
+    "powerDesc": "Installation via Shizuku (Trådløs fejlfinding på Android 11+), adb install -r ApkUp.apk fra en PC, eller Root (su) bruger Androids udviklerinstallationskanal direkte.",
+    "generalWiki": "Generel Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Advarsel • 2026 / 2027-lås",
+    "lockTitle": "Blokeret af Googles 24t udviklerlås?",
+    "lockDesc": "Google Play Protect ruller obligatorisk ID-bekræftelse af udviklere og en 24-timers ventetid i Udviklerindstillinger ud. Lær hvordan du permanent låser op for ubekræftede APK'er, og hvorfor vi støtter Keep Android Open.",
+    "lockBtn": "⚠ 24t-lås & Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ Googles 24t Sideloading-lås & Keep Android Open — ApkUp",
+    "metaDesc": "Detaljeret analyse & guide til permanent oplåsning af Googles 2026/2027 Android Developer Verification 24-timers sideloading-lås, konsekvenser, ADB/Shizuku-omveje og Keep Android Open.",
+    "backLink": "← Tilbage til Installation af ukendte apps",
+    "alertPill": "KRITISK ADVARSEL • 2026 / 2027 ANDROID-LÅSNING",
+    "countdownPill": "Global udrulning: jan. 2027",
+    "h1": "Googles 24t udviklerlås & Keep Android Open",
+    "lead": "Android står over for den største begrænsning af sideloading i sin historie. Fra 30. september 2026 (pilotregioner) og globalt i januar 2027 blokerer Google Play Protect APK'er fra udviklere, der ikke har indsendt officielt ID og pakkenøgler til Google — og tvinger brugere gennem en skjult 24-timers ventetid i Udviklerindstillinger.",
+    "jumpStepsBtn": "Lås 24t-lås op trin for trin ↓",
+    "joinKaoBtn": "Støt Keep Android Open ↗",
+    "shareBtn": "Del & advar andre ↗",
+    "checkerBadge": "2-kliks tjek",
+    "checkerTitle": "Er jeg ramt af Googles 24t-lås?",
+    "checkerQ1": "1. Bruger enheden Google Play Services / Play Protect?",
+    "checkerQ1Yes": "Ja (Standard Android)",
+    "checkerQ1No": "Nej (GrapheneOS / Lineage / Uden Google)",
+    "checkerQ2": "2. Hvordan installerer du ApkUp / FOSS-apps?",
+    "checkerQ2Apk": "Trykker direkte på APK på telefonen",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Ramt: Gennemfør de 4 trin for “Tillad ubegrænset” nedenfor én gang.",
+    "checkerResultAdb": "✓ Omgået: ADB- / Shizuku- / Root-installationer omgår Play Protects 24t-lås.",
+    "checkerResultDeGoogled": "✓ Ikke ramt: Enheder uden Google Play Services har ingen 24t-lås.",
+    "factsBadge": "Udrulning & fakta",
+    "factsHeading": "Hvad Google ruller ud — og hvornår",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Pilot-håndhævelse aktiv",
+        "body": "Google Play Protect begyndte at håndhæve obligatorisk udviklerverifikation i de første pilotlande (herunder Brasilien, Indonesien, Singapore og Thailand) og blokerer uregistrerede APK'er som standard."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Global Play Protect-udrulning",
+        "body": "Fra januar 2027 sender Google Play Services denne begrænsning ud til certificerede Android-smartphones verden over — også for apps, der aldrig har været i Play Butik."
+      },
+      {
+        "date": "ID + KEY",
+        "title": "Obligatorisk ID & pakkebinding",
+        "body": "Uafhængige udviklere skal uploade offentligt billed-ID, betale et registreringsgebyr og binde hver apps pakke-ID og signeringscertifikat til Googles centrale register."
+      }
+    ],
+    "whyBadge": "⚠ Hvorfor det betyder noget",
+    "whyHeading": "Fra en åben computer til en låst portvagt",
+    "whyItems": [
+      {
+        "title": "1. Du mister kontrollen over din egen hardware",
+        "body": "Du har købt og ejer din smartphone, men Google Play Protect bestemmer eksternt, hvilken software der må køre, medmindre du hopper gennem en 24-timers ventetid."
+      },
+      {
+        "title": "2. Afskrækkende effekt på uafhængige & privatlivsapps",
+        "body": "Hobbyudviklere, sikkerhedsforskere, studerende og privatlivsfokuserede udviklere, der ikke kan eller vil udlevere personligt ID til Google, markeres automatisk som “ubekræftede” og blokeres."
+      },
+      {
+        "title": "3. Friktion designet til at skubbe brugere tilbage i Play Butik",
+        "body": "Ægte malwaretjek sker via kryptografiske signaturer og reproducerbar kildekode — ikke ved at gemme en kontakt i Udviklerindstillinger med 24-timers ventetid og en 7-dages automatisk nulstillingsfælde."
+      }
+    ],
+    "kaoTitle": "Støt Keep Android Open",
+    "kaoBody": "Koalitionen Keep Android Open dokumenterer udrulningen, mobiliserer udviklere og brugere verden over og skaber opmærksomhed om åbne mobile økosystemer. Del kampagnen eller læs mere på deres side.",
+    "kaoBannerBtn": "Kampagnebanner ↗",
+    "impactBadge": "Daglig betydning • Udveje",
+    "impactTitle": "Hvad det betyder for dig som bruger",
+    "impactBody": "Uden at låse Udviklerindstillinger op kan direkte APK'er fra GitHub, GitLab, Codeberg eller uafhængige sider blive blokeret af Play Protect. Når du først har valgt Tillad ubegrænset efter 24t — eller opdaterer via ADB, Shizuku eller Root (su) — fortsætter ApkUp med at fungere uden begrænsninger.",
+    "wikiChapterBtn": "Wiki-kapitel →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Udviklerindstillinger • Permanent oplåsning",
+    "unlockHeading": "Sådan låser du “Apps fra ubekræftede udviklere” permanent op",
+    "unlockLead": "Følg disse præcise 4 trin én gang pr. enhed for at blive ved med at installere ApkUp og uafhængige open source-apps uden fremtidige blokeringer (klik/tryk på hvert trin for at afkrydse):",
+    "checklistProgress": "Tjeklistestatus",
+    "resetBtn": "Nulstil",
+    "steps": [
+      {
+        "title": "Aktivér Udviklerindstillinger (7× Build-nummer)",
+        "body": "Åbn Indstillinger → Om telefonen (på Samsung: Softwareoplysninger), og tryk på Build-nummer 7 gange, indtil Android bekræfter “Du er nu udvikler!”.",
+        "chips": [
+          "Indstillinger",
+          "Om telefonen",
+          "Build-nummer (7×)"
+        ],
+        "toast": "🎉 Du er nu udvikler!"
+      },
+      {
+        "title": "Slå “Apps fra ubekræftede udviklere” til",
+        "body": "Åbn Indstillinger → System → Udviklerindstillinger (eller søg efter Udviklerindstillinger i Indstillinger), find Apps fra ubekræftede udviklere, og aktivér Tillad apps fra ubekræftede udviklere.",
+        "chips": [
+          "System",
+          "Udviklerindstillinger",
+          "Ubekræftede udviklere"
+        ]
+      },
+      {
+        "title": "Bekræft skærmlås & genstart enheden",
+        "body": "Bekræft din pinkode, dit mønster eller biometri, når du bliver bedt om det, og genstart derefter din smartphone. Den obligatoriske 24-timers nedtælling starter straks efter genstart.",
+        "icsBtn": "📅 Gem 24t kalenderpåmindelse (.ics)"
+      },
+      {
+        "title": "Efter 24 timer: Vælg “Tillad ubegrænset”",
+        "body": "Vend tilbage til Udviklerindstillinger → Apps fra ubekræftede udviklere, når de 24 timer er gået, og vælg Tillad ubegrænset."
+      }
+    ],
+    "trapTitle": "⚠ Pas på 7-dages nulstillingsfælden!",
+    "trapBody": "Android tilbyder en midlertidig 7-dages mulighed ved siden af Tillad ubegrænset. Hvis du vælger 7 dage, genaktiverer Android automatisk låsen efter en uge — og tvinger dig til at vente yderligere 24 timer. Vælg altid Tillad ubegrænset!",
+    "trapTab7d": "Hvis du vælger “7 dage”",
+    "trapTabForever": "Hvis du vælger “Tillad ubegrænset”",
+    "trapRes7d": "Dag 1–7: Tilladt → Dag 8: ✕ Låst igen automatisk (+24t ny ventetid!)",
+    "trapResForever": "Dag 1+: ✓ Permanent låst op — ingen 7-dages nulstilling!",
+    "compareBadge": "Sammenligning",
+    "compareHeading": "Låst Play Protect vs. Oplåst / ADB & Shizuku",
+    "compareThScenario": "Scenarie",
+    "compareThLocked": "Med 24t-lås aktiv",
+    "compareThSafe": "Oplåst / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "Direkte APK fra browser",
+        "locked": "✕ Blokeret hvis udvikler ikke har Google-ID",
+        "safe": "✓ Installerer normalt"
+      },
+      {
+        "scenario": "ApkUp multi-kilde opdateringer",
+        "locked": "⚠ Play Protect blokerer ubekræftede APK'er",
+        "safe": "✓ Alle 7 kilder virker gnidningsløst"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Udviklerkanal forbliver åben",
+        "safe": "✓ Lydløse baggrundsopdateringer"
+      }
+    ],
+    "adbHeading": "Øjeblikkelig udvikler-udvej (Ingen 24t ventetid)",
+    "adbLead": "Hvis du ikke kan vente 24 timer, kan du installere ApkUp med det samme fra enhver PC via ADB (USB eller Trådløs fejlfinding) og derefter aktivere Shizuku eller Root inde i ApkUp:",
+    "copy": "Kopiér",
+    "copied": "Kopieret ✓",
+    "backUnknownBtn": "← Guide til ukendte apps",
+    "generalWikiBtn": "Generel Wiki →",
+    "quickJump": "24t-løsning ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki & Guider — ApkUp",
+    "metaDesc": "Komplet 22-kapitlers ApkUp-referencedokumentation om opdateringskilder, F-Droid Index V2, PAT-tokens, Shizuku & Root lydløse opdateringer, Obtainium JSON-import, sideloading, Googles 24t-lås og fejlfinding.",
+    "h1": "ApkUp Wiki & Dokumentation",
+    "lead": "Alle 22 officielle guider på ét søgbart sted — skift kapitel til venstre eller søg på tværs af alle emner nedenfor.",
+    "langNote": "Bemærk: De fulde referenceartikler nedenfor er synkroniseret fra den engelske GitHub Wiki. Kapiteloversigter, hurtigstartstrin og tabeller er oversat til dit sprog.",
+    "searchPlaceholder": "Søg i alle 22 guider (f.eks. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Søg i Wiki-guider",
+    "prevMatchAria": "Forrige resultat",
+    "nextMatchAria": "Næste resultat",
+    "tocBtn": "Indholdsfortegnelse (12 kapitler)",
+    "techGroup": "Teknisk oversigt",
+    "minRead": "min. læsning",
+    "openOnGithub": "Læs hele artiklen på GitHub Wiki ↗",
+    "chapters": {
+      "home": {
+        "title": "Oversigt & Hurtig start",
+        "lead": "ApkUp er en klientside multi-kilde Android-app-opdaterer til Android 10–17 (API 29+). Den tjekker, verificerer og installerer opdateringer på tværs af 7 økosystemer uden telemetri eller udviklerservere.",
+        "cards": [
+          {
+            "badge": "Samtykke først",
+            "title": "Nul netværkskald før valg af kilder",
+            "body": "Ved første opstart viser ApkUp en udtrykkelig dialog til valg af opdateringskilder. Kun de kilder, du aktiverer, forespørges over HTTPS."
+          },
+          {
+            "badge": "3 hovedfaner",
+            "title": "Apps, Opdateringer & Indstillinger",
+            "body": "Administrer installerede bruger-/system-apps og overvågningslisten under Apps, kør enkelt- eller batch-opdateringer under Opdateringer, og konfigurer kilder, tidsplaner og backups under Indstillinger."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Kryptografisk signatur- & ABI-beskyttelse",
+            "body": "Hver downloadet APK- eller .apkm-pakke tjekkes mod det installerede signeringscertifikat, minSdk og CPU ABI før installation."
+          },
+          {
+            "badge": "Android 10–17 & 9 sprog",
+            "title": "Krav, sprog & valgfri automatisering",
+            "body": "Kører på Android 10.0+ (API 29+) på 9 sprog (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Virker med standard Android-prompter eller lydløst med Shizuku / Root (su)."
+          }
+        ],
+        "stepsTitle": "Hurtig start ved første kørsel i 3 trin",
+        "steps": [
+          {
+            "title": "Vælg dine aktive opdateringskilder",
+            "body": "Aktivér F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror eller Google Play Butik i startguiden (kan ændres når som helst i Indstillinger)."
+          },
+          {
+            "title": "Sortér kildeprioritet & valgfri fastgørelse",
+            "body": "Træk og slip din foretrukne kilderækkefølge i Indstillinger (f.eks. GitHub → F-Droid → Play Butik → APKMirror), eller fastgør bestemte apps under Apps."
+          },
+          {
+            "title": "Scan & opdater (interaktivt eller lydløst)",
+            "body": "Træk for at opdatere under Opdateringer, se udgivelsesnoter eller gem APK'er via Detaljer, og installer enkeltvis eller tryk på Installer alle."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Opdateringskilder, Repo-tilknytning & Signaturbeskyttelse",
+        "lead": "Hvordan ApkUp forespørger hver kilde, hvordan brugerdefinerede 3-vejs repo-tilknytninger virker, og hvorfor signaturfejl opstår ved skift af økosystem.",
+        "cards": [
+          {
+            "badge": "Prioritet & Fastgørelse",
+            "title": "Global prioritetsrækkefølge med automatisk reserve",
+            "body": "ApkUp vurderer aktiverede kilder efter din træk-og-slip-prioritetsliste. Fastgørelse af en app prioriterer den kilde først og falder pænt tilbage, hvis ingen opdatering findes der."
+          },
+          {
+            "badge": "3-vejs Repo-link",
+            "title": "Tilpassede GitHub-, GitLab- & Codeberg-/Forgejo-links",
+            "body": "Knyt enhver installeret eller overvåget app til owner/repo, GitLab-undergrupper i flere niveauer (group/sub/project) eller selvhostede GitLab/Forgejo-instanser."
+          },
+          {
+            "badge": "Filfiltrering",
+            "title": "ABI-match, FOSS-variant & Regex-filtre",
+            "body": "Vælger automatisk arm64-v8a / armeabi-v7a / x86_64-filer frem for universelle APK'er, foretrækker FOSS/fdroid-varianter når aktiveret og understøtter egne Regex-filfiltre."
+          },
+          {
+            "badge": "Signaturbeskyttelse",
+            "title": "Hvorfor Android blokerer certifikatskift på tværs af kilder",
+            "body": "Officielle F-Droid-builds er signeret med F-Droid-nøglen, mens GitHub/Play/IzzyOnDroid bruger udviklerens nøgle. ApkUp opdager uoverensstemmelser før installation og lader dig stadig vælge Gem APK."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Kilde",
+          "h2": "Protokol & Godkendelse",
+          "h3": "Særlige muligheder"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + samlet GraphQL (med valgfrit PAT)",
+            "col3": "Indbyggede FOSS-tilknytninger, eget owner/repo, SHA256SUMS selvopdaterer"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com & selvhostet + valgfrit PAT)",
+            "col3": "Understøtter indlejrede undergruppestier i flere niveauer (group/sub/project)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Releases API (codeberg.org & egne værter)",
+            "col3": "Direkte filopløsning med ABI- & Regex-filtrering"
+          },
+          {
+            "col1": "F-Droid & IzzyOnDroid",
+            "col2": "Signeret Index V2 (entry.jar) + Index V1-reserve",
+            "col3": "Trinvise RFC 7396-differenser, X.509 TOFU-fastgørelse, rent lokal matchning"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/Feeds + indbygget Cloudflare WebView-reserve",
+            "col3": "Direkte udpakning af .apk & .apkm-pakker med 10-min. nedkøling pr. app"
+          },
+          {
+            "col1": "Google Play Butik",
+            "col2": "Direkte anonym session på enheden (intet Google-login, ingen dispenser-server)",
+            "col3": "Minimeret enhedsprofil (ABI, SDK, tæthed, sprog) & HTTP 429-gendannelse"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "F-Droid- & Index V2-arkiver",
+        "lead": "ApkUp har en indbygget F-Droid Index V2-motor med trinvise RFC 7396 JSON Merge Patch-differenser, kryptografisk JAR-certifikatverifikation og 1-tryks forudindstillinger.",
+        "cards": [
+          {
+            "badge": "RFC 7396-differenser",
+            "title": "Op til 95% mindre båndbredde ved gentagne scanninger",
+            "body": "I stedet for at downloade et fuldt indeks på 50+ MB hver gang verificerer ApkUp entry.jar og anvender kun den lille JSON-differens siden dit sidste tjek."
+          },
+          {
+            "badge": "X.509 TOFU-fastgørelse",
+            "title": "Kryptografisk fingeraftryksverifikation",
+            "body": "Arkivers JAR-signaturer verificeres mod deres fastgjorte 64-tegns hex SHA-256 X.509-certifikatfingeraftryk. Ethvert manipuleret indeks eller differens afvises straks."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Arkivforudindstilling",
+          "h2": "Officiel indeks-URL",
+          "h3": "SHA-256 certifikatfingeraftryk (præfiks)"
+        },
+        "deepDives": [
+          {
+            "q": "Sådan tilføjer du ethvert tilpasset HTTPS F-Droid-arkiv",
+            "a": "Åbn Indstillinger → Opdateringskilder → IzzyOnDroid / F-Droid → Tilføj tilpasset arkiv. Du kan indsætte et fuldt F-Droid-delingslink inkl. ?fingerprint=<64-hex> eller lade fingeraftrykket stå tomt første gang, så ApkUp verificerer JAR-signaturen og viser fingeraftrykket til Trust-On-First-Use (TOFU)-fastgørelse."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "Opsætning af personlige adgangstokens til GitHub, GitLab & Codeberg",
+        "lead": "Offentlige repositories virker uden tokens. Tilføjelse af et skrivebeskyttet personligt adgangstoken fjerner API-grænser (60 → 5.000 forespørgsler/t på GitHub) og aktiverer samlede GraphQL-forespørgsler.",
+        "cards": [
+          {
+            "badge": "5.000/t + GraphQL",
+            "title": "GitHub Fine-Grained Token (Skrivebeskyttet)",
+            "body": "Opret et Fine-grained token på github.com/settings/personal-access-tokens med Public Repositories (read-only) — ingen skriverettigheder nødvendige. ApkUp verificerer tokenet og viser din resterende kvote live."
+          },
+          {
+            "badge": "read_api-rettighed",
+            "title": "GitLab- & Codeberg-/Forgejo-tokens",
+            "body": "Til GitLab oprettes et personligt adgangstoken med rettigheden read_api. Til Codeberg eller selvhostet Forgejo oprettes et skrivebeskyttet token under Brugerindstillinger → Applikationer."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Hardwarebeskyttet kryptering & fjernelse ved omdirigering",
+            "body": "Tokens krypteres lokalt med Google Tink (AES-256-GCM) i Android Keystore. ApkUps OkHttp-interceptor fjerner strengt Authorization-headere ved enhver omdirigering til en anden vært (f.eks. CDN-servere)."
+          },
+          {
+            "badge": "1-tryks test",
+            "title": "Indbygget token-verifikation",
+            "body": "Tryk på Bekræft token under Indstillinger → Opdateringskilder → GitHub / GitLab for straks at bekræfte gyldighed, kontonavn og resterende API-kvote."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Opsætning af Shizuku (Hurtig guide)",
+        "lead": "Shizuku er helt valgfrit — almindelige Android-installationer virker uden. Parring af Shizuku muliggør berøringsfri lydløse baggrundsopdateringer på almindelige, ikke-rootede Android 11+-enheder.",
+        "stepsTitle": "Opsætning med Trådløs fejlfinding (Android 11+ — Ingen PC eller Root nødvendig)",
+        "steps": [
+          {
+            "title": "Installer Shizuku & aktivér Udviklerindstillinger",
+            "body": "Installer den officielle Shizuku-app (fra Google Play eller GitHub), og tryk på Build-nummer 7 gange i Android Indstillinger → Om telefonen for at låse Udviklerindstillinger op."
+          },
+          {
+            "title": "Par Shizuku med Trådløs fejlfinding",
+            "body": "Opret forbindelse til Wi-Fi, tryk på Parring i Shizuku, åbn Udviklerindstillinger → Trådløs fejlfinding → Par enhed med parringskode, og indtast den 6-cifrede kode i Shizuku-notifikationen."
+          },
+          {
+            "title": "Start Shizuku & godkend ApkUp",
+            "body": "Tryk på Start i Shizuku, åbn derefter ApkUp → Indstillinger → Installation og automatisering → slå Brug Shizuku til baggrundsinstallationer til, og tryk på Tillad."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternativ: Start Shizuku via PC (ADB) eller Root",
+            "a": "På Android 10 (eller hvis du foretrækker USB-fejlfinding), kør \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\" fra en PC. På rootede enheder vælges blot \"Start (for rooted devices)\" i Shizuku — eller brug ApkUps direkte Root (su)-installationsknap."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku & baggrundsinstallation (Arkitektur & regler)",
+        "lead": "Dybdegående gennemgang af, hvordan ApkUp styrer uovervågede baggrundsinstallationer, Root (su)-reserver, Wi-Fi-/opladningsregler, aktive tidsvinduer og tilbagerulninger.",
+        "cards": [
+          {
+            "badge": "IPC-kanal",
+            "title": "Udvidet PackageInstaller-session via Binder",
+            "body": "Når apksig v2/v3- og ABI-tjek er bestået, sender ApkUp den verificerede APK (eller udpakkede .apkm-splits) ind i en udvidet PackageInstaller-session via Shizuku Binder IPC eller su pm install-create."
+          },
+          {
+            "badge": "Selvopdateringssikkerhed",
+            "title": "Udskudt selvopdatering sidst i et batch",
+            "body": "Når flere apps opdateres inklusiv ApkUp selv, installerer ApkUp alle andre apps først og planlægger sin egen opdatering sidst, så den kørende proces aldrig afbrydes midt i batchet."
+          },
+          {
+            "badge": "Tidsvinduer",
+            "title": "Aktive timer, stille timer & automatisk opsamling",
+            "body": "Begræns baggrundstjek og auto-opdateringer til et aktivt vindue (f.eks. 02:00–06:00 under opladning på Wi-Fi). Udskudte tjek indhentes automatisk i næste tilladte vindue."
+          },
+          {
+            "badge": "2 GB tilbagerulningsboks",
+            "title": "Automatiske backups før opdatering & 1-tryks tilbagerulning",
+            "body": "Når tilbagerulningsbackups er aktiveret, arkiverer ApkUp de aktuelt installerede basis- + split-APK'er i privat lager (op til 2 GB LRU), før opdateringen installeres."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Hvordan direkte Root-tilbagerulning (-r -d) vs. guidet tilbagerulning uden Root virker",
+            "a": "Android blokerer normalt versionsnedgraderinger, medmindre appen afinstalleres først. Med Root (su) kan ApkUp udføre en direkte nedgradering (pm install -r -d), så dine appdata bevares, hvor appen understøtter det. Uden Root guider ApkUp dig gennem et rent to-trins forløb: afinstallation af den nyere version og øjeblikkelig geninstallation af den sikkerhedskopierede tidligere APK (eller eksport til Downloads)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Obtainium-migrerings- & synkroniseringsguide",
+        "lead": "Importer problemfrit dine eksisterende Obtainium-appkonfigurationer, brugerdefinerede F-Droid-arkiver og overvågningslister til ApkUp — eller eksporter dine tilknytninger tilbage til Obtainium JSON.",
+        "stepsTitle": "Migrering fra Obtainium i 3 trin",
+        "steps": [
+          {
+            "title": "Eksporter din JSON i Obtainium",
+            "body": "I Obtainium åbn Import/Export → Obtainium Export for at gemme din konfigurations-JSON-fil (eller test den offline først på vores side Kildetjekker)."
+          },
+          {
+            "title": "Åbn interaktiv import-forhåndsvisning i ApkUp",
+            "body": "I ApkUp gå til Indstillinger → Avancerede indstillinger → Sikkerhedskopiering og eksport → Obtainium / ObtainX-import, og vælg din JSON-fil."
+          },
+          {
+            "title": "Gennemgå matchede links, F-Droid-arkiver & overvågningspunkter",
+            "body": "ApkUp viser en forhåndsvisning af installerede app-repo-links (GitHub, GitLab-undergrupper, Codeberg), egne F-Droid-arkiver og ikke-installerede apps (som kan føjes til din overvågningsliste med ét tryk)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Appstyring, Overvågningsliste, Filtre, Tidsplaner & Backup",
+        "lead": "Bliv mester i ApkUps daglige værktøjer: overvågningsliste til ikke-installerede apps, forhåndskanaler, 24-timers smart cache, SAF APK-eksport og fulde JSON-backups.",
+        "cards": [
+          {
+            "badge": "Overvågning + App Watcher",
+            "title": "Følg udgivelser for apps, før du installerer dem",
+            "body": "Tryk på +-knappen under Apps for at overvåge enhver GitHub-, GitLab-, Codeberg-, F-Droid- eller APKMirror-app uden at installere den endnu, markere versioner som Set eller importere fra App Watcher."
+          },
+          {
+            "badge": "Forhåndskanaler",
+            "title": "Selektiv Beta-, RC-, Alpha- & Nightly-understøttelse",
+            "body": "Hold dit system stabilt som standard, og slå Beta-, Release Candidate (RC)-, Alpha- eller Nightly-udgaver til enten globalt eller individuelt for udvalgte apps."
+          },
+          {
+            "badge": "24t cache & Gem APK",
+            "title": "Øjeblikkeligt nyt forsøg uden ny download & SAF-eksport",
+            "body": "Verificerede downloads forbliver klar i privat cache i 24 timer. Brug Gem APK under Detaljer til at eksportere enkelte .apk-filer eller samlede .apks-pakker til Download/ApkUp/ eller en valgfri mappe."
+          },
+          {
+            "badge": "Fuld JSON-backup",
+            "title": "Flytbare indstillinger & rensede diagnostiklogger",
+            "body": "Eksporter alle kildeprioriteter, fastgjorte apps, skjulte lister, egne arkiver og tidsplaner som JSON-backup (tokens udelades af sikkerhedshensyn), og eksporter token-rensede .txt-logger til fejlfinding."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Fejlfinding af kildefejl & ofte stillede spørgsmål",
+        "lead": "Hurtig opslagstabel for enhver netværksstatuskode, hastighedsgrænse, Cloudflare-tjek og installationsfejl — med direkte løsninger.",
+        "tableHeaders": {
+          "h1": "Fejl / Symptom",
+          "h2": "Årsag",
+          "h3": "Løsning i ApkUp"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Uautoriseret GitHub IP-grænse (60 forespørgsler/time) nået",
+            "col3": "Tilføj et skrivebeskyttet GitHub personligt adgangstoken i Indstillinger (hæver grænsen til 5.000/t + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Anti-bot-tjek eller nedkøling pr. app aktiv på APKMirror",
+            "col3": "Gennemfør det automatiske tjek i det indbyggede WebView, eller tjek Indstillinger → Kildestatus og nedkøling"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Midlertidig hastighedsgrænse for anonym Play Butik",
+            "col3": "ApkUp venter automatisk og prøver igen med et nyt anonymt sessionstoken"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Udløbet, tilbagekaldt eller forkert formateret personligt adgangstoken",
+            "col3": "Åbn Indstillinger → Opdateringskilder → GitHub → Bekræft token, og udskift eller ryd tokenet"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Undergrupper)",
+            "col2": "Ufuldstændig undergruppesti eller privat repository uden token",
+            "col3": "Indtast den fulde sti group/subgroup/project (samt read_api-token for private repos)"
+          },
+          {
+            "col1": "F-Droid fingeraftryksfejl",
+            "col2": "Indeksets JAR-certifikat matcher ikke det fastgjorte SHA-256-fingeraftryk",
+            "col3": "Tjek den officielle arkiv-URL & ?fingerprint=, før du fastgør på ny i Indstillinger"
+          },
+          {
+            "col1": "Signaturuoverensstemmelse blokeret",
+            "col2": "Opdaterings-APK'en er signeret med en anden udvikler-/F-Droid-nøgle end den installerede app",
+            "col3": "Fastgør appen til sin oprindelige kilde, eller brug Gem APK og geninstaller rent ved skift af økosystem"
+          },
+          {
+            "col1": "Inkompatibel ABI / minSdk",
+            "col2": "Udgivelsesfilen kræver en nyere Android-version eller anden CPU-arkitektur",
+            "col3": "ApkUp blokerer automatisk inkompatible filer for at forhindre ødelagte installationsløkker"
+          },
+          {
+            "col1": "Shizuku afbrudt",
+            "col2": "Shizuku-baggrundstjenesten stoppede efter en genstart af enheden eller Wi-Fi-skift",
+            "col3": "Genstart Shizuku via Trådløs fejlfinding (eller aktivér trådløs autostart ved opstart i Shizuku)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "SHA-256-kontrolsummer & APK-signaturverifikation",
+        "lead": "Hvad SHA-256-kontrolsummer er, hvorfor de beskytter dig mod manipulerede downloads, og hvordan du verificerer APK'er på Windows, macOS, Linux og Android.",
+        "cards": [
+          {
+            "badge": "Fingeraftryk",
+            "title": "Hvad er SHA-256?",
+            "body": "Et 64-tegns kryptografisk fingeraftryk af en APK-fil. Ændring af bare 1 byte giver et helt andet hash."
+          },
+          {
+            "badge": "Automatisk",
+            "title": "APK-signatur v2/v3",
+            "body": "Inde i ApkUp verificeres hver opdaterings signeringscertifikat automatisk mod den installerede app før installation."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Installation af ukendte apps på Android",
+        "lead": "Trin-for-trin-vejledning til Androids klassiske tilladelse “Installer ukendte apps” samt superbrugerinstallationer via Shizuku, ADB og Root.",
+        "cards": [
+          {
+            "badge": "30 sek",
+            "title": "Klassisk Android Sideloading",
+            "body": "Tryk på den downloadede APK, åbn Indstillinger når du bliver bedt om det, aktivér “Tillad fra denne kilde”, og installer."
+          },
+          {
+            "badge": "Superbruger",
+            "title": "Shizuku, ADB & Root (su)",
+            "body": "Brug Shizuku (Trådløs fejlfinding), adb install -r eller Root (su) til smidige baggrundsinstallationer."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Googles 24t-lås & Keep Android Open",
+        "lead": "Sådan låser du Googles 2026/2027 24-timers ventetid i Udviklerindstillinger (“Tillad ubegrænset”) permanent op, hvorfor F-Droid kritiserer ID-verifikation, og Keep Android Open-kampagnen.",
+        "cards": [
+          {
+            "badge": "24t-lås",
+            "title": "Googles 2026/2027 Udviklerindstillinger-forløb",
+            "body": "Aktivér Udviklerindstillinger (7× Build-nummer) → Tillad apps fra ubekræftede udviklere → Genstart → Efter 24t vælg “Tillad ubegrænset”."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid & keepandroidopen.org",
+            "body": "F-Droid bygger reproducerbare open source-APK'er uden at tvinge anonyme udviklere til at indsende offentligt ID til Google."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Tilgængelighed & Tilgængelig tilstand",
+        "lead": "Sådan aktiverer du Tilgængelig tilstand, konfigurerer det højkontrast sol-tema Auto / Lyst / Mørkt og bruger TalkBack eller betjening med ét tryk."
+      },
+      "tech-sources": {
+        "title": "Teknik: Opdateringskilder, netværk & parsing",
+        "lead": "Teknisk oversigt over multi-kilde-aggregering, gplayapi, F-Droid Index-V2 (RFC 7396), håndtering af APKMirror .apkm & Cloudflare samt Git-forges."
+      },
+      "tech-install": {
+        "title": "Teknik: Installation, Shizuku, Root & WorkManager",
+        "lead": "Teknisk oversigt over UpdateDownloadWorker, 24t cache, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller og tilbagerulningsbackups."
+      },
+      "tech-security": {
+        "title": "Teknik: Sikkerhed, kryptografi & privatliv",
+        "lead": "Teknisk oversigt over ApkIntegrityVerifier (v2/v3-signaturer, SHA-256, nedgraderingsbeskyttelse), Google Tink AES-256-GCM, Zip-Slip-beskyttelse og AppJournal-redigering."
+      },
+      "tech-ui": {
+        "title": "Teknik: UI, tilgængelighed & hjemmesidearkitektur",
+        "lead": "Teknisk oversigt over Material 3 Expressive Compose UI, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, Astro flersproget side og check-a11y.mjs."
+      },
+      "tech-cicd": {
+        "title": "Teknik: CI/CD, Single-Artifact-udgivelser & kontrolsummer",
+        "lead": "Teknisk oversigt over semantisk versionering, PR CI-gates, release.yml kanonisk APK-signering, SHA256SUMS, selvopdaterer og spejldistribution."
+      },
+      "tech-versioning": {
+        "title": "Teknik: Versioneringsstandard (Ældre vs. SemVer 2.0.0)",
+        "lead": "Teknisk sammenligning af ApkUps ældre versionering (op til v1.46.0) og SemVer 2.0.0 (v1.47.0+), version.properties, selvopdatererens rangorden, Major-regler og worktree-isolering."
+      },
+      "tech-storage": {
+        "title": "Teknik: Datalagring, præferencer, backups, logger & widget",
+        "lead": "Teknisk oversigt over SecurePrefsStore-tilladelsesliste, CachedUpdateSnapshot, ApkUpBackupConfig JSON-skema, AppJournal og UpdatesWidgetProvider (Eksempel)."
+      },
+      "tech-build": {
+        "title": "Teknik: Byggesystem, R8 & automatiserede tests",
+        "lead": "Teknisk oversigt over Gradle-byggvarianter, R8-formindskelse/obfuskering, 413+ enhedstests (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) og lintDebug."
+      },
+      "tech-i18n": {
+        "title": "Teknik: Lokalisering, Weblate & asset-pipeline",
+        "lead": "Teknisk oversigt over strings.xml & hjemmeside-i18n-paritet, Hosted Weblate, ændringslog-parser, Fastlane-metadata og adaptive SVG'er."
+      },
+      "licensing": {
+        "title": "Licensering & tredjepartsmeddelelser",
+        "lead": "GPL-3.0-or-later, den nedarvede APKUpdater-kode, praktiske eksempler på svage copyleft-licenser og hvad distributører skal levere for afhængigheder."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Tilgængelighedserklæring — ApkUp",
+    "metaDesc": "Forpligtelse til tilgængelighed, WCAG 2.2 AA & EN 301 549-status, understøttelse af Android TalkBack / Voice Access, kendte begrænsninger og feedbackproces for ApkUp.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Tilgængelighedserklæring",
+    "lead": "ApkUp er designet til pålidelig betjening med Android TalkBack, Voice Access, Kontaktadgang, fysiske tastaturer og skærmforstørrelse — både inde i Android-appen og på denne hjemmeside.",
+    "statusTitle": "Overholdelsesstatus & revisionsdato",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Både ApkUp Android-appen og den ledsagende hjemmeside sigter mod fuld overholdelse af WCAG 2.2 niveau AA, EN 301 549, Android Accessibility Guidelines og WAI-ARIA 1.2 (seneste fulde gennemgang: 24. november 2026).",
+    "appTitle": "Tilgængelighedsfunktioner i Android-appen",
+    "appLead": "Verificeret på tværs af Opdateringer, Apps, Indstillinger, velkomstdialoger, bundark og systemnotifikationer:",
+    "appItems": [
+      "Fuld Jetpack Compose-semantik med beskrivende contentDescription-etiketter, grupperede opdateringskort, overskrifter og live-region statusoplæsninger for scanninger, køer og downloads.",
+      "WCAG 2.5.3 Label-in-Name-konsistens til Voice Access og klik-/tilpassede handlingsalternativer til træk-for-at-opdatere, langt tryk til batch-valg og træk-og-slip kildesortering.",
+      "Minimum 48 dp trykfelter på interaktive elementer, konfigurerbart stort 2-spaltet appgitter (forudvalgt i Tilgængelighedstema), ren fokusgennemgang og tastaturtilgængelige bundark.",
+      "Standard WCAG 2.2 AA Lys og Mørk Material 3-paletter (>= 4.5:1) samt et dedikeret Tilgængelighed AAA-tema (>= 7.0:1) med offline solopgang/-nedgang-skift, skarpe 1,5 dp kanter og automatisk pause af Dynamic Color.",
+      "Respekterer Androids indstillinger for reduceret bevægelse rent på tværs af animationer, indlæsningseffekter og visuelle effekter."
+    ],
+    "webTitle": "Tilgængelighedsfunktioner på hjemmesiden",
+    "webLead": "Bygget med semantisk HTML5 og afhængighedsfrie native ARIA-kontroller på tværs af alle sprogversioner:",
+    "webItems": [
+      "Semantiske landemærker, spring-til-indhold-navigation, tastaturtilgængelige menuer/faner/dialoger og tydelige 3 px fokusmarkeringer.",
+      "Skærmbilledgalleri med pausefunktion, der respekterer prefers-reduced-motion sammen med tastaturaktiveret billedzoom og fokusgendannelse ved lukning af dialog.",
+      "Trevejs temavælger (Mørkt, Lyst og WCAG 2.2 AAA >= 7.0:1 Højkontrast Soltilstand) valideret på tværs af tekst, accenter, fejl, kopieringsmærker og kanter.",
+      "Responsivt layout der tilpasser sig ned til 320 px visningsbredde og 400% browserzoom uden vandrette rullefælder.",
+      "Lokaliserede brugerflader med præcise lang-attributter på dokument og sektioner samt tastaturrullebare kode- og sammenligningstabeller."
+    ],
+    "limitsTitle": "Kendte begrænsninger & løbende test",
+    "limitsBody": "Tredjeparts udgivelsesnoter hentet dynamisk fra eksterne repositories (såsom GitHub eller GitLab) er skrevet af eksterne udviklere og kan variere i formatering. Android OS-systemprompter (Udviklerindstillinger, Installer ukendte apps og Shizuku-parring) afhænger af enhedsproducentens systembrugerflade. Manuel TalkBack- og Voice Access-verifikation på enheder på tværs af Android-producenter foregår løbende.",
+    "soloTitle": "En personlig hilsen fra eneudvikleren",
+    "soloBody": "ApkUp bygges af én enkelt uafhængig udvikler. Jeg stræber efter at implementere hver funktion så tilgængeligt som muligt efter bedste evne og samvittighed — mens jeg løbende lærer undervejs. Tilgængelighed i appen og på hjemmesiden er en vedvarende indsats, og jeg er oprigtigt taknemmelig for ethvert lille tip, vink eller hjælpende hånd fra fællesskabet via vores Issues eller Discussions! ❤️",
+    "soloIssuesCta": "GitHub Issues (Tips & fejl) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Idéer & feedback) ↗",
+    "feedbackTitle": "Rapportér en tilgængelighedsbarriere",
+    "feedbackLead": "Har du fundet en knap uden etiket, en tastaturfælde, tekst med lav kontrast eller et skærmlæserproblem i ApkUp eller på denne hjemmeside? Rapportér det venligst direkte på GitHub.",
+    "feedbackCta": "Åbn Tilgængeligheds-Issue på GitHub ↗",
+    "feedbackSecondary": "Læs teknisk politik (ACCESSIBILITY.md) ↗"
+  }
+}

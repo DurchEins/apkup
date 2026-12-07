@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Wieloźródłowy aktualizator aplikacji na Androida",
+    "defaultDescription": "Otwartoźródłowy, stawiający na prywatność aktualizator aplikacji na Androida dla Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab i Codeberg z cichymi aktualizacjami w tle przez Shizuku.",
+    "skipToContent": "Przejdź do głównej treści",
+    "backToTop": "Powrót na górę",
+    "copiedToast": "✓ Skopiowano do schowka",
+    "shareTitle": "ApkUp — Wieloźródłowy aktualizator aplikacji na Androida",
+    "shareText": "ApkUp: Otwartoźródłowy aktualizator aplikacji na Androida dla Google Play, F-Droid, GitHub i innych źródeł — bez reklam i gotowy na Shizuku.",
+    "devModeTitle": "⚡ Tryb deweloperski ApkUp"
+  },
+  "nav": {
+    "homeAria": "Strona główna ApkUp",
+    "primaryAria": "Główna nawigacja",
+    "mobileAria": "Nawigacja mobilna",
+    "toggleMenuAria": "Przełącz menu nawigacji",
+    "toggleThemeAria": "Zmień motyw: Ciemny, Jasny, Dostępność AAA (Słoneczny)",
+    "themeModeDark": "Motyw: Ciemny (przełącz na Jasny)",
+    "themeModeLight": "Motyw: Jasny (przełącz na Dostępność AAA)",
+    "themeModeA11y": "Motyw: Dostępność AAA Słoneczny (przełącz na Ciemny)",
+    "features": "Funkcje",
+    "showcase": "Podgląd",
+    "sources": "Źródła",
+    "whatsNew": "Co nowego?",
+    "wiki": "Wiki",
+    "privacy": "Prywatność",
+    "downloads": "Pobieranie",
+    "download": "Pobierz"
+  },
+  "footer": {
+    "navAria": "Linki w stopce",
+    "downloads": "Pobieranie",
+    "installUnknownApps": "Instalacja nieznanych aplikacji",
+    "googleLock": "Blokada 24h Google",
+    "whatsNew": "Co nowego?",
+    "wiki": "Wiki",
+    "sourceChecker": "Tester źródeł",
+    "privacy": "Prywatność",
+    "security": "Bezpieczeństwo",
+    "accessibility": "Dostępność",
+    "openSourceLicenses": "Licencje open-source",
+    "canonicalRelease": "Oficjalne wydanie",
+    "langPickerAria": "Wybierz język",
+    "helpTranslate": "Pomóż tłumaczyć →"
+  },
+  "kaoBanner": {
+    "warningLabel": "OSTRZEŻENIE: SIDELOADING NA ANDROIDZIE ZAGROŻONY (2026 / 2027)",
+    "normalText": "Google Play Protect wprowadza obowiązkową weryfikację tożsamości deweloperów i 24-godzinną blokadę w Opcjach programistycznych dla niezweryfikowanych plików APK.",
+    "miniText": "24-godzinna blokada Google zagraża swobodnemu instalowaniu plików APK.",
+    "ctaLabel": "Poradnik odblokowania 24h",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Zamknij baner ostrzegawczy na czas tej sesji"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Open Source",
+    "title": "Wszystkie aktualizacje aplikacji Android. Jedno bezpieczne centrum.",
+    "lead": "ApkUp wyszukuje, weryfikuje i autonomicznie instaluje aktualizacje aplikacji z Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab i Codeberg — bez reklam, bez śledzenia i z cichymi instalacjami w tle przez Shizuku lub Root.",
+    "downloadPrefix": "Pobierz",
+    "downloadSuffix": "teraz",
+    "qrCode": "Kod QR",
+    "share": "Udostępnij",
+    "linkCopied": "Skopiowano link!",
+    "meta": "Android 10.0 – 17 (API 29+) • Zweryfikowany SHA-256 • 9 języków",
+    "androidDetected": "📱 Zainstaluj bezpośrednio na tym urządzeniu z Androidem",
+    "sideloadTrigger": "Jak instalować nieznane APK i odblokować 24h blokadę Google?",
+    "popoverTitle": "Szybki poradnik instalacji (Android 10–17)",
+    "popoverStep1": "Dotknij pobranego pliku APK i włącz „Zezwalaj z tego źródła”.",
+    "popoverStep2": "Nowa blokada 24h Play Protect (2026/27): Opcje programistyczne (7× Numer kompilacji) → Aplikacje od niezweryfikowanych deweloperów → Restart → Po 24h wybierz Zezwalaj bezterminowo.",
+    "popoverInstallGuide": "Poradnik instalacji →",
+    "popoverGoogleLock": "Blokada 24h Google →",
+    "screenAlt": "Ekran Aktualizacje aplikacji ApkUp z dostępnymi aktualizacjami i przyciskiem instalacji zbiorczej",
+    "trust": [
+      "Zero reklam i zero telemetrii",
+      "Niezależne źródła aktualizacji",
+      "Weryfikacja podpisu APK",
+      "Lokalny Google Tink Keystore"
+    ]
+  },
+  "bento": {
+    "title": "Stworzony z myślą o wygodzie i kryptograficznym zaufaniu",
+    "subtitle": "Przejrzysta obsługa Material 3 Expressive na zewnątrz, wsparta weryfikowalnymi kontrolami bezpieczeństwa i pełną kontrolą dla zaawansowanych użytkowników pod spodem.",
+    "cards": [
+      {
+        "badge": "7+ źródeł",
+        "title": "Wieloźródłowe wykrywanie z priorytetem i przypinaniem",
+        "desc": "Sprawdzaj aktualizacje w Google Play, APKMirror (.apkm + rezerwa Cloudflare), F-Droid Index V2 z różnicami RFC 7396, IzzyOnDroid, GitHub, GitLab (wraz z zagnieżdżonymi podgrupami) oraz Codeberg / własnym Forgejo. Ustawiaj kolejność źródeł metodą przeciągnij i upuść oraz przypinaj aplikacje do wybranego repozytorium."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Ciche instalacje w tle",
+        "desc": "Bezobsługowe instalacje w tle przez Shizuku (bez roota) lub opcjonalny Root (su), chronione przez reguły tylko Wi-Fi, tylko podczas ładowania i aktywne okna czasowe."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Wielowarstwowa weryfikacja",
+        "desc": "Weryfikuje certyfikaty podpisu APK względem zainstalowanej aplikacji, sprawdza sumy SHA-256, zgodność minSdk / ABI, blokuje obniżanie wersji i szyfruje tokeny za pomocą Google Tink AES-256-GCM."
+      },
+      {
+        "badge": "Auto-import i Gwiazdki",
+        "title": "Import z Obtainium, ObtainX i Gwiazdek",
+        "desc": "Automatycznie importuj kopie ApkUp oraz pliki Obtainium, ObtainX i App Watcher jednym dotknięciem, eksportuj konfiguracje do JSON lub zamień swoje repozytoria z gwiazdką na GitHub, GitLab i Codeberg w śledzone aplikacje."
+      },
+      {
+        "badge": "Wycofanie + SAF",
+        "title": "Kopie do wycofania, Lista obserwowanych i Zapis APK",
+        "desc": "Śledź niezainstalowane aplikacje, twórz kopie obecnych APK (w tym pakietów split) przed aktualizacją, przechowuj zweryfikowane pliki w 24-godzinnej pamięci podręcznej i eksportuj .apk lub .apks do dowolnego folderu SAF."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, kanały wersji wstępnych i samoaktualizator",
+        "desc": "Motywy Brand Amber i Off-White, opcjonalny Dynamic Color (Material You), adaptacyjny pasek boczny dla tabletów, kanały Beta/RC/Alpha/Nightly dla każdej aplikacji oraz weryfikowany przez SHA256SUMS samoaktualizator z kanałem Beta."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Zaprojektowany pod ergonomię kciuka",
+    "subtitle": "Poznaj prawdziwy interfejs aplikacji — przełączaj się między ekranami poniżej lub dotknij podglądu telefonu, aby powiększyć.",
+    "tablistAria": "Zrzuty ekranu aplikacji",
+    "pauseAria": "Wstrzymaj automatyczną zmianę zrzutów ekranu",
+    "playAria": "Wznów automatyczną zmianę zrzutów ekranu",
+    "lightboxAria": "Podgląd zrzutu ekranu",
+    "closePreviewAria": "Zamknij podgląd",
+    "screens": {
+      "updates": {
+        "label": "Aktualizacje",
+        "title": "Jedno dotknięcie do aktualizacji lub wybór zbiorczy po przytrzymaniu",
+        "desc": "Zobacz różnice wersji, opisy zmian, plakietki źródeł i postęp WorkManager z szacowanym czasem w jednym spokojnym widoku Material 3 Expressive.",
+        "alt": "Ekran Aktualizacje ApkUp"
+      },
+      "details": {
+        "label": "Szczegóły aktualizacji",
+        "title": "Pełna przejrzystość przed każdą instalacją",
+        "desc": "Przeglądaj listy zmian, zapisuj pojedyncze pliki APK lub paczki .apks, pomiń wybraną wersję lub zignoruj aplikację na stałe.",
+        "alt": "Ekran Szczegóły aktualizacji ApkUp"
+      },
+      "apps-list": {
+        "label": "Lista aplikacji",
+        "title": "Zarządzaj zainstalowanymi aplikacjami użytkownika i systemowymi",
+        "desc": "Przejrzysty podział na aplikacje użytkownika i systemowe z szybkim wyszukiwaniem, sekcjami A–Z, listą obserwowanych i filtrami źródeł.",
+        "alt": "Ekran Lista aplikacji ApkUp"
+      },
+      "apps-grid": {
+        "label": "Siatka aplikacji",
+        "title": "Przełączaj między zwartą siatką kafelków a szczegółową listą",
+        "desc": "Zmieniaj zagęszczenie widoku w locie i filtruj według GitHub/Sideload, Obserwowanych lub Ostatnio zaktualizowanych.",
+        "alt": "Ekran Siatka aplikacji ApkUp"
+      },
+      "app-actions": {
+        "label": "Akcje aplikacji",
+        "title": "Własne powiązania, wersje wstępne i przypinanie źródeł",
+        "desc": "Przypinaj poszczególne aplikacje do wybranego źródła, konfiguruj kanały Beta/RC/Alpha/Nightly lub podpinaj własne repozytoria GitHub/GitLab/Codeberg.",
+        "alt": "Ekran Akcje aplikacji ApkUp"
+      },
+      "sources": {
+        "label": "Źródła i Motyw",
+        "title": "Zmieniaj kolejność źródeł i dostosuj Material 3 Expressive",
+        "desc": "Ustawiaj priorytet źródeł metodą przeciągnij i upuść, przełączaj Dynamic Color (Material You) lub wybieraj motywy Ciemny, Off-White Jasny i Systemowy.",
+        "alt": "Ekran Źródła i Motyw ApkUp"
+      },
+      "schedule": {
+        "label": "Tło i Shizuku",
+        "title": "Opcjonalne ciche aktualizacje w tle przez Shizuku i Root",
+        "desc": "Skonfiguruj reguły tylko Wi-Fi i ładowania, aktywne okna czasowe, automatyczne kopie do wycofania oraz instalacje przez Shizuku lub Root (su).",
+        "alt": "Ekran Tło i Shizuku ApkUp"
+      },
+      "about": {
+        "label": "Kopia i O aplikacji",
+        "title": "Synchronizacja z Obtainium, samoaktualizator i kanał Beta",
+        "desc": "Importuj/eksportuj pliki JSON Obtainium, twórz kopię wszystkich ustawień, eksportuj zanonimizowane dzienniki diagnostyczne lub dołącz do wydań beta ApkUp.",
+        "alt": "Ekran Kopia i O aplikacji ApkUp"
+      },
+      "whats-new": {
+        "label": "Co nowego",
+        "title": "Miesięcznie grupowany dziennik zmian w aplikacji",
+        "desc": "Przejrzyste informacje o wydaniach pogrupowane według prawdziwych miesięcy wydania z wyróżnionymi banerami i przystępnymi opisami.",
+        "alt": "Ekran Co nowego ApkUp"
+      },
+      "history": {
+        "label": "Historia aktualizacji",
+        "title": "Historia aktualizacji z kopiami do wycofania",
+        "desc": "Każda aktualizacja jest zapisywana lokalnie z szybkimi linkami do przywrócenia wcześniejszej wersji w razie potrzeby.",
+        "alt": "Ekran Historia aktualizacji ApkUp"
+      }
+    }
+  },
+  "sources": {
+    "title": "Wszystkie źródła aplikacji, połączone i uporządkowane",
+    "subtitle": "Zgoda przy pierwszym uruchomieniu gwarantuje zero zapytań zewnętrznych, dopóki sam nie wybierzesz źródeł. Ustalaj priorytety globalnie lub przypinaj aplikacje.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Wydania",
+        "desc": "Wbudowane mapowania FOSS, grupowane zapytania GraphQL z opcjonalnym tokenem PAT, filtry plików regex i weryfikacja SHA-256."
+      },
+      "gitlab": {
+        "tag": "Zagnieżdżone podgrupy",
+        "desc": "Obsługuje gitlab.com i własne instancje, w tym wielopoziomowe ścieżki podgrup oraz tokeny izolowane do hosta."
+      },
+      "codeberg": {
+        "tag": "Gotowe na Self-Hosted",
+        "desc": "Śledź wydania bezpośrednio z instancji Codeberg, Forgejo lub Gitea z automatycznym dopasowaniem architektury."
+      },
+      "fdroid": {
+        "tag": "Różnice RFC 7396 + TOFU",
+        "desc": "Natywny silnik Index V2 z przyrostowymi różnicami, kryptograficzną weryfikacją certyfikatów JAR oraz presetami własnych repozytoriów HTTPS."
+      },
+      "izzy": {
+        "tag": "Podpisany Index V2",
+        "desc": "Lokalne porównywanie wersji z podpisanymi indeksami IzzyOnDroid bez wycieku danych — lista Twoich aplikacji nie opuszcza urządzenia."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Bezpośrednie pobieranie w aplikacji i rozpakowywanie paczek .apkm z automatyczną obsługą Cloudflare w WebView oraz rezerwą przeglądarki."
+      },
+      "playstore": {
+        "tag": "Anonimowa Delta",
+        "desc": "Bezpośrednie anonimowe sesje Play Store na urządzeniu (bez zewnętrznego serwera dispenser) ze zminimalizowanym profilem urządzenia — bez konta Google."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Sprawdza oficjalne wydania GitHub z walidacją SHA256SUMS i certyfikatu oraz opcjonalnym kanałem Beta."
+      }
+    },
+    "quickTest": {
+      "title": "Szybki test adresu URL:",
+      "placeholder": "https://github.com/owner/repo lub https://gitlab.com/group/sub/repo",
+      "ariaLabel": "Adres URL repozytorium lub sklepu",
+      "checkerLink": "Tester JSON Obtainium →",
+      "hint": "Kliknij przykład lub wklej dowolny adres URL repozytorium",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Obsługiwane natywnie — obsługuje grupowanie GraphQL (z PAT), filtry regex plików i weryfikację SHA-256."
+        },
+        "gitlab": {
+          "source": "GitLab (wraz z podgrupami)",
+          "msg": "Obsługiwane natywnie — obsługuje wielopoziomowe ścieżki podgrup i tokeny dostępu izolowane do hosta."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Obsługiwane natywnie — automatyczne dopasowanie ABI oraz obsługa własnych instancji Forgejo/Gitea."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Obsługiwane natywnie — korzysta z przyrostowych różnic RFC 7396 z kryptograficzną weryfikacją odcisku JAR."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Obsługiwane natywnie — bezpośrednie pobieranie w aplikacji, rozpakowywanie .apkm i rezerwa Cloudflare WebView."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Obsługiwane anonimowo — sprawdza zgodne aktualizacje bezpośrednio na urządzeniu bez konta Google ani zewnętrznego serwera dispenser."
+        },
+        "custom": {
+          "source": "Własny host",
+          "msg": "Może to być własna instancja GitLab, Forgejo lub własne repozytorium HTTPS F-Droid — dodaj je przez Własne powiązanie repo lub F-Droid ?fingerprint= w Ustawieniach."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Opcjonalnie • Shizuku lub Root (su)",
+      "title": "Opcjonalne ciche aktualizacje w tle",
+      "desc": "Standardowe instalacje Androida działają od razu bez dodatkowej konfiguracji. Jeśli chcesz bezobsługowych instalacji w tle, połącz ApkUp z Shizuku (bez roota) lub włącz opcjonalny Root (su) z regułami Wi-Fi i ładowania.",
+      "modeAria": "Tryb instalacji",
+      "shizukuBtn": "Shizuku (Bez roota)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Poradnik konfiguracji Shizuku",
+      "rootGuideBtn": "Poradnik Root i pracy w tle",
+      "shizukuSteps": [
+        {
+          "title": "Uruchom Shizuku przez debugowanie bezprzewodowe",
+          "desc": "Włącz Shizuku na Androidzie 11+ w niecałą minutę bez odblokowywania bootloadera."
+        },
+        {
+          "title": "Przyznaj ApkUp uprawnienia i ustaw reguły",
+          "desc": "Włącz ciche aktualizacje w Ustawieniach i skonfiguruj reguły tylko Wi-Fi, tylko podczas ładowania oraz godziny ciszy."
+        },
+        {
+          "title": "Zweryfikowana autoinstalacja z ochroną wycofania",
+          "desc": "Każdy APK najpierw przechodzi kontrolę podpisu v2/v3 i zgodności, z opcjonalną kopią zapasową przed aktualizacją."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Przyznaj raz uprawnienia Superuser (su)",
+          "desc": "Wybierz Root (su) w ustawieniach ApkUp i potwierdź prośbę w Magisk / KernelSU / APatch."
+        },
+        {
+          "title": "Bezpośrednie pm-install bez usługi Shizuku",
+          "desc": "Działa natychmiast po każdym restarcie bez konieczności włączania debugowania bezprzewodowego czy parowania ADB."
+        },
+        {
+          "title": "Bezpośrednie wycofanie jednym dotknięciem",
+          "desc": "Root umożliwia płynne obniżenie wersji (-d) z Historii aktualizacji, jeśli aktualizacja sprawia problemy."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Pobierz ApkUp",
+    "subtitle": "Wymaga Androida 10.0 (API 29) lub nowszego. GitHub Releases dostarcza główną kanoniczną kompilację wraz z plikiem SHA256SUMS.",
+    "recommended": "Zalecane",
+    "cardTitle": "GitHub Releases (Bezpośredni podpisany APK)",
+    "cardDesc": "Oficjalny artefakt wydania podpisany w CI z weryfikacją SHA256SUMS i wbudowanym samoaktualizatorem.",
+    "downloadPrefix": "Pobierz",
+    "downloadSuffix": "teraz",
+    "qrCode": "Kod QR",
+    "whatsNew": "Co nowego?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABI: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Dlaczego ApkUp?",
+    "installUnknownApps": "Nieznane aplikacje",
+    "googleLock": "Blokada 24h Google",
+    "mirrorsTitle": "Alternatywne mirrory i sumy kontrolne",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store oraz weryfikacja SHA-256 na żywo.",
+    "mirrorsBtn": "Wszystkie 8 mirrorów i SHA-256 →",
+    "supportTitle": "Wesprzyj rozwój ApkUp",
+    "supportDesc": "ApkUp jest darmowy, bez reklam i open-source. Jeśli oszczędza Ci czas przy aktualizowaniu aplikacji, rozważ dodanie gwiazdki na GitHubie lub postawienie kawy.",
+    "starOnGithub": "Gwiazdka na GitHub",
+    "shareWebsite": "Udostępnij stronę",
+    "linkCopied": "Skopiowano link!"
+  },
+  "permissions": {
+    "title": "Przejrzyste uprawnienia i lokalne szyfrowanie",
+    "subtitle": "Każde uprawnienie z AndroidManifest.xml wyjaśnione prostym językiem. Ustawienia i opcjonalne tokeny są szyfrowane przez Google Tink (AES-256-GCM).",
+    "privacyLink": "Polityka prywatności →",
+    "securityLink": "Architektura bezpieczeństwa →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Sprawdzanie zainstalowanych aplikacji i certyfikatów podpisu",
+        "desc": "Używane wyłącznie lokalnie na urządzeniu do odczytu nazw pakietów, kodów wersji i certyfikatów podpisu v2/v3, aby ApkUp wykrywał aktualizacje i blokował niezgodne certyfikaty przed instalacją."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Instalacja zweryfikowanych APK i płynne aktualizacje",
+        "desc": "Wymagane do przekazania zweryfikowanych pakietów do systemowego PackageInstaller lub autoryzowanej sesji Shizuku oraz do płynnego wykonywania aktualizacji bez nadzoru na Androidzie 12+."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Odinstalowywanie aplikacji i prowadzone wycofania bez roota",
+        "desc": "Używane tylko wtedy, gdy wyraźnie uruchomisz odinstalowanie aplikacji lub dwuetapowe wycofanie bez roota w celu przywrócenia starszej kopii APK."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Pobieranie aktualizacji wyłącznie z zaakceptowanych źródeł",
+        "desc": "Przed wyborem źródeł przy pierwszym uruchomieniu nie jest wysyłane żadne zapytanie zewnętrzne. Służy tylko do łączenia się z włączonymi źródłami przez HTTPS i egzekwowania reguły Wi-Fi."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Niezawodne pobieranie zbiorcze z szacowanym czasem na żywo",
+        "desc": "Zasila usługi pierwszoplanowe synchronizacji danych AndroidX WorkManager oraz transfery inicjowane przez użytkownika, aby duże kolejki aktualizacji kończyły się niezawodnie."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Opcjonalne alerty aktualizacji i wibracje",
+        "desc": "Opcjonalne uprawnienie do powiadamiania o dostępnych aktualizacjach, podsumowaniach instalacji w tle i postępie pobierania z subtelnym sprzężeniem zwrotnym."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Opcjonalna niezawodność sprawdzania w tle",
+        "desc": "Opcjonalne wykluczenie, które możesz przyznać w Ustawieniach, aby zaplanowane sprawdzenia i zaległe zadania po godzinach ciszy nie były opóźniane przez agresywne oszczędzanie baterii."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Ochrona przed atakami tapjacking podczas instalacji",
+        "desc": "Uniemożliwia złośliwym nakładkom ekranowym innych aplikacji zasłanianie wrażliwych okien instalacji lub uprawnień, gdy ApkUp jest aktywny."
+      }
+    }
+  },
+  "faq": {
+    "title": "Często zadawane pytania",
+    "subtitle": "Jasne odpowiedzi o uprawnieniach, sprawdzaniu podpisów, prywatności i przejściu z innych aktualizatorów.",
+    "wikiCta": "Potrzebujesz poradników krok po kroku? Otwórz Wiki ApkUp →",
+    "items": [
+      {
+        "q": "Czy potrzebuję roota do cichych aktualizacji w tle?",
+        "a": "Nie. ApkUp domyślnie obsługuje Shizuku, co zapewnia podwyższone uprawnienia PackageInstaller na zwykłym Androidzie (Android 11+ przez debugowanie bezprzewodowe lub ADB) bez rootowania urządzenia. Opcjonalny Root (su) jest również wspierany dla osób z zrootowanym urządzeniem lub chcących bezpośredniego wycofania jednym dotknięciem."
+      },
+      {
+        "q": "Czy sprawdzanie w Google Play Store wymaga mojego konta Google?",
+        "a": "Nie. ApkUp generuje anonimowe sesje Play Store bezpośrednio na urządzeniu (żaden zewnętrzny serwer dispenser nie widzi Twoich zapytań) wraz ze zminimalizowanym profilem zgodności urządzenia (ABI CPU, Android SDK, gęstość ekranu i język), aby pobierać zgodne aktualizacje bez logowania."
+      },
+      {
+        "q": "Jak ApkUp chroni mnie przed zmodyfikowanymi lub niezgodnymi plikami APK?",
+        "a": "Przed uruchomieniem instalatora ApkUp kryptograficznie weryfikuje certyfikaty APK Signature Scheme v2/v3 względem zainstalowanej aplikacji, sprawdza sumy SHA-256 i podpisane indeksy F-Droid, blokuje obniżanie wersji, kontroluje zgodność minSdk/ABI oraz izoluje rozpakowywanie .apkm przed atakami Zip-Slip i bombami dekompresyjnymi."
+      },
+      {
+        "q": "Czy mogę przenieść śledzone aplikacje z Obtainium lub App Watcher?",
+        "a": "Tak. ApkUp zawiera interaktywny podgląd importu Obtainium JSON (dla powiązań aplikacji, własnych repozytoriów F-Droid i kandydatów do listy obserwowanych), a także eksport JSON Obtainium i bezpośredni import listy App Watcher."
+      },
+      {
+        "q": "Jak działają samoaktualizacje ApkUp i kanał Beta?",
+        "a": "ApkUp sprawdza oficjalne wydania GitHub (domyślnie tylko stabilne) i weryfikuje sumy SHA256SUMS oraz certyfikaty podpisu przed aktualizacją samego siebie. W Ustawienia → O aplikacji możesz w dowolnym momencie włączyć kanał Beta i czysto wrócić do wersji stabilnej po wyłączeniu."
+      },
+      {
+        "q": "Czy ApkUp zbiera statystyki, raporty awarii lub telemetrię?",
+        "a": "Zero. ApkUp nie ma serwera dewelopera, reklam, SDK analitycznych ani telemetrii. Zgoda przy pierwszym uruchomieniu gwarantuje brak zapytań sieciowych przed wyborem źródeł, a ustawienia i tokeny są szyfrowane lokalnie przez Google Tink (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Zeskanuj, aby pobrać na Androida",
+    "closeAria": "Zamknij okno QR",
+    "whatsNewPrefix": "Co nowego w",
+    "fullChangelog": "Pełny dziennik zmian →",
+    "hint": "Prowadzi bezpośrednio do najnowszego podpisanego pliku APK z GitHub Releases."
+  },
+  "downloadsPage": {
+    "title": "Pobieranie, Mirrory i Weryfikacja SHA-256 — ApkUp",
+    "metaDesc": "Pobierz kanoniczny podpisany plik APK ApkUp z GitHub Releases, zweryfikuj sumy kontrolne SHA256SUMS i przejrzyj wszystkie 8 oficjalnych i społecznościowych mirrorów.",
+    "h1": "Pobieranie, Mirrory i Weryfikacja",
+    "lead": "Zasada jednego artefaktu: GitHub Releases dostarcza kanoniczny plik APK podpisany w CI i sumę kontrolną SHA-256. Poniżej znajdziesz weryfikację na żywo i wszystkie 8 mirrorów.",
+    "canonicalBadge": "Kanoniczna Podpisana Kompilacja CI",
+    "cardTitle": "GitHub Releases (Bezpośredni podpisany APK)",
+    "cardDesc": "Uniwersalny plik APK z wbudowanym samoaktualizatorem i kryptograficzną weryfikacją SHA-256.",
+    "downloadPrefix": "Pobierz",
+    "downloadSuffix": "teraz",
+    "whatsNew": "Co nowego?",
+    "installUnknown": "Instalacja nieznanych aplikacji →",
+    "googleLock": "Blokada 24h Google →",
+    "shaTitle": "Suma kontrolna SHA-256 na żywo",
+    "shaHelpAria": "Co to jest SHA-256?",
+    "shaHelpBody": "Suma kontrolna SHA-256 to unikalny 64-znakowy cyfrowy odcisk palca pliku APK. Jeśli nawet pojedynczy bajt został zmieniony lub uszkodzony, skrót nie będzie pasował.",
+    "shaHelpWiki": "Przeczytaj pełny poradnik na Wiki →",
+    "shaLead": "Skrót SHA-256 na żywo najnowszego podpisanego pliku APK z GitHub Releases.",
+    "shaLoading": "Wczytywanie SHA-256…",
+    "shaUnavailable": "Suma kontrolna niedostępna — otwórz SHA256SUMS w GitHub Releases.",
+    "shaComparePlaceholder": "Wklej lokalny SHA-256 do weryfikacji…",
+    "shaCompareAria": "Wklej lokalny skrót SHA-256 do weryfikacji",
+    "shaMatch": "Zgodny ✓",
+    "shaMismatch": "Niezgodny ✕",
+    "copy": "Kopiuj",
+    "copied": "Skopiowano ✓",
+    "cmdTitle": "Lokalne polecenia weryfikacji",
+    "cmdHelpAria": "Jak działają lokalne polecenia weryfikacji?",
+    "cmdHelpBody": "Uruchom polecenie dla swojego systemu operacyjnego w folderze Pobrane, aby obliczyć skrót SHA-256 pliku i porównać go z oficjalną sumą po lewej stronie.",
+    "cmdHelpWiki": "Poradnik krok po kroku na Wiki →",
+    "officialMirrorsTitle": "Oficjalne mirrory",
+    "officialMirrorsLead": "Utrzymywane bezpośrednio obok GitHub Releases.",
+    "communityMirrorsTitle": "Sklepy społecznościowe i katalogi",
+    "communityMirrorsLead": "Zewnętrzne platformy i katalogi indeksujące lub hostujące ApkUp.",
+    "mirrorBadges": {
+      "Zapstore": "Podpisane wydania Nostr",
+      "GitLab Releases": "Oficjalny mirror",
+      "APKPure": "Opóźnione aktualizacje",
+      "itch.io": "Bezpośrednie pobieranie APK",
+      "Appteka": "Nieaktualny",
+      "Komi Store": "Sklep FOSS",
+      "AlternativeTo": "Opinie i informacje",
+      "Amazon Appstore": "Nieaktualny"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Zdecentralizowany sklep z aplikacjami Android oparty na Nostr z kryptograficznymi podpisami twórców.",
+      "GitLab Releases": "Pełny mirror kodu źródłowego i zautomatyzowany mirror wydań synchronizowany z gałęzi main.",
+      "APKPure": "Zewnętrzny mirror APK z ręczną kolejką weryfikacji; aktualizacje mogą pojawiać się z opóźnieniem.",
+      "itch.io": "Strona dystrybucji indie z bezpośrednim pobieraniem APK i opisem wersji.",
+      "Appteka": "Starszy wpis — nie otrzymuje już aktualnych kompilacji. Zalecamy GitHub Releases.",
+      "Komi Store": "Społecznościowy sklep z aplikacjami FOSS na Androida.",
+      "AlternativeTo": "Opinie społeczności, tagi funkcji i zestawienie otwartoźródłowych alternatyw.",
+      "Amazon Appstore": "Starszy wpis — nie otrzymuje już aktualnych kompilacji. Zalecamy GitHub Releases."
+    }
+  },
+  "changelogPage": {
+    "title": "Co nowego? — ApkUp",
+    "metaDesc": "Miesięczna historia wydań zsynchronizowana z opublikowanym dziennikiem zmian w aplikacji ApkUp.",
+    "h1": "Co nowego?",
+    "lead": "Miesięczna historia wydań zsynchronizowana z opublikowanym dziennikiem zmian w aplikacji ApkUp. Kliknij dowolny miesiąc poniżej, aby rozwinąć lub zwinąć.",
+    "langNote": "Poniższe informacje o wydaniach wyświetlane są po angielsku (opublikowany język dziennika zmian w aplikacji).",
+    "filterAria": "Filtruj wydania",
+    "filterAll": "Wszystkie wydania",
+    "filterFeature": "Aktualizacja funkcji",
+    "filterPatch": "Poprawka",
+    "searchPlaceholder": "Filtruj dziennik zmian…",
+    "searchAria": "Filtruj dziennik zmian",
+    "releasesWord": "wydań"
+  },
+  "comparePage": {
+    "title": "Dlaczego ApkUp? Porównanie i Tester źródeł — ApkUp",
+    "metaDesc": "Porównaj ApkUp z Obtainium, Aurora Store i F-Droid oraz przetestuj eksport JSON Obtainium w 100% offline.",
+    "h1": "Dlaczego ApkUp? Porównanie funkcji",
+    "lead": "Jak ApkUp łączy automatyczne wykrywanie z wielu źródeł, weryfikację kryptograficzną i współpracę z Obtainium na tle samodzielnych aktualizatorów i sklepów.",
+    "thCapability": "Możliwość / Funkcja",
+    "rows": [
+      {
+        "cap": "Skanowanie aktualizacji bez konfiguracji dla zainstalowanych aplikacji",
+        "apkup": "✓ Automatycznie (7 źródeł)",
+        "obt": "✕ Ręczny URL dla każdej aplikacji",
+        "aur": "✓ Tylko Play Store",
+        "fdr": "✓ Tylko F-Droid"
+      },
+      {
+        "cap": "Zintegrowany ekosystem (Play Store + FOSS + Git + APKMirror w jednej aplikacji)",
+        "apkup": "✓ Wszystko w jednym",
+        "obt": "◐ Brak Play Store",
+        "aur": "✕ Tylko Play Store",
+        "fdr": "✕ Tylko F-Droid"
+      },
+      {
+        "cap": "Anonimowe aktualizacje z Google Play Store bez konta Google",
+        "apkup": "✓ Wbudowane (Aurora Delta)",
+        "obt": "✕ Nieobsługiwane",
+        "aur": "✓ Wbudowane",
+        "fdr": "✕ Nieobsługiwane"
+      },
+      {
+        "cap": "Bezpośrednie pobieranie z APKMirror w aplikacji i instalacja paczek .apkm",
+        "apkup": "✓ Natywnie + Cloudflare WebView",
+        "obt": "◐ Tylko śledzenie wersji",
+        "aur": "✕ Nieobsługiwane",
+        "fdr": "✕ Nieobsługiwane"
+      },
+      {
+        "cap": "Przyrostowe różnice F-Droid Index V2 (RFC 7396) i przypinanie certyfikatów X.509 TOFU",
+        "apkup": "✓ Natywny Index V2 + Różnice",
+        "obt": "◐ Pełne pobieranie indeksu",
+        "aur": "✕ Nieobsługiwane",
+        "fdr": "✓ Natywny Index V2"
+      },
+      {
+        "cap": "Grupowane zapytania GitHub GraphQL, zagnieżdżone podgrupy GitLab i Codeberg/Forgejo",
+        "apkup": "✓ Pełne wsparcie + filtry Regex",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Nieobsługiwane",
+        "fdr": "✕ Nieobsługiwane"
+      },
+      {
+        "cap": "Globalny priorytet źródeł (Przeciągnij i upuść) oraz przypinanie źródła z rezerwą",
+        "apkup": "✓ Priorytet + Przypinanie",
+        "obt": "✕ Jedno źródło na aplikację",
+        "aur": "✕ Jedno źródło",
+        "fdr": "◐ Tylko priorytet repo"
+      },
+      {
+        "cap": "Weryfikacja podpisu APK v2/v3 przed instalacją i ochrona przed obniżeniem wersji",
+        "apkup": "✓ Kontrola apksig przed instalacją",
+        "obt": "◐ Tylko monit systemu Android",
+        "aur": "◐ Tylko monit systemu Android",
+        "fdr": "✓ Podpis indeksu repo"
+      },
+      {
+        "cap": "Automatyczne lokalne kopie APK do wycofania (w tym split APK) przed aktualizacją",
+        "apkup": "✓ Do 2 GB + wycofanie 1 kliknięciem",
+        "obt": "✕ Niedostępne",
+        "aur": "✕ Niedostępne",
+        "fdr": "◐ Tylko archiwum repo"
+      },
+      {
+        "cap": "Kontrola zgodności minSdk i architektury CPU ABI przed instalacją",
+        "apkup": "✓ Zapobiega pętlom błędów",
+        "obt": "◐ Dopasowanie nazwy pliku",
+        "aur": "✓ Profil urządzenia",
+        "fdr": "✓ Metadane indeksu"
+      },
+      {
+        "cap": "Kanały wersji wstępnych globalnie i na aplikację (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 osobne kanały",
+        "obt": "◐ Ogólny przełącznik pre-release",
+        "aur": "✕ Tylko ścieżka stabilna / Play",
+        "fdr": "◐ Przełącznik wersji niestabilnych"
+      },
+      {
+        "cap": "Ciche aktualizacje w tle przez Shizuku (bez roota) i opcjonalny Root (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Rozszerzenie uprzyw."
+      },
+      {
+        "cap": "Aktywne okna czasowe w tle, godziny ciszy i reguły Wi-Fi / ładowania",
+        "apkup": "✓ Okna czasowe + nadrabianie",
+        "obt": "◐ Interwał + Wi-Fi/ładowanie",
+        "aur": "◐ Tylko interwał",
+        "fdr": "◐ Tylko Wi-Fi / ładowanie"
+      },
+      {
+        "cap": "Lista obserwowanych dla niezainstalowanych aplikacji + import/eksport Obtainium i App Watcher",
+        "apkup": "✓ 2-kierunkowe Obtainium + Watcher",
+        "obt": "✓ Śledzenie + JSON",
+        "aur": "✕ Brak synchronizacji Obtainium",
+        "fdr": "✕ Brak synchronizacji Obtainium"
+      },
+      {
+        "cap": "Eksport pojedynczych .apk lub paczek .apks do własnego folderu SAF i cache 24h",
+        "apkup": "✓ Zapis APK / .apks + cache 24h",
+        "obt": "◐ Standardowy folder pobierania",
+        "aur": "✓ Eksport paczki",
+        "fdr": "◐ Tylko cache"
+      },
+      {
+        "cap": "Sprzętowe szyfrowanie tokenów Google Tink AES-256-GCM i izolacja hostów",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Pamięć aplikacji",
+        "aur": "◐ Pamięć aplikacji",
+        "fdr": "✓ Tokeny nie są wymagane"
+      }
+    ],
+    "checkerTitle": "Tester źródeł i Obtainium",
+    "checkerLead": "100% offline w Twojej przeglądarce — nic nie jest wysyłane. Wklej eksport JSON Obtainium lub wybierz plik, aby zobaczyć, jak ApkUp mapuje aplikacje i własne repozytoria F-Droid.",
+    "chooseFile": "Wybierz plik JSON Obtainium",
+    "loadSample": "Wczytaj przykładowy eksport",
+    "textareaAria": "Zawartość eksportu JSON Obtainium",
+    "report": {
+      "invalidJson": "Nieprawidłowy format JSON. Sprawdź swój eksport Obtainium.",
+      "appsFound": "przeanalizowanych aplikacji",
+      "supported": "Obsługiwane",
+      "custom": "Własne / Rezerwowe",
+      "empty": "Nie znaleziono tablicy apps w JSON."
+    }
+  },
+  "privacyPage": {
+    "title": "Polityka prywatności — ApkUp",
+    "metaDesc": "Zero telemetrii, przechowywanie na urządzeniu oraz szczegóły szyfrowanych poświadczeń dla ApkUp.",
+    "h1": "Polityka prywatności",
+    "lead": "Ostatnia aktualizacja: 24 listopada 2026 • Na podstawie pliku PRIVACY.md w repozytorium ApkUp.",
+    "onDeviceBadge": "✓ 100% na urządzeniu",
+    "onDeviceItems": [
+      "Skanowanie aplikacji, dopasowanie wersji i weryfikacja SHA-256",
+      "Sprzętowo chronione tokeny Google Tink (AES-256-GCM)"
+    ],
+    "neverSentBadge": "✕ Nigdy nie wysyłane",
+    "neverSentItems": [
+      "Zero telemetrii, śledzenia awarii ani identyfikatorów reklamowych",
+      "Brak serwera dewelopera, kont użytkowników i analityki"
+    ],
+    "s1Title": "1. Brak serwera dewelopera, analityki i reklam",
+    "s1Items": [
+      "Brak serwerów ApkUp, serwerów proxy ani baz danych rejestrujących zapytania lub adresy IP użytkowników.",
+      "Brak rejestracji, kont użytkowników, narzędzi raportowania awarii (Firebase, Sentry, Crashlytics) i telemetrii behawioralnej.",
+      "Nigdy nie gromadzi numerów IMEI, numerów seryjnych sprzętu, adresów MAC ani identyfikatorów reklamowych."
+    ],
+    "s2Title": "2. Wyraźna zgoda na źródła i aktywność sieciowa",
+    "s2Items": [
+      "Przy pierwszym uruchomieniu ApkUp wyświetla okno Wybierz źródła aktualizacji — wcześniej nie wykonuje się ani jedno żądanie zewnętrzne.",
+      "Indeksy F-Droid i IzzyOnDroid są pobierane i porównywane lokalnie na urządzeniu bez wysyłania listy Twoich aplikacji.",
+      "Sprawdzenia w Google Play generują anonimowe sesje bezpośrednio na urządzeniu bez serwera pośredniczącego osób trzecich, przy użyciu zminimalizowanego profilu zgodności — bez osobistego konta Google."
+    ],
+    "s3Title": "3. Szyfrowana pamięć lokalna i audyt",
+    "s3Body": "Wszystkie preferencje, powiązania i opcjonalne tokeny API są szyfrowane w spoczynku przez Google Tink (AES-256-GCM) z obsługą Android Keystore. Kopie w chmurze oraz nieszyfrowany ruch HTTP są wyłączone.",
+    "s4Title": "4. Strona towarzysząca (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Hostowana statycznie na GitHub Pages (github.io) bez własnych ciasteczek śledzących, SDK analitycznych i sieci reklamowych.",
+      "Sekcja Wsparcie osadza oficjalny przycisk na żywo GitHub Sponsors (<iframe> z github.com/sponsors/DurchEins/button), który podczas ładowania wysyła żądanie przeglądarki do GitHub.",
+      "Opcjonalne zapytania po stronie klienta do API GitHub (api.github.com) pobierają metadane najnowszego wydania i liczbę gwiazdek; czcionki dostarcza Google Fonts."
+    ],
+    "viewGithub": "Zobacz PRIVACY.md na GitHub"
+  },
+  "securityPage": {
+    "title": "Polityka bezpieczeństwa — ApkUp",
+    "metaDesc": "Obsługiwane wersje, kryptograficzna weryfikacja podpisu APK i SHA-256 oraz odpowiedzialne zgłaszanie podatności w ApkUp.",
+    "shieldBadge": "Zero śledzenia • Podpis APK v2/v3",
+    "h1": "Polityka i Architektura Bezpieczeństwa",
+    "lead": "Pełna dokumentacja bezpieczeństwa oparta na SECURITY.md — obejmuje obsługiwane wersje, weryfikację kryptograficzną oraz odpowiedzialne zgłaszanie luk.",
+    "supportedTitle": "Obsługiwane wersje",
+    "supportedLead": "Aktywnie dostarczamy poprawki bezpieczeństwa dla następujących wersji ApkUp:",
+    "thVersion": "Wersja",
+    "thStatus": "Status",
+    "orNewer": "lub nowsza",
+    "statusSupported": "✓ Wspierana",
+    "statusEol": "✕ Koniec wsparcia",
+    "archTitle": "Wielowarstwowa architektura bezpieczeństwa",
+    "archLead": "ApkUp egzekwuje wielowarstwową weryfikację na każdym etapie cyklu aktualizacji:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Kryptograficzna weryfikacja podpisu APK",
+        "body": "Przed przekazaniem pobranego pliku APK lub paczki .apkm do PackageInstaller, Shizuku lub Root (su), ApkIntegrityVerifier sprawdza certyfikaty APK Signature Scheme v2/v3 względem zainstalowanej aplikacji i blokuje niezgodności lub obniżenie wersji."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Podpisane indeksy F-Droid / IzzyOnDroid i sumy SHA-256",
+        "body": "Indeksy repozytoriów (entry.jar / index-v1.jar) są weryfikowane względem przypiętych 64-znakowych odcisków certyfikatów X.509 SHA-256, a pobrane APK (w tym samoaktualizacje ApkUp przez SHA256SUMS) są sprawdzane względem oczekiwanych sum SHA-256."
+      },
+      {
+        "badge": "Ochrona Zip-Slip + cacheDir",
+        "title": "Utwardzona izolacja archiwów i pamięci",
+        "body": "Wszystkie pobrane pliki trafiają do prywatnej pamięci wewnętrznej aplikacji (cacheDir), paczki .apkm podlegają ścisłym limitom przed atakami Zip-Slip i bombami dekompresyjnymi, a ruch HTTP bez szyfrowania i kopie w chmurze są wyłączone."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Szyfrowane poświadczenia i izolacja hostów",
+        "body": "Lokalne preferencje i opcjonalne tokeny są szyfrowane w spoczynku za pomocą Google Tink (AES-256-GCM przez Android Keystore). Nagłówki Authorization są ściśle przypisane do docelowych hostów API i usuwane przy przekierowaniach na inne domeny."
+      }
+    ],
+    "disclosureTitle": "Zgłaszanie podatności",
+    "disclosureBody": "Jeśli odkryjesz potencjalną lukę bezpieczeństwa w ApkUp (zwłaszcza dotyczącą weryfikacji podpisu APK, rozpakowywania archiwów .apkm, Shizuku IPC / opcjonalnego wykonania Root su, przechowywania poświadczeń lub transportu sieciowego), NIE ujawniaj jej w publicznych zgłoszeniach GitHub, dyskusjach ani mediach społecznościowych.",
+    "disclosureSteps": [
+      "Skorzystaj z poufnej funkcji GitHub Private Vulnerability Reporting.",
+      "Opisz problem, kroki reprodukcji, wersje objęte błędem oraz dołącz proof-of-concept, jeśli to możliwe.",
+      "Niezwłocznie przeanalizujemy zgłoszenie, sprawdzimy zakres i wydamy poprawkę przed jakimkolwiek publicznym ujawnieniem."
+    ],
+    "reportBtn": "Zgłoś podatność (Poufnie)",
+    "viewGithub": "Zobacz SECURITY.md na GitHub"
+  },
+  "sideloadingPage": {
+    "title": "Instalowanie nieznanych aplikacji (Sideloading APK) — ApkUp",
+    "metaDesc": "Poradnik krok po kroku dotyczący włączania funkcji Instalowanie nieznanych aplikacji na Androidzie 10–17, używania Shizuku lub ADB do cichych aktualizacji oraz radzenia sobie z 24-godzinną blokadą Google.",
+    "badge": "Android 10 – 17 • Poradnik sideloadingu",
+    "h1": "Instalowanie nieznanych aplikacji na Androidzie",
+    "lead": "Jak włączyć systemowe uprawnienie „Instalowanie nieznanych aplikacji” w 30 sekund — lub użyć Shizuku, ADB albo Root do cichych aktualizacji w tle.",
+    "way1Badge": "Standardowy Android • 30 sekund",
+    "way1Title": "Klasyczne uprawnienie „Instalowanie nieznanych aplikacji”",
+    "way1Steps": [
+      {
+        "title": "Pobierz i otwórz najnowszy podpisany APK",
+        "bodyBefore": "Pobierz najnowszy podpisany plik .apk(Up) przez naszą",
+        "bodyLink": "stronę pobierania",
+        "bodyAfter": "lub GitHub Releases i dotknij pliku w przeglądarce albo menedżerze plików."
+      },
+      {
+        "title": "Włącz „Zezwalaj z tego źródła”",
+        "body": "Gdy Android wyświetli monit, dotknij Ustawienia, włącz Zezwalaj z tego źródła dla swojej przeglądarki i dotknij Zainstaluj."
+      },
+      {
+        "title": "Przyznaj uprawnienie jednorazowo aplikacji ApkUp",
+        "body": "Przy pierwszej aktualizacji aplikacji wewnątrz ApkUp przyznaj to samo uprawnienie aplikacji ApkUp — albo użyj Shizuku/Root dla całkowicie cichych aktualizacji w tle."
+      }
+    ],
+    "powerTitle": "Ścieżka zaawansowana przez Shizuku lub ADB",
+    "powerDesc": "Instalacja przez Shizuku (Debugowanie bezprzewodowe na Androidzie 11+), adb install -r ApkUp.apk z komputera lub Root (su) korzysta bezpośrednio z deweloperskiego potoku instalatora pakietów Androida.",
+    "generalWiki": "Ogólne Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Ostrzeżenie • Blokada 2026 / 2027",
+    "lockTitle": "Zablokowany przez 24-godzinną blokadę deweloperską Google?",
+    "lockDesc": "Google Play Protect wprowadza obowiązkową weryfikację ID dewelopera oraz 24-godzinne opóźnienie w Opcjach programistycznych. Dowiedz się, jak trwale odblokować niezweryfikowane APK i dlaczego wspieramy Keep Android Open.",
+    "lockBtn": "⚠ Blokada 24h i Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ 24h blokada sideloadingu Google i Keep Android Open — ApkUp",
+    "metaDesc": "Szczegółowa analiza i poradnik trwałego odblokowania 24-godzinnej blokady weryfikacji deweloperów Androida Google 2026/2027, wpływ na użytkowników, obejścia ADB/Shizuku i Keep Android Open.",
+    "backLink": "← Powrót do Instalowanie nieznanych aplikacji",
+    "alertPill": "KRYTYCZNY ALERT • BLOKADA ANDROIDA 2026 / 2027",
+    "countdownPill": "Globalne wdrożenie: sty 2027",
+    "h1": "24-godzinna blokada Google i Keep Android Open",
+    "lead": "Android stoi w obliczu największego ograniczenia sideloadingu w swojej historii. Od 30 września 2026 r. (regiony pilotażowe) i globalnie od stycznia 2027 r. Google Play Protect blokuje pliki APK twórców, którzy nie przesłali dowodu tożsamości i kluczy pakietów do Google — zmuszając użytkowników do ukrytego 24-godzinnego oczekiwania w Opcjach programistycznych.",
+    "jumpStepsBtn": "Odblokuj blokadę 24h krok po kroku ↓",
+    "joinKaoBtn": "Dołącz do Keep Android Open ↗",
+    "shareBtn": "Udostępnij i ostrzeż innych ↗",
+    "checkerBadge": "Szybki test (2 kliknięcia)",
+    "checkerTitle": "Czy dotyczy mnie 24-godzinna blokada Google?",
+    "checkerQ1": "1. Czy urządzenie używa Google Play Services / Play Protect?",
+    "checkerQ1Yes": "Tak (Standardowy Android)",
+    "checkerQ1No": "Nie (GrapheneOS / Lineage / DeGoogled)",
+    "checkerQ2": "2. Jak instalujesz ApkUp / aplikacje FOSS?",
+    "checkerQ2Apk": "Dotykając pliku APK bezpośrednio na telefonie",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Dotyczy Cię: Wykonaj raz 4 kroki „Zezwalaj bezterminowo” poniżej.",
+    "checkerResultAdb": "✓ Ominięto: Instalacje przez ADB / Shizuku / Root omijają 24h blokadę Play Protect.",
+    "checkerResultDeGoogled": "✓ Nie dotyczy: Urządzenia bez Google Play Services nie mają 24h blokady.",
+    "factsBadge": "Wdrożenie i fakty",
+    "factsHeading": "Co wdraża Google — i kiedy",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Aktywny pilotaż",
+        "body": "Google Play Protect rozpoczął egzekwowanie obowiązkowej weryfikacji deweloperów w pierwszych krajach pilotażowych (m.in. Brazylia, Indonezja, Singapur i Tajlandia), domyślnie blokując niezarejestrowane pliki APK."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Globalne wdrożenie w Play Protect",
+        "body": "Od stycznia 2027 r. Google Play Services wdraża to ograniczenie na całym świecie na certyfikowanych smartfonach z Androidem — nawet dla aplikacji, które nigdy nie były w Play Store."
+      },
+      {
+        "date": "ID + KEY",
+        "title": "Obowiązkowe powiązanie dokumentu tożsamości i pakietu",
+        "body": "Niezależni autorzy muszą przesłać dokument tożsamości, uiścić opłatę rejestracyjną i powiązać każdy identyfikator pakietu oraz certyfikat podpisu z centralnym rejestrem Google."
+      }
+    ],
+    "whyBadge": "⚠ Dlaczego to ważne",
+    "whyHeading": "Od otwartego komputera do zamkniętego strażnika",
+    "whyItems": [
+      {
+        "title": "1. Tracisz kontrolę nad własnym sprzętem",
+        "body": "Kupiłeś smartfon i jesteś jego właścicielem, a mimo to Google Play Protect zdalnie decyduje, które oprogramowanie może działać, chyba że przejdziesz przez 24-godzinną barierę oczekiwania."
+      },
+      {
+        "title": "2. Efekt mrożący dla niezależnych aplikacji i prywatności",
+        "body": "Hobbiści, badacze bezpieczeństwa, studenci i twórcy dbający o prywatność, którzy nie mogą lub nie chcą przekazywać dokumentów tożsamości Google, są automatycznie oznaczani jako „niezweryfikowani” i blokowani."
+      },
+      {
+        "title": "3. Utrudnienia stworzone, by zawrócić użytkowników do Play Store",
+        "body": "Prawdziwe sprawdzanie złośliwego oprogramowania odbywa się poprzez podpisy kryptograficzne i powtarzalny kod źródłowy — nie przez ukrywanie wyłącznika w Opcjach programistycznych z 24h opóźnieniem i 7-dniową pułapką resetu."
+      }
+    ],
+    "kaoTitle": "Wesprzyj Keep Android Open",
+    "kaoBody": "Koalicja Keep Android Open dokumentuje wdrożenie, mobilizuje twórców i użytkowników na całym świecie oraz buduje świadomość o otwartych ekosystemach mobilnych. Udostępnij kampanię lub dowiedz się więcej na ich stronie.",
+    "kaoBannerBtn": "Baner kampanii ↗",
+    "impactBadge": "Codzienny wpływ • Drogi ucieczki",
+    "impactTitle": "Co to oznacza dla Ciebie jako użytkownika",
+    "impactBody": "Bez odblokowania w Opcjach programistycznych bezpośrednie instalowanie plików APK z GitHub, GitLab, Codeberg lub niezależnych stron może zostać zablokowane przez Play Protect. Gdy po 24h wybierzesz Zezwalaj bezterminowo — lub aktualizujesz przez ADB, Shizuku albo Root (su) — ApkUp działa bez ograniczeń.",
+    "wikiChapterBtn": "Rozdział Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Opcje programistyczne • Trwałe odblokowanie",
+    "unlockHeading": "Jak trwale odblokować „Aplikacje od niezweryfikowanych deweloperów”",
+    "unlockLead": "Wykonaj dokładnie te 4 kroki raz na urządzenie, aby dalej instalować ApkUp oraz niezależne aplikacje open-source bez przyszłych blokad (kliknij/dotknij każdy krok, aby odhaczyć):",
+    "checklistProgress": "Postęp listy kontrolnej",
+    "resetBtn": "Resetuj",
+    "steps": [
+      {
+        "title": "Włącz Opcje programistyczne (7× Numer kompilacji)",
+        "body": "Otwórz Ustawienia → Informacje o telefonie (na Samsungu: Informacje o oprogramowaniu) i dotknij Numer kompilacji 7 razy, aż Android potwierdzi „Jesteś teraz programistą!”.",
+        "chips": [
+          "Ustawienia",
+          "Informacje o telefonie",
+          "Numer kompilacji (7×)"
+        ],
+        "toast": "🎉 Jesteś teraz programistą!"
+      },
+      {
+        "title": "Włącz „Aplikacje od niezweryfikowanych deweloperów”",
+        "body": "Otwórz Ustawienia → System → Opcje programistyczne (lub wyszukaj Opcje programistyczne w Ustawieniach), znajdź Aplikacje od niezweryfikowanych deweloperów i włącz Zezwalaj na aplikacje od niezweryfikowanych deweloperów.",
+        "chips": [
+          "System",
+          "Opcje programistyczne",
+          "Niezweryfikowani deweloperzy"
+        ]
+      },
+      {
+        "title": "Potwierdź blokadę ekranu i uruchom ponownie urządzenie",
+        "body": "Potwierdź kod PIN, wzór lub biometrię po wyświetleniu monitu, a następnie uruchom ponownie smartfon. Obowiązkowe 24-godzinne odliczanie rozpoczyna się natychmiast po restarcie.",
+        "icsBtn": "📅 Zapisz przypomnienie 24h w kalendarzu (.ics)"
+      },
+      {
+        "title": "Po 24 godzinach: Wybierz „Zezwalaj bezterminowo”",
+        "body": "Wróć do Opcje programistyczne → Aplikacje od niezweryfikowanych deweloperów po upływie 24 godzin i wybierz Zezwalaj bezterminowo."
+      }
+    ],
+    "trapTitle": "⚠ Uważaj na pułapkę 7-dniowego resetu!",
+    "trapBody": "Obok opcji Zezwalaj bezterminowo Android oferuje tymczasową opcję na 7 dni. Jeśli wybierzesz 7 dni, Android po tygodniu automatycznie włączy blokadę ponownie — zmuszając Cię do kolejnego 24-godzinnego czekania. Zawsze wybieraj Zezwalaj bezterminowo!",
+    "trapTab7d": "Jeśli wybierzesz „7 dni”",
+    "trapTabForever": "Jeśli wybierzesz „Zezwalaj bezterminowo”",
+    "trapRes7d": "Dzień 1–7: Dozwolone → Dzień 8: ✕ Automatycznie zablokowane ponownie (+24h nowego czekania!)",
+    "trapResForever": "Dzień 1+: ✓ Trwale odblokowane — brak 7-dniowego resetu!",
+    "compareBadge": "Porównanie",
+    "compareHeading": "Zablokowany Play Protect vs. Odblokowane / ADB i Shizuku",
+    "compareThScenario": "Scenariusz",
+    "compareThLocked": "Z aktywną blokadą 24h",
+    "compareThSafe": "Odblokowane / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "Bezpośredni APK z przeglądarki",
+        "locked": "✕ Zablokowany bez ID dewelopera w Google",
+        "safe": "✓ Instaluje się normalnie"
+      },
+      {
+        "scenario": "Wieloźródłowe aktualizacje ApkUp",
+        "locked": "⚠ Play Protect blokuje niezweryfikowane APK",
+        "safe": "✓ Wszystkie 7 źródeł działa płynnie"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Ścieżka programistyczna pozostaje otwarta",
+        "safe": "✓ Ciche aktualizacje w tle"
+      }
+    ],
+    "adbHeading": "Natychmiastowa droga deweloperska (Bez czekania 24h)",
+    "adbLead": "Jeśli nie możesz czekać 24 godzin, możesz zainstalować ApkUp natychmiast z dowolnego komputera przez ADB (USB lub Debugowanie bezprzewodowe), a potem włączyć Shizuku lub Root w ApkUp:",
+    "copy": "Kopiuj",
+    "copied": "Skopiowano ✓",
+    "backUnknownBtn": "← Poradnik nieznanych aplikacji",
+    "generalWikiBtn": "Ogólne Wiki →",
+    "quickJump": "Obejście 24h ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki i Poradniki — ApkUp",
+    "metaDesc": "Pełna 22-rozdziałowa dokumentacja referencyjna ApkUp obejmująca źródła aktualizacji, F-Droid Index V2, tokeny PAT, ciche aktualizacje Shizuku i Root, import JSON Obtainium, sideloading, blokadę 24h Google oraz rozwiązywanie problemów.",
+    "h1": "Wiki i Dokumentacja ApkUp",
+    "lead": "Wszystkie 22 oficjalne poradniki w jednym przeszukiwalnym miejscu — wybieraj rozdziały po lewej lub szukaj w każdym temacie poniżej.",
+    "langNote": "Uwaga: Pełne artykuły referencyjne poniżej są synchronizowane z angielskiego Wiki na GitHubie. Podsumowania rozdziałów, kroki szybkiego startu i tabele są przetłumaczone na Twój język.",
+    "searchPlaceholder": "Przeszukaj wszystkie 22 poradniki (np. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Przeszukaj poradniki wiki",
+    "prevMatchAria": "Poprzednie dopasowanie",
+    "nextMatchAria": "Następne dopasowanie",
+    "tocBtn": "Spis treści (12 rozdziałów)",
+    "techGroup": "Przegląd techniczny",
+    "minRead": "min czytania",
+    "openOnGithub": "Przeczytaj cały artykuł na GitHub Wiki ↗",
+    "chapters": {
+      "home": {
+        "title": "Przegląd i Szybki start",
+        "lead": "ApkUp to działający po stronie klienta wieloźródłowy aktualizator aplikacji na Androida 10–17 (API 29+). Sprawdza, weryfikuje i instaluje aktualizacje w 7 ekosystemach bez telemetrii i serwerów twórcy.",
+        "cards": [
+          {
+            "badge": "Zgoda przede wszystkim",
+            "title": "Zero połączeń sieciowych przed wyborem źródeł",
+            "body": "Przy pierwszym uruchomieniu ApkUp wyświetla wyraźne okno Wybierz źródła aktualizacji. Przez HTTPS odpytywane są wyłącznie źródła, które włączysz."
+          },
+          {
+            "badge": "3 główne karty",
+            "title": "Aplikacje, Aktualizacje i Ustawienia",
+            "body": "Zarządzaj zainstalowanymi aplikacjami użytkownika/systemowymi i listą obserwowanych w Aplikacjach, wykonuj pojedyncze lub zbiorcze aktualizacje w Aktualizacjach i konfiguruj źródła, harmonogramy oraz kopie w Ustawieniach."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Kryptograficzna ochrona podpisu i ABI",
+            "body": "Każdy pobrany plik APK lub paczka .apkm jest przed instalacją sprawdzany pod kątem certyfikatu podpisu zainstalowanej aplikacji, minSdk oraz CPU ABI."
+          },
+          {
+            "badge": "Android 10–17 i 9 języków",
+            "title": "Wymagania, języki i opcjonalna automatyzacja",
+            "body": "Działa na Androidzie 10.0+ (API 29+) w 9 językach (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Obsługuje standardowe okna Androida lub cichą pracę przez Shizuku / Root (su)."
+          }
+        ],
+        "stepsTitle": "Szybki start przy pierwszym uruchomieniu w 3 krokach",
+        "steps": [
+          {
+            "title": "Wybierz aktywne źródła aktualizacji",
+            "body": "Włącz F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror lub Google Play Store na ekranie powitalnym (można zmienić w dowolnym momencie w Ustawieniach)."
+          },
+          {
+            "title": "Ustal priorytet źródeł i opcjonalne przypinanie",
+            "body": "Ustaw metodą przeciągnij i upuść preferowaną kolejność źródeł w Ustawieniach (np. GitHub → F-Droid → Play Store → APKMirror) lub przypnij konkretne aplikacje w Aplikacjach."
+          },
+          {
+            "title": "Skanuj i aktualizuj (interaktywnie lub cicho)",
+            "body": "Pociągnij w dół, aby odświeżyć w Aktualizacjach, sprawdź opis zmian lub zapisz APK przez Szczegóły i zainstaluj pojedyncze aplikacje albo kliknij Zainstaluj wszystkie."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Źródła aktualizacji, Powiązania repozytoriów i Ochrona podpisu",
+        "lead": "Jak ApkUp odpytuje każde źródło, jak działają własne 3-kierunkowe powiązania repozytoriów i dlaczego przy zmianie ekosystemu występują konflikty podpisu.",
+        "cards": [
+          {
+            "badge": "Priorytet i Przypinanie",
+            "title": "Globalna kolejność priorytetów z automatyczną rezerwą",
+            "body": "ApkUp ocenia włączone źródła zgodnie z Twoją listą priorytetów. Przypięcie aplikacji daje pierwszeństwo wybranemu źródłu i płynnie przechodzi do kolejnego, jeśli tam nie ma aktualizacji."
+          },
+          {
+            "badge": "3-kierunkowe repo",
+            "title": "Własne linki GitHub, GitLab i Codeberg / Forgejo",
+            "body": "Powiąż dowolną zainstalowaną lub obserwowaną aplikację z właściciel/repo, wielopoziomowymi podgrupami GitLab (grupa/podgrupa/projekt) albo własną instancją GitLab/Forgejo."
+          },
+          {
+            "badge": "Filtrowanie plików",
+            "title": "Dopasowanie ABI, warianty FOSS i filtry Regex",
+            "body": "Automatycznie wybiera pliki arm64-v8a / armeabi-v7a / x86_64 zamiast uniwersalnych APK, preferuje warianty FOSS/fdroid po włączeniu i obsługuje własne filtry Regex."
+          },
+          {
+            "badge": "Ochrona podpisu",
+            "title": "Dlaczego Android blokuje zmiany certyfikatu między źródłami",
+            "body": "Oficjalne kompilacje F-Droid są podpisane kluczem F-Droid, podczas gdy wydania GitHub/Play/IzzyOnDroid używają klucza dewelopera. ApkUp wykrywa niezgodność przed instalacją i nadal pozwala zapisać APK."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Źródło",
+          "h2": "Protokół i Uwierzytelnianie",
+          "h3": "Możliwości specjalne"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + Grupowane GraphQL (z opcjonalnym PAT)",
+            "col3": "Wbudowane mapowania FOSS, własne owner/repo, samoaktualizator SHA256SUMS"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com i self-hosted + opcjonalny PAT)",
+            "col3": "Obsługuje zagnieżdżone wielopoziomowe ścieżki podgrup (grupa/sub/projekt)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Releases API (codeberg.org i własne hosty)",
+            "col3": "Bezpośrednie wyszukiwanie plików z filtrowaniem ABI i Regex"
+          },
+          {
+            "col1": "F-Droid i IzzyOnDroid",
+            "col2": "Podpisany Index V2 (entry.jar) + rezerwa Index V1",
+            "col3": "Przyrostowe różnice RFC 7396, przypinanie X.509 TOFU, dopasowanie lokalne"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/Feed + wbudowana rezerwa Cloudflare WebView",
+            "col3": "Bezpośrednie rozpakowywanie .apk i .apkm z 10-min przerwą na aplikację"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Bezpośrednia anonimowa sesja na urządzeniu (bez konta Google i serwera dispenser)",
+            "col3": "Zminimalizowany profil urządzenia (ABI, SDK, gęstość, język) i obsługa HTTP 429"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "Repozytoria F-Droid i Index V2",
+        "lead": "ApkUp posiada natywny silnik F-Droid Index V2 z przyrostowymi łatkami JSON Merge Patch RFC 7396, kryptograficzną weryfikacją certyfikatów JAR oraz presetami 1 kliknięciem.",
+        "cards": [
+          {
+            "badge": "Różnice RFC 7396",
+            "title": "Do 95% mniejsze zużycie danych przy kolejnych skanowaniach",
+            "body": "Zamiast pobierać za każdym razem pełny indeks 50+ MB, ApkUp weryfikuje entry.jar i nakłada jedynie niewielką różnicę JSON od ostatniego sprawdzenia."
+          },
+          {
+            "badge": "Przypinanie X.509 TOFU",
+            "title": "Kryptograficzna weryfikacja odcisku palca",
+            "body": "Podpisy JAR repozytorium są weryfikowane względem przypiętego 64-znakowego odcisku SHA-256 certyfikatu X.509. Każdy zmodyfikowany indeks lub różnica jest natychmiast odrzucana."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Preset repozytorium",
+          "h2": "Oficjalny URL indeksu",
+          "h3": "Odcisk SHA-256 certyfikatu (Prefiks)"
+        },
+        "deepDives": [
+          {
+            "q": "Jak dodać dowolne własne repozytorium HTTPS F-Droid",
+            "a": "Otwórz Ustawienia → Źródła aktualizacji → IzzyOnDroid / F-Droid → Dodaj repozytorium. Możesz wkleić pełny link udostępniania F-Droid wraz z ?fingerprint=<64-hex> lub pozostawić pole odcisku puste przy pierwszym dodaniu, aby ApkUp zweryfikował podpis JAR i wyświetlił odcisk do przypięcia Trust-On-First-Use (TOFU)."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "Konfiguracja Osobistych Tokenów Dostępu (PAT) dla GitHub, GitLab i Codeberg",
+        "lead": "Publiczne repozytoria działają od razu bez tokenów. Dodanie tokena tylko do odczytu znosi limity zapytań API (60 → 5000 żądań/godz. na GitHub) i odblokowuje grupowane zapytania GraphQL.",
+        "cards": [
+          {
+            "badge": "5000 żąd./h + GraphQL",
+            "title": "GitHub Fine-Grained Token (Tylko odczyt)",
+            "body": "Utwórz Fine-grained token na github.com/settings/personal-access-tokens z uprawnieniem Public Repositories (read-only) — bez praw zapisu. ApkUp zweryfikuje token i pokaże bieżący pozostały limit."
+          },
+          {
+            "badge": "Zakres read_api",
+            "title": "Tokeny GitLab i Codeberg / Forgejo",
+            "body": "Dla GitLab utwórz Osobisty Token Dostępu z zakresem read_api. Dla Codeberg lub własnego Forgejo wygeneruj token tylko do odczytu w Ustawienia użytkownika → Aplikacje."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Szyfrowanie sprzętowe i usuwanie przy przekierowaniach",
+            "body": "Tokeny są szyfrowane lokalnie przez Google Tink (AES-256-GCM) w Android Keystore. Interceptor OkHttp w ApkUp usuwa nagłówki Authorization przy każdym przekierowaniu na inną domenę (np. do CDN)."
+          },
+          {
+            "badge": "Test 1 dotknięciem",
+            "title": "Wbudowany panel weryfikacji tokena",
+            "body": "Dotknij Zweryfikuj token w Ustawienia → Źródła aktualizacji → GitHub / GitLab, aby natychmiast sprawdzić ważność, nazwę konta i pozostały limit API."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Konfiguracja Shizuku (Szybki poradnik)",
+        "lead": "Shizuku jest całkowicie opcjonalne — standardowe instalacje Androida działają bez niego. Sparowanie Shizuku umożliwia bezobsługowe ciche aktualizacje w tle na niezrootowanych urządzeniach z Androidem 11+.",
+        "stepsTitle": "Konfiguracja przez Debugowanie bezprzewodowe (Android 11+ — Bez PC i roota)",
+        "steps": [
+          {
+            "title": "Zainstaluj Shizuku i włącz Opcje programistyczne",
+            "body": "Zainstaluj oficjalną aplikację Shizuku (z Google Play lub GitHuba) i dotknij 7 razy Numer kompilacji w Ustawienia → Informacje o telefonie, aby odblokować Opcje programistyczne."
+          },
+          {
+            "title": "Sparuj Shizuku z Debugowaniem bezprzewodowym",
+            "body": "Połącz się z Wi-Fi, dotknij Parowanie w Shizuku, otwórz Opcje programistyczne → Debugowanie bezprzewodowe → Paruj urządzenie kodem parowania i wpisz 6-cyfrowy kod w powiadomieniu Shizuku."
+          },
+          {
+            "title": "Uruchom Shizuku i autoryzuj ApkUp",
+            "body": "Dotknij Start w Shizuku, następnie otwórz ApkUp → Ustawienia → Instalacja i automatyzacja → włącz Użyj Shizuku do instalacji w tle i dotknij Zezwól."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternatywa: Uruchamianie Shizuku przez PC (ADB) lub Root",
+            "a": "Na Androidzie 10 (lub jeśli wolisz debugowanie USB), uruchom \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\" z komputera. Na urządzeniach z rootem wybierz po prostu \"Start (for rooted devices)\" w Shizuku — albo użyj bezpośredniego przełącznika Root (su) w ApkUp."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku i Instalacje w tle (Architektura i Reguły)",
+        "lead": "Szczegóły tego, jak ApkUp koordynuje nienadzorowane instalacje w tle, rezerwowe sesje Root (su), reguły Wi-Fi/ładowania, okna czasowe i wycofania.",
+        "cards": [
+          {
+            "badge": "Potok IPC",
+            "title": "Uprzywilejowana sesja PackageInstaller przez Binder",
+            "body": "Po pomyślnych testach apksig v2/v3 i ABI ApkUp przesyła zweryfikowany plik APK (lub rozpakowane części .apkm) do uprzywilejowanej sesji PackageInstaller przez Shizuku Binder IPC lub su pm install-create."
+          },
+          {
+            "badge": "Bezpieczna samoaktualizacja",
+            "title": "Opóźniona samoaktualizacja na końcu kolejki",
+            "body": "Podczas zbiorczej aktualizacji wielu aplikacji wraz z samym ApkUp, ApkUp najpierw instaluje wszystkie inne aplikacje, a własną aktualizację planuje na sam koniec, by działający proces nie został przerwany w trakcie."
+          },
+          {
+            "badge": "Okna czasowe",
+            "title": "Godziny aktywności, godziny ciszy i automatyczne nadrabianie",
+            "body": "Ogranicz sprawdzanie w tle i automatyczne aktualizacje do wybranego okna (np. 02:00–06:00 podczas ładowania w Wi-Fi). Odłożone sprawdzenia automatycznie nadrabiają zaległości w kolejnym dozwolonym oknie."
+          },
+          {
+            "badge": "Skarbiec wycofania 2 GB",
+            "title": "Automatyczne kopie przed aktualizacją i wycofanie 1 dotknięciem",
+            "body": "Gdy włączone są Kopie do wycofania, ApkUp archiwizuje aktualnie zainstalowaną bazę + pliki split APK w prywatnej pamięci (do 2 GB LRU) przed instalacją aktualizacji."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Jak działa wycofanie na miejscu przez Root (-r -d) vs. wycofanie prowadzone bez roota",
+            "a": "Android domyślnie blokuje obniżenie wersji bez wcześniejszego odinstalowania aplikacji. Z uprawnieniami Root (su) ApkUp może wykonać obniżenie na miejscu (pm install -r -d), zachowując dane aplikacji tam, gdzie to możliwe. Bez roota ApkUp prowadzi Cię przez czysty dwuetapowy proces: odinstalowanie nowszej kompilacji i natychmiastowe zainstalowanie zapisanego wcześniejszego APK (lub eksport do Pobranych)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Poradnik migracji i synchronizacji z Obtainium",
+        "lead": "Bezproblemowo zaimportuj istniejące konfiguracje aplikacji Obtainium, własne repozytoria F-Droid i listy obserwowanych do ApkUp — lub wyeksportuj własne powiązania ApkUp z powrotem do JSON Obtainium.",
+        "stepsTitle": "Migracja z Obtainium w 3 krokach",
+        "steps": [
+          {
+            "title": "Wyeksportuj swój JSON w Obtainium",
+            "body": "W Obtainium otwórz Import/Export → Obtainium Export, aby zapisać plik JSON konfiguracji (lub przetestuj go najpierw offline na naszej stronie Testera źródeł)."
+          },
+          {
+            "title": "Otwórz interaktywny podgląd importu w ApkUp",
+            "body": "W ApkUp przejdź do Ustawienia → Ustawienia zaawansowane → Kopia zapasowa i eksport → Import Obtainium i wybierz swój plik JSON."
+          },
+          {
+            "title": "Przejrzyj dopasowane powiązania, repozytoria F-Droid i listę obserwowanych",
+            "body": "ApkUp wyświetli podgląd powiązań dla zainstalowanych aplikacji (GitHub, podgrupy GitLab, Codeberg), własnych repozytoriów F-Droid oraz niezainstalowanych aplikacji (które możesz dodać do obserwowanych jednym dotknięciem)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Zarządzanie aplikacjami, Obserwowane, Filtry, Harmonogramy i Kopia zapasowa",
+        "lead": "Opanuj codzienne narzędzia ApkUp: śledzenie niezainstalowanych aplikacji na liście obserwowanych, kanały wersji wstępnych, 24-godzinną pamięć podręczną, eksport APK przez SAF i pełne kopie JSON.",
+        "cards": [
+          {
+            "badge": "Obserwowane + App Watcher",
+            "title": "Śledź wydania aplikacji przed ich zainstalowaniem",
+            "body": "Dotknij przycisku + w Aplikacjach, aby obserwować dowolną aplikację z GitHub, GitLab, Codeberg, F-Droid lub APKMirror bez instalowania jej, oznaczaj wersje jako Widziane lub importuj listy z App Watcher."
+          },
+          {
+            "badge": "Kanały wersji wstępnych",
+            "title": "Selektywne wsparcie dla Beta, RC, Alpha i Nightly",
+            "body": "Domyślnie utrzymuj system w stabilności i włączaj kompilacje Beta, Release Candidate (RC), Alpha lub Nightly globalnie lub indywidualnie dla wybranych aplikacji."
+          },
+          {
+            "badge": "Cache 24h i Zapis APK",
+            "title": "Natychmiastowe ponowienie bez pobierania i eksport SAF",
+            "body": "Zweryfikowane pobrania czekają w prywatnej pamięci podręcznej przez 24 godziny. Użyj Zapisz APK w Szczegółach, aby wyeksportować pojedyncze pliki .apk lub paczki .apks do Download/ApkUp/ lub dowolnego własnego folderu."
+          },
+          {
+            "badge": "Pełna kopia JSON",
+            "title": "Przenośne ustawienia i zanonimizowane dzienniki diagnostyczne",
+            "body": "Eksportuj wszystkie priorytety źródeł, przypięte aplikacje, ukryte listy, własne repozytoria i harmonogramy jako kopię JSON (tokeny są wykluczone ze względów bezpieczeństwa) oraz eksportuj oczyszczone z tokenów logi .txt do debugowania."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Rozwiązywanie błędów źródeł i Częste pytania",
+        "lead": "Szybka tabela odniesienia dla każdego kodu statusu sieci, limitu zapytań, wyzwania Cloudflare i błędu instalatora pakietów — wraz z bezpośrednim rozwiązaniem.",
+        "tableHeaders": {
+          "h1": "Błąd / Objaw",
+          "h2": "Przyczyna",
+          "h3": "Rozwiązanie w ApkUp"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Osiągnięto nieuwierzytelniony limit IP GitHub (60 żądań/godz.)",
+            "col3": "Dodaj w Ustawieniach token GitHub PAT tylko do odczytu (zwiększa limit do 5000/h + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Kontrola antybotowa lub czas oczekiwania dla aplikacji aktywny na APKMirror",
+            "col3": "Ukończ automatyczną kontrolę w wbudowanym WebView lub sprawdź Ustawienia → Stan źródeł i czasy oczekiwania"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Tymczasowy limit zapytań anonimowej sesji Play Store",
+            "col3": "ApkUp automatycznie odczekuje i ponawia próbę z nowym anonimowym tokenem sesji"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Wygasły, odwołany lub błędny Osobisty Token Dostępu",
+            "col3": "Otwórz Ustawienia → Źródła aktualizacji → GitHub → Zweryfikuj token i wymień lub wyczyść token"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Podgrupy)",
+            "col2": "Niepełna ścieżka podgrupy lub prywatne repozytorium bez tokena",
+            "col3": "Wpisz pełną ścieżkę grupa/podgrupa/projekt (oraz token read_api dla prywatnych repo)"
+          },
+          {
+            "col1": "Niezgodność odcisku F-Droid",
+            "col2": "Certyfikat JAR indeksu nie pasuje do przypiętego odcisku SHA-256",
+            "col3": "Sprawdź oficjalny URL repozytorium i ?fingerprint= przed ponownym przypięciem w Ustawieniach"
+          },
+          {
+            "col1": "Zablokowana niezgodność podpisu",
+            "col2": "Aktualizacja APK jest podpisana innym kluczem dewelopera/F-Droid niż zainstalowana aplikacja",
+            "col3": "Przypnij aplikację do jej oryginalnego źródła lub użyj Zapisz APK i zainstaluj na czysto przy zmianie ekosystemu"
+          },
+          {
+            "col1": "Niezgodne ABI / minSdk",
+            "col2": "Plik wydania wymaga nowszej wersji Androida lub innej architektury CPU",
+            "col3": "ApkUp automatycznie blokuje niezgodne pliki, aby zapobiec pętlom błędów instalacji"
+          },
+          {
+            "col1": "Shizuku rozłączone",
+            "col2": "Usługa Shizuku w tle zatrzymała się po restarcie urządzenia lub zmianie Wi-Fi",
+            "col3": "Uruchom ponownie Shizuku przez Debugowanie bezprzewodowe (lub włącz bezprzewodowy autostart przy rozruchu w Shizuku)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "Sumy kontrolne SHA-256 i Weryfikacja podpisu APK",
+        "lead": "Czym są sumy kontrolne SHA-256, dlaczego chronią przed zmodyfikowanymi plikami i jak weryfikować APK w Windows, macOS, Linux i Android.",
+        "cards": [
+          {
+            "badge": "Odcisk palca",
+            "title": "Co to jest SHA-256?",
+            "body": "64-znakowy kryptograficzny odcisk palca pliku APK. Zmiana choćby 1 bajta daje zupełnie inny skrót."
+          },
+          {
+            "badge": "Automatycznie",
+            "title": "Podpis APK v2/v3",
+            "body": "Wewnątrz ApkUp certyfikat podpisu każdej aktualizacji jest automatycznie weryfikowany względem zainstalowanej aplikacji przed instalacją."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Instalowanie nieznanych aplikacji na Androidzie",
+        "lead": "Instrukcje krok po kroku dla klasycznego uprawnienia „Instalowanie nieznanych aplikacji” oraz instalacji dla zaawansowanych przez Shizuku, ADB i Root.",
+        "cards": [
+          {
+            "badge": "30 sek",
+            "title": "Klasyczny sideloading na Androidzie",
+            "body": "Dotknij pobranego pliku APK, otwórz Ustawienia po wyświetleniu monitu, włącz „Zezwalaj z tego źródła” i zainstaluj."
+          },
+          {
+            "badge": "Zaawansowany",
+            "title": "Shizuku, ADB i Root (su)",
+            "body": "Używaj Shizuku (Debugowanie bezprzewodowe), adb install -r lub Root (su) do sprawnych instalacji w tle."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Blokada 24h Google i Keep Android Open",
+        "lead": "Jak trwale odblokować 24-godzinną blokadę w Opcjach programistycznych Google 2026/2027 („Zezwalaj bezterminowo”), dlaczego F-Droid krytykuje weryfikację dokumentów oraz kampania Keep Android Open.",
+        "cards": [
+          {
+            "badge": "Blokada 24h",
+            "title": "Procedura Google 2026/2027 w Opcjach programistycznych",
+            "body": "Włącz Opcje programistyczne (7× Numer kompilacji) → Zezwalaj na aplikacje od niezweryfikowanych deweloperów → Restart → Po 24h wybierz „Zezwalaj bezterminowo”."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid i keepandroidopen.org",
+            "body": "F-Droid buduje powtarzalne pliki APK open-source bez zmuszania anonimowych twórców do przesyłania dokumentów tożsamości do Google."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Dostępność i Tryb dostępny",
+        "lead": "Jak włączyć Tryb dostępny, skonfigurować wysokokontrastowy motyw słoneczny Auto / Jasny / Ciemny oraz korzystać z TalkBack i sterowania jednym dotknięciem."
+      },
+      "tech-sources": {
+        "title": "Technikalia: Źródła aktualizacji, Sieć i Parsowanie",
+        "lead": "Przegląd techniczny agregacji wielu źródeł, gplayapi, F-Droid Index-V2 (RFC 7396), obsługi .apkm i Cloudflare dla APKMirror oraz repozytoriów Git."
+      },
+      "tech-install": {
+        "title": "Technikalia: Instalacja, Shizuku, Root i WorkManager",
+        "lead": "Przegląd techniczny UpdateDownloadWorker, pamięci podręcznej 24h, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller oraz kopii do wycofania."
+      },
+      "tech-security": {
+        "title": "Technikalia: Bezpieczeństwo, Kryptografia i Prywatność",
+        "lead": "Przegląd techniczny ApkIntegrityVerifier (podpisy v2/v3, SHA-256, ochrona przed obniżeniem wersji), Google Tink AES-256-GCM, ochrony Zip-Slip i redakcji AppJournal."
+      },
+      "tech-ui": {
+        "title": "Technikalia: UI, Dostępność i Architektura strony",
+        "lead": "Przegląd techniczny interfejsu Material 3 Expressive Compose UI, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, 9-języcznej strony Astro i check-a11y.mjs."
+      },
+      "tech-cicd": {
+        "title": "Technikalia: CI/CD, Wydania jednego artefaktu i Sumy kontrolne",
+        "lead": "Przegląd techniczny wersjonowania semantycznego, bramek CI dla PR, kanonicznego podpisywania APK w release.yml, SHA256SUMS, Self-Updater oraz dystrybucji na mirrorach."
+      },
+      "tech-versioning": {
+        "title": "Technikalia: Standard wersjonowania (Starszy vs. SemVer 2.0.0)",
+        "lead": "Techniczne porównanie starszego wersjonowania ApkUp (do v1.46.0) i SemVer 2.0.0 (v1.47.0+), version.properties, pierwszeństwa Self-Updater, reguł Major i izolacji worktree."
+      },
+      "tech-storage": {
+        "title": "Technikalia: Przechowywanie danych, Preferencje, Kopie, Logi i Widżet",
+        "lead": "Przegląd techniczny listy dozwolonych SecurePrefsStore, CachedUpdateSnapshot, schematu JSON ApkUpBackupConfig, AppJournal i UpdatesWidgetProvider (Podgląd)."
+      },
+      "tech-build": {
+        "title": "Technikalia: System budowania, R8 i Testy automatyczne",
+        "lead": "Przegląd techniczny wariantów budowania Gradle, zmniejszania/obfuskacji R8, ponad 413 testów jednostkowych (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) i lintDebug."
+      },
+      "tech-i18n": {
+        "title": "Technikalia: Lokalizacja, Weblate i Potok zasobów",
+        "lead": "Przegląd techniczny spójności 9 języków między strings.xml a i18n strony, Hosted Weblate, parsera dziennika zmian, metadanych Fastlane i adaptacyjnych SVG."
+      },
+      "licensing": {
+        "title": "Licencje i Informacje o oprogramowaniu zewnętrznym",
+        "lead": "GPL-3.0-or-later, odziedziczony kod APKUpdater, praktyczne przykłady słabych licencji copyleft oraz co dystrybutorzy muszą dołączyć dla zależności."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Deklaracja dostępności — ApkUp",
+    "metaDesc": "Zobowiązanie do dostępności, status WCAG 2.2 AA i EN 301 549, obsługa Android TalkBack / Voice Access, znane ograniczenia i zgłaszanie uwag dla ApkUp.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Deklaracja dostępności",
+    "lead": "ApkUp został zaprojektowany do niezawodnej obsługi za pomocą Android TalkBack, Voice Access, dostępu przełącznikami, klawiatur sprzętowych i powiększenia ekranu — zarówno w aplikacji Android, jak i na tej stronie.",
+    "statusTitle": "Status zgodności i Data audytu",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Zarówno aplikacja Android ApkUp, jak i strona towarzysząca dążą do pełnej zgodności z WCAG 2.2 Poziom AA, EN 301 549, Android Accessibility Guidelines oraz WAI-ARIA 1.2 (ostatni pełny audyt: 24 listopada 2026).",
+    "appTitle": "Funkcje dostępności w aplikacji na Androida",
+    "appLead": "Zweryfikowane w sekcjach Aktualizacje, Aplikacje, Ustawienia, oknach powitalnych, panelach dolnych i powiadomieniach systemowych:",
+    "appItems": [
+      "Pełna semantyka Jetpack Compose z opisowymi etykietami contentDescription, zgrupowanymi kartami aktualizacji, nagłówkami oraz komunikatami live-region dla skanowań, kolejek i pobierania.",
+      "Spójność WCAG 2.5.3 Label-in-Name dla Voice Access oraz alternatywy kliknięcia / akcji niestandardowych dla odświeżania pociągnięciem, wyboru zbiorczego przytrzymaniem i zmiany kolejności źródeł.",
+      "Minimalne cele dotykowe 48 dp na elementach interaktywnych, konfigurowalna duża 2-kolumnowa siatka aplikacji (domyślna w motywie Dostępności), przejrzysta kolejność fokusa i obsługa paneli z klawiatury.",
+      "Standardowe palety WCAG 2.2 AA Jasna i Ciemna Material 3 (>= 4,5:1) oraz dedykowany motyw Dostępność AAA (>= 7,0:1) z przełączaniem słonecznym offline, wyraźnymi obramowaniami 1,5 dp i automatycznym wstrzymaniem Dynamic Color.",
+      "Czysto respektuje ustawienia systemu Android dotyczące ograniczenia ruchu w animacjach, wskaźnikach ładowania i efektach wizualnych."
+    ],
+    "webTitle": "Funkcje dostępności strony internetowej",
+    "webLead": "Zbudowana z semantycznego HTML5 i natywnych kontrolek ARIA bez zewnętrznych zależności we wszystkich 9 wersjach językowych:",
+    "webItems": [
+      "Semantyczne punkty orientacyjne, link przeskoku do głównej treści, menu/karty/okna obsługiwane z klawiatury i wyraźne wskaźniki fokusa 3 px.",
+      "Możliwość wstrzymania pokazu zrzutów ekranu z poszanowaniem prefers-reduced-motion oraz powiększanie obrazów klawiaturą i przywracanie fokusa po zamknięciu okna.",
+      "Trójpozycyjny przełącznik motywu (Ciemny, Jasny i WCAG 2.2 AAA >= 7,0:1 Wysokokontrastowy tryb słoneczny) zweryfikowany pod kątem tekstu, akcentów, błędów, plakietek i obramowań.",
+      "Responsywny układ dopasowuje się czysto do szerokości 320 px i powiększenia przeglądarki 400% bez pułapek poziomego przewijania.",
+      "Zlokalizowane interfejsy w 9 językach z dokładnymi atrybutami lang dokumentu i sekcji oraz przewijanymi z klawiatury tabelami kodu i porównań."
+    ],
+    "limitsTitle": "Znane ograniczenia i Ciągłe testy",
+    "limitsBody": "Opisy wydań stron trzecich pobierane dynamicznie z repozytoriów źródłowych (np. GitHub lub GitLab) są tworzone przez zewnętrznych autorów i mogą mieć różne formatowanie. Monity systemowe Androida (Opcje programistyczne, Instalowanie nieznanych aplikacji, parowanie Shizuku) zależą od nakładki producenta urządzenia. Ręczna weryfikacja TalkBack i Voice Access na różnych nakładkach OEM Androida trwa nieprzerwanie.",
+    "soloTitle": "Osobista wiadomość od niezależnego twórcy",
+    "soloBody": "ApkUp jest tworzony przez jednego niezależnego programistę. Staram się implementować każdą funkcję możliwie najbardziej dostępnie, zgodnie z moją najlepszą wiedzą i sumieniem — nieustannie ucząc się w trakcie pracy. Dostępność w aplikacji i na stronie to ciągły wysiłek i jestem szczerze wdzięczny za każdą wskazówkę, podpowiedź lub pomocną dłoń ze strony społeczności w naszych Issues lub Discussions! ❤️",
+    "soloIssuesCta": "GitHub Issues (Wskazówki i Błędy) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Pomysły i Opinie) ↗",
+    "feedbackTitle": "Zgłoś barierę dostępności",
+    "feedbackLead": "Znalazłeś przycisk bez etykiety, pułapkę klawiaturową, niski kontrast tekstu lub problem z czytnikiem ekranu w ApkUp lub na tej stronie? Zgłoś to bezpośrednio na GitHubie.",
+    "feedbackCta": "Otwórz zgłoszenie dostępności na GitHub ↗",
+    "feedbackSecondary": "Przeczytaj politykę techniczną (ACCESSIBILITY.md) ↗"
+  }
+}

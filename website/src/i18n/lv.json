@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Daudzavotu Android lietotņu atjauninātājs",
+    "defaultDescription": "Atvērtā pirmkoda, privātumu aizsargājošs Android lietotņu atjauninātājs priekš Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab un Codeberg ar klusiem Shizuku fona atjauninājumiem.",
+    "skipToContent": "Pāriet uz galveno saturu",
+    "backToTop": "Uz augšu",
+    "copiedToast": "✓ Nokopēts starpliktuvē",
+    "shareTitle": "ApkUp — Daudzavotu Android lietotņu atjauninātājs",
+    "shareText": "ApkUp: atvērtā pirmkoda Android lietotņu atjauninātājs priekš Google Play, F-Droid, GitHub u. c. — bez reklāmām un gatavs Shizuku.",
+    "devModeTitle": "⚡ ApkUp izstrādātāja režīms"
+  },
+  "nav": {
+    "homeAria": "ApkUp sākumlapa",
+    "primaryAria": "Galvenā navigācija",
+    "mobileAria": "Mobilā navigācija",
+    "toggleMenuAria": "Pārslēgt navigācijas izvēlni",
+    "toggleThemeAria": "Mainīt motīvu: Tumšs, Gaišs, Pieejamība AAA (Saules)",
+    "themeModeDark": "Motīvs: Tumšs (pārslēgt uz Gaišo)",
+    "themeModeLight": "Motīvs: Gaišs (pārslēgt uz Pieejamība AAA)",
+    "themeModeA11y": "Motīvs: Pieejamība AAA Saules (pārslēgt uz Tumšo)",
+    "features": "Funkcijas",
+    "showcase": "Ieskats",
+    "sources": "Avoti",
+    "whatsNew": "Kas jauns?",
+    "wiki": "Wiki",
+    "privacy": "Privātums",
+    "downloads": "Lejupielādes",
+    "download": "Lejupielādēt"
+  },
+  "footer": {
+    "navAria": "Kājenes saites",
+    "downloads": "Lejupielādes",
+    "installUnknownApps": "Instalēt nezināmas lietotnes",
+    "googleLock": "Google 24h bloķēšana",
+    "whatsNew": "Kas jauns?",
+    "wiki": "Wiki",
+    "sourceChecker": "Avotu pārbaudītājs",
+    "privacy": "Privātums",
+    "security": "Drošība",
+    "accessibility": "Pieejamība",
+    "openSourceLicenses": "Atvērtā pirmkoda licences",
+    "canonicalRelease": "Kanoniskais laidiens",
+    "langPickerAria": "Izvēlieties valodu",
+    "helpTranslate": "Palīdziet tulkot →"
+  },
+  "kaoBanner": {
+    "warningLabel": "BRĪDINĀJUMS: ANDROID SIDELOADING APDRAUDĒTS (2026 / 2027)",
+    "normalText": "Google Play Protect ievieš obligātu izstrādātāja identitātes pārbaudi un 24 stundu Izstrādātāja opciju bloķēšanu nepārbaudītiem APK.",
+    "miniText": "Google 24h izstrādātāju bloķēšana apdraud brīvu APK instalēšanu.",
+    "ctaLabel": "24h atbloķēšanas ceļvedis",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Aizvērt brīdinājuma joslu šai sesijai"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Atvērtais pirmkods",
+    "title": "Katrs Android lietotnes atjauninājums. Viens privātumu sargājošs centrs.",
+    "lead": "ApkUp atklāj, pārbauda un autonomi instalē lietotņu atjauninājumus no Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab un Codeberg — bez reklāmām, bez izsekošanas un ar klusām fona instalēšanām caur Shizuku vai Root.",
+    "downloadPrefix": "Lejupielādēt",
+    "downloadSuffix": "",
+    "qrCode": "QR kods",
+    "share": "Kopīgot",
+    "linkCopied": "Saite nokopēta!",
+    "meta": "Android 10.0 – 17 (API 29+) • Verificēts SHA-256 • 9 valodas",
+    "androidDetected": "📱 Instalēt tieši šajā Android ierīcē",
+    "sideloadTrigger": "Kā instalēt nezināmus APK un atbloķēt Google 24h bloķēšanu?",
+    "popoverTitle": "Ātrais instalēšanas ceļvedis (Android 10–17)",
+    "popoverStep1": "Pieskarieties lejupielādētajam APK un ieslēdziet „Atļaut no šī avota“.",
+    "popoverStep2": "Jaunā 24h Play Protect bloķēšana (2026/27): Izstrādātāja opcijas (7× Būvējuma numurs) → Nepārbaudītu izstrādātāju lietotnes → Restartēt → Pēc 24h izvēlieties Atļaut bez termiņa.",
+    "popoverInstallGuide": "Instalēšanas ceļvedis →",
+    "popoverGoogleLock": "Google 24h bloķēšana →",
+    "screenAlt": "ApkUp Atjauninājumu ekrāns ar pieejamajiem lietotņu atjauninājumiem un masveida instalēšanas pogu",
+    "trust": [
+      "Bez reklāmām un bez telemetrijas",
+      "Neatkarīgi atjauninājumu avoti",
+      "APK paraksta pārbaude",
+      "Vietējā Google Tink atslēgu krātuve"
+    ]
+  },
+  "bento": {
+    "title": "Radīts ērtiem atjauninājumiem un kriptogrāfiskai uzticībai",
+    "subtitle": "Tīra Material 3 Expressive lietojamība virspusē, ko apakšā balsta pārbaudāmas drošības kontroles un plašas iespējas pieredzējušiem lietotājiem.",
+    "cards": [
+      {
+        "badge": "7+ avoti",
+        "title": "Daudzavotu meklēšana ar prioritāti un piespraušanu",
+        "desc": "Pārbaudiet atjauninājumus Google Play, APKMirror (.apkm + Cloudflare rezerve), F-Droid Index V2 ar RFC 7396 atšķirībām, IzzyOnDroid, GitHub, GitLab (ieskaitot ligzdotas apakšgrupas) un Codeberg / pašmitinātā Forgejo. Velciet un nometiet avotu prioritāti un piespraudiet atsevišķas lietotnes vēlamajai krātuvei."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Klusas fona instalēšanas",
+        "desc": "Bezkontakta instalēšana fonā ar Shizuku (nav nepieciešams Root) vai izvēles Root (su), ko sargā tikai Wi-Fi, tikai uzlādes laikā un aktīvo laika logu noteikumi."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Daudzslāņu drošības pārbaude",
+        "desc": "Pārbauda APK paraksta sertifikātus pret instalēto lietotni, validē SHA-256 jaucējkodus, pārbauda minSdk / ABI saderību, bloķē versiju pazemināšanu un šifrē pilnvaras ar Google Tink AES-256-GCM."
+      },
+      {
+        "badge": "Auto-imports un zvaigznītes",
+        "title": "Obtainium, ObtainX un zvaigznīšu imports",
+        "desc": "Automātiski importējiet ApkUp dublējumus kopā ar Obtainium, ObtainX un App Watcher failiem ar vienu pieskārienu, eksportējiet konfigurācijas atpakaļ uz JSON vai pārvērtiet savas ar zvaigznīti atzīmētās GitHub, GitLab un Codeberg krātuves uzraudzītās lietotnēs."
+      },
+      {
+        "badge": "Atritināšana + SAF",
+        "title": "Atritināšanas dublējumi, uzraudzības saraksts un APK saglabāšana",
+        "desc": "Sekojiet neinstalētām lietotnēm, dublējiet esošos APK (ieskaitot dalītos) pirms atjaunināšanas, glabājiet pārbaudītās lejupielādes 24h viedajā kešatmiņā un eksportējiet .apk vai .apks pakotnes uz jebkuru SAF mapi."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, pirmslaidienu kanāli un pašatjauninātājs",
+        "desc": "Brand Amber un Off-White motīvi, izvēles dinamiskās krāsas (Material You), adaptīva planšetdatoru navigācijas josla, katrai lietotnei konfigurējami Beta/RC/Alpha/Nightly kanāli un ar SHA256SUMS pārbaudīts pašatjauninātājs ar izvēles Beta būvējumiem."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Izstrādāts īkšķa zonas ergonomikai",
+    "subtitle": "Izpētiet īsto lietotnes saskarni — pārslēdzieties starp ekrāniem zemāk vai pieskarieties tālruņa priekšskatījumam, lai tuvinātu.",
+    "tablistAria": "Lietotnes ekrānuzņēmumi",
+    "pauseAria": "Apturēt automātisko ekrānuzņēmumu maiņu",
+    "playAria": "Atsākt automātisko ekrānuzņēmumu maiņu",
+    "lightboxAria": "Ekrānuzņēmuma priekšskatījums",
+    "closePreviewAria": "Aizvērt priekšskatījumu",
+    "screens": {
+      "updates": {
+        "label": "Atjauninājumi",
+        "title": "Viens pieskāriens atjaunināšanai vai masveida atlase ar ilgu nospiešanu",
+        "desc": "Skatiet versiju atšķirības, laidiena piezīmes, avotu nozīmītes un kopējo WorkManager ETA progresu tiešraidē vienā mierīgā Material 3 Expressive skatā.",
+        "alt": "ApkUp Atjauninājumu ekrāns"
+      },
+      "details": {
+        "label": "Atjauninājuma detaļas",
+        "title": "Pilnīga caurspīdība pirms katras instalēšanas",
+        "desc": "Pārskatiet laidienu izmaiņu sarakstus, saglabājiet atsevišķus APK vai .apks pakotnes, izlaidiet konkrētu versiju vai pastāvīgi ignorējiet lietotni.",
+        "alt": "ApkUp Atjauninājuma detaļu ekrāns"
+      },
+      "apps-list": {
+        "label": "Lietotņu saraksts",
+        "title": "Pārvaldiet instalētās lietotāja un sistēmas lietotnes",
+        "desc": "Tīrs lietotāja un sistēmas lietotņu nodalījums ar tūlītēju meklēšanu, A–Ž sadaļām, uzraudzības saraksta izsekošanu un avotu filtriem.",
+        "alt": "ApkUp Lietotņu saraksta ekrāns"
+      },
+      "apps-grid": {
+        "label": "Lietotņu režģis",
+        "title": "Pārslēdzieties starp kompaktām režģa flīzēm un detalizētu sarakstu",
+        "desc": "Acumirklī mainiet attēlojuma blīvumu un filtrējiet pēc GitHub/Sideload, Uzraudzītās vai Nesen atjauninātas.",
+        "alt": "ApkUp Lietotņu režģa ekrāns"
+      },
+      "app-actions": {
+        "label": "Lietotnes darbības",
+        "title": "Pielāgotas sasaistes, pirmslaidienu kanāli un avota piespraušana",
+        "desc": "Piespraudiet atsevišķas lietotnes vēlamajam avotam, konfigurējiet Beta/RC/Alpha/Nightly kanālus vai piesaistiet pielāgotas GitHub/GitLab/Codeberg krātuves.",
+        "alt": "ApkUp Lietotnes darbību ekrāns"
+      },
+      "sources": {
+        "label": "Avoti un motīvs",
+        "title": "Sakārtojiet avotus un pielāgojiet Material 3 Expressive",
+        "desc": "Velciet un nometiet avotu prioritāti, ieslēdziet Dynamic Color (Material You) vai pārslēdzieties starp Tumšo, Off-White Gaišo un Sistēmas motīviem.",
+        "alt": "ApkUp Avotu un motīva ekrāns"
+      },
+      "schedule": {
+        "label": "Fons un Shizuku",
+        "title": "Izvēles klusie fona atjauninājumi ar Shizuku un Root",
+        "desc": "Konfigurējiet tikai Wi-Fi un uzlādes sargus, aktīvos laika logus, automātiskos atritināšanas dublējumus un Shizuku vai Root (su) instalēšanas.",
+        "alt": "ApkUp Fona un Shizuku ekrāns"
+      },
+      "about": {
+        "label": "Dublējums un Par",
+        "title": "Obtainium sinhronizācija, pašatjauninātājs un Beta dalība",
+        "desc": "Importējiet/eksportējiet Obtainium JSON konfigurācijas, dublējiet visus iestatījumus, eksportējiet attīrītus diagnostikas žurnālus vai piesakieties ApkUp beta laidieniem.",
+        "alt": "ApkUp Dublējuma un Par ekrāns"
+      },
+      "whats-new": {
+        "label": "Kas jauns",
+        "title": "Pa mēnešiem grupēts lietotnes izmaiņu žurnāls",
+        "desc": "Tīras laidienu piezīmes, kas grupētas pēc īstiem laidiena mēnešiem ar funkciju izcelšanas joslām un lietotājam draudzīgiem skaidrojumiem.",
+        "alt": "ApkUp Kas jauns ekrāns"
+      },
+      "history": {
+        "label": "Atjauninājumu vēsture",
+        "title": "Atjauninājumu vēsture ar atritināšanas dublējumiem",
+        "desc": "Katrs atjauninājums tiek reģistrēts lokāli ar ātrām atritināšanas saitēm iepriekšējo versiju atjaunošanai nepieciešamības gadījumā.",
+        "alt": "ApkUp Atjauninājumu vēstures ekrāns"
+      }
+    }
+  },
+  "sources": {
+    "title": "Visi jūsu lietotņu avoti, apvienoti un ar prioritātēm",
+    "subtitle": "Pirmās palaišanas avotu piekrišana garantē nulli ārēju pieprasījumu, līdz neizvēlaties, ko iespējot. Sakārtojiet prioritātes globāli vai piespraudiet atsevišķas lietotnes.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Laidieni",
+        "desc": "Iebūvētas FOSS sasaistes, pakešu GraphQL pārbaudes ar izvēles PAT, regex failu filtri un SHA-256 verifikācija."
+      },
+      "gitlab": {
+        "tag": "Ligzdotas apakšgrupas",
+        "desc": "Atbalsta gitlab.com un pašmitinātus gadījumus, tostarp daudzlīmeņu apakšgrupu ceļus un pēc resursdatora izolētas pilnvaras."
+      },
+      "codeberg": {
+        "tag": "Gatavs pašmitināšanai",
+        "desc": "Sekojiet laidieniem tieši no Codeberg, Forgejo vai Gitea gadījumiem ar automātisku arhitektūras saskaņošanu."
+      },
+      "fdroid": {
+        "tag": "RFC 7396 atšķirības + TOFU",
+        "desc": "Vietējās Index V2 pakāpeniskās atšķirības ar kriptogrāfisku JAR sertifikātu verifikāciju un pielāgotiem HTTPS krātuvju sākotnējiem iestatījumiem."
+      },
+      "izzy": {
+        "tag": "Parakstīts Index V2",
+        "desc": "Vietējs versiju salīdzinājums bez datu noplūdes pret parakstītiem IzzyOnDroid indeksiem — jūsu lietotņu saraksts paliek jūsu ierīcē."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Tiešās lejupielādes lietotnē un dalīto .apkm pakotņu izvilkšana ar automātisku Cloudflare WebView un pārlūkprogrammas rezerves režīmu."
+      },
+      "playstore": {
+        "tag": "Anonīma delta",
+        "desc": "Tiešas anonīmas Play veikala sesijas ierīcē (bez ārēja izplatīšanas servera) ar minimizētu ierīces profilu — nav nepieciešams Google konts."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Pārbauda oficiālos GitHub laidienus ar SHA256SUMS + sertifikāta validāciju un izvēles Beta kanālu."
+      }
+    },
+    "quickTest": {
+      "title": "Ātrais URL tests:",
+      "placeholder": "https://github.com/owner/repo vai https://gitlab.com/group/sub/repo",
+      "ariaLabel": "Krātuves vai veikala URL",
+      "checkerLink": "Obtainium JSON pārbaudītājs →",
+      "hint": "Noklikšķiniet uz sagataves vai ielīmējiet jebkuru krātuves URL",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Atbalstīts tieši — atbalsta GraphQL pakešu apstrādi (ar PAT), failu regex filtrus un SHA-256 verifikāciju."
+        },
+        "gitlab": {
+          "source": "GitLab (iesk. apakšgrupas)",
+          "msg": "Atbalstīts tieši — apstrādā daudzlīmeņu apakšgrupu ceļus un pēc resursdatora izolētas personīgās piekļuves pilnvaras."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Atbalstīts tieši — automātiska ABI saskaņošana un pielāgotu pašmitinātu Forgejo/Gitea gadījumu atbalsts."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Atbalstīts tieši — izmanto RFC 7396 pakāpeniskās atšķirības ar kriptogrāfisku JAR nospieduma pārbaudi."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Atbalstīts tieši — tiešās lejupielādes lietotnē, dalīto .apkm pakotņu izvilkšana un Cloudflare WebView rezerves režīms."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Atbalstīts anonīmi — pārbauda saderīgos atjauninājumus tieši ierīcē bez Google konta vai ārēja izplatīšanas servera."
+        },
+        "custom": {
+          "source": "Pielāgots resursdators",
+          "msg": "Tas varētu būt pašmitināts GitLab, Forgejo vai pielāgota HTTPS F-Droid krātuve — pievienojiet to caur Pielāgotu krātuves sasaisti vai F-Droid ?fingerprint= Iestatījumos."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Neobligāti • Shizuku vai Root (su)",
+      "title": "Izvēles klusie fona atjauninājumi",
+      "desc": "Standarta Android instalēšanas darbojas uzreiz bez papildu iestatīšanas. Ja vēlaties brīvroku fona instalēšanu, savienojiet ApkUp ar Shizuku (bez Root) vai iespējojiet izvēles Root (su) ar Wi-Fi un uzlādes sargiem.",
+      "modeAria": "Instalēšanas režīms",
+      "shizukuBtn": "Shizuku (bez Root)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Shizuku iestatīšanas ceļvedis",
+      "rootGuideBtn": "Root un fona ceļvedis",
+      "shizukuSteps": [
+        {
+          "title": "Palaidiet Shizuku ar bezvadu atkļūdošanu",
+          "desc": "Iespējojiet Shizuku operētājsistēmā Android 11+ mazāk nekā minūtē, neatbloķējot sāknēšanas ielādētāju."
+        },
+        {
+          "title": "Piešķiriet ApkUp atļauju un iestatiet sargus",
+          "desc": "Ieslēdziet klusos atjauninājumus Iestatījumos un konfigurējiet tikai Wi-Fi, tikai uzlādes laikā un klusās stundas."
+        },
+        {
+          "title": "Pārbaudīta automātiskā instalēšana ar atritināšanas drošību",
+          "desc": "Katrs APK vispirms iziet v2/v3 paraksta un saderības pārbaudes ar izvēles dublējumu pirms atjaunināšanas."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Piešķiriet Superuser (su) vienu reizi",
+          "desc": "Izvēlieties Root (su) ApkUp Iestatījumos un apstipriniet Magisk / KernelSU / APatch uzvedni."
+        },
+        {
+          "title": "Tiešais pm-install bez Shizuku pakalpojuma",
+          "desc": "Darbojas uzreiz pēc katras restartēšanas bez nepieciešamības pēc bezvadu atkļūdošanas vai ADB savienošanas pārī."
+        },
+        {
+          "title": "Atritināšana uz vietas ar vienu pieskārienu",
+          "desc": "Root nodrošina netraucētu versijas pazemināšanu (-d) no jūsu Atjauninājumu vēstures, ja lietotnes atjauninājums darbojas nepareizi."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Lejupielādēt ApkUp",
+    "subtitle": "Nepieciešams Android 10.0 (API 29) vai jaunāks. GitHub Releases ir galvenais kanoniskais būvējums ar atbilstošo SHA256SUMS.",
+    "recommended": "Ieteicams",
+    "cardTitle": "GitHub Releases (Tieši parakstīts APK)",
+    "cardDesc": "Oficiāls CI parakstīts laidiena artefakts ar SHA256SUMS verifikāciju un iebūvētu pašatjauninātāja atbalstu.",
+    "downloadPrefix": "Lejupielādēt",
+    "downloadSuffix": "",
+    "qrCode": "QR kods",
+    "whatsNew": "Kas jauns?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABI: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Kāpēc ApkUp?",
+    "installUnknownApps": "Instalēt nezināmas lietotnes",
+    "googleLock": "Google 24h bloķēšana",
+    "mirrorsTitle": "Alternatīvie spoguļi un kontrolsummas",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store un tiešraides SHA-256 verifikācija.",
+    "mirrorsBtn": "Visi 8 spoguļi un SHA-256 →",
+    "supportTitle": "Atbalstiet ApkUp izstrādi",
+    "supportDesc": "ApkUp ir bezmaksas, bez reklāmām un atvērtā pirmkoda. Ja tas ietaupa jūsu laiku, uzturot lietotnes aktuālas, apsveriet iespēju piešķirt krātuvei zvaigznīti GitHub vai uzsaukt kafiju.",
+    "starOnGithub": "Zvaigznīte GitHub",
+    "shareWebsite": "Kopīgot vietni",
+    "linkCopied": "Saite nokopēta!"
+  },
+  "permissions": {
+    "title": "Caurspīdīgas atļaujas un vietējā šifrēšana",
+    "subtitle": "Katra Android atļauja no AndroidManifest.xml izskaidrota vienkāršā valodā. Preferences un izvēles pilnvaras tiek šifrētas ar Google Tink (AES-256-GCM).",
+    "privacyLink": "Privātuma politika →",
+    "securityLink": "Drošības arhitektūra →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Pārbaudīt instalētās lietotnes un paraksta sertifikātus",
+        "desc": "Tiek izmantots tikai ierīcē, lai nolasītu instalēto pakotņu nosaukumus, versiju kodus un v2/v3 paraksta sertifikātus, ļaujot ApkUp noteikt atjauninājumus un bloķēt sertifikātu neatbilstības pirms instalēšanas."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Instalēt pārbaudītus APK un nemanāmus atjauninājumus",
+        "desc": "Nepieciešams, lai nodotu pārbaudītās pakotnes sistēmas PackageInstaller vai pilnvarotai Shizuku sesijai un vienmērīgi lietotu automātiskos atjauninājumus operētājsistēmā Android 12+."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Atinstalēt lietotnes un vadīta atritināšana bez Root",
+        "desc": "Tiek izmantots tikai tad, kad tieši sākat lietotnes atinstalēšanu vai divu soļu atritināšanu bez Root, lai atjaunotu vecāku dublētu APK versiju."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Iegūt atjauninājumus tikai no apstiprinātiem avotiem",
+        "desc": "Pirms pirmās palaišanas avotu piekrišanas nenotiek neviens ārējs pieprasījums. Izmanto tikai iespējoto avotu vaicāšanai caur HTTPS un tikai Wi-Fi sargu izpildei."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Uzticamas masveida lejupielādes ar tiešraides ETA",
+        "desc": "Nodrošina AndroidX WorkManager datu sinhronizācijas priekšplāna pakalpojumus un lietotāja uzsāktus pārsūtīšanas darbus, lai lieli vairāku lietotņu atjauninājumi tiktu pabeigti uzticami."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Izvēles atjauninājumu brīdinājumi un haptiskā atgriezeniskā saite",
+        "desc": "Izvēles atļauja, lai paziņotu par pieejamajiem atjauninājumiem, fona instalēšanas kopsavilkumiem un lejupielādes progresu ar vieglu haptisko atgriezenisko saiti."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Izvēles fona pārbaužu uzticamība",
+        "desc": "Izvēles izņēmums, ko varat piešķirt Iestatījumos, lai agresīvie ražotāju akumulatora taupīšanas režīmi neaizkavētu ieplānotās fona pārbaudes un kluso stundu atgūšanas darbus."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Aizsardzība pret pieskārienu pārtveršanu instalēšanas laikā",
+        "desc": "Novērš ļaunprātīgu trešo pušu ekrāna pārklājumu iespēju aizsegt sensitīvus instalēšanas vai atļauju dialogus, kamēr ApkUp ir aktīvs."
+      }
+    }
+  },
+  "faq": {
+    "title": "Biežāk uzdotie jautājumi",
+    "subtitle": "Skaidras atbildes par atļaujām, parakstu pārbaudēm, privātumu un pāreju no citiem atjauninātājiem.",
+    "wikiCta": "Nepieciešami soli pa solim ceļveži? Atveriet ApkUp Wiki →",
+    "items": [
+      {
+        "q": "Vai klusiem fona atjauninājumiem ir nepieciešams Root?",
+        "a": "Nē. ApkUp uzreiz atbalsta Shizuku, kas piešķir paaugstinātas PackageInstaller atļaujas standarta Android sistēmā (Android 11+ caur bezvadu atkļūdošanu vai ADB) bez ierīces rutošanas. Izvēles Root (su) tiek atbalstīts arī lietotājiem, kuri jau izmanto rutotas ierīces vai vēlas atritināšanu uz vietas ar vienu pieskārienu."
+      },
+      {
+        "q": "Vai Google Play veikala pārbaudei ir nepieciešams mans Google konts?",
+        "a": "Nē. ApkUp ģenerē anonīmas Play veikala sesijas tieši ierīcē (neviens trešās puses izplatīšanas serveris neredz jūsu pieprasījumus) kopā ar privātumu maksimāli sargājošu ierīces saderības profilu (CPU ABI, Android SDK, blīvums un valoda), lai iegūtu saderīgus atjauninājumus bez jebkādas personiskas pieteikšanās."
+      },
+      {
+        "q": "Kā ApkUp pasargā mani no mainītiem vai nesaderīgiem APK?",
+        "a": "Pirms jebkura instalētāja palaišanas ApkUp kriptogrāfiski pārbauda APK Signature Scheme v2/v3 sertifikātus pret instalēto lietotni, validē SHA-256 jaucējkodus un parakstītos F-Droid indeksus, bloķē versiju pazemināšanu, pārbauda minSdk/ABI saderību un izolē .apkm izvilkšanu pret Zip-Slip un dekompresijas bumbām."
+      },
+      {
+        "q": "Vai varu pārcelt savas uzraudzītās lietotnes no Obtainium vai App Watcher?",
+        "a": "Jā. ApkUp ietver interaktīvu Obtainium JSON importa priekšskatījumu (lietotņu sasaistēm, pielāgotām F-Droid krātuvēm un uzraudzības saraksta kandidātiem), kā arī Obtainium JSON eksportu un tiešu App Watcher uzraudzības saraksta importu."
+      },
+      {
+        "q": "Kā darbojas ApkUp pašatjauninājumi un Beta kanāls?",
+        "a": "ApkUp pārbauda oficiālos GitHub laidienus (pēc noklusējuma tikai stabilos) un pirms sevis atjaunināšanas pārbauda SHA256SUMS jaucējkodus un paraksta sertifikātus. Sadaļā Iestatījumi → Par lietotni varat jebkurā laikā pieteikties Beta kanālam un, atsakoties no tā, tīri atgriezties pie stabilās versijas."
+      },
+      {
+        "q": "Vai ApkUp apkopo kādu analītiku, avāriju žurnālus vai telemetriju?",
+        "a": "Nulli. ApkUp nav izstrādātāja aizmugursistēmas, nav reklāmu, nav analītikas SDK un nav telemetrijas. Pirmās palaišanas avotu piekrišana nodrošina, ka netiek veikts neviens tīkla pieprasījums, līdz neizvēlaties savus avotus, un preferences/pilnvaras tiek glabātas šifrētas ar Google Tink (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Noskenējiet, lai lejupielādētu Android ierīcē",
+    "closeAria": "Aizvērt QR dialogu",
+    "whatsNewPrefix": "Kas jauns versijā",
+    "fullChangelog": "Pilns izmaiņu žurnāls →",
+    "hint": "Norāda tieši uz jaunāko parakstīto GitHub Release APK."
+  },
+  "downloadsPage": {
+    "title": "Lejupielādes, spoguļi un SHA-256 verifikācija — ApkUp",
+    "metaDesc": "Lejupielādējiet kanonisko parakstīto ApkUp APK no GitHub Releases, pārbaudiet SHA256SUMS kontrolsummas un pārlūkojiet visus 8 oficiālos un kopienas spoguļus.",
+    "h1": "Lejupielādes, spoguļi un verifikācija",
+    "lead": "Viena artefakta princips: GitHub Releases nodrošina kanonisko CI parakstīto APK un SHA-256 kontrolsummu. Zemāk atradīsiet tiešraides verifikāciju un visus 8 spoguļus.",
+    "canonicalBadge": "Kanoniskais parakstītais CI būvējums",
+    "cardTitle": "GitHub Releases (Tieši parakstīts APK)",
+    "cardDesc": "Universāls APK ar iebūvētu pašatjauninātāju un kriptogrāfisku SHA-256 verifikāciju.",
+    "downloadPrefix": "Lejupielādēt",
+    "downloadSuffix": "",
+    "whatsNew": "Kas jauns?",
+    "installUnknown": "Instalēt nezināmas lietotnes →",
+    "googleLock": "Google 24h bloķēšana →",
+    "shaTitle": "Tiešraides SHA-256 kontrolsumma",
+    "shaHelpAria": "Kas ir SHA-256?",
+    "shaHelpBody": "SHA-256 kontrolsumma ir unikāls 64 rakstzīmju digitālais APK faila nospiedums. Ja ir mainīts vai bojāts kaut viens baits, jaucējkods nesakritīs.",
+    "shaHelpWiki": "Lasiet pilnu ceļvedi Wiki →",
+    "shaLead": "Jaunākā parakstītā APK faila no GitHub Releases tiešraides SHA-256 jaucējkods.",
+    "shaLoading": "Ielādē SHA-256…",
+    "shaUnavailable": "Kontrolsumma nav pieejama — atveriet SHA256SUMS vietnē GitHub Releases.",
+    "shaComparePlaceholder": "Ielīmējiet vietējo SHA-256 pārbaudei…",
+    "shaCompareAria": "Ielīmējiet vietējo SHA-256 jaucējkodu pārbaudei",
+    "shaMatch": "Sakritība ✓",
+    "shaMismatch": "Nesakritība ✕",
+    "copy": "Kopēt",
+    "copied": "Nokopēts ✓",
+    "cmdTitle": "Vietējās verifikācijas komandas",
+    "cmdHelpAria": "Kā darbojas vietējās verifikācijas komandas?",
+    "cmdHelpBody": "Palaidiet savai OS atbilstošo komandu mapē Lejupielādes, lai aprēķinātu faila SHA-256 jaucējkodu un salīdzinātu to ar oficiālo kontrolsummu kreisajā pusē.",
+    "cmdHelpWiki": "Soli pa solim ceļvedis Wiki →",
+    "officialMirrorsTitle": "Oficiālie spoguļi",
+    "officialMirrorsLead": "Tiek uzturēti tieši līdztekus GitHub Releases.",
+    "communityMirrorsTitle": "Kopienas veikali un katalogs",
+    "communityMirrorsLead": "Trešo pušu platformas un katalogi, kas indeksē vai mitina ApkUp.",
+    "mirrorBadges": {
+      "Zapstore": "Parakstīti Nostr laidieni",
+      "GitLab Releases": "Oficiālais spogulis",
+      "APKPure": "Kavēti atjauninājumi",
+      "itch.io": "Tiešā APK lejupielāde",
+      "Appteka": "Novecojis",
+      "Komi Store": "FOSS veikals",
+      "AlternativeTo": "Atsauksmes un informācija",
+      "Amazon Appstore": "Novecojis"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Decentralizēts Nostr balstīts Android lietotņu veikals ar kriptogrāfiskiem izstrādātāju parakstiem.",
+      "GitLab Releases": "Pilns pirmkoda spogulis un automatizēts laidienu spogulis, sinhronizēts no main.",
+      "APKPure": "Trešās puses APK spogulis ar manuālas pārskatīšanas rindu; atjauninājumi var pienākt ar aizkavēšanos.",
+      "itch.io": "Neatkarīgās izplatīšanas lapa ar tiešu APK lejupielādi un versijas piezīmēm.",
+      "Appteka": "Vecs ieraksts — vairs nesaņem aktuālos būvējumus. Dodiet priekšroku GitHub Releases.",
+      "Komi Store": "Kopienas kūrēts FOSS Android lietotņu veikals.",
+      "AlternativeTo": "Kopienas atsauksmes, funkciju birkas un atvērtā pirmkoda alternatīvu saraksts.",
+      "Amazon Appstore": "Vecs ieraksts — vairs nesaņem aktuālos būvējumus. Dodiet priekšroku GitHub Releases."
+    }
+  },
+  "changelogPage": {
+    "title": "Kas jauns? — ApkUp",
+    "metaDesc": "Ikmēneša laidienu vēsture, sinhronizēta no ApkUp publicētā lietotnes izmaiņu žurnāla.",
+    "h1": "Kas jauns?",
+    "lead": "Ikmēneša laidienu vēsture, sinhronizēta no ApkUp publicētā lietotnes izmaiņu žurnāla. Noklikšķiniet uz jebkura mēneša zemāk, lai izvērstu vai sakļautu.",
+    "langNote": "Zemāk redzamās laidienu piezīmes tiek rādītas angļu valodā (publicētā lietotnes izmaiņu žurnāla valoda).",
+    "filterAria": "Filtrēt laidienus",
+    "filterAll": "Visi laidieni",
+    "filterFeature": "Funkciju atjauninājums",
+    "filterPatch": "Ielāps un labojums",
+    "searchPlaceholder": "Filtrēt izmaiņu žurnālu…",
+    "searchAria": "Filtrēt izmaiņu žurnālu",
+    "releasesWord": "laidieni"
+  },
+  "comparePage": {
+    "title": "Kāpēc ApkUp? Salīdzinājums un avotu pārbaudītājs — ApkUp",
+    "metaDesc": "Salīdziniet ApkUp ar Obtainium, Aurora Store un F-Droid un pārbaudiet savu Obtainium JSON eksportu 100% bezsaistē.",
+    "h1": "Kāpēc ApkUp? Funkciju salīdzinājums",
+    "lead": "Kā ApkUp apvieno automātisku daudzavotu meklēšanu, kriptogrāfisku verifikāciju un Obtainium savietojamību salīdzinājumā ar atsevišķiem atjauninātājiem un veikaliem.",
+    "thCapability": "Iespēja / Funkcija",
+    "rows": [
+      {
+        "cap": "Bezzkonfigurācijas atjauninājumu meklēšana jau instalētajām lietotnēm",
+        "apkup": "✓ Automātiski (7 avoti)",
+        "obt": "✕ Manuāls URL katrai lietotnei",
+        "aur": "✓ Tikai Play veikals",
+        "fdr": "✓ Tikai F-Droid"
+      },
+      {
+        "cap": "Vienota ekosistēma (Play Store + FOSS + Git kalves + APKMirror vienā lietotnē)",
+        "apkup": "✓ Viss apvienots",
+        "obt": "◐ Nav Play veikala",
+        "aur": "✕ Tikai Play veikals",
+        "fdr": "✕ Tikai F-Droid"
+      },
+      {
+        "cap": "Anonīmi Google Play veikala atjauninājumi bez Google konta",
+        "apkup": "✓ Iebūvēts (Aurora Delta)",
+        "obt": "✕ Netiek atbalstīts",
+        "aur": "✓ Iebūvēts",
+        "fdr": "✕ Netiek atbalstīts"
+      },
+      {
+        "cap": "Tiešās APKMirror lejupielādes lietotnē un dalīto .apkm pakotņu instalēšana",
+        "apkup": "✓ Vietējais + Cloudflare WebView",
+        "obt": "◐ Tikai versiju izsekošana",
+        "aur": "✕ Netiek atbalstīts",
+        "fdr": "✕ Netiek atbalstīts"
+      },
+      {
+        "cap": "F-Droid Index V2 pakāpeniskās atšķirības (RFC 7396) un X.509 TOFU sertifikātu piespraušana",
+        "apkup": "✓ Vietējais Index V2 + atšķirības",
+        "obt": "◐ Pilna indeksa lejupielāde",
+        "aur": "✕ Netiek atbalstīts",
+        "fdr": "✓ Vietējais Index V2"
+      },
+      {
+        "cap": "Pakešu GitHub GraphQL vaicājumi, ligzdotas GitLab apakšgrupas un Codeberg/Forgejo",
+        "apkup": "✓ Pilns atbalsts + Regex filtri",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Netiek atbalstīts",
+        "fdr": "✕ Netiek atbalstīts"
+      },
+      {
+        "cap": "Globālā avotu prioritāte (vilkt un nomest) un avota piespraušana katrai lietotnei ar rezervi",
+        "apkup": "✓ Prioritāte + piespraušana",
+        "obt": "✕ Viens avots lietotnei",
+        "aur": "✕ Viens avots",
+        "fdr": "◐ Tikai krātuves prioritāte"
+      },
+      {
+        "cap": "APK Signature Scheme v2/v3 pārbaude pirms instalēšanas un versijas pazemināšanas aizsardzība",
+        "apkup": "✓ apksig pārbaude pirms instalēšanas",
+        "obt": "◐ Tikai Android OS uzvedne",
+        "aur": "◐ Tikai Android OS uzvedne",
+        "fdr": "✓ Krātuves indeksa paraksts"
+      },
+      {
+        "cap": "Automātiski vietējie APK atritināšanas dublējumi (ieskaitot dalītos APK) pirms atjaunināšanas",
+        "apkup": "✓ Līdz 2 GB + 1 pieskāriena atritināšana",
+        "obt": "✕ Nav pieejams",
+        "aur": "✕ Nav pieejams",
+        "fdr": "◐ Tikai krātuves arhīvs"
+      },
+      {
+        "cap": "minSdk un CPU ABI arhitektūras saderības aizsardzība pirms instalēšanas",
+        "apkup": "✓ Novērš instalēšanas cilpas",
+        "obt": "◐ Faila nosaukuma saskaņošana",
+        "aur": "✓ Ierīces profils",
+        "fdr": "✓ Indeksa metadati"
+      },
+      {
+        "cap": "Globālie un atsevišķo lietotņu pirmslaidienu kanāli (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 precīzi kanāli",
+        "obt": "◐ Vispārīgs pirmslaidienu slēdzis",
+        "aur": "✕ Tikai stabilais / Play kanāls",
+        "fdr": "◐ Nestabilais slēdzis"
+      },
+      {
+        "cap": "Klusie fona atjauninājumi ar Shizuku (bez Root) un izvēles Root (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Privileged Ext."
+      },
+      {
+        "cap": "Aktīvie fona laika logi, klusās stundas un Wi-Fi / uzlādes sargi",
+        "apkup": "✓ Laika logi + atgūšana",
+        "obt": "◐ Intervāls + Wi-Fi/uzlāde",
+        "aur": "◐ Tikai intervāls",
+        "fdr": "◐ Tikai Wi-Fi / uzlāde"
+      },
+      {
+        "cap": "Uzraudzības saraksts neinstalētām lietotnēm + Obtainium un App Watcher imports/eksports",
+        "apkup": "✓ Divvirzienu Obtainium + Watcher",
+        "obt": "✓ Tikai izsekojamās lietotnes + JSON",
+        "aur": "✕ Nav Obtainium sinhronizācijas",
+        "fdr": "✕ Nav Obtainium sinhronizācijas"
+      },
+      {
+        "cap": "Atsevišķu .apk vai dalīto .apks pakotņu eksports uz jebkuru SAF mapi un 24h kešatmiņa",
+        "apkup": "✓ Saglabāt APK / .apks + 24h kešatmiņa",
+        "obt": "◐ Standarta lejupielāžu mape",
+        "aur": "✓ Eksportēt pakotni",
+        "fdr": "◐ Tikai kešatmiņa"
+      },
+      {
+        "cap": "Aparatūras atbalstīta Google Tink AES-256-GCM pilnvaru šifrēšana un resursdatoru izolācija",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Lietotnes krātuve",
+        "aur": "◐ Lietotnes krātuve",
+        "fdr": "✓ Pilnvaras nav nepieciešamas"
+      }
+    ],
+    "checkerTitle": "Obtainium un avotu pārbaudītājs",
+    "checkerLead": "100% bezsaistē jūsu pārlūkprogrammā — nekas netiek augšupielādēts. Ielīmējiet Obtainium JSON eksportu vai izvēlieties failu, lai priekšskatītu, kā ApkUp sasaista jūsu lietotnes un pielāgotās F-Droid krātuves.",
+    "chooseFile": "Izvēlēties Obtainium JSON failu",
+    "loadSample": "Ielādēt parauga eksportu",
+    "textareaAria": "Obtainium JSON eksporta saturs",
+    "report": {
+      "invalidJson": "Nederīgs JSON formāts. Lūdzu, pārbaudiet savu Obtainium eksportu.",
+      "appsFound": "analizētas lietotnes",
+      "supported": "Atbalstīts",
+      "custom": "Pielāgots / Rezerve",
+      "empty": "JSON netika atrasts apps masīvs."
+    }
+  },
+  "privacyPage": {
+    "title": "Privātuma politika — ApkUp",
+    "metaDesc": "Nulles telemetrija, glabāšana ierīcē un šifrētu akreditācijas datu detaļas lietotnei ApkUp.",
+    "h1": "Privātuma politika",
+    "lead": "Pēdējo reizi atjaunināts: 2026. gada 24. novembrī • Balstīts uz PRIVACY.md ApkUp krātuvē.",
+    "onDeviceBadge": "✓ 100% ierīcē",
+    "onDeviceItems": [
+      "Lietotņu skenēšana, versiju saskaņošana un SHA-256 verifikācija",
+      "Aparatūras atbalstītas Google Tink (AES-256-GCM) pilnvaras"
+    ],
+    "neverSentBadge": "✕ Nekad netiek nosūtīts",
+    "neverSentItems": [
+      "Nulle telemetrijas, avāriju izsekotāju vai reklāmas ID",
+      "Nav izstrādātāja aizmugursistēmas, lietotāju kontu vai analītikas"
+    ],
+    "s1Title": "1. Nav izstrādātāja aizmugursistēmas, analītikas vai reklāmu",
+    "s1Items": [
+      "Nav ApkUp serveru, starpniekserveru vai datubāzu, kas reģistrētu lietotāju vaicājumus vai IP adreses.",
+      "Nav reģistrācijas, lietotāju kontu, avāriju izsekotāju (Firebase, Sentry, Crashlytics) vai uzvedības telemetrijas.",
+      "Nekad neapkopo IMEI, aparatūras sērijas numurus, MAC adreses vai reklāmas ID."
+    ],
+    "s2Title": "2. Tieša avotu piekrišana un tīkla aktivitāte",
+    "s2Items": [
+      "Pirmajā palaišanā ApkUp parāda piekrišanas dialogu Izvēlieties atjauninājumu avotus — pirms tam nenotiek neviens ārējs pieprasījums.",
+      "F-Droid un IzzyOnDroid indeksi tiek lejupielādēti un salīdzināti lokāli jūsu ierīcē, nenosūtot jūsu lietotņu sarakstu.",
+      "Google Play pārbaudes ģenerē anonīmas sesijas tieši ierīcē bez trešās puses izplatīšanas servera, izmantojot minimizētu saderības profilu — netiek izmantots neviens personīgais Google konts."
+    ],
+    "s3Title": "3. Šifrēta vietējā krātuve un audits",
+    "s3Body": "Visas preferences, sasaistes un izvēles API pilnvaras miera stāvoklī tiek šifrētas ar Google Tink (AES-256-GCM), ko atbalsta Android Keystore. Mākoņa dublējumi un nešifrēts HTTP ir atspējoti.",
+    "s4Title": "4. Pavadošā tīmekļa vietne (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Statiski mitināta GitHub Pages (github.io) bez pirmās puses izsekošanas sīkdatnēm, analītikas SDK vai reklāmu tīkliem.",
+      "Atbalsta sadaļā ir iegulta oficiālā tiešraides poga GitHub Sponsors (<iframe> no github.com/sponsors/DurchEins/button), kas ielādes brīdī nosūta pārlūkprogrammas pieprasījumu uz GitHub.",
+      "Izvēles klienta puses GitHub API (api.github.com) vaicājumi izgūst jaunākā laidiena metadatus un zvaigznīšu skaitu; Google Fonts nodrošina lapas tipogrāfiju."
+    ],
+    "viewGithub": "Skatīt PRIVACY.md vietnē GitHub"
+  },
+  "securityPage": {
+    "title": "Drošības politika — ApkUp",
+    "metaDesc": "Atbalstītās versijas, kriptogrāfiska APK paraksta un SHA-256 verifikācija un atbildīga ievainojamību ziņošana lietotnei ApkUp.",
+    "shieldBadge": "Nulle izsekošanas • APK paraksts v2/v3",
+    "h1": "Drošības politika un arhitektūra",
+    "lead": "Pilna drošības dokumentācija, kas balstīta uz SECURITY.md — aptver atbalstītās versijas, kriptogrāfisko verifikāciju un atbildīgu ievainojamību atklāšanu.",
+    "supportedTitle": "Atbalstītās versijas",
+    "supportedLead": "Mēs aktīvi nodrošinām drošības ielāpus šādām ApkUp versijām:",
+    "thVersion": "Versija",
+    "thStatus": "Statuss",
+    "orNewer": "vai jaunāka",
+    "statusSupported": "✓ Atbalstīta",
+    "statusEol": "✕ Atbalsts beidzies",
+    "archTitle": "Daudzslāņu drošības arhitektūra",
+    "archLead": "ApkUp īsteno vairāku līmeņu verifikāciju katrā atjauninājuma dzīves cikla posmā:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Kriptogrāfiska APK paraksta verifikācija",
+        "body": "Pirms jebkura lejupielādēta APK vai dalītas .apkm pakotnes nodošanas PackageInstaller, Shizuku vai Root (su), ApkIntegrityVerifier pārbauda APK Signature Scheme v2/v3 paraksta sertifikātus pret pašlaik instalēto lietotni un bloķē sertifikātu neatbilstības vai versiju pazemināšanu."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Parakstīti F-Droid / IzzyOnDroid indeksi un SHA-256 kontrolsummas",
+        "body": "Krātuvju indeksi (entry.jar / index-v1.jar) tiek pārbaudīti pret piespraustiem 64 heksadecimāliem SHA-256 X.509 paraksta sertifikāta nospiedumiem, un lejupielādētie APK (tostarp ApkUp pašatjauninājumi caur SHA256SUMS) tiek validēti pret paredzamajiem SHA-256 jaucējkodiem."
+      },
+      {
+        "badge": "Zip-Slip aizsardzība + cacheDir",
+        "title": "Norūdīta arhīvu un krātuves izolācija",
+        "body": "Visas lejupielādes atrodas privātā iekšējā lietotnes krātuvē (cacheDir), dalītās .apkm pakotnes piemēro stingrus Zip-Slip un dekompresijas bumbu ierobežojumus, un nešifrēta HTTP datplūsma, kā arī mākoņa dublējumi ir stingri atspējoti."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Šifrēti akreditācijas dati un resursdatoru izolācija",
+        "body": "Vietējās preferences un izvēles pilnvaras miera stāvoklī tiek šifrētas ar Google Tink (AES-256-GCM caur Android Keystore). Autorizācijas galvenes ir stingri piespraustas mērķa API resursdatoriem un tiek noņemtas pāradresāciju laikā starp dažādiem resursdatoriem."
+      }
+    ],
+    "disclosureTitle": "Ziņošana par ievainojamību",
+    "disclosureBody": "Ja atklājat potenciālu drošības ievainojamību ApkUp ietvaros (īpaši saistībā ar APK paraksta verifikāciju, .apkm arhīva izvilkšanu, Shizuku IPC / izvēles Root su izpildi, akreditācijas datu glabāšanu vai tīkla transportu), lūdzu, NEATKLĀJIET to publiskos GitHub jautājumos, diskusijās vai sociālajos tīklos.",
+    "disclosureSteps": [
+      "Izmantojiet GitHub konfidenciālo funkciju Private Vulnerability Reporting.",
+      "Detalizēti aprakstiet problēmu, reproducēšanas soļus, skartās versijas un pievienojiet koncepcijas pierādījumu, ja tāds ir pieejams.",
+      "Mēs nekavējoties izskatīsim saņemtos ziņojumus, izpētīsim apmēru un izlaidīsim ielāpu pirms jebkādas publiskas atklāšanas."
+    ],
+    "reportBtn": "Ziņot par ievainojamību (konfidenciāli)",
+    "viewGithub": "Skatīt SECURITY.md vietnē GitHub"
+  },
+  "sideloadingPage": {
+    "title": "Instalēt nezināmas lietotnes (APK sideloading) — ApkUp",
+    "metaDesc": "Soli pa solim ceļvedis, kā iespējot Instalēt nezināmas lietotnes operētājsistēmā Android 10–17, izmantot Shizuku vai ADB klusiem atjauninājumiem un tikt galā ar Google 24 stundu pārbaudes bloķēšanu.",
+    "badge": "Android 10 – 17 • Sideloading ceļvedis",
+    "h1": "Nezināmu lietotņu instalēšana operētājsistēmā Android",
+    "lead": "Kā 30 sekundēs iespējot Android atļauju „Instalēt nezināmas lietotnes“ — vai izmantot Shizuku, ADB vai Root klusiem fona atjauninājumiem.",
+    "way1Badge": "Standarta Android • 30 sekundes",
+    "way1Title": "Klasiskā atļauja „Instalēt nezināmas lietotnes“",
+    "way1Steps": [
+      {
+        "title": "Lejupielādējiet un atveriet jaunāko parakstīto APK",
+        "bodyBefore": "Lejupielādējiet jaunāko parakstīto .apk(Up) failu mūsu",
+        "bodyLink": "Lejupielāžu lapā",
+        "bodyAfter": "vai GitHub Releases un pieskarieties failam pārlūkprogrammā vai failu pārvaldniekā."
+      },
+      {
+        "title": "Iespējojiet „Atļaut no šī avota“",
+        "body": "Kad Android jums jautā, pieskarieties Iestatījumi, ieslēdziet Atļaut no šī avota savai pārlūkprogrammai un pieskarieties Instalēt."
+      },
+      {
+        "title": "Piešķiriet atļauju lietotnei ApkUp vienu reizi",
+        "body": "Pirmajā lietotnes atjaunināšanā ApkUp iekšienē piešķiriet to pašu atļauju lietotnei ApkUp vienu reizi — vai izmantojiet Shizuku/Root pilnīgi klusiem fona atjauninājumiem."
+      }
+    ],
+    "powerTitle": "Pieredzējušu lietotāju ceļš ar Shizuku vai ADB",
+    "powerDesc": "Instalēšana caur Shizuku (bezvadu atkļūdošana Android 11+), adb install -r ApkUp.apk no datora vai Root (su) tieši izmanto Android izstrādātāja pakotņu instalēšanas konveijeru.",
+    "generalWiki": "Vispārējais Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Brīdinājums • 2026 / 2027 bloķēšana",
+    "lockTitle": "Bloķē Google 24h izstrādātāja bloķēšana?",
+    "lockDesc": "Google Play Protect ievieš obligātu izstrādātāja identitātes pārbaudi un 24 stundu gaidīšanas laiku Izstrādātāja opcijās. Uzziniet, kā pastāvīgi atbloķēt nepārbaudītus APK un kāpēc mēs atbalstām Keep Android Open.",
+    "lockBtn": "⚠ 24h bloķēšana un Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ Google 24h sideloading bloķēšana un Keep Android Open — ApkUp",
+    "metaDesc": "Detalizēta analīze un pastāvīgas atbloķēšanas ceļvedis Google 2026./2027. gada Android izstrādātāju pārbaudes 24 stundu sideloading bloķēšanai, ietekme uz lietotājiem, ADB/Shizuku risinājumi un Keep Android Open.",
+    "backLink": "← Atpakaļ uz Nezināmu lietotņu instalēšanu",
+    "alertPill": "KRITISKS BRĪDINĀJUMS • 2026 / 2027 ANDROID BLOĶĒŠANA",
+    "countdownPill": "Globāla ieviešana: 2027. g. janv.",
+    "h1": "Google 24h izstrādātāja bloķēšana un Keep Android Open",
+    "lead": "Android saskaras ar lielāko sideloading ierobežojumu savā vēsturē. Sākot ar 2026. gada 30. septembri (izmēģinājuma reģioni) un ieviešot visā pasaulē 2027. gada janvārī, Google Play Protect bloķē APK no izstrādātājiem, kuri nav iesnieguši Google valsts personas dokumentu un pakotņu atslēgas — liekot lietotājiem iziet slēptu 24 stundu gaidīšanas laiku Izstrādātāja opcijās.",
+    "jumpStepsBtn": "Atbloķēt 24h bloķēšanu soli pa solim ↓",
+    "joinKaoBtn": "Pievienoties Keep Android Open ↗",
+    "shareBtn": "Kopīgot un brīdināt citus ↗",
+    "checkerBadge": "2 klikšķu pārbaude",
+    "checkerTitle": "Vai mani skar Google 24h bloķēšana?",
+    "checkerQ1": "1. Ierīce izmanto Google Play Services / Play Protect?",
+    "checkerQ1Yes": "Jā (standarta Android)",
+    "checkerQ1No": "Nē (GrapheneOS / Lineage / DeGoogled)",
+    "checkerQ2": "2. Kā jūs instalējat ApkUp / FOSS lietotnes?",
+    "checkerQ2Apk": "Tieši pieskaroties APK tālrunī",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Skarts: vienu reizi veiciet 4 soļu „Atļaut bez termiņa“ atbloķēšanu zemāk.",
+    "checkerResultAdb": "✓ Apiets: ADB / Shizuku / Root instalēšanas apiet Play Protect 24h bloķēšanu.",
+    "checkerResultDeGoogled": "✓ Nav skarts: ierīcēs bez Google Play Services nav 24h bloķēšanas.",
+    "factsBadge": "Ieviešana un fakti",
+    "factsHeading": "Ko Google ievieš — un kad",
+    "facts": [
+      {
+        "date": "30.09.2026.",
+        "title": "Aktīva izmēģinājuma ieviešana",
+        "body": "Google Play Protect sāka piemērot obligātu izstrādātāju verifikāciju pirmajās izmēģinājuma valstīs (tostarp Brazīlijā, Indonēzijā, Singapūrā un Taizemē), pēc noklusējuma bloķējot nereģistrētus APK."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Globāla Play Protect ieviešana",
+        "body": "Sākot ar 2027. gada janvāri, Google Play Services izplata šo ierobežojumu visā pasaulē sertificētos Android viedtālruņos — pat lietotnēm, kas nekad netiek izplatītas Play veikalā."
+      },
+      {
+        "date": "ID + ATSLĒGA",
+        "title": "Obligāts dokuments un pakotņu piesaiste",
+        "body": "Neatkarīgajiem autoriem jāaugšupielādē valsts izdots personas dokuments, jāmaksā reģistrācijas maksa un jāpiesaista katras lietotnes pakotnes ID un paraksta sertifikāts Google centrālajam reģistram."
+      }
+    ],
+    "whyBadge": "⚠ Kāpēc tas ir svarīgi",
+    "whyHeading": "No atvērta datora uz slēgtu vārtsargu",
+    "whyItems": [
+      {
+        "title": "1. Jūs zaudējat kontroli pār savu aparatūru",
+        "body": "Jūs iegādājāties un jums pieder jūsu viedtālrunis, tomēr Google Play Protect attālināti izlemj, kāda programmatūra drīkst darboties, ja neizejat cauri 24 stundu gaidīšanas lokam."
+      },
+      {
+        "title": "2. Atturoša ietekme uz neatkarīgām un privātuma lietotnēm",
+        "body": "Entuziasti, drošības pētnieki, studenti un uz privātumu orientēti izstrādātāji, kuri nevar vai nevēlas nodot personas dokumentus Google, tiek automātiski atzīmēti kā „nepārbaudīti“ un biedējoši bloķēti."
+      },
+      {
+        "title": "3. Šķēršļi, kas paredzēti lietotāju atgriešanai Play veikalā",
+        "body": "Īstas ļaunprogrammatūras pārbaudes notiek caur kriptogrāfiskiem parakstiem un reproducējamu pirmkodu — nevis paslēpjot izslēgšanas slēdzi Izstrādātāja opcijās ar 24 stundu gaidīšanu un 7 dienu automātiskās atiestatīšanas slazdu."
+      }
+    ],
+    "kaoTitle": "Atbalstiet Keep Android Open",
+    "kaoBody": "Koalīcija Keep Android Open dokumentē ieviešanu, mobilizē izstrādātājus un lietotājus visā pasaulē un vairo izpratni par atvērtām mobilajām ekosistēmām. Kopīgojiet kampaņu vai uzziniet vairāk viņu vietnē.",
+    "kaoBannerBtn": "Kampaņas reklāmkarogs ↗",
+    "impactBadge": "Ikdienas ietekme • Izejas",
+    "impactTitle": "Ko tas nozīmē jums kā lietotājam",
+    "impactBody": "Neatbloķējot Izstrādātāja opcijas, pieskāriens tiešajiem APK no GitHub, GitLab, Codeberg vai neatkarīgām vietnēm var tikt bloķēts no Play Protect puses. Kad pēc 24h būsiet izvēlējies Atļaut bez termiņa — vai atjaunināsiet caur ADB, Shizuku vai Root (su) — ApkUp turpinās darboties bez ierobežojumiem.",
+    "wikiChapterBtn": "Wiki nodaļa →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Izstrādātāja opcijas • Pastāvīga atbloķēšana",
+    "unlockHeading": "Kā pastāvīgi atbloķēt „Nepārbaudītu izstrādātāju lietotnes“",
+    "unlockLead": "Veiciet šos precīzos 4 soļus vienu reizi katrā ierīcē, lai turpinātu instalēt ApkUp un neatkarīgas atvērtā pirmkoda lietotnes bez turpmākiem bloķējumiem (noklikšķiniet/pieskarieties katram solim, lai atzīmētu):",
+    "checklistProgress": "Saraksta progress",
+    "resetBtn": "Atiestatīt",
+    "steps": [
+      {
+        "title": "Iespējojiet Izstrādātāja opcijas (7× Būvējuma numurs)",
+        "body": "Atveriet Iestatījumi → Par tālruni (Samsung: Programmatūras informācija) un pieskarieties Būvējuma numurs 7 reizes, līdz Android apstiprina „Tagad jūs esat izstrādātājs!“.",
+        "chips": [
+          "Iestatījumi",
+          "Par tālruni",
+          "Būvējuma numurs (7×)"
+        ],
+        "toast": "🎉 Tagad jūs esat izstrādātājs!"
+      },
+      {
+        "title": "Ieslēdziet „Nepārbaudītu izstrādātāju lietotnes“",
+        "body": "Atveriet Iestatījumi → Sistēma → Izstrādātāja opcijas (vai meklējiet Izstrādātāja opcijas Iestatījumos), atrodiet Nepārbaudītu izstrādātāju lietotnes un iespējojiet Atļaut nepārbaudītu izstrādātāju lietotnes.",
+        "chips": [
+          "Sistēma",
+          "Izstrādātāja opcijas",
+          "Nepārbaudīti izstrādātāji"
+        ]
+      },
+      {
+        "title": "Apstipriniet bloķēšanas ekrānu un restartējiet ierīci",
+        "body": "Kad tiek prasīts, apstipriniet bloķēšanas ekrāna PIN kodu, rakstu vai biometriju, pēc tam restartējiet viedtālruni. Obligātais 24 stundu atskaites taimeris sākas uzreiz pēc restartēšanas.",
+        "icsBtn": "📅 Saglabāt 24h kalendāra atgādinājumu (.ics)"
+      },
+      {
+        "title": "Pēc 24 stundām: izvēlieties „Atļaut bez termiņa“",
+        "body": "Kad pagājušas 24 stundas, atgriezieties sadaļā Izstrādātāja opcijas → Nepārbaudītu izstrādātāju lietotnes un izvēlieties Atļaut bez termiņa."
+      }
+    ],
+    "trapTitle": "⚠ Uzmanieties no 7 dienu atiestatīšanas slazda!",
+    "trapBody": "Android piedāvā pagaidu 7 dienu opciju blakus Atļaut bez termiņa. Ja izvēlēsieties 7 dienas, pēc vienas nedēļas Android automātiski atkal ieslēgs bloķēšanu — liekot jums gaidīt vēl pilnas 24 stundas. Vienmēr izvēlieties Atļaut bez termiņa!",
+    "trapTab7d": "Ja izvēlaties „7 dienas“",
+    "trapTabForever": "Ja izvēlaties „Atļaut bez termiņa“",
+    "trapRes7d": "1.–7. diena: Atļauts → 8. diena: ✕ Automātiski bloķēts atkal (+24h jauna gaidīšana!)",
+    "trapResForever": "1.+ diena: ✓ Pastāvīgi atbloķēts — nav 7 dienu atiestatīšanas!",
+    "compareBadge": "Salīdzinājums",
+    "compareHeading": "Bloķēts Play Protect pret Atbloķētu / ADB un Shizuku",
+    "compareThScenario": "Scenārijs",
+    "compareThLocked": "Ar aktīvu 24h bloķēšanu",
+    "compareThSafe": "Atbloķēts / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "Tiešs APK no pārlūkprogrammas",
+        "locked": "✕ Bloķēts, ja izstrādātājam nav Google ID",
+        "safe": "✓ Instalējas normāli"
+      },
+      {
+        "scenario": "ApkUp daudzavotu atjauninājumi",
+        "locked": "⚠ Play Protect bloķē nepārbaudītus APK",
+        "safe": "✓ Visi 7 avoti darbojas nevainojami"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Izstrādātāja kanāls paliek atvērts",
+        "safe": "✓ Klusi fona atjauninājumi"
+      }
+    ],
+    "adbHeading": "Tūlītēja izstrādātāja izeja (bez 24h gaidīšanas)",
+    "adbLead": "Ja nevarat gaidīt 24 stundas, varat uzreiz instalēt ApkUp no jebkura datora caur ADB (USB vai bezvadu atkļūdošanu) un pēc tam iespējot Shizuku vai Root lietotnē ApkUp:",
+    "copy": "Kopēt",
+    "copied": "Nokopēts ✓",
+    "backUnknownBtn": "← Nezināmu lietotņu ceļvedis",
+    "generalWikiBtn": "Vispārējais Wiki →",
+    "quickJump": "24h risinājums ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki un ceļveži — ApkUp",
+    "metaDesc": "Pilna 22 nodaļu ApkUp uzziņu dokumentācija par atjauninājumu avotiem, F-Droid Index V2, PAT pilnvarām, klusajiem Shizuku un Root atjauninājumiem, Obtainium JSON importu, sideloading, Google 24h bloķēšanu un problēmu novēršanu.",
+    "h1": "ApkUp Wiki un dokumentācija",
+    "lead": "Visi 22 oficiālie ceļveži vienā meklējamā vietā — pārslēdziet nodaļas kreisajā pusē vai meklējiet visās tēmās zemāk.",
+    "langNote": "Piezīme: zemāk esošie pilnie uzziņu raksti ir sinhronizēti no angļu valodas GitHub Wiki. Nodaļu kopsavilkumi, ātrās sākšanas soļi un tabulas ir tulkoti jūsu valodā.",
+    "searchPlaceholder": "Meklēt visos 22 ceļvežos (piem., Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Meklēt Wiki ceļvežos",
+    "prevMatchAria": "Iepriekšējā sakritība",
+    "nextMatchAria": "Nākamā sakritība",
+    "tocBtn": "Satura rādītājs (12 nodaļas)",
+    "techGroup": "Tehniskais pārskats",
+    "minRead": "min lasīšana",
+    "openOnGithub": "Lasīt pilnu rakstu GitHub Wiki ↗",
+    "chapters": {
+      "home": {
+        "title": "Pārskats un ātrā sākšana",
+        "lead": "ApkUp ir klienta puses daudzavotu Android lietotņu atjauninātājs operētājsistēmai Android 10–17 (API 29+). Tas pārbauda, verificē un instalē atjauninājumus 7 ekosistēmās bez telemetrijas vai izstrādātāja serveriem.",
+        "cards": [
+          {
+            "badge": "Vispirms piekrišana",
+            "title": "Nulle tīkla izsaukumu pirms avotu izvēles",
+            "body": "Pirmajā palaišanā ApkUp parāda skaidru dialogu Izvēlieties atjauninājumu avotus. Caur HTTPS tiek vaicāti tikai jūsu iespējotie avoti."
+          },
+          {
+            "badge": "3 galvenās cilnes",
+            "title": "Lietotnes, Atjauninājumi un Iestatījumi",
+            "body": "Pārvaldiet instalētās lietotāja/sistēmas lietotnes un uzraudzības saraksta ierakstus sadaļā Lietotnes, palaidiet atsevišķus vai masveida atjauninājumus sadaļā Atjauninājumi un konfigurējiet avotus, grafikus un dublējumus Iestatījumos."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Kriptogrāfiska paraksta un ABI aizsardzība",
+            "body": "Katrs lejupielādētais APK vai .apkm pakotne pirms instalēšanas tiek pārbaudīta pret instalēto paraksta sertifikātu, minSdk un CPU ABI."
+          },
+          {
+            "badge": "Android 10–17 un 9 valodas",
+            "title": "Prasības, valodas un izvēles automatizācija",
+            "body": "Darbojas operētājsistēmā Android 10.0+ (API 29+) 9 valodās (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Darbojas ar standarta Android uzvednēm vai klusi ar Shizuku / Root (su)."
+          }
+        ],
+        "stepsTitle": "Ātrā sākšana 3 soļos pirmajā palaišanā",
+        "steps": [
+          {
+            "title": "Izvēlieties aktīvos atjauninājumu avotus",
+            "body": "Iespējojiet F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror vai Google Play Store ievada panelī (jebkurā laikā maināms Iestatījumos)."
+          },
+          {
+            "title": "Sakārtojiet avotu prioritāti un izvēles piespraušanu",
+            "body": "Velciet un nometiet vēlamo avotu secību Iestatījumos (piem., GitHub → F-Droid → Play Store → APKMirror) vai piespraudiet konkrētas lietotnes sadaļā Lietotnes."
+          },
+          {
+            "title": "Skenējiet un atjauniniet (interaktīvi vai klusi)",
+            "body": "Velciet, lai atsvaidzinātu sadaļā Atjauninājumi, pārbaudiet laidiena piezīmes vai saglabājiet APK caur Detaļas un instalējiet atsevišķas lietotnes vai pieskarieties Instalēt visu."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Atjauninājumu avoti, krātuvju sasaiste un parakstu aizsardzība",
+        "lead": "Kā ApkUp vaicā katru avotu, kā darbojas pielāgotās 3 virzienu krātuvju sasaistes un kāpēc rodas parakstu neatbilstības, mainot ekosistēmas.",
+        "cards": [
+          {
+            "badge": "Prioritāte un piespraušana",
+            "title": "Globālā prioritātes secība ar automātisku rezervi",
+            "body": "ApkUp izvērtē iespējotos avotus saskaņā ar jūsu vilkšanas un nomešanas prioritāšu sarakstu. Lietotnes piespraušana dod priekšroku šim avotam un tīri pārslēdzas uz rezervi, ja tur atjauninājums nav atrasts."
+          },
+          {
+            "badge": "3 virzienu sasaiste",
+            "title": "Pielāgotas GitHub, GitLab un Codeberg / Forgejo saites",
+            "body": "Piesaistiet jebkuru instalētu vai uzraudzītu lietotni īpašnieks/krātuve, daudzlīmeņu GitLab apakšgrupām (grupa/apakšgrupa/projekts) vai pašmitinātiem GitLab/Forgejo gadījumiem."
+          },
+          {
+            "badge": "Failu filtrēšana",
+            "title": "ABI saskaņošana, FOSS varianti un Regex filtri",
+            "body": "Automātiski izvēlas arm64-v8a / armeabi-v7a / x86_64 failus priekšā universālajiem APK, dod priekšroku FOSS/fdroid variantiem, kad iespējots, un atbalsta pielāgotus Regex failu filtrus."
+          },
+          {
+            "badge": "Parakstu aizsardzība",
+            "title": "Kāpēc Android bloķē sertifikātu maiņu starp avotiem",
+            "body": "Oficiālie F-Droid būvējumi ir parakstīti ar F-Droid atslēgu, savukārt GitHub/Play/IzzyOnDroid būvējumi izmanto izstrādātāja atslēgu. ApkUp konstatē neatbilstības pirms instalēšanas un joprojām ļauj izmantot Saglabāt APK."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Avots",
+          "h2": "Protokols un autentifikācija",
+          "h3": "Īpašās iespējas"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + pakešu GraphQL (ar izvēles PAT)",
+            "col3": "Iebūvētas FOSS sasaistes, pielāgots īpašnieks/krātuve, SHA256SUMS pašatjauninātājs"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com un pašmitināts + izvēles PAT)",
+            "col3": "Atbalsta ligzdotus daudzlīmeņu apakšgrupu ceļus (grupa/apakšgrupa/projekts)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Releases API (codeberg.org un pielāgoti resursdatori)",
+            "col3": "Tieša failu atrisināšana ar ABI un Regex filtrēšanu"
+          },
+          {
+            "col1": "F-Droid un IzzyOnDroid",
+            "col2": "Parakstīts Index V2 (entry.jar) + Index V1 rezerve",
+            "col3": "RFC 7396 pakāpeniskās atšķirības, X.509 TOFU piespraušana, tikai vietējā saskaņošana"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/plūsmas + lietotnē iebūvēts Cloudflare WebView rezerves režīms",
+            "col3": "Tieša .apk un dalīto .apkm pakotņu izvilkšana ar 10 min gaidīšanas laiku lietotnei"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Tieša anonīma sesija ierīcē (bez Google pieteikšanās, bez izplatīšanas servera)",
+            "col3": "Minimizēts ierīces profils (ABI, SDK, blīvums, lokalizācija) un atkopšanās no HTTP 429"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "F-Droid un Index V2 krātuves",
+        "lead": "ApkUp ietver vietējo F-Droid Index V2 dzinēju ar pakāpeniskām RFC 7396 JSON Merge Patch atšķirībām, kriptogrāfisku JAR sertifikātu verifikāciju un 1 pieskāriena sagatavēm.",
+        "cards": [
+          {
+            "badge": "RFC 7396 atšķirības",
+            "title": "Līdz 95% mazāks datu patēriņš atkārtotās skenēšanās",
+            "body": "Tā vietā, lai katru reizi lejupielādētu 50+ MB pilnu indeksu, ApkUp pārbauda entry.jar un piemēro tikai mazo JSON atšķirību kopš jūsu pēdējās pārbaudes."
+          },
+          {
+            "badge": "X.509 TOFU piespraušana",
+            "title": "Kriptogrāfiska nospieduma verifikācija",
+            "body": "Krātuvju JAR paraksti tiek pārbaudīti pret piesprausto 64 heksadecimālo SHA-256 X.509 sertifikāta nospiedumu. Jebkurš mainīts indekss vai atšķirība tiek nekavējoties noraidīta."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Krātuves sagatave",
+          "h2": "Oficiālais indeksa URL",
+          "h3": "SHA-256 sertifikāta nospiedums (prefikss)"
+        },
+        "deepDives": [
+          {
+            "q": "Kā pievienot jebkuru pielāgotu HTTPS F-Droid krātuvi",
+            "a": "Atveriet Iestatījumi → Atjauninājumu avoti → IzzyOnDroid / F-Droid → Pievienot krātuvi. Varat ielīmēt pilnu F-Droid koplietošanas saiti ar ?fingerprint=<64-hex> vai pirmajā pievienošanā atstāt nospiedumu tukšu, lai ApkUp pārbaudītu JAR parakstu un parādītu nospiedumu Trust-On-First-Use (TOFU) piespraušanai."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "GitHub, GitLab un Codeberg personīgo piekļuves pilnvaru konfigurēšana",
+        "lead": "Publiskās krātuves darbojas uzreiz bez pilnvarām. Tikai lasīšanai paredzētas personīgās piekļuves pilnvaras pievienošana novērš API ātruma limitus (60 → 5 000 piepr./h GitHub) un iespējo pakešu GraphQL vaicājumus.",
+        "cards": [
+          {
+            "badge": "5 000 piepr./h + GraphQL",
+            "title": "GitHub smalkgraudainā pilnvara (tikai lasīšanai)",
+            "body": "Izveidojiet smalkgraudainu pilnvaru vietnē github.com/settings/personal-access-tokens ar Public Repositories (tikai lasīšanai) — rakstīšanas tvērumi nav vajadzīgi. ApkUp pārbauda pilnvaru un parāda atlikušo kvotu tiešraidē."
+          },
+          {
+            "badge": "read_api tvērums",
+            "title": "GitLab un Codeberg / Forgejo pilnvaras",
+            "body": "GitLab izveidojiet personīgo piekļuves pilnvaru ar read_api tvērumu. Codeberg vai pašmitinātā Forgejo izveidojiet tikai lasīšanai paredzētu krātuves pilnvaru sadaļā Lietotāja iestatījumi → Lietotnes."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Aparatūras šifrēšana un noņemšana pāradresācijas laikā",
+            "body": "Pilnvaras tiek šifrētas lokāli ar Google Tink (AES-256-GCM) Android Keystore. ApkUp OkHttp pārtvērējs stingri noņem Authorization galvenes jebkurā pāradresācijā uz citu resursdatoru (piem., uz CDN failu serveriem)."
+          },
+          {
+            "badge": "1 pieskāriena tests",
+            "title": "Iebūvēts pilnvaras verifikācijas panelis",
+            "body": "Pieskarieties Pārbaudīt pilnvaru sadaļā Iestatījumi → Atjauninājumu avoti → GitHub / GitLab, lai nekavējoties apstiprinātu derīgumu, konta nosaukumu un atlikušo API kvotu."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Shizuku iestatīšana (Ātrais ceļvedis)",
+        "lead": "Shizuku ir pilnībā neobligāts — standarta Android instalēšanas darbojas bez tā. Savienošana pārī ar Shizuku nodrošina bezkontakta klusus fona atjauninājumus standarta, nerutotās Android 11+ ierīcēs.",
+        "stepsTitle": "Bezvadu atkļūdošanas iestatīšana (Android 11+ — nav vajadzīgs dators vai Root)",
+        "steps": [
+          {
+            "title": "Instalējiet Shizuku un iespējojiet Izstrādātāja opcijas",
+            "body": "Instalējiet oficiālo Shizuku lietotni (no Google Play vai GitHub) un 7 reizes pieskarieties Būvējuma numurs sadaļā Android Iestatījumi → Par tālruni, lai atbloķētu Izstrādātāja opcijas."
+          },
+          {
+            "title": "Savienojiet Shizuku pārī ar bezvadu atkļūdošanu",
+            "body": "Izveidojiet savienojumu ar Wi-Fi, pieskarieties Pairing lietotnē Shizuku, atveriet Izstrādātāja opcijas → Bezvadu atkļūdošana → Savienot ierīci pārī ar savienošanas kodu un ievadiet 6 ciparu kodu Shizuku paziņojumā."
+          },
+          {
+            "title": "Palaidiet Shizuku un pilnvarojiet ApkUp",
+            "body": "Pieskarieties Start lietotnē Shizuku, pēc tam atveriet ApkUp → Iestatījumi → Instalēšana un automatizācija → ieslēdziet Izmantot Shizuku instalēšanai fonā un pieskarieties Atļaut uzvednē."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternatīva: Shizuku palaišana caur datoru (ADB) vai Root",
+            "a": "Operētājsistēmā Android 10 (vai ja dodat priekšroku USB atkļūdošanai) no datora palaidiet \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\". Rutotās ierīcēs vienkārši izvēlieties \"Start (for rooted devices)\" lietotnē Shizuku — vai izmantojiet ApkUp tiešo Root (su) instalētāja slēdzi."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku un instalēšana fonā (Arhitektūra un sargi)",
+        "lead": "Padziļināts ieskats, kā ApkUp organizē automātiskas fona instalēšanas, Root (su) sesijas rezerves variantus, Wi-Fi/uzlādes sargus, aktīvos laika logus un atritināšanas.",
+        "cards": [
+          {
+            "badge": "IPC konveijers",
+            "title": "Paaugstināta PackageInstaller sesija caur Binder",
+            "body": "Pēc apksig v2/v3 un ABI pārbaužu nokārtošanas ApkUp straumē pārbaudīto APK (vai izvilktās .apkm daļas) paaugstinātā PackageInstaller sesijā caur Shizuku Binder IPC vai su pm install-create."
+          },
+          {
+            "badge": "Pašatjaunošanas drošība",
+            "title": "Atlikta pašatjaunošana paketes beigās",
+            "body": "Atjauninot vairākas lietotnes, tostarp pašu ApkUp, ApkUp vispirms instalē visas pārējās lietotnes un savu atjauninājumu ieplāno pēdējo, lai strādājošais process nekad netiktu apturēts paketes vidū."
+          },
+          {
+            "badge": "Laika logi",
+            "title": "Aktīvās stundas, klusās stundas un automātiska atgūšana",
+            "body": "Ierobežojiet fona pārbaudes un automātiskos atjauninājumus aktīvā logā (piem., 02:00–06:00 uzlādes laikā Wi-Fi tīklā). Atliktās pārbaudes automātiski tiek izpildītas nākamajā atļautajā logā."
+          },
+          {
+            "badge": "2 GB atritināšanas glabātuve",
+            "title": "Automātiski dublējumi pirms atjaunināšanas un 1 pieskāriena atritināšana",
+            "body": "Kad ir iespējoti Atritināšanas dublējumi, ApkUp pirms atjauninājuma instalēšanas arhivē pašreiz instalēto bāzes un dalītos APK privātajā krātuvē (līdz 2 GB LRU)."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Kā darbojas Root atritināšana uz vietas (-r -d) salīdzinājumā ar vadītu atritināšanu bez Root",
+            "a": "Android parasti bloķē versiju pazemināšanu, ja lietotne vispirms netiek atinstalēta. Ar Root (su) ApkUp var izpildīt pazemināšanu uz vietas (pm install -r -d), saglabājot jūsu lietotnes datus, ja lietotne to atbalsta. Bez Root ApkUp vada jūs caur tīru divu soļu plūsmu: jaunākā būvējuma atinstalēšanu un tūlītēju dublētā iepriekšējā APK pārinstalēšanu (vai tā eksportēšanu uz Lejupielādēm)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Obtainium migrācijas un sinhronizācijas ceļvedis",
+        "lead": "Nemanāmi importējiet savas esošās Obtainium lietotņu konfigurācijas, pielāgotās F-Droid krātuves un tikai izsekošanas uzraudzības sarakstus lietotnē ApkUp — vai eksportējiet savas pielāgotās ApkUp sasaistes atpakaļ uz Obtainium JSON.",
+        "stepsTitle": "Migrācija no Obtainium 3 soļos",
+        "steps": [
+          {
+            "title": "Eksportējiet savu JSON lietotnē Obtainium",
+            "body": "Lietotnē Obtainium atveriet Import/Export → Obtainium Export, lai saglabātu konfigurācijas JSON failu (vai vispirms pārbaudiet to bezsaistē mūsu Avotu pārbaudītāja lapā)."
+          },
+          {
+            "title": "Atveriet interaktīvo importa priekšskatījumu lietotnē ApkUp",
+            "body": "Lietotnē ApkUp dodieties uz Iestatījumi → Papildu iestatījumi → Dublēšana un eksports → Obtainium imports un atlasiet savu JSON failu."
+          },
+          {
+            "title": "Pārskatiet atbilstošās sasaistes, F-Droid krātuves un uzraudzības saraksta vienumus",
+            "body": "ApkUp priekšskata instalēto lietotņu krātuvju sasaistes (GitHub, GitLab apakšgrupas, Codeberg), pielāgotās F-Droid krātuves un neinstalētās lietotnes (kuras var pievienot uzraudzības sarakstam ar vienu pieskārienu)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Lietotņu pārvaldība, uzraudzības saraksts, filtri, grafiki un dublēšana",
+        "lead": "Apgūstiet ApkUp ikdienas rīkus: neinstalētu lietotņu uzraudzības sarakstu, pirmslaidienu kanālus, 24 stundu viedo kešatmiņu, SAF APK eksportu un pilnus JSON dublējumus.",
+        "cards": [
+          {
+            "badge": "Uzraudzība + App Watcher",
+            "title": "Sekojiet lietotņu laidieniem pirms to instalēšanas",
+            "body": "Pieskarieties pogai + sadaļā Lietotnes, lai uzraudzītu jebkuru GitHub, GitLab, Codeberg, F-Droid vai APKMirror lietotni to vēl neinstalējot, atzīmētu versijas kā Redzētas vai importētu sarakstus no App Watcher."
+          },
+          {
+            "badge": "Pirmslaidienu kanāli",
+            "title": "Selektīvs Beta, RC, Alpha un Nightly atbalsts",
+            "body": "Saglabājiet sistēmu stabilu pēc noklusējuma un iespējojiet Beta, Release Candidate (RC), Alpha vai Nightly būvējumus globāli vai individuāli konkrētām lietotnēm."
+          },
+          {
+            "badge": "24h kešatmiņa un Saglabāt APK",
+            "title": "Tūlītējs atkārtots mēģinājums bez atkārtotas lejupielādes un SAF eksports",
+            "body": "Pārbaudītās lejupielādes paliek gatavas privātajā kešatmiņā 24 stundas. Izmantojiet Saglabāt APK sadaļā Detaļas, lai eksportētu atsevišķus .apk failus vai sapakotas .apks pakotnes mapē Download/ApkUp/ vai jebkurā pielāgotā mapē."
+          },
+          {
+            "badge": "Pilns JSON dublējums",
+            "title": "Pārnēsājami iestatījumi un attīrīti diagnostikas žurnāli",
+            "body": "Eksportējiet visas avotu prioritātes, piespraustās lietotnes, paslēptos sarakstus, pielāgotās krātuves un grafikus kā JSON dublējumu (pilnvaras drošības dēļ tiek izslēgtas) un eksportējiet .txt žurnālus bez pilnvarām atkļūdošanai."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Avotu kļūdu novēršana un biežākie jautājumi",
+        "lead": "Ātrā uzziņu tabula katram tīkla statusa kodam, ātruma ierobežojumam, Cloudflare pārbaudei un pakotņu instalētāja kļūdai — ar tiešiem risinājumiem.",
+        "tableHeaders": {
+          "h1": "Kļūda / Simptoms",
+          "h2": "Cēlonis",
+          "h3": "Risinājums lietotnē ApkUp"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Sasniegts neautentificēts GitHub IP ātruma limits (60 pieprasījumi/stundā)",
+            "col3": "Pievienojiet tikai lasīšanai paredzētu GitHub personīgo piekļuves pilnvaru Iestatījumos (paaugstina limitu līdz 5 000/h + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Aktīva pretvēstuļu pārbaude vai gaidīšanas laiks lietotnei vietnē APKMirror",
+            "col3": "Pabeidziet automātisko WebView pārbaudi lietotnē vai pārbaudiet Iestatījumi → Avotu stāvoklis un gaidīšanas laiki"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Īslaicīgs anonīmā Play veikala ātruma ierobežojums",
+            "col3": "ApkUp automātiski samazina tempu un mēģina vēlreiz ar jaunu anonīmu sesijas pilnvaru"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Beigusies, atsaukta vai nepareizi formatēta personīgā piekļuves pilnvara",
+            "col3": "Atveriet Iestatījumi → Atjauninājumu avoti → GitHub → Pārbaudīt pilnvaru un nomainiet vai notīriet pilnvaru"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Apakšgrupas)",
+            "col2": "Nepilnīgs apakšgrupas ceļš vai privāta krātuve bez pilnvaras",
+            "col3": "Ievadiet pilnu grupa/apakšgrupa/projekts ceļu (un read_api pilnvaru privātām krātuvēm)"
+          },
+          {
+            "col1": "F-Droid nospieduma neatbilstība",
+            "col2": "Indeksa JAR sertifikāts nesakrīt ar piesprausto SHA-256 nospiedumu",
+            "col3": "Pārbaudiet oficiālo krātuves URL un ?fingerprint= pirms atkārtotas piespraušanas Iestatījumos"
+          },
+          {
+            "col1": "Bloķēta paraksta neatbilstība",
+            "col2": "Atjauninājuma APK ir parakstīts ar citu izstrādātāja/F-Droid atslēgu nekā instalētā lietotne",
+            "col3": "Piespraudiet lietotni tās sākotnējam avotam vai izmantojiet Saglabāt APK un tīri pārinstalējiet, ja maināt ekosistēmas"
+          },
+          {
+            "col1": "Nesaderīgs ABI / minSdk",
+            "col2": "Laidiena fails prasa jaunāku Android versiju vai citu procesora arhitektūru",
+            "col3": "ApkUp automātiski bloķē nesaderīgos failus, lai novērstu bojātas instalēšanas cilpas"
+          },
+          {
+            "col1": "Shizuku atvienots",
+            "col2": "Shizuku fona pakalpojums apstājās pēc ierīces restartēšanas vai Wi-Fi maiņas",
+            "col3": "Restartējiet Shizuku caur bezvadu atkļūdošanu (vai iespējojiet bezvadu automātisko palaišanu sāknēšanā iekš Shizuku)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "SHA-256 kontrolsummas un APK paraksta verifikācija",
+        "lead": "Kas ir SHA-256 kontrolsummas, kāpēc tās pasargā jūs no mainītām lejupielādēm un kā pārbaudīt APK sistēmās Windows, macOS, Linux un Android.",
+        "cards": [
+          {
+            "badge": "Nospiedums",
+            "title": "Kas ir SHA-256?",
+            "body": "64 rakstzīmju kriptogrāfisks APK faila nospiedums. Pat 1 baita maiņa rada pilnīgi citu jaucējkodu."
+          },
+          {
+            "badge": "Automātiski",
+            "title": "APK paraksts v2/v3",
+            "body": "ApkUp iekšienē katra atjauninājuma paraksta sertifikāts pirms instalēšanas tiek automātiski pārbaudīts pret instalēto lietotni."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Nezināmu lietotņu instalēšana operētājsistēmā Android",
+        "lead": "Soli pa solim instrukcijas klasiskajai Android atļaujai „Instalēt nezināmas lietotnes“, kā arī pieredzējušu lietotāju instalēšanai caur Shizuku, ADB un Root.",
+        "cards": [
+          {
+            "badge": "30 sek.",
+            "title": "Klasiskais Android sideloading",
+            "body": "Pieskarieties lejupielādētajam APK, kad tiek prasīts atveriet Iestatījumus, iespējojiet „Atļaut no šī avota“ un instalējiet."
+          },
+          {
+            "badge": "Pieredzējušiem",
+            "title": "Shizuku, ADB un Root (su)",
+            "body": "Izmantojiet Shizuku (bezvadu atkļūdošana), adb install -r vai Root (su) vienkāršotām fona instalēšanām."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Google 24h bloķēšana un Keep Android Open",
+        "lead": "Kā pastāvīgi atbloķēt Google 2026./2027. gada 24 stundu Izstrādātāja opciju gaidīšanas laiku („Atļaut bez termiņa“), kāpēc F-Droid kritizē identitātes pārbaudi un kampaņa Keep Android Open.",
+        "cards": [
+          {
+            "badge": "24h bloķēšana",
+            "title": "Google 2026./2027. gada Izstrādātāja opciju plūsma",
+            "body": "Iespējojiet Izstrādātāja opcijas (7× Būvējuma numurs) → Atļaut nepārbaudītu izstrādātāju lietotnes → Restartēt → Pēc 24h izvēlieties „Atļaut bez termiņa“."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid un keepandroidopen.org",
+            "body": "F-Droid būvē reproducējamus atvērtā pirmkoda APK, nepiespiežot anonīmus izstrādātājus iesniegt Google valsts personas dokumentus."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Pieejamība un pieejamais režīms",
+        "lead": "Kā iespējot pieejamo režīmu, konfigurēt augsta kontrasta saules motīvu Automātiski / Gaišs / Tumšs un izmantot TalkBack vai viena pieskāriena vadīklas."
+      },
+      "tech-sources": {
+        "title": "Tehnoloģija: atjauninājumu avoti, tīklošana un parsēšana",
+        "lead": "Tehniskais pārskats par daudzavotu agregēšanu, gplayapi, F-Droid Index-V2 (RFC 7396), APKMirror .apkm un Cloudflare apstrādi un Git kalvēm."
+      },
+      "tech-install": {
+        "title": "Tehnoloģija: instalēšana, Shizuku, Root un WorkManager",
+        "lead": "Tehniskais pārskats par UpdateDownloadWorker, 24h kešatmiņu, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller un atritināšanas dublējumiem."
+      },
+      "tech-security": {
+        "title": "Tehnoloģija: drošība, kriptogrāfija un privātums",
+        "lead": "Tehniskais pārskats par ApkIntegrityVerifier (v2/v3 paraksti, SHA-256, pazemināšanas sargs), Google Tink AES-256-GCM, Zip-Slip aizsardzību un AppJournal rediģēšanu."
+      },
+      "tech-ui": {
+        "title": "Tehnoloģija: saskarne, pieejamība un vietnes arhitektūra",
+        "lead": "Tehniskais pārskats par Material 3 Expressive Compose UI, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, Astro 9 valodu vietni un check-a11y.mjs."
+      },
+      "tech-cicd": {
+        "title": "Tehnoloģija: CI/CD, viena artefakta laidieni un kontrolsummas",
+        "lead": "Tehniskais pārskats par semantisko versijotāju, PR CI vārtiem, release.yml kanonisko APK parakstīšanu, SHA256SUMS, pašatjauninātāju un spoguļu izplatīšanu."
+      },
+      "tech-versioning": {
+        "title": "Tehnoloģija: versiju standarts (Mantotais pret SemVer 2.0.0)",
+        "lead": "Tehniskais salīdzinājums starp ApkUp mantoto versiju numerāciju (līdz v1.46.0) un SemVer 2.0.0 (v1.47.0+), version.properties, pašatjauninātāja prioritāti, Major noteikumiem un darba koka izolāciju."
+      },
+      "tech-storage": {
+        "title": "Tehnoloģija: datu glabāšana, preferences, dublējumi, žurnāli un logrīks",
+        "lead": "Tehniskais pārskats par SecurePrefsStore atļauto sarakstu, CachedUpdateSnapshot, ApkUpBackupConfig JSON shēmu, AppJournal un UpdatesWidgetProvider (Priekšskatījums)."
+      },
+      "tech-build": {
+        "title": "Tehnoloģija: būvēšanas sistēma, R8 un automatizētie testi",
+        "lead": "Tehniskais pārskats par Gradle būvējuma variantiem, R8 sašaurināšanu/obfuskāciju, 413+ vienībtestiem (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) un lintDebug."
+      },
+      "tech-i18n": {
+        "title": "Tehnoloģija: lokalizācija, Weblate un resursu konveijers",
+        "lead": "Tehniskais pārskats par 9 valodu strings.xml un vietnes i18n paritāti, Hosted Weblate, izmaiņu žurnāla parsētāju, Fastlane metadatiem un adaptīvajiem SVG."
+      },
+      "licensing": {
+        "title": "Licencēšana un trešo pušu paziņojumi",
+        "lead": "GPL-3.0-or-later, mantotais APKUpdater kods, praktiski vājo copyleft licenču piemēri un tas, kas izplatītājiem jānodrošina atkarībām."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Pieejamības paziņojums — ApkUp",
+    "metaDesc": "Apņemšanās nodrošināt pieejamību, WCAG 2.2 AA un EN 301 549 statuss, Android TalkBack / Voice Access atbalsts, zināmie ierobežojumi un atsauksmju process lietotnei ApkUp.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Pieejamības paziņojums",
+    "lead": "ApkUp ir izstrādāts uzticamai darbībai ar Android TalkBack, Voice Access, Switch Access, aparatūras tastatūrām un ekrāna palielināšanu — gan Android lietotnē, gan šajā vietnē.",
+    "statusTitle": "Atbilstības statuss un audita datums",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Gan ApkUp Android lietotne, gan pavadošā tīmekļa vietne tiecas uz pilnīgu atbilstību WCAG 2.2 AA līmenim, EN 301 549, Android pieejamības vadlīnijām un WAI-ARIA 1.2 (pēdējais pilnais audits: 2026. gada 24. novembrī).",
+    "appTitle": "Android lietotnes pieejamības funkcijas",
+    "appLead": "Pārbaudīts sadaļās Atjauninājumi, Lietotnes, Iestatījumi, ievada dialogos, apakšējos paneļos un sistēmas paziņojumos:",
+    "appItems": [
+      "Pilna Jetpack Compose semantika ar aprakstošām contentDescription etiķetēm, grupētām atjauninājumu kartītēm, virsrakstiem un tiešraides apgabala statusa paziņojumiem skenēšanām, rindām un lejupielādēm.",
+      "WCAG 2.5.3 Label-in-Name konsekvence priekš Voice Access un klikšķa/pielāgotas darbības alternatīvas vilkšanai atsvaidzināšanai, masveida atlasei ar ilgu nospiešanu un avotu kārtošanai velkot un nometot.",
+      "Minimālie 48 dp pieskāriena mērķi interaktīvajām vadīklām, konfigurējams liels 2 kolonnu lietotņu režģis (iepriekš atlasīts Pieejamības motīvā), tīra fokusa pāreja un ar tastatūru pieejami apakšējie paneļi.",
+      "Standarta WCAG 2.2 AA Gaišā un Tumšā Material 3 paletes (>= 4,5:1), kā arī īpašs Pieejamības AAA motīvs (>= 7,0:1) ar bezsaistes saullēkta/saulrieta pārslēgšanu, skaidrām 1,5 dp apmalēm un automātisku Dynamic Color pauzi.",
+      "Korekti ievēro Android samazinātas kustības iestatījumus visās animācijās, mirgojošajos ielādētājos un vizuālajos efektos."
+    ],
+    "webTitle": "Vietnes pieejamības funkcijas",
+    "webLead": "Izveidota ar semantisku HTML5 un no atkarībām brīvām vietējām ARIA vadīklām visās 9 valodās:",
+    "webItems": [
+      "Semantiskie orientieri, pārejas uz saturu navigācija, ar tastatūru pieejamas izvēlnes/cilnes/dialogi un redzami 3 px fokusa indikatori.",
+      "Apturama ekrānuzņēmumu prezentācija, kas respektē prefers-reduced-motion, līdztekus ar tastatūru aktivizējamai attēla tālummaiņai un fokusa atjaunošanai pēc dialoga aizvēršanas.",
+      "Trīspozīciju motīvu slēdzis (Tumšs, Gaišs un WCAG 2.2 AAA >= 7,0:1 augsta kontrasta Saules režīms), pārbaudīts tekstā, akcentos, kļūdās, kopēšanas nozīmītēs un apmalēs.",
+      "Adaptīva izkārtojuma pārkārtošana līdz 320 px skatloga platumam un 400% pārlūkprogrammas tālummaiņai bez horizontālas ritināšanas slazdiem.",
+      "Lokalizētas saskarnes 9 valodās ar precīziem dokumenta un sadaļu lang atribūtiem un ar tastatūru ritināmām koda un salīdzināšanas tabulām."
+    ],
+    "limitsTitle": "Zināmie ierobežojumi un nepārtraukta testēšana",
+    "limitsBody": "Trešo pušu laidienu piezīmes, kas dinamiski tiek iegūtas no augšupējām krātuvēm (piemēram, GitHub vai GitLab laidieniem), raksta ārēji izstrādātāji, un tajās var būt atšķirīgs formatējums. Android OS sistēmas uzvednes (Izstrādātāja opcijas, Instalēt nezināmas lietotnes un Shizuku savienošana pārī) ir atkarīgas no ierīces ražotāja sistēmas saskarnes. Manuāla TalkBack un Voice Access pārbaude ierīcēs dažādās Android OEM saskarnēs turpinās.",
+    "soloTitle": "Personīga piezīme no neatkarīgā izstrādātāja",
+    "soloBody": "ApkUp veido viens neatkarīgs izstrādātājs. Cenšos katru funkciju īstenot pēc iespējas pieejamāku pēc savas labākās sirdsapziņas un zināšanām — vienlaikus nepārtraukti mācoties šajā ceļā. Pieejamība lietotnē un tīmekļa vietnē ir nepārtraukts darbs, un esmu patiesi pateicīgs par katru padomu, ieteikumu vai palīdzīgu roku no kopienas mūsu Issues vai Discussions sadaļā! ❤️",
+    "soloIssuesCta": "GitHub Issues (Padomi un kļūdas) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Idejas un atsauksmes) ↗",
+    "feedbackTitle": "Ziņot par pieejamības šķērsli",
+    "feedbackLead": "Atradāt nenoformētu pogu, tastatūras slazdu, zema kontrasta tekstu vai ekrāna lasītāja problēmu lietotnē ApkUp vai šajā vietnē? Lūdzu, ziņojiet par to tieši GitHub.",
+    "feedbackCta": "Atvērt pieejamības jautājumu GitHub ↗",
+    "feedbackSecondary": "Lasīt tehnisko politiku (ACCESSIBILITY.md) ↗"
+  }
+}

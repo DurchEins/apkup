@@ -31,25 +31,49 @@ class AppLocaleManagerTest {
     }
 
     @Test
-    fun `supported locales include all 10 languages with exact native display names`() {
+    fun `supported locales include all 34 languages with exact native display names`() {
         val expected = mapOf(
             "en" to "English",
             "de" to "Deutsch",
+            "bg" to "Български",
+            "ca" to "Català",
+            "cs" to "Čeština",
+            "da" to "Dansk",
+            "el" to "Ελληνικά",
             "es" to "Español",
+            "et" to "Eesti",
+            "fi" to "Suomi",
             "fr" to "Français",
+            "ga" to "Gaeilge",
+            "hr" to "Hrvatski",
             "hu" to "Magyar",
+            "is" to "Íslenska",
             "it" to "Italiano",
             "ja" to "日本語",
+            "lt" to "Lietuvių",
+            "lv" to "Latviešu",
+            "mt" to "Malti",
+            "nb" to "Norsk bokmål",
+            "nl" to "Nederlands",
+            "pl" to "Polski",
             "pt" to "Português",
+            "ro" to "Română",
             "ru" to "Русский",
+            "sk" to "Slovenčina",
+            "sl" to "Slovenščina",
+            "sq" to "Shqip",
+            "sr" to "Српски",
+            "sv" to "Svenska",
+            "tr" to "Türkçe",
+            "uk" to "Українська",
             "zh-Hans" to "简体中文"
         )
-        assertEquals(10, AppLocaleManager.SUPPORTED_LOCALES.size)
+        assertEquals(34, AppLocaleManager.SUPPORTED_LOCALES.size)
         assertEquals(expected, AppLocaleManager.SUPPORTED_LOCALES.associate { it.tag to it.nativeName })
     }
 
     @Test
-    fun `normalizeLanguageTag handles region variants, zh-Hans aliases, system default, and unknown tags`() {
+    fun `normalizeLanguageTag handles region variants, no alias, zh-Hans aliases, system default, and unknown tags`() {
         assertEquals("", AppLocaleManager.normalizeLanguageTag(null))
         assertEquals("", AppLocaleManager.normalizeLanguageTag(""))
         assertEquals("", AppLocaleManager.normalizeLanguageTag("   "))
@@ -58,12 +82,26 @@ class AppLocaleManagerTest {
         assertEquals("hu", AppLocaleManager.normalizeLanguageTag("hu"))
         assertEquals("hu", AppLocaleManager.normalizeLanguageTag("hu_HU"))
         assertEquals("de", AppLocaleManager.normalizeLanguageTag("de-AT,en-US"))
+        assertEquals("nb", AppLocaleManager.normalizeLanguageTag("nb"))
+        assertEquals("nb", AppLocaleManager.normalizeLanguageTag("no"))
+        assertEquals("nb", AppLocaleManager.normalizeLanguageTag("no-NO"))
+        assertEquals("nb", AppLocaleManager.normalizeLanguageTag("no_NO"))
+        assertEquals("pl", AppLocaleManager.normalizeLanguageTag("pl-PL"))
         assertEquals("zh-Hans", AppLocaleManager.normalizeLanguageTag("zh-Hans"))
         assertEquals("zh-Hans", AppLocaleManager.normalizeLanguageTag("zh_CN"))
         assertEquals("zh-Hans", AppLocaleManager.normalizeLanguageTag("zh-SG"))
         assertEquals("zh-Hans", AppLocaleManager.normalizeLanguageTag("zh-Hans-CN"))
         assertEquals("zh-Hans", AppLocaleManager.normalizeLanguageTag("zh"))
         assertEquals("", AppLocaleManager.normalizeLanguageTag("xx-YY"))
+    }
+
+    @Test
+    fun `localizedDisplayName returns localized subtitle when different from nativeName and null when identical`() {
+        assertEquals("Ungarisch", AppLocaleManager.localizedDisplayName("hu", Locale.GERMAN))
+        assertEquals("Polnisch", AppLocaleManager.localizedDisplayName("pl", Locale.GERMAN))
+        assertNull(AppLocaleManager.localizedDisplayName("de", Locale.GERMAN))
+        assertNull(AppLocaleManager.localizedDisplayName("en", Locale.ENGLISH))
+        assertNull(AppLocaleManager.localizedDisplayName("unknown", Locale.GERMAN))
     }
 
     @Test
@@ -161,7 +199,7 @@ class AppLocaleManagerTest {
     }
 
     @Test
-    fun `locales_config xml declares all 10 supported locales including hu`() {
+    fun `locales_config xml declares all 34 supported locales including hu and new EU locales`() {
         val xmlFile = sequenceOf(
             File("src/main/res/xml/locales_config.xml"),
             File("app/src/main/res/xml/locales_config.xml")

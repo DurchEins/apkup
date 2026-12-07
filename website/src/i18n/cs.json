@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Vícezdrojový aktualizátor aplikací pro Android",
+    "defaultDescription": "Open-source aktualizátor aplikací pro Android zaměřený na soukromí pro Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab a Codeberg s tichými aktualizacemi na pozadí přes Shizuku.",
+    "skipToContent": "Přejít na hlavní obsah",
+    "backToTop": "Zpět nahoru",
+    "copiedToast": "✓ Zkopírováno do schránky",
+    "shareTitle": "ApkUp — Vícezdrojový aktualizátor aplikací pro Android",
+    "shareText": "ApkUp: Open-source aktualizátor aplikací pro Android pro Google Play, F-Droid, GitHub a další — bez reklam a připravený na Shizuku.",
+    "devModeTitle": "⚡ Vývojářský režim ApkUp"
+  },
+  "nav": {
+    "homeAria": "Domovská stránka ApkUp",
+    "primaryAria": "Hlavní navigace",
+    "mobileAria": "Mobilní navigace",
+    "toggleMenuAria": "Přepnout navigační nabídku",
+    "toggleThemeAria": "Přepnout motiv: Tmavý, Světlý, Přístupnost AAA (Solární)",
+    "themeModeDark": "Motiv: Tmavý (přepnout na Světlý)",
+    "themeModeLight": "Motiv: Světlý (přepnout na Přístupnost AAA)",
+    "themeModeA11y": "Motiv: Přístupnost AAA Solární (přepnout na Tmavý)",
+    "features": "Funkce",
+    "showcase": "Ukázky",
+    "sources": "Zdroje",
+    "whatsNew": "Co je nového?",
+    "wiki": "Wiki",
+    "privacy": "Soukromí",
+    "downloads": "Ke stažení",
+    "download": "Stáhnout"
+  },
+  "footer": {
+    "navAria": "Odkazy v zápatí",
+    "downloads": "Ke stažení",
+    "installUnknownApps": "Neznámé aplikace",
+    "googleLock": "24h zámek Google",
+    "whatsNew": "Co je nového?",
+    "wiki": "Wiki",
+    "sourceChecker": "Kontrola zdrojů",
+    "privacy": "Soukromí",
+    "security": "Bezpečnost",
+    "accessibility": "Přístupnost",
+    "openSourceLicenses": "Open-source licence",
+    "canonicalRelease": "Kanonické vydání",
+    "langPickerAria": "Vybrat jazyk",
+    "helpTranslate": "Pomoci s překladem →"
+  },
+  "kaoBanner": {
+    "warningLabel": "VAROVÁNÍ: SIDELOADING V ANDROIDU V OHROŽENÍ (2026 / 2027)",
+    "normalText": "Google Play Protect zavádí povinné ověřování identity vývojářů a 24hodinový zámek v Možnostech pro vývojáře pro neověřené soubory APK.",
+    "miniText": "24h vývojářský zámek Google ohrožuje svobodné instalování APK.",
+    "ctaLabel": "Návod k odemčení",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Skrýt varovný banner pro tuto relaci"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Open Source",
+    "title": "Všechny aktualizace Android aplikací. Jedno bezpečné centrum.",
+    "lead": "ApkUp vyhledává, ověřuje a autonomně instaluje aktualizace aplikací napříč Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab a Codeberg — bez reklam, bez sledování a s tichou instalací na pozadí přes Shizuku nebo Root.",
+    "downloadPrefix": "Stáhnout",
+    "downloadSuffix": "",
+    "qrCode": "QR kód",
+    "share": "Sdílet",
+    "linkCopied": "Odkaz zkopírován!",
+    "meta": "Android 10.0 – 17 (API 29+) • Ověřeno SHA-256 • 9 jazyků",
+    "androidDetected": "📱 Instalovat přímo na tomto Android zařízení",
+    "sideloadTrigger": "Jak instalovat neznámé APK a odemknout 24h zámek Google?",
+    "popoverTitle": "Rychlý průvodce instalací (Android 10–17)",
+    "popoverStep1": "Klepněte na stažený APK a povolte „Povolit z tohoto zdroje“.",
+    "popoverStep2": "Nový 24h zámek Play Protect (2026/27): Možnosti pro vývojáře (7× Číslo sestavení) → Aplikace od neověřených vývojářů → Restart → Po 24h zvolte Povolit trvale.",
+    "popoverInstallGuide": "Průvodce instalací →",
+    "popoverGoogleLock": "24h zámek Google →",
+    "screenAlt": "Obrazovka Aktualizace v ApkUp s dostupnými aktualizacemi a tlačítkem dávkové instalace",
+    "trust": [
+      "Žádné reklamy ani telemetrie",
+      "Nezávislé zdroje aktualizací",
+      "Ověření podpisu APK",
+      "Místní úložiště klíčů Google Tink"
+    ]
+  },
+  "bento": {
+    "title": "Navrženo pro snadné aktualizace a kryptografickou důvěru",
+    "subtitle": "Čistá použitelnost Material 3 Expressive na povrchu, podpořená ověřitelnými bezpečnostními kontrolami a plnou kontrolou pro pokročilé uživatele pod kapotou.",
+    "cards": [
+      {
+        "badge": "7+ zdrojů",
+        "title": "Vícezdrojové vyhledávání s prioritou a připnutím",
+        "desc": "Hledejte aktualizace v Google Play, APKMirror (.apkm + záložní Cloudflare), F-Droid Index V2 s rozdíly RFC 7396, IzzyOnDroid, GitHub, GitLab (včetně vnořených podskupin) a Codeberg / vlastní Forgejo. Seřaďte prioritu přetažením a připněte jednotlivé aplikace k preferovanému repozitáři."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Tiché instalace na pozadí",
+        "desc": "Plně bezobslužné instalace na pozadí přes Shizuku (bez Rootu) nebo volitelný Root (su), chráněné pravidly pouze Wi-Fi, pouze při nabíjení a aktivními časovými okny."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Vícevrstvá bezpečnostní kontrola",
+        "desc": "Ověřuje podpisové certifikáty APK vůči nainstalované aplikaci, kontroluje součty SHA-256, ověřuje kompatibilitu minSdk / ABI, blokuje downgrade a šifruje tokeny pomocí Google Tink AES-256-GCM."
+      },
+      {
+        "badge": "Auto-import a hvězdy",
+        "title": "Import z Obtainium, ObtainX a Starred",
+        "desc": "Automaticky importujte zálohy ApkUp spolu se soubory Obtainium, ObtainX a App Watcher jedním klepnutím, exportujte konfigurace zpět do JSON nebo převeďte své repozitáře s hvězdičkou na GitHubu, GitLabu a Codebergu na sledované aplikace."
+      },
+      {
+        "badge": "Návrat + SAF",
+        "title": "Zálohy pro návrat, sledování a Uložit APK",
+        "desc": "Sledujte nenainstalované aplikace, zálohujte stávající APK (včetně rozdělených balíčků) před aktualizací, uchovávejte ověřená stažení v 24h chytré mezipaměti a exportujte .apk nebo .apks do libovolné složky SAF."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, předběžné kanály a samoaktualizace",
+        "desc": "Motivy Brand Amber a Off-White, volitelné Dynamic Color (Material You), adaptivní lišta pro tablety, nastavitelné kanály Beta/RC/Alpha/Nightly pro každou aplikaci a samoaktualizace ověřená pomocí SHA256SUMS s volitelným Beta kanálem."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Navrženo pro ergonomii ovládání palcem",
+    "subtitle": "Prozkoumejte skutečné rozhraní aplikace — přepínejte mezi obrazovkami níže nebo klepnutím na náhled telefonu obrázek zvětšete.",
+    "tablistAria": "Snímky obrazovky aplikace",
+    "pauseAria": "Pozastavit automatické přepínání snímků",
+    "playAria": "Obnovit automatické přepínání snímků",
+    "lightboxAria": "Náhled snímku obrazovky",
+    "closePreviewAria": "Zavřít náhled",
+    "screens": {
+      "updates": {
+        "label": "Aktualizace",
+        "title": "Jedno klepnutí pro aktualizaci, nebo hromadný výběr podržením",
+        "desc": "Přehled rozdílů verzí, poznámek k vydání, štítků zdrojů a živého celkového průběhu s odhadem času v klidném prostředí Material 3 Expressive.",
+        "alt": "Obrazovka Aktualizace v ApkUp"
+      },
+      "details": {
+        "label": "Detail aktualizace",
+        "title": "Úplná transparentnost před každou instalací",
+        "desc": "Prohlédněte si seznamy změn, uložte jednotlivé APK nebo balíčky .apks, přeskočte konkrétní verzi nebo aplikaci trvale ignorujte.",
+        "alt": "Obrazovka Detail aktualizace v ApkUp"
+      },
+      "apps-list": {
+        "label": "Seznam aplikací",
+        "title": "Správa nainstalovaných uživatelských a systémových aplikací",
+        "desc": "Čisté oddělení uživatelských a systémových aplikací s okamžitým vyhledáváním, sekcemi A–Z, sledováním a filtry zdrojů.",
+        "alt": "Obrazovka Seznam aplikací v ApkUp"
+      },
+      "apps-grid": {
+        "label": "Mřížka aplikací",
+        "title": "Přepínejte mezi kompaktními dlaždicemi a podrobným seznamem",
+        "desc": "Okamžitě měňte hustotu zobrazení a filtrujte podle GitHub/Sideload, Sledované nebo Nedávno aktualizované.",
+        "alt": "Obrazovka Mřížka aplikací v ApkUp"
+      },
+      "app-actions": {
+        "label": "Akce aplikace",
+        "title": "Vlastní vazby, předběžné kanály a připnutí zdroje",
+        "desc": "Připněte jednotlivé aplikace k preferovanému zdroji, nastavte kanály Beta/RC/Alpha/Nightly nebo propojte vlastní repozitáře GitHub/GitLab/Codeberg.",
+        "alt": "Obrazovka Akce aplikace v ApkUp"
+      },
+      "sources": {
+        "label": "Zdroje a motiv",
+        "title": "Změňte pořadí zdrojů a upravte Material 3 Expressive",
+        "desc": "Seřaďte prioritu zdrojů přetažením, zapněte Dynamic Color (Material You) nebo přepínejte mezi Tmavým, Off-White Světlým a Systémovým motivem.",
+        "alt": "Obrazovka Zdroje a motiv v ApkUp"
+      },
+      "schedule": {
+        "label": "Pozadí a Shizuku",
+        "title": "Volitelné tiché aktualizace na pozadí přes Shizuku a Root",
+        "desc": "Nastavte omezení pro Wi-Fi a nabíjení, aktivní časová okna, automatické zálohy pro návrat a instalace přes Shizuku nebo Root (su).",
+        "alt": "Obrazovka Pozadí a Shizuku v ApkUp"
+      },
+      "about": {
+        "label": "Záloha a O aplikaci",
+        "title": "Synchronizace Obtainium, samoaktualizace a Beta kanál",
+        "desc": "Importujte/exportujte JSON konfigurace Obtainium, zálohujte všechna nastavení, exportujte vyčištěné diagnostické protokoly nebo se zapojte do beta vydání.",
+        "alt": "Obrazovka Záloha a O aplikaci v ApkUp"
+      },
+      "whats-new": {
+        "label": "Co je nového",
+        "title": "Měsíčně seskupený seznam změn v aplikaci",
+        "desc": "Přehledné poznámky k vydání seskupené podle skutečných měsíců vydání s poutavými bannery a srozumitelným popisem.",
+        "alt": "Obrazovka Co je nového v ApkUp"
+      },
+      "history": {
+        "label": "Historie aktualizací",
+        "title": "Historie aktualizací se zálohami pro návrat",
+        "desc": "Každá aktualizace je zaznamenána lokálně s rychlými odkazy pro návrat k předchozím verzím v případě potřeby.",
+        "alt": "Obrazovka Historie aktualizací v ApkUp"
+      }
+    }
+  },
+  "sources": {
+    "title": "Všechny zdroje aplikací sjednocené a s prioritou",
+    "subtitle": "Souhlas při prvním spuštění zaručuje nulové externí požadavky, dokud si nevyberete, co povolit. Upravte priority globálně nebo připněte jednotlivé aplikace.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Vydání",
+        "desc": "Vestavěné vazby FOSS, dávkové dotazy GraphQL s volitelným PAT, regex filtry souborů a ověření SHA-256."
+      },
+      "gitlab": {
+        "tag": "Vnořené podskupiny",
+        "desc": "Podporuje gitlab.com i samostatně hostované instance, včetně víceúrovňových cest podskupin a tokenů izolovaných podle hostitele."
+      },
+      "codeberg": {
+        "tag": "Připraveno pro vlastní hosting",
+        "desc": "Sledujte vydání přímo z instancí Codeberg, Forgejo nebo Gitea s automatickým výběrem architektury."
+      },
+      "fdroid": {
+        "tag": "RFC 7396 rozdíly + TOFU",
+        "desc": "Nativní Index V2 s přírůstkovými rozdíly, kryptografickým ověřením certifikátů JAR a předvolbami vlastních HTTPS repozitářů."
+      },
+      "izzy": {
+        "tag": "Podepsaný Index V2",
+        "desc": "Místní porovnání verzí bez úniku dat oproti podepsaným indexům IzzyOnDroid — seznam vašich aplikací zůstává v zařízení."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Přímé stahování v aplikaci a rozbalení rozdělených balíčků .apkm s automatickým Cloudflare WebView a záložním prohlížečem."
+      },
+      "playstore": {
+        "tag": "Anonymní Delta",
+        "desc": "Přímé anonymní relace Play Store na zařízení (bez externího zprostředkovatelského serveru) s minimalizovaným profilem zařízení — není vyžadován účet Google."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Kontroluje oficiální vydání na GitHubu s ověřením SHA256SUMS a certifikátu a volitelným Beta kanálem."
+      }
+    },
+    "quickTest": {
+      "title": "Rychlý test URL:",
+      "placeholder": "https://github.com/owner/repo nebo https://gitlab.com/group/sub/repo",
+      "ariaLabel": "URL repozitáře nebo obchodu",
+      "checkerLink": "Kontrola Obtainium JSON →",
+      "hint": "Klikněte na ukázku nebo vložte libovolnou URL repozitáře",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Nativně podporováno — podporuje dávkování GraphQL (s PAT), regex filtry souborů a ověření SHA-256."
+        },
+        "gitlab": {
+          "source": "GitLab (vč. podskupin)",
+          "msg": "Nativně podporováno — zpracovává víceúrovňové cesty podskupin a osobní tokeny izolované podle hostitele."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Nativně podporováno — automatické rozpoznání ABI a podpora vlastních instancí Forgejo/Gitea."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Nativně podporováno — využívá přírůstkové rozdíly RFC 7396 s kryptografickým ověřením otisku JAR."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Nativně podporováno — přímé stahování v aplikaci, rozbalování .apkm balíčků a záložní Cloudflare WebView."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Podporováno anonymně — kontroluje kompatibilní aktualizace přímo na zařízení bez účtu Google nebo externího serveru."
+        },
+        "custom": {
+          "source": "Vlastní hostitel",
+          "msg": "Může jít o vlastní GitLab, Forgejo nebo vlastní HTTPS repozitář F-Droid — přidejte jej v Nastavení jako vlastní repozitář nebo F-Droid ?fingerprint=."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Volitelné • Shizuku nebo Root (su)",
+      "title": "Volitelné tiché aktualizace na pozadí",
+      "desc": "Standardní instalace v Androidu fungují ihned bez nastavování. Pokud chcete bezobslužné instalace na pozadí, propojte ApkUp se Shizuku (bez Rootu) nebo zapněte volitelný Root (su) s ochranou Wi-Fi a nabíjení.",
+      "modeAria": "Režim instalace",
+      "shizukuBtn": "Shizuku (Bez Rootu)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Průvodce nastavením Shizuku",
+      "rootGuideBtn": "Průvodce Rootem a pozadím",
+      "shizukuSteps": [
+        {
+          "title": "Spusťte Shizuku přes Bezdrátové ladění",
+          "desc": "Aktivujte Shizuku na Androidu 11+ za necelou minutu bez odemykání bootloaderu."
+        },
+        {
+          "title": "Udělte ApkUp oprávnění a nastavte pravidla",
+          "desc": "Zapněte tiché aktualizace v Nastavení a zvolte pravidla pouze Wi-Fi, při nabíjení a klidové hodiny."
+        },
+        {
+          "title": "Ověřená autoinstalace se zálohou pro návrat",
+          "desc": "Každý APK nejprve projde kontrolou podpisu v2/v3 a kompatibility, volitelně s předchozí zálohou."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Jednou udělte oprávnění Superuser (su)",
+          "desc": "Vyberte Root (su) v nastavení ApkUp a potvrďte výzvu Magisk / KernelSU / APatch."
+        },
+        {
+          "title": "Přímé pm-install bez služby Shizuku",
+          "desc": "Funguje ihned po každém restartu bez potřeby Bezdrátového ladění nebo párování ADB."
+        },
+        {
+          "title": "Okamžitý návrat na místě jedním klepnutím",
+          "desc": "Root umožňuje plynulé downgrady (-d) z Historie aktualizací, pokud nová verze dělá potíže."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Stáhnout ApkUp",
+    "subtitle": "Vyžaduje Android 10.0 (API 29) nebo novější. GitHub Releases je hlavní kanonické sestavení s odpovídajícím SHA256SUMS.",
+    "recommended": "Doporučeno",
+    "cardTitle": "GitHub Releases (Přímý podepsaný APK)",
+    "cardDesc": "Oficiální vydání podepsané v CI s ověřením SHA256SUMS a vestavěnou samoaktualizací.",
+    "downloadPrefix": "Stáhnout",
+    "downloadSuffix": "",
+    "qrCode": "QR kód",
+    "whatsNew": "Co je nového?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • Architektury: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Proč ApkUp?",
+    "installUnknownApps": "Neznámé aplikace",
+    "googleLock": "24h zámek Google",
+    "mirrorsTitle": "Alternativní zrcadla a kontrolní součty",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store a živé ověření SHA-256.",
+    "mirrorsBtn": "Všech 8 zrcadel a SHA-256 →",
+    "supportTitle": "Podpořte vývoj ApkUp",
+    "supportDesc": "ApkUp je zdarma, bez reklam a s otevřeným zdrojovým kódem. Pokud vám šetří čas při udržování aplikací aktuálních, zvažte přidání hvězdičky na GitHubu nebo pozvání na kávu.",
+    "starOnGithub": "Hvězda na GitHubu",
+    "shareWebsite": "Sdílet web",
+    "linkCopied": "Odkaz zkopírován!"
+  },
+  "permissions": {
+    "title": "Transparentní oprávnění a místní šifrování",
+    "subtitle": "Každé oprávnění Androidu z AndroidManifest.xml vysvětleno lidskou řečí. Předvolby a volitelné tokeny jsou šifrovány pomocí Google Tink (AES-256-GCM).",
+    "privacyLink": "Zásady ochrany soukromí →",
+    "securityLink": "Bezpečnostní architektura →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Kontrola nainstalovaných aplikací a podpisových certifikátů",
+        "desc": "Používá se výhradně v zařízení ke čtení názvů balíčků, kódů verzí a podpisových certifikátů v2/v3, aby ApkUp dokázal odhalit aktualizace a zablokovat neshody certifikátů před instalací."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Instalace ověřených APK a plynulé aktualizace",
+        "desc": "Vyžadováno pro předání ověřených balíčků systémovému PackageInstaller nebo autorizované relaci Shizuku a pro bezobslužné aktualizace na Androidu 12+."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Odinstalace aplikací a průvodcovaný návrat bez Rootu",
+        "desc": "Používá se pouze tehdy, když výslovně spustíte odinstalaci nebo dvoukrokový návrat bez Rootu k obnovení zálohované starší verze APK."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Stahování aktualizací pouze ze schválených zdrojů",
+        "desc": "Před souhlasem při prvním spuštění neprobíhají žádné externí požadavky. Slouží výhradně k dotazování povolených zdrojů přes HTTPS a kontrole pravidel Wi-Fi."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Spolehlivé dávkové stahování s odhadem času",
+        "desc": "Zajišťuje služby na popředí AndroidX WorkManager pro datové přenosy, aby velké dávkové aktualizace proběhly spolehlivě."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Volitelná upozornění na aktualizace a haptická odezva",
+        "desc": "Volitelné oprávnění k upozorňování na dostupné aktualizace, souhrny instalací na pozadí a průběh stahování s jemnou vibrací."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Volitelná spolehlivost kontrol na pozadí",
+        "desc": "Volitelná výjimka v Nastavení, aby agresivní úsporné režimy výrobců nezpožďovaly naplánované kontroly na pozadí a dohánění zmeškaných kontrol."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Ochrana proti tapjackingu při instalaci",
+        "desc": "Zabraňuje škodlivým překryvům třetích stran v zakrytí citlivých instalačních nebo oprávňovacích dialogů, když je ApkUp aktivní."
+      }
+    }
+  },
+  "faq": {
+    "title": "Často kladené otázky",
+    "subtitle": "Jasné odpovědi ohledně oprávnění, kontrol podpisů, soukromí a přechodu z jiných aktualizátorů.",
+    "wikiCta": "Potřebujete návody krok za krokem? Otevřete ApkUp Wiki →",
+    "items": [
+      {
+        "q": "Potřebuji pro tiché aktualizace na pozadí Root?",
+        "a": "Ne. ApkUp nativně podporuje Shizuku, které poskytuje zvýšená oprávnění PackageInstaller na standardním Androidu (Android 11+ přes Bezdrátové ladění nebo ADB) bez rootování zařízení. Volitelný Root (su) je rovněž podporován pro již rootnutá zařízení nebo přímé downgrady."
+      },
+      {
+        "q": "Vyžaduje kontrola Google Play Store můj účet Google?",
+        "a": "Ne. ApkUp vytváří anonymní relace Play Store přímo v zařízení (žádný zprostředkovatelský server třetí strany vaše požadavky nevidí) společně s minimalizovaným profilem kompatibility (CPU ABI, Android SDK, hustota a jazyk) bez osobního přihlášení."
+      },
+      {
+        "q": "Jak mě ApkUp chrání před upravenými nebo nekompatibilními APK?",
+        "a": "Před spuštěním jakéhokoli instalátoru ApkUp kryptograficky ověří certifikáty APK Signature Scheme v2/v3 vůči nainstalované aplikaci, zkontroluje součty SHA-256 a podepsané indexy F-Droid, zablokuje snížení verze, ověří minSdk/ABI a izoluje rozbalování .apkm proti Zip-Slip a dekompresním bombám."
+      },
+      {
+        "q": "Mohu převést své sledované aplikace z Obtainium nebo App Watcher?",
+        "a": "Ano. ApkUp obsahuje interaktivní náhled importu Obtainium JSON (pro vazby aplikací, vlastní repozitáře F-Droid a kandidáty ke sledování), export Obtainium JSON a přímý import seznamu App Watcher."
+      },
+      {
+        "q": "Jak fungují samoaktualizace ApkUp a Beta kanál?",
+        "a": "ApkUp kontroluje oficiální vydání na GitHubu (ve výchozím nastavení pouze stabilní) a před aktualizací sebe sama ověřuje kontrolní součty SHA256SUMS i podpisové certifikáty. V Nastavení → O aplikaci se můžete kdykoli přihlásit do Beta kanálu a při odhlášení se čistě vrátit ke stabilní verzi."
+      },
+      {
+        "q": "Shromažďuje ApkUp jakoukoli analytiku, protokoly pádů nebo telemetrii?",
+        "a": "Nula. ApkUp nemá žádný vývojářský server, žádné reklamy, žádné analytické SDK ani telemetrii. Souhlas se zdroji při prvním spuštění zajišťuje nula síťových požadavků před vaší volbou a předvolby/tokeny jsou šifrovány pomocí Google Tink (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Naskenujte pro stažení na Androidu",
+    "closeAria": "Zavřít QR dialog",
+    "whatsNewPrefix": "Co je nového ve verzi",
+    "fullChangelog": "Úplný seznam změn →",
+    "hint": "Odkazuje přímo na nejnovější podepsaný APK na GitHub Releases."
+  },
+  "downloadsPage": {
+    "title": "Stahování, zrcadla a ověření SHA-256 — ApkUp",
+    "metaDesc": "Stáhněte si kanonický podepsaný APK ApkUp z GitHub Releases, ověřte kontrolní součty SHA256SUMS a projděte si všech 8 oficiálních i komunitních zrcadel.",
+    "h1": "Stahování, zrcadla a ověření",
+    "lead": "Princip jediného artefaktu: GitHub Releases poskytuje kanonický APK podepsaný v CI a kontrolní součet SHA-256. Níže najdete živé ověření a všech 8 zrcadel.",
+    "canonicalBadge": "Kanonické podepsané CI sestavení",
+    "cardTitle": "GitHub Releases (Přímý podepsaný APK)",
+    "cardDesc": "Univerzální APK s vestavěnou samoaktualizací a kryptografickým ověřením SHA-256.",
+    "downloadPrefix": "Stáhnout",
+    "downloadSuffix": "",
+    "whatsNew": "Co je nového?",
+    "installUnknown": "Neznámé aplikace →",
+    "googleLock": "24h zámek Google →",
+    "shaTitle": "Živý kontrolní součet SHA-256",
+    "shaHelpAria": "Co je SHA-256?",
+    "shaHelpBody": "Kontrolní součet SHA-256 je jedinečný 64znakový digitální otisk souboru APK. Pokud byl změněn nebo poškozen byť jediný bajt, hash nebude souhlasit.",
+    "shaHelpWiki": "Přečíst celý návod na Wiki →",
+    "shaLead": "Živý otisk SHA-256 nejnovějšího podepsaného APK souboru z GitHub Releases.",
+    "shaLoading": "Načítání SHA-256…",
+    "shaUnavailable": "Kontrolní součet není dostupný — otevřete SHA256SUMS na GitHub Releases.",
+    "shaComparePlaceholder": "Vložte místní SHA-256 pro ověření…",
+    "shaCompareAria": "Vložte místní hash SHA-256 pro ověření",
+    "shaMatch": "Shoda ✓",
+    "shaMismatch": "Neshoda ✕",
+    "copy": "Kopírovat",
+    "copied": "Zkopírováno ✓",
+    "cmdTitle": "Příkazy pro místní ověření",
+    "cmdHelpAria": "Jak fungují příkazy pro místní ověření?",
+    "cmdHelpBody": "Spusťte příkaz pro váš OS ve složce Stažené soubory, vypočítejte SHA-256 hash svého souboru a porovnejte jej s oficiálním součtem vlevo.",
+    "cmdHelpWiki": "Průvodce krok za krokem na Wiki →",
+    "officialMirrorsTitle": "Oficiální zrcadla",
+    "officialMirrorsLead": "Spravováno přímo souběžně s GitHub Releases.",
+    "communityMirrorsTitle": "Komunitní obchody a katalogy",
+    "communityMirrorsLead": "Platformy a katalogy třetích stran, které indexují nebo hostují ApkUp.",
+    "mirrorBadges": {
+      "Zapstore": "Podepsaná vydání Nostr",
+      "GitLab Releases": "Oficiální zrcadlo",
+      "APKPure": "Zpožděné aktualizace",
+      "itch.io": "Přímé stažení APK",
+      "Appteka": "Zastaralé",
+      "Komi Store": "FOSS obchod",
+      "AlternativeTo": "Recenze a info",
+      "Amazon Appstore": "Zastaralé"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Decentralizovaný obchod s Android aplikacemi na bázi Nostr s kryptografickými podpisy vývojářů.",
+      "GitLab Releases": "Úplné zrcadlo zdrojového kódu a automatizované zrcadlo vydání synchronizované z main.",
+      "APKPure": "APK zrcadlo třetí strany s frontou ručního schvalování; aktualizace mohou přicházet se zpožděním.",
+      "itch.io": "Stránka nezávislé distribuce s přímým stažením APK a poznámkami k verzím.",
+      "Appteka": "Zastaralý záznam — již nedostává aktuální sestavení. Upřednostněte GitHub Releases.",
+      "Komi Store": "Komunitou spravovaný FOSS obchod s Android aplikacemi.",
+      "AlternativeTo": "Uživatelské recenze, štítky funkcí a seznam open-source alternativ.",
+      "Amazon Appstore": "Zastaralý záznam — již nedostává aktuální sestavení. Upřednostněte GitHub Releases."
+    }
+  },
+  "changelogPage": {
+    "title": "Co je nového? — ApkUp",
+    "metaDesc": "Měsíční historie vydání synchronizovaná ze seznamu změn publikovaného v aplikaci ApkUp.",
+    "h1": "Co je nového?",
+    "lead": "Měsíční historie vydání synchronizovaná ze seznamu změn publikovaného v aplikaci ApkUp. Kliknutím na libovolný měsíc jej rozbalíte nebo sbalíte.",
+    "langNote": "Poznámky k vydání níže jsou zobrazeny v angličtině (publikovaný jazyk seznamu změn v aplikaci).",
+    "filterAria": "Filtrovat vydání",
+    "filterAll": "Všechna vydání",
+    "filterFeature": "Funkční aktualizace",
+    "filterPatch": "Záplata a oprava",
+    "searchPlaceholder": "Filtrovat seznam změn…",
+    "searchAria": "Filtrovat seznam změn",
+    "releasesWord": "vydání"
+  },
+  "comparePage": {
+    "title": "Proč ApkUp? Srovnání a kontrola zdrojů — ApkUp",
+    "metaDesc": "Porovnejte ApkUp s Obtainium, Aurora Store a F-Droid a otestujte svůj export Obtainium JSON 100% offline.",
+    "h1": "Proč ApkUp? Srovnání funkcí",
+    "lead": "Jak ApkUp spojuje automatické vyhledávání z více zdrojů, kryptografické ověřování a interoperabilitu s Obtainium oproti samostatným aktualizátorům a obchodům.",
+    "thCapability": "Schopnost / Funkce",
+    "rows": [
+      {
+        "cap": "Hledání aktualizací bez konfigurace pro již nainstalované aplikace",
+        "apkup": "✓ Automatické (7 zdrojů)",
+        "obt": "✕ Ruční URL pro aplikaci",
+        "aur": "✓ Pouze Play Store",
+        "fdr": "✓ Pouze F-Droid"
+      },
+      {
+        "cap": "Sjednocený ekosystém (Play Store + FOSS + Git repozitáře + APKMirror v jedné aplikaci)",
+        "apkup": "✓ Vše dohromady",
+        "obt": "◐ Bez Play Store",
+        "aur": "✕ Pouze Play Store",
+        "fdr": "✕ Pouze F-Droid"
+      },
+      {
+        "cap": "Anonymní aktualizace z Google Play Store bez účtu Google",
+        "apkup": "✓ Vestavěné (Aurora Delta)",
+        "obt": "✕ Nepodporováno",
+        "aur": "✓ Vestavěné",
+        "fdr": "✕ Nepodporováno"
+      },
+      {
+        "cap": "Přímé stahování z APKMirror v aplikaci a instalace rozdělených balíčků .apkm",
+        "apkup": "✓ Nativní + Cloudflare WebView",
+        "obt": "◐ Pouze sledování verzí",
+        "aur": "✕ Nepodporováno",
+        "fdr": "✕ Nepodporováno"
+      },
+      {
+        "cap": "Přírůstkové rozdíly F-Droid Index V2 (RFC 7396) a připnutí certifikátů X.509 TOFU",
+        "apkup": "✓ Nativní Index V2 + rozdíly",
+        "obt": "◐ Stažení celého indexu",
+        "aur": "✕ Nepodporováno",
+        "fdr": "✓ Nativní Index V2"
+      },
+      {
+        "cap": "Dávkové dotazy GitHub GraphQL, vnořené podskupiny GitLab a Codeberg/Forgejo",
+        "apkup": "✓ Plná podpora + Regex filtry",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Nepodporováno",
+        "fdr": "✕ Nepodporováno"
+      },
+      {
+        "cap": "Globální priorita zdrojů (přetažením) a připnutí pro aplikaci se zálohou",
+        "apkup": "✓ Priorita + připnutí",
+        "obt": "✕ Jen 1 zdroj na aplikaci",
+        "aur": "✕ Jen 1 zdroj",
+        "fdr": "◐ Pouze priorita repozitářů"
+      },
+      {
+        "cap": "Předinstalační ověření APK Signature Scheme v2/v3 a ochrana proti downgradu",
+        "apkup": "✓ Předinstalační kontrola apksig",
+        "obt": "◐ Pouze systémová výzva Androidu",
+        "aur": "◐ Pouze systémová výzva Androidu",
+        "fdr": "✓ Podpis indexu repozitáře"
+      },
+      {
+        "cap": "Automatické místní APK zálohy pro návrat (vč. split APK) před aktualizací",
+        "apkup": "✓ Až 2 GB + návrat na 1 klepnutí",
+        "obt": "✕ Nedostupné",
+        "aur": "✕ Nedostupné",
+        "fdr": "◐ Pouze archiv repozitáře"
+      },
+      {
+        "cap": "Předinstalační kontrola kompatibility minSdk a architektury CPU ABI",
+        "apkup": "✓ Brání smyčkám chyb",
+        "obt": "◐ Podle názvu souboru",
+        "aur": "✓ Profil zařízení",
+        "fdr": "✓ Metadata indexu"
+      },
+      {
+        "cap": "Globální i individuální předběžné kanály (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 oddělené kanály",
+        "obt": "◐ Obecný přepínač",
+        "aur": "✕ Pouze stabilní / Play kanál",
+        "fdr": "◐ Přepínač nestabilních"
+      },
+      {
+        "cap": "Tiché aktualizace na pozadí přes Shizuku (bez Rootu) a volitelný Root (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Systémové rozš."
+      },
+      {
+        "cap": "Aktivní časová okna, klidové hodiny a omezení Wi-Fi / nabíjení",
+        "apkup": "✓ Časová okna + dohnání",
+        "obt": "◐ Interval + Wi-Fi/nabíjení",
+        "aur": "◐ Pouze interval",
+        "fdr": "◐ Pouze Wi-Fi / nabíjení"
+      },
+      {
+        "cap": "Sledování nenainstalovaných aplikací + import/export Obtainium a App Watcher",
+        "apkup": "✓ Obousměrný Obtainium + Watcher",
+        "obt": "✓ Pouze sledování + JSON",
+        "aur": "✕ Bez synchronizace Obtainium",
+        "fdr": "✕ Bez synchronizace Obtainium"
+      },
+      {
+        "cap": "Export jednotlivých .apk nebo balíčků .apks do vlastní složky SAF a 24h cache",
+        "apkup": "✓ Uložit APK / .apks + 24h cache",
+        "obt": "◐ Výchozí složka stahování",
+        "aur": "✓ Export balíčku",
+        "fdr": "◐ Pouze mezipaměť"
+      },
+      {
+        "cap": "Hardwarově chráněné šifrování tokenů Google Tink AES-256-GCM a izolace hostitelů",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Úložiště aplikace",
+        "aur": "◐ Úložiště aplikace",
+        "fdr": "✓ Tokeny nejsou potřeba"
+      }
+    ],
+    "checkerTitle": "Kontrola Obtainium a zdrojů",
+    "checkerLead": "100% offline ve vašem prohlížeči — nic se nikam nenahrává. Vložte export Obtainium JSON nebo vyberte soubor pro náhled, jak ApkUp mapuje vaše aplikace a vlastní repozitáře F-Droid.",
+    "chooseFile": "Vybrat soubor Obtainium JSON",
+    "loadSample": "Načíst ukázkový export",
+    "textareaAria": "Obsah exportu Obtainium JSON",
+    "report": {
+      "invalidJson": "Neplatný formát JSON. Zkontrolujte prosím svůj export Obtainium.",
+      "appsFound": "analyzovaných aplikací",
+      "supported": "Podporováno",
+      "custom": "Vlastní / Záložní",
+      "empty": "V JSON nebylo nalezeno žádné pole apps."
+    }
+  },
+  "privacyPage": {
+    "title": "Zásady ochrany soukromí — ApkUp",
+    "metaDesc": "Nulová telemetrie, ukládání pouze v zařízení a šifrované přihlašovací údaje v ApkUp.",
+    "h1": "Zásady ochrany soukromí",
+    "lead": "Poslední aktualizace: 24. listopadu 2026 • Založeno na souboru PRIVACY.md v repozitáři ApkUp.",
+    "onDeviceBadge": "✓ 100% v zařízení",
+    "onDeviceItems": [
+      "Skenování aplikací, porovnání verzí a ověření SHA-256",
+      "Hardwarově chráněné tokeny Google Tink (AES-256-GCM)"
+    ],
+    "neverSentBadge": "✕ Nikdy neodesláno",
+    "neverSentItems": [
+      "Nulová telemetrie, sledovače pádů ani reklamní ID",
+      "Žádný vývojářský backend, uživatelské účty ani analytika"
+    ],
+    "s1Title": "1. Žádný vývojářský backend, analytika ani reklamy",
+    "s1Items": [
+      "Žádné servery ApkUp, proxy servery ani databáze zaznamenávající uživatelské dotazy nebo IP adresy.",
+      "Žádná registrace, uživatelské účty, sledovače pádů (Firebase, Sentry, Crashlytics) ani behaviorální telemetrie.",
+      "Nikdy neshromažďuje IMEI, sériová čísla hardwaru, MAC adresy ani reklamní identifikátory."
+    ],
+    "s2Title": "2. Výslovný souhlas se zdroji a síťová aktivita",
+    "s2Items": [
+      "Při prvním spuštění zobrazí ApkUp dialog Vyberte zdroje aktualizací — předtím neprobíhají žádné externí požadavky.",
+      "Indexy F-Droid a IzzyOnDroid se stahují a porovnávají lokálně na zařízení bez odesílání seznamu vašich aplikací.",
+      "Kontroly v Google Play vytvářejí anonymní relace přímo v zařízení bez zprostředkovatelského serveru třetí strany s minimalizovaným profilem kompatibility — nepoužívá se žádný osobní účet Google."
+    ],
+    "s3Title": "3. Šifrované místní úložiště a audit",
+    "s3Body": "Všechny předvolby, propojení a volitelné API tokeny jsou v klidu šifrovány pomocí Google Tink (AES-256-GCM) s podporou Android Keystore. Cloudové zálohy a nešifrovaný HTTP jsou zakázány.",
+    "s4Title": "4. Doprovodný web (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Staticky hostováno na GitHub Pages (github.io) s nulovými sledovacími cookies první strany, analytickými SDK či reklamními sítěmi.",
+      "Sekce podpory vkládá oficiální živé tlačítko GitHub Sponsors (<iframe> z github.com/sponsors/DurchEins/button), které při načtení odešle požadavek prohlížeče na GitHub.",
+      "Volitelné klientské dotazy na GitHub API (api.github.com) načítají metadata nejnovějšího vydání a počet hvězdiček; typografii stránky poskytuje Google Fonts."
+    ],
+    "viewGithub": "Zobrazit PRIVACY.md na GitHubu"
+  },
+  "securityPage": {
+    "title": "Bezpečnostní politika — ApkUp",
+    "metaDesc": "Podporované verze, kryptografické ověření podpisů APK a SHA-256 a odpovědné hlášení zranitelností pro ApkUp.",
+    "shieldBadge": "Nulové sledování • APK podpis v2/v3",
+    "h1": "Bezpečnostní politika a architektura",
+    "lead": "Kompletní bezpečnostní dokumentace založená na SECURITY.md — pokrývá podporované verze, kryptografické ověřování a odpovědné hlášení zranitelností.",
+    "supportedTitle": "Podporované verze",
+    "supportedLead": "Bezpečnostní záplaty aktivně poskytujeme pro následující verze ApkUp:",
+    "thVersion": "Verze",
+    "thStatus": "Stav",
+    "orNewer": "nebo novější",
+    "statusSupported": "✓ Podporováno",
+    "statusEol": "✕ Konec podpory",
+    "archTitle": "Hloubková bezpečnostní architektura",
+    "archLead": "ApkUp vynucuje vícevrstvé ověřování v každé fázi životního cyklu aktualizace:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Kryptografické ověření podpisu APK",
+        "body": "Před předáním jakéhokoli staženého APK nebo rozděleného balíčku .apkm do PackageInstaller, Shizuku nebo Root (su) ověří ApkIntegrityVerifier podpisové certifikáty APK Signature Scheme v2/v3 oproti nainstalované aplikaci a zablokuje neshody certifikátů či downgrade verze."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Podepsané indexy F-Droid / IzzyOnDroid a součty SHA-256",
+        "body": "Indexy repozitářů (entry.jar / index-v1.jar) jsou ověřovány vůči připnutým 64znakovým hexadecimálním otiskům X.509 SHA-256 a stažené APK (včetně samoaktualizací přes SHA256SUMS) jsou kontrolovány proti očekávaným součtům SHA-256."
+      },
+      {
+        "badge": "Ochrana Zip-Slip + cacheDir",
+        "title": "Zpevněná izolace archivů a úložiště",
+        "body": "Všechna stažení jsou uložena v soukromém interním úložišti aplikace (cacheDir), balíčky .apkm uplatňují přísné limity proti Zip-Slip a dekompresním bombám a nešifrovaný provoz HTTP i cloudové zálohy jsou přísně zakázány."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Šifrované údaje a izolace hostitelů",
+        "body": "Místní předvolby a volitelné tokeny jsou v klidu šifrovány pomocí Google Tink (AES-256-GCM přes Android Keystore). Hlavičky Authorization jsou přísně vázány na cílové API hostitele a při přesměrování mezi hostiteli se odstraňují."
+      }
+    ],
+    "disclosureTitle": "Nahlášení zranitelnosti",
+    "disclosureBody": "Pokud v ApkUp objevíte potenciální bezpečnostní zranitelnost (zejména ohledně ověřování podpisů APK, rozbalování archivů .apkm, Shizuku IPC / volitelného spouštění přes Root su, ukládání přihlašovacích údajů nebo síťového přenosu), NEZVEŘEJŇUJTE ji prostřednictvím veřejných GitHub issues, diskuzí ani sociálních sítí.",
+    "disclosureSteps": [
+      "Použijte důvěrné hlášení Private Vulnerability Reporting na GitHubu.",
+      "Popište problém, kroky k reprodukci, dotčené verze a přiložte důkaz konceptu (PoC), pokud je k dispozici.",
+      "Příchozí hlášení neprodleně prověříme, určíme rozsah a vydáme opravu dříve, než dojde k jakémukoli veřejnému odhalení."
+    ],
+    "reportBtn": "Nahlásit zranitelnost (Důvěrně)",
+    "viewGithub": "Zobrazit SECURITY.md na GitHubu"
+  },
+  "sideloadingPage": {
+    "title": "Instalace neznámých aplikací (APK Sideloading) — ApkUp",
+    "metaDesc": "Podrobný průvodce povolením instalace neznámých aplikací na Androidu 10–17, používáním Shizuku nebo ADB pro tiché aktualizace a řešením 24hodinového zámku Google.",
+    "badge": "Android 10 – 17 • Průvodce sideloadingem",
+    "h1": "Instalace neznámých aplikací v Androidu",
+    "lead": "Jak povolit oprávnění „Instalovat neznámé aplikace“ v Androidu za 30 sekund — nebo použít Shizuku, ADB či Root pro tiché aktualizace na pozadí.",
+    "way1Badge": "Standardní Android • 30 sekund",
+    "way1Title": "Klasické oprávnění „Instalovat neznámé aplikace“",
+    "way1Steps": [
+      {
+        "title": "Stáhněte a otevřete nejnovější podepsaný APK",
+        "bodyBefore": "Stáhněte si nejnovější podepsaný soubor .apk(Up) z naší",
+        "bodyLink": "stránky Ke stažení",
+        "bodyAfter": "nebo z GitHub Releases a klepněte na soubor v prohlížeči či správci souborů."
+      },
+      {
+        "title": "Zapněte „Povolit z tohoto zdroje“",
+        "body": "Až vás Android vyzve, klepněte na Nastavení, zapněte Povolit z tohoto zdroje pro svůj prohlížeč a klepněte na Instalovat."
+      },
+      {
+        "title": "Udělte oprávnění jednou i pro ApkUp",
+        "body": "Při první aktualizaci aplikace uvnitř ApkUp udělte stejné oprávnění jednou aplikaci ApkUp — nebo použijte Shizuku/Root pro zcela tiché aktualizace na pozadí."
+      }
+    ],
+    "powerTitle": "Cesta pro pokročilé přes Shizuku nebo ADB",
+    "powerDesc": "Instalace přes Shizuku (Bezdrátové ladění na Androidu 11+), adb install -r ApkUp.apk z počítače nebo Root (su) využívá přímo vývojářské rozhraní instalačního systému Androidu.",
+    "generalWiki": "Obecná Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Varování • Zámek 2026 / 2027",
+    "lockTitle": "Blokuje vás 24h vývojářský zámek Google?",
+    "lockDesc": "Google Play Protect zavádí povinné ověření identity a 24hodinovou čekací lhůtu v Možnostech pro vývojáře. Zjistěte, jak trvale odemknout neověřené APK a proč podporujeme Keep Android Open.",
+    "lockBtn": "⚠ 24h zámek a Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ 24h zámek Google a Keep Android Open — ApkUp",
+    "metaDesc": "Podrobná analýza a návod k trvalému odemčení 24hodinového zámku ověření vývojářů Google (2026/2027), dopady na uživatele, obejití přes ADB/Shizuku a iniciativa Keep Android Open.",
+    "backLink": "← Zpět na Instalaci neznámých aplikací",
+    "alertPill": "KRITICKÉ UPOZORNĚNÍ • UZAMČENÍ ANDROIDU 2026 / 2027",
+    "countdownPill": "Globální spuštění: led. 2027",
+    "h1": "24h zámek Google a Keep Android Open",
+    "lead": "Android čelí největšímu omezení sideloadingu ve své historii. Od 30. září 2026 (pilotní regiony) a globálně od ledna 2027 Google Play Protect blokuje soubory APK od vývojářů, kteří Googlu nepředložili doklad totožnosti a klíče balíčků — a nutí uživatele projít skrytou 24hodinovou čekací lhůtou v Možnostech pro vývojáře.",
+    "jumpStepsBtn": "Odemknout 24h zámek krok za krokem ↓",
+    "joinKaoBtn": "Připojit se ke Keep Android Open ↗",
+    "shareBtn": "Sdílet a varovat ostatní ↗",
+    "checkerBadge": "Kontrola na 2 kliknutí",
+    "checkerTitle": "Týká se mě 24h zámek Google?",
+    "checkerQ1": "1. Zařízení používá Google Play Services / Play Protect?",
+    "checkerQ1Yes": "Ano (Standardní Android)",
+    "checkerQ1No": "Ne (GrapheneOS / Lineage / Bez Googlu)",
+    "checkerQ2": "2. Jak instalujete ApkUp / FOSS aplikace?",
+    "checkerQ2Apk": "Přímé klepnutí na APK v telefonu",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Zasaženo: Dokončete jednou níže uvedené 4 kroky „Povolit trvale“.",
+    "checkerResultAdb": "✓ Obejito: Instalace přes ADB / Shizuku / Root obcházejí 24h zámek Play Protect.",
+    "checkerResultDeGoogled": "✓ Nezasaženo: Zařízení bez Google Play Services nemají 24h zámek.",
+    "factsBadge": "Plán spuštění a fakta",
+    "factsHeading": "Co Google zavádí — a kdy",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Aktivní pilotní vynucování",
+        "body": "Google Play Protect začal vynucovat povinné ověření vývojářů v prvních pilotních zemích (včetně Brazílie, Indonésie, Singapuru a Thajska) a ve výchozím nastavení blokuje neregistrované APK."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Globální spuštění Play Protect",
+        "body": "Od ledna 2027 Google Play Services rozšiřuje toto omezení po celém světě na certifikované smartphony Android — dokonce i pro aplikace, které nikdy nebyly v Obchodě Play."
+      },
+      {
+        "date": "ID + KEY",
+        "title": "Povinný průkaz totožnosti a vazba balíčků",
+        "body": "Nezávislí autoři musí nahrát úřední doklad totožnosti, zaplatit registrační poplatek a svázat ID balíčku i podpisový certifikát každé aplikace s centrálním registrem Googlu."
+      }
+    ],
+    "whyBadge": "⚠ Proč na tom záleží",
+    "whyHeading": "Od otevřeného počítače k uzamčenému strážci brány",
+    "whyItems": [
+      {
+        "title": "1. Ztrácíte kontrolu nad vlastním hardwarem",
+        "body": "Koupili jste si a vlastníte svůj smartphone, přesto Google Play Protect na dálku rozhoduje, jaký software smí běžet, pokud neprojdete 24hodinovým čekáním."
+      },
+      {
+        "title": "2. Odrazující dopad na nezávislé a soukromé aplikace",
+        "body": "Nadšenci, bezpečnostní výzkumníci, studenti a vývojáři zaměření na soukromí, kteří nemohou nebo nechtějí odevzdat své osobní doklady Googlu, jsou automaticky označeni jako „neověření“ a blokováni."
+      },
+      {
+        "title": "3. Překážky navržené k návratu uživatelů do Obchodu Play",
+        "body": "Skutečné kontroly malwaru probíhají pomocí kryptografických podpisů a reprodukovatelného zdrojového kódu — nikoli skrýváním přepínače v Možnostech pro vývojáře s 24hodinovou prodlevou a 7denní pastí automatického resetu."
+      }
+    ],
+    "kaoTitle": "Podpořte Keep Android Open",
+    "kaoBody": "Koalice Keep Android Open dokumentuje zavádění, mobilizuje vývojáře i uživatele po celém světě a zvyšuje povědomí o otevřených mobilních ekosystémech. Sdílejte kampaň nebo se dozvíte více na jejich webu.",
+    "kaoBannerBtn": "Banner kampaně ↗",
+    "impactBadge": "Každodenní dopad • Únikové cesty",
+    "impactTitle": "Co to znamená pro vás jako uživatele",
+    "impactBody": "Bez odemčení Možností pro vývojáře může Play Protect zablokovat přímé APK z GitHubu, GitLabu, Codebergu nebo nezávislých webů. Jakmile po 24 hodinách zvolíte Povolit trvale — nebo aktualizujete přes ADB, Shizuku či Root (su) — ApkUp pokračuje v práci bez omezení.",
+    "wikiChapterBtn": "Kapitola Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Možnosti pro vývojáře • Trvalé odemčení",
+    "unlockHeading": "Jak trvale odemknout „Aplikace od neověřených vývojářů“",
+    "unlockLead": "Postupujte přesně podle těchto 4 kroků jednou na každém zařízení, abyste mohli dále instalovat ApkUp a nezávislé open-source aplikace bez budoucího blokování (kliknutím/klepnutím každý krok odškrtnete):",
+    "checklistProgress": "Průběh seznamu",
+    "resetBtn": "Resetovat",
+    "steps": [
+      {
+        "title": "Povolte Možnosti pro vývojáře (7× Číslo sestavení)",
+        "body": "Otevřete Nastavení → O telefonu (u Samsungu: Informace o softwaru) a klepněte 7krát na Číslo sestavení, dokud Android nepotvrdí „Nyní jste vývojář!“.",
+        "chips": [
+          "Nastavení",
+          "O telefonu",
+          "Číslo sestavení (7×)"
+        ],
+        "toast": "🎉 Nyní jste vývojář!"
+      },
+      {
+        "title": "Zapněte „Aplikace od neověřených vývojářů“",
+        "body": "Otevřete Nastavení → Systém → Možnosti pro vývojáře (nebo vyhledejte Možnosti pro vývojáře v Nastavení), najděte Aplikace od neověřených vývojářů a povolte Povolit aplikace od neověřených vývojářů.",
+        "chips": [
+          "Systém",
+          "Možnosti pro vývojáře",
+          "Neověření vývojáři"
+        ]
+      },
+      {
+        "title": "Potvrďte zámek obrazovky a restartujte zařízení",
+        "body": "Na výzvu ověřte svůj PIN, gesto nebo biometrii a restartujte smartphone. Povinný 24hodinový odpočet začíná ihned po restartu.",
+        "icsBtn": "📅 Uložit 24h připomenutí do kalendáře (.ics)"
+      },
+      {
+        "title": "Po 24 hodinách: Zvolte „Povolit trvale“",
+        "body": "Po uplynutí 24 hodin se vraťte do Možností pro vývojáře → Aplikace od neověřených vývojářů a vyberte Povolit trvale."
+      }
+    ],
+    "trapTitle": "⚠ Pozor na past 7denního resetu!",
+    "trapBody": "Android vedle volby Povolit trvale nabízí dočasnou 7denní možnost. Pokud zvolíte 7 dní, Android po týdnu zámek automaticky znovu zapne — a vy budete muset čekat dalších celých 24 hodin. Vždy vyberte Povolit trvale!",
+    "trapTab7d": "Pokud zvolíte „7 dní“",
+    "trapTabForever": "Pokud zvolíte „Povolit trvale“",
+    "trapRes7d": "Den 1–7: Povoleno → Den 8: ✕ Automaticky znovu zamčeno (+24h nového čekání!)",
+    "trapResForever": "Den 1+: ✓ Trvale odemčeno — žádný 7denní reset!",
+    "compareBadge": "Srovnání",
+    "compareHeading": "Uzamčený Play Protect vs. Odemčeno / ADB a Shizuku",
+    "compareThScenario": "Scénář",
+    "compareThLocked": "S aktivním 24h zámkem",
+    "compareThSafe": "Odemčeno / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "Přímý APK z prohlížeče",
+        "locked": "✕ Blokováno, pokud vývojář nemá Google ID",
+        "safe": "✓ Instaluje se normálně"
+      },
+      {
+        "scenario": "Vícezdrojové aktualizace ApkUp",
+        "locked": "⚠ Play Protect blokuje neověřené APK",
+        "safe": "✓ Všech 7 zdrojů funguje hladce"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Vývojářský kanál zůstává otevřený",
+        "safe": "✓ Tiché aktualizace na pozadí"
+      }
+    ],
+    "adbHeading": "Okamžitá vývojářská cesta (bez 24h čekání)",
+    "adbLead": "Pokud nemůžete čekat 24 hodin, můžete ApkUp okamžitě nainstalovat z libovolného PC přes ADB (USB nebo Bezdrátové ladění) a poté v ApkUp zapnout Shizuku nebo Root:",
+    "copy": "Kopírovat",
+    "copied": "Zkopírováno ✓",
+    "backUnknownBtn": "← Průvodce neznámými aplikacemi",
+    "generalWikiBtn": "Obecná Wiki →",
+    "quickJump": "Řešení 24h ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki a průvodci — ApkUp",
+    "metaDesc": "Kompletní 22kapitolová referenční dokumentace ApkUp pokrývající zdroje aktualizací, F-Droid Index V2, PAT tokeny, tiché aktualizace Shizuku a Root, import Obtainium JSON, sideloading, 24h zámek Google a řešení problémů.",
+    "h1": "ApkUp Wiki a dokumentace",
+    "lead": "Všech 22 oficiálních průvodců na jednom prohledávatelném místě — přepínejte kapitoly vlevo nebo vyhledávejte napříč tématy níže.",
+    "langNote": "Poznámka: Úplné referenční články níže jsou synchronizovány z anglické GitHub Wiki. Shrnutí kapitol, kroky rychlého startu a tabulky jsou lokalizovány do vašeho jazyka.",
+    "searchPlaceholder": "Prohledat všech 22 průvodců (např. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Prohledat průvodce Wiki",
+    "prevMatchAria": "Předchozí shoda",
+    "nextMatchAria": "Další shoda",
+    "tocBtn": "Obsah (12 kapitol)",
+    "techGroup": "Technický přehled",
+    "minRead": "min čtení",
+    "openOnGithub": "Přečíst celý článek na GitHub Wiki ↗",
+    "chapters": {
+      "home": {
+        "title": "Přehled a rychlý start",
+        "lead": "ApkUp je klientský vícezdrojový aktualizátor aplikací pro Android 10–17 (API 29+). Kontroluje, ověřuje a instaluje aktualizace napříč 7 ekosystémy bez telemetrie či vývojářských serverů.",
+        "cards": [
+          {
+            "badge": "Souhlas na prvním místě",
+            "title": "Nulová síťová komunikace před výběrem zdrojů",
+            "body": "Při prvním spuštění zobrazí ApkUp výslovný dialog Vyberte zdroje aktualizací. Přes HTTPS se dotazují pouze zdroje, které povolíte."
+          },
+          {
+            "badge": "3 hlavní karty",
+            "title": "Aplikace, Aktualizace a Nastavení",
+            "body": "Spravujte nainstalované uživatelské/systémové aplikace a sledované položky v Aplikacích, spouštějte jednotlivé či dávkové aktualizace v Aktualizacích a nastavujte zdroje, plány i zálohy v Nastavení."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Kryptografická ochrana podpisu a ABI",
+            "body": "Každý stažený APK nebo balíček .apkm je před instalací ověřen vůči nainstalovanému podpisovému certifikátu, minSdk a CPU ABI."
+          },
+          {
+            "badge": "Android 10–17 a 9 jazyků",
+            "title": "Požadavky, jazyky a volitelná automatizace",
+            "body": "Běží na Androidu 10.0+ (API 29+) v 9 jazycích (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Funguje se standardními výzvami Androidu nebo tiše se Shizuku / Root (su)."
+          }
+        ],
+        "stepsTitle": "Rychlý start po prvním spuštění ve 3 krocích",
+        "steps": [
+          {
+            "title": "Vyberte aktivní zdroje aktualizací",
+            "body": "V úvodním průvodci povolte F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror nebo Google Play Store (kdykoli upravitelné v Nastavení)."
+          },
+          {
+            "title": "Seřaďte prioritu zdrojů a volitelně připněte aplikace",
+            "body": "Přetažením upravte preferované pořadí zdrojů v Nastavení (např. GitHub → F-Droid → Play Store → APKMirror) nebo připněte konkrétní aplikace v Aplikacích."
+          },
+          {
+            "title": "Skenujte a aktualizujte (interaktivně nebo tiše)",
+            "body": "Potažením obnovte v Aktualizacích, zkontrolujte poznámky k vydání či uložte APK přes Detail a instalujte jednotlivě nebo klepněte na Instalovat vše."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Zdroje aktualizací, propojení repozitářů a ochrana podpisu",
+        "lead": "Jak ApkUp dotazuje jednotlivé zdroje, jak funguje vlastní 3cestné propojení repozitářů a proč při změně ekosystému dochází k neshodám podpisu.",
+        "cards": [
+          {
+            "badge": "Priorita a připnutí",
+            "title": "Globální pořadí priorit s automatickou zálohou",
+            "body": "ApkUp vyhodnocuje povolené zdroje podle vašeho seznamu priorit. Připnutí aplikace upřednostní daný zdroj jako první a čistě přejde na zálohu, pokud není aktualizace dostupná."
+          },
+          {
+            "badge": "3cestné propojení",
+            "title": "Vlastní odkazy GitHub, GitLab a Codeberg / Forgejo",
+            "body": "Propojte jakoukoli nainstalovanou či sledovanou aplikaci s owner/repo, víceúrovňovými podskupinami GitLab (group/sub/project) nebo vlastními instancemi GitLab/Forgejo."
+          },
+          {
+            "badge": "Filtrování souborů",
+            "title": "Výběr ABI, varianta FOSS a Regex filtry",
+            "body": "Automaticky vybírá soubory arm64-v8a / armeabi-v7a / x86_64 před univerzálními APK, upřednostňuje varianty FOSS/fdroid, je-li povoleno, a podporuje vlastní Regex filtry."
+          },
+          {
+            "badge": "Ochrana podpisu",
+            "title": "Proč Android blokuje změny certifikátů mezi zdroji",
+            "body": "Oficiální sestavení F-Droid jsou podepsána klíčem F-Droid, zatímco sestavení z GitHub/Play/IzzyOnDroid používají klíč vývojáře. ApkUp odhalí neshodu před instalací a stále dovolí Uložit APK."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Zdroj",
+          "h2": "Protokol a ověřování",
+          "h3": "Speciální možnosti"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + dávkový GraphQL (s volitelným PAT)",
+            "col3": "Vestavěné vazby FOSS, vlastní owner/repo, samoaktualizace SHA256SUMS"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com i vlastní server + volitelný PAT)",
+            "col3": "Podporuje vnořené víceúrovňové cesty podskupin (group/sub/project)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Releases API (codeberg.org a vlastní hostitelé)",
+            "col3": "Přímé vyhledání souborů s filtrováním ABI a Regex"
+          },
+          {
+            "col1": "F-Droid & IzzyOnDroid",
+            "col2": "Podepsaný Index V2 (entry.jar) + záložní Index V1",
+            "col3": "Přírůstkové rozdíly RFC 7396, připnutí X.509 TOFU, čistě místní porovnání"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/Kanály + vestavěný záložní Cloudflare WebView",
+            "col3": "Přímé rozbalení .apk a .apkm balíčků s 10min prodlevou pro aplikaci"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Přímá anonymní relace na zařízení (bez přihlášení Google a bez externího serveru)",
+            "col3": "Minimalizovaný profil zařízení (ABI, SDK, hustota, jazyk) a zotavení z HTTP 429"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "Repozitáře F-Droid a Index V2",
+        "lead": "ApkUp disponuje nativním enginem F-Droid Index V2 s přírůstkovými rozdíly RFC 7396 JSON Merge Patch, kryptografickým ověřením certifikátů JAR a předvolbami na 1 klepnutí.",
+        "cards": [
+          {
+            "badge": "Rozdíly RFC 7396",
+            "title": "Až o 95 % nižší datová spotřeba při opakovaných kontrolách",
+            "body": "Namísto stahování celého přes 50 MB velkého indexu pokaždé ApkUp ověří entry.jar a použije pouze malý rozdíl JSON od poslední kontroly."
+          },
+          {
+            "badge": "Připnutí X.509 TOFU",
+            "title": "Kryptografické ověření otisku",
+            "body": "JAR podpisy repozitářů jsou ověřovány vůči připnutému 64znakovému hexadecimálnímu otisku X.509 SHA-256. Jakýkoli pozměněný index nebo rozdíl je okamžitě odmítnut."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Předvolba repozitáře",
+          "h2": "Oficiální URL indexu",
+          "h3": "Otisk certifikátu SHA-256 (prefix)"
+        },
+        "deepDives": [
+          {
+            "q": "Jak přidat libovolný vlastní HTTPS repozitář F-Droid",
+            "a": "Otevřete Nastavení → Zdroje aktualizací → IzzyOnDroid / F-Droid → Přidat vlastní repozitář. Můžete vložit celý odkaz F-Droid včetně ?fingerprint=<64-hex> nebo nechat otisk při prvním přidání prázdný, aby ApkUp ověřil podpis JAR a připnul otisk metodou Trust-On-First-Use (TOFU)."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "Nastavení osobních přístupových tokenů pro GitHub, GitLab a Codeberg",
+        "lead": "Veřejné repozitáře fungují ihned bez tokenů. Přidání tokenu pouze pro čtení odstraní limity API (60 → 5 000 požadavků/h na GitHubu) a zapne dávkové dotazy GraphQL.",
+        "cards": [
+          {
+            "badge": "5 000 pož./h + GraphQL",
+            "title": "Podrobný token GitHub (Pouze pro čtení)",
+            "body": "Vytvořte Fine-grained token na github.com/settings/personal-access-tokens s Public Repositories (read-only) — bez práv zápisu. ApkUp token ověří a ukáže zbývající kvótu živě."
+          },
+          {
+            "badge": "Rozsah read_api",
+            "title": "Tokeny GitLab a Codeberg / Forgejo",
+            "body": "Pro GitLab vytvořte osobní token s oprávněním read_api. Pro Codeberg nebo vlastní Forgejo vygenerujte token pouze pro čtení v Nastavení uživatele → Aplikace."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Hardwarové šifrování a odstraňování při přesměrování",
+            "body": "Tokeny jsou lokálně šifrovány pomocí Google Tink (AES-256-GCM) v Android Keystore. OkHttp interceptor v ApkUp přísně odstraňuje hlavičky Authorization při každém přesměrování na jiný server."
+          },
+          {
+            "badge": "Test jedním klepnutím",
+            "title": "Vestavěný list ověření tokenu",
+            "body": "Klepněte na Ověřit token v Nastavení → Zdroje aktualizací → GitHub / GitLab pro okamžité potvrzení platnosti, účtu a zbývající kvóty API."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Nastavení Shizuku (Rychlý průvodce)",
+        "lead": "Shizuku je zcela volitelné — standardní instalace Androidu fungují i bez něj. Propojení se Shizuku umožní tiché bezobslužné aktualizace na pozadí na zařízeních s Androidem 11+ bez rootu.",
+        "stepsTitle": "Nastavení přes Bezdrátové ladění (Android 11+ — bez PC a Rootu)",
+        "steps": [
+          {
+            "title": "Nainstalujte Shizuku a povolte Možnosti pro vývojáře",
+            "body": "Nainstalujte oficiální aplikaci Shizuku (z Google Play nebo GitHubu) a 7krát klepněte na Číslo sestavení v Nastavení Androidu → O telefonu."
+          },
+          {
+            "title": "Spárujte Shizuku s Bezdrátovým laděním",
+            "body": "Připojte se k Wi-Fi, klepněte v Shizuku na Párování, otevřete Možnosti pro vývojáře → Bezdrátové ladění → Spárovat zařízení pomocí párovacího kódu a zadejte 6místný kód do oznámení."
+          },
+          {
+            "title": "Spusťte Shizuku a autorizujte ApkUp",
+            "body": "Klepněte v Shizuku na Spustit, poté otevřete ApkUp → Nastavení → Instalace a automatizace → zapněte Použít Shizuku pro instalace na pozadí a klepněte na Povolit."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternativa: Spuštění Shizuku přes PC (ADB) nebo Root",
+            "a": "Na Androidu 10 (nebo pokud dáváte přednost USB ladění) spusťte z počítače \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\". Na rootnutých zařízeních stačí v Shizuku zvolit \"Start (for rooted devices)\" — nebo použít přímý Root (su) instalátor v ApkUp."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku a instalace na pozadí (Architektura a ochrany)",
+        "lead": "Podrobný pohled na to, jak ApkUp řídí bezobslužné instalace na pozadí, záložní režim Root (su), ochrany Wi-Fi/nabíjení, časová okna a návraty verzí.",
+        "cards": [
+          {
+            "badge": "IPC kanál",
+            "title": "Zvýšená relace PackageInstaller přes Binder",
+            "body": "Po úspěšných kontrolách apksig v2/v3 a ABI streamuje ApkUp ověřený APK (nebo rozbalené části .apkm) do zvýšené relace PackageInstaller přes Shizuku Binder IPC nebo su pm install-create."
+          },
+          {
+            "badge": "Bezpečnost samoaktualizace",
+            "title": "Odložená samoaktualizace na konci dávky",
+            "body": "Při aktualizaci více aplikací včetně samotného ApkUp nainstaluje ApkUp nejprve všechny ostatní aplikace a svou vlastní aktualizaci naplánuje až na konec, aby běžící úloha nebyla ukončena uprostřed dávky."
+          },
+          {
+            "badge": "Časová okna",
+            "title": "Aktivní hodiny, klidové hodiny a automatické dohnání",
+            "body": "Omezte kontroly na pozadí a auto-aktualizace na aktivní okno (např. 02:00–06:00 při nabíjení na Wi-Fi). Odložené kontroly se automaticky doženou v nejbližším povoleném okně."
+          },
+          {
+            "badge": "2 GB trezor pro návrat",
+            "title": "Automatické zálohy před aktualizací a návrat na 1 klepnutí",
+            "body": "Když jsou zapnuty zálohy pro návrat, ApkUp před instalací aktualizace archivuje nainstalovaný základní + rozdělené APK v soukromém úložišti (až 2 GB LRU)."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Jak funguje přímý návrat s Rootem (-r -d) oproti průvodcovanému návratu bez Rootu",
+            "a": "Android běžně blokuje snížení verze bez předchozí odinstalace. S Rootem (su) dokáže ApkUp provést přímý downgrade (pm install -r -d) se zachováním dat aplikace. Bez Rootu vás ApkUp provede čistým dvoukrokovým postupem: odinstalací novější verze a okamžitou reinstalací zálohovaného předchozího APK (nebo exportem do Stažených)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Průvodce migrací a synchronizací Obtainium",
+        "lead": "Plynule importujte stávající konfigurace aplikací z Obtainium, vlastní repozitáře F-Droid a sledované položky do ApkUp — nebo exportujte své vlastní vazby zpět do Obtainium JSON.",
+        "stepsTitle": "Migrace z Obtainium ve 3 krocích",
+        "steps": [
+          {
+            "title": "Exportujte svůj JSON v Obtainium",
+            "body": "V Obtainium otevřete Import/Export → Obtainium Export a uložte konfigurační soubor JSON (nebo jej nejprve otestujte offline na naší stránce Kontrola zdrojů)."
+          },
+          {
+            "title": "Otevřete interaktivní náhled importu v ApkUp",
+            "body": "V ApkUp přejděte na Nastavení → Pokročilá nastavení → Zálohování a export → Import Obtainium / ObtainX a vyberte svůj soubor JSON."
+          },
+          {
+            "title": "Zkontrolujte nalezené vazby, F-Droid repozitáře a sledované položky",
+            "body": "ApkUp zobrazí náhled propojení pro nainstalované aplikace (GitHub, podskupiny GitLab, Codeberg), vlastní repozitáře F-Droid a nenainstalované aplikace (přidatelné do sledovaných jedním klepnutím)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Správa aplikací, sledování, filtry, plány a zálohování",
+        "lead": "Ovládněte každodenní nástroje ApkUp: sledování nenainstalovaných aplikací, předběžné kanály, 24h chytrou mezipaměť, SAF export APK a kompletní zálohy JSON.",
+        "cards": [
+          {
+            "badge": "Sledované + App Watcher",
+            "title": "Sledujte vydání aplikací ještě před jejich instalací",
+            "body": "Klepněte na tlačítko + v Aplikacích pro sledování libovolné aplikace z GitHubu, GitLabu, Codebergu, F-Droidu nebo APKMirror bez instalace, označení verzí jako Viděno nebo import z App Watcher."
+          },
+          {
+            "badge": "Předběžné kanály",
+            "title": "Výběrová podpora Beta, RC, Alpha a Nightly",
+            "body": "Udržujte systém ve výchozím nastavení stabilní a povolte sestavení Beta, Release Candidate (RC), Alpha nebo Nightly buď globálně, nebo jednotlivě pro vybrané aplikace."
+          },
+          {
+            "badge": "24h mezipaměť a Uložit APK",
+            "title": "Okamžité opakování bez nového stahování a SAF export",
+            "body": "Ověřená stažení zůstávají připravena v soukromé mezipaměti 24 hodin. Pomocí Uložit APK v Detailu exportujte jednotlivé soubory .apk nebo balíčky .apks do Download/ApkUp/ či vlastní složky."
+          },
+          {
+            "badge": "Úplná záloha JSON",
+            "title": "Přenosná nastavení a očištěné diagnostické protokoly",
+            "body": "Exportujte priority zdrojů, připnuté a skryté aplikace, vlastní repozitáře a plány jako zálohu JSON (tokeny jsou z bezpečnostních důvodů vynechány) a exportujte protokoly .txt bez tokenů pro ladění."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Řešení chyb zdrojů a časté dotazy",
+        "lead": "Rychlá přehledová tabulka pro každý síťový stavový kód, limit požadavků, kontrolu Cloudflare a chybu instalátoru — s přímým řešením.",
+        "tableHeaders": {
+          "h1": "Chyba / Příznak",
+          "h2": "Příčina",
+          "h3": "Řešení v ApkUp"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Dosažen limit neověřených IP požadavků na GitHub (60 požadavků/hodinu)",
+            "col3": "Přidejte v Nastavení osobní přístupový token GitHub pouze pro čtení (zvedne limit na 5 000/h + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Na APKMirror je aktivní ochrana proti botům nebo prodleva pro aplikaci",
+            "col3": "Dokončete automatickou kontrolu ve vestavěném WebView nebo zkontrolujte Nastavení → Stav zdrojů a prodlevy"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Dočasné omezení rychlosti pro anonymní Play Store",
+            "col3": "ApkUp automaticky počká a zkusí to znovu s novým anonymním tokenem relace"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Vypršelý, odvolaný nebo poškozený osobní přístupový token",
+            "col3": "Otevřete Nastavení → Zdroje aktualizací → GitHub → Ověřit token a nahraďte jej nebo smažte"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Podskupiny)",
+            "col2": "Neúplná cesta podskupiny nebo soukromý repozitář bez tokenu",
+            "col3": "Zadejte úplnou cestu group/subgroup/project (plus token read_api pro soukromé repozitáře)"
+          },
+          {
+            "col1": "Neshoda otisku F-Droid",
+            "col2": "Certifikát indexu JAR neodpovídá připnutému otisku SHA-256",
+            "col3": "Ověřte oficiální URL repozitáře a ?fingerprint= před opětovným připnutím v Nastavení"
+          },
+          {
+            "col1": "Zablokovaná neshoda podpisu",
+            "col2": "Aktualizační APK je podepsán jiným klíčem vývojáře/F-Droid než nainstalovaná aplikace",
+            "col3": "Připněte aplikaci k jejímu původnímu zdroji nebo použijte Uložit APK a čistě přeinstalujte při změně ekosystému"
+          },
+          {
+            "col1": "Nekompatibilní ABI / minSdk",
+            "col2": "Soubor vydání vyžaduje novější verzi Androidu nebo jinou architekturu CPU",
+            "col3": "ApkUp automaticky blokuje nekompatibilní soubory, aby zabránil smyčkám neúspěšných instalací"
+          },
+          {
+            "col1": "Shizuku odpojeno",
+            "col2": "Služba Shizuku na pozadí se zastavila po restartu zařízení nebo změně Wi-Fi",
+            "col3": "Spusťte Shizuku znovu přes Bezdrátové ladění (nebo povolte bezdrátové automatické spuštění uvnitř Shizuku)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "Kontrolní součty SHA-256 a ověření podpisu APK",
+        "lead": "Co jsou kontrolní součty SHA-256, proč vás chrání před podvrženými soubory a jak ověřit APK na Windows, macOS, Linuxu i Androidu.",
+        "cards": [
+          {
+            "badge": "Otisk",
+            "title": "Co je SHA-256?",
+            "body": "64znakový kryptografický otisk souboru APK. Změna jediného bajtu vytvoří zcela odlišný hash."
+          },
+          {
+            "badge": "Automaticky",
+            "title": "Podpis APK v2/v3",
+            "body": "Uvnitř ApkUp je podpisový certifikát každé aktualizace před instalací automaticky ověřen oproti nainstalované aplikaci."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Instalace neznámých aplikací v Androidu",
+        "lead": "Podrobný návod pro klasické oprávnění „Instalovat neznámé aplikace“ a instalace pro pokročilé přes Shizuku, ADB a Root.",
+        "cards": [
+          {
+            "badge": "30 s",
+            "title": "Klasický Android Sideloading",
+            "body": "Klepněte na stažený APK, na výzvu otevřete Nastavení, povolte „Povolit z tohoto zdroje“ a nainstalujte."
+          },
+          {
+            "badge": "Pokročilý",
+            "title": "Shizuku, ADB a Root (su)",
+            "body": "Použijte Shizuku (Bezdrátové ladění), adb install -r nebo Root (su) pro plynulé instalace na pozadí."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "24h zámek Google a Keep Android Open",
+        "lead": "Jak trvale odemknout 24hodinovou čekací lhůtu Googlu (2026/2027) v Možnostech pro vývojáře („Povolit trvale“), proč F-Droid kritizuje ověřování ID a kampaň Keep Android Open.",
+        "cards": [
+          {
+            "badge": "24h zámek",
+            "title": "Postup v Možnostech pro vývojáře Google (2026/2027)",
+            "body": "Povolte Možnosti pro vývojáře (7× Číslo sestavení) → Povolit aplikace od neověřených vývojářů → Restart → Po 24h zvolte „Povolit trvale“."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid a keepandroidopen.org",
+            "body": "F-Droid sestavuje reprodukovatelné open-source APK bez nucení anonymních vývojářů k odevzdávání dokladů totožnosti Googlu."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Přístupnost a Přístupný režim",
+        "lead": "Jak zapnout Přístupný režim, nastavit vysoce kontrastní solární motiv Auto / Světlý / Tmavý a používat TalkBack nebo ovládání jedním klepnutím."
+      },
+      "tech-sources": {
+        "title": "Technika: Zdroje aktualizací, síťování a analýza",
+        "lead": "Technický přehled vícezdrojové agregace, gplayapi, F-Droid Index-V2 (RFC 7396), zpracování APKMirror .apkm a Cloudflare a Git platforem."
+      },
+      "tech-install": {
+        "title": "Technika: Instalace, Shizuku, Root a WorkManager",
+        "lead": "Technický přehled UpdateDownloadWorker, 24h mezipaměti, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller a záloh pro návrat."
+      },
+      "tech-security": {
+        "title": "Technika: Bezpečnost, kryptografie a soukromí",
+        "lead": "Technický přehled ApkIntegrityVerifier (podpisy v2/v3, SHA-256, ochrana před downgradem), Google Tink AES-256-GCM, ochrany Zip-Slip a cenzury AppJournal."
+      },
+      "tech-ui": {
+        "title": "Technika: Uživatelské rozhraní, přístupnost a architektura webu",
+        "lead": "Technický přehled Material 3 Expressive Compose UI, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, vícejazyčného webu Astro a check-a11y.mjs."
+      },
+      "tech-cicd": {
+        "title": "Technika: CI/CD, vydání jednoho artefaktu a kontrolní součty",
+        "lead": "Technický přehled sémantického verzování, PR CI bran, kanonického podepisování v release.yml, SHA256SUMS, samoaktualizátoru a distribuce na zrcadla."
+      },
+      "tech-versioning": {
+        "title": "Technika: Standard verzování (Starší vs. SemVer 2.0.0)",
+        "lead": "Technické srovnání staršího verzování ApkUp (do v1.46.0) a SemVer 2.0.0 (v1.47.0+), version.properties, priority samoaktualizátoru, pravidel Major a izolace worktree."
+      },
+      "tech-storage": {
+        "title": "Technika: Ukládání dat, předvolby, zálohy, protokoly a widget",
+        "lead": "Technický přehled seznamu povolených v SecurePrefsStore, CachedUpdateSnapshot, schématu JSON ApkUpBackupConfig, AppJournal a UpdatesWidgetProvider (Náhled)."
+      },
+      "tech-build": {
+        "title": "Technika: Sestavovací systém, R8 a automatizované testy",
+        "lead": "Technický přehled variant Gradle, zmenšení/obfuskace R8, 413+ jednotkových testů (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) a lintDebug."
+      },
+      "tech-i18n": {
+        "title": "Technika: Lokalizace, Weblate a pipeline zdrojů",
+        "lead": "Technický přehled parity strings.xml a webového i18n, Hosted Weblate, parseru seznamu změn, metadat Fastlane a adaptivních SVG."
+      },
+      "licensing": {
+        "title": "Licencování a oznámení třetích stran",
+        "lead": "GPL-3.0-or-later, zděděný kód APKUpdater, praktické příklady slabých copyleft licencí a co musí distributoři poskytovat pro závislosti."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Prohlášení o přístupnosti — ApkUp",
+    "metaDesc": "Závazek k přístupnosti, stav shody s WCAG 2.2 AA a EN 301 549, podpora Android TalkBack / Voice Access, známá omezení a proces zpětné vazby pro ApkUp.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Prohlášení o přístupnosti",
+    "lead": "ApkUp je navržen pro spolehlivé ovládání pomocí Android TalkBack, Voice Access, Přepínače (Switch Access), hardwarových klávesnic a zvětšení obrazovky — jak v aplikaci pro Android, tak na tomto webu.",
+    "statusTitle": "Stav shody a datum auditu",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Jak aplikace ApkUp pro Android, tak doprovodný web cílí na plnou shodu s WCAG 2.2 úrovně AA, EN 301 549, pokyny pro přístupnost Androidu a WAI-ARIA 1.2 (poslední úplný audit: 24. listopadu 2026).",
+    "appTitle": "Funkce přístupnosti v aplikaci Android",
+    "appLead": "Ověřeno v Aktualizacích, Aplikacích, Nastavení, úvodních dialozích, spodních listech a systémových oznámeních:",
+    "appItems": [
+      "Úplná sémantika Jetpack Compose s popisnými štítky contentDescription, seskupenými kartami aktualizací, nadpisy a oznámeními živých oblastí pro skenování, fronty a stahování.",
+      "Soulad s WCAG 2.5.3 Label-in-Name pro Voice Access a alternativy kliknutím/vlastní akcí pro potažení k obnovení, dlouhý stisk pro hromadný výběr a přeuspořádání zdrojů přetažením.",
+      "Minimální dotykové plochy 48 dp na interaktivních prvcích, nastavitelná velká 2sloupcová mřížka aplikací (předvolená v motivu Přístupnost), čistý průchod fokusem a spodní listy ovladatelné z klávesnice.",
+      "Standardní světlá a tmavá paleta Material 3 podle WCAG 2.2 AA (>= 4.5:1) plus vyhrazený motiv Přístupnost AAA (>= 7.0:1) s offline solárním přepínáním východu/západu slunce, ostrými 1,5 dp okraji a automatickým pozastavením Dynamic Color.",
+      "Čistě respektuje nastavení omezení pohybu v Androidu napříč animacemi, efekty načítání i vizuálními přechody."
+    ],
+    "webTitle": "Funkce přístupnosti webových stránek",
+    "webLead": "Vytvořeno pomocí sémantického HTML5 a nativních ovládacích prvků ARIA bez externích závislostí napříč všemi jazyky:",
+    "webItems": [
+      "Sémantické orientační body, odkaz pro přeskočení k obsahu, nabídky/karty/dialogy ovladatelné klávesnicí a viditelné 3 px indikátory fokusu.",
+      "Pozastavitelná ukázka snímků respektující prefers-reduced-motion spolu se zvětšením obrázků z klávesnice a obnovením fokusu po zavření dialogu.",
+      "Třícestný přepínač motivů (Tmavý, Světlý a vysoce kontrastní solární režim WCAG 2.2 AAA >= 7.0:1) ověřený pro text, akcenty, chyby, štítky zkopírování i okraje.",
+      "Responzivní přeskupení rozvržení až do šířky výřezu 320 px a 400% přiblížení v prohlížeči bez pastí vodorovného posouvání.",
+      "Lokalizovaná rozhraní s přesnými atributy lang na úrovni dokumentu i sekcí a tabulkami kódu a srovnání posouvatelnými z klávesnice."
+    ],
+    "limitsTitle": "Známá omezení a průběžné testování",
+    "limitsBody": "Poznámky k vydání třetích stran stahované dynamicky z externích repozitářů (například GitHub nebo GitLab) píší externí vývojáři a mohou mít různé formátování. Systémové dialogy OS Android (Možnosti pro vývojáře, Instalovat neznámé aplikace a párování Shizuku) závisí na uživatelském rozhraní výrobce zařízení. Manuální ověřování pomocí TalkBack a Voice Access napříč nadstavbami Androidu nadále pokračuje.",
+    "soloTitle": "Osobní vzkaz od samostatného vývojáře",
+    "soloBody": "ApkUp vytváří jediný nezávislý vývojář. Snažím se implementovat každou funkci co nejpřístupněji podle svého nejlepšího vědomí a svědomí — a přitom se neustále učím. Přístupnost v aplikaci i na webu je nepřetržitá snaha a jsem upřímně vděčný za každý jednotlivý tip, radu nebo pomocnou ruku od komunity prostřednictvím našich Issues nebo Discussions! ❤️",
+    "soloIssuesCta": "GitHub Issues (Tipy a chyby) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Nápady a zpětná vazba) ↗",
+    "feedbackTitle": "Nahlásit bariéru přístupnosti",
+    "feedbackLead": "Našli jste neoznačené tlačítko, klávesnicovou past, text s nízkým kontrastem nebo problém se čtečkou obrazovky v ApkUp či na tomto webu? Nahlaste jej prosím přímo na GitHubu.",
+    "feedbackCta": "Otevřít Issue přístupnosti na GitHubu ↗",
+    "feedbackSecondary": "Přečíst technické zásady (ACCESSIBILITY.md) ↗"
+  }
+}

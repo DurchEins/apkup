@@ -28,7 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Automated WCAG 2.2 AA contrast & 9-locale accessibility string resource verification.
+ * Automated WCAG 2.2 AA contrast & 34-locale accessibility string resource verification.
  */
 class AccessibilityAuditTest {
 
@@ -165,17 +165,41 @@ class AccessibilityAuditTest {
     }
 
     @Test
-    fun `All 9 Android locale string files parse cleanly and define every accessibility label`() {
+    fun `All 34 Android locale string files parse cleanly and define every accessibility label`() {
         val localeDirs = listOf(
             "values",
             "values-de",
+            "values-bg",
+            "values-ca",
+            "values-cs",
+            "values-da",
+            "values-el",
             "values-es",
+            "values-et",
+            "values-fi",
             "values-fr",
+            "values-ga",
+            "values-hr",
             "values-hu",
+            "values-is",
             "values-it",
             "values-ja",
+            "values-lt",
+            "values-lv",
+            "values-mt",
+            "values-nb",
+            "values-nl",
+            "values-pl",
             "values-pt",
+            "values-ro",
             "values-ru",
+            "values-sk",
+            "values-sl",
+            "values-sq",
+            "values-sr",
+            "values-sv",
+            "values-tr",
+            "values-uk",
             "values-zh-rCN"
         )
         val requiredKeys = listOf(
