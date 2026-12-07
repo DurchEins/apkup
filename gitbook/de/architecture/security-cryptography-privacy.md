@@ -30,6 +30,7 @@ Diese Seite dokumentiert ApkUps mehrschichtiges Sicherheitsmodell (*Defense-in-D
 
 - **`.apkm`-Split-Archiv-Härtung:** Beim Entpacken werden kanonische Pfade gegen **Zip-Slip**-Directory-Traversal geprüft sowie harte Byte-Obergrenzen pro Eintrag und Gesamtgröße gegen **Dekompressions-Bomben** im privaten App-Speicher erzwungen.
 - **Tapjacking-Schutz:** Kritische Bestätigungsschaltflächen filtern verdeckte Berührungen (`filterTouchesWhenObscured`).
+- **Verifizierte App-Links & Deep-Link-Härtung:** Verifizierte App-Links (`https://durcheins.github.io/apkup/open/`) prüfen über `https://durcheins.github.io/.well-known/assetlinks.json` gegen das offizielle Release-Signaturzertifikat. Eingehende `fdroidrepo://`-, `fdroidrepos://`-, `obtainium://`- und App-Link-Intents laufen durch `DeepLinkParser` (`https://`-Pflicht, SSRF-Sperre `allowLanHosts = false`, Nutzlast-/Paketprüfung sowie Ignorieren von `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), werden über `onNewIntent` einmalig konsumiert und erfordern vor dem Import immer ein explizites Bestätigungs-Sheet.
 - **Bereinigte Diagnose-Logs (`AppJournal`):** Diagnose-Exporte schwärzen vor dem Speichern automatisch Tokens, Authorization-Header und sensible URL-Parameter.
 
 ## Offizielle Richtlinien

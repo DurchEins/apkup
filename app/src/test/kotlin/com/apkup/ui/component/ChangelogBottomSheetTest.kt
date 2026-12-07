@@ -166,11 +166,11 @@ class ChangelogBottomSheetTest {
             File("app/src/main/assets/changelog")
         ).first { it.exists() }
 
-        listOf("1.49_de.md", "1.49_en.md").forEach { fileName ->
+        listOf("1.50_de.md", "1.50_en.md").forEach { fileName ->
             val raw = File(assetDir, fileName).readText(Charsets.UTF_8)
-            val doc = parseChangelogDocument(raw, "1.49.0+263")
+            val doc = parseChangelogDocument(raw, "1.50.0+266")
             assertEquals("Expected 3 real month sections (December, November & October) in $fileName", 3, doc.monthSections.size)
-            assertTrue("Expected at least 1 December release in $fileName", doc.monthSections[0].releases.isNotEmpty())
+            assertTrue("Expected at least 2 December releases in $fileName", doc.monthSections[0].releases.size >= 2)
             val latestRelease = doc.monthSections[0].releases.first()
             val expectedSideNote = if (fileName.endsWith("_de.md")) "Kleine Randnotiz" else "Quick Side Note"
             assertEquals("Expected closing side note in $fileName", expectedSideNote, latestRelease.entries.last().title)

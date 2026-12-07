@@ -46,13 +46,59 @@ object ApkManifestRangeReader {
         val parsed = apkUrl.trim().toHttpUrlOrNull() ?: return@withContext null
         if (!isAllowedApkUrl(parsed, allowLoopbackForTest)) return@withContext null
 
-        val tailResult = fetchRange(
+        val headProbe = probeApkHead(
             okHttpClient = okHttpClient,
             url = parsed,
-            rangeHeader = "bytes=-$MAX_TAIL_BYTES",
-            maxBytes = MAX_TAIL_BYTES,
             allowLoopbackForTest = allowLoopbackForTest
-        ) ?: return@withContext null
+        )
+        var targetUrl = headProbe?.finalUrl ?: parsed
+        val tailResult = if (headProbe?.contentLength != null && headProbe.contentLength > 0L) {
+            val total = headProbe.contentLength
+            val start = maxOf(0L, total - MAX_TAIL_BYTES)
+            val end = total - 1L
+            fetchRangeAttempt(
+                okHttpClient = okHttpClient,
+                url = targetUrl,
+                rangeHeader = "bytes=$start-$end",
+                maxBytes = MAX_TAIL_BYTES,
+                allowLoopbackForTest = allowLoopbackForTest
+            ).result
+        } else {
+            val suffixAttempt = fetchRangeAttempt(
+                okHttpClient = okHttpClient,
+                url = targetUrl,
+                rangeHeader = "bytes=-$MAX_TAIL_BYTES",
+                maxBytes = MAX_TAIL_BYTES,
+                allowLoopbackForTest = allowLoopbackForTest
+            )
+            if (suffixAttempt.result != null) {
+                suffixAttempt.result
+            } else if (suffixAttempt.statusCode == 501 || suffixAttempt.statusCode == 416) {
+                val retryHead = probeApkHead(
+                    okHttpClient = okHttpClient,
+                    url = suffixAttempt.finalUrl ?: targetUrl,
+                    allowLoopbackForTest = allowLoopbackForTest
+                )
+                val retryTotal = retryHead?.contentLength
+                if (retryHead != null && retryTotal != null && retryTotal > 0L) {
+                    targetUrl = retryHead.finalUrl
+                    val start = maxOf(0L, retryTotal - MAX_TAIL_BYTES)
+                    val end = retryTotal - 1L
+                    fetchRangeAttempt(
+                        okHttpClient = okHttpClient,
+                        url = targetUrl,
+                        rangeHeader = "bytes=$start-$end",
+                        maxBytes = MAX_TAIL_BYTES,
+                        allowLoopbackForTest = allowLoopbackForTest
+                    ).result
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
+        } ?: return@withContext null
+        targetUrl = tailResult.finalUrl
 
         val tail = tailResult.bytes
         val eocdIndex = findEocdOffset(tail) ?: return@withContext null
@@ -72,7 +118,7 @@ object ApkManifestRangeReader {
             val cdRangeEnd = cdOffset + cdSize - 1L
             fetchRange(
                 okHttpClient = okHttpClient,
-                url = parsed,
+                url = targetUrl,
                 rangeHeader = "bytes=$cdOffset-$cdRangeEnd",
                 maxBytes = MAX_CD_BYTES,
                 allowLoopbackForTest = allowLoopbackForTest
@@ -101,7 +147,7 @@ object ApkManifestRangeReader {
             if (clampedEnd < lfhOffset) return@withContext null
             val lfhResult = fetchRange(
                 okHttpClient = okHttpClient,
-                url = parsed,
+                url = targetUrl,
                 rangeHeader = "bytes=$lfhOffset-$clampedEnd",
                 maxBytes = lfhRequestMaxBytes + 4096L,
                 allowLoopbackForTest = allowLoopbackForTest
@@ -322,19 +368,29 @@ object ApkManifestRangeReader {
         return null
     }
 
+    private data class HeadProbeResult(
+        val finalUrl: HttpUrl,
+        val contentLength: Long?
+    )
+
     private data class RangeFetchResult(
         val bytes: ByteArray,
         val startOffset: Long,
-        val totalSize: Long?
+        val totalSize: Long?,
+        val finalUrl: HttpUrl
     )
 
-    private fun fetchRange(
+    private data class RangeFetchAttempt(
+        val result: RangeFetchResult? = null,
+        val statusCode: Int = 0,
+        val finalUrl: HttpUrl? = null
+    )
+
+    private fun probeApkHead(
         okHttpClient: OkHttpClient,
         url: HttpUrl,
-        rangeHeader: String,
-        maxBytes: Long,
         allowLoopbackForTest: Boolean
-    ): RangeFetchResult? {
+    ): HeadProbeResult? {
         val noRedirectClient = okHttpClient.newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)
@@ -346,11 +402,11 @@ object ApkManifestRangeReader {
                 if (!isAllowedApkUrl(currentUrl, allowLoopbackForTest)) return@runCatching null
                 val req = Request.Builder()
                     .url(currentUrl)
+                    .head()
                     .cacheControl(CacheControl.FORCE_NETWORK)
                     .header("User-Agent", "ApkUp/${BuildConfig.VERSION_NAME}")
-                    .header("Range", rangeHeader)
                     .build()
-                val result = noRedirectClient.newCall(req).execute().use { resp ->
+                val probe = noRedirectClient.newCall(req).execute().use { resp ->
                     when (resp.code) {
                         301, 302, 303, 307, 308 -> {
                             val location = resp.header("Location")?.trim()
@@ -365,28 +421,104 @@ object ApkManifestRangeReader {
                             redirects++
                             null
                         }
-                        206 -> {
-                            val contentRange = resp.header("Content-Range").orEmpty()
-                            val match = CONTENT_RANGE_REGEX.find(contentRange) ?: return@runCatching null
-                            val start = match.groupValues[1].toLongOrNull() ?: return@runCatching null
-                            val total = match.groupValues[3].toLongOrNull()
-                            val bytes = resp.body.byteStream().use { readBytesCapped(it, maxBytes) }
-                                ?: return@runCatching null
-                            return@runCatching RangeFetchResult(bytes = bytes, startOffset = start, totalSize = total)
-                        }
                         200 -> {
-                            val bytes = resp.body.byteStream().use { readBytesCapped(it, maxBytes) }
-                                ?: return@runCatching null
-                            return@runCatching RangeFetchResult(bytes = bytes, startOffset = 0L, totalSize = bytes.size.toLong())
+                            val headerLen = resp.header("Content-Length")?.trim()?.toLongOrNull()
+                            val bodyLen = resp.body.contentLength().takeIf { it > 0L }
+                            val len = (headerLen ?: bodyLen)?.takeIf { it > 0L }
+                            HeadProbeResult(finalUrl = currentUrl, contentLength = len)
                         }
                         else -> return@runCatching null
                     }
                 }
-                if (result != null) return@runCatching result
+                if (probe != null) return@runCatching probe
             }
             @Suppress("UNREACHABLE_CODE")
             null
         }.getOrNull()
+    }
+
+    private fun fetchRange(
+        okHttpClient: OkHttpClient,
+        url: HttpUrl,
+        rangeHeader: String,
+        maxBytes: Long,
+        allowLoopbackForTest: Boolean
+    ): RangeFetchResult? = fetchRangeAttempt(
+        okHttpClient = okHttpClient,
+        url = url,
+        rangeHeader = rangeHeader,
+        maxBytes = maxBytes,
+        allowLoopbackForTest = allowLoopbackForTest
+    ).result
+
+    private fun fetchRangeAttempt(
+        okHttpClient: OkHttpClient,
+        url: HttpUrl,
+        rangeHeader: String,
+        maxBytes: Long,
+        allowLoopbackForTest: Boolean
+    ): RangeFetchAttempt {
+        val noRedirectClient = okHttpClient.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+        return runCatching {
+            var currentUrl = url
+            var redirects = 0
+            while (true) {
+                if (!isAllowedApkUrl(currentUrl, allowLoopbackForTest)) return@runCatching RangeFetchAttempt()
+                val req = Request.Builder()
+                    .url(currentUrl)
+                    .cacheControl(CacheControl.FORCE_NETWORK)
+                    .header("User-Agent", "ApkUp/${BuildConfig.VERSION_NAME}")
+                    .header("Range", rangeHeader)
+                    .build()
+                noRedirectClient.newCall(req).execute().use { resp ->
+                    when (resp.code) {
+                        301, 302, 303, 307, 308 -> {
+                            val location = resp.header("Location")?.trim()
+                            if (location.isNullOrEmpty() || redirects >= MAX_REDIRECTS) {
+                                return@runCatching RangeFetchAttempt(statusCode = resp.code, finalUrl = currentUrl)
+                            }
+                            val nextUrl = currentUrl.resolve(location)
+                                ?: return@runCatching RangeFetchAttempt(statusCode = resp.code, finalUrl = currentUrl)
+                            if (!isAllowedApkUrl(nextUrl, allowLoopbackForTest)) {
+                                return@runCatching RangeFetchAttempt(statusCode = resp.code, finalUrl = currentUrl)
+                            }
+                            currentUrl = nextUrl
+                            redirects++
+                        }
+                        206 -> {
+                            val contentRange = resp.header("Content-Range").orEmpty()
+                            val match = CONTENT_RANGE_REGEX.find(contentRange)
+                                ?: return@runCatching RangeFetchAttempt(statusCode = 206, finalUrl = currentUrl)
+                            val start = match.groupValues[1].toLongOrNull()
+                                ?: return@runCatching RangeFetchAttempt(statusCode = 206, finalUrl = currentUrl)
+                            val total = match.groupValues[3].toLongOrNull()
+                            val bytes = resp.body.byteStream().use { readBytesCapped(it, maxBytes) }
+                                ?: return@runCatching RangeFetchAttempt(statusCode = 206, finalUrl = currentUrl)
+                            return@runCatching RangeFetchAttempt(
+                                result = RangeFetchResult(bytes = bytes, startOffset = start, totalSize = total, finalUrl = currentUrl),
+                                statusCode = 206,
+                                finalUrl = currentUrl
+                            )
+                        }
+                        200 -> {
+                            val bytes = resp.body.byteStream().use { readBytesCapped(it, maxBytes) }
+                                ?: return@runCatching RangeFetchAttempt(statusCode = 200, finalUrl = currentUrl)
+                            return@runCatching RangeFetchAttempt(
+                                result = RangeFetchResult(bytes = bytes, startOffset = 0L, totalSize = bytes.size.toLong(), finalUrl = currentUrl),
+                                statusCode = 200,
+                                finalUrl = currentUrl
+                            )
+                        }
+                        else -> return@runCatching RangeFetchAttempt(statusCode = resp.code, finalUrl = currentUrl)
+                    }
+                }
+            }
+            @Suppress("UNREACHABLE_CODE")
+            RangeFetchAttempt()
+        }.getOrElse { RangeFetchAttempt() }
     }
 
     private fun readBytesCapped(input: InputStream, maxBytes: Long): ByteArray? {

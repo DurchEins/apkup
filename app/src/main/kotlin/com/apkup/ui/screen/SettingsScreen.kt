@@ -33,10 +33,12 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -110,6 +112,7 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -163,6 +166,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -196,6 +200,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 import kotlin.math.roundToInt
 import com.apkup.BuildConfig
 import com.apkup.data.fdroid.FDroidRepoConfig
@@ -224,6 +229,7 @@ import com.apkup.ui.component.SwitchSetting
 import com.apkup.ui.component.SplitSwitchSetting
 import com.apkup.ui.component.NavigationSettingItem
 import com.apkup.util.AppJournal
+import com.apkup.util.AppLocaleManager
 import com.apkup.util.DownloadStorageManager
 import com.apkup.util.SessionInstaller
 import com.apkup.util.SnackBar
@@ -323,6 +329,7 @@ fun Settings(
 	var showChangelogSheet by remember { mutableStateOf(false) }
 	var showApkMirrorSheet by remember { mutableStateOf(false) }
 	var showFDroidReposSheet by remember { mutableStateOf(false) }
+	var showLanguageSheet by rememberSaveable { mutableStateOf(false) }
 	var showSourcePriorityHealthSheet by remember { mutableStateOf(false) }
 	var showPreReleaseSheet by remember { mutableStateOf(false) }
 	var showUpdateWindowSheet by remember { mutableStateOf(false) }
@@ -481,15 +488,24 @@ fun Settings(
 		if (uri != null) {
 			coroutineScope.launch(Dispatchers.IO) {
 				val rawJson = readUtf8FromSafUri(context, uri)
+				val installedPkgs = if (!rawJson.isNullOrBlank()) {
+					runCatching {
+						context.packageManager.getInstalledPackages(android.content.pm.PackageManager.MATCH_ALL)
+							.mapTo(HashSet()) { it.packageName }
+					}.getOrElse { emptySet() }
+				} else {
+					emptySet()
+				}
 				withContext(Dispatchers.Main) {
 					if (!rawJson.isNullOrBlank()) {
-						val installedPkgs = (appsViewModel.state().value as? AppsUiState.Success)?.apps
+						val fallbackInstalledPkgs = (appsViewModel.state().value as? AppsUiState.Success)?.apps
 							?.filterNot { it.isWatchedOnly }
 							?.mapTo(HashSet()) { it.packageName }
 							.orEmpty()
+						val effectiveInstalledPkgs = if (installedPkgs.isNotEmpty()) installedPkgs else fallbackInstalledPkgs
 						when {
 							com.apkup.data.obtainium.ObtainiumManager.isObtainiumJson(rawJson) -> {
-								val preview = viewModel.parseObtainiumImportPreview(rawJson, installedPkgs)
+								val preview = viewModel.parseObtainiumImportPreview(rawJson, effectiveInstalledPkgs)
 								if (preview == null) {
 									returnToBackupHubSheet = false
 									viewModel.notifyObtainiumImportInvalid()
@@ -498,7 +514,7 @@ fun Settings(
 								}
 							}
 							com.apkup.util.AppWatcherImporter.isAppWatcherJson(rawJson) -> {
-								val summary = viewModel.previewAppWatcherJson(rawJson, installedPkgs)
+								val summary = viewModel.previewAppWatcherJson(rawJson, effectiveInstalledPkgs)
 								if (summary == null) {
 									returnToBackupHubSheet = false
 									viewModel.importAppWatcherJson(rawJson, installedPkgs)
@@ -607,25 +623,30 @@ fun Settings(
 				)
 			},
 			text = {
+				val targetRepos = if (backupMergeMode) diff.customReposMerged else diff.customReposBackup
+				val targetWatched = if (backupMergeMode) diff.watchedAppsMerged else diff.watchedAppsBackup
+				val targetIgnored = if (backupMergeMode) diff.ignoredAppsMerged else diff.ignoredAppsBackup
+				val targetSkipped = if (backupMergeMode) diff.skippedVersionsMerged else diff.skippedVersionsBackup
+				val targetFDroid = if (backupMergeMode) diff.customFDroidMerged else diff.customFDroidBackup
 				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 					Text(
-						text = stringResource(R.string.backup_diff_repos, diff.customReposCurrent, diff.customReposBackup),
+						text = stringResource(R.string.backup_diff_repos, diff.customReposCurrent, targetRepos),
 						style = MaterialTheme.typography.bodyMedium
 					)
 					Text(
-						text = stringResource(R.string.backup_diff_watchlist, diff.watchedAppsCurrent, diff.watchedAppsBackup),
+						text = stringResource(R.string.backup_diff_watchlist, diff.watchedAppsCurrent, targetWatched),
 						style = MaterialTheme.typography.bodyMedium
 					)
 					Text(
-						text = stringResource(R.string.backup_diff_ignored, diff.ignoredAppsCurrent, diff.ignoredAppsBackup),
+						text = stringResource(R.string.backup_diff_ignored, diff.ignoredAppsCurrent, targetIgnored),
 						style = MaterialTheme.typography.bodyMedium
 					)
 					Text(
-						text = stringResource(R.string.backup_diff_skipped, diff.skippedVersionsCurrent, diff.skippedVersionsBackup),
+						text = stringResource(R.string.backup_diff_skipped, diff.skippedVersionsCurrent, targetSkipped),
 						style = MaterialTheme.typography.bodyMedium
 					)
 					Text(
-						text = stringResource(R.string.backup_diff_fdroid, diff.customFDroidCurrent, diff.customFDroidBackup),
+						text = stringResource(R.string.backup_diff_fdroid, diff.customFDroidCurrent, targetFDroid),
 						style = MaterialTheme.typography.bodyMedium
 					)
 					SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -1227,6 +1248,19 @@ fun Settings(
 							modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
 						)
 					}
+					val systemLanguageLabel = stringResource(R.string.settings_language_system)
+					val activeLanguageTag = remember(configRefreshKey) {
+						viewModel.getAppLanguageTag(context)
+					}
+					val activeLanguageName = remember(activeLanguageTag, systemLanguageLabel) {
+						AppLocaleManager.displayNameForTag(activeLanguageTag, systemLanguageLabel)
+					}
+					NavigationSettingItem(
+						title = stringResource(R.string.settings_language_title),
+						subtitle = activeLanguageName,
+						icon = R.drawable.ic_language,
+						onClick = { showLanguageSheet = true }
+					)
 				}
 			}
 
@@ -3118,6 +3152,21 @@ fun Settings(
 		)
 	}
 
+	if (showLanguageSheet) {
+		val currentLanguageTag = remember(configRefreshKey, showLanguageSheet) {
+			viewModel.getAppLanguageTag(context)
+		}
+		AppLanguageBottomSheet(
+			selectedTag = currentLanguageTag,
+			onSelectTag = { chosenTag ->
+				showLanguageSheet = false
+				viewModel.setAppLanguageTag(context, chosenTag)
+				configRefreshKey++
+			},
+			onDismiss = { showLanguageSheet = false }
+		)
+	}
+
 	if (showFDroidReposSheet) {
 		val installedApps = appsViewModel.state().collectAsStateWithLifecycle().value.apps()
 		val installedPackages = remember(installedApps) {
@@ -3317,9 +3366,7 @@ fun Settings(
 					importFDroidRepos = importFDroidRepos,
 					selectedWatchedPackages = selectedWatchedPackages
 				)
-				if (selectedWatchedPackages.isNotEmpty()) {
-					appsViewModel.refresh(false)
-				}
+				appsViewModel.refresh(false)
 				configRefreshKey++
 				obtainiumImportPreview = null
 			}
@@ -5818,7 +5865,245 @@ private fun AutomationAndInstallBottomSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ApkMirrorSettingsBottomSheet(
+private fun AppLanguageBottomSheet(
+	selectedTag: String,
+	onSelectTag: (String) -> Unit,
+	onDismiss: () -> Unit
+) {
+	val sheetState = rememberExpandedModalSheetState()
+	val normalizedSelected = AppLocaleManager.normalizeLanguageTag(selectedTag)
+	var searchQuery by rememberSaveable { mutableStateOf("") }
+	val configuration = LocalConfiguration.current
+	val activeLocale = remember(configuration) {
+		if (configuration.locales.isEmpty) Locale.getDefault() else configuration.locales[0] ?: Locale.getDefault()
+	}
+	val languageItems = remember(activeLocale) {
+		AppLocaleManager.SUPPORTED_LOCALES.map { option ->
+			option to AppLocaleManager.localizedDisplayName(option.tag, activeLocale)
+		}
+	}
+	val filteredItems = remember(languageItems, searchQuery) {
+		val query = searchQuery.trim()
+		if (query.isEmpty()) {
+			languageItems
+		} else {
+			languageItems.filter { (option, subtitle) ->
+				option.nativeName.contains(query, ignoreCase = true) ||
+					(subtitle?.contains(query, ignoreCase = true) == true) ||
+					option.tag.contains(query, ignoreCase = true)
+			}
+		}
+	}
+
+	ModalBottomSheet(
+		onDismissRequest = onDismiss,
+		sheetState = sheetState,
+		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+		contentColor = MaterialTheme.colorScheme.onSurface,
+		dragHandle = {
+			Box(
+				modifier = Modifier
+					.padding(vertical = 12.dp)
+					.width(36.dp)
+					.height(4.dp)
+					.clip(CircleShape)
+					.background(MaterialTheme.colorScheme.outlineVariant)
+			)
+		}
+	) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.navigationBarsPadding()
+				.imePadding()
+				.padding(horizontal = 24.dp)
+				.padding(bottom = 24.dp),
+			verticalArrangement = Arrangement.spacedBy(12.dp)
+		) {
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(12.dp)
+			) {
+				Box(
+					modifier = Modifier
+						.size(40.dp)
+						.clip(RoundedCornerShape(12.dp))
+						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+					contentAlignment = Alignment.Center
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_language),
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.primary,
+						modifier = Modifier.size(22.dp)
+					)
+				}
+				Column(modifier = Modifier.weight(1f)) {
+					Text(
+						text = stringResource(R.string.settings_language_sheet_title),
+						style = MaterialTheme.typography.titleMedium,
+						fontWeight = FontWeight.Bold
+					)
+					Text(
+						text = stringResource(R.string.settings_language_sheet_desc),
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant
+					)
+				}
+			}
+
+			OutlinedTextField(
+				value = searchQuery,
+				onValueChange = { searchQuery = it },
+				singleLine = true,
+				shape = CircleShape,
+				placeholder = { Text(stringResource(R.string.settings_language_title)) },
+				leadingIcon = {
+					Icon(
+						imageVector = Icons.Filled.Search,
+						contentDescription = null
+					)
+				},
+				trailingIcon = {
+					if (searchQuery.isNotEmpty()) {
+						IconButton(onClick = { searchQuery = "" }) {
+							Icon(
+								imageVector = Icons.Filled.Clear,
+								contentDescription = stringResource(R.string.a11y_clear_search)
+							)
+						}
+					}
+				},
+				colors = OutlinedTextFieldDefaults.colors(
+					focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+					unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+				),
+				modifier = Modifier.fillMaxWidth()
+			)
+
+			LazyColumn(
+				modifier = Modifier
+					.fillMaxWidth()
+					.weight(1f, fill = false)
+					.selectableGroup(),
+				verticalArrangement = Arrangement.spacedBy(6.dp)
+			) {
+				if (searchQuery.isBlank()) {
+					item(key = "system_default") {
+						val systemSelected = normalizedSelected == AppLocaleManager.SYSTEM_DEFAULT_TAG
+						Surface(
+							shape = RoundedCornerShape(14.dp),
+							color = if (systemSelected) {
+								MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+							} else {
+								MaterialTheme.colorScheme.surfaceContainer
+							},
+							border = if (systemSelected) {
+								BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+							} else {
+								null
+							},
+							modifier = Modifier
+								.fillMaxWidth()
+								.heightIn(min = 48.dp)
+								.clip(RoundedCornerShape(14.dp))
+								.selectable(
+									selected = systemSelected,
+									role = Role.RadioButton,
+									onClick = { onSelectTag(AppLocaleManager.SYSTEM_DEFAULT_TAG) }
+								)
+						) {
+							Row(
+								modifier = Modifier
+									.fillMaxWidth()
+									.heightIn(min = 48.dp)
+									.padding(horizontal = 14.dp, vertical = 10.dp),
+								verticalAlignment = Alignment.CenterVertically,
+								horizontalArrangement = Arrangement.spacedBy(12.dp)
+							) {
+								RadioButton(selected = systemSelected, onClick = null)
+								Column(modifier = Modifier.weight(1f)) {
+									Text(
+										text = stringResource(R.string.settings_language_system),
+										style = MaterialTheme.typography.bodyMedium,
+										fontWeight = if (systemSelected) FontWeight.SemiBold else FontWeight.Medium,
+										color = MaterialTheme.colorScheme.onSurface
+									)
+									Text(
+										text = stringResource(R.string.settings_language_system_desc),
+										style = MaterialTheme.typography.bodySmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								}
+							}
+						}
+					}
+				}
+
+				items(filteredItems, key = { (option, _) -> option.tag }) { (option, localizedSubtitle) ->
+					val isSelected = normalizedSelected == option.tag
+					Surface(
+						shape = RoundedCornerShape(14.dp),
+						color = if (isSelected) {
+							MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+						} else {
+							MaterialTheme.colorScheme.surfaceContainer
+						},
+						border = if (isSelected) {
+							BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+						} else {
+							null
+						},
+						modifier = Modifier
+							.fillMaxWidth()
+							.heightIn(min = 48.dp)
+							.clip(RoundedCornerShape(14.dp))
+							.selectable(
+								selected = isSelected,
+								role = Role.RadioButton,
+								onClick = { onSelectTag(option.tag) }
+							)
+					) {
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.heightIn(min = 48.dp)
+								.padding(horizontal = 14.dp, vertical = 10.dp),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(12.dp)
+						) {
+							RadioButton(selected = isSelected, onClick = null)
+							Column(modifier = Modifier.weight(1f)) {
+								Text(
+									text = option.nativeName,
+									style = MaterialTheme.typography.bodyMedium,
+									fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+									color = MaterialTheme.colorScheme.onSurface
+								)
+								if (localizedSubtitle != null) {
+									Text(
+										text = localizedSubtitle,
+										style = MaterialTheme.typography.bodySmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								}
+							}
+							Text(
+								text = option.tag,
+								style = MaterialTheme.typography.labelSmall,
+								color = MaterialTheme.colorScheme.onSurfaceVariant
+							)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ApkMirrorSettingsBottomSheet(
 	directEnabled: Boolean,
 	onDirectChanged: (Boolean) -> Unit,
 	onDismiss: () -> Unit
@@ -6004,7 +6289,7 @@ private fun resolveBuiltInRepoDescriptionRes(repoId: String): Int? = when (repoI
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FDroidReposBottomSheet(
+internal fun FDroidReposBottomSheet(
 	repos: List<FDroidRepoConfig>,
 	installedPackages: Set<String>,
 	onToggleRepo: (String, Boolean) -> Unit,
@@ -6652,18 +6937,36 @@ private fun buildForgeLiveSubtitle(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ObtainiumImportBottomSheet(
+internal fun ObtainiumImportBottomSheet(
 	preview: ObtainiumImportPreview,
 	onDismiss: () -> Unit,
 	onConfirmImport: (importMappings: Boolean, importFDroidRepos: Boolean, selectedWatchedPackages: Set<String>) -> Unit
 ) {
 	val sheetState = rememberExpandedModalSheetState()
-	var importMappings by remember { mutableStateOf(preview.matchedInstalledBindings.isNotEmpty()) }
-	var importFDroidRepos by remember { mutableStateOf(preview.detectedFDroidRepos.isNotEmpty()) }
+	var importMappings by remember(preview) { mutableStateOf(preview.matchedInstalledBindings.isNotEmpty()) }
+	var importFDroidRepos by remember(preview) { mutableStateOf(preview.detectedFDroidRepos.isNotEmpty()) }
+	var showSkippedDetails by remember(preview) { mutableStateOf(false) }
 	val selectedWatched = remember(preview) {
 		mutableStateMapOf<String, Boolean>().apply {
 			preview.uninstalledCandidateApps.forEach { put(it.packageName, false) }
 		}
+	}
+
+	val chosenWatchedSet = selectedWatched.filterValues { it }.keys
+	val selectedActionCount = (if (importMappings) preview.matchedInstalledBindings.size else 0) +
+		(if (importFDroidRepos) preview.detectedFDroidRepos.size else 0) +
+		chosenWatchedSet.size +
+		preview.matchedFDroidInstalledApps.size +
+		preview.matchedIzzyInstalledApps.size
+	val hasSelection = (importMappings && preview.matchedInstalledBindings.isNotEmpty()) ||
+		(importFDroidRepos && preview.detectedFDroidRepos.isNotEmpty()) ||
+		preview.enableOfficialFDroid ||
+		preview.enableIzzyOnDroid ||
+		chosenWatchedSet.isNotEmpty()
+	val displayCount = if (selectedActionCount > 0) {
+		selectedActionCount
+	} else {
+		(if (preview.enableOfficialFDroid) 1 else 0) + (if (preview.enableIzzyOnDroid) 1 else 0)
 	}
 
 	ModalBottomSheet(
@@ -6685,167 +6988,247 @@ private fun ObtainiumImportBottomSheet(
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
-				.verticalScroll(rememberScrollState())
 				.navigationBarsPadding()
 				.imePadding()
-				.padding(horizontal = 24.dp)
-				.padding(bottom = 28.dp),
-			verticalArrangement = Arrangement.spacedBy(12.dp)
 		) {
-			Text(
-				text = stringResource(R.string.obtainium_import_title),
-				style = MaterialTheme.typography.titleMedium,
-				fontWeight = FontWeight.Bold
-			)
-			Text(
-				text = stringResource(R.string.obtainium_import_subtitle, preview.totalEntries),
-				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurfaceVariant
-			)
+			Column(
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(horizontal = 24.dp)
+					.padding(bottom = 8.dp),
+				verticalArrangement = Arrangement.spacedBy(4.dp)
+			) {
+				Text(
+					text = stringResource(R.string.obtainium_import_title),
+					style = MaterialTheme.typography.titleMedium,
+					fontWeight = FontWeight.Bold
+				)
+				Text(
+					text = stringResource(R.string.obtainium_import_subtitle, preview.totalEntries),
+					style = MaterialTheme.typography.bodySmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			}
 
-			if (!preview.hasAnyImportableData) {
-				Surface(
-					modifier = Modifier.fillMaxWidth(),
-					shape = RoundedCornerShape(14.dp),
-					color = MaterialTheme.colorScheme.surfaceContainer
-				) {
-					Text(
-						text = stringResource(R.string.obtainium_import_nothing),
-						style = MaterialTheme.typography.bodyMedium,
-						modifier = Modifier.padding(14.dp)
-					)
-				}
-			} else {
-				if (preview.matchedInstalledBindings.isNotEmpty()) {
-					Surface(
-						modifier = Modifier.fillMaxWidth(),
-						shape = RoundedCornerShape(14.dp),
-						color = MaterialTheme.colorScheme.surfaceContainer
-					) {
-						Row(
-							modifier = Modifier
-								.fillMaxWidth()
-								.clip(RoundedCornerShape(14.dp))
-								.toggleable(
-									value = importMappings,
-									role = Role.Checkbox,
-									onValueChange = { importMappings = it }
-								)
-								.padding(horizontal = 12.dp, vertical = 10.dp),
-							verticalAlignment = Alignment.CenterVertically,
-							horizontalArrangement = Arrangement.spacedBy(8.dp)
-						) {
-							Checkbox(checked = importMappings, onCheckedChange = null)
-							Column(modifier = Modifier.weight(1f)) {
-								Text(
-									text = stringResource(R.string.obtainium_import_section_mappings, preview.matchedInstalledBindings.size),
-									style = MaterialTheme.typography.bodyMedium,
-									fontWeight = FontWeight.SemiBold
-								)
-								val sampleNames = preview.matchedInstalledBindings.keys.take(4).joinToString(", ") { pkg ->
-									preview.matchedInstalledNames[pkg] ?: pkg
-								}
-								Text(
-									text = sampleNames,
-									style = MaterialTheme.typography.bodySmall,
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
-									maxLines = 2,
-									overflow = TextOverflow.Ellipsis
-								)
-							}
-						}
-					}
-				}
-
-				if (preview.detectedFDroidRepos.isNotEmpty()) {
-					Surface(
-						modifier = Modifier.fillMaxWidth(),
-						shape = RoundedCornerShape(14.dp),
-						color = MaterialTheme.colorScheme.surfaceContainer
-					) {
-						Row(
-							modifier = Modifier
-								.fillMaxWidth()
-								.clip(RoundedCornerShape(14.dp))
-								.toggleable(
-									value = importFDroidRepos,
-									role = Role.Checkbox,
-									onValueChange = { importFDroidRepos = it }
-								)
-								.padding(horizontal = 12.dp, vertical = 10.dp),
-							verticalAlignment = Alignment.CenterVertically,
-							horizontalArrangement = Arrangement.spacedBy(8.dp)
-						) {
-							Checkbox(checked = importFDroidRepos, onCheckedChange = null)
-							Column(modifier = Modifier.weight(1f)) {
-								Text(
-									text = stringResource(R.string.obtainium_import_section_fdroid, preview.detectedFDroidRepos.size),
-									style = MaterialTheme.typography.bodyMedium,
-									fontWeight = FontWeight.SemiBold
-								)
-								Text(
-									text = preview.detectedFDroidRepos.joinToString(", ") { it.name },
-									style = MaterialTheme.typography.bodySmall,
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
-									maxLines = 2,
-									overflow = TextOverflow.Ellipsis
-								)
-							}
-						}
-					}
-				}
-
-				if (preview.enableOfficialFDroid || preview.enableIzzyOnDroid) {
-					Surface(
-						modifier = Modifier.fillMaxWidth(),
-						shape = RoundedCornerShape(14.dp),
-						color = MaterialTheme.colorScheme.surfaceContainer
-					) {
-						val enabledSourcesLabel = buildList {
-							if (preview.enableOfficialFDroid) add("F-Droid")
-							if (preview.enableIzzyOnDroid) add("IzzyOnDroid")
-						}.joinToString(" & ")
-						Text(
-							text = stringResource(R.string.obtainium_import_official_fdroid_hint, enabledSourcesLabel),
-							style = MaterialTheme.typography.bodySmall,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
-							modifier = Modifier.padding(12.dp)
-						)
-					}
-				}
-
-				if (preview.uninstalledCandidateApps.isNotEmpty()) {
-					Surface(
-						modifier = Modifier.fillMaxWidth(),
-						shape = RoundedCornerShape(14.dp),
-						color = MaterialTheme.colorScheme.surfaceContainer
-					) {
-						Column(
-							modifier = Modifier.padding(12.dp),
-							verticalArrangement = Arrangement.spacedBy(6.dp)
+			LazyColumn(
+				modifier = Modifier
+					.fillMaxWidth()
+					.weight(1f, fill = false),
+				contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+				verticalArrangement = Arrangement.spacedBy(12.dp)
+			) {
+				if (!preview.hasAnyImportableData) {
+					item(key = "empty") {
+						Surface(
+							modifier = Modifier.fillMaxWidth(),
+							shape = RoundedCornerShape(14.dp),
+							color = MaterialTheme.colorScheme.surfaceContainer
 						) {
 							Text(
-								text = stringResource(R.string.obtainium_import_section_watched, preview.uninstalledCandidateApps.size),
+								text = stringResource(R.string.obtainium_import_nothing),
 								style = MaterialTheme.typography.bodyMedium,
-								fontWeight = FontWeight.SemiBold
+								modifier = Modifier.padding(14.dp)
 							)
-							Text(
-								text = stringResource(R.string.obtainium_import_watched_desc),
-								style = MaterialTheme.typography.bodySmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant
-							)
-							preview.uninstalledCandidateApps.forEach { candidate ->
-								val checked = selectedWatched[candidate.packageName] == true
+						}
+					}
+				} else {
+					if (preview.matchedInstalledBindings.isNotEmpty()) {
+						item(key = "matched_forge") {
+							Surface(
+								modifier = Modifier.fillMaxWidth(),
+								shape = RoundedCornerShape(14.dp),
+								color = MaterialTheme.colorScheme.surfaceContainer
+							) {
 								Row(
 									modifier = Modifier
 										.fillMaxWidth()
-										.clip(RoundedCornerShape(10.dp))
+										.clip(RoundedCornerShape(14.dp))
+										.toggleable(
+											value = importMappings,
+											role = Role.Checkbox,
+											onValueChange = { importMappings = it }
+										)
+										.padding(horizontal = 12.dp, vertical = 10.dp),
+									verticalAlignment = Alignment.CenterVertically,
+									horizontalArrangement = Arrangement.spacedBy(8.dp)
+								) {
+									Checkbox(checked = importMappings, onCheckedChange = null)
+									Column(modifier = Modifier.weight(1f)) {
+										Text(
+											text = stringResource(R.string.obtainium_import_section_mappings, preview.matchedInstalledBindings.size),
+											style = MaterialTheme.typography.bodyMedium,
+											fontWeight = FontWeight.SemiBold
+										)
+										val sampleNames = preview.matchedInstalledBindings.keys.take(4).joinToString(", ") { pkg ->
+											preview.matchedInstalledNames[pkg] ?: pkg
+										}
+										Text(
+											text = sampleNames,
+											style = MaterialTheme.typography.bodySmall,
+											color = MaterialTheme.colorScheme.onSurfaceVariant,
+											maxLines = 2,
+											overflow = TextOverflow.Ellipsis
+										)
+									}
+								}
+							}
+						}
+					}
+
+					if (preview.matchedFDroidInstalledApps.isNotEmpty() || preview.matchedIzzyInstalledApps.isNotEmpty()) {
+						item(key = "matched_fdroid_izzy") {
+							Surface(
+								modifier = Modifier.fillMaxWidth(),
+								shape = RoundedCornerShape(14.dp),
+								color = MaterialTheme.colorScheme.surfaceContainer
+							) {
+								Column(
+									modifier = Modifier.padding(12.dp),
+									verticalArrangement = Arrangement.spacedBy(4.dp)
+								) {
+									val totalStoreApps = preview.matchedFDroidInstalledApps.size + preview.matchedIzzyInstalledApps.size
+									Text(
+										text = stringResource(R.string.obtainium_import_section_store_apps, totalStoreApps),
+										style = MaterialTheme.typography.bodyMedium,
+										fontWeight = FontWeight.SemiBold
+									)
+									if (preview.matchedFDroidInstalledApps.isNotEmpty()) {
+										val names = preview.matchedFDroidInstalledApps.take(4).joinToString(", ") { it.appName }
+										Text(
+											text = stringResource(
+												R.string.obtainium_import_store_line,
+												"F-Droid",
+												preview.matchedFDroidInstalledApps.size,
+												names
+											),
+											style = MaterialTheme.typography.bodySmall,
+											color = MaterialTheme.colorScheme.onSurfaceVariant,
+											maxLines = 2,
+											overflow = TextOverflow.Ellipsis
+										)
+									}
+									if (preview.matchedIzzyInstalledApps.isNotEmpty()) {
+										val names = preview.matchedIzzyInstalledApps.take(4).joinToString(", ") { it.appName }
+										Text(
+											text = stringResource(
+												R.string.obtainium_import_store_line,
+												"IzzyOnDroid",
+												preview.matchedIzzyInstalledApps.size,
+												names
+											),
+											style = MaterialTheme.typography.bodySmall,
+											color = MaterialTheme.colorScheme.onSurfaceVariant,
+											maxLines = 2,
+											overflow = TextOverflow.Ellipsis
+										)
+									}
+								}
+							}
+						}
+					}
+
+					if (preview.detectedFDroidRepos.isNotEmpty()) {
+						item(key = "detected_fdroid_repos") {
+							Surface(
+								modifier = Modifier.fillMaxWidth(),
+								shape = RoundedCornerShape(14.dp),
+								color = MaterialTheme.colorScheme.surfaceContainer
+							) {
+								Row(
+									modifier = Modifier
+										.fillMaxWidth()
+										.clip(RoundedCornerShape(14.dp))
+										.toggleable(
+											value = importFDroidRepos,
+											role = Role.Checkbox,
+											onValueChange = { importFDroidRepos = it }
+										)
+										.padding(horizontal = 12.dp, vertical = 10.dp),
+									verticalAlignment = Alignment.CenterVertically,
+									horizontalArrangement = Arrangement.spacedBy(8.dp)
+								) {
+									Checkbox(checked = importFDroidRepos, onCheckedChange = null)
+									Column(modifier = Modifier.weight(1f)) {
+										Text(
+											text = stringResource(R.string.obtainium_import_section_fdroid, preview.detectedFDroidRepos.size),
+											style = MaterialTheme.typography.bodyMedium,
+											fontWeight = FontWeight.SemiBold
+										)
+										Text(
+											text = preview.detectedFDroidRepos.joinToString(", ") { it.name },
+											style = MaterialTheme.typography.bodySmall,
+											color = MaterialTheme.colorScheme.onSurfaceVariant,
+											maxLines = 2,
+											overflow = TextOverflow.Ellipsis
+										)
+									}
+								}
+							}
+						}
+					}
+
+					if (preview.enableOfficialFDroid || preview.enableIzzyOnDroid) {
+						item(key = "official_fdroid_hint") {
+							Surface(
+								modifier = Modifier.fillMaxWidth(),
+								shape = RoundedCornerShape(14.dp),
+								color = MaterialTheme.colorScheme.surfaceContainer
+							) {
+								val enabledSourcesLabel = buildList {
+									if (preview.enableOfficialFDroid) add("F-Droid")
+									if (preview.enableIzzyOnDroid) add("IzzyOnDroid")
+								}.joinToString(" & ")
+								Text(
+									text = stringResource(R.string.obtainium_import_official_fdroid_hint, enabledSourcesLabel),
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onSurfaceVariant,
+									modifier = Modifier.padding(12.dp)
+								)
+							}
+						}
+					}
+
+					if (preview.uninstalledCandidateApps.isNotEmpty()) {
+						item(key = "watched_header") {
+							Surface(
+								modifier = Modifier.fillMaxWidth(),
+								shape = RoundedCornerShape(14.dp),
+								color = MaterialTheme.colorScheme.surfaceContainer
+							) {
+								Column(
+									modifier = Modifier.padding(12.dp),
+									verticalArrangement = Arrangement.spacedBy(4.dp)
+								) {
+									Text(
+										text = stringResource(R.string.obtainium_import_section_watched, preview.uninstalledCandidateApps.size),
+										style = MaterialTheme.typography.bodyMedium,
+										fontWeight = FontWeight.SemiBold
+									)
+									Text(
+										text = stringResource(R.string.obtainium_import_watched_desc),
+										style = MaterialTheme.typography.bodySmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								}
+							}
+						}
+						items(preview.uninstalledCandidateApps, key = { "watch_${it.packageName}" }) { candidate ->
+							val checked = selectedWatched[candidate.packageName] == true
+							Surface(
+								modifier = Modifier.fillMaxWidth(),
+								shape = RoundedCornerShape(12.dp),
+								color = MaterialTheme.colorScheme.surfaceContainer
+							) {
+								Row(
+									modifier = Modifier
+										.fillMaxWidth()
+										.clip(RoundedCornerShape(12.dp))
 										.toggleable(
 											value = checked,
 											role = Role.Checkbox,
 											onValueChange = { selectedWatched[candidate.packageName] = it }
 										)
-										.padding(vertical = 4.dp),
+										.padding(horizontal = 12.dp, vertical = 8.dp),
 									verticalAlignment = Alignment.CenterVertically,
 									horizontalArrangement = Arrangement.spacedBy(8.dp)
 								) {
@@ -6874,25 +7257,97 @@ private fun ObtainiumImportBottomSheet(
 						}
 					}
 				}
+
+				if (preview.skippedEntries.isNotEmpty() || preview.skippedEntriesCount > 0) {
+					val skippedTotal = maxOf(preview.skippedEntries.size, preview.skippedEntriesCount)
+					item(key = "skipped_entries") {
+						Surface(
+							modifier = Modifier.fillMaxWidth(),
+							shape = RoundedCornerShape(14.dp),
+							color = MaterialTheme.colorScheme.surfaceContainer
+						) {
+							Column(modifier = Modifier.fillMaxWidth()) {
+								Row(
+									modifier = Modifier
+										.fillMaxWidth()
+										.clip(RoundedCornerShape(14.dp))
+										.clickable(enabled = preview.skippedEntries.isNotEmpty()) {
+											showSkippedDetails = !showSkippedDetails
+										}
+										.padding(horizontal = 12.dp, vertical = 10.dp),
+									verticalAlignment = Alignment.CenterVertically,
+									horizontalArrangement = Arrangement.spacedBy(8.dp)
+								) {
+									Text(
+										text = stringResource(R.string.obtainium_import_skipped_hint, skippedTotal),
+										style = MaterialTheme.typography.labelMedium,
+										color = MaterialTheme.colorScheme.onSurfaceVariant,
+										modifier = Modifier.weight(1f)
+									)
+									if (preview.skippedEntries.isNotEmpty()) {
+										Icon(
+											imageVector = if (showSkippedDetails) {
+												Icons.Filled.KeyboardArrowUp
+											} else {
+												Icons.Filled.KeyboardArrowDown
+											},
+											contentDescription = null,
+											tint = MaterialTheme.colorScheme.onSurfaceVariant,
+											modifier = Modifier.size(18.dp)
+										)
+									}
+								}
+								AnimatedVisibility(visible = showSkippedDetails) {
+									Column(
+										modifier = Modifier
+											.fillMaxWidth()
+											.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+										verticalArrangement = Arrangement.spacedBy(6.dp)
+									) {
+										preview.skippedEntries.forEach { skipped ->
+											val reasonText = when (skipped.reason) {
+												com.apkup.data.obtainium.ObtainiumSkipReason.INVALID_PACKAGE_ID ->
+													stringResource(R.string.obtainium_skip_reason_invalid_pkg)
+												com.apkup.data.obtainium.ObtainiumSkipReason.UNSUPPORTED_SOURCE ->
+													stringResource(R.string.obtainium_skip_reason_unsupported_source)
+												com.apkup.data.obtainium.ObtainiumSkipReason.INVALID_OR_UNSAFE_URL ->
+													stringResource(R.string.obtainium_skip_reason_invalid_url)
+											}
+											val metaParts = buildList {
+												if (skipped.packageId.isNotBlank()) add(skipped.packageId)
+												if (skipped.host.isNotBlank()) add(skipped.host)
+												add(reasonText)
+											}.joinToString(" · ")
+											Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+												Text(
+													text = skipped.appName,
+													style = MaterialTheme.typography.bodySmall,
+													fontWeight = FontWeight.SemiBold,
+													maxLines = 1,
+													overflow = TextOverflow.Ellipsis
+												)
+												Text(
+													text = metaParts,
+													style = MaterialTheme.typography.labelSmall,
+													color = MaterialTheme.colorScheme.onSurfaceVariant,
+													maxLines = 2,
+													overflow = TextOverflow.Ellipsis
+												)
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
 			}
 
-			if (preview.skippedEntriesCount > 0) {
-				Text(
-					text = stringResource(R.string.obtainium_import_skipped_hint, preview.skippedEntriesCount),
-					style = MaterialTheme.typography.labelSmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant
-				)
-			}
-
-			val chosenWatchedSet = selectedWatched.filterValues { it }.keys
-			val hasSelection = (importMappings && preview.matchedInstalledBindings.isNotEmpty()) ||
-				(importFDroidRepos && preview.detectedFDroidRepos.isNotEmpty()) ||
-				preview.enableOfficialFDroid ||
-				preview.enableIzzyOnDroid ||
-				chosenWatchedSet.isNotEmpty()
-
+			HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 			Row(
-				modifier = Modifier.fillMaxWidth(),
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(horizontal = 24.dp, vertical = 14.dp),
 				horizontalArrangement = Arrangement.spacedBy(10.dp)
 			) {
 				FilledTonalButton(
@@ -6908,7 +7363,15 @@ private fun ObtainiumImportBottomSheet(
 					modifier = Modifier.weight(1f),
 					shape = CircleShape
 				) {
-					Text(text = stringResource(R.string.obtainium_import_btn_apply))
+					Text(
+						text = if (displayCount > 0) {
+							stringResource(R.string.starred_import_btn_apply, displayCount)
+						} else {
+							stringResource(R.string.obtainium_import_btn_apply)
+						},
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
 				}
 			}
 		}

@@ -15,12 +15,20 @@ function readSafe(filePath) {
   }
 }
 
-// Extract fallbackVersion & fallbackBuild from src/data/content.ts
+// Extract version & build from ../../version.properties (falling back to src/data/content.ts)
+const versionPropsRaw = readSafe(join(repoRoot, 'version.properties'));
+const propMap = {};
+for (const line of versionPropsRaw.split(/\r?\n/)) {
+  const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+  if (m) propMap[m[1]] = m[2].trim();
+}
 const contentTs = readSafe(join(websiteDir, 'src', 'data', 'content.ts'));
-const verMatch = contentTs.match(/fallbackVersion:\s*'([^']+)'/);
-const buildMatch = contentTs.match(/fallbackBuild:\s*'([^']+)'/);
-const version = verMatch ? verMatch[1] : '1.45.0';
-const build = buildMatch ? buildMatch[1] : '211';
+const verMatch = contentTs.match(/DEFAULT_FALLBACK_VERSION\s*=\s*'([^']+)'/) || contentTs.match(/fallbackVersion:\s*'([^']+)'/);
+const buildMatch = contentTs.match(/DEFAULT_FALLBACK_BUILD\s*=\s*'([^']+)'/) || contentTs.match(/fallbackBuild:\s*'([^']+)'/);
+const version = (propMap.VERSION_MAJOR && propMap.VERSION_MINOR && propMap.VERSION_PATCH)
+  ? `${propMap.VERSION_MAJOR}.${propMap.VERSION_MINOR}.${propMap.VERSION_PATCH}${propMap.VERSION_PRE_RELEASE ? `-${propMap.VERSION_PRE_RELEASE}` : ''}`
+  : (verMatch ? verMatch[1] : '1.49.0');
+const build = propMap.VERSION_CODE || (buildMatch ? buildMatch[1] : '263');
 
 // Extract FAQS (qEn / aEn) from content.ts
 const faqPairs = [];

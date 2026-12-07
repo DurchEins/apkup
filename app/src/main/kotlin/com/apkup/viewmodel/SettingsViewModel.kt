@@ -32,6 +32,7 @@ import com.apkup.ui.theme.THEME_SYSTEM
 import com.apkup.ui.theme.isDarkTheme
 import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.AppJournal
+import com.apkup.util.AppLocaleManager
 import com.apkup.util.SessionInstaller
 import com.apkup.util.SnackBar
 import com.apkup.util.SolarScheduleCalculator
@@ -98,6 +99,59 @@ class SettingsViewModel(
 	companion object {
 		const val MAX_BACKUP_JSON_CHARS = 10 * 1024 * 1024
 		private const val MAX_AUTH_RESPONSE_CHARS = 65_536
+		private val APKUP_BACKUP_SPECIFIC_KEYS = setOf(
+			"exportedAtMillis",
+			"ignoredApps",
+			"ignoredVersions",
+			"ignoredVersionEntries",
+			"showSystemApps",
+			"useApkMirror",
+			"directApkMirrorDownloads",
+			"usePlay",
+			"useIzzyOnDroid",
+			"useGitHub",
+			"useGitLab",
+			"useCodeberg",
+			"useCustomFDroidRepos",
+			"customFDroidRepos",
+			"watchedApps",
+			"customRepoBindings",
+			"fdroidRepos",
+			"enableBackgroundChecks",
+			"backgroundCheckIntervalHours",
+			"theme",
+			"useShizukuInstaller",
+			"useRootInstaller",
+			"autoInstallUpdates",
+			"autoInstallWifiOnly",
+			"autoInstallChargingOnly",
+			"downloadWifiOnly",
+			"downloadChargingOnly",
+			"backgroundCheckWifiOnly",
+			"customDownloadFolderUri",
+			"updateHistory",
+			"sourcePriorityOrder",
+			"pinnedAppSources",
+			"includePreReleasesGlobal",
+			"preReleaseChannels",
+			"appPreReleaseOverrides",
+			"autoUpdateWindowEnabled",
+			"autoUpdateWindowMode",
+			"autoUpdateWindowStartMinutes",
+			"autoUpdateWindowEndMinutes",
+			"enableRollbackBackups",
+			"rollbackMaxBudgetMb",
+			"rollbackMaxAgeDays",
+			"includeSelfUpdatePreReleases",
+			"a11yThemeSubMode",
+			"a11ySunriseMinutes",
+			"a11ySunsetMinutes",
+			"a11yAccessibleUi",
+			"appsGridColumns",
+			"manualAppSourceOverrides",
+			"originalInstallOrigins",
+			"lastInstalledUpdateSources"
+		)
 	}
 
 	private val ignoredVersionsFlow = MutableStateFlow(buildIgnoredVersionEntries())
@@ -561,7 +615,8 @@ class SettingsViewModel(
 	fun addFDroidRepoConfig(
 		rawUrl: String,
 		explicitName: String = "",
-		explicitFingerprint: String = ""
+		explicitFingerprint: String = "",
+		allowLanHosts: Boolean = true
 	): Result<FDroidRepoConfig> {
 		val parsedResult = FDroidRepoConfig.parseShareInput(
 			rawUrl = rawUrl,
@@ -570,7 +625,7 @@ class SettingsViewModel(
 		)
 		val repo = parsedResult.getOrElse { return Result.failure(it) }
 		val host = repo.url.toHttpUrlOrNull()?.host.orEmpty()
-		if (!RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = true)) {
+		if (!RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = allowLanHosts)) {
 			return Result.failure(IllegalArgumentException("Disallowed repository host: $host"))
 		}
 		if (!prefs.addCustomFDroidRepo(repo)) {
@@ -974,6 +1029,12 @@ class SettingsViewModel(
 		themer?.setDynamicColor(enabled)
 	}
 
+	fun getAppLanguageTag(context: android.content.Context): String =
+		AppLocaleManager.getActiveLanguageTag(context, prefs)
+
+	fun setAppLanguageTag(context: android.content.Context, tag: String): String =
+		AppLocaleManager.applyLanguageTag(context, tag, prefs)
+
 	fun setBackgroundChecksEnabled(
 		b: Boolean,
 		@Suppress("UNUSED_PARAMETER")
@@ -1038,10 +1099,20 @@ class SettingsViewModel(
 			a11ySunsetMinutes = prefs.a11ySunsetMinutes.get(),
 			a11yAccessibleUi = prefs.a11yAccessibleUi.get(),
 			appsGridColumns = getAppsGridColumns(),
-			manualAppSourceOverrides = prefs.readManualAppSourceOverridesSafe()
+			manualAppSourceOverrides = prefs.readManualAppSourceOverridesSafe(),
+			originalInstallOrigins = prefs.readOriginalInstallOriginsSafe(),
+			lastInstalledUpdateSources = prefs.readLastInstalledUpdateSourcesSafe()
 		)
 		return gson.toJson(config)
 	}
+
+	private fun isValidApkUpBackupJson(rawJson: String): Boolean = runCatching {
+		val element = JsonParser.parseString(rawJson.trim())
+		if (!element.isJsonObject) return@runCatching false
+		val obj = element.asJsonObject
+		if (obj.has("apps") || obj.has("settingsObtainX")) return@runCatching false
+		APKUP_BACKUP_SPECIFIC_KEYS.any { obj.has(it) }
+	}.getOrDefault(false)
 
 	fun importBackupJson(rawJson: String, mergeMode: Boolean = false): Boolean =
 		importBackupJsonDetailed(rawJson, mergeMode = mergeMode).success
@@ -1056,30 +1127,74 @@ class SettingsViewModel(
 		val skippedVersionsBackup: Int,
 		val skippedVersionsCurrent: Int,
 		val customFDroidBackup: Int,
-		val customFDroidCurrent: Int
+		val customFDroidCurrent: Int,
+		val customReposMerged: Int = customReposBackup,
+		val watchedAppsMerged: Int = watchedAppsBackup,
+		val ignoredAppsMerged: Int = ignoredAppsBackup,
+		val skippedVersionsMerged: Int = skippedVersionsBackup,
+		val customFDroidMerged: Int = customFDroidBackup
 	)
 
 	fun previewBackupJson(rawJson: String): BackupDiffPreview? {
 		if (rawJson.length > MAX_BACKUP_JSON_CHARS ||
 			ObtainiumManager.isObtainiumJson(rawJson) ||
-			com.apkup.util.AppWatcherImporter.isAppWatcherJson(rawJson)
+			com.apkup.util.AppWatcherImporter.isAppWatcherJson(rawJson) ||
+			!isValidApkUpBackupJson(rawJson)
 		) {
 			return null
 		}
 		return runCatching {
 			val config = gson.fromJson(rawJson, ApkUpBackupConfig::class.java) ?: return null
 			if (!config.isSupportedSchemaVersion) return null
+			val currentRepos = prefs.readCustomRepoBindingsSafe()
+			val backupRepos = config.customRepoBindings.orEmpty()
+			val currentWatched = prefs.readWatchedAppsSafe()
+			val backupWatched = config.watchedApps.orEmpty()
+			val currentIgnored = prefs.ignoredApps.get()
+			val backupIgnored = config.ignoredApps.orEmpty()
+			val currentSkipped = prefs.readIgnoredVersionEntriesSafe()
+			val backupSkipped = config.ignoredVersionEntries.orEmpty()
+			val currentFDroid = prefs.readCustomFDroidReposSafe()
+			val backupFDroid = config.customFDroidRepos.orEmpty()
+
+			val mergedReposCount = (currentRepos.keys + backupRepos.keys).size
+			val mergedWatchedCount = (
+				currentWatched.mapNotNull { (it.packageName as String?)?.trim()?.takeIf { p -> p.isNotEmpty() } } +
+					backupWatched.mapNotNull { (it.packageName as String?)?.trim()?.takeIf { p -> p.isNotEmpty() } }
+				).distinct().size
+			val mergedIgnoredCount = (currentIgnored + backupIgnored)
+				.mapNotNull { (it as String?)?.trim()?.takeIf { p -> p.isNotEmpty() } }
+				.distinct()
+				.size
+			val mergedSkippedCount = (currentSkipped + backupSkipped)
+				.distinctBy { "${it.id}_${it.packageName}_${it.versionCode}" }
+				.size
+			val existingFDroidUrls = currentFDroid.mapTo(HashSet()) {
+				(FDroidRepoConfig.normalizeRepoBaseUrl((it.baseUrl as String?).orEmpty()) ?: it.baseUrl)
+					.lowercase(java.util.Locale.ROOT)
+			}
+			val addedFDroidCount = backupFDroid.count { repo ->
+				val base = FDroidRepoConfig.normalizeRepoBaseUrl((repo.baseUrl as String?).orEmpty())
+					?: return@count false
+				base.lowercase(java.util.Locale.ROOT) !in existingFDroidUrls
+			}
+
 			BackupDiffPreview(
-				customReposBackup = config.customRepoBindings.orEmpty().size,
-				customReposCurrent = prefs.readCustomRepoBindingsSafe().size,
-				watchedAppsBackup = config.watchedApps.orEmpty().size,
-				watchedAppsCurrent = prefs.readWatchedAppsSafe().size,
-				ignoredAppsBackup = config.ignoredApps.orEmpty().size,
-				ignoredAppsCurrent = prefs.ignoredApps.get().size,
-				skippedVersionsBackup = config.ignoredVersionEntries.orEmpty().size,
-				skippedVersionsCurrent = prefs.readIgnoredVersionEntriesSafe().size,
-				customFDroidBackup = config.customFDroidRepos.orEmpty().size,
-				customFDroidCurrent = prefs.readCustomFDroidReposSafe().size
+				customReposBackup = backupRepos.size,
+				customReposCurrent = currentRepos.size,
+				watchedAppsBackup = backupWatched.size,
+				watchedAppsCurrent = currentWatched.size,
+				ignoredAppsBackup = backupIgnored.size,
+				ignoredAppsCurrent = currentIgnored.size,
+				skippedVersionsBackup = backupSkipped.size,
+				skippedVersionsCurrent = currentSkipped.size,
+				customFDroidBackup = backupFDroid.size,
+				customFDroidCurrent = currentFDroid.size,
+				customReposMerged = mergedReposCount,
+				watchedAppsMerged = mergedWatchedCount,
+				ignoredAppsMerged = mergedIgnoredCount,
+				skippedVersionsMerged = mergedSkippedCount,
+				customFDroidMerged = currentFDroid.size + addedFDroidCount
 			)
 		}.getOrNull()
 	}
@@ -1136,6 +1251,9 @@ class SettingsViewModel(
 		}
 
 		return runCatching {
+			if (!isValidApkUpBackupJson(rawJson)) {
+				throw IllegalArgumentException("Invalid or unrecognized ApkUp backup JSON")
+			}
 			val config = gson.fromJson(rawJson, ApkUpBackupConfig::class.java)
 				?: throw IllegalArgumentException("Empty backup JSON")
 			if (!config.isSupportedSchemaVersion) {
@@ -1292,6 +1410,31 @@ class SettingsViewModel(
 				}.toMap()
 				val finalManual = if (mergeMode) prefs.readManualAppSourceOverridesSafe() + safeManual else safeManual
 				prefs.manualAppSourceOverrides.put(finalManual)
+			}
+			config.originalInstallOrigins?.let { rawOrigins ->
+				val validOrigins = com.apkup.data.ui.InstallOrigin.entries
+					.filter { it != com.apkup.data.ui.InstallOrigin.SIDELOAD }
+					.mapTo(HashSet()) { it.name }
+				val safeOrigins = rawOrigins.entries.mapNotNull { (pkg, originName) ->
+					val cleanPkg = (pkg as String?)?.trim().orEmpty()
+					val cleanOrigin = (originName as String?)?.trim().orEmpty()
+					if (ApkIntegrityVerifier.isValidPackageName(cleanPkg) && cleanOrigin in validOrigins) {
+						cleanPkg to cleanOrigin
+					} else null
+				}.toMap()
+				val finalOrigins = if (mergeMode) prefs.readOriginalInstallOriginsSafe() + safeOrigins else safeOrigins
+				prefs.originalInstallOrigins.put(finalOrigins)
+			}
+			config.lastInstalledUpdateSources?.let { rawLastSources ->
+				val safeLastSources = rawLastSources.entries.mapNotNull { (pkg, srcName) ->
+					val cleanPkg = (pkg as String?)?.trim().orEmpty()
+					val cleanSrc = (srcName as String?)?.trim().orEmpty()
+					if (ApkIntegrityVerifier.isValidPackageName(cleanPkg) && cleanSrc.isNotEmpty() && cleanSrc.length <= 128) {
+						cleanPkg to cleanSrc
+					} else null
+				}.toMap()
+				val finalLastSources = if (mergeMode) prefs.readLastInstalledUpdateSourcesSafe() + safeLastSources else safeLastSources
+				prefs.lastInstalledUpdateSources.put(finalLastSources)
 			}
 			config.includePreReleasesGlobal?.let { prefs.includePreReleasesGlobal.put(it) }
 			config.preReleaseChannels?.let { channels ->
@@ -1594,7 +1737,19 @@ class SettingsViewModel(
 				prefs.setAppPreReleaseOverride(pkg, com.apkup.data.ui.PreReleaseOverride.ALLOW)
 			}
 
-		notifySnack(R.string.obtainium_import_success, com.apkup.data.snack.SnackVisualType.SUCCESS)
+		val enabledStoreCount = (if (preview.enableOfficialFDroid) 1 else 0) + (if (preview.enableIzzyOnDroid) 1 else 0)
+		val totalReposImported = importedReposCount + enabledStoreCount
+		val summaryMsg = stringer?.get(
+			R.string.obtainium_import_success_summary,
+			importedMappingsCount,
+			totalReposImported,
+			importedWatchedCount
+		)
+		if (summaryMsg != null) {
+			notifyTextSnack(summaryMsg, com.apkup.data.snack.SnackVisualType.SUCCESS)
+		} else {
+			notifySnack(R.string.obtainium_import_success, com.apkup.data.snack.SnackVisualType.SUCCESS)
+		}
 		return Triple(importedMappingsCount, importedReposCount, importedWatchedCount)
 	}
 

@@ -35,48 +35,57 @@ const activeMeta = LOCALE_META[lang];
     </div>
 
     <nav class="footer-links" aria-label={t.footer.navAria}>
-      <a href={localePath(lang, 'downloads/')}>{t.footer.downloads}</a>
-      <a href={localePath(lang, 'sideloading/')}>{t.footer.installUnknownApps}</a>
-      <a href={localePath(lang, 'sideloading/google-lock/')}>{t.footer.googleLock}</a>
-      <a href={localePath(lang, 'changelog/')}>{t.footer.whatsNew}</a>
-      <a href={localePath(lang, 'wiki/')}>{t.footer.wiki}</a>
-      <a href={localePath(lang, 'compare/')}>{t.footer.sourceChecker}</a>
-      <a href={localePath(lang, 'privacy/')}>{t.footer.privacy}</a>
-      <a href={localePath(lang, 'security/')}>{t.footer.security}</a>
-      <a href={localePath(lang, 'accessibility/')}>{t.footer.accessibility}</a>
-      <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a href={SITE.sponsorsUrl} target="_blank" rel="noopener noreferrer">Sponsor</a>
-      <a href={SITE.wikiUrl} target="_blank" rel="noopener noreferrer">GitHub Wiki</a>
-      <a href="https://www.reddit.com/r/ApkUp/" target="_blank" rel="noopener noreferrer">Reddit</a>
-      <a href={SITE.licenseUrl} target="_blank" rel="noopener noreferrer" class="footer-build-pill mono">GPL-3.0-or-later</a>
-      <a href={localePath(lang, 'wiki/#doc-licensing')}>{t.footer.openSourceLicenses}</a>
-      <a
-        href={SITE.releasesUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="footer-build-pill mono"
-        title={t.footer.canonicalRelease}
-      >
-        v{SITE.fallbackVersion} ({SITE.fallbackBuild})
-      </a>
-      <a
-        href="https://u24.gov.ua/"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="footer-build-pill footer-ukraine-pill"
-        aria-label="Stand with Ukraine — Official United24 Support"
-      >
-        <svg width="16" height="11" viewBox="0 0 16 11" aria-hidden="true" class="ua-flag">
-          <defs>
-            <clipPath id="ua-clip"><rect width="16" height="11" rx="2" /></clipPath>
-          </defs>
-          <g clip-path="url(#ua-clip)">
-            <rect width="16" height="5.5" fill="#0057B7" />
-            <rect y="5.5" width="16" height="5.5" fill="#FFD700" />
-          </g>
-        </svg>
-        <span>Stand with Ukraine</span>
-      </a>
+      <div class="footer-links-row">
+        <a href={localePath(lang, 'downloads/')}>{t.footer.downloads}</a>
+        <a href={localePath(lang, 'changelog/')}>{t.footer.whatsNew}</a>
+        <a href={localePath(lang, 'wiki/')}>{t.footer.wiki}</a>
+        <a href={localePath(lang, 'compare/')}>{t.footer.sourceChecker}</a>
+        <a href={localePath(lang, 'sideloading/')}>{t.footer.installUnknownApps}</a>
+        <a href={localePath(lang, 'sideloading/google-lock/')}>{t.footer.googleLock}</a>
+      </div>
+
+      <div class="footer-links-row footer-links-secondary">
+        <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href={SITE.wikiUrl} target="_blank" rel="noopener noreferrer">GitHub Wiki</a>
+        <a href="https://www.reddit.com/r/ApkUp/" target="_blank" rel="noopener noreferrer">Reddit</a>
+        <a href={SITE.sponsorsUrl} target="_blank" rel="noopener noreferrer">Sponsor</a>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <a href={localePath(lang, 'privacy/')}>{t.footer.privacy}</a>
+        <a href={localePath(lang, 'security/')}>{t.footer.security}</a>
+        <a href={localePath(lang, 'accessibility/')}>{t.footer.accessibility}</a>
+        <a href={localePath(lang, 'wiki/#doc-licensing')}>{t.footer.openSourceLicenses}</a>
+      </div>
+
+      <div class="footer-badges">
+        <a
+          href={SITE.releasesUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="footer-build-pill mono"
+          title={t.footer.canonicalRelease}
+        >
+          v{SITE.fallbackVersion} ({SITE.fallbackBuild})
+        </a>
+        <a href={SITE.licenseUrl} target="_blank" rel="noopener noreferrer" class="footer-build-pill mono">GPL-3.0-or-later</a>
+        <a
+          href="https://u24.gov.ua/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="footer-build-pill footer-ukraine-pill"
+          aria-label="Stand with Ukraine — Official United24 Support"
+        >
+          <svg width="16" height="11" viewBox="0 0 16 11" aria-hidden="true" class="ua-flag">
+            <defs>
+              <clipPath id="ua-clip"><rect width="16" height="11" rx="2" /></clipPath>
+            </defs>
+            <g clip-path="url(#ua-clip)">
+              <rect width="16" height="5.5" fill="#0057B7" />
+              <rect y="5.5" width="16" height="5.5" fill="#FFD700" />
+            </g>
+          </svg>
+          <span>Stand with Ukraine</span>
+        </a>
+      </div>
     </nav>
 
     <div class="footer-i18n-bar">
@@ -255,9 +264,38 @@ const activeMeta = LOCALE_META[lang];
 
   .footer-links {
     display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .footer-links-row {
+    display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 8px 22px;
+    align-items: center;
+    gap: 6px 20px;
+  }
+
+  .footer-sep {
+    color: var(--text-muted);
+    opacity: 0.45;
+    user-select: none;
+  }
+
+  @media (max-width: 640px) {
+    .footer-sep {
+      display: none;
+    }
+  }
+
+  .footer-badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px 10px;
+    padding-top: 2px;
   }
 
   .footer-links a {
@@ -266,6 +304,11 @@ const activeMeta = LOCALE_META[lang];
     color: var(--text-muted);
     text-decoration: none;
     padding-block: 4px;
+  }
+
+  .footer-links-secondary a {
+    font-size: 0.87rem;
+    font-weight: 500;
   }
 
   @media (hover: hover) {
@@ -359,7 +402,10 @@ const activeMeta = LOCALE_META[lang];
     left: 50%;
     transform: translateX(-50%);
     z-index: 60;
-    width: 240px;
+    width: 260px;
+    max-height: min(60vh, 380px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 6px;
     border-radius: var(--radius-md);
     background: var(--surface-high);

@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Actualitzador d'aplicacions Android multifont",
+    "defaultDescription": "Actualitzador d'aplicacions Android de codi obert centrat en la privadesa per a Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab i Codeberg amb actualitzacions silencioses en segon pla via Shizuku.",
+    "skipToContent": "Vés al contingut principal",
+    "backToTop": "Torna amunt",
+    "copiedToast": "✓ Copiat al porta-retalls",
+    "shareTitle": "ApkUp — Actualitzador d'aplicacions Android multifont",
+    "shareText": "ApkUp: actualitzador d'aplicacions Android de codi obert per a Google Play, F-Droid, GitHub i més — sense anuncis i preparat per a Shizuku.",
+    "devModeTitle": "⚡ Mode de desenvolupador d'ApkUp"
+  },
+  "nav": {
+    "homeAria": "Inici d'ApkUp",
+    "primaryAria": "Navegació principal",
+    "mobileAria": "Navegació mòbil",
+    "toggleMenuAria": "Commuta el menú de navegació",
+    "toggleThemeAria": "Canvia el tema: Fosc, Clar, Accessibilitat AAA (Solar)",
+    "themeModeDark": "Tema: Fosc (canvia a Clar)",
+    "themeModeLight": "Tema: Clar (canvia a Accessibilitat AAA)",
+    "themeModeA11y": "Tema: Accessibilitat AAA Solar (canvia a Fosc)",
+    "features": "Funcions",
+    "showcase": "Aparador",
+    "sources": "Fonts",
+    "whatsNew": "Novetats?",
+    "wiki": "Wiki",
+    "privacy": "Privadesa",
+    "downloads": "Descàrregues",
+    "download": "Descarrega"
+  },
+  "footer": {
+    "navAria": "Enllaços del peu de pàgina",
+    "downloads": "Descàrregues",
+    "installUnknownApps": "Instal·la aplicacions desconegudes",
+    "googleLock": "Bloqueig de 24h de Google",
+    "whatsNew": "Novetats?",
+    "wiki": "Wiki",
+    "sourceChecker": "Comprovador de fonts",
+    "privacy": "Privadesa",
+    "security": "Seguretat",
+    "accessibility": "Accessibilitat",
+    "openSourceLicenses": "Llicències de codi obert",
+    "canonicalRelease": "Llançament canònic",
+    "langPickerAria": "Trieu l'idioma",
+    "helpTranslate": "Ajuda a traduir →"
+  },
+  "kaoBanner": {
+    "warningLabel": "AVÍS: LA INSTAL·LACIÓ EXTERNA A ANDROID EN PERILL (2026 / 2027)",
+    "normalText": "Google Play Protect està desplegant la verificació obligatòria d'identitat per a desenvolupadors i un bloqueig de 24 hores a Opcions per a desenvolupadors per a APKs no verificats.",
+    "miniText": "El bloqueig de 24h de Google amenaça la instal·lació lliure d'APKs.",
+    "ctaLabel": "Guia de desbloqueig",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Tanca el bàner d'avís per a aquesta sessió"
+  },
+  "hero": {
+    "openSourceBadge": "Codi obert GPL-3.0-or-later",
+    "title": "Totes les actualitzacions d'Android. Un centre centrat en la privadesa.",
+    "lead": "ApkUp descobreix, verifica i instal·la de manera autònoma actualitzacions d'aplicacions des de Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab i Codeberg — sense anuncis, sense seguiment i amb instal·lacions silencioses en segon pla via Shizuku o Root.",
+    "downloadPrefix": "Descarrega",
+    "downloadSuffix": "",
+    "qrCode": "Codi QR",
+    "share": "Comparteix",
+    "linkCopied": "Enllaç copiat!",
+    "meta": "Android 10.0 – 17 (API 29+) • SHA-256 verificat • 9 idiomes",
+    "androidDetected": "📱 Instal·la directament en aquest dispositiu Android",
+    "sideloadTrigger": "Com instal·lar APKs desconeguts i desbloquejar el bloqueig de 24h de Google?",
+    "popoverTitle": "Guia ràpida d'instal·lació (Android 10–17)",
+    "popoverStep1": "Toqueu l'APK descarregat i activeu «Permet des d'aquesta font».",
+    "popoverStep2": "Nou bloqueig de 24h de Play Protect (2026/27): Opcions per a desenvolupadors (7× Núm. de compilació) → Aplicacions de desenvolupadors no verificats → Reinicia → Després de 24h trieu Permet indefinidament.",
+    "popoverInstallGuide": "Guia d'instal·lació →",
+    "popoverGoogleLock": "Bloqueig 24h de Google →",
+    "screenAlt": "Pantalla d'Actualitzacions d'ApkUp amb actualitzacions disponibles i botó d'instal·lació per lots",
+    "trust": [
+      "Zero anuncis i zero telemetria",
+      "Fonts d'actualització independents",
+      "Verificació de signatura APK",
+      "Magatzem local de claus Google Tink"
+    ]
+  },
+  "bento": {
+    "title": "Dissenyat per a actualitzacions sense esforç i confiança criptogràfica",
+    "subtitle": "Usabilitat neta amb Material 3 Expressive a la superfície, recolzada per comprovacions de seguretat verificables i control avançat a sota.",
+    "cards": [
+      {
+        "badge": "7+ fonts",
+        "title": "Descobriment multifont amb prioritat i fixació",
+        "desc": "Cerqueu actualitzacions a Google Play, APKMirror (.apkm + alternativa Cloudflare), F-Droid Index V2 amb diferències RFC 7396, IzzyOnDroid, GitHub, GitLab (incloent-hi subgrups niats) i Codeberg / Forgejo autohospedat. Ordeneu la prioritat arrossegant i fixeu aplicacions individuals al repositori preferit."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Instal·lacions silencioses en segon pla",
+        "desc": "Instal·lacions en segon pla sense intervenció via Shizuku (sense Root) o Root opcional (su), protegides per regles de només Wi-Fi, només carregant i franges horàries actives."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Verificació de defensa en profunditat",
+        "desc": "Verifica els certificats de signatura APK respecte a l'aplicació instal·lada, valida sumes SHA-256, comprova compatibilitat minSdk / ABI, bloqueja degradacions i xifra testimonis amb Google Tink AES-256-GCM."
+      },
+      {
+        "badge": "Autoimportació i estrelles",
+        "title": "Importació d'Obtainium, ObtainX i Starred",
+        "desc": "Importeu automàticament còpies d'ApkUp juntament amb fitxers d'Obtainium, ObtainX i App Watcher en un toc, exporteu configuracions a JSON o convertiu els vostres repositoris destacats de GitHub, GitLab i Codeberg en aplicacions seguides."
+      },
+      {
+        "badge": "Reversió + SAF",
+        "title": "Còpies de reversió, llista de seguiment i Desa APK",
+        "desc": "Seguiu aplicacions no instal·lades, feu còpies dels APKs existents (inclosos paquets dividits) abans d'actualitzar, conserveu descàrregues verificades en una memòria cau de 24h i exporteu .apk o .apks a qualsevol carpeta SAF."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, canals preliminars i autoactualitzador",
+        "desc": "Temes Brand Amber i Off-White, Dynamic Color opcional (Material You), barra lateral adaptativa per a tauletes, canals Beta/RC/Alpha/Nightly per aplicació i autoactualitzador verificat amb SHA256SUMS amb canal Beta opcional."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Dissenyat per a l'ergonomia d'una sola mà",
+    "subtitle": "Exploreu la interfície real de l'aplicació — canvieu entre les pantalles següents o toqueu la vista prèvia del telèfon per ampliar-la.",
+    "tablistAria": "Captures de pantalla de l'aplicació",
+    "pauseAria": "Pausa la rotació automàtica de captures",
+    "playAria": "Reprèn la rotació automàtica de captures",
+    "lightboxAria": "Vista prèvia de captura de pantalla",
+    "closePreviewAria": "Tanca la vista prèvia",
+    "screens": {
+      "updates": {
+        "label": "Actualitzacions",
+        "title": "Un toc per actualitzar, o selecció per lots amb toc llarg",
+        "desc": "Consulteu diferències de versió, notes de llançament, etiquetes de font i progrés global en directe amb temps estimat en una vista tranquil·la de Material 3 Expressive.",
+        "alt": "Pantalla d'Actualitzacions d'ApkUp"
+      },
+      "details": {
+        "label": "Detalls d'actualització",
+        "title": "Transparència total abans de cada instal·lació",
+        "desc": "Inspeccioneu les notes de canvis, deseu APKs individuals o paquets .apks, ometeu una versió concreta o ignoreu una aplicació permanentment.",
+        "alt": "Pantalla de Detalls d'actualització d'ApkUp"
+      },
+      "apps-list": {
+        "label": "Llista d'aplicacions",
+        "title": "Gestioneu aplicacions d'usuari i del sistema",
+        "desc": "Separació neta entre aplicacions d'usuari i del sistema amb cerca instantània, seccions A–Z, llista de seguiment i filtres de font.",
+        "alt": "Pantalla de Llista d'aplicacions d'ApkUp"
+      },
+      "apps-grid": {
+        "label": "Graella d'aplicacions",
+        "title": "Canvieu entre mosaic compacte i llista detallada",
+        "desc": "Commuteu la densitat de visualització al vol i filtreu per GitHub/Sideload, Vigilades o Actualitzades recentment.",
+        "alt": "Pantalla de Graella d'aplicacions d'ApkUp"
+      },
+      "app-actions": {
+        "label": "Accions d'aplicació",
+        "title": "Vinculacions pròpies, canals preliminars i fixació de font",
+        "desc": "Fixeu aplicacions individuals a una font preferida, configureu canals Beta/RC/Alpha/Nightly o vinculeu repositoris propis de GitHub/GitLab/Codeberg.",
+        "alt": "Pantalla d'Accions d'aplicació d'ApkUp"
+      },
+      "sources": {
+        "label": "Fonts i tema",
+        "title": "Reordeneu fonts i personalitzeu Material 3 Expressive",
+        "desc": "Ordeneu la prioritat de les fonts arrossegant, activeu Dynamic Color (Material You) o canvieu entre els temes Fosc, Off-White Clar i Sistema.",
+        "alt": "Pantalla de Fonts i tema d'ApkUp"
+      },
+      "schedule": {
+        "label": "Segon pla i Shizuku",
+        "title": "Actualitzacions silencioses opcionals amb Shizuku i Root",
+        "desc": "Configureu restriccions de Wi-Fi i càrrega, franges horàries actives, còpies de reversió automàtiques i instal·lacions via Shizuku o Root (su).",
+        "alt": "Pantalla de Segon pla i Shizuku d'ApkUp"
+      },
+      "about": {
+        "label": "Còpia i Quant a",
+        "title": "Sincronització Obtainium, autoactualitzador i canal Beta",
+        "desc": "Importeu/exporteu configuracions JSON d'Obtainium, feu còpies de tots els paràmetres, exporteu registres de diagnòstic netejats o uniu-vos a les versions beta.",
+        "alt": "Pantalla de Còpia i Quant a d'ApkUp"
+      },
+      "whats-new": {
+        "label": "Novetats",
+        "title": "Registre de canvis mensual dins l'aplicació",
+        "desc": "Notes de llançament agrupades per mesos reals de publicació amb bàners destacats i explicacions comprensibles.",
+        "alt": "Pantalla de Novetats d'ApkUp"
+      },
+      "history": {
+        "label": "Historial d'actualitzacions",
+        "title": "Historial d'actualitzacions amb còpies de reversió",
+        "desc": "Cada actualització es registra localment amb enllaços ràpids de reversió per restaurar versions anteriors si cal.",
+        "alt": "Pantalla d'Historial d'actualitzacions d'ApkUp"
+      }
+    }
+  },
+  "sources": {
+    "title": "Totes les vostres fonts d'aplicacions, unificades i prioritzades",
+    "subtitle": "El consentiment inicial de fonts garanteix zero peticions externes fins que trieu què activar. Reordeneu prioritats globalment o fixeu aplicacions individuals.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Llançaments",
+        "desc": "Correspondències FOSS integrades, consultes GraphQL per lots amb PAT opcional, filtres Regex i verificació SHA-256."
+      },
+      "gitlab": {
+        "tag": "Subgrups niats",
+        "desc": "Compatible amb gitlab.com i instàncies autohospedades, incloent-hi rutes de subgrups multinivell i testimonis aïllats per servidor."
+      },
+      "codeberg": {
+        "tag": "Llest per autohospedatge",
+        "desc": "Seguiu llançaments directament des de Codeberg, Forgejo o Gitea amb concordança automàtica d'arquitectura."
+      },
+      "fdroid": {
+        "tag": "Diferències RFC 7396 + TOFU",
+        "desc": "Motor natiu Index V2 incremental amb verificació criptogràfica de certificats JAR i preajustos per a repositoris HTTPS propis."
+      },
+      "izzy": {
+        "tag": "Index V2 signat",
+        "desc": "Comparació local de versions sense filtracions contra els índexs signats d'IzzyOnDroid — la vostra llista d'aplicacions no surt del dispositiu."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Descàrregues directes dins l'aplicació i extracció de paquets dividits .apkm amb WebView automàtic per a Cloudflare i alternativa al navegador."
+      },
+      "playstore": {
+        "tag": "Delta anònim",
+        "desc": "Sessions anònimes al Play Store directament des del dispositiu (sense servidor intermediari extern) amb un perfil de dispositiu minimitzat — no cal compte de Google."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Comprova els llançaments oficials de GitHub amb validació de SHA256SUMS i certificat, més un canal Beta opcional."
+      }
+    },
+    "quickTest": {
+      "title": "Prova ràpida d'URL:",
+      "placeholder": "https://github.com/owner/repo o https://gitlab.com/group/sub/repo",
+      "ariaLabel": "URL del repositori o botiga",
+      "checkerLink": "Comprovador JSON d'Obtainium →",
+      "hint": "Feu clic en un exemple o enganxeu qualsevol URL de repositori",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Compatible nativament — admet lots GraphQL (amb PAT), filtres Regex de fitxers i verificació SHA-256."
+        },
+        "gitlab": {
+          "source": "GitLab (incl. subgrups)",
+          "msg": "Compatible nativament — gestiona rutes de subgrups multinivell i testimonis personals aïllats per servidor."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Compatible nativament — detecció automàtica d'ABI i suport per a instàncies pròpies de Forgejo/Gitea."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Compatible nativament — utilitza diferències incrementals RFC 7396 amb verificació criptogràfica d'empremta JAR."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Compatible nativament — descàrregues directes dins l'app, extracció .apkm i alternativa Cloudflare WebView."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Compatible de manera anònima — comprova actualitzacions compatibles directament al dispositiu sense compte de Google ni servidor extern."
+        },
+        "custom": {
+          "source": "Servidor personalitzat",
+          "msg": "Pot ser un GitLab o Forgejo autohospedat, o un repositori F-Droid HTTPS propi — afegiu-lo via Vinculació de repositori o F-Droid ?fingerprint= a Configuració."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Opcional • Shizuku o Root (su)",
+      "title": "Actualitzacions silencioses opcionals en segon pla",
+      "desc": "Les instal·lacions estàndard d'Android funcionen de fàbrica sense cap configuració extra. Si voleu instal·lacions en segon pla sense mans, combineu ApkUp amb Shizuku (sense Root) o activeu Root (su) opcional amb proteccions de Wi-Fi i càrrega.",
+      "modeAria": "Mode d'instal·lació",
+      "shizukuBtn": "Shizuku (Sense Root)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Guia de configuració de Shizuku",
+      "rootGuideBtn": "Guia de Root i segon pla",
+      "shizukuSteps": [
+        {
+          "title": "Inicieu Shizuku via Depuració sense fils",
+          "desc": "Activeu Shizuku a Android 11+ en menys d'un minut sense desbloquejar el gestor d'arrencada."
+        },
+        {
+          "title": "Concediu permís a ApkUp i definiu proteccions",
+          "desc": "Activeu les actualitzacions silencioses a Configuració i establiu regles de només Wi-Fi, carregant i hores de silenci."
+        },
+        {
+          "title": "Autoinstal·lació verificada amb seguretat de reversió",
+          "desc": "Cada APK passa primer les comprovacions de signatura v2/v3 i compatibilitat, amb còpia prèvia opcional."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Concediu Superusuari (su) un cop",
+          "desc": "Seleccioneu Root (su) a la configuració d'ApkUp i confirmeu la sol·licitud de Magisk / KernelSU / APatch."
+        },
+        {
+          "title": "Instal·lació pm directa sense servei Shizuku",
+          "desc": "Funciona immediatament després de cada reinici sense necessitat de depuració sense fils ni emparellament ADB."
+        },
+        {
+          "title": "Reversions directes amb un toc",
+          "desc": "El Root permet degradacions sense interrupcions (-d) des de l'Historial d'actualitzacions si una actualització falla."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Descarrega ApkUp",
+    "subtitle": "Requereix Android 10.0 (API 29) o superior. GitHub Releases és la compilació canònica principal amb el seu SHA256SUMS corresponent.",
+    "recommended": "Recomanat",
+    "cardTitle": "GitHub Releases (APK signat directe)",
+    "cardDesc": "Artefacte oficial signat per CI amb verificació SHA256SUMS i autoactualitzador integrat.",
+    "downloadPrefix": "Descarrega",
+    "downloadSuffix": "",
+    "qrCode": "Codi QR",
+    "whatsNew": "Novetats?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABIs: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Per què ApkUp?",
+    "installUnknownApps": "Instal·la aplicacions desconegudes",
+    "googleLock": "Bloqueig de 24h de Google",
+    "mirrorsTitle": "Miralls alternatius i sumes de verificació",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store i verificació SHA-256 en directe.",
+    "mirrorsBtn": "Tots els 8 miralls i SHA-256 →",
+    "supportTitle": "Doneu suport al desenvolupament d'ApkUp",
+    "supportDesc": "ApkUp és gratuït, sense anuncis i de codi obert. Si us estalvia temps mantenint les aplicacions al dia, considereu posar una estrella al repositori a GitHub o convidar a un cafè.",
+    "starOnGithub": "Estrella a GitHub",
+    "shareWebsite": "Comparteix el web",
+    "linkCopied": "Enllaç copiat!"
+  },
+  "permissions": {
+    "title": "Permisos transparents i xifratge local",
+    "subtitle": "Cada permís d'Android d'AndroidManifest.xml explicat en llenguatge planer. Les preferències i els testimonis opcionals es xifren amb Google Tink (AES-256-GCM).",
+    "privacyLink": "Política de privadesa →",
+    "securityLink": "Arquitectura de seguretat →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Inspeccionar aplicacions instal·lades i certificats de signatura",
+        "desc": "S'utilitza estrictament al dispositiu per llegir noms de paquet, codis de versió i certificats v2/v3 perquè ApkUp pugui detectar actualitzacions i bloquejar discrepàncies de signatura abans d'instal·lar."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Instal·lar APKs verificats i actualitzacions fluides",
+        "desc": "Necessari per lliurar paquets verificats al PackageInstaller del sistema o a una sessió autoritzada de Shizuku, i aplicar actualitzacions desateses a Android 12+."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Desinstal·lar aplicacions i reversions guiades sense Root",
+        "desc": "Només s'utilitza quan inicieu explícitament una desinstal·lació o una reversió en dos passos sense Root per restaurar una còpia APK anterior."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Obtenir actualitzacions només de fonts consentides",
+        "desc": "Zero peticions externes abans del consentiment inicial. S'utilitza només per consultar fonts activades via HTTPS i aplicar restriccions de Wi-Fi."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Descàrregues per lots fiables amb temps estimat en directe",
+        "desc": "Impulsa els serveis en primer pla d'AndroidX WorkManager i les transferències iniciades per l'usuari perquè els lots grans acabin de manera fiable."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Alertes d'actualització opcionals i resposta hàptica",
+        "desc": "Permís opcional per notificar-vos sobre actualitzacions disponibles, resums en segon pla i progrés de descàrrega amb vibració subtil."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Fiabilitat opcional en segon pla",
+        "desc": "Exempció opcional que podeu concedir a Configuració perquè els estalvis de bateria agressius no ajornin les comprovacions programades."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Protecció contra tapjacking durant les instal·lacions",
+        "desc": "Evita que superposicions malicioses de tercers amaguin diàlegs sensibles d'instal·lació o permisos mentre ApkUp és actiu."
+      }
+    }
+  },
+  "faq": {
+    "title": "Preguntes freqüents",
+    "subtitle": "Respostes clares sobre permisos, comprovacions de signatura, privadesa i migració des d'altres actualitzadors.",
+    "wikiCta": "Necessiteu guies pas a pas? Obriu el Wiki d'ApkUp →",
+    "items": [
+      {
+        "q": "Necessito Root per a actualitzacions silencioses en segon pla?",
+        "a": "No. ApkUp admet Shizuku de sèrie, la qual cosa concedeix permisos elevats de PackageInstaller en Android estàndard (Android 11+ via Depuració sense fils o ADB) sense arrelar el dispositiu. També s'admet Root opcional (su) per a dispositius amb root o reversions directes."
+      },
+      {
+        "q": "La comprovació de Google Play Store requereix el meu compte de Google?",
+        "a": "No. ApkUp genera sessions anònimes de Play Store directament al dispositiu (cap servidor intermediari extern veu les peticions) juntament amb un perfil de compatibilitat minimitzat (ABI de CPU, SDK d'Android, densitat i idioma) sense cap inici de sessió personal."
+      },
+      {
+        "q": "Com em protegeix ApkUp d'APKs manipulats o incompatibles?",
+        "a": "Abans que s'executi cap instal·lador, ApkUp verifica criptogràficament els certificats APK Signature Scheme v2/v3 respecte a l'aplicació instal·lada, valida sumes SHA-256 i índexs F-Droid signats, bloqueja degradacions, comprova minSdk/ABI i aïlla l'extracció .apkm contra Zip-Slip i bombes de descompressió."
+      },
+      {
+        "q": "Puc migrar les meves aplicacions seguides des d'Obtainium o App Watcher?",
+        "a": "Sí. ApkUp inclou una vista prèvia interactiva d'importació JSON d'Obtainium (per a vinculacions, repositoris F-Droid personalitzats i candidats a vigilància), així com exportació JSON d'Obtainium i importació directa d'App Watcher."
+      },
+      {
+        "q": "Com funcionen les autoactualitzacions d'ApkUp i el canal Beta?",
+        "a": "ApkUp comprova els llançaments oficials de GitHub (només estables per defecte) i valida les sumes SHA256SUMS i els certificats de signatura abans d'actualitzar-se. A Configuració → Quant a podeu activar el canal Beta en qualsevol moment i tornar netament a estable."
+      },
+      {
+        "q": "ApkUp recull analítiques, registres d'errors o telemetria?",
+        "a": "Zero. ApkUp no té servidor de desenvolupador, ni anuncis, ni SDK d'analítica ni telemetria. El consentiment inicial garanteix zero peticions de xarxa fins que trieu les fonts, i les preferències/testimonis es xifren amb Google Tink (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Escanegeu per descarregar a Android",
+    "closeAria": "Tanca el diàleg QR",
+    "whatsNewPrefix": "Novetats a",
+    "fullChangelog": "Registre complet de canvis →",
+    "hint": "Apunta directament a l'últim APK signat de GitHub Releases."
+  },
+  "downloadsPage": {
+    "title": "Descàrregues, miralls i verificació SHA-256 — ApkUp",
+    "metaDesc": "Descarregueu l'APK canònic signat d'ApkUp des de GitHub Releases, verifiqueu les sumes SHA256SUMS i exploreu els 8 miralls oficials i comunitaris.",
+    "h1": "Descàrregues, miralls i verificació",
+    "lead": "Principi d'artefacte únic: GitHub Releases lliura l'APK canònic signat per CI i la suma de verificació SHA-256. A sota trobareu la verificació en directe i tots els 8 miralls.",
+    "canonicalBadge": "Compilació CI signada canònica",
+    "cardTitle": "GitHub Releases (APK signat directe)",
+    "cardDesc": "APK universal amb autoactualitzador integrat i verificació criptogràfica SHA-256.",
+    "downloadPrefix": "Descarrega",
+    "downloadSuffix": "",
+    "whatsNew": "Novetats?",
+    "installUnknown": "Instal·la aplicacions desconegudes →",
+    "googleLock": "Bloqueig de 24h de Google →",
+    "shaTitle": "Suma de verificació SHA-256 en directe",
+    "shaHelpAria": "Què és SHA-256?",
+    "shaHelpBody": "Una suma de verificació SHA-256 és una empremta digital única de 64 caràcters de l'APK. Si s'ha alterat o fet malbé ni que sigui un sol byte, el hash no coincidirà.",
+    "shaHelpWiki": "Llegiu la guia completa al Wiki →",
+    "shaLead": "Resum SHA-256 en directe de l'últim fitxer APK signat de GitHub Releases.",
+    "shaLoading": "Carregant SHA-256…",
+    "shaUnavailable": "Suma de verificació no disponible — obriu SHA256SUMS a GitHub Releases.",
+    "shaComparePlaceholder": "Enganxeu el SHA-256 local per verificar…",
+    "shaCompareAria": "Enganxeu el hash SHA-256 local per verificar",
+    "shaMatch": "Coincideix ✓",
+    "shaMismatch": "No coincideix ✕",
+    "copy": "Copia",
+    "copied": "Copiat ✓",
+    "cmdTitle": "Ordres de verificació local",
+    "cmdHelpAria": "Com funcionen les ordres de verificació local?",
+    "cmdHelpBody": "Executeu l'ordre del vostre sistema operatiu a la carpeta de Descàrregues per calcular el hash SHA-256 del fitxer i comparar-lo amb la suma oficial de l'esquerra.",
+    "cmdHelpWiki": "Guia pas a pas al Wiki →",
+    "officialMirrorsTitle": "Miralls oficials",
+    "officialMirrorsLead": "Mantinguts directament juntament amb GitHub Releases.",
+    "communityMirrorsTitle": "Botigues i directoris comunitaris",
+    "communityMirrorsLead": "Plataformes i directoris de tercers que indexen o allotgen ApkUp.",
+    "mirrorBadges": {
+      "Zapstore": "Llançaments Nostr signats",
+      "GitLab Releases": "Mirall oficial",
+      "APKPure": "Actualitzacions retardades",
+      "itch.io": "Descàrrega directa d'APK",
+      "Appteka": "Obsolet",
+      "Komi Store": "Botiga FOSS",
+      "AlternativeTo": "Ressenyes i informació",
+      "Amazon Appstore": "Obsolet"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Botiga d'aplicacions Android descentralitzada basada en Nostr amb signatures criptogràfiques del desenvolupador.",
+      "GitLab Releases": "Mirall complet de codi font i de llançaments automatitzat sincronitzat des de main.",
+      "APKPure": "Mirall APK de tercers amb cua de revisió manual; les actualitzacions poden arribar amb retard.",
+      "itch.io": "Pàgina de distribució independent amb descàrrega directa d'APK i notes de versió.",
+      "Appteka": "Fitxa heretada — ja no rep compilacions actuals. Preferiu GitHub Releases.",
+      "Komi Store": "Botiga d'aplicacions Android FOSS curada per la comunitat.",
+      "AlternativeTo": "Ressenyes de la comunitat, etiquetes de funcions i llista d'alternatives de codi obert.",
+      "Amazon Appstore": "Fitxa heretada — ja no rep compilacions actuals. Preferiu GitHub Releases."
+    }
+  },
+  "changelogPage": {
+    "title": "Novetats? — ApkUp",
+    "metaDesc": "Historial mensual de llançaments sincronitzat des del registre de canvis publicat dins d'ApkUp.",
+    "h1": "Novetats?",
+    "lead": "Historial mensual de llançaments sincronitzat des del registre de canvis publicat dins d'ApkUp. Feu clic a qualsevol mes per desplegar o replegar.",
+    "langNote": "Les notes de llançament següents es mostren en anglès (idioma publicat del registre de canvis dins l'aplicació).",
+    "filterAria": "Filtra els llançaments",
+    "filterAll": "Tots els llançaments",
+    "filterFeature": "Actualització de funcions",
+    "filterPatch": "Pedaç i correcció",
+    "searchPlaceholder": "Filtra el registre de canvis…",
+    "searchAria": "Filtra el registre de canvis",
+    "releasesWord": "llançaments"
+  },
+  "comparePage": {
+    "title": "Per què ApkUp? Comparativa i comprovador de fonts — ApkUp",
+    "metaDesc": "Compareu ApkUp amb Obtainium, Aurora Store i F-Droid i proveu la vostra exportació JSON d'Obtainium 100% fora de línia.",
+    "h1": "Per què ApkUp? Comparativa de funcions",
+    "lead": "Com combina ApkUp el descobriment automàtic multifont, la verificació criptogràfica i la interoperabilitat amb Obtainium en comparació amb actualitzadors i botigues individuals.",
+    "thCapability": "Capacitat / Funció",
+    "rows": [
+      {
+        "cap": "Cerca d'actualitzacions sense configuració per a apps ja instal·lades",
+        "apkup": "✓ Automàtica (7 fonts)",
+        "obt": "✕ URL manual per app",
+        "aur": "✓ Només Play Store",
+        "fdr": "✓ Només F-Droid"
+      },
+      {
+        "cap": "Ecosistema unificat (Play Store + FOSS + Git Forges + APKMirror en una app)",
+        "apkup": "✓ Tot combinat",
+        "obt": "◐ Sense Play Store",
+        "aur": "✕ Només Play Store",
+        "fdr": "✕ Només F-Droid"
+      },
+      {
+        "cap": "Actualitzacions anònimes de Google Play Store sense compte de Google",
+        "apkup": "✓ Integrat (Aurora Delta)",
+        "obt": "✕ No compatible",
+        "aur": "✓ Integrat",
+        "fdr": "✕ No compatible"
+      },
+      {
+        "cap": "Descàrregues directes d'APKMirror dins l'app i instal·lació de paquets .apkm",
+        "apkup": "✓ Natiu + Cloudflare WebView",
+        "obt": "◐ Només seguiment de versió",
+        "aur": "✕ No compatible",
+        "fdr": "✕ No compatible"
+      },
+      {
+        "cap": "Diferències incrementals F-Droid Index V2 (RFC 7396) i fixació TOFU X.509",
+        "apkup": "✓ Index V2 natiu + diferències",
+        "obt": "◐ Descàrrega d'índex complet",
+        "aur": "✕ No compatible",
+        "fdr": "✓ Index V2 natiu"
+      },
+      {
+        "cap": "Consultes GraphQL per lots a GitHub, subgrups GitLab niats i Codeberg/Forgejo",
+        "apkup": "✓ Suport complet + filtres Regex",
+        "obt": "✓ API REST + Regex",
+        "aur": "✕ No compatible",
+        "fdr": "✕ No compatible"
+      },
+      {
+        "cap": "Prioritat global de fonts (arrossegar) i fixació per app amb alternativa",
+        "apkup": "✓ Prioritat + fixació",
+        "obt": "✕ Una sola font per app",
+        "aur": "✕ Una sola font",
+        "fdr": "◐ Només prioritat de repo"
+      },
+      {
+        "cap": "Verificació prèvia APK Signature Scheme v2/v3 i protecció contra degradacions",
+        "apkup": "✓ Comprovació apksig prèvia",
+        "obt": "◐ Només avís d'Android",
+        "aur": "◐ Només avís d'Android",
+        "fdr": "✓ Signatura d'índex del repo"
+      },
+      {
+        "cap": "Còpies locals automàtiques de reversió APK (incl. split APKs) abans d'actualitzar",
+        "apkup": "✓ Fins a 2 GB + reversió en 1 toc",
+        "obt": "✕ No disponible",
+        "aur": "✕ No disponible",
+        "fdr": "◐ Només arxiu del repo"
+      },
+      {
+        "cap": "Control previ de compatibilitat minSdk i arquitectura CPU ABI",
+        "apkup": "✓ Evita bucles d'instal·lació",
+        "obt": "◐ Per nom de fitxer",
+        "aur": "✓ Perfil del dispositiu",
+        "fdr": "✓ Metadades de l'índex"
+      },
+      {
+        "cap": "Canals preliminars globals i per app (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 canals granulars",
+        "obt": "◐ Interruptor general",
+        "aur": "✕ Només estable / canal Play",
+        "fdr": "◐ Interruptor inestable"
+      },
+      {
+        "cap": "Actualitzacions silencioses via Shizuku (sense Root) i Root opcional (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Ext. privilegiada"
+      },
+      {
+        "cap": "Finestres horàries actives, hores de silenci i proteccions Wi-Fi / càrrega",
+        "apkup": "✓ Finestres horàries + recuperació",
+        "obt": "◐ Interval + Wi-Fi/càrrega",
+        "aur": "◐ Només interval",
+        "fdr": "◐ Només Wi-Fi / càrrega"
+      },
+      {
+        "cap": "Llista de vigilància per a apps no instal·lades + importació/exportació Obtainium i App Watcher",
+        "apkup": "✓ Obtainium bidireccional + Watcher",
+        "obt": "✓ Només seguiment + JSON",
+        "aur": "✕ Sense sincronització Obtainium",
+        "fdr": "✕ Sense sincronització Obtainium"
+      },
+      {
+        "cap": "Exportació d'un .apk o paquets .apks a carpeta SAF i memòria cau de 24h",
+        "apkup": "✓ Desa APK / .apks + cau 24h",
+        "obt": "◐ Carpeta de descàrregues estàndard",
+        "aur": "✓ Exporta paquet",
+        "fdr": "◐ Només memòria cau"
+      },
+      {
+        "cap": "Xifratge de testimonis per maquinari Google Tink AES-256-GCM i aïllament per servidor",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Emmagatzematge de l'app",
+        "aur": "◐ Emmagatzematge de l'app",
+        "fdr": "✓ No calen testimonis"
+      }
+    ],
+    "checkerTitle": "Comprovador d'Obtainium i fonts",
+    "checkerLead": "100% fora de línia al navegador — no es puja res. Enganxeu una exportació JSON d'Obtainium o trieu un fitxer per previsualitzar com ApkUp assigna les vostres apps i repositoris F-Droid personalitzats.",
+    "chooseFile": "Trieu fitxer JSON d'Obtainium",
+    "loadSample": "Carrega exportació d'exemple",
+    "textareaAria": "Contingut de l'exportació JSON d'Obtainium",
+    "report": {
+      "invalidJson": "Format JSON no vàlid. Comproveu la vostra exportació d'Obtainium.",
+      "appsFound": "aplicacions analitzades",
+      "supported": "Compatible",
+      "custom": "Personalitzat / Alternativa",
+      "empty": "No s'ha trobat cap matriu apps al JSON."
+    }
+  },
+  "privacyPage": {
+    "title": "Política de privadesa — ApkUp",
+    "metaDesc": "Zero telemetria, emmagatzematge al dispositiu i detalls de credencials xifrades per a ApkUp.",
+    "h1": "Política de privadesa",
+    "lead": "Darrera actualització: 24 de novembre de 2026 • Basat en PRIVACY.md al repositori d'ApkUp.",
+    "onDeviceBadge": "✓ 100% al dispositiu",
+    "onDeviceItems": [
+      "Escaneig d'apps, comparació de versions i verificació SHA-256",
+      "Testimonis protegits per maquinari Google Tink (AES-256-GCM)"
+    ],
+    "neverSentBadge": "✕ Mai enviat",
+    "neverSentItems": [
+      "Zero telemetria, rastrejadors d'errors o IDs publicitaris",
+      "Sense servidor de desenvolupador, comptes d'usuari ni analítica"
+    ],
+    "s1Title": "1. Sense servidor de desenvolupador, analítiques ni anuncis",
+    "s1Items": [
+      "No hi ha servidors d'ApkUp, servidors intermediaris ni bases de dades que registrin consultes o adreces IP.",
+      "Sense registre, comptes d'usuari, rastrejadors d'errors (Firebase, Sentry, Crashlytics) ni telemetria de comportament.",
+      "No recull mai IMEI, números de sèrie de maquinari, adreces MAC ni identificadors publicitaris."
+    ],
+    "s2Title": "2. Consentiment explícit de fonts i activitat de xarxa",
+    "s2Items": [
+      "En el primer inici, ApkUp mostra un diàleg Trieu les fonts d'actualització — abans no es fa cap petició externa.",
+      "Els índexs d'F-Droid i IzzyOnDroid es descarreguen i comparen localment al dispositiu sense transmetre la vostra llista d'aplicacions.",
+      "Les comprovacions a Google Play generen sessions anònimes directament al dispositiu sense servidor intermediari de tercers, amb un perfil de compatibilitat minimitzat — no s'utilitza cap compte personal de Google."
+    ],
+    "s3Title": "3. Emmagatzematge local xifrat i auditoria",
+    "s3Body": "Totes les preferències, vinculacions i testimonis API opcionals es xifren en repòs mitjançant Google Tink (AES-256-GCM) amb Android Keystore. Les còpies al núvol i l'HTTP en clar estan desactivats.",
+    "s4Title": "4. Lloc web complementari (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Allotjat estàticament a GitHub Pages (github.io) amb zero galetes de seguiment pròpies, SDK d'analítica o xarxes publicitàries.",
+      "La secció de suport incrusta el botó oficial en directe de GitHub Sponsors (<iframe> de github.com/sponsors/DurchEins/button), que envia una sol·licitud del navegador a GitHub en carregar-se.",
+      "Consultes opcionals del costat del client a l'API de GitHub (api.github.com) obtenen les metadades de l'últim llançament i el recompte d'estrelles; Google Fonts proporciona la tipografia."
+    ],
+    "viewGithub": "Vegeu PRIVACY.md a GitHub"
+  },
+  "securityPage": {
+    "title": "Política de seguretat — ApkUp",
+    "metaDesc": "Versions compatibles, verificació criptogràfica de signatura APK i SHA-256, i divulgació responsable de vulnerabilitats per a ApkUp.",
+    "shieldBadge": "Zero seguiment • Signatura APK v2/v3",
+    "h1": "Política i arquitectura de seguretat",
+    "lead": "Documentació de seguretat completa basada en SECURITY.md — cobrint versions compatibles, verificació criptogràfica i divulgació responsable de vulnerabilitats.",
+    "supportedTitle": "Versions compatibles",
+    "supportedLead": "Oferim pegats de seguretat activament per a les següents versions d'ApkUp:",
+    "thVersion": "Versió",
+    "thStatus": "Estat",
+    "orNewer": "o posterior",
+    "statusSupported": "✓ Compatible",
+    "statusEol": "✕ Fi de suport",
+    "archTitle": "Arquitectura de seguretat en profunditat",
+    "archLead": "ApkUp aplica verificació multicapa en cada etapa del cicle de vida de l'actualització:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Verificació criptogràfica de signatura APK",
+        "body": "Abans de lliurar cap APK descarregat o paquet dividit .apkm a PackageInstaller, Shizuku o Root (su), ApkIntegrityVerifier verifica els certificats d'APK Signature Scheme v2/v3 respecte a l'aplicació instal·lada i bloqueja discrepàncies o degradacions."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Índexs signats d'F-Droid / IzzyOnDroid i sumes SHA-256",
+        "body": "Els índexs dels repositoris (entry.jar / index-v1.jar) es verifiquen contra empremtes X.509 SHA-256 de 64 caràcters hexadecimals fixades, i els APKs descarregats (incloses autoactualitzacions via SHA256SUMS) es validen contra els resums SHA-256 esperats."
+      },
+      {
+        "badge": "Protecció Zip-Slip + cacheDir",
+        "title": "Aïllament endurit d'arxius i emmagatzematge",
+        "body": "Totes les descàrregues resideixen a l'emmagatzematge intern privat de l'aplicació (cacheDir), els paquets .apkm apliquen límits estrictes contra Zip-Slip i bombes de descompressió, i tant el trànsit HTTP en clar com les còpies al núvol estan desactivats."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Credencials xifrades i aïllament per servidor",
+        "body": "Les preferències locals i testimonis opcionals es xifren en repòs amb Google Tink (AES-256-GCM via Android Keystore). Les capçaleres Authorization es fixen estrictament als servidors API de destinació i s'eliminen en redireccions entre dominis."
+      }
+    ],
+    "disclosureTitle": "Com informar d'una vulnerabilitat",
+    "disclosureBody": "Si descobriu una possible vulnerabilitat de seguretat a ApkUp (especialment sobre verificació de signatura APK, extracció d'arxius .apkm, Shizuku IPC / execució opcional Root su, emmagatzematge de credencials o transport de xarxa), NO la divulgueu mitjançant issues públics de GitHub, discussions o xarxes socials.",
+    "disclosureSteps": [
+      "Utilitzeu el sistema confidencial Private Vulnerability Reporting de GitHub.",
+      "Detalleu el problema, els passos per reproduir-lo, les versions afectades i incloeu una prova de concepte (PoC) si està disponible.",
+      "Revisarem els informes entrants amb promptitud, n'investigarem l'abast i publicarem un pedaç abans de qualsevol divulgació pública."
+    ],
+    "reportBtn": "Informa d'una vulnerabilitat (Confidencial)",
+    "viewGithub": "Vegeu SECURITY.md a GitHub"
+  },
+  "sideloadingPage": {
+    "title": "Instal·lar aplicacions desconegudes (Sideloading APK) — ApkUp",
+    "metaDesc": "Guia pas a pas per activar Instal·la aplicacions desconegudes a Android 10–17, usar Shizuku o ADB per a actualitzacions silencioses i gestionar el bloqueig de 24 hores de Google.",
+    "badge": "Android 10 – 17 • Guia de sideloading",
+    "h1": "Instal·lar aplicacions desconegudes a Android",
+    "lead": "Com activar el permís «Instal·la aplicacions desconegudes» d'Android en 30 segons — o fer servir Shizuku, ADB o Root per a actualitzacions silencioses en segon pla.",
+    "way1Badge": "Android estàndard • 30 segons",
+    "way1Title": "Permís clàssic «Instal·la aplicacions desconegudes»",
+    "way1Steps": [
+      {
+        "title": "Descarregueu i obriu l'últim APK signat",
+        "bodyBefore": "Descarregueu l'últim fitxer .apk(Up) signat des de la nostra",
+        "bodyLink": "pàgina de Descàrregues",
+        "bodyAfter": "o GitHub Releases i toqueu el fitxer al navegador o gestor de fitxers."
+      },
+      {
+        "title": "Activeu «Permet des d'aquesta font»",
+        "body": "Quan Android us ho demani, toqueu Configuració, activeu Permet des d'aquesta font per al navegador i toqueu Instal·la."
+      },
+      {
+        "title": "Concediu permís un cop a ApkUp",
+        "body": "En la vostra primera actualització dins d'ApkUp, concediu el mateix permís un cop a ApkUp — o utilitzeu Shizuku/Root per a actualitzacions en segon pla totalment silencioses."
+      }
+    ],
+    "powerTitle": "Via avançada amb Shizuku o ADB",
+    "powerDesc": "Instal·lar via Shizuku (Depuració sense fils a Android 11+), adb install -r ApkUp.apk des d'un PC, o Root (su) fa servir directament la canonada d'instal·lació de desenvolupadors d'Android.",
+    "generalWiki": "Wiki general →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Avís • Bloqueig 2026 / 2027",
+    "lockTitle": "Bloquejat pel bloqueig de 24h de Google?",
+    "lockDesc": "Google Play Protect està desplegant la verificació obligatòria d'identitat i una espera de 24 hores a Opcions per a desenvolupadors. Apreneu a desbloquejar permanentment els APKs no verificats i per què donem suport a Keep Android Open.",
+    "lockBtn": "⚠ Bloqueig 24h i Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ Bloqueig de 24h de Google i Keep Android Open — ApkUp",
+    "metaDesc": "Anàlisi detallada i guia de desbloqueig permanent per al bloqueig de verificació de desenvolupadors de 24 hores d'Android (2026/2027) de Google, impacte, alternatives ADB/Shizuku i Keep Android Open.",
+    "backLink": "← Torna a Instal·lar aplicacions desconegudes",
+    "alertPill": "ALERTA CRÍTICA • BLOQUEIG ANDROID 2026 / 2027",
+    "countdownPill": "Desplegament global: gen. 2027",
+    "h1": "Bloqueig de 24h de Google i Keep Android Open",
+    "lead": "Android s'enfronta a la restricció més gran a la instal·lació externa de la seva història. A partir del 30 de setembre de 2026 (regions pilot) i globalment el gener de 2027, Google Play Protect bloqueja els APKs de desenvolupadors que no hagin enviat document d'identitat i claus de paquet a Google — obligant els usuaris a passar per una espera oculta de 24 hores a Opcions per a desenvolupadors.",
+    "jumpStepsBtn": "Desbloqueja el bloqueig 24h pas a pas ↓",
+    "joinKaoBtn": "Uneix-te a Keep Android Open ↗",
+    "shareBtn": "Comparteix i avisa els altres ↗",
+    "checkerBadge": "Comprovació en 2 clics",
+    "checkerTitle": "M'afecta el bloqueig de 24h de Google?",
+    "checkerQ1": "1. El dispositiu fa servir Google Play Services / Play Protect?",
+    "checkerQ1Yes": "Sí (Android estàndard)",
+    "checkerQ1No": "No (GrapheneOS / Lineage / Sense Google)",
+    "checkerQ2": "2. Com instal·leu ApkUp / apps FOSS?",
+    "checkerQ2Apk": "Tocar l'APK directament al telèfon",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Afectat: Completeu un cop els 4 passos de «Permet indefinidament» a sota.",
+    "checkerResultAdb": "✓ Evitat: Les instal·lacions via ADB / Shizuku / Root eviten el bloqueig de 24h de Play Protect.",
+    "checkerResultDeGoogled": "✓ No afectat: Els dispositius sense Google Play Services no tenen bloqueig de 24h.",
+    "factsBadge": "Desplegament i fets",
+    "factsHeading": "Què està desplegant Google — i quan",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Aplicació pilot activa",
+        "body": "Google Play Protect va començar a aplicar la verificació obligatòria de desenvolupadors als primers països pilot (incloent-hi el Brasil, Indonèsia, Singapur i Tailàndia), bloquejant per defecte els APKs no registrats."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Desplegament global de Play Protect",
+        "body": "A partir del gener de 2027, Google Play Services envia aquesta restricció a tot el món als telèfons Android certificats — fins i tot per a aplicacions mai distribuïdes al Play Store."
+      },
+      {
+        "date": "ID + KEY",
+        "title": "Identificació obligatòria i vinculació de paquets",
+        "body": "Els autors independents han de pujar un document d'identitat oficial, pagar una taxa de registre i vincular l'ID i el certificat de signatura de cada aplicació al registre central de Google."
+      }
+    ],
+    "whyBadge": "⚠ Per què importa",
+    "whyHeading": "D'un ordinador obert a un guardià tancat",
+    "whyItems": [
+      {
+        "title": "1. Perdeu el control sobre el vostre propi maquinari",
+        "body": "Vau comprar i sou propietaris del telèfon, però Google Play Protect decideix remotament quin programari pot funcionar si no passeu per una espera de 24 hores."
+      },
+      {
+        "title": "2. Efecte dissuasiu en apps independents i de privadesa",
+        "body": "Aficionats, investigadors de seguretat, estudiants i desenvolupadors centrats en la privadesa que no poden o no volen lliurar documents personals a Google queden marcats automàticament com a «no verificats» i bloquejats."
+      },
+      {
+        "title": "3. Fricció dissenyada per empènyer els usuaris cap al Play Store",
+        "body": "Les comprovacions reals de programari maliciós es fan mitjançant signatures criptogràfiques i codi font reproduïble — no amagant un interruptor a Opcions per a desenvolupadors amb una espera de 24 hores i un parany de reinici als 7 dies."
+      }
+    ],
+    "kaoTitle": "Doneu suport a Keep Android Open",
+    "kaoBody": "La coalició Keep Android Open documenta el desplegament, mobilitza desenvolupadors i usuaris arreu del món i consciencia sobre els ecosistemes mòbils oberts. Compartiu la campanya o informeu-vos al seu web.",
+    "kaoBannerBtn": "Bàner de la campanya ↗",
+    "impactBadge": "Impacte diari • Vies d'escapament",
+    "impactTitle": "Què significa això per a vós com a usuari",
+    "impactBody": "Sense desbloquejar Opcions per a desenvolupadors, Play Protect pot bloquejar APKs directes de GitHub, GitLab, Codeberg o llocs independents. Un cop trieu Permet indefinidament després de 24h — o actualitzeu via ADB, Shizuku o Root (su) — ApkUp continua funcionant sense restriccions.",
+    "wikiChapterBtn": "Capítol del Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Opcions per a desenvolupadors • Desbloqueig permanent",
+    "unlockHeading": "Com desbloquejar permanentment «Aplicacions de desenvolupadors no verificats»",
+    "unlockLead": "Seguiu aquests 4 passos exactes un cop per dispositiu per continuar instal·lant ApkUp i aplicacions independents de codi obert sense bloquejos futurs (cliqueu/toqueu cada pas per marcar-lo):",
+    "checklistProgress": "Progrés de la llista",
+    "resetBtn": "Restableix",
+    "steps": [
+      {
+        "title": "Activeu Opcions per a desenvolupadors (7× Número de compilació)",
+        "body": "Obriu Configuració → Quant al telèfon (a Samsung: Informació del programari) i toqueu Número de compilació 7 vegades fins que Android confirmi «Ara sou desenvolupador!».",
+        "chips": [
+          "Configuració",
+          "Quant al telèfon",
+          "Número de compilació (7×)"
+        ],
+        "toast": "🎉 Ara sou desenvolupador!"
+      },
+      {
+        "title": "Activeu «Aplicacions de desenvolupadors no verificats»",
+        "body": "Obriu Configuració → Sistema → Opcions per a desenvolupadors (o cerqueu Opcions per a desenvolupadors a Configuració), cerqueu Aplicacions de desenvolupadors no verificats i activeu Permet aplicacions de desenvolupadors no verificats.",
+        "chips": [
+          "Sistema",
+          "Opcions per a desenvolupadors",
+          "Desenvolupadors no verificats"
+        ]
+      },
+      {
+        "title": "Confirmeu el bloqueig de pantalla i reinicieu el dispositiu",
+        "body": "Verifiqueu el vostre PIN, patró o biometria quan us ho demani i reinicieu el telèfon. El comptador obligatori de 24 hores comença immediatament després del reinici.",
+        "icsBtn": "📅 Desa recordatori de 24h al calendari (.ics)"
+      },
+      {
+        "title": "Després de 24 hores: seleccioneu «Permet indefinidament»",
+        "body": "Torneu a Opcions per a desenvolupadors → Aplicacions de desenvolupadors no verificats un cop passades les 24 hores i trieu Permet indefinidament."
+      }
+    ],
+    "trapTitle": "⚠ Compte amb el parany de reinici de 7 dies!",
+    "trapBody": "Android ofereix una opció temporal de 7 dies al costat de Permet indefinidament. Si trieu 7 dies, Android torna a activar automàticament el bloqueig al cap d'una setmana — obligant-vos a esperar unes altres 24 hores senceres. Trieu sempre Permet indefinidament!",
+    "trapTab7d": "Si trieu «7 dies»",
+    "trapTabForever": "Si trieu «Permet indefinidament»",
+    "trapRes7d": "Dia 1–7: Permès → Dia 8: ✕ Tornat a bloquejar automàticament (+24h d'espera nova!)",
+    "trapResForever": "Dia 1+: ✓ Desbloquejat permanentment — sense reinici als 7 dies!",
+    "compareBadge": "Comparativa",
+    "compareHeading": "Play Protect bloquejat vs. Desbloquejat / ADB i Shizuku",
+    "compareThScenario": "Escenari",
+    "compareThLocked": "Amb bloqueig 24h actiu",
+    "compareThSafe": "Desbloquejat / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "APK directe des del navegador",
+        "locked": "✕ Bloquejat si el dev no té ID de Google",
+        "safe": "✓ S'instal·la normalment"
+      },
+      {
+        "scenario": "Actualitzacions multifont d'ApkUp",
+        "locked": "⚠ Play Protect bloqueja APKs no verificats",
+        "safe": "✓ Totes les 7 fonts funcionen sense problemes"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ La canonada de desenvolupador segueix oberta",
+        "safe": "✓ Actualitzacions silencioses en segon pla"
+      }
+    ],
+    "adbHeading": "Via d'escapament immediata per a desenvolupadors (sense espera de 24h)",
+    "adbLead": "Si no podeu esperar 24 hores, podeu instal·lar ApkUp immediatament des de qualsevol PC via ADB (USB o Depuració sense fils), i després activar Shizuku o Root dins d'ApkUp:",
+    "copy": "Copia",
+    "copied": "Copiat ✓",
+    "backUnknownBtn": "← Guia d'aplicacions desconegudes",
+    "generalWikiBtn": "Wiki general →",
+    "quickJump": "Solució 24h ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki i guies — ApkUp",
+    "metaDesc": "Documentació de referència completa de 22 capítols d'ApkUp que cobreix fonts d'actualització, F-Droid Index V2, testimonis PAT, actualitzacions silencioses Shizuku i Root, importació JSON d'Obtainium, sideloading, bloqueig de 24h de Google i resolució de problemes.",
+    "h1": "Wiki i documentació d'ApkUp",
+    "lead": "Totes les 22 guies oficials en un lloc cercable — canvieu de capítol a l'esquerra o cerqueu a través de tots els temes a sota.",
+    "langNote": "Nota: Els articles de referència complets següents estan sincronitzats des del Wiki de GitHub en anglès. Els resums dels capítols, passos ràpids i taules estan localitzats al vostre idioma.",
+    "searchPlaceholder": "Cerca a les 22 guies (p. ex. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Cerca a les guies del Wiki",
+    "prevMatchAria": "Coincidència anterior",
+    "nextMatchAria": "Coincidència següent",
+    "tocBtn": "Taula de continguts (12 capítols)",
+    "techGroup": "Visió tècnica",
+    "minRead": "min de lectura",
+    "openOnGithub": "Llegiu l'article complet al Wiki de GitHub ↗",
+    "chapters": {
+      "home": {
+        "title": "Visió general i inici ràpid",
+        "lead": "ApkUp és un actualitzador d'aplicacions Android multifont del costat del client per a Android 10–17 (API 29+). Comprova, verifica i instal·la actualitzacions a través de 7 ecosistemes sense telemetria ni servidors propis.",
+        "cards": [
+          {
+            "badge": "Consentiment primer",
+            "title": "Zero peticions de xarxa abans de seleccionar fonts",
+            "body": "En el primer inici, ApkUp mostra un diàleg explícit Trieu les fonts d'actualització. Només les fonts que activeu es consulten via HTTPS."
+          },
+          {
+            "badge": "3 pestanyes principals",
+            "title": "Aplicacions, Actualitzacions i Configuració",
+            "body": "Gestioneu apps d'usuari/sistema i llista de vigilància a Aplicacions, executeu actualitzacions simples o per lots a Actualitzacions i configureu fonts, horaris i còpies a Configuració."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Protecció criptogràfica de signatura i ABI",
+            "body": "Cada APK o paquet .apkm descarregat es comprova contra el certificat de signatura instal·lat, minSdk i ABI de CPU abans d'instal·lar."
+          },
+          {
+            "badge": "Android 10–17 i 9 idiomes",
+            "title": "Requisits, idiomes i automatització opcional",
+            "body": "Funciona a Android 10.0+ (API 29+) en 9 idiomes (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Funciona amb els diàlegs estàndard d'Android o silenciosament amb Shizuku / Root (su)."
+          }
+        ],
+        "stepsTitle": "Inici ràpid en 3 passos",
+        "steps": [
+          {
+            "title": "Trieu les fonts d'actualització actives",
+            "body": "Activeu F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror o Google Play Store al full d'incorporació (ajustable sempre a Configuració)."
+          },
+          {
+            "title": "Ordeneu la prioritat i fixeu opcionalment",
+            "body": "Arrossegueu i deixeu anar l'ordre preferit a Configuració (p. ex. GitHub → F-Droid → Play Store → APKMirror) o fixeu apps concretes a Aplicacions."
+          },
+          {
+            "title": "Escanegeu i actualitzeu (interactivament o en silenci)",
+            "body": "Llisqueu per actualitzar a Actualitzacions, inspeccioneu notes o deseu APKs via Detall i instal·leu individualment o toqueu Instal·la-ho tot."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Fonts d'actualització, vinculació de repositoris i protecció de signatura",
+        "lead": "Com consulta ApkUp cada font, com funcionen les vinculacions personalitzades de 3 vies i per què es produeixen discrepàncies de signatura en canviar d'ecosistema.",
+        "cards": [
+          {
+            "badge": "Prioritat i fixació",
+            "title": "Ordre de prioritat global amb alternativa automàtica",
+            "body": "ApkUp avalua les fonts activades segons la vostra llista de prioritat. Fixar una app prioritza aquella font primer i cerca alternativa si no hi ha actualització."
+          },
+          {
+            "badge": "Vinculació 3 vies",
+            "title": "Enllaços personalitzats GitHub, GitLab i Codeberg / Forgejo",
+            "body": "Vinculeu qualsevol app instal·lada o vigilada a owner/repo, subgrups multinivell de GitLab (group/sub/project) o instàncies autohospedades de GitLab/Forgejo."
+          },
+          {
+            "badge": "Filtratge de fitxers",
+            "title": "Concordança ABI, variant FOSS i filtres Regex",
+            "body": "Selecciona automàticament fitxers arm64-v8a / armeabi-v7a / x86_64 per sobre d'APKs universals, prefereix variants FOSS/fdroid si s'activa i admet filtres Regex."
+          },
+          {
+            "badge": "Protecció de signatura",
+            "title": "Per què Android bloqueja canvis de certificat entre fonts",
+            "body": "Les compilacions oficials d'F-Droid se signen amb la clau d'F-Droid, mentre que GitHub/Play/IzzyOnDroid usen la del desenvolupador. ApkUp detecta discrepàncies abans d'instal·lar i permet desar l'APK."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Font",
+          "h2": "Protocol i autenticació",
+          "h3": "Capacitats especials"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + GraphQL per lots (amb PAT opcional)",
+            "col3": "Correspondències FOSS integrades, owner/repo propi, autoactualitzador SHA256SUMS"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com i autohospedat + PAT opcional)",
+            "col3": "Admet rutes de subgrups niades multinivell (group/sub/project)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "API de llançaments Gitea/Forgejo (codeberg.org i servidors propis)",
+            "col3": "Resolució directa de fitxers amb filtratge ABI i Regex"
+          },
+          {
+            "col1": "F-Droid & IzzyOnDroid",
+            "col2": "Index V2 signat (entry.jar) + alternativa Index V1",
+            "col3": "Diferències incrementals RFC 7396, fixació TOFU X.509, comparació només local"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "API/Feeds HTTPS + alternativa Cloudflare WebView integrada",
+            "col3": "Extracció directa d'.apk i paquets .apkm amb espera de 10 min per app"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Sessió anònima directa al dispositiu (sense compte Google ni servidor extern)",
+            "col3": "Perfil de dispositiu minimitzat (ABI, SDK, densitat, idioma) i recuperació HTTP 429"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "Repositoris F-Droid i Index V2",
+        "lead": "ApkUp incorpora un motor natiu F-Droid Index V2 amb diferències incrementals RFC 7396 JSON Merge Patch, verificació criptogràfica de certificats JAR i preajustos d'1 toc.",
+        "cards": [
+          {
+            "badge": "Diferències RFC 7396",
+            "title": "Fins a un 95% menys d'amplada de banda en escanejos repetits",
+            "body": "En lloc de descarregar cada cop un índex complet de més de 50 MB, ApkUp verifica entry.jar i aplica només la petita diferència JSON des de l'última comprovació."
+          },
+          {
+            "badge": "Fixació TOFU X.509",
+            "title": "Verificació criptogràfica d'empremta",
+            "body": "Les signatures JAR dels repositoris es verifiquen contra la seva empremta SHA-256 X.509 de 64 caràcters hexadecimals. Qualsevol índex o diferència alterada es rebutja immediatament."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Preajust de repositori",
+          "h2": "URL oficial de l'índex",
+          "h3": "Empremta SHA-256 del certificat (prefix)"
+        },
+        "deepDives": [
+          {
+            "q": "Com afegir qualsevol repositori HTTPS F-Droid personalitzat",
+            "a": "Obriu Configuració → Fonts d'actualització → IzzyOnDroid / F-Droid → Afegeix un repositori personalitzat. Podeu enganxar un enllaç complet d'F-Droid amb ?fingerprint=<64-hex> o deixar l'empremta buida el primer cop perquè ApkUp verifiqui la signatura JAR i la fixi via Trust-On-First-Use (TOFU)."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "Configuració de testimonis personals per a GitHub, GitLab i Codeberg",
+        "lead": "Els repositoris públics funcionen sense testimonis. Afegir un testimoni de només lectura elimina els límits de l'API (60 → 5.000 peticions/h a GitHub) i activa consultes GraphQL per lots.",
+        "cards": [
+          {
+            "badge": "5.000 pet./h + GraphQL",
+            "title": "Testimoni detallat de GitHub (Només lectura)",
+            "body": "Creeu un testimoni Fine-grained a github.com/settings/personal-access-tokens amb Public Repositories (read-only) — sense permisos d'escriptura. ApkUp el verifica i mostra la quota restant en directe."
+          },
+          {
+            "badge": "Abast read_api",
+            "title": "Testimonis de GitLab i Codeberg / Forgejo",
+            "body": "Per a GitLab, creeu un testimoni personal amb l'abast read_api. Per a Codeberg o Forgejo autohospedat, genereu un testimoni de només lectura a Configuració d'usuari → Aplicacions."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Xifratge per maquinari i eliminació en redireccions",
+            "body": "Els testimonis es xifren localment amb Google Tink (AES-256-GCM) a Android Keystore. L'interceptor OkHttp d'ApkUp elimina estrictament les capçaleres Authorization en redireccions a altres servidors."
+          },
+          {
+            "badge": "Prova d'1 toc",
+            "title": "Full de verificació de testimoni integrat",
+            "body": "Toqueu Verifica el testimoni a Configuració → Fonts d'actualització → GitHub / GitLab per confirmar validesa, nom de compte i quota API restant al moment."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Configuració de Shizuku (Guia ràpida)",
+        "lead": "Shizuku és completament opcional — les instal·lacions estàndard d'Android funcionen sense ell. Vincular Shizuku habilita actualitzacions silencioses en segon pla en dispositius Android 11+ sense root.",
+        "stepsTitle": "Configuració amb Depuració sense fils (Android 11+ — sense PC ni Root)",
+        "steps": [
+          {
+            "title": "Instal·leu Shizuku i activeu Opcions per a desenvolupadors",
+            "body": "Instal·leu l'aplicació oficial Shizuku (des de Google Play o GitHub) i toqueu Número de compilació 7 vegades a Configuració d'Android → Quant al telèfon."
+          },
+          {
+            "title": "Vinculeu Shizuku amb Depuració sense fils",
+            "body": "Connecteu-vos a Wi-Fi, toqueu Vinculació a Shizuku, obriu Opcions per a desenvolupadors → Depuració sense fils → Vincula el dispositiu amb un codi i introduïu el codi de 6 dígits a la notificació."
+          },
+          {
+            "title": "Inicieu Shizuku i autoritzeu ApkUp",
+            "body": "Toqueu Inicia a Shizuku, després obriu ApkUp → Configuració → Instal·lació i automatització → activeu Utilitza Shizuku per a instal·lacions en segon pla i toqueu Permet."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternativa: Iniciar Shizuku via PC (ADB) o Root",
+            "a": "A Android 10 (o si preferiu depuració USB), executeu \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\" des d'un PC. En dispositius amb root, trieu \"Start (for rooted devices)\" dins Shizuku — o activeu l'instal·lador Root (su) d'ApkUp."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku i instal·lació en segon pla (Arquitectura i proteccions)",
+        "lead": "Anàlisi detallada de com ApkUp orquestra instal·lacions desateses en segon pla, alternatives Root (su), proteccions de Wi-Fi/càrrega, finestres horàries i reversions.",
+        "cards": [
+          {
+            "badge": "Canonada IPC",
+            "title": "Sessió elevada de PackageInstaller via Binder",
+            "body": "Un cop passades les comprovacions d'apksig v2/v3 i ABI, ApkUp transmet l'APK verificat (o fragments .apkm extrets) a una sessió elevada de PackageInstaller via Shizuku Binder IPC o su pm install-create."
+          },
+          {
+            "badge": "Seguretat d'autoactualització",
+            "title": "Autoactualització ajornada al final del lot",
+            "body": "Quan s'actualitzen múltiples apps inclòs el mateix ApkUp, ApkUp instal·la primer totes les altres apps i programa la seva pròpia actualització al final perquè el procés no s'aturi a mig lot."
+          },
+          {
+            "badge": "Finestres horàries",
+            "title": "Hores actives, hores de silenci i recuperació automàtica",
+            "body": "Restringiu comprovacions i autoinstal·lacions a una finestra activa (p. ex. 02:00–06:00 carregant amb Wi-Fi). Les comprovacions ajornades es recuperen automàticament a la següent finestra permesa."
+          },
+          {
+            "badge": "Cambra de reversió de 2 GB",
+            "title": "Còpies automàtiques prèvies i reversió en 1 toc",
+            "body": "Quan les còpies de reversió estan activades, ApkUp arxiva l'APK base + dividits instal·lats en emmagatzematge privat (fins a 2 GB LRU) abans d'instal·lar l'actualització."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Com funciona la reversió directa amb Root (-r -d) vs. la reversió guiada sense Root",
+            "a": "Android bloqueja normalment les degradacions si no es desinstal·la abans l'app. Amb Root (su), ApkUp executa una degradació directa (pm install -r -d) conservant les dades. Sense Root, ApkUp us guia en dos passos nets: desinstal·lar la versió nova i reinstal·lar de seguida l'APK anterior desat (o exportar-lo a Descàrregues)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Guia de migració i sincronització d'Obtainium",
+        "lead": "Importeu fàcilment les vostres configuracions d'apps d'Obtainium, repositoris F-Droid personalitzats i llistes de seguiment a ApkUp — o exporteu les vostres vinculacions cap a JSON d'Obtainium.",
+        "stepsTitle": "Migrar des d'Obtainium en 3 passos",
+        "steps": [
+          {
+            "title": "Exporteu el JSON a Obtainium",
+            "body": "A Obtainium, obriu Import/Export → Obtainium Export per desar el fitxer JSON de configuració (o proveu-lo primer fora de línia a la nostra pàgina Comprovador de fonts)."
+          },
+          {
+            "title": "Obriu la vista prèvia interactiva a ApkUp",
+            "body": "A ApkUp, aneu a Configuració → Configuració avançada → Còpia de seguretat i exportació → Importació Obtainium i seleccioneu el fitxer JSON."
+          },
+          {
+            "title": "Reviseu les vinculacions, repositoris F-Droid i apps vigilades",
+            "body": "ApkUp previsualitza les vinculacions d'apps instal·lades (GitHub, subgrups GitLab, Codeberg), repositoris F-Droid personalitzats i apps no instal·lades (afegibles a Vigilades amb un toc)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Gestió d'aplicacions, llista de seguiment, filtres, horaris i còpies",
+        "lead": "Domineu les eines diàries d'ApkUp: seguiment d'apps no instal·lades, canals preliminars, memòria cau intel·ligent de 24 hores, exportació SAF d'APK i còpies JSON completes.",
+        "cards": [
+          {
+            "badge": "Vigilades + App Watcher",
+            "title": "Seguiu llançaments d'apps abans d'instal·lar-les",
+            "body": "Toqueu el botó + a Aplicacions per vigilar qualsevol app de GitHub, GitLab, Codeberg, F-Droid o APKMirror sense instal·lar-la encara, marcar versions com a Vistes o importar des d'App Watcher."
+          },
+          {
+            "badge": "Canals preliminars",
+            "title": "Suport selectiu de Beta, RC, Alpha i Nightly",
+            "body": "Manteniu el sistema estable per defecte i activeu compilacions Beta, Release Candidate (RC), Alpha o Nightly globalment o individualment per a apps concretes."
+          },
+          {
+            "badge": "Cau 24h i Desa APK",
+            "title": "Reintent instantani sense redescàrrega i exportació SAF",
+            "body": "Les descàrregues verificades resten a la memòria cau privada 24 hores. Utilitzeu Desa l'APK a Detall per exportar fitxers .apk individuals o paquets .apks a Download/ApkUp/ o qualsevol carpeta."
+          },
+          {
+            "badge": "Còpia JSON completa",
+            "title": "Paràmetres portables i registres de diagnòstic netejats",
+            "body": "Exporteu prioritats, apps fixades, llistes ocultes, repositoris propis i horaris en un JSON (sense testimonis per seguretat) i exporteu registres .txt netejats per a depuració."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Resolució d'errors de fonts i preguntes comunes",
+        "lead": "Taula de referència ràpida per a cada codi d'estat de xarxa, límit de taxa, comprovació de Cloudflare i error d'instal·lador — amb solucions directes.",
+        "tableHeaders": {
+          "h1": "Error / Símptoma",
+          "h2": "Causa",
+          "h3": "Solució a ApkUp"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "S'ha assolit el límit IP sense autenticar de GitHub (60 peticions/hora)",
+            "col3": "Afegiu un testimoni personal de només lectura a Configuració (eleva el límit a 5.000/h + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Comprovació anti-bots o espera per aplicació activa a APKMirror",
+            "col3": "Completeu la comprovació automàtica al WebView integrat o reviseu Configuració → Estat de les fonts i esperes"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Límit temporal anònim del Play Store",
+            "col3": "ApkUp espera automàticament i ho reintenta amb un testimoni de sessió anònima nou"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Testimoni personal d'accés caducat, revocat o incorrecte",
+            "col3": "Obriu Configuració → Fonts d'actualització → GitHub → Verifica el testimoni i substituïu-lo o esborreu-lo"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Subgrups)",
+            "col2": "Ruta de subgrup incompleta o repositori privat sense testimoni",
+            "col3": "Introduïu la ruta completa group/subgroup/project (més testimoni read_api per a repos privats)"
+          },
+          {
+            "col1": "Discrepància d'empremta F-Droid",
+            "col2": "El certificat JAR de l'índex no coincideix amb l'empremta SHA-256 fixada",
+            "col3": "Comproveu l'URL oficial del repositori i ?fingerprint= abans de tornar a fixar-lo a Configuració"
+          },
+          {
+            "col1": "Discrepància de signatura bloquejada",
+            "col2": "L'APK d'actualització està signat amb una clau diferent de l'app instal·lada",
+            "col3": "Fixeu l'app a la seva font original, o useu Desa l'APK i reinstal·leu netament si canvieu d'ecosistema"
+          },
+          {
+            "col1": "ABI / minSdk incompatible",
+            "col2": "El fitxer del llançament requereix un Android més nou o una altra arquitectura de CPU",
+            "col3": "ApkUp bloqueja automàticament fitxers incompatibles per evitar bucles d'instal·lació fallits"
+          },
+          {
+            "col1": "Shizuku desconnectat",
+            "col2": "El servei en segon pla de Shizuku s'ha aturat després d'un reinici o canvi de Wi-Fi",
+            "col3": "Reinicieu Shizuku via Depuració sense fils (o activeu l'inici automàtic sense fils a Shizuku)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "Sumes SHA-256 i verificació de signatura APK",
+        "lead": "Què són les sumes de verificació SHA-256, per què us protegeixen de descàrregues manipulades i com verificar APKs a Windows, macOS, Linux i Android.",
+        "cards": [
+          {
+            "badge": "Empremta",
+            "title": "Què és SHA-256?",
+            "body": "Una empremta criptogràfica de 64 caràcters d'un fitxer APK. Canviar fins i tot 1 byte produeix un hash completament diferent."
+          },
+          {
+            "badge": "Automàtic",
+            "title": "Signatura APK v2/v3",
+            "body": "Dins d'ApkUp, el certificat de signatura de cada actualització es verifica automàticament contra l'app instal·lada abans d'instal·lar."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Instal·lar aplicacions desconegudes a Android",
+        "lead": "Instruccions pas a pas per al permís clàssic «Instal·la aplicacions desconegudes» més instal·lacions avançades amb Shizuku, ADB i Root.",
+        "cards": [
+          {
+            "badge": "30 seg",
+            "title": "Sideloading clàssic d'Android",
+            "body": "Toqueu l'APK descarregat, obriu Configuració quan us ho demani, activeu «Permet des d'aquesta font» i instal·leu."
+          },
+          {
+            "badge": "Usuari avançat",
+            "title": "Shizuku, ADB i Root (su)",
+            "body": "Feu servir Shizuku (Depuració sense fils), adb install -r o Root (su) per a instal·lacions àgils en segon pla."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Bloqueig de 24h de Google i Keep Android Open",
+        "lead": "Com desbloquejar permanentment l'espera de 24 hores de Google (2026/2027) a Opcions per a desenvolupadors («Permet indefinidament»), per què F-Droid critica la verificació d'ID i la campanya Keep Android Open.",
+        "cards": [
+          {
+            "badge": "Bloqueig 24h",
+            "title": "Flux d'Opcions per a desenvolupadors de Google (2026/2027)",
+            "body": "Activeu Opcions per a desenvolupadors (7× Núm. de compilació) → Permet apps de desenvolupadors no verificats → Reinicia → Després de 24h trieu «Permet indefinidament»."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid i keepandroidopen.org",
+            "body": "F-Droid compila APKs reproduïbles de codi obert sense obligar els desenvolupadors anònims a lliurar documents d'identitat a Google."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Accessibilitat i mode accessible",
+        "lead": "Com activar el mode accessible, configurar el tema solar d'alt contrast Auto / Clar / Fosc i usar TalkBack o controls d'un sol toc."
+      },
+      "tech-sources": {
+        "title": "Tècnica: Fonts d'actualització, xarxa i anàlisi",
+        "lead": "Resum tècnic de l'agregació multifont, gplayapi, F-Droid Index-V2 (RFC 7396), gestió d'APKMirror .apkm i Cloudflare, i forges Git."
+      },
+      "tech-install": {
+        "title": "Tècnica: Instal·lació, Shizuku, Root i WorkManager",
+        "lead": "Resum tècnic d'UpdateDownloadWorker, memòria cau de 24h, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller i còpies de reversió."
+      },
+      "tech-security": {
+        "title": "Tècnica: Seguretat, criptografia i privadesa",
+        "lead": "Resum tècnic d'ApkIntegrityVerifier (signatures v2/v3, SHA-256, protecció de degradació), Google Tink AES-256-GCM, protecció Zip-Slip i censura d'AppJournal."
+      },
+      "tech-ui": {
+        "title": "Tècnica: Interfície, accessibilitat i arquitectura web",
+        "lead": "Resum tècnic de la UI Compose Material 3 Expressive, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, web Astro multilingüe i check-a11y.mjs."
+      },
+      "tech-cicd": {
+        "title": "Tècnica: CI/CD, llançaments d'artefacte únic i sumes de verificació",
+        "lead": "Resum tècnic de versionat semàntic, portes CI en PR, signatura canònica release.yml, SHA256SUMS, autoactualitzador i distribució en miralls."
+      },
+      "tech-versioning": {
+        "title": "Tècnica: Estàndard de versionat (Antic vs. SemVer 2.0.0)",
+        "lead": "Comparació tècnica del versionat antic d'ApkUp (fins a v1.46.0) i SemVer 2.0.0 (v1.47.0+), version.properties, precedència de l'autoactualitzador, regles Major i aïllament de worktrees."
+      },
+      "tech-storage": {
+        "title": "Tècnica: Emmagatzematge, preferències, còpies, registres i giny",
+        "lead": "Resum tècnic de la llista blanca SecurePrefsStore, CachedUpdateSnapshot, esquema JSON ApkUpBackupConfig, AppJournal i UpdatesWidgetProvider (Previsualització)."
+      },
+      "tech-build": {
+        "title": "Tècnica: Sistema de compilació, R8 i proves automatitzades",
+        "lead": "Resum tècnic de variants Gradle, reducció/ofuscació R8, 413+ proves unitàries (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) i lintDebug."
+      },
+      "tech-i18n": {
+        "title": "Tècnica: Localització, Weblate i pipeline de recursos",
+        "lead": "Resum tècnic de la paritat strings.xml i i18n web, Hosted Weblate, analitzador de canvis, metadades Fastlane i SVGs adaptatius."
+      },
+      "licensing": {
+        "title": "Llicències i avisos de tercers",
+        "lead": "GPL-3.0-or-later, el codi heretat d'APKUpdater, exemples pràctics de llicències copyleft febles i què han de proporcionar els distribuïdors per a les dependències."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Declaració d'accessibilitat — ApkUp",
+    "metaDesc": "Compromís d'accessibilitat, estat WCAG 2.2 AA i EN 301 549, suport per a Android TalkBack / Voice Access, limitacions conegudes i procés de comentaris per a ApkUp.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Declaració d'accessibilitat",
+    "lead": "ApkUp està dissenyat per a un funcionament fiable amb Android TalkBack, Voice Access, Accés amb interruptors, teclats físics i ampliació de pantalla — tant dins l'app Android com en aquest lloc web.",
+    "statusTitle": "Estat de conformitat i data d'auditoria",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Tant l'aplicació Android ApkUp com el lloc web complementari busquen la conformitat total amb WCAG 2.2 nivell AA, EN 301 549, les directrius d'accessibilitat d'Android i WAI-ARIA 1.2 (darrera auditoria completa: 24 de novembre de 2026).",
+    "appTitle": "Funcions d'accessibilitat a l'app Android",
+    "appLead": "Verificat a Actualitzacions, Aplicacions, Configuració, diàlegs inicials, fulls inferiors i notificacions del sistema:",
+    "appItems": [
+      "Semàntica completa de Jetpack Compose amb etiquetes contentDescription descriptives, targetes d'actualització agrupades, encapçalaments i anuncis de regió activa per a escanejos, cues i descàrregues.",
+      "Coherència WCAG 2.5.3 Label-in-Name per a Voice Access i alternatives de clic/acció personalitzada per a lliscar per actualitzar, selecció per lots amb toc llarg i reordenació de fonts.",
+      "Àrees tàctils mínimes de 48 dp en controls interactius, graella configurable de 2 columnes grans (preseleccionada al tema d'Accessibilitat), recorregut de focus net i fulls inferiors accessibles per teclat.",
+      "Paletes estàndard Material 3 Clar i Fosc WCAG 2.2 AA (>= 4.5:1) més un tema dedicat d'Accessibilitat AAA (>= 7.0:1) amb canvi solar fora de línia, vores nítides d'1,5 dp i pausa automàtica de Dynamic Color.",
+      "Respecta netament la configuració de moviment reduït d'Android en animacions, indicadors de càrrega i efectes visuals."
+    ],
+    "webTitle": "Funcions d'accessibilitat del lloc web",
+    "webLead": "Construït amb HTML5 semàntic i controls ARIA natius sense dependències a totes les versions idiomàtiques:",
+    "webItems": [
+      "Punts de referència semàntics, navegació per saltar al contingut, menús/pestanyes/diàlegs accessibles per teclat i indicadors de focus visibles de 3 px.",
+      "Aparador de captures pausable que respecta prefers-reduced-motion juntament amb ampliació d'imatge activable per teclat i restauració del focus en tancar el diàleg.",
+      "Selector de tema de tres vies (Fosc, Clar i mode Solar d'alt contrast WCAG 2.2 AAA >= 7.0:1) validat en text, accents, errors, insígnies de còpia i vores.",
+      "Redistribució responsiva fins a 320 px d'amplada de pantalla i 400% de zoom al navegador sense trampes de desplaçament horitzontal.",
+      "Interfícies localitzades amb atributs lang precisos al document i seccions, i taules comparatives i de codi desplaçables per teclat."
+    ],
+    "limitsTitle": "Limitacions conegudes i proves contínues",
+    "limitsBody": "Les notes de llançament de tercers obtingudes dinàmicament de repositoris externs (com GitHub o GitLab) són redactades per desenvolupadors externs i poden tenir formats diversos. Els diàlegs del sistema Android (Opcions per a desenvolupadors, Instal·la aplicacions desconegudes i vinculació de Shizuku) depenen de la interfície del fabricant. Les proves manuals amb TalkBack i Voice Access en diferents capes d'Android continuen en curs.",
+    "soloTitle": "Una nota personal del desenvolupador independent",
+    "soloBody": "ApkUp és desenvolupat per un únic desenvolupador independent. M'esforço per implementar cada funció de la manera més accessible possible segons el meu millor saber i entendre — mentre aprenc contínuament pel camí. L'accessibilitat a l'app i al lloc web és un esforç constant, i agraeixo sincerament cada consell, pista o mà amiga de la comunitat a través dels nostres Issues o Discussions! ❤️",
+    "soloIssuesCta": "GitHub Issues (Consells i errors) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Idees i comentaris) ↗",
+    "feedbackTitle": "Informeu d'una barrera d'accessibilitat",
+    "feedbackLead": "Heu trobat un botó sense etiqueta, una trampa de teclat, text amb poc contrast o un problema amb el lector de pantalla a ApkUp o en aquest web? Informeu-ne directament a GitHub.",
+    "feedbackCta": "Obre un Issue d'accessibilitat a GitHub ↗",
+    "feedbackSecondary": "Llegeix la política tècnica (ACCESSIBILITY.md) ↗"
+  }
+}

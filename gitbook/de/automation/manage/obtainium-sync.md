@@ -32,7 +32,7 @@ ApkUp integriert [Obtainium](https://github.com/ImranR98/Obtainium)- und ObtainX
 {% step %}
 ### Einheitlichen Auto-Import in ApkUp öffnen
 
-Öffne **ApkUp → Setup → Erweiterte Einstellungen → Sicherung, Import & Diagnose → Import/Export** und tippe auf **Datei importieren**. ApkUp erkennt **ApkUp-Backups**, **Obtainium-Exporte**, **ObtainX-Exporte** (inklusive `includePrereleases` und `invertAPKFilter`) sowie **App-Watcher-Dateien** automatisch ohne manuelle Formatauswahl.
+Öffne **ApkUp → Setup → Erweiterte Einstellungen → Sicherung, Import & Diagnose → Import/Export** und tippe auf **Datei importieren**. ApkUp erkennt **ApkUp-Backups**, **Obtainium-Exporte**, **ObtainX-v1/v2-Exporte** (`schemaVersion: 1` & `2`, inklusive `includePrereleases` und `invertAPKFilter`) sowie **App-Watcher-Dateien** automatisch ohne manuelle Formatauswahl. Direkt angetippte `obtainium://`- oder verifizierte `https://durcheins.github.io/apkup/open/`-App-Links im Browser öffnen ebenfalls direkt ApkUps Bestätigungs-Sheet.
 {% endstep %}
 
 {% step %}

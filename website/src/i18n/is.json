@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Fjölveitu uppfærsluforrit fyrir Android",
+    "defaultDescription": "Opinn-kóða, persónuverndarmiðaður Android forritauppfærari fyrir Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab og Codeberg með hljóðlátum Shizuku-bakgrunnsuppfærslum.",
+    "skipToContent": "Fara beint í aðalefni",
+    "backToTop": "Efst á síðu",
+    "copiedToast": "✓ Afritað á klippiborð",
+    "shareTitle": "ApkUp — Fjölveitu uppfærsluforrit fyrir Android",
+    "shareText": "ApkUp: Opinn-kóða Android forritauppfærari fyrir Google Play, F-Droid, GitHub og fleira — auglýsingalaust og tilbúið fyrir Shizuku.",
+    "devModeTitle": "⚡ ApkUp þróunarhamur"
+  },
+  "nav": {
+    "homeAria": "ApkUp heimasíða",
+    "primaryAria": "Aðalvalmynd",
+    "mobileAria": "Farsímavalmynd",
+    "toggleMenuAria": "Víxla valmynd",
+    "toggleThemeAria": "Skipta um þema: Dökkt, Ljóst, Aðgengi AAA (Sól)",
+    "themeModeDark": "Þema: Dökkt (skipta í Ljóst)",
+    "themeModeLight": "Þema: Ljóst (skipta í Aðgengi AAA)",
+    "themeModeA11y": "Þema: Aðgengi AAA Sól (skipta í Dökkt)",
+    "features": "Eiginleikar",
+    "showcase": "Sýnishorn",
+    "sources": "Veitur",
+    "whatsNew": "Hvað er nýtt?",
+    "wiki": "Wiki",
+    "privacy": "Persónuvernd",
+    "downloads": "Niðurhal",
+    "download": "Sækja"
+  },
+  "footer": {
+    "navAria": "Fótatenglar",
+    "downloads": "Niðurhal",
+    "installUnknownApps": "Setja upp óþekkt forrit",
+    "googleLock": "24 klst. lás Google",
+    "whatsNew": "Hvað er nýtt?",
+    "wiki": "Wiki",
+    "sourceChecker": "Veituprófari",
+    "privacy": "Persónuvernd",
+    "security": "Öryggi",
+    "accessibility": "Aðgengi",
+    "openSourceLicenses": "Opinn-kóða leyfi",
+    "canonicalRelease": "Opinber útgáfa",
+    "langPickerAria": "Veldu tungumál",
+    "helpTranslate": "Hjálpaðu til við þýðingar →"
+  },
+  "kaoBanner": {
+    "warningLabel": "VIÐVÖRUN: ANDROID HLIÐARHLEÐSLA Í HÆTTU (2026 / 2027)",
+    "normalText": "Google Play Protect er að innleiða skyldubundna auðkenningu þróunaraðila og 24 klukkustunda lás í Valkostum forritara fyrir óstaðfest APK.",
+    "miniText": "24 klst. lás Google ógnar frjálsri APK-hliðarhleðslu.",
+    "ctaLabel": "Leiðbeiningar fyrir 24 klst. aflæsing",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Loka viðvörunarborða fyrir þessa lotu"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Opinn kóði",
+    "title": "Sérhver Android-forritauppfærsla. Ein persónuverndarmiðuð miðstöð.",
+    "lead": "ApkUp finnur, staðfestir og setur sjálfkrafa upp forritauppfærslur frá Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab og Codeberg — án auglýsinga, án rakningar og með hljóðlátum bakgrunnsuppsetningum í gegnum Shizuku eða Root.",
+    "downloadPrefix": "Sækja",
+    "downloadSuffix": "",
+    "qrCode": "QR-kóði",
+    "share": "Deila",
+    "linkCopied": "Tengill afritaður!",
+    "meta": "Android 10.0 – 17 (API 29+) • Staðfest SHA-256 • 9 tungumál",
+    "androidDetected": "📱 Setja upp beint á þessu Android-tæki",
+    "sideloadTrigger": "Hvernig á að setja upp óþekkt APK og aflæsa 24 klst. lás Google?",
+    "popoverTitle": "Flýtileiðbeiningar um uppsetningu (Android 10–17)",
+    "popoverStep1": "Pikkaðu á sótta APK-ið og virkjaðu „Leyfa frá þessari uppsprettu“.",
+    "popoverStep2": "Nýr 24 klst. Play Protect-lás (2026/27): Valkostir forritara (7× Smíðanúmer) → Forrit frá óstaðfestum þróunaraðilum → Endurræsa → Eftir 24 klst. veldu Leyfa ótímabundið.",
+    "popoverInstallGuide": "Uppsetningarleiðbeiningar →",
+    "popoverGoogleLock": "24 klst. lás Google →",
+    "screenAlt": "Uppfærsluskjár ApkUp sem sýnir tiltækar forritauppfærslur og hnapp fyrir magnuppsetningu",
+    "trust": [
+      "Engar auglýsingar og engin fjarmæling",
+      "Óháðar uppfærsluveitur",
+      "Staðfesting á APK-undirskrift",
+      "Staðbundin Google Tink lyklageymsla"
+    ]
+  },
+  "bento": {
+    "title": "Byggt fyrir áreynslulausar uppfærslur og dulritunarlegt traust",
+    "subtitle": "Hrein Material 3 Expressive notagildi á yfirborðinu, studd af sannreynanlegum öryggisathugunum og stjórnun fyrir kröfuharða notendur undir yfirborðinu.",
+    "cards": [
+      {
+        "badge": "7+ veitur",
+        "title": "Fjölveituleit með forgangi og festingu",
+        "desc": "Athugaðu uppfærslur á Google Play, APKMirror (.apkm + Cloudflare varaúrræði), F-Droid Index V2 með RFC 7396 mismun, IzzyOnDroid, GitHub, GitLab (þar með talið hreiðraða undirhópa) og Codeberg / eigin hýst Forgejo. Dragðu og slepptu forgangi veitna og festu einstök forrit við valda geymslu."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Hljóðlátar uppsetningar í bakgrunni",
+        "desc": "Snertilausar uppsetningar í bakgrunni með Shizuku (án rótaraðgangs) eða valfrjálsum rótaraðgangi (su), varðar af reglum um aðeins Wi-Fi, aðeins í hleðslu og virka tímaglugga."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Marglaga öryggisstaðfesting",
+        "desc": "Staðfestir undirritunarskírteini APK gegn uppsetta forritinu, sannreynir SHA-256 gátsummur, athugar minSdk / ABI samhæfni, hindrar niðurfærslur og dulkóðar lykla með Google Tink AES-256-GCM."
+      },
+      {
+        "badge": "Sjálfvirkur innflutningur og stjörnur",
+        "title": "Innflutningur frá Obtainium, ObtainX og stjörnum",
+        "desc": "Flyttu inn ApkUp-afrit ásamt Obtainium-, ObtainX- og App Watcher-skrám með einni snertingu, fluttu stillingar aftur út í JSON eða breyttu stjörnumerkta GitHub, GitLab og Codeberg geymslunum þínum í vöktuð forrit."
+      },
+      {
+        "badge": "Afturköllun + SAF",
+        "title": "Afturköllunarafrit, vaktlisti og Vista APK",
+        "desc": "Fylgstu með óuppsettum forritum, afritaðu núverandi APK (þar með talið skipt APK) fyrir uppfærslu, geymdu staðfest niðurhal í 24 klst. snjallskyndiminni og fluttu út .apk eða .apks pakka í hvaða SAF-möppu sem er."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, forútgáfurásir og sjálfsuppfærari",
+        "desc": "Brand Amber og Off-White þemu, valfrjálsir kvikir litir (Material You), aðlögð spjaldtölvuleiðsögn, stillanlegar Beta/RC/Alpha/Nightly rásir fyrir hvert forrit og SHA256SUMS-staðfestur sjálfsuppfærari með valfrjálsum Beta-útgáfum."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Hannað fyrir þumalvæna vinnuvistfræði",
+    "subtitle": "Skoðaðu raunverulegt viðmót forritsins — skiptu á milli skjáa hér að neðan eða pikkaðu á símasýnishornið til að stækka.",
+    "tablistAria": "Skjámyndir af forritinu",
+    "pauseAria": "Gera hlé á sjálfvirkri flettingu skjámynda",
+    "playAria": "Halda áfram sjálfvirkri flettingu skjámynda",
+    "lightboxAria": "Forskoðun skjámyndar",
+    "closePreviewAria": "Loka forskoðun",
+    "screens": {
+      "updates": {
+        "label": "Uppfærslur",
+        "title": "Ein snerting til að uppfæra, eða magnval með löngu þrýstingi",
+        "desc": "Sjáðu útgáfubreytingar, útgáfuskýringar, veitumerki og rauntíma WorkManager ETA heildarframvindu í einu rólegu Material 3 Expressive yfirliti.",
+        "alt": "Uppfærsluskjár ApkUp"
+      },
+      "details": {
+        "label": "Upplýsingar um uppfærslu",
+        "title": "Fullt gagnsæi fyrir hverja uppsetningu",
+        "desc": "Skoðaðu breytingaskrár útgáfa, vistaðu stök APK eða .apks pakka, slepptu ákveðinni útgáfu eða hunsaðu forrit varanlega.",
+        "alt": "Skjár fyrir upplýsingar um uppfærslu í ApkUp"
+      },
+      "apps-list": {
+        "label": "Forritalisti",
+        "title": "Stjórnaðu uppsettum notanda- og kerfisforritum",
+        "desc": "Skýr aðgreining á milli notanda- og kerfisforrita með tafarlausri leit, A–Ö köflum, vaktlistavöktun og veitusíum.",
+        "alt": "Forritalistaskjár ApkUp"
+      },
+      "apps-grid": {
+        "label": "Forritareitir",
+        "title": "Skiptu á milli þéttra reita og ítarlegs lista",
+        "desc": "Víxlaðu þéttleika birtingar á augabragði og síaðu eftir GitHub/Hliðarhleðslu, Vöktuðu eða Nýlega uppfærðu.",
+        "alt": "Forritareitaskjár ApkUp"
+      },
+      "app-actions": {
+        "label": "Forritaaðgerðir",
+        "title": "Sérsniðnar tengingar, forútgáfurásir og veitufesting",
+        "desc": "Festu einstök forrit við valda veitu, stilltu Beta/RC/Alpha/Nightly rásir eða tengdu sérsniðnar GitHub/GitLab/Codeberg geymslur.",
+        "alt": "Skjár fyrir forritaaðgerðir í ApkUp"
+      },
+      "sources": {
+        "label": "Veitur og þema",
+        "title": "Endurraðaðu veitum og sérsníddu Material 3 Expressive",
+        "desc": "Dragðu og slepptu forgangi veitna, kveiktu á kvikum litum (Material You) eða skiptu á milli Dökks, Off-White Ljóss og Kerfisþema.",
+        "alt": "Skjár fyrir veitur og þema í ApkUp"
+      },
+      "schedule": {
+        "label": "Bakgrunnur og Shizuku",
+        "title": "Valfrjálsar hljóðlátar bakgrunnsuppfærslur með Shizuku og Root",
+        "desc": "Stilltu varnir fyrir aðeins Wi-Fi og hleðslu, virka tímaglugga, sjálfvirk afturköllunarafrit og uppsetningar með Shizuku eða Root (su).",
+        "alt": "Skjár fyrir bakgrunn og Shizuku í ApkUp"
+      },
+      "about": {
+        "label": "Afritun og um forritið",
+        "title": "Obtainium-samstilling, sjálfsuppfærari og Beta-þátttaka",
+        "desc": "Flyttu inn/út Obtainium JSON-stillingar, afritaðu allar stillingar, fluttu út hreinsaðar greiningarskrár eða skráðu þig í ApkUp beta-útgáfur.",
+        "alt": "Skjár fyrir afritun og um forritið í ApkUp"
+      },
+      "whats-new": {
+        "label": "Hvað er nýtt",
+        "title": "Mánaðarleg breytingaskrá í forritinu",
+        "desc": "Snyrtilegar útgáfuskýringar flokkaðar eftir raunverulegum útgáfumánuðum með áhersluborðum og notendavænum útskýringum.",
+        "alt": "Hvað er nýtt skjár ApkUp"
+      },
+      "history": {
+        "label": "Uppfærslusaga",
+        "title": "Uppfærslusaga með afturköllunarafritum",
+        "desc": "Sérhver uppfærsla er skráð staðbundið með flýtitenglum til að endurheimta fyrri útgáfur ef þörf krefur.",
+        "alt": "Uppfærslusöguskjár ApkUp"
+      }
+    }
+  },
+  "sources": {
+    "title": "Allar forritaveiturnar þínar, sameinaðar og forgangsraðaðar",
+    "subtitle": "Samþykki veitna við fyrstu ræsingu tryggir núll ytri beiðnir þar til þú velur hvað á að virkja. Endurraðaðu forgangi almennt eða festu einstök forrit.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Útgáfur",
+        "desc": "Innbyggðar FOSS-tengingar, magnathuganir í GraphQL með valfrjálsum PAT, regex-skráasíur og SHA-256 staðfesting."
+      },
+      "gitlab": {
+        "tag": "Hreiðraðir undirhópar",
+        "desc": "Styður gitlab.com og eigin hýst tilvik, þar með talið fjölþrepa undirhópaslóðir og lykla einangraða eftir þjónum."
+      },
+      "codeberg": {
+        "tag": "Tilbúið fyrir eigin hýsingu",
+        "desc": "Fylgstu með útgáfum beint frá Codeberg, Forgejo eða Gitea tilvikum með sjálfvirkri arkitektúrsömlögun."
+      },
+      "fdroid": {
+        "tag": "RFC 7396 mismunur + TOFU",
+        "desc": "Innbyggður stigvaxandi Index V2 mismunur með dulritunarlegri JAR-skírteinisstaðfestingu og sérsniðnum HTTPS-geymsluforsniðum."
+      },
+      "izzy": {
+        "tag": "Undirritaður Index V2",
+        "desc": "Lekalaus staðbundin útgáfusamanburður við undirritaðar IzzyOnDroid-skrár — forritalistinn þinn helst á tækinu þínu."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Beint niðurhal í forritinu og útdráttur á skiptum .apkm pökkum með sjálfvirku Cloudflare WebView og vafra-varaúrræði."
+      },
+      "playstore": {
+        "tag": "Nafnlaus delta",
+        "desc": "Beinar nafnlausar Play Store lotur á tækinu (enginn ytri miðlunarþjónn) með lágmarkstækjasniði — enginn Google-reikningur nauðsynlegur."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Athugar opinberar GitHub-útgáfur með SHA256SUMS + skírteinisstaðfestingu og valfrjálsri Beta-rás."
+      }
+    },
+    "quickTest": {
+      "title": "Flýtipróf á slóð:",
+      "placeholder": "https://github.com/owner/repo eða https://gitlab.com/group/sub/repo",
+      "ariaLabel": "Slóð geymslu eða verslunar",
+      "checkerLink": "Obtainium JSON prófari →",
+      "hint": "Smelltu á forstillingu eða límdu hvaða geymsluslóð sem er",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Stutt innbyggt — styður GraphQL-magnsoðun (með PAT), regex-skráasíur og SHA-256 staðfestingu."
+        },
+        "gitlab": {
+          "source": "GitLab (þ.m.t. undirhópar)",
+          "msg": "Stutt innbyggt — meðhöndlar fjölþrepa undirhópaslóðir og persónulega aðgangslykla einangraða eftir þjónum."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Stutt innbyggt — sjálfvirk ABI-sömlögun og stuðningur við eigin hýst Forgejo/Gitea tilvik."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Stutt innbyggt — notar stigvaxandi RFC 7396 mismun með dulritunarlegri JAR-fingrafarsstaðfestingu."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Stutt innbyggt — beint niðurhal í forritinu, útdráttur á skiptum .apkm pökkum og Cloudflare WebView varaúrræði."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Stutt nafnlaust — athugar samhæfar uppfærslur beint á tækinu án Google-reiknings eða ytri miðlunarþjóns."
+        },
+        "custom": {
+          "source": "Sérsniðinn þjónn",
+          "msg": "Gæti verið eigin hýst GitLab, Forgejo eða sérsniðin HTTPS F-Droid geymsla — bættu henni við í gegnum Sérsniðna geymslutengingu eða F-Droid ?fingerprint= í Stillingum."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Valfrjálst • Shizuku eða Root (su)",
+      "title": "Valfrjálsar hljóðlátar uppfærslur í bakgrunni",
+      "desc": "Staðlaðar Android-uppsetningar virka strax án nokkurrar aukauppsetningar. Ef þú vilt handfrjálsar bakgrunnsuppsetningar skaltu para ApkUp við Shizuku (án Root) eða virkja valfrjálsan Root (su) með Wi-Fi- og hleðsluvörnum.",
+      "modeAria": "Uppsetningaraðferð",
+      "shizukuBtn": "Shizuku (án Root)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Leiðbeiningar fyrir Shizuku",
+      "rootGuideBtn": "Leiðbeiningar fyrir Root og bakgrunn",
+      "shizukuSteps": [
+        {
+          "title": "Ræstu Shizuku með þráðlausri villuleit",
+          "desc": "Virkjaðu Shizuku á Android 11+ á innan við mínútu án þess að aflæsa ræsistjóra."
+        },
+        {
+          "title": "Veittu ApkUp heimild og stilltu varnir",
+          "desc": "Kveiktu á hljóðlátum uppfærslum í Stillingum og stilltu aðeins Wi-Fi, aðeins í hleðslu og hljóðláta tíma."
+        },
+        {
+          "title": "Staðfest sjálfvirk uppsetning með afturköllunaröryggi",
+          "desc": "Sérhvert APK stenst fyrst v2/v3 undirskriftar- og samhæfniathuganir, með valfrjálsu afriti fyrir uppfærslu."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Veittu Superuser (su) einu sinni",
+          "desc": "Veldu Root (su) í stillingum ApkUp og staðfestu Magisk / KernelSU / APatch beiðnina."
+        },
+        {
+          "title": "Bein pm-install án Shizuku-þjónustu",
+          "desc": "Virkar strax eftir hverja endurræsingu án þess að þurfa þráðlausa villuleit eða ADB-pörun."
+        },
+        {
+          "title": "Afturköllun á staðnum með einni snertingu",
+          "desc": "Root gerir óaðfinnanlega niðurfærslu (-d) kleifa úr Uppfærslusögunni þinni ef forritauppfærsla hegðar sér illa."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Sækja ApkUp",
+    "subtitle": "Krefst Android 10.0 (API 29) eða nýrra. GitHub Releases er aðal opinbera smíðin með samsvarandi SHA256SUMS.",
+    "recommended": "Mælt með",
+    "cardTitle": "GitHub Releases (Beint undirritað APK)",
+    "cardDesc": "Opinber CI-undirrituð útgáfuskrá með SHA256SUMS staðfestingu og innbyggðum stuðningi við sjálfsuppfærslu.",
+    "downloadPrefix": "Sækja",
+    "downloadSuffix": "",
+    "qrCode": "QR-kóði",
+    "whatsNew": "Hvað er nýtt?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABI: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Af hverju ApkUp?",
+    "installUnknownApps": "Setja upp óþekkt forrit",
+    "googleLock": "24 klst. lás Google",
+    "mirrorsTitle": "Aðrir speglar og gátsummur",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store og rauntíma SHA-256 staðfesting.",
+    "mirrorsBtn": "Allir 8 speglar og SHA-256 →",
+    "supportTitle": "Styðja þróun ApkUp",
+    "supportDesc": "ApkUp er ókeypis, auglýsingalaust og opinn kóði. Ef það sparar þér tíma við að halda forritunum þínum uppfærðum skaltu íhuga að gefa geymslunni stjörnu á GitHub eða kaupa kaffibolla.",
+    "starOnGithub": "Stjörnumerkja á GitHub",
+    "shareWebsite": "Deila vefsíðu",
+    "linkCopied": "Tengill afritaður!"
+  },
+  "permissions": {
+    "title": "Gagnsæjar heimildir og staðbundin dulkóðun",
+    "subtitle": "Sérhver Android-heimild úr AndroidManifest.xml útskýrð á mannamáli. Stillingar og valfrjálsir lyklar eru dulkóðaðir með Google Tink (AES-256-GCM).",
+    "privacyLink": "Persónuverndarstefna →",
+    "securityLink": "Öryggisarkitektúr →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Skoða uppsett forrit og undirritunarskírteini",
+        "desc": "Notað eingöngu á tækinu til að lesa heiti uppsettra pakka, útgáfukóða og v2/v3 undirritunarskírteini svo ApkUp geti greint uppfærslur og stöðvað misræmi í skírteinum fyrir uppsetningu."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Setja upp staðfest APK og óaðfinnanlegar uppfærslur",
+        "desc": "Nauðsynlegt til að afhenda staðfesta pakka kerfisins PackageInstaller eða heimilaðri Shizuku-lotu, og til að beita eftirlitslausum uppfærslum mjúklega á Android 12+."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Fjarlægja forrit og leiðbeint afturköllun án Root",
+        "desc": "Notað aðeins þegar þú ræsir sérstaklega fjarlægingu forrits eða tveggja skrefa afturköllun án Root til að endurheimta eldri afritaða APK-útgáfu."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Sækja uppfærslur eingöngu frá samþykktum veitum",
+        "desc": "Engar ytri beiðnir fara fram fyrir samþykki veitna við fyrstu ræsingu. Aðeins notað til að spyrja virkjaðar veitur yfir HTTPS og framfylgja reglum um aðeins Wi-Fi."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Áreiðanlegt magniðurhal með rauntíma ETA",
+        "desc": "Keyrir AndroidX WorkManager forgrunnsþjónustur fyrir gagnasamstillingu og flutningsverkefni að frumkvæði notanda svo stórar magnuppfærslur klárist áreiðanlega."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Valfrjálsar uppfærsluviðvaranir og snertisvörun",
+        "desc": "Valfrjáls heimild til að tilkynna þér um tiltækar uppfærslur, samantektir bakgrunnsuppsetninga og framvindu niðurhals með vægri snertisvörun."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Valfrjáls áreiðanleiki bakgrunnsleita",
+        "desc": "Valfrjáls undanþága sem þú getur veitt í Stillingum svo áætlaðar bakgrunnsleitir og viðbótarverkefni eftir hljóðláta tíma frestist ekki vegna harðrar rafhlöðusparnaðar framleiðanda."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Vörn gegn smellafölsun við uppsetningar",
+        "desc": "Kemur í veg fyrir að illgjarnt yfirlag þriðja aðila hylji viðkvæma uppsetningar- eða heimildarglugga á meðan ApkUp er virkt."
+      }
+    }
+  },
+  "faq": {
+    "title": "Algengar spurningar",
+    "subtitle": "Skýr svör um heimildir, undirskriftarathuganir, persónuvernd og flutning frá öðrum uppfærsluforritum.",
+    "wikiCta": "Vantar þig skref-fyrir-skref leiðbeiningar? Opnaðu ApkUp Wiki →",
+    "items": [
+      {
+        "q": "Þarf ég Root fyrir hljóðlátar bakgrunnsuppfærslur?",
+        "a": "Nei. ApkUp styður Shizuku beint úr kassanum, sem veitir auknar PackageInstaller heimildir á óbreyttu Android (Android 11+ með þráðlausri villuleit eða ADB) án þess að róta tækið. Valfrjálst Root (su) er einnig stutt fyrir notendur sem þegar eru með rótuð tæki eða vilja afturköllun á staðnum með einni snertingu."
+      },
+      {
+        "q": "Krefst leit í Google Play Store Google-reikningsins míns?",
+        "a": "Nei. ApkUp býr til nafnlausar Play Store lotur beint á tækinu (enginn miðlunarþjónn þriðja aðila sér beiðnir þínar) ásamt persónuverndarlágmörkuðu samhæfnisniði tækisins (CPU ABI, Android SDK, þéttleiki og tungumál) til að sækja samhæfar uppfærslur án nokkurrar persónulegrar innskráningar."
+      },
+      {
+        "q": "Hvernig verndar ApkUp mig gegn áttum við eða ósamhæfum APK-skrám?",
+        "a": "Áður en nokkur uppsetjari keyrir staðfestir ApkUp APK Signature Scheme v2/v3 skírteini dulritunarlega gegn uppsetta forritinu, sannreynir SHA-256 gátsummur og undirritaðar F-Droid skrár, hindrar niðurfærslur útgáfa, athugar minSdk/ABI samhæfni og einangrar .apkm útdrátt gegn Zip-Slip og þjöppunarsprengjum."
+      },
+      {
+        "q": "Get ég flutt vöktuð forrit frá Obtainium eða App Watcher?",
+        "a": "Já. ApkUp inniheldur gagnvirka forskoðun Obtainium JSON innflutnings (fyrir forritatengingar, sérsniðnar F-Droid geymslur og vaktlistaeintök) auk Obtainium JSON útflutnings og beins innflutnings á vaktlista frá App Watcher."
+      },
+      {
+        "q": "Hvernig virka sjálfsuppfærslur ApkUp og Beta-rásin?",
+        "a": "ApkUp athugar opinberar GitHub-útgáfur (aðeins stöðugar sjálfgefið) og staðfestir SHA256SUMS gátsummur auk undirritunarskírteina áður en það uppfærir sig sjálft. Undir Stillingar → Um forritið geturðu skráð þig í Beta-rásina hvenær sem er og farið snyrtilega aftur í stöðuga útgáfu við afskráningu."
+      },
+      {
+        "q": "Safnar ApkUp einhverri greiningu, hrunskráningu eða fjarmælingu?",
+        "a": "Núll. ApkUp hefur engan bakenda þróunaraðila, engar auglýsingar, engin greiningar-SDK og enga fjarmælingu. Samþykki veitna við fyrstu ræsingu tryggir að engar netbeiðnir keyri fyrr en þú velur veiturnar þínar, og stillingar/lyklar eru dulkóðaðir í hvíld með Google Tink (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Skannaðu til að sækja á Android",
+    "closeAria": "Loka QR-glugga",
+    "whatsNewPrefix": "Hvað er nýtt í",
+    "fullChangelog": "Öll breytingaskráin →",
+    "hint": "Vísar beint á nýjasta undirritaða APK-ið frá GitHub Releases."
+  },
+  "downloadsPage": {
+    "title": "Niðurhal, speglar og SHA-256 staðfesting — ApkUp",
+    "metaDesc": "Sæktu opinbera undirritaða ApkUp APK-ið frá GitHub Releases, staðfestu SHA256SUMS gátsummur og skoðaðu alla 8 opinbera spegla og samfélagsspegla.",
+    "h1": "Niðurhal, speglar og staðfesting",
+    "lead": "Meginreglan um eina útgáfuskrá: GitHub Releases afhendir opinbera CI-undirritaða APK-ið og SHA-256 gátsummuna. Hér að neðan finnurðu rauntímastaðfestingu og alla 8 speglana.",
+    "canonicalBadge": "Opinber undirrituð CI-smíð",
+    "cardTitle": "GitHub Releases (Beint undirritað APK)",
+    "cardDesc": "Alhliða APK með innbyggðum sjálfsuppfærara og dulritunarlegri SHA-256 staðfestingu.",
+    "downloadPrefix": "Sækja",
+    "downloadSuffix": "",
+    "whatsNew": "Hvað er nýtt?",
+    "installUnknown": "Setja upp óþekkt forrit →",
+    "googleLock": "24 klst. lás Google →",
+    "shaTitle": "Rauntíma SHA-256 gátsumma",
+    "shaHelpAria": "Hvað er SHA-256?",
+    "shaHelpBody": "SHA-256 gátsumma er einstakt 64 stafa stafrænt fingrafar APK-skrárinnar. Ef jafnvel einu bæti hefur verið breytt eða það skemmst stemmir tætið ekki.",
+    "shaHelpWiki": "Lestu allar leiðbeiningarnar á Wiki →",
+    "shaLead": "Rauntíma SHA-256 tæti nýjustu undirrituðu APK-skrárinnar frá GitHub Releases.",
+    "shaLoading": "Hleð SHA-256…",
+    "shaUnavailable": "Gátsumma ótiltæk — opnaðu SHA256SUMS á GitHub Releases.",
+    "shaComparePlaceholder": "Límdu staðbundið SHA-256 til að staðfesta…",
+    "shaCompareAria": "Límdu staðbundið SHA-256 tæti til að staðfesta",
+    "shaMatch": "Passar ✓",
+    "shaMismatch": "Passar ekki ✕",
+    "copy": "Afrita",
+    "copied": "Afritað ✓",
+    "cmdTitle": "Staðbundnar staðfestingarskipanir",
+    "cmdHelpAria": "Hvernig virka staðbundnar staðfestingarskipanir?",
+    "cmdHelpBody": "Keyrðu skipunina fyrir stýrikerfið þitt í Niðurhalsmöppunni þinni til að reikna SHA-256 tæti skrárinnar og bera það saman við opinberu gátsummuna vinstra megin.",
+    "cmdHelpWiki": "Skref-fyrir-skref leiðbeiningar á Wiki →",
+    "officialMirrorsTitle": "Opinberir speglar",
+    "officialMirrorsLead": "Viðhaldið beint samhliða GitHub Releases.",
+    "communityMirrorsTitle": "Samfélagsverslanir og skrá",
+    "communityMirrorsLead": "Vettvangar og skrár þriðju aðila sem skrá eða hýsa ApkUp.",
+    "mirrorBadges": {
+      "Zapstore": "Undirritaðar Nostr útgáfur",
+      "GitLab Releases": "Opinber spegill",
+      "APKPure": "Töf á uppfærslum",
+      "itch.io": "Beint APK-niðurhal",
+      "Appteka": "Úrelt",
+      "Komi Store": "FOSS-verslun",
+      "AlternativeTo": "Umsagnir og upplýsingar",
+      "Amazon Appstore": "Úrelt"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Dreifð Nostr-byggð Android-forritaverslun með dulritunarlegum undirskriftum þróunaraðila.",
+      "GitLab Releases": "Fullur frumkóðaspegill og sjálfvirkur útgáfuspegill samstilltur frá main.",
+      "APKPure": "APK-spegill þriðja aðila með handvirkri yfirferðarröð; uppfærslur geta borist með töf.",
+      "itch.io": "Óháð dreifingarsíða með beinu APK-niðurhali og útgáfuskýringum.",
+      "Appteka": "Eldri skráning — fær ekki lengur nýjar smíðar. Notaðu frekar GitHub Releases.",
+      "Komi Store": "Samfélagsstýrð FOSS Android-forritaverslun.",
+      "AlternativeTo": "Samfélagsumsagnir, eiginleikamerki og listi yfir opinn-kóða valkosti.",
+      "Amazon Appstore": "Eldri skráning — fær ekki lengur nýjar smíðar. Notaðu frekar GitHub Releases."
+    }
+  },
+  "changelogPage": {
+    "title": "Hvað er nýtt? — ApkUp",
+    "metaDesc": "Mánaðarleg útgáfusaga samstillt úr útgefinni breytingaskrá innan ApkUp.",
+    "h1": "Hvað er nýtt?",
+    "lead": "Mánaðarleg útgáfusaga samstillt úr útgefinni breytingaskrá innan ApkUp. Smelltu á hvaða mánuð sem er hér að neðan til að opna eða loka.",
+    "langNote": "Útgáfuskýringar hér að neðan eru birtar á ensku (útgefið tungumál breytingaskrárinnar í forritinu).",
+    "filterAria": "Sía útgáfur",
+    "filterAll": "Allar útgáfur",
+    "filterFeature": "Eiginleikauppfærsla",
+    "filterPatch": "Bót og lagfæring",
+    "searchPlaceholder": "Sía breytingaskrá…",
+    "searchAria": "Sía breytingaskrá",
+    "releasesWord": "útgáfur"
+  },
+  "comparePage": {
+    "title": "Af hverju ApkUp? Samanburður og veituprófari — ApkUp",
+    "metaDesc": "Berðu ApkUp saman við Obtainium, Aurora Store og F-Droid og prófaðu Obtainium JSON-útflutninginn þinn 100% án nettengingar.",
+    "h1": "Af hverju ApkUp? Samanburður eiginleika",
+    "lead": "Hvernig ApkUp sameinar sjálfvirka fjölveituleit, dulritunarlega staðfestingu og Obtainium-samvirkni miðað við stök uppfærsluforrit og verslanir.",
+    "thCapability": "Geta / Eiginleiki",
+    "rows": [
+      {
+        "cap": "Stillingalaus uppfærsluleit fyrir þegar uppsett forrit",
+        "apkup": "✓ Sjálfvirkt (7 veitur)",
+        "obt": "✕ Handvirk slóð á hvert forrit",
+        "aur": "✓ Aðeins Play Store",
+        "fdr": "✓ Aðeins F-Droid"
+      },
+      {
+        "cap": "Sameinað vistkerfi (Play Store + FOSS + Git-geymslur + APKMirror í einu forriti)",
+        "apkup": "✓ Allt sameinað",
+        "obt": "◐ Engin Play Store",
+        "aur": "✕ Aðeins Play Store",
+        "fdr": "✕ Aðeins F-Droid"
+      },
+      {
+        "cap": "Nafnlausar uppfærslur frá Google Play Store án Google-reiknings",
+        "apkup": "✓ Innbyggt (Aurora Delta)",
+        "obt": "✕ Ekki stutt",
+        "aur": "✓ Innbyggt",
+        "fdr": "✕ Ekki stutt"
+      },
+      {
+        "cap": "Beint APKMirror-niðurhal í forriti og uppsetning skiptra .apkm pakka",
+        "apkup": "✓ Innbyggt + Cloudflare WebView",
+        "obt": "◐ Aðeins útgáfuvöktun",
+        "aur": "✕ Ekki stutt",
+        "fdr": "✕ Ekki stutt"
+      },
+      {
+        "cap": "Stigvaxandi F-Droid Index V2 mismunur (RFC 7396) og X.509 TOFU skírteinafesting",
+        "apkup": "✓ Innbyggt Index V2 + mismunur",
+        "obt": "◐ Fullt niðurhal skrár",
+        "aur": "✕ Ekki stutt",
+        "fdr": "✓ Innbyggt Index V2"
+      },
+      {
+        "cap": "Magnfyrirspurnir á GitHub GraphQL, hreiðraðir GitLab-undirhópar og Codeberg/Forgejo",
+        "apkup": "✓ Fullur stuðningur + Regex-síur",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Ekki stutt",
+        "fdr": "✕ Ekki stutt"
+      },
+      {
+        "cap": "Almennur forgangur veitna (draga og sleppa) og veitufesting á hvert forrit með varaúrræði",
+        "apkup": "✓ Forgangur + festing",
+        "obt": "✕ Ein veita á hvert forrit",
+        "aur": "✕ Ein veita",
+        "fdr": "◐ Aðeins geymsluforgangur"
+      },
+      {
+        "cap": "Staðfesting á APK Signature Scheme v2/v3 fyrir uppsetningu og niðurfærsluvörn",
+        "apkup": "✓ apksig-athugun fyrir uppsetningu",
+        "obt": "◐ Aðeins beiðni Android OS",
+        "aur": "◐ Aðeins beiðni Android OS",
+        "fdr": "✓ Undirskrift geymsluskrár"
+      },
+      {
+        "cap": "Sjálfvirk staðbundin APK-afturköllunarafrit (þ.m.t. skipt APK) fyrir uppfærslu",
+        "apkup": "✓ Allt að 2 GB + 1-snertingar afturköllun",
+        "obt": "✕ Ekki tiltækt",
+        "aur": "✕ Ekki tiltækt",
+        "fdr": "◐ Aðeins geymsluskjalasafn"
+      },
+      {
+        "cap": "Samhæfnisvörn fyrir minSdk og CPU ABI arkitektúr fyrir uppsetningu",
+        "apkup": "✓ Kemur í veg fyrir uppsetningarlykkjur",
+        "obt": "◐ Skráarheitasömlögun",
+        "aur": "✓ Tækjasnið",
+        "fdr": "✓ Lýsigögn skrár"
+      },
+      {
+        "cap": "Almennar og sértækar forútgáfurásir á hvert forrit (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 nákvæmar rásir",
+        "obt": "◐ Almennur forútgáfurofi",
+        "aur": "✕ Aðeins stöðug / Play-rás",
+        "fdr": "◐ Óstöðugur rofi"
+      },
+      {
+        "cap": "Hljóðlátar bakgrunnsuppfærslur með Shizuku (án Root) og valfrjálsum Root (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Privileged Ext."
+      },
+      {
+        "cap": "Virkir bakgrunnstímagluggar, hljóðlátir tímar og Wi-Fi- / hleðsluvarnir",
+        "apkup": "✓ Tímagluggar + viðbót",
+        "obt": "◐ Bil + Wi-Fi/hleðsla",
+        "aur": "◐ Aðeins bil",
+        "fdr": "◐ Aðeins Wi-Fi / hleðsla"
+      },
+      {
+        "cap": "Vaktlisti fyrir óuppsett forrit + inn-/útflutningur fyrir Obtainium og App Watcher",
+        "apkup": "✓ Tvíátta Obtainium + Watcher",
+        "obt": "✓ Aðeins-vakta forrit + JSON",
+        "aur": "✕ Engin Obtainium-samstilling",
+        "fdr": "✕ Engin Obtainium-samstilling"
+      },
+      {
+        "cap": "Flytja út stök .apk eða skipt .apks pakka í hvaða SAF-möppu sem er og 24 klst. skyndiminni",
+        "apkup": "✓ Vista APK / .apks + 24 klst. skyndiminni",
+        "obt": "◐ Staðlað niðurhalsmappa",
+        "aur": "✓ Flytja út pakka",
+        "fdr": "◐ Aðeins skyndiminni"
+      },
+      {
+        "cap": "Vélbúnaðarstudd Google Tink AES-256-GCM lykladulkóðun og einangrun þjóna",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Forritageymsla",
+        "aur": "◐ Forritageymsla",
+        "fdr": "✓ Engir lyklar nauðsynlegir"
+      }
+    ],
+    "checkerTitle": "Obtainium og veituprófari",
+    "checkerLead": "100% án nettengingar í vafranum þínum — engu er hlaðið upp. Límdu Obtainium JSON-útflutning eða veldu skrá til að forskoða hvernig ApkUp tengir forritin þín og sérsniðnar F-Droid geymslur.",
+    "chooseFile": "Velja Obtainium JSON skrá",
+    "loadSample": "Hlaða sýnisútflutningi",
+    "textareaAria": "Innihald Obtainium JSON útflutnings",
+    "report": {
+      "invalidJson": "Ógilt JSON-snið. Athugaðu Obtainium-útflutninginn þinn.",
+      "appsFound": "forrit greind",
+      "supported": "Stutt",
+      "custom": "Sérsniðið / Varaúrræði",
+      "empty": "Ekkert apps-fylki fannst í JSON."
+    }
+  },
+  "privacyPage": {
+    "title": "Persónuverndarstefna — ApkUp",
+    "metaDesc": "Núll fjarmæling, geymsla á tæki og upplýsingar um dulkóðuð auðkenni fyrir ApkUp.",
+    "h1": "Persónuverndarstefna",
+    "lead": "Síðast uppfært: 24. nóvember 2026 • Byggt á PRIVACY.md í ApkUp-geymslunni.",
+    "onDeviceBadge": "✓ 100% á tækinu",
+    "onDeviceItems": [
+      "Forritaskönnun, útgáfusömlögun og SHA-256 staðfesting",
+      "Vélbúnaðarstuddir Google Tink (AES-256-GCM) lyklar"
+    ],
+    "neverSentBadge": "✕ Aldrei sent",
+    "neverSentItems": [
+      "Núll fjarmæling, hrunrakning eða auglýsingaauðkenni",
+      "Enginn bakendi þróunaraðila, notendareikningar eða greining"
+    ],
+    "s1Title": "1. Enginn bakendi þróunaraðila, greining eða auglýsingar",
+    "s1Items": [
+      "Engir ApkUp-þjónar, milliþjónar eða gagnagrunnar sem skrá fyrirspurnir notenda eða IP-tölur.",
+      "Engin skráning, notendareikningar, hrunraknarar (Firebase, Sentry, Crashlytics) eða hegðunarfjarmæling.",
+      "Safnar aldrei IMEI, raðnúmerum vélbúnaðar, MAC-vistföngum eða auglýsingaauðkennum."
+    ],
+    "s2Title": "2. Skýrt samþykki veitna og netvirkni",
+    "s2Items": [
+      "Við fyrstu ræsingu sýnir ApkUp samþykkisgluggann Veldu uppfærsluveitur — engar ytri beiðnir fara fram áður.",
+      "F-Droid og IzzyOnDroid skrár eru sóttar og bornar saman staðbundið á tækinu þínu án þess að senda forritalistann þinn.",
+      "Google Play-athuganir búa til nafnlausar lotur beint á tækinu án utanaðkomandi miðlunarþjóns, með lágmarkssamhæfnisniði — enginn persónulegur Google-reikningur er notaður."
+    ],
+    "s3Title": "3. Dulkóðuð staðbundin geymsla og úttekt",
+    "s3Body": "Allar stillingar, tengingar og valfrjálsir API-lyklar eru dulkóðaðir í hvíld með Google Tink (AES-256-GCM) studdu af Android Keystore. Skýjaafritun og ódulkóðað HTTP eru óvirk.",
+    "s4Title": "4. Fylgivefsíða (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Hýst stöðugt á GitHub Pages (github.io) án rakningarkaka fyrsta aðila, greiningar-SDK-a eða auglýsinganeta.",
+      "Stuðningshlutinn fellir inn opinbera rauntímahnappinn GitHub Sponsors (<iframe> frá github.com/sponsors/DurchEins/button), sem sendir vafrabeiðni til GitHub við hleðslu.",
+      "Valfrjálsar fyrirspurnir á GitHub API (api.github.com) á biðlarahlið sækja lýsigögn nýjustu útgáfu og stjörnufjölda; Google Fonts sér um leturgerðir síðunnar."
+    ],
+    "viewGithub": "Skoða PRIVACY.md á GitHub"
+  },
+  "securityPage": {
+    "title": "Öryggisstefna — ApkUp",
+    "metaDesc": "Studdar útgáfur, dulritunarleg APK-undirskriftar- og SHA-256 staðfesting og ábyrg tilkynning varnarleysis fyrir ApkUp.",
+    "shieldBadge": "Núll rakning • APK-undirskrift v2/v3",
+    "h1": "Öryggisstefna og arkitektúr",
+    "lead": "Heildaröryggisskjöl byggð á SECURITY.md — ná yfir studdar útgáfur, dulritunarlega staðfestingu og ábyrga tilkynningu varnarleysis.",
+    "supportedTitle": "Studdar útgáfur",
+    "supportedLead": "Við gefum virkt út öryggisbætur fyrir eftirfarandi útgáfur af ApkUp:",
+    "thVersion": "Útgáfa",
+    "thStatus": "Staða",
+    "orNewer": "eða nýrri",
+    "statusSupported": "✓ Stutt",
+    "statusEol": "✕ Stuðningi lokið",
+    "archTitle": "Marglaga öryggisarkitektúr",
+    "archLead": "ApkUp framfylgir marglaga staðfestingu á hverju stigi uppfærsluferilsins:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Dulritunarleg APK-undirskriftarstaðfesting",
+        "body": "Áður en nokkurt sótt APK eða skiptur .apkm pakki er afhentur PackageInstaller, Shizuku eða Root (su), staðfestir ApkIntegrityVerifier APK Signature Scheme v2/v3 undirritunarskírteini gegn uppsetta forritinu og hindrar misræmi skírteina eða útgáfuniðurfærslur."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Undirritaðar F-Droid / IzzyOnDroid skrár og SHA-256 gátsummur",
+        "body": "Geymsluskrár (entry.jar / index-v1.jar) eru staðfestar gegn festum 64-stafa SHA-256 X.509 undirritunarskírteinisfingraförum og sótt APK (þ.m.t. sjálfsuppfærslur ApkUp með SHA256SUMS) eru sannreynd gegn væntanlegum SHA-256 tætum."
+      },
+      {
+        "badge": "Zip-Slip vörn + cacheDir",
+        "title": "Hert skjalasafns- og geymslueinangrun",
+        "body": "Öll niðurhal eru vistuð í einkainnri geymslu forritsins (cacheDir), skiptir .apkm pakkar framfylgja ströngum takmörkunum gegn Zip-Slip og þjöppunarsprengjum og ódulkóðuð HTTP-umferð sem og skýjaafritun eru stranglega óvirk."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Dulkóðuð auðkenni og einangrun þjóna",
+        "body": "Staðbundnar stillingar og valfrjálsir lyklar eru dulkóðaðir í hvíld með Google Tink (AES-256-GCM í gegnum Android Keystore). Heimildarhausar eru stranglega festir við tilætlaða API-þjóna og fjarlægðir við áframsendingar milli þjóna."
+      }
+    ],
+    "disclosureTitle": "Tilkynna varnarleysi",
+    "disclosureBody": "Ef þú uppgötvar mögulegt öryggisvarnarleysi innan ApkUp (sérstaklega varðandi APK-undirskriftarstaðfestingu, útdrátt .apkm skjalasafna, Shizuku IPC / valfrjálsa Root su keyrslu, geymslu auðkenna eða netflutning), skaltu EKKI birta það opinberlega í GitHub-málum, umræðum eða á samfélagsmiðlum.",
+    "disclosureSteps": [
+      "Notaðu trúnaðarbundna einkatilkynningu varnarleysis hjá GitHub (Private Vulnerability Reporting).",
+      "Lýstu vandamálinu ítarlega, skrefum til að endurtaka það, hvaða útgáfur verða fyrir áhrifum og láttu fylgja sönnun hugmyndar ef hún er tiltæk.",
+      "Við munum fara hratt yfir innsendar skýrslur, rannsaka umfangið og gefa út bót áður en nokkur opinber birting fer fram."
+    ],
+    "reportBtn": "Tilkynna varnarleysi (í trúnaði)",
+    "viewGithub": "Skoða SECURITY.md á GitHub"
+  },
+  "sideloadingPage": {
+    "title": "Setja upp óþekkt forrit (APK hliðarhleðsla) — ApkUp",
+    "metaDesc": "Skref-fyrir-skref leiðbeiningar til að virkja Setja upp óþekkt forrit á Android 10–17, nota Shizuku eða ADB fyrir hljóðlátar uppfærslur og bregðast við 24 klst. staðfestingarlás Google.",
+    "badge": "Android 10 – 17 • Leiðbeiningar um hliðarhleðslu",
+    "h1": "Setja upp óþekkt forrit á Android",
+    "lead": "Hvernig á að virkja Android-heimildina „Setja upp óþekkt forrit“ á 30 sekúndum — eða nota Shizuku, ADB eða Root fyrir hljóðlátar bakgrunnsuppfærslur.",
+    "way1Badge": "Staðlað Android • 30 sekúndur",
+    "way1Title": "Klassíska heimildin „Setja upp óþekkt forrit“",
+    "way1Steps": [
+      {
+        "title": "Sæktu og opnaðu nýjasta undirritaða APK-ið",
+        "bodyBefore": "Sæktu nýjustu undirrituðu .apk(Up) skrána í gegnum",
+        "bodyLink": "Niðurhalssíðuna okkar",
+        "bodyAfter": "eða GitHub Releases og pikkaðu á skrána í vafranum þínum eða skráastjóra."
+      },
+      {
+        "title": "Virkjaðu „Leyfa frá þessari uppsprettu“",
+        "body": "Þegar Android spyr þig skaltu pikka á Stillingar, kveikja á Leyfa frá þessari uppsprettu fyrir vafrann þinn og pikka á Setja upp."
+      },
+      {
+        "title": "Veittu ApkUp heimild einu sinni",
+        "body": "Við fyrstu forritauppfærslu inni í ApkUp skaltu veita ApkUp sömu heimild einu sinni — eða nota Shizuku/Root fyrir algjörlega hljóðlátar bakgrunnsuppfærslur."
+      }
+    ],
+    "powerTitle": "Leið fyrir kröfuharða notendur með Shizuku eða ADB",
+    "powerDesc": "Uppsetning með Shizuku (þráðlaus villuleit á Android 11+), adb install -r ApkUp.apk frá tölvu eða Root (su) notar beint pakkauppsetningarleið Android fyrir þróunaraðila.",
+    "generalWiki": "Almennt Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Viðvörun • Lás 2026 / 2027",
+    "lockTitle": "Lokað vegna 24 klst. þróunarláss Google?",
+    "lockDesc": "Google Play Protect er að innleiða skyldubundna auðkenningu þróunaraðila og 24 klukkustunda biðtíma í Valkostum forritara. Lærðu hvernig á að aflæsa óstaðfestum APK-skrám varanlega og hvers vegna við styðjum Keep Android Open.",
+    "lockBtn": "⚠ 24 klst. lás og Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ 24 klst. hliðarhleðslulás Google og Keep Android Open — ApkUp",
+    "metaDesc": "Ítarleg greining og leiðbeiningar um varanlega aflæsingu fyrir 24 klukkustunda hliðarhleðslulás Google á Android 2026/2027, áhrif á notendur, ADB/Shizuku lausnir og Keep Android Open.",
+    "backLink": "← Til baka í Setja upp óþekkt forrit",
+    "alertPill": "ÁRÍÐANDI VIÐVÖRUN • LÆSING ANDROID 2026 / 2027",
+    "countdownPill": "Alþjóðleg innleiðing: Jan 2027",
+    "h1": "24 klst. þróunarlás Google og Keep Android Open",
+    "lead": "Android stendur frammi fyrir stærstu takmörkun á hliðarhleðslu í sögu sinni. Frá 30. september 2026 (tilraunasvæði) og um allan heim í janúar 2027 lokar Google Play Protect fyrir APK-skrár frá þróunaraðilum sem hafa ekki skilað ríkisútgefnu skilríki og pakkalyklum til Google — og neyðir notendur í gegnum falinn 24 klukkustunda biðtíma í Valkostum forritara.",
+    "jumpStepsBtn": "Aflæsa 24 klst. lás skref fyrir skref ↓",
+    "joinKaoBtn": "Taka þátt í Keep Android Open ↗",
+    "shareBtn": "Deila og vara aðra við ↗",
+    "checkerBadge": "2-smella próf",
+    "checkerTitle": "Hefur 24 klst. lás Google áhrif á mig?",
+    "checkerQ1": "1. Notar tækið Google Play Services / Play Protect?",
+    "checkerQ1Yes": "Já (staðlað Android)",
+    "checkerQ1No": "Nei (GrapheneOS / Lineage / DeGoogled)",
+    "checkerQ2": "2. Hvernig setur þú upp ApkUp / FOSS-forrit?",
+    "checkerQ2Apk": "Pikka beint á APK í símanum",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Hefur áhrif: Ljúktu 4-skrefa aflæsingunni „Leyfa ótímabundið“ hér að neðan einu sinni.",
+    "checkerResultAdb": "✓ Farið fram hjá: Uppsetningar með ADB / Shizuku / Root fara fram hjá 24 klst. lás Play Protect.",
+    "checkerResultDeGoogled": "✓ Engin áhrif: Tæki án Google Play Services hafa engan 24 klst. lás.",
+    "factsBadge": "Innleiðing og staðreyndir",
+    "factsHeading": "Hvað Google er að innleiða — og hvenær",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Tilraunainnleiðing virk",
+        "body": "Google Play Protect hóf að framfylgja skyldubundinni staðfestingu þróunaraðila í fyrstu tilraunalöndunum (þ.m.t. Brasilíu, Indónesíu, Singapúr og Taílandi) og lokaði sjálfgefið fyrir óskráð APK."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Alþjóðleg innleiðing Play Protect",
+        "body": "Frá janúar 2027 ýtir Google Play Services þessari takmörkun út um allan heim á vottaða Android-snjallsíma — jafnvel fyrir forrit sem aldrei er dreift á Play Store."
+      },
+      {
+        "date": "SKILRÍKI + LYKILL",
+        "title": "Skyldubundin auðkenning og pakkabinding",
+        "body": "Óháðir höfundar verða að hlaða upp opinberum skilríkjum, greiða skráningargjald og binda pakkaauðkenni og undirritunarskírteini hvers forrits við miðlæga skrá Google."
+      }
+    ],
+    "whyBadge": "⚠ Af hverju þetta skiptir máli",
+    "whyHeading": "Frá opinni tölvu í læstan hliðvörð",
+    "whyItems": [
+      {
+        "title": "1. Þú missir stjórn á eigin vélbúnaði",
+        "body": "Þú keyptir og átt snjallsímann þinn, samt ákveður Google Play Protect fjarlægt hvaða hugbúnaður má keyra nema þú farir í gegnum 24 klukkustunda bið."
+      },
+      {
+        "title": "2. Kælandi áhrif á óháð forrit og persónuverndarforrit",
+        "body": "Áhugamenn, öryggisrannsakendur, nemendur og þróunaraðilar sem leggja áherslu á persónuvernd og geta ekki eða vilja ekki afhenda Google persónuskilríki eru sjálfkrafa merktir sem „óstaðfestir“ og lokað á þá með ógnandi viðvörunum."
+      },
+      {
+        "title": "3. Núningur hannaður til að ýta notendum aftur í Play Store",
+        "body": "Raunverulegar spilliforritaprófanir fara fram með dulritunarlegum undirskriftum og endurgeranlegum frumkóða — ekki með því að fela slökkvara í Valkostum forritara með 24 klst. biðtíma og sjálfvirkri endurstillingargildru eftir 7 daga."
+      }
+    ],
+    "kaoTitle": "Styðja Keep Android Open",
+    "kaoBody": "Bandalagið Keep Android Open skrásetur innleiðinguna, virkjar þróunaraðila og notendur um allan heim og vekur athygli á opnum farsímavistkerfum. Deildu herferðinni eða lærðu meira á síðunni þeirra.",
+    "kaoBannerBtn": "Herferðarborði ↗",
+    "impactBadge": "Dagleg áhrif • Útgönguleiðir",
+    "impactTitle": "Hvað þetta þýðir fyrir þig sem notanda",
+    "impactBody": "Án þess að aflæsa Valkostum forritara getur Play Protect lokað á þegar pikkað er beint á APK frá GitHub, GitLab, Codeberg eða óháðum síðum. Þegar þú hefur valið Leyfa ótímabundið eftir 24 klst. — eða uppfært með ADB, Shizuku eða Root (su) — heldur ApkUp áfram að virka án takmarkana.",
+    "wikiChapterBtn": "Wiki-kafli →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Valkostir forritara • Varanleg aflæsing",
+    "unlockHeading": "Hvernig á að aflæsa „Forrit frá óstaðfestum þróunaraðilum“ varanlega",
+    "unlockLead": "Fylgdu þessum nákvæmu 4 skrefum einu sinni á hvert tæki til að halda áfram að setja upp ApkUp og óháð opinn-kóða forrit án framtíðarlokana (smelltu/pikkaðu á hvert skref til að haka við):",
+    "checklistProgress": "Framvinda gátlista",
+    "resetBtn": "Endurstilla",
+    "steps": [
+      {
+        "title": "Virkjaðu Valkosti forritara (7× Smíðanúmer)",
+        "body": "Opnaðu Stillingar → Um símann (á Samsung: Upplýsingar um hugbúnað) og pikkaðu 7 sinnum á Smíðanúmer þar til Android staðfestir „Þú ert nú forritari!“.",
+        "chips": [
+          "Stillingar",
+          "Um símann",
+          "Smíðanúmer (7×)"
+        ],
+        "toast": "🎉 Þú ert nú forritari!"
+      },
+      {
+        "title": "Kveiktu á „Forrit frá óstaðfestum þróunaraðilum“",
+        "body": "Opnaðu Stillingar → Kerfi → Valkostir forritara (eða leitaðu að Valkostir forritara í Stillingum), finndu Forrit frá óstaðfestum þróunaraðilum og virkjaðu Leyfa forrit frá óstaðfestum þróunaraðilum.",
+        "chips": [
+          "Kerfi",
+          "Valkostir forritara",
+          "Óstaðfestir þróunaraðilar"
+        ]
+      },
+      {
+        "title": "Staðfestu læsiskjá og endurræstu tækið",
+        "body": "Staðfestu PIN-númer, mynstur eða lífkenni læsiskjásins þegar beðið er um það og endurræstu snjallsímann. Skyldubundni 24 klukkustunda niðurtalningartíminn hefst strax eftir endurræsingu.",
+        "icsBtn": "📅 Vista 24 klst. dagatalsáminningu (.ics)"
+      },
+      {
+        "title": "Eftir 24 klukkustundir: Veldu „Leyfa ótímabundið“",
+        "body": "Farðu aftur í Valkostir forritara → Forrit frá óstaðfestum þróunaraðilum þegar 24 klukkustundirnar eru liðnar og veldu Leyfa ótímabundið."
+      }
+    ],
+    "trapTitle": "⚠ Varastu 7-daga endurstillingargildruna!",
+    "trapBody": "Android býður upp á tímabundinn 7-daga valkost við hlið Leyfa ótímabundið. Ef þú velur 7 daga kveikir Android sjálfkrafa aftur á lásnum eftir eina viku — og neyðir þig til að bíða í aðrar fullar 24 klukkustundir. Veldu alltaf Leyfa ótímabundið!",
+    "trapTab7d": "Ef þú velur „7 dagar“",
+    "trapTabForever": "Ef þú velur „Leyfa ótímabundið“",
+    "trapRes7d": "Dagur 1–7: Leyft → Dagur 8: ✕ Sjálfkrafa læst aftur (+24 klst. ný bið!)",
+    "trapResForever": "Dagur 1+: ✓ Varanlega aflæst — engin 7-daga endurstilling!",
+    "compareBadge": "Samanburður",
+    "compareHeading": "Læst Play Protect vs. Aflæst / ADB og Shizuku",
+    "compareThScenario": "Aðstæður",
+    "compareThLocked": "Með 24 klst. lás virkan",
+    "compareThSafe": "Aflæst / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "Beint APK úr vafra",
+        "locked": "✕ Lokað ef þróunaraðili hefur ekkert Google-auðkenni",
+        "safe": "✓ Setst upp eðlilega"
+      },
+      {
+        "scenario": "Fjölveitu uppfærslur ApkUp",
+        "locked": "⚠ Play Protect lokar fyrir óstaðfest APK",
+        "safe": "✓ Allar 7 veitur virka hnökralaust"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Þróunarleið helst opin",
+        "safe": "✓ Hljóðlátar bakgrunnsuppfærslur"
+      }
+    ],
+    "adbHeading": "Tafarlaus útgönguleið þróunaraðila (engin 24 klst. bið)",
+    "adbLead": "Ef þú getur ekki beðið í 24 klukkustundir geturðu sett ApkUp upp samstundis frá hvaða tölvu sem er með ADB (USB eða þráðlaus villuleit) og síðan virkjað Shizuku eða Root inni í ApkUp:",
+    "copy": "Afrita",
+    "copied": "Afritað ✓",
+    "backUnknownBtn": "← Leiðbeiningar um óþekkt forrit",
+    "generalWikiBtn": "Almennt Wiki →",
+    "quickJump": "24 klst. lausn ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki og leiðbeiningar — ApkUp",
+    "metaDesc": "Heildarheimildarskjöl ApkUp í 22 köflum sem fjalla um uppfærsluveitur, F-Droid Index V2, PAT-lykla, hljóðlátar Shizuku og Root uppfærslur, Obtainium JSON innflutning, hliðarhleðslu, 24 klst. lás Google og bilanaleit.",
+    "h1": "ApkUp Wiki og skjölun",
+    "lead": "Allar 22 opinberu leiðbeiningarnar á einum leitanlegum stað — skiptu á milli kafla vinstra megin eða leitaðu í öllum efnum hér að neðan.",
+    "langNote": "Athugið: Heildargreinarnar hér að neðan eru samstilltar frá enska GitHub Wiki. Kaflasamantektir, flýtiskref og töflur eru staðfærð á þitt tungumál.",
+    "searchPlaceholder": "Leita í öllum 22 leiðbeiningum (t.d. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Leita í Wiki-leiðbeiningum",
+    "prevMatchAria": "Fyrri samsvörun",
+    "nextMatchAria": "Næsta samsvörun",
+    "tocBtn": "Efnisyfirlit (12 kaflar)",
+    "techGroup": "Tæknilegt yfirlit",
+    "minRead": "mín. lestur",
+    "openOnGithub": "Lesa alla greinina á GitHub Wiki ↗",
+    "chapters": {
+      "home": {
+        "title": "Yfirlit og flýtiræsing",
+        "lead": "ApkUp er biðlarahliðar fjölveitu forritauppfærari fyrir Android 10–17 (API 29+). Hann athugar, staðfestir og setur upp uppfærslur í 7 vistkerfum án fjarmælingar eða þróunarþjóna.",
+        "cards": [
+          {
+            "badge": "Samþykki fyrst",
+            "title": "Núll netköll áður en veitur eru valdar",
+            "body": "Við fyrstu ræsingu sýnir ApkUp skýran glugga til að velja uppfærsluveitur. Aðeins veiturnar sem þú virkjar eru spurðar yfir HTTPS."
+          },
+          {
+            "badge": "3 aðalflipar",
+            "title": "Forrit, Uppfærslur og Stillingar",
+            "body": "Stjórnaðu uppsettum notanda-/kerfisforritum og vaktlistafærslum í Forrit, keyrðu stakar eða magnuppfærslur í Uppfærslur og stilltu veitur, áætlanir og afrit í Stillingum."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Dulritunarleg undirskriftar- og ABI-vörn",
+            "body": "Sérhver sóttur APK eða .apkm pakki er athugaður gegn uppsetta undirritunarskírteininu, minSdk og CPU ABI fyrir uppsetningu."
+          },
+          {
+            "badge": "Android 10–17 og 9 tungumál",
+            "title": "Kröfur, tungumál og valfrjáls sjálfvirkni",
+            "body": "Keyrir á Android 10.0+ (API 29+) á 9 tungumálum (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Virkar með hefðbundnum Android-beiðnum eða hljóðlaust með Shizuku / Root (su)."
+          }
+        ],
+        "stepsTitle": "Flýtiræsing í 3 skrefum við fyrstu keyrslu",
+        "steps": [
+          {
+            "title": "Veldu virku uppfærsluveiturnar þínar",
+            "body": "Virkjaðu F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror eða Google Play Store í upphafsglugganum (breytanlegt hvenær sem er í Stillingum)."
+          },
+          {
+            "title": "Raðaðu forgangi veitna og valfrjálsri festingu",
+            "body": "Dragðu og slepptu æskilegri röð veitna í Stillingum (t.d. GitHub → F-Droid → Play Store → APKMirror) eða festu ákveðin forrit í Forrit."
+          },
+          {
+            "title": "Skannaðu og uppfærðu (gagnvirkt eða hljóðlaust)",
+            "body": "Dragðu til að endurnýja í Uppfærslur, skoðaðu útgáfuskýringar eða vistaðu APK í gegnum Nánar og settu upp stök forrit eða pikkaðu á Setja upp allt."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Uppfærsluveitur, geymslutengingar og undirskriftarvörn",
+        "lead": "Hvernig ApkUp spyr hverja veitu, hvernig sérsniðnar 3-veitu geymslutengingar virka og hvers vegna misræmi í undirskriftum kemur upp þegar skipt er um vistkerfi.",
+        "cards": [
+          {
+            "badge": "Forgangur og festing",
+            "title": "Almennur forgangur með sjálfvirku varaúrræði",
+            "body": "ApkUp metur virkar veitur samkvæmt forgangslistanum þínum. Að festa forrit gefur þeirri veitu forgang og fellur snyrtilega til vara ef engin uppfærsla finnst þar."
+          },
+          {
+            "badge": "3-veitu tenging",
+            "title": "Sérsniðnir GitHub, GitLab og Codeberg / Forgejo tenglar",
+            "body": "Tengdu hvaða uppsetta eða vöktuðu forrit sem er við eigandi/geymsla, fjölþrepa GitLab-undirhópa (hópur/undirhópur/verkefni) eða eigin hýst GitLab/Forgejo tilvik."
+          },
+          {
+            "badge": "Síun skráa",
+            "title": "ABI-sömlögun, FOSS-útgáfur og Regex-síur",
+            "body": "Velur sjálfkrafa arm64-v8a / armeabi-v7a / x86_64 skrár fram yfir alhliða APK, kýs FOSS/fdroid-útgáfur þegar virkt er og styður sérsniðnar Regex-skráasíur."
+          },
+          {
+            "badge": "Undirskriftarvörn",
+            "title": "Af hverju Android lokar á breytingar skírteina milli veitna",
+            "body": "Opinberar F-Droid smíðar eru undirritaðar með F-Droid lyklinum á meðan GitHub/Play/IzzyOnDroid smíðar nota lykil þróunaraðilans. ApkUp greinir misræmi fyrir uppsetningu og leyfir þér samt að Vista APK."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Veita",
+          "h2": "Samskiptaregla og auðkenning",
+          "h3": "Sérstakir eiginleikar"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + Magn-GraphQL (með valfrjálsum PAT)",
+            "col3": "Innbyggðar FOSS-tengingar, sérsniðið eigandi/geymsla, SHA256SUMS sjálfsuppfærari"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com og eigin hýsing + valfrjáls PAT)",
+            "col3": "Styður hreiðraðar fjölþrepa undirhópaslóðir (hópur/undirhópur/verkefni)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Releases API (codeberg.org og sérsniðnir þjónar)",
+            "col3": "Bein úrlausn skráa með ABI- og Regex-síun"
+          },
+          {
+            "col1": "F-Droid og IzzyOnDroid",
+            "col2": "Undirritaður Index V2 (entry.jar) + Index V1 varaúrræði",
+            "col3": "Stigvaxandi RFC 7396 mismunur, X.509 TOFU festing, eingöngu staðbundin sömlögun"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/straumar + innbyggt Cloudflare WebView varaúrræði",
+            "col3": "Beinn útdráttur .apk og skiptra .apkm pakka með 10 mín. biðtíma á hvert forrit"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Bein nafnlaus lota á tækinu (engin Google-innskráning, enginn miðlunarþjónn)",
+            "col3": "Lágmarkstækjasnið (ABI, SDK, þéttleiki, staðfærsla) og endurheimt úr HTTP 429"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "F-Droid og Index V2 geymslur",
+        "lead": "ApkUp býr yfir innbyggðri F-Droid Index V2 vél með stigvaxandi RFC 7396 JSON Merge Patch mismun, dulritunarlegri JAR-skírteinisstaðfestingu og 1-smells forstillingum.",
+        "cards": [
+          {
+            "badge": "RFC 7396 mismunur",
+            "title": "Allt að 95% minni bandvídd við endurteknar skannanir",
+            "body": "Í stað þess að sækja 50+ MB fulla skrá í hvert skipti staðfestir ApkUp entry.jar og beitir aðeins litla JSON-mismuninum frá síðustu athugun þinni."
+          },
+          {
+            "badge": "X.509 TOFU festing",
+            "title": "Dulritunarleg fingrafarsstaðfesting",
+            "body": "JAR-undirskriftir geymslna eru staðfestar gegn festu 64-stafa SHA-256 X.509 skírteinisfingrafari. Sérhverri skrá eða mismun sem átt hefur verið við er hafnað samstundis."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Geymsluforsnið",
+          "h2": "Opinber skráarslóð",
+          "h3": "SHA-256 skírteinisfingrafar (forskeyti)"
+        },
+        "deepDives": [
+          {
+            "q": "Hvernig á að bæta við hvaða sérsniðnu HTTPS F-Droid geymslu sem er",
+            "a": "Opnaðu Stillingar → Uppfærsluveitur → IzzyOnDroid / F-Droid → Bæta við geymslu. Þú getur límt fullan F-Droid deilitengil með ?fingerprint=<64-hex> eða skilið fingrafarið eftir autt í fyrsta sinn til að láta ApkUp staðfesta JAR-undirskriftina og birta fingrafarið fyrir Trust-On-First-Use (TOFU) festingu."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "Stilling á persónulegum aðgangslyklum fyrir GitHub, GitLab og Codeberg",
+        "lead": "Opinberar geymslur virka strax án lykla. Að bæta við persónulegum aðgangslykli (aðeins til lesturs) eyðir API-fjöldamörkum (60 → 5.000 beiðnir/klst. á GitHub) og virkjar magnfyrirspurnir í GraphQL.",
+        "cards": [
+          {
+            "badge": "5.000 beiðnir/klst. + GraphQL",
+            "title": "Nákvæmur GitHub-lykill (aðeins lestur)",
+            "body": "Búðu til nákvæman lykil á github.com/settings/personal-access-tokens með Public Repositories (aðeins lestur) — engar skrifheimildir nauðsynlegar. ApkUp staðfestir lykilinn og sýnir rauntíma kvótann sem eftir er."
+          },
+          {
+            "badge": "read_api heimild",
+            "title": "GitLab og Codeberg / Forgejo lyklar",
+            "body": "Fyrir GitLab skaltu búa til persónulegan aðgangslykil með read_api heimild. Fyrir Codeberg eða eigin hýst Forgejo skaltu búa til geymslulykil eingöngu til lesturs í Notandastillingum → Forrit."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Vélbúnaðarstudd dulkóðun og fjarlæging við áframsendingu",
+            "body": "Lyklar eru dulkóðaðir staðbundið með Google Tink (AES-256-GCM) í Android Keystore. OkHttp-gripill ApkUp fjarlægir stranglega Authorization-hausa við allar áframsendingar yfir á önnur lén (t.d. á CDN-skráarþjóna)."
+          },
+          {
+            "badge": "1-smells próf",
+            "title": "Innbyggt blað til staðfestingar lykils",
+            "body": "Pikkaðu á Staðfesta lykil í Stillingar → Uppfærsluveitur → GitHub / GitLab til að staðfesta gildi, notandanafn og eftirstandandi API-kvóta strax."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Uppsetning Shizuku (Flýtileiðbeiningar)",
+        "lead": "Shizuku er algjörlega valfrjálst — staðlaðar Android-uppsetningar virka án þess. Pörun við Shizuku gerir snertilausar, hljóðlátar bakgrunnsuppfærslur kleifar á óbreyttum, órötuðum Android 11+ tækjum.",
+        "stepsTitle": "Uppsetning þráðlausrar villuleitar (Android 11+ — engin tölva eða Root þörf)",
+        "steps": [
+          {
+            "title": "Settu upp Shizuku og virkjaðu Valkosti forritara",
+            "body": "Settu upp opinbera Shizuku-forritið (frá Google Play eða GitHub) og pikkaðu 7 sinnum á Smíðanúmer í Android Stillingar → Um símann til að opna Valkosti forritara."
+          },
+          {
+            "title": "Paraðu Shizuku við þráðlausa villuleit",
+            "body": "Tengstu Wi-Fi, pikkaðu á Pairing í Shizuku, opnaðu Valkosti forritara → Þráðlaus villuleit → Para tæki með pörunarkóða og sláðu inn 6-stafa kóðann í Shizuku-tilkynninguna."
+          },
+          {
+            "title": "Ræstu Shizuku og heimilaðu ApkUp",
+            "body": "Pikkaðu á Start í Shizuku, opnaðu síðan ApkUp → Stillingar → Uppsetning og sjálfvirkni → kveiktu á Nota Shizuku fyrir uppsetningar í bakgrunni og pikkaðu á Leyfa þegar spurt er."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Valkostur: Ræsa Shizuku í gegnum tölvu (ADB) eða Root",
+            "a": "Á Android 10 (eða ef þú kýst USB-villuleit), keyrðu \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\" frá tölvu. Á rótuðum tækjum skaltu einfaldlega velja \"Start (for rooted devices)\" innan Shizuku — eða nota beinan rofa ApkUp fyrir rótaruppsetjara (su)."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku og uppsetning í bakgrunni (Arkitektúr og varnir)",
+        "lead": "Djúp kafa í hvernig ApkUp stjórnar eftirlitslausum bakgrunnsuppsetningum, varaúrræðum með Root (su) lotu, Wi-Fi-/hleðsluvörnum, virkum tímagluggum og afturköllunum.",
+        "cards": [
+          {
+            "badge": "IPC-leiðsla",
+            "title": "Hækkuð PackageInstaller-lota með Binder",
+            "body": "Eftir að apksig v2/v3 og ABI-athuganir standast streymir ApkUp staðfesta APK-inu (eða útdregnum .apkm hlutum) inn í hækkaða PackageInstaller-lotu með Shizuku Binder IPC eða su pm install-create."
+          },
+          {
+            "badge": "Öryggi sjálfsuppfærslu",
+            "title": "Frestuð sjálfsuppfærsla í lok runu",
+            "body": "Þegar mörg forrit eru uppfærð, þar á meðal ApkUp sjálft, setur ApkUp öll önnur forrit upp fyrst og tímasetur sína eigin uppfærslu síðasta svo keyrandi vinnsluþráður sé aldrei stöðvaður í miðri runu."
+          },
+          {
+            "badge": "Tímagluggar",
+            "title": "Virkir tímar, hljóðlátir tímar og sjálfvirk viðbót",
+            "body": "Takmarkaðu bakgrunnsleitir og sjálfvirkar uppfærslur við virkan glugga (t.d. 02:00–06:00 í hleðslu á Wi-Fi). Frestaðar leitir vinna upp sjálfkrafa í næsta leyfða glugga."
+          },
+          {
+            "badge": "2 GB afturköllunarhirzla",
+            "title": "Sjálfvirk afrit fyrir uppfærslu og 1-smells afturköllun",
+            "body": "Þegar Afturköllunarafrit eru virk geymir ApkUp núverandi uppsett grunn- og skipt APK í einkageymslu (allt að 2 GB LRU) áður en uppfærslan er sett upp."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Hvernig Root-afturköllun á staðnum (-r -d) vs. leiðbeind afturköllun án Root virkar",
+            "a": "Android hindrar venjulega niðurfærslur útgáfa nema forritið sé fjarlægt fyrst. Með Root (su) getur ApkUp framkvæmt niðurfærslu á staðnum (pm install -r -d) og haldið forritagögnum þínum óskertum þar sem forritið styður það. Án Root leiðir ApkUp þig í gegnum hreint tveggja skrefa ferli: fjarlægja nýrri smíðina og setja strax upp afritaða fyrri APK-ið (eða flytja það út í Niðurhal)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Leiðbeiningar um flutning og samstillingu við Obtainium",
+        "lead": "Flyttu inn núverandi Obtainium-forritastillingar þínar, sérsniðnar F-Droid geymslur og vaktlista á einfaldan hátt inn í ApkUp — eða fluttu sérsniðnar ApkUp-tengingar þínar aftur út í Obtainium JSON.",
+        "stepsTitle": "Flutningur frá Obtainium í 3 skrefum",
+        "steps": [
+          {
+            "title": "Flyttu út JSON í Obtainium",
+            "body": "Í Obtainium skaltu opna Import/Export → Obtainium Export til að vista stillinga-JSON-skrána þína (eða prófa hana fyrst án nettengingar á Veituprófara-síðunni okkar)."
+          },
+          {
+            "title": "Opnaðu gagnvirka forskoðun innflutnings í ApkUp",
+            "body": "Í ApkUp skaltu fara í Stillingar → Ítarlegar stillingar → Afritun og útflutningur → Obtainium innflutningur og velja JSON-skrána þína."
+          },
+          {
+            "title": "Farðu yfir samsvarandi tengingar, F-Droid geymslur og vaktlistaatriði",
+            "body": "ApkUp forskoðar geymslutengingar uppsettra forrita (GitHub, GitLab undirhópa, Codeberg), sérsniðnar F-Droid geymslur og óuppsett forrit (sem hægt er að bæta á vaktlistann þinn með einni snertingu)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Forritastjórnun, vaktlisti, síur, áætlanir og afritun",
+        "lead": "Náðu tökum á daglegum verkfærum ApkUp: vöktun óuppsettra forrita, forútgáfurásum, 24 klst. snjallskyndiminni, SAF APK-útflutningi og fullum JSON-afritum.",
+        "cards": [
+          {
+            "badge": "Vaktlisti + App Watcher",
+            "title": "Fylgstu með útgáfum forrita áður en þú setur þau upp",
+            "body": "Pikkaðu á + hnappinn í Forrit til að vakta hvaða GitHub, GitLab, Codeberg, F-Droid eða APKMirror forrit sem er án þess að setja það upp strax, merktu útgáfur sem Séðar eða fluttu inn lista frá App Watcher."
+          },
+          {
+            "badge": "Forútgáfurásir",
+            "title": "Sértækur stuðningur við Beta, RC, Alpha og Nightly",
+            "body": "Haltu kerfinu þínu stöðugu sjálfgefið og virkjaðu Beta, Release Candidate (RC), Alpha eða Nightly smíðar annaðhvort almennt eða fyrir ákveðin forrit."
+          },
+          {
+            "badge": "24 klst. skyndiminni og Vista APK",
+            "title": "Tafarlaus endurtilraun án nýs niðurhals og SAF-útflutningur",
+            "body": "Staðfest niðurhal haldast tilbúin í einkaskyndiminni í 24 klukkustundir. Notaðu Vista APK í Nánar til að flytja út stakar .apk skrár eða skipta .apks pakka í Download/ApkUp/ eða hvaða sérsniðnu möppu sem er."
+          },
+          {
+            "badge": "Fullt JSON-afrit",
+            "title": "Færanlegar stillingar og hreinsaðar greiningarskrár",
+            "body": "Flyttu út alla forganga veitna, fest forrit, falda lista, sérsniðnar geymslur og áætlanir sem JSON-afrit (lyklar eru útilokaðir af öryggisástæðum) og fluttu út lyklalausar .txt skrár til villuleitar."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Bilanaleit veituvilla og algengar spurningar",
+        "lead": "Flýtitilvísunartafla fyrir hvern netstöðukóða, fjöldatakmörkun, Cloudflare-áskorun og villu pakkauppsetjara — með beinum lausnum.",
+        "tableHeaders": {
+          "h1": "Villa / Einkenni",
+          "h2": "Orsök",
+          "h3": "Lausn í ApkUp"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Óauðkenndum IP-fjöldamörkum GitHub (60 beiðnir/klst.) náð",
+            "col3": "Bættu við persónulegum aðgangslykli fyrir GitHub (aðeins lestur) í Stillingum (hækkar mörk í 5.000/klst. + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Virk vélmennavörn eða biðtími fyrir hvert forrit á APKMirror",
+            "col3": "Ljúktu sjálfvirku WebView-prófuninni í forritinu eða athugaðu Stillingar → Heilsa veitna og biðtímar"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Tímabundin fjöldatakmörkun fyrir nafnlausa Play Store",
+            "col3": "ApkUp dregur sjálfkrafa úr hraða og reynir aftur með nýjum nafnlausum lotulykli"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Útrunninn, afturkallaður eða rangt sniðinn persónulegur aðgangslykill",
+            "col3": "Opnaðu Stillingar → Uppfærsluveitur → GitHub → Staðfesta lykil og skiptu um eða hreinsaðu lykilinn"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Undirhópar)",
+            "col2": "Ófullgerð undirhópaslóð eða lokuð geymsla án lykils",
+            "col3": "Sláðu inn fulla slóð hópur/undirhópur/verkefni (auk read_api lykils fyrir lokaðar geymslur)"
+          },
+          {
+            "col1": "F-Droid misræmi í fingrafari",
+            "col2": "JAR-skírteini skrárinnar passar ekki við festa SHA-256 fingrafarið",
+            "col3": "Athugaðu opinberu slóð geymslunnar og ?fingerprint= áður en þú festir aftur í Stillingum"
+          },
+          {
+            "col1": "Undirskriftarmisræmi hindrað",
+            "col2": "Uppfærslu-APK er undirritað með öðrum þróunaraðila-/F-Droid-lykli en uppsetta forritið",
+            "col3": "Festu forritið við upprunalegu veituna sína eða notaðu Vista APK og settu upp hreint á nýtt ef skipt er um vistkerfi"
+          },
+          {
+            "col1": "Ósamhæft ABI / minSdk",
+            "col2": "Útgáfuskrá krefst nýrri Android-útgáfu eða annars örgjörvaarkitektúrs",
+            "col3": "ApkUp hindrar ósamhæfar skrár sjálfkrafa til að koma í veg fyrir bilaðar uppsetningarlykkjur"
+          },
+          {
+            "col1": "Shizuku aftengt",
+            "col2": "Bakgrunnsþjónusta Shizuku stöðvaðist eftir endurræsingu tækis eða Wi-Fi breytingu",
+            "col3": "Endurræstu Shizuku með þráðlausri villuleit (eða virkjaðu þráðlausa sjálfræsingu við ræsingu inni í Shizuku)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "SHA-256 gátsummur og staðfesting á APK-undirskrift",
+        "lead": "Hvað SHA-256 gátsummur eru, hvers vegna þær vernda þig gegn áttum við niðurhölum og hvernig á að staðfesta APK á Windows, macOS, Linux og Android.",
+        "cards": [
+          {
+            "badge": "Fingrafar",
+            "title": "Hvað er SHA-256?",
+            "body": "64 stafa dulritunarlegt fingrafar APK-skrár. Breyting á jafnvel 1 bæti gefur gjörólíkt tæti."
+          },
+          {
+            "badge": "Sjálfvirkt",
+            "title": "APK-undirskrift v2/v3",
+            "body": "Innan ApkUp er undirritunarskírteini hverrar uppfærslu staðfest sjálfkrafa gegn uppsetta forritinu fyrir uppsetningu."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Setja upp óþekkt forrit á Android",
+        "lead": "Skref-fyrir-skref leiðbeiningar fyrir klassísku Android-heimildina „Setja upp óþekkt forrit“ auk uppsetninga fyrir kröfuharða notendur með Shizuku, ADB og Root.",
+        "cards": [
+          {
+            "badge": "30 sek.",
+            "title": "Klassísk Android hliðarhleðsla",
+            "body": "Pikkaðu á sótta APK-ið, opnaðu Stillingar þegar beðið er um það, virkjaðu „Leyfa frá þessari uppsprettu“ og settu upp."
+          },
+          {
+            "badge": "Kröfuharðir notendur",
+            "title": "Shizuku, ADB og Root (su)",
+            "body": "Notaðu Shizuku (þráðlaus villuleit), adb install -r eða Root (su) fyrir einfaldari bakgrunnsuppsetningar."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "24 klst. lás Google og Keep Android Open",
+        "lead": "Hvernig á að aflæsa 24 klukkustunda biðtíma Google í Valkostum forritara 2026/2027 varanlega („Leyfa ótímabundið“), hvers vegna F-Droid gagnrýnir auðkenningu með skilríkjum og herferðin Keep Android Open.",
+        "cards": [
+          {
+            "badge": "24 klst. lás",
+            "title": "Ferli Google í Valkostum forritara 2026/2027",
+            "body": "Virkjaðu Valkosti forritara (7× Smíðanúmer) → Leyfa forrit frá óstaðfestum þróunaraðilum → Endurræsa → Eftir 24 klst. veldu „Leyfa ótímabundið“."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid og keepandroidopen.org",
+            "body": "F-Droid smíðar endurgeranleg opinn-kóða APK án þess að neyða nafnlausa þróunaraðila til að skila opinberum skilríkjum til Google."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Aðgengi og aðgengilegur hamur",
+        "lead": "Hvernig á að virkja aðgengilegan ham, stilla háskerpusólarþemað Sjálfvirkt / Ljóst / Dökkt og nota TalkBack eða einnar snertingar stýringar."
+      },
+      "tech-sources": {
+        "title": "Tækni: Uppfærsluveitur, netkerfi og þáttun",
+        "lead": "Tæknilegt yfirlit yfir fjölveitu samþættingu, gplayapi, F-Droid Index-V2 (RFC 7396), meðhöndlun APKMirror .apkm og Cloudflare og Git-geymslur."
+      },
+      "tech-install": {
+        "title": "Tækni: Uppsetning, Shizuku, Root og WorkManager",
+        "lead": "Tæknilegt yfirlit yfir UpdateDownloadWorker, 24 klst. skyndiminni, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller og afturköllunarafrit."
+      },
+      "tech-security": {
+        "title": "Tækni: Öryggi, dulritun og persónuvernd",
+        "lead": "Tæknilegt yfirlit yfir ApkIntegrityVerifier (v2/v3 undirskriftir, SHA-256, niðurfærsluvörn), Google Tink AES-256-GCM, Zip-Slip vörn og hreinsun AppJournal."
+      },
+      "tech-ui": {
+        "title": "Tækni: Viðmót, aðgengi og vefsíðuarkitektúr",
+        "lead": "Tæknilegt yfirlit yfir Material 3 Expressive Compose viðmót, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, Astro 9-tungumála síðu og check-a11y.mjs."
+      },
+      "tech-cicd": {
+        "title": "Tækni: CI/CD, einskráar útgáfur og gátsummur",
+        "lead": "Tæknilegt yfirlit yfir merkingarfræðilega útgáfunúmerun, PR CI gáttir, opinbera APK-undirritun í release.yml, SHA256SUMS, sjálfsuppfærara og spegladreifingu."
+      },
+      "tech-versioning": {
+        "title": "Tækni: Útgáfunúmerastaðall (Eldri vs. SemVer 2.0.0)",
+        "lead": "Tæknilegur samanburður á eldri útgáfunúmerun ApkUp (upp að v1.46.0) og SemVer 2.0.0 (v1.47.0+), version.properties, forgangi sjálfsuppfærara, Major-reglum og einangrun vinnutrés."
+      },
+      "tech-storage": {
+        "title": "Tækni: Gagnageymsla, stillingar, afrit, skrár og græja",
+        "lead": "Tæknilegt yfirlit yfir leyfislista SecurePrefsStore, CachedUpdateSnapshot, ApkUpBackupConfig JSON skema, AppJournal og UpdatesWidgetProvider (Forskoðun)."
+      },
+      "tech-build": {
+        "title": "Tækni: Smíðakerfi, R8 og sjálfvirkar prófanir",
+        "lead": "Tæknilegt yfirlit yfir Gradle-smíðaafbrigði, R8 minnkun/rugling, 413+ einingapróf (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) og lintDebug."
+      },
+      "tech-i18n": {
+        "title": "Tækni: Staðfærsla, Weblate og efnisleiðsla",
+        "lead": "Tæknilegt yfirlit yfir samræmi 9-tungumála strings.xml og i18n vefsíðunnar, Hosted Weblate, þáttara breytingaskrár, Fastlane lýsigagna og aðlaganlegra SVG-mynda."
+      },
+      "licensing": {
+        "title": "Leyfismál og tilkynningar þriðju aðila",
+        "lead": "GPL-3.0-or-later, arfgengur APKUpdater kóði, hagnýt dæmi um veik copyleft-leyfi og hvað dreifingaraðilar þurfa að útvega vegna tengdra safna."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Aðgengisyfirlýsing — ApkUp",
+    "metaDesc": "Skuldbinding um aðgengi, staða WCAG 2.2 AA og EN 301 549, stuðningur við Android TalkBack / Voice Access, þekktar takmarkanir og endurgjafarferli fyrir ApkUp.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Aðgengisyfirlýsing",
+    "lead": "ApkUp er hannað fyrir áreiðanlega notkun með Android TalkBack, Voice Access, Switch Access, vélbúnaðarlyklaborðum og skjástækkun — bæði inni í Android-forritinu og á þessari vefsíðu.",
+    "statusTitle": "Samræmisstaða og úttektardagur",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Bæði Android-forritið ApkUp og fylgivefsíðan miða að fullu samræmi við WCAG 2.2 stigi AA, EN 301 549, Android-aðgengisleiðbeiningar og WAI-ARIA 1.2 (síðasta heildarúttekt: 24. nóvember 2026).",
+    "appTitle": "Aðgengiseiginleikar Android-forritsins",
+    "appLead": "Staðfest í Uppfærslum, Forritum, Stillingum, upphafsgluggum, neðri spjöldum og kerfistilkynningum:",
+    "appItems": [
+      "Fullkomin Jetpack Compose merkingarfræði með lýsandi contentDescription merkjum, hópuðum uppfærsluspjöldum, fyrirsögnum og lifandi stöðutilkynningum fyrir skannanir, biðraðir og niðurhal.",
+      "WCAG 2.5.3 Label-in-Name samræmi fyrir Voice Access og valkosti með smelli/sérsniðnum aðgerðum fyrir draga-til-að-endurnýja, magnval með löngu þrýstingi og röðun veitna með draga-og-sleppa.",
+      "Að lágmarki 48 dp snertifletir á gagnvirkum stýringum, stillanlegir stórir 2-dálka forritareitir (forvaldir í Aðgengisþema), hrein fókusferð og lyklaborðsaðgengileg neðri spjöld.",
+      "Staðlaðar WCAG 2.2 AA Ljósar og Dökkar Material 3 litapallettur (>= 4,5:1) auk sérstaks Aðgengis AAA þema (>= 7,0:1) með ótengdri sólarskiptingu sólarupprásar/sólseturs, skörpum 1,5 dp römmum og sjálfvirku hléi á kvikum litum.",
+      "Virðir stillingar Android um minnkaðar hreyfingar snyrtilega í hreyfimyndum, hleðsluljósum og sjónrænum áhrifum."
+    ],
+    "webTitle": "Aðgengiseiginleikar vefsíðunnar",
+    "webLead": "Byggt með merkingarfræðilegu HTML5 og sjálfstæðum innbyggðum ARIA-stýringum á öllum 9 tungumálum:",
+    "webItems": [
+      "Merkingarfræðileg kennileiti, hoppa-í-efni leiðsögn, lyklaborðsaðgengilegar valmyndir/flipar/gluggar og sýnilegir 3 px fókusvísar.",
+      "Stöðvanleg skjámyndasýning sem virðir prefers-reduced-motion ásamt lyklaborðstýrðri myndstækkun og endurheimt fókuss við lokun glugga.",
+      "Þríhliða þemarofi (Dökkt, Ljóst og WCAG 2.2 AAA >= 7,0:1 háskerpu sólarhamur) staðfestur í texta, áherslum, villum, afrituðum merkjum og römmum.",
+      "Svarandi uppsetning niður í 320 px skjábreidd og 400% vafrastækkun án láréttra skrunagildra.",
+      "Staðfærð viðmót á 9 tungumálum með nákvæmum lang eigindum skjals og kafla og lyklaborðsskrunanlegum kóða- og samanburðartöflum."
+    ],
+    "limitsTitle": "Þekktar takmarkanir og samfelldar prófanir",
+    "limitsBody": "Útgáfuskýringar þriðju aðila sem sóttar eru kvikt frá upprunageymslum (eins og GitHub eða GitLab útgáfum) eru skrifaðar af ytri þróunaraðilum og geta innihaldið breytilegt snið. Kerfisfyrirspurnir Android OS (Valkostir forritara, Setja upp óþekkt forrit og pörun Shizuku) fara eftir kerfisviðmóti tækjaframleiðandans. Handvirk staðfesting á TalkBack og Voice Access á tækjum með mismunandi OEM-viðmótum Android stendur enn yfir.",
+    "soloTitle": "Persónuleg kveðja frá sjálfstæða þróunaraðilanum",
+    "soloBody": "ApkUp er smíðað af einum sjálfstæðum þróunaraðila. Ég legg mig fram um að útfæra hvern eiginleika eins aðgengilega og frekast er unnt eftir bestu vitund og samvisku — á meðan ég læri stöðugt á leiðinni. Aðgengi í forritinu og á vefsíðunni er viðvarandi verkefni og ég er innilega þakklátur fyrir hverja einustu ábendingu, ráð eða hjálparhönd frá samfélaginu í gegnum Issues eða Discussions! ❤️",
+    "soloIssuesCta": "GitHub Issues (Ábendingar og villur) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Hugmyndir og endurgjöf) ↗",
+    "feedbackTitle": "Tilkynna aðgengishindrun",
+    "feedbackLead": "Fannstu ómerktan hnapp, lyklaborðsgildru, texta með lágum birtuskilum eða skjálesaravandamál í ApkUp eða á þessari vefsíðu? Vinsamlegast tilkynntu það beint á GitHub.",
+    "feedbackCta": "Opna aðgengismál á GitHub ↗",
+    "feedbackSecondary": "Lesa tæknilega stefnu (ACCESSIBILITY.md) ↗"
+  }
+}

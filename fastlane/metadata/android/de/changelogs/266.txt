@@ -1,0 +1,6 @@
+Neu in ApkUp v1.50.0:
+• Verifizierte App-Links & Deep-Links (fdroidrepo://, obtainium://) mit Bestätigungsdialog
+• 34 Sprachen (alle europäischen Sprachen, Japanisch & Chinesisch) inkl. durchsuchbarer Sprachauswahl
+• Antippbare Quellen-Badges direkt in Apps & Updates
+• Dauerhaft gespeicherte Original-App-Herkunft & präzisere Filter
+• ObtainX-v2-Unterstützung, verbesserte Git-Stars-Erkennung & Reddit (r/ApkUp)

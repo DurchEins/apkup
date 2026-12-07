@@ -13,7 +13,11 @@ import com.apkup.util.name
 
 import android.content.pm.PackageManager
 
-fun PackageInfo.toAppInstalled(context: Context, ignored: List<String>): AppInstalled {
+fun PackageInfo.toAppInstalled(
+	context: Context,
+	ignored: List<String>,
+	persistedOriginalOrigin: String = ""
+): AppInstalled {
 	val appInfo = applicationInfo ?: runCatching {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 			context.packageManager.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))
@@ -30,6 +34,7 @@ fun PackageInfo.toAppInstalled(context: Context, ignored: List<String>): AppInst
 		sourceDir.startsWith("/vendor/") ||
 		sourceDir.startsWith("/product/") ||
 		sourceDir.startsWith("/apex/")
+	val sourcePackages = context.resolveInstallSourcePackages(packageName)
 	return AppInstalled(
 		name = name(context),
 		packageName = packageName,
@@ -41,22 +46,49 @@ fun PackageInfo.toAppInstalled(context: Context, ignored: List<String>): AppInst
 		enabled = appInfo?.enabled != false,
 		isSystemApp = isSystem,
 		lastUpdateTime = lastUpdateTime,
-		installerPackageName = context.resolveInstallerPackageName(packageName),
-		shortSha256 = computeShortApkSha256(sourceDir, lastUpdateTime)
+		installerPackageName = sourcePackages.installingPackageName,
+		shortSha256 = computeShortApkSha256(sourceDir, lastUpdateTime),
+		initiatingPackageName = sourcePackages.initiatingPackageName,
+		originatingPackageName = sourcePackages.originatingPackageName,
+		updateOwnerPackageName = sourcePackages.updateOwnerPackageName,
+		persistedOriginalOrigin = persistedOriginalOrigin
 	)
 }
 
-internal fun Context.resolveInstallerPackageName(packageName: String): String = runCatching {
+internal data class InstallSourcePackages(
+	val installingPackageName: String = "",
+	val initiatingPackageName: String = "",
+	val originatingPackageName: String = "",
+	val updateOwnerPackageName: String = ""
+)
+
+internal fun Context.resolveInstallSourcePackages(packageName: String): InstallSourcePackages = runCatching {
 	if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 		val info = packageManager.getInstallSourceInfo(packageName)
-		info.installingPackageName
-			?: info.initiatingPackageName
-			?: info.originatingPackageName
-			?: ""
+		InstallSourcePackages(
+			installingPackageName = info.installingPackageName.orEmpty(),
+			initiatingPackageName = info.initiatingPackageName.orEmpty(),
+			originatingPackageName = info.originatingPackageName.orEmpty(),
+			updateOwnerPackageName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+				info.updateOwnerPackageName.orEmpty()
+			} else {
+				""
+			}
+		)
 	} else {
 		@Suppress("DEPRECATION")
-		packageManager.getInstallerPackageName(packageName).orEmpty()
+		InstallSourcePackages(
+			installingPackageName = packageManager.getInstallerPackageName(packageName).orEmpty()
+		)
 	}
-}.getOrDefault("")
+}.getOrDefault(InstallSourcePackages())
+
+internal fun Context.resolveInstallerPackageName(packageName: String): String =
+	resolveInstallSourcePackages(packageName).let {
+		it.installingPackageName
+			.ifBlank { it.updateOwnerPackageName }
+			.ifBlank { it.initiatingPackageName }
+			.ifBlank { it.originatingPackageName }
+	}
 
 

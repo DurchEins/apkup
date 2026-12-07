@@ -76,16 +76,19 @@ object SupportLinks {
 	const val APKPURE = "https://apkpure.com/apkup/com.apkup"
 	const val ITCH_IO = "https://durcheins.itch.io/apkup"
 	const val APPTEKA = "https://appteka.store/app/c0cr341070"
+	const val REDDIT = "https://www.reddit.com/r/ApkUp/"
 }
 
 private data class CommunityPlatformLink(
 	val label: String,
-	val url: String
+	val url: String,
+	@androidx.annotation.DrawableRes val iconRes: Int? = null
 )
 
 private val communityPlatforms = listOf(
 	CommunityPlatformLink("⭐ GitHub", SupportLinks.GITHUB),
 	CommunityPlatformLink("🦊 GitLab", SupportLinks.GITLAB),
+	CommunityPlatformLink("Reddit", SupportLinks.REDDIT, iconRes = R.drawable.ic_reddit),
 	CommunityPlatformLink("🔵 AlternativeTo", SupportLinks.ALTERNATIVETO),
 	CommunityPlatformLink("🛍️ Komi Store", SupportLinks.KOMI_STORE),
 	CommunityPlatformLink("⚡ Zapstore", SupportLinks.ZAPSTORE),
@@ -295,6 +298,14 @@ fun SupportCommunityBottomSheet(
 								verticalAlignment = Alignment.CenterVertically,
 								horizontalArrangement = Arrangement.spacedBy(5.dp)
 							) {
+								if (platform.iconRes != null) {
+									Icon(
+										painter = painterResource(platform.iconRes),
+										contentDescription = null,
+										tint = androidx.compose.ui.graphics.Color.Unspecified,
+										modifier = Modifier.size(15.dp)
+									)
+								}
 								Text(
 									text = platform.label,
 									style = MaterialTheme.typography.labelMedium,

@@ -1,0 +1,509 @@
+<!DOCTYPE html><html lang="el" data-theme="dark" data-lang="el"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Πολιτική ασφαλείας — ApkUp</title><meta name="description" content="Υποστηριζόμενες εκδόσεις, κρυπτογραφική επαλήθευση υπογραφής APK &amp; SHA-256 και υπεύθυνη αναφορά ευπαθειών για το ApkUp."><meta name="theme-color" content="#121316" id="meta-theme-color"><link rel="canonical" href="https://durcheins.github.io/apkup/el/security/"><link rel="alternate" hreflang="en" href="https://durcheins.github.io/apkup/security/"><link rel="alternate" hreflang="de" href="https://durcheins.github.io/apkup/de/security/"><link rel="alternate" hreflang="bg" href="https://durcheins.github.io/apkup/bg/security/"><link rel="alternate" hreflang="ca" href="https://durcheins.github.io/apkup/ca/security/"><link rel="alternate" hreflang="cs" href="https://durcheins.github.io/apkup/cs/security/"><link rel="alternate" hreflang="da" href="https://durcheins.github.io/apkup/da/security/"><link rel="alternate" hreflang="el" href="https://durcheins.github.io/apkup/el/security/"><link rel="alternate" hreflang="es" href="https://durcheins.github.io/apkup/es/security/"><link rel="alternate" hreflang="et" href="https://durcheins.github.io/apkup/et/security/"><link rel="alternate" hreflang="fi" href="https://durcheins.github.io/apkup/fi/security/"><link rel="alternate" hreflang="fr" href="https://durcheins.github.io/apkup/fr/security/"><link rel="alternate" hreflang="ga" href="https://durcheins.github.io/apkup/ga/security/"><link rel="alternate" hreflang="hr" href="https://durcheins.github.io/apkup/hr/security/"><link rel="alternate" hreflang="hu" href="https://durcheins.github.io/apkup/hu/security/"><link rel="alternate" hreflang="is" href="https://durcheins.github.io/apkup/is/security/"><link rel="alternate" hreflang="it" href="https://durcheins.github.io/apkup/it/security/"><link rel="alternate" hreflang="ja" href="https://durcheins.github.io/apkup/ja/security/"><link rel="alternate" hreflang="lt" href="https://durcheins.github.io/apkup/lt/security/"><link rel="alternate" hreflang="lv" href="https://durcheins.github.io/apkup/lv/security/"><link rel="alternate" hreflang="mt" href="https://durcheins.github.io/apkup/mt/security/"><link rel="alternate" hreflang="nb" href="https://durcheins.github.io/apkup/nb/security/"><link rel="alternate" hreflang="nl" href="https://durcheins.github.io/apkup/nl/security/"><link rel="alternate" hreflang="pl" href="https://durcheins.github.io/apkup/pl/security/"><link rel="alternate" hreflang="pt" href="https://durcheins.github.io/apkup/pt/security/"><link rel="alternate" hreflang="ro" href="https://durcheins.github.io/apkup/ro/security/"><link rel="alternate" hreflang="ru" href="https://durcheins.github.io/apkup/ru/security/"><link rel="alternate" hreflang="sk" href="https://durcheins.github.io/apkup/sk/security/"><link rel="alternate" hreflang="sl" href="https://durcheins.github.io/apkup/sl/security/"><link rel="alternate" hreflang="sq" href="https://durcheins.github.io/apkup/sq/security/"><link rel="alternate" hreflang="sr" href="https://durcheins.github.io/apkup/sr/security/"><link rel="alternate" hreflang="sv" href="https://durcheins.github.io/apkup/sv/security/"><link rel="alternate" hreflang="tr" href="https://durcheins.github.io/apkup/tr/security/"><link rel="alternate" hreflang="uk" href="https://durcheins.github.io/apkup/uk/security/"><link rel="alternate" hreflang="zh-CN" href="https://durcheins.github.io/apkup/zh-cn/security/"><link rel="alternate" hreflang="x-default" href="https://durcheins.github.io/apkup/security/"><link rel="alternate" type="text/plain" title="LLMs.txt" href="/apkup/llms.txt"><link rel="icon" type="image/png" href="/apkup/assets/logo.png"><link rel="apple-touch-icon" href="/apkup/assets/logo.png"><link rel="stylesheet" href="/apkup/assets/styles.css"><!-- OpenGraph & Social --><meta property="og:type" content="website"><meta property="og:url" content="https://durcheins.github.io/apkup/el/security/"><meta property="og:locale" content="el"><meta property="og:title" content="Πολιτική ασφαλείας — ApkUp"><meta property="og:description" content="Υποστηριζόμενες εκδόσεις, κρυπτογραφική επαλήθευση υπογραφής APK &amp; SHA-256 και υπεύθυνη αναφορά ευπαθειών για το ApkUp."><meta property="og:image" content="https://durcheins.github.io/apkup/og-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Πολιτική ασφαλείας — ApkUp"><meta name="twitter:description" content="Υποστηριζόμενες εκδόσεις, κρυπτογραφική επαλήθευση υπογραφής APK &amp; SHA-256 και υπεύθυνη αναφορά ευπαθειών για το ApkUp."><meta name="twitter:image" content="https://durcheins.github.io/apkup/og-card.png"><!-- Google Fonts CDN (Plus Jakarta Sans + JetBrains Mono) --><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><!-- Prevent theme flash & auto-detect language on default root URLs before first paint --><script>(function(){const currentLang = "el";
+const basePath = "/apkup/";
+const cleanSubPath = "security/";
+
+      (function () {
+        var ZONE_COORDS = {
+          'Europe/Berlin': [52.52, 13.405],
+          'Europe/Vienna': [48.208, 16.373],
+          'Europe/Zurich': [47.377, 8.542],
+          'Europe/London': [51.507, -0.128],
+          'Europe/Paris': [48.857, 2.352],
+          'Europe/Madrid': [40.417, -3.704],
+          'Europe/Rome': [41.903, 12.496],
+          'Europe/Amsterdam': [52.368, 4.904],
+          'Europe/Warsaw': [52.23, 21.012],
+          'Europe/Moscow': [55.756, 37.617],
+          'America/New_York': [40.713, -74.006],
+          'America/Chicago': [41.878, -87.63],
+          'America/Denver': [39.739, -104.99],
+          'America/Los_Angeles': [34.052, -118.244],
+          'America/Sao_Paulo': [-23.55, -46.633],
+          'Asia/Tokyo': [35.676, 139.65],
+          'Asia/Shanghai': [31.23, 121.474],
+          'Asia/Seoul': [37.566, 126.978],
+          'Asia/Kolkata': [22.573, 88.364],
+          'Australia/Sydney': [-33.869, 151.209]
+        };
+
+        function resolveSolarDark(now) {
+          var tz = '';
+          try {
+            tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+          } catch (e) {}
+          var coords = ZONE_COORDS[tz];
+          var offsetEastMin = -now.getTimezoneOffset();
+          var lat = coords ? coords[0] : (tz.indexOf('Australia/') === 0 || tz.indexOf('Auckland') !== -1 || tz.indexOf('Sao_Paulo') !== -1 ? -33 : 48);
+          var lon = coords ? coords[1] : Math.max(-180, Math.min(180, (offsetEastMin / 60) * 15));
+          var start = new Date(now.getFullYear(), 0, 0);
+          var doy = Math.floor((now - start) / 86400000);
+          var gamma = (2 * Math.PI / 365) * (doy - 1);
+          var eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma) - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
+          var decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma) - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma) - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
+          var latRad = lat * (Math.PI / 180);
+          var cosHa = Math.cos(90.833 * Math.PI / 180) / (Math.cos(latRad) * Math.cos(decl)) - Math.tan(latRad) * Math.tan(decl);
+          var sr = 540, ss = 900;
+          if (cosHa >= -1 && cosHa <= 1) {
+            var haDeg = Math.acos(cosHa) * (180 / Math.PI);
+            sr = ((720 - 4 * (lon + haDeg) - eqTime + offsetEastMin) % 1440 + 1440) % 1440;
+            ss = ((720 - 4 * (lon - haDeg) - eqTime + offsetEastMin) % 1440 + 1440) % 1440;
+          } else if (cosHa < -1) {
+            sr = 300; ss = 1260;
+          }
+          var mins = now.getHours() * 60 + now.getMinutes();
+          return sr < ss ? (mins < sr || mins >= ss) : (mins < sr && mins >= ss);
+        }
+
+        window.__apkupApplyThemeMode = function (mode) {
+          var root = document.documentElement;
+          var normalized = mode === 'light' || mode === 'a11y' || mode === 'dark' ? mode : 'dark';
+          var resolved = normalized === 'a11y' ? (resolveSolarDark(new Date()) ? 'dark' : 'light') : normalized;
+          root.setAttribute('data-theme-mode', normalized);
+          root.setAttribute('data-theme', resolved);
+          if (normalized === 'a11y') root.setAttribute('data-a11y', 'true');
+          else root.removeAttribute('data-a11y');
+          var meta = document.getElementById('meta-theme-color');
+          if (meta) {
+            meta.setAttribute('content', resolved === 'light' ? (normalized === 'a11y' ? '#FFFFFF' : '#F4F1EA') : (normalized === 'a11y' ? '#090A0D' : '#121316'));
+          }
+          return normalized;
+        };
+
+        try {
+          var savedTheme = localStorage.getItem('apkup-theme');
+          window.__apkupApplyThemeMode(savedTheme);
+
+          if (currentLang === 'en') {
+            var nonDefault = [
+              'de', 'bg', 'ca', 'cs', 'da', 'el', 'es', 'et', 'fi',
+              'fr', 'ga', 'hr', 'hu', 'is', 'it', 'ja', 'lt', 'lv', 'mt',
+              'nb', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sq', 'sr',
+              'sv', 'tr', 'uk', 'zh-cn'
+            ];
+            var savedLang = null;
+            try {
+              savedLang = localStorage.getItem('apkup-lang');
+            } catch (e) {}
+
+            var targetLang = null;
+            if (savedLang === 'en') {
+              targetLang = 'en';
+            } else if (savedLang && nonDefault.indexOf(savedLang) !== -1) {
+              targetLang = savedLang;
+            } else {
+              var langs = navigator.languages && navigator.languages.length
+                ? navigator.languages
+                : [navigator.language || 'en'];
+              for (var i = 0; i < langs.length; i++) {
+                var raw = String(langs[i] || '').toLowerCase().replace(/_/g, '-');
+                if (!raw) continue;
+                var primary = raw.split('-')[0];
+                if (primary === 'en') { targetLang = 'en'; break; }
+                if (
+                  raw === 'zh' ||
+                  raw === 'zh-cn' ||
+                  raw === 'zh-sg' ||
+                  raw === 'zh-hans' ||
+                  raw.indexOf('zh-hans-') === 0
+                ) {
+                  targetLang = 'zh-cn';
+                  break;
+                }
+                if (primary === 'no') { targetLang = 'nb'; break; }
+                if (nonDefault.indexOf(primary) !== -1) { targetLang = primary; break; }
+              }
+            }
+
+            if (targetLang && targetLang !== 'en') {
+              var dest = basePath + targetLang + '/' + cleanSubPath + window.location.search + window.location.hash;
+              window.location.replace(dest);
+            }
+          }
+        } catch (e) {}
+      })();
+    })();</script><link rel="stylesheet" href="/apkup/_astro/Footer.DynvLPsv.css"><style>.sec-shield-pill[data-astro-cid-fvpxqvwq]{border-radius:var(--radius-pill);background:var(--tertiary-soft);color:var(--tertiary-soft-ink);border:1px solid #6ee7b759;align-items:center;gap:8px;margin-bottom:14px;padding:5px 14px;font-size:.78rem;font-weight:700;display:inline-flex;position:relative;overflow:hidden}.sec-shield-pill[data-astro-cid-fvpxqvwq]:after{content:"";inset-block:0;background:linear-gradient(90deg,#0000,#ffffff40,#0000);width:40%;animation:3.2s ease-in-out infinite secGleam;position:absolute;left:0;transform:translate(-140%)}@keyframes secGleam{0%,70%{transform:translate(-140%)}to{transform:translate(320%)}}@media (prefers-reduced-motion:reduce){.sec-shield-pill[data-astro-cid-fvpxqvwq]:after{animation:none}}.subpage-wrap[data-astro-cid-fvpxqvwq]{max-width:900px}.sec-grid[data-astro-cid-fvpxqvwq]{flex-direction:column;gap:20px;display:flex}.sec-card[data-astro-cid-fvpxqvwq]{background:var(--surface-low);border:1px solid var(--outline);border-radius:var(--radius-lg);padding:clamp(22px,3vw,30px)}.sec-card[data-astro-cid-fvpxqvwq] h2[data-astro-cid-fvpxqvwq]{margin:0 0 10px;font-size:1.3rem;font-weight:800}.sec-card[data-astro-cid-fvpxqvwq]>p[data-astro-cid-fvpxqvwq]{color:var(--text-muted);margin:0 0 16px;line-height:1.6}.sec-table-wrap[data-astro-cid-fvpxqvwq]{overflow-x:auto}.sec-table[data-astro-cid-fvpxqvwq]{border-collapse:collapse;text-align:start;width:100%}.sec-table[data-astro-cid-fvpxqvwq] th[data-astro-cid-fvpxqvwq],.sec-table[data-astro-cid-fvpxqvwq] td[data-astro-cid-fvpxqvwq]{border-block-end:1px solid var(--outline);padding:12px 14px}.sec-table[data-astro-cid-fvpxqvwq] th[data-astro-cid-fvpxqvwq]{color:var(--text-muted);font-size:.85rem;font-weight:700}.sec-pillars[data-astro-cid-fvpxqvwq]{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;display:grid}.sec-pillar[data-astro-cid-fvpxqvwq]{background:var(--bg);border:1px solid var(--outline);border-radius:var(--radius-md);flex-direction:column;gap:10px;padding:18px;display:flex}.sec-pillar-head[data-astro-cid-fvpxqvwq]{flex-direction:column;align-items:flex-start;gap:8px;display:flex}.sec-pillar[data-astro-cid-fvpxqvwq] h3[data-astro-cid-fvpxqvwq]{margin:0;font-size:1.04rem;font-weight:700}.sec-pillar[data-astro-cid-fvpxqvwq] p[data-astro-cid-fvpxqvwq]{color:var(--text-muted);margin:0;font-size:.92rem;line-height:1.55}.sec-steps[data-astro-cid-fvpxqvwq]{color:var(--text-muted);flex-direction:column;gap:8px;margin:0 0 20px;padding-inline-start:20px;line-height:1.55;display:flex}.sec-actions[data-astro-cid-fvpxqvwq]{flex-wrap:wrap;gap:12px;display:flex}@media (width<=760px){.sec-pillars[data-astro-cid-fvpxqvwq]{grid-template-columns:minmax(0,1fr)}}
+.kao-signal-banner[data-astro-cid-46uzc7rt]{color:#fff7ed;z-index:105;background:linear-gradient(135deg,#5c0b0e 0%,#7c2d12 55%,#451a03 100%);border-block-end:2px solid #f59e0b;position:relative}[data-theme=light] .kao-signal-banner[data-astro-cid-46uzc7rt]{color:#fffbeb;background:linear-gradient(135deg,#991b1b 0%,#b45309 55%,#7c2d12 100%)}.kao-signal-banner[data-astro-cid-46uzc7rt].is-normal{padding-block:12px}.kao-signal-banner[data-astro-cid-46uzc7rt].is-mini{padding-block:8px}.kao-banner-inner[data-astro-cid-46uzc7rt]{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 20px;display:flex}.kao-banner-content[data-astro-cid-46uzc7rt]{flex-direction:column;flex:320px;gap:3px;min-width:0;display:flex}.kao-signal-bar[data-astro-cid-46uzc7rt]{letter-spacing:.04em;color:#fde68a;align-items:center;gap:6px;font-size:.72rem;font-weight:800;display:inline-flex}.kao-banner-text[data-astro-cid-46uzc7rt]{color:#fff7ed;margin:0;font-size:.88rem;font-weight:500;line-height:1.4}.kao-signal-banner[data-astro-cid-46uzc7rt].is-mini .kao-banner-text[data-astro-cid-46uzc7rt]{font-size:.82rem}.kao-banner-actions[data-astro-cid-46uzc7rt]{flex-wrap:wrap;flex-shrink:0;align-items:center;gap:10px;display:flex}.kao-cta-btn[data-astro-cid-46uzc7rt]{color:#18120b;white-space:nowrap;background:#fbbf24;border-radius:999px;justify-content:center;align-items:center;min-height:34px;padding:6px 14px;font-size:.82rem;font-weight:800;text-decoration:none;transition:transform .14s ease-out,background-color .14s ease-out;display:inline-flex;box-shadow:0 2px 10px #00000047}@media (hover:hover){.kao-cta-btn[data-astro-cid-46uzc7rt]:hover{background:#fcd34d;transform:translateY(-1px)}}.kao-secondary-link[data-astro-cid-46uzc7rt]{color:#fde68a;text-underline-offset:3px;white-space:nowrap;font-size:.8rem;font-weight:700;text-decoration:underline}.kao-dismiss-btn[data-astro-cid-46uzc7rt]{color:#fffbeb;background:#00000038;border:1px solid #fef3c759;border-radius:999px;justify-content:center;align-items:center;width:30px;height:30px;padding:0;font-size:1.1rem;line-height:1;transition:background-color .14s ease-out;display:inline-flex}@media (hover:hover){.kao-dismiss-btn[data-astro-cid-46uzc7rt]:hover{background:#0000006b}}@media (width<=640px){.kao-banner-actions[data-astro-cid-46uzc7rt]{justify-content:flex-start;width:100%}.kao-dismiss-btn[data-astro-cid-46uzc7rt]{margin-inline-start:auto}}
+</style></head> <body> <a class="skip-link" href="#main-content"> Μετάβαση στο κύριο περιεχόμενο </a> <aside id="kao-local-banner" class="kao-signal-banner is-mini" aria-label="ΠΡΟΕΙΔΟΠΟΙΗΣΗ: ΤΟ SIDELOADING ΣΤΟ ANDROID ΣΕ ΚΙΝΔΥΝΟ (2026 / 2027)" data-astro-cid-46uzc7rt> <div class="container kao-banner-inner" data-astro-cid-46uzc7rt> <div class="kao-banner-content" data-astro-cid-46uzc7rt> <div class="kao-signal-bar mono" data-astro-cid-46uzc7rt> <span class="kao-signal-icon" aria-hidden="true" data-astro-cid-46uzc7rt>⚠️</span> <span data-astro-cid-46uzc7rt>ΠΡΟΕΙΔΟΠΟΙΗΣΗ: ΤΟ SIDELOADING ΣΤΟ ANDROID ΣΕ ΚΙΝΔΥΝΟ (2026 / 2027)</span> </div> <p class="kao-banner-text" data-astro-cid-46uzc7rt> Το κλείδωμα 24ω προγραμματιστή της Google απειλεί το ελεύθερο sideloading APK. </p> </div> <div class="kao-banner-actions" data-astro-cid-46uzc7rt> <a class="kao-cta-btn" href="/apkup/el/sideloading/google-lock/" data-astro-cid-46uzc7rt> Οδηγός ξεκλειδώματος 24ω →
+</a>  <button type="button" id="kao-banner-dismiss" class="kao-dismiss-btn" aria-label="Απόρριψη προειδοποίησης για αυτήν τη συνεδρία" title="Απόρριψη προειδοποίησης για αυτήν τη συνεδρία" data-astro-cid-46uzc7rt>
+×
+</button> </div> </div> </aside> <script>
+  (function () {
+    var banner = document.getElementById('kao-local-banner');
+    var dismiss = document.getElementById('kao-banner-dismiss');
+    if (!banner) return;
+    try {
+      if (sessionStorage.getItem('apkup-kao-dismissed') === '1') {
+        banner.hidden = true;
+        return;
+      }
+    } catch (e) {}
+    if (dismiss) {
+      dismiss.addEventListener('click', function () {
+        banner.hidden = true;
+        try {
+          sessionStorage.setItem('apkup-kao-dismissed', '1');
+        } catch (e) {}
+      });
+    }
+  })();
+</script>  <header class="site-header" data-astro-cid-l7arcky5> <div class="container nav-inner" data-astro-cid-l7arcky5> <a class="brand" href="/apkup/el/" aria-label="Αρχική σελίδα ApkUp" data-astro-cid-l7arcky5> <img src="/apkup/assets/logo.png" alt="" width="36" height="36" class="brand-icon" data-astro-cid-l7arcky5> <span class="brand-name" data-astro-cid-l7arcky5>ApkUp</span> </a> <nav class="nav-links" aria-label="Κύρια πλοήγηση" data-astro-cid-l7arcky5> <a href="/apkup/el/#features" data-astro-cid-l7arcky5>Λειτουργίες</a> <a href="/apkup/el/#showcase" data-astro-cid-l7arcky5>Επίδειξη</a> <a href="/apkup/el/#sources" data-astro-cid-l7arcky5>Πηγές</a> <a href="/apkup/el/changelog/" data-astro-cid-l7arcky5>Τι νέο υπάρχει;</a> <a href="/apkup/el/wiki/" data-astro-cid-l7arcky5>Wiki</a> <a href="/apkup/el/privacy/" data-astro-cid-l7arcky5>Απόρρητο</a> <a href="/apkup/el/downloads/" data-astro-cid-l7arcky5>Λήψεις</a> </nav> <div class="nav-actions" data-astro-cid-l7arcky5> <button id="theme-toggle" type="button" class="icon-pill icon-only" aria-label="Εναλλαγή θέματος: Σκούρο, Φωτεινό, Προσβασιμότητα AAA (Ηλιακό)" title="Εναλλαγή θέματος: Σκούρο, Φωτεινό, Προσβασιμότητα AAA (Ηλιακό)" data-label-dark="Θέμα: Σκούρο (αλλαγή σε Φωτεινό)" data-label-light="Θέμα: Φωτεινό (αλλαγή σε Προσβασιμότητα AAA)" data-label-a11y="Θέμα: Προσβασιμότητα AAA Ηλιακό (αλλαγή σε Σκούρο)" data-astro-cid-l7arcky5> <svg class="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-l7arcky5> <circle cx="12" cy="12" r="4" data-astro-cid-l7arcky5></circle> <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" data-astro-cid-l7arcky5></path> </svg> <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-l7arcky5> <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" data-astro-cid-l7arcky5></path> </svg> <svg class="theme-icon-a11y" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-l7arcky5> <circle cx="12" cy="12" r="9" data-astro-cid-l7arcky5></circle> <path d="M12 3v18M12 12l6.4-6.4M12 16l7.5-7.5M12 20l5-5" data-astro-cid-l7arcky5></path> </svg> </button> <a class="btn btn-primary nav-cta" href="/apkup/el/#downloads" data-astro-cid-l7arcky5> Λήψη </a> <button id="mobile-menu-toggle" type="button" class="icon-pill icon-only mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav-panel" aria-label="Εναλλαγή μενού πλοήγησης" data-astro-cid-l7arcky5> <svg class="menu-icon-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" data-astro-cid-l7arcky5> <line x1="4" y1="7" x2="20" y2="7" data-astro-cid-l7arcky5></line> <line x1="4" y1="12" x2="20" y2="12" data-astro-cid-l7arcky5></line> <line x1="4" y1="17" x2="20" y2="17" data-astro-cid-l7arcky5></line> </svg> <svg class="menu-icon-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" data-astro-cid-l7arcky5> <path d="M18 6 6 18M6 6l12 12" data-astro-cid-l7arcky5></path> </svg> </button> </div> </div> <nav id="mobile-nav-panel" class="mobile-nav-panel" aria-label="Πλοήγηση για κινητά" hidden data-astro-cid-l7arcky5> <div class="container mobile-nav-list" data-astro-cid-l7arcky5> <a href="/apkup/el/#features" data-astro-cid-l7arcky5>Λειτουργίες</a> <a href="/apkup/el/#showcase" data-astro-cid-l7arcky5>Επίδειξη</a> <a href="/apkup/el/#sources" data-astro-cid-l7arcky5>Πηγές</a> <a href="/apkup/el/changelog/" data-astro-cid-l7arcky5>Τι νέο υπάρχει;</a> <a href="/apkup/el/wiki/" data-astro-cid-l7arcky5>Wiki</a> <a href="/apkup/el/privacy/" data-astro-cid-l7arcky5>Απόρρητο</a> <a href="/apkup/el/downloads/" data-astro-cid-l7arcky5>Λήψεις</a> <a class="btn btn-primary mobile-nav-cta" href="/apkup/el/#downloads" data-astro-cid-l7arcky5> Λήψη </a> </div> </nav> </header> <script>
+  (function () {
+    var btn = document.getElementById('mobile-menu-toggle');
+    var panel = document.getElementById('mobile-nav-panel');
+
+    var path = window.location.pathname.replace(/\/$/, '');
+    var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav-links a'));
+    navLinks.forEach(function (a) {
+      var href = (a.getAttribute('href') || '').replace(/\/$/, '');
+      if (href.indexOf('#') === -1 && href && path === href) {
+        a.classList.add('is-current');
+        a.setAttribute('aria-current', 'page');
+      }
+    });
+
+    var secIds = ['features', 'showcase', 'sources'];
+    var secEls = secIds.map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    if (secEls.length && 'IntersectionObserver' in window) {
+      var spy = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          var hash = '#' + entry.target.id;
+          navLinks.forEach(function (a) {
+            var h = a.getAttribute('href') || '';
+            if (h.indexOf('#') !== -1) {
+              var isMatch = h.slice(h.indexOf('#')) === hash;
+              a.classList.toggle('is-current', isMatch);
+              if (isMatch) a.setAttribute('aria-current', 'true');
+              else a.removeAttribute('aria-current');
+            }
+          });
+        });
+      }, { rootMargin: '-30% 0px -60% 0px' });
+      secEls.forEach(function (el) { spy.observe(el); });
+    }
+
+    if (!btn || !panel) return;
+
+    function closeMenu(focusBtn) {
+      panel.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      if (focusBtn) btn.focus();
+    }
+
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var nextOpen = panel.hidden;
+      panel.hidden = !nextOpen;
+      btn.setAttribute('aria-expanded', String(nextOpen));
+      if (nextOpen) {
+        var firstLink = panel.querySelector('a');
+        if (firstLink) firstLink.focus();
+      }
+    });
+
+    panel.querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function () { closeMenu(false); });
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !panel.hidden) closeMenu(true);
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) {
+        closeMenu(false);
+      }
+    });
+
+    // Easter Egg: 5 rapid clicks on ApkUp logo -> amber sparks + toast
+    var brand = document.querySelector('.site-header .brand');
+    if (brand) {
+      var clicks = 0;
+      var clickTimer = null;
+      var prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      brand.addEventListener('click', function (e) {
+        clicks++;
+        clearTimeout(clickTimer);
+        clickTimer = setTimeout(function () { clicks = 0; }, 1200);
+        if (clicks >= 5) {
+          e.preventDefault();
+          clicks = 0;
+          if (!prefersReducedMotion) {
+            var rect = brand.getBoundingClientRect();
+            for (var i = 0; i < 12; i++) {
+              var spark = document.createElement('span');
+              spark.className = 'brand-spark';
+              spark.setAttribute('aria-hidden', 'true');
+              var angle = (Math.PI * 2 * i) / 12;
+              var dist = 28 + Math.random() * 24;
+              spark.style.left = rect.left + 20 + 'px';
+              spark.style.top = rect.top + 20 + 'px';
+              spark.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
+              spark.style.setProperty('--dy', Math.sin(angle) * dist + 'px');
+              document.body.appendChild(spark);
+              setTimeout((function (el) { return function () { el.remove(); }; })(spark), 700);
+            }
+          }
+          var toast = document.createElement('div');
+          toast.className = 'brand-toast mono';
+          toast.setAttribute('role', 'status');
+          toast.setAttribute('aria-live', 'polite');
+          toast.textContent = 'Open Source since 2026 ⚡';
+          document.body.appendChild(toast);
+          setTimeout(function () { toast.remove(); }, 2400);
+        }
+      });
+    }
+  })();
+</script> <main id="main-content" class="section" data-astro-cid-fvpxqvwq> <div class="container subpage-wrap" data-astro-cid-fvpxqvwq> <div class="section-header" data-astro-cid-fvpxqvwq> <span class="sec-shield-pill mono" data-astro-cid-fvpxqvwq> <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-astro-cid-fvpxqvwq> <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" data-astro-cid-fvpxqvwq></path> </svg> <span data-astro-cid-fvpxqvwq>Μηδενική παρακολούθηση • Υπογραφή APK v2/v3</span> </span> <h1 class="section-title" data-astro-cid-fvpxqvwq>Πολιτική &amp; Αρχιτεκτονική Ασφαλείας</h1> <p class="section-subtitle" data-astro-cid-fvpxqvwq>Πλήρης τεκμηρίωση ασφαλείας βασισμένη στο SECURITY.md — καλύπτει υποστηριζόμενες εκδόσεις, κρυπτογραφική επαλήθευση και υπεύθυνη αναφορά ευπαθειών.</p> </div> <div class="sec-grid" data-astro-cid-fvpxqvwq> <article class="sec-card" data-astro-cid-fvpxqvwq> <h2 data-astro-cid-fvpxqvwq>Υποστηριζόμενες εκδόσεις</h2> <p data-astro-cid-fvpxqvwq>Παρέχουμε ενεργά ενημερώσεις ασφαλείας για τις ακόλουθες εκδόσεις του ApkUp:</p> <div class="sec-table-wrap" data-astro-cid-fvpxqvwq> <table class="sec-table" data-astro-cid-fvpxqvwq> <thead data-astro-cid-fvpxqvwq> <tr data-astro-cid-fvpxqvwq> <th data-astro-cid-fvpxqvwq>Έκδοση</th> <th data-astro-cid-fvpxqvwq>Κατάσταση</th> </tr> </thead> <tbody data-astro-cid-fvpxqvwq> <tr data-astro-cid-fvpxqvwq> <td class="mono" data-astro-cid-fvpxqvwq>1.50.x (ή νεότερη)</td> <td data-astro-cid-fvpxqvwq> <span class="pill-badge pill-emerald" data-astro-cid-fvpxqvwq> ✓ Υποστηρίζεται </span> </td> </tr><tr data-astro-cid-fvpxqvwq> <td class="mono" data-astro-cid-fvpxqvwq>1.49.x</td> <td data-astro-cid-fvpxqvwq> <span class="pill-badge pill-emerald" data-astro-cid-fvpxqvwq> ✓ Υποστηρίζεται </span> </td> </tr><tr data-astro-cid-fvpxqvwq> <td class="mono" data-astro-cid-fvpxqvwq>&lt; 1.49</td> <td data-astro-cid-fvpxqvwq> <span class="pill-badge pill-danger" data-astro-cid-fvpxqvwq> ✕ Τέλος υποστήριξης </span> </td> </tr><tr data-astro-cid-fvpxqvwq> <td class="mono" data-astro-cid-fvpxqvwq>1.50.x</td> <td data-astro-cid-fvpxqvwq> <span class="pill-badge pill-emerald" data-astro-cid-fvpxqvwq> ✓ Υποστηρίζεται </span> </td> </tr><tr data-astro-cid-fvpxqvwq> <td class="mono" data-astro-cid-fvpxqvwq>1.49.x</td> <td data-astro-cid-fvpxqvwq> <span class="pill-badge pill-emerald" data-astro-cid-fvpxqvwq> ✓ Υποστηρίζεται </span> </td> </tr><tr data-astro-cid-fvpxqvwq> <td class="mono" data-astro-cid-fvpxqvwq>&lt; 1.49</td> <td data-astro-cid-fvpxqvwq> <span class="pill-badge pill-danger" data-astro-cid-fvpxqvwq> ✕ Τέλος υποστήριξης </span> </td> </tr> </tbody> </table> </div> </article> <article class="sec-card" data-astro-cid-fvpxqvwq> <h2 data-astro-cid-fvpxqvwq>Αρχιτεκτονική ασφαλείας άμυνας σε βάθος</h2> <p data-astro-cid-fvpxqvwq>Το ApkUp επιβάλλει πολυεπίπεδη επαλήθευση σε κάθε στάδιο του κύκλου ζωής ενημερώσεων:</p> <div class="sec-pillars" data-astro-cid-fvpxqvwq> <div class="sec-pillar" data-astro-cid-fvpxqvwq> <div class="sec-pillar-head" data-astro-cid-fvpxqvwq> <span class="pill-badge mono pill-amber" data-astro-cid-fvpxqvwq> apksig v2 / v3 </span> <h3 data-astro-cid-fvpxqvwq>Κρυπτογραφική επαλήθευση υπογραφής APK</h3> </div> <p data-astro-cid-fvpxqvwq>Πριν παραδοθεί οποιοδήποτε ληφθέν APK ή πακέτο .apkm στο PackageInstaller, το Shizuku ή το Root (su), το ApkIntegrityVerifier επαληθεύει τα πιστοποιητικά υπογραφής APK Signature Scheme v2/v3 έναντι της τρέχουσας εγκατεστημένης εφαρμογής και αποκλείει ασυμφωνίες πιστοποιητικών ή υποβαθμίσεις έκδοσης.</p> </div><div class="sec-pillar" data-astro-cid-fvpxqvwq> <div class="sec-pillar-head" data-astro-cid-fvpxqvwq> <span class="pill-badge mono pill-amber" data-astro-cid-fvpxqvwq> SHA-256 + X.509 TOFU </span> <h3 data-astro-cid-fvpxqvwq>Υπογεγραμμένα ευρετήρια F-Droid / IzzyOnDroid &amp; Αθροίσματα SHA-256</h3> </div> <p data-astro-cid-fvpxqvwq>Τα ευρετήρια αποθετηρίων (entry.jar / index-v1.jar) επαληθεύονται έναντι καρφιτσωμένων αποτυπωμάτων πιστοποιητικών X.509 SHA-256 64 δεκαεξαδικών ψηφίων, και τα ληφθέντα APK (συμπεριλαμβανομένων των αυτο-ενημερώσεων ApkUp μέσω SHA256SUMS) επικυρώνονται έναντι των αναμενόμενων συνόψεων SHA-256.</p> </div><div class="sec-pillar" data-astro-cid-fvpxqvwq> <div class="sec-pillar-head" data-astro-cid-fvpxqvwq> <span class="pill-badge mono pill-neutral" data-astro-cid-fvpxqvwq> Προστασία Zip-Slip + cacheDir </span> <h3 data-astro-cid-fvpxqvwq>Ενισχυμένη απομόνωση αρχείων &amp; αποθήκευσης</h3> </div> <p data-astro-cid-fvpxqvwq>Όλες οι λήψεις παραμένουν στον ιδιωτικό εσωτερικό χώρο αποθήκευσης της εφαρμογής (cacheDir), τα πακέτα .apkm επιβάλλουν αυστηρά όρια Zip-Slip και βομβών αποσυμπίεσης, και η μη κρυπτογραφημένη κίνηση HTTP καθώς και τα αντίγραφα cloud είναι αυστηρά απενεργοποιημένα.</p> </div><div class="sec-pillar" data-astro-cid-fvpxqvwq> <div class="sec-pillar-head" data-astro-cid-fvpxqvwq> <span class="pill-badge mono pill-emerald" data-astro-cid-fvpxqvwq> Google Tink AES-256-GCM </span> <h3 data-astro-cid-fvpxqvwq>Κρυπτογραφημένα διαπιστευτήρια &amp; απομόνωση κεντρικού υπολογιστή</h3> </div> <p data-astro-cid-fvpxqvwq>Οι τοπικές προτιμήσεις και τα προαιρετικά διακριτικά κρυπτογραφούνται τοπικά με Google Tink (AES-256-GCM μέσω Android Keystore). Οι κεφαλίδες εξουσιοδότησης καρφιτσώνονται αυστηρά στους κεντρικούς υπολογιστές API προορισμού τους και αφαιρούνται σε ανακατευθύνσεις μεταξύ διαφορετικών τομέων.</p> </div> </div> </article> <article class="sec-card sec-report-card" data-astro-cid-fvpxqvwq> <h2 data-astro-cid-fvpxqvwq>Αναφορά ευπάθειας</h2> <p data-astro-cid-fvpxqvwq>Εάν ανακαλύψετε μια πιθανή ευπάθεια ασφαλείας στο ApkUp (ειδικά όσον αφορά την επαλήθευση υπογραφής APK, την εξαγωγή αρχείων .apkm, το Shizuku IPC / προαιρετική εκτέλεση Root su, την αποθήκευση διαπιστευτηρίων ή τη μεταφορά δικτύου), παρακαλούμε ΜΗΝ την αποκαλύψετε μέσω δημόσιων θεμάτων GitHub, συζητήσεων ή μέσων κοινωνικής δικτύωσης.</p> <ol class="sec-steps" data-astro-cid-fvpxqvwq> <li data-astro-cid-fvpxqvwq>Χρησιμοποιήστε την εμπιστευτική Ιδιωτική αναφορά ευπαθειών (Private Vulnerability Reporting) του GitHub.</li><li data-astro-cid-fvpxqvwq>Περιγράψτε αναλυτικά το πρόβλημα, τα βήματα αναπαραγωγής, τις επηρεαζόμενες εκδόσεις και συμπεριλάβετε απόδειξη ιδέας (PoC) εάν υπάρχει.</li><li data-astro-cid-fvpxqvwq>Θα εξετάσουμε τις εισερχόμενες αναφορές άμεσα, θα διερευνήσουμε το εύρος και θα κυκλοφορήσουμε διόρθωση πριν από οποιαδήποτε δημόσια αποκάλυψη.</li> </ol> <div class="sec-actions" data-astro-cid-fvpxqvwq> <a class="btn btn-primary" href="https://github.com/DurchEins/apkup/security/advisories/new" target="_blank" rel="noopener noreferrer" data-astro-cid-fvpxqvwq> Αναφορά ευπάθειας (Εμπιστευτικά) </a> <a class="btn btn-secondary" href="https://github.com/DurchEins/apkup/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" data-astro-cid-fvpxqvwq> Προβολή SECURITY.md στο GitHub </a> </div> </article> </div> </div> </main> <footer class="site-footer" data-astro-cid-jo6i4kqk> <div class="container footer-inner" data-astro-cid-jo6i4kqk> <div class="footer-brand" data-astro-cid-jo6i4kqk> <img src="/apkup/assets/logo.png" alt="" width="34" height="34" class="footer-icon" data-astro-cid-jo6i4kqk> <div class="footer-brand-text" data-astro-cid-jo6i4kqk> <strong data-astro-cid-jo6i4kqk>ApkUp</strong> <p class="footer-copy" data-astro-cid-jo6i4kqk>
+Copyright © 2026  <a href="https://github.com/DurchEins" target="_blank" rel="noopener noreferrer" class="footer-author-link" data-astro-cid-jo6i4kqk>DurchEins</a> </p> </div> </div> <nav class="footer-links" aria-label="Σύνδεσμοι υποσέλιδου" data-astro-cid-jo6i4kqk> <div class="footer-links-row" data-astro-cid-jo6i4kqk> <a href="/apkup/el/downloads/" data-astro-cid-jo6i4kqk>Λήψεις</a> <a href="/apkup/el/changelog/" data-astro-cid-jo6i4kqk>Τι νέο υπάρχει;</a> <a href="/apkup/el/wiki/" data-astro-cid-jo6i4kqk>Wiki</a> <a href="/apkup/el/compare/" data-astro-cid-jo6i4kqk>Έλεγχος πηγών</a> <a href="/apkup/el/sideloading/" data-astro-cid-jo6i4kqk>Άγνωστες εφαρμογές</a> <a href="/apkup/el/sideloading/google-lock/" data-astro-cid-jo6i4kqk>Κλείδωμα 24ω Google</a> </div> <div class="footer-links-row footer-links-secondary" data-astro-cid-jo6i4kqk> <a href="https://github.com/DurchEins/apkup" target="_blank" rel="noopener noreferrer" data-astro-cid-jo6i4kqk>GitHub</a> <a href="https://github.com/DurchEins/apkup/wiki" target="_blank" rel="noopener noreferrer" data-astro-cid-jo6i4kqk>GitHub Wiki</a> <a href="https://www.reddit.com/r/ApkUp/" target="_blank" rel="noopener noreferrer" data-astro-cid-jo6i4kqk>Reddit</a> <a href="https://github.com/sponsors/DurchEins" target="_blank" rel="noopener noreferrer" data-astro-cid-jo6i4kqk>Sponsor</a> <span class="footer-sep" aria-hidden="true" data-astro-cid-jo6i4kqk>·</span> <a href="/apkup/el/privacy/" data-astro-cid-jo6i4kqk>Απόρρητο</a> <a href="/apkup/el/security/" data-astro-cid-jo6i4kqk>Ασφάλεια</a> <a href="/apkup/el/accessibility/" data-astro-cid-jo6i4kqk>Προσβασιμότητα</a> <a href="/apkup/el/wiki/#doc-licensing" data-astro-cid-jo6i4kqk>Άδειες ανοιχτού κώδικα</a> </div> <div class="footer-badges" data-astro-cid-jo6i4kqk> <a href="https://github.com/DurchEins/apkup/releases/latest" target="_blank" rel="noopener noreferrer" class="footer-build-pill mono" title="Επίσημη έκδοση" data-astro-cid-jo6i4kqk>
+v1.50.0 (266)
+</a> <a href="https://github.com/DurchEins/apkup/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="footer-build-pill mono" data-astro-cid-jo6i4kqk>GPL-3.0-or-later</a> <a href="https://u24.gov.ua/" target="_blank" rel="noopener noreferrer" class="footer-build-pill footer-ukraine-pill" aria-label="Stand with Ukraine — Official United24 Support" data-astro-cid-jo6i4kqk> <svg width="16" height="11" viewBox="0 0 16 11" aria-hidden="true" class="ua-flag" data-astro-cid-jo6i4kqk> <defs data-astro-cid-jo6i4kqk> <clipPath id="ua-clip" data-astro-cid-jo6i4kqk><rect width="16" height="11" rx="2" data-astro-cid-jo6i4kqk></rect></clipPath> </defs> <g clip-path="url(#ua-clip)" data-astro-cid-jo6i4kqk> <rect width="16" height="5.5" fill="#0057B7" data-astro-cid-jo6i4kqk></rect> <rect y="5.5" width="16" height="5.5" fill="#FFD700" data-astro-cid-jo6i4kqk></rect> </g> </svg> <span data-astro-cid-jo6i4kqk>Stand with Ukraine</span> </a> </div> </nav> <div class="footer-i18n-bar" data-astro-cid-jo6i4kqk> <div class="lang-picker-wrap" id="footer-lang-wrap" data-astro-cid-jo6i4kqk> <button type="button" id="footer-lang-btn" class="lang-picker-btn" aria-expanded="false" aria-haspopup="menu" aria-controls="footer-lang-menu" aria-label="Ελληνικά (EL) — Επιλογή γλώσσας" data-astro-cid-jo6i4kqk> <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-jo6i4kqk> <circle cx="12" cy="12" r="10" data-astro-cid-jo6i4kqk></circle> <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" data-astro-cid-jo6i4kqk></path> </svg> <span data-astro-cid-jo6i4kqk>Ελληνικά <span class="mono lang-code" data-astro-cid-jo6i4kqk>(EL)</span></span> <svg class="lang-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-jo6i4kqk> <path d="m6 9 6 6 6-6" data-astro-cid-jo6i4kqk></path> </svg> </button> <div id="footer-lang-menu" class="lang-picker-menu" role="menu" aria-label="Επιλογή γλώσσας" hidden data-astro-cid-jo6i4kqk> <a href="/apkup/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="en" lang="en" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>English</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>EN</span>  </span> </a><a href="/apkup/de/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="de" lang="de" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Deutsch</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>DE</span>  </span> </a><a href="/apkup/bg/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="bg" lang="bg" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Български</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>BG</span>  </span> </a><a href="/apkup/ca/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="ca" lang="ca" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Català</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>CA</span>  </span> </a><a href="/apkup/cs/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="cs" lang="cs" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Čeština</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>CS</span>  </span> </a><a href="/apkup/da/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="da" lang="da" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Dansk</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>DA</span>  </span> </a><a href="/apkup/el/security/" role="menuitemradio" aria-checked="true" class="lang-menu-item is-active" data-lang-option="el" lang="el" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Ελληνικά</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>EL</span> <span aria-hidden="true" data-astro-cid-jo6i4kqk>✓</span> </span> </a><a href="/apkup/es/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="es" lang="es" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Español</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>ES</span>  </span> </a><a href="/apkup/et/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="et" lang="et" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Eesti</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>ET</span>  </span> </a><a href="/apkup/fi/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="fi" lang="fi" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Suomi</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>FI</span>  </span> </a><a href="/apkup/fr/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="fr" lang="fr" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Français</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>FR</span>  </span> </a><a href="/apkup/ga/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="ga" lang="ga" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Gaeilge</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>GA</span>  </span> </a><a href="/apkup/hr/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="hr" lang="hr" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Hrvatski</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>HR</span>  </span> </a><a href="/apkup/hu/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="hu" lang="hu" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Magyar</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>HU</span>  </span> </a><a href="/apkup/is/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="is" lang="is" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Íslenska</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>IS</span>  </span> </a><a href="/apkup/it/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="it" lang="it" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Italiano</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>IT</span>  </span> </a><a href="/apkup/ja/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="ja" lang="ja" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>日本語</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>JA</span>  </span> </a><a href="/apkup/lt/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="lt" lang="lt" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Lietuvių</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>LT</span>  </span> </a><a href="/apkup/lv/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="lv" lang="lv" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Latviešu</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>LV</span>  </span> </a><a href="/apkup/mt/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="mt" lang="mt" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Malti</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>MT</span>  </span> </a><a href="/apkup/nb/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="nb" lang="nb" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Norsk bokmål</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>NB</span>  </span> </a><a href="/apkup/nl/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="nl" lang="nl" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Nederlands</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>NL</span>  </span> </a><a href="/apkup/pl/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="pl" lang="pl" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Polski</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>PL</span>  </span> </a><a href="/apkup/pt/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="pt" lang="pt" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Português</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>PT</span>  </span> </a><a href="/apkup/ro/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="ro" lang="ro" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Română</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>RO</span>  </span> </a><a href="/apkup/ru/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="ru" lang="ru" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Русский</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>RU</span>  </span> </a><a href="/apkup/sk/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="sk" lang="sk" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Slovenčina</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>SK</span>  </span> </a><a href="/apkup/sl/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="sl" lang="sl" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Slovenščina</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>SL</span>  </span> </a><a href="/apkup/sq/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="sq" lang="sq" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Shqip</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>SQ</span>  </span> </a><a href="/apkup/sr/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="sr" lang="sr" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Српски</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>SR</span>  </span> </a><a href="/apkup/sv/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="sv" lang="sv" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Svenska</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>SV</span>  </span> </a><a href="/apkup/tr/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="tr" lang="tr" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Türkçe</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>TR</span>  </span> </a><a href="/apkup/uk/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="uk" lang="uk" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>Українська</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>UK</span>  </span> </a><a href="/apkup/zh-cn/security/" role="menuitemradio" aria-checked="false" class="lang-menu-item " data-lang-option="zh-cn" lang="zh-CN" data-astro-cid-jo6i4kqk> <span class="lang-item-name" data-astro-cid-jo6i4kqk>简体中文</span> <span class="lang-item-right mono" data-astro-cid-jo6i4kqk> <span data-astro-cid-jo6i4kqk>ZH-CN</span>  </span> </a> </div> </div> <a href="https://hosted.weblate.org/engage/apkup/" target="_blank" rel="noopener noreferrer" class="help-translate-link" data-astro-cid-jo6i4kqk> Βοηθήστε στη μετάφραση → </a> </div> </div> </footer> <script>
+  (function () {
+    var wrap = document.getElementById('footer-lang-wrap');
+    var btn = document.getElementById('footer-lang-btn');
+    var menu = document.getElementById('footer-lang-menu');
+    if (!wrap || !btn || !menu) return;
+
+    var menuItems = Array.prototype.slice.call(menu.querySelectorAll('[role="menuitemradio"]'));
+
+    function closeMenu(focusBtn) {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      if (focusBtn) btn.focus();
+    }
+
+    function openMenu(focusTarget) {
+      menu.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      var target = focusTarget || menu.querySelector('[aria-checked="true"]') || menuItems[0];
+      if (target) target.focus();
+    }
+
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (menu.hidden) openMenu();
+      else closeMenu(false);
+    });
+
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        openMenu(e.key === 'ArrowUp' ? menuItems[menuItems.length - 1] : menuItems[0]);
+      }
+    });
+
+    menu.addEventListener('keydown', function (e) {
+      if (!menuItems.length) return;
+      var idx = menuItems.indexOf(document.activeElement);
+      var nextIdx = -1;
+      if (e.key === 'ArrowDown') nextIdx = (idx + 1) % menuItems.length;
+      else if (e.key === 'ArrowUp') nextIdx = (idx - 1 + menuItems.length) % menuItems.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = menuItems.length - 1;
+      else if (e.key === 'Tab') {
+        closeMenu(false);
+        return;
+      }
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        menuItems[nextIdx].focus();
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!menu.hidden && !wrap.contains(e.target)) {
+        closeMenu(false);
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !menu.hidden) {
+        closeMenu(true);
+      }
+    });
+
+    menu.querySelectorAll('[data-lang-option]').forEach(function (link) {
+      link.addEventListener('click', function (e) {
+        var targetLang = link.getAttribute('data-lang-option');
+        if (targetLang) {
+          try {
+            localStorage.setItem('apkup-lang', targetLang);
+          } catch (err) {}
+        }
+        var dest = link.getAttribute('href');
+        if (dest && (window.location.search || window.location.hash)) {
+          e.preventDefault();
+          window.location.href = dest + window.location.search + window.location.hash;
+        }
+      });
+    });
+  })();
+</script>  <button type="button" id="back-to-top-btn" class="back-to-top-pill" aria-label="Επιστροφή στην κορυφή" title="Επιστροφή στην κορυφή"> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m18 15-6-6-6 6"></path> </svg> </button> <aside id="dev-mode-hud" class="dev-mode-hud mono" aria-label="⚡ Λειτουργία Προγραμματιστή ApkUp" hidden> <div class="dev-hud-head"> <strong>⚡ Λειτουργία Προγραμματιστή ApkUp</strong> <button type="button" id="dev-hud-close" aria-label="Close Developer HUD">✕</button> </div> <div class="dev-hud-grid"> <span>Release: <strong>v1.50.0 (266)</strong></span> <span>SDK: <strong>API 29 – 37 (Android 10–17)</strong></span> <span>ABIs: <strong>arm64-v8a • armeabi-v7a • x86_64</strong></span> <span>Signature: <strong>APK Scheme v2/v3 + SHA-256</strong></span> <span id="dev-hud-perf">DOM Ready: <strong>-- ms</strong></span> </div> </aside> <script>(function(){const copiedToastMsg = "✓ Αντιγράφηκε στο πρόχειρο";
+const shareTitleMsg = "ApkUp — Ενημερώσεις Εφαρμογών Android από Πολλές Πηγές";
+const shareTextMsg = "ApkUp: Πρόγραμμα ενημέρωσης εφαρμογών Android ανοιχτού κώδικα για Google Play, F-Droid, GitHub & άλλα — χωρίς διαφημίσεις & έτοιμο για Shizuku.";
+const canonicalShareUrl = "https://durcheins.github.io/apkup/el/security/";
+
+      (function () {
+        var root = document.documentElement;
+        var themeBtn = document.getElementById('theme-toggle');
+
+        function syncThemeButtonLabel(mode) {
+          if (!themeBtn) return;
+          themeBtn.setAttribute('data-theme-state', mode);
+          themeBtn.setAttribute('aria-pressed', String(mode !== 'dark'));
+          var labelKey = mode === 'a11y' ? 'data-label-a11y' : (mode === 'light' ? 'data-label-light' : 'data-label-dark');
+          var nextLabel = themeBtn.getAttribute(labelKey);
+          if (nextLabel) {
+            themeBtn.setAttribute('aria-label', nextLabel);
+            themeBtn.setAttribute('title', nextLabel);
+          }
+        }
+
+        function applyTheme(next) {
+          root.classList.add('theme-switching');
+          var normalized = window.__apkupApplyThemeMode ? window.__apkupApplyThemeMode(next) : next;
+          try {
+            localStorage.setItem('apkup-theme', normalized);
+          } catch (e) {}
+          syncThemeButtonLabel(normalized);
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              root.classList.remove('theme-switching');
+            });
+          });
+        }
+
+        if (themeBtn) {
+          var initialMode = root.getAttribute('data-theme-mode') || 'dark';
+          syncThemeButtonLabel(initialMode);
+          try {
+            if (!localStorage.getItem('apkup-theme')) themeBtn.classList.add('is-system-sync');
+          } catch (e) {}
+          themeBtn.addEventListener('click', function () {
+            themeBtn.classList.remove('is-system-sync');
+            var current = root.getAttribute('data-theme-mode') || 'dark';
+            var next = current === 'dark' ? 'light' : (current === 'light' ? 'a11y' : 'dark');
+            applyTheme(next);
+          });
+          setInterval(function () {
+            if (root.getAttribute('data-theme-mode') === 'a11y' && window.__apkupApplyThemeMode) {
+              window.__apkupApplyThemeMode('a11y');
+            }
+          }, 60000);
+          document.addEventListener('visibilitychange', function () {
+            if (!document.hidden && root.getAttribute('data-theme-mode') === 'a11y' && window.__apkupApplyThemeMode) {
+              window.__apkupApplyThemeMode('a11y');
+            }
+          });
+        }
+
+        function showCopied(btn) {
+          var lbl = btn.querySelector('[data-share-label]');
+          var copied = btn.querySelector('[data-share-copied]');
+          if (!lbl || !copied) return;
+          lbl.hidden = true;
+          copied.hidden = false;
+          btn.classList.add('is-copied');
+          if (window.innerWidth <= 860) {
+            var t = document.createElement('div');
+            t.className = 'brand-toast mono';
+            t.textContent = copiedToastMsg;
+            document.body.appendChild(t);
+            setTimeout(function () { t.remove(); }, 1800);
+          }
+          clearTimeout(btn._shareTimer);
+          btn._shareTimer = setTimeout(function () {
+            lbl.hidden = false;
+            copied.hidden = true;
+            btn.classList.remove('is-copied');
+          }, 2000);
+        }
+
+        // Konami Code (↑↑↓↓←→←→BA) & Alt+D Developer Mode HUD
+        var devHud = document.getElementById('dev-mode-hud');
+        var devClose = document.getElementById('dev-hud-close');
+        var devPerf = document.getElementById('dev-hud-perf');
+        var konami = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+        var kPos = 0;
+        function toggleDevHud() {
+          if (!devHud) return;
+          devHud.hidden = !devHud.hidden;
+          if (!devHud.hidden && devPerf && window.performance) {
+            devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
+          }
+        }
+        if (devClose) devClose.addEventListener('click', function () { if (devHud) devHud.hidden = true; });
+        document.addEventListener('keydown', function (e) {
+          if (e.altKey && (e.key === 'd' || e.key === 'D')) {
+            e.preventDefault();
+            toggleDevHud();
+            return;
+          }
+          var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+          if (key === konami[kPos]) {
+            kPos++;
+            if (kPos === konami.length) {
+              kPos = 0;
+              toggleDevHud();
+            }
+          } else {
+            kPos = 0;
+          }
+        });
+
+        var topBtn = document.getElementById('back-to-top-btn');
+        if (topBtn) {
+          function syncTopBtn() {
+            topBtn.classList.toggle('is-visible', window.scrollY > 480);
+          }
+          window.addEventListener('scroll', syncTopBtn, { passive: true });
+          syncTopBtn();
+          topBtn.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        }
+
+        // TV/D-Pad keyboard focus mode
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Tab' || e.key.indexOf('Arrow') === 0) {
+            root.classList.add('kbd-nav');
+          }
+        });
+        document.addEventListener('pointerdown', function () {
+          root.classList.remove('kbd-nav');
+        });
+
+        // Global mouse-tracking spotlight on .has-spotlight cards
+        if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          document.querySelectorAll('.has-spotlight').forEach(function (card) {
+            card.addEventListener('pointermove', function (e) {
+              var r = card.getBoundingClientRect();
+              card.style.setProperty('--mx', e.clientX - r.left + 'px');
+              card.style.setProperty('--my', e.clientY - r.top + 'px');
+            });
+          });
+        }
+
+        document.querySelectorAll('[data-share-btn]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var shareData = {
+              title: shareTitleMsg,
+              text: shareTextMsg,
+              url: canonicalShareUrl
+            };
+            if (navigator.share) {
+              navigator.share(shareData).catch(function (err) {
+                if (err && err.name === 'AbortError') return;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  navigator.clipboard.writeText(canonicalShareUrl).then(function () { showCopied(btn); }).catch(function () {});
+                }
+              });
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(canonicalShareUrl).then(function () { showCopied(btn); }).catch(function () {});
+            }
+          });
+        });
+      })();
+    })();</script> </body> </html>

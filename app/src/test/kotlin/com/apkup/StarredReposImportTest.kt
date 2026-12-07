@@ -780,4 +780,165 @@ class StarredReposImportTest {
         )
         assertTrue(whenEnabled.isEmpty())
     }
+
+    @Test
+    fun `ApkManifestRangeReader resolves GitHub CDN via HEAD and explicit Range to avoid HTTP 501`() = runBlocking {
+        val axmlBytes = buildMinimalBinaryManifest("dev.bikram.obtainx")
+        val apkZipBytes = ByteArrayOutputStream().also { baos ->
+            ZipOutputStream(baos).use { zos ->
+                zos.putNextEntry(ZipEntry("classes.dex"))
+                zos.write(ByteArray(70_000) { 0x11 })
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
+                zos.write(axmlBytes)
+                zos.closeEntry()
+            }
+        }.toByteArray()
+
+        var sawSuffixRange = false
+        var sawHeadRequest = false
+        val cdnClient = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val path = req.url.encodedPath
+                if (path == "/release/app.apk") {
+                    if (req.method == "HEAD") {
+                        sawHeadRequest = true
+                        return@Interceptor Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(302)
+                            .message("Found")
+                            .header("Location", "http://127.0.0.1/cdn/app.apk")
+                            .body("".toResponseBody(null))
+                            .build()
+                    }
+                    return@Interceptor Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(302)
+                        .message("Found")
+                        .header("Location", "http://127.0.0.1/cdn/app.apk")
+                        .body("".toResponseBody(null))
+                        .build()
+                }
+                if (path == "/cdn/app.apk") {
+                    if (req.method == "HEAD") {
+                        sawHeadRequest = true
+                        return@Interceptor Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .header("Content-Length", apkZipBytes.size.toString())
+                            .body("".toResponseBody(null))
+                            .build()
+                    }
+                    val range = req.header("Range").orEmpty()
+                    if (range.startsWith("bytes=-")) {
+                        sawSuffixRange = true
+                        return@Interceptor Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(501)
+                            .message("Unsupported client range")
+                            .body("".toResponseBody(null))
+                            .build()
+                    }
+                    val (start, end) = parseTestByteRange(range, apkZipBytes.size)
+                    val slice = apkZipBytes.copyOfRange(start, end + 1)
+                    return@Interceptor Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", "bytes $start-$end/${apkZipBytes.size}")
+                        .body(slice.toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                        .build()
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(404)
+                    .message("Not Found")
+                    .body("".toResponseBody(null))
+                    .build()
+            })
+            .build()
+
+        val pkg = ApkManifestRangeReader.readPackageIdFromRemoteApk(
+            okHttpClient = cdnClient,
+            apkUrl = "http://127.0.0.1/release/app.apk",
+            allowLoopbackForTest = true
+        )
+        assertEquals("dev.bikram.obtainx", pkg)
+        assertTrue(sawHeadRequest)
+        assertFalse(sawSuffixRange)
+    }
+
+    @Test
+    fun `StarredReposManager Stage 2 probes Flutter and KMP modules and matches local ObtainX unambiguously`() = runBlocking {
+        val flutterClient = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val (code, body) = when (req.url.encodedPath) {
+                    "/repos/bikram-agarwal/ObtainX/releases/latest" ->
+                        200 to """{"tag_name":"v2.1.0","assets":[{"name":"app-arm64.apk"}]}"""
+                    "/repos/bikram-agarwal/ObtainX/contents/android/settings.gradle.kts" ->
+                        200 to """include(":app")"""
+                    "/repos/bikram-agarwal/ObtainX/contents/android/app/build.gradle.kts" ->
+                        200 to """android { defaultConfig { applicationId = "dev.bikram.obtainx" } }"""
+                    else -> 404 to "{}"
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(code)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val probe = StarredReposManager.probeApkReleaseAndPackageIdForTest(
+            okHttpClient = flutterClient,
+            forge = StarredForge.GITHUB,
+            fullSlug = "bikram-agarwal/ObtainX",
+            detectPackageId = true,
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertTrue(probe.hasApkRelease)
+        assertEquals("dev.bikram.obtainx", probe.detectedPackageId)
+
+        // Unambiguous local matching against installedAppsByPkg
+        val candidates = StarredReposManager.matchStarredRepos(
+            repos = listOf(
+                StarredRepoItem(
+                    forge = StarredForge.GITHUB,
+                    fullSlug = "bikram-agarwal/ObtainX",
+                    name = "ObtainX",
+                    language = ""
+                ),
+                StarredRepoItem(
+                    forge = StarredForge.GITHUB,
+                    fullSlug = "other/ambiguous",
+                    name = "Ambiguous",
+                    language = "Kotlin"
+                )
+            ),
+            knownBindings = emptyMap(),
+            customBindings = emptyMap(),
+            installedAppsByPkg = mapOf(
+                "dev.bikram.obtainx" to "ObtainX",
+                "com.example.one.ambiguous" to "Ambiguous",
+                "com.example.two.ambiguous" to "Ambiguous"
+            )
+        )
+        val obtainXMatch = candidates.first { it.item.fullSlug == "bikram-agarwal/ObtainX" }
+        assertEquals("dev.bikram.obtainx", obtainXMatch.matchedPackageName)
+        assertEquals(StarredMatchKind.MATCHED_INSTALLED, obtainXMatch.matchKind)
+
+        val ambiguousMatch = candidates.first { it.item.fullSlug == "other/ambiguous" }
+        assertNull(ambiguousMatch.matchedPackageName)
+    }
 }

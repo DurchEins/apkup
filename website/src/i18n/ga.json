@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Nuashonraitheoir Aipeanna Android Ilfhoinse",
+    "defaultDescription": "Nuashonraitheoir aipeanna Android foinse oscailte agus príobháideachta ar dtús do Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab & Codeberg le nuashonruithe cúlra ciúine Shizuku.",
+    "skipToContent": "Léim chuig an bpríomhábhar",
+    "backToTop": "Ar ais go barr",
+    "copiedToast": "✓ Cóipeáladh chuig an ngearrthaisce",
+    "shareTitle": "ApkUp — Nuashonraitheoir Aipeanna Android Ilfhoinse",
+    "shareText": "ApkUp: Nuashonraitheoir aipeanna Android foinse oscailte do Google Play, F-Droid, GitHub & tuilleadh — gan fógraí & réidh le Shizuku.",
+    "devModeTitle": "⚡ Mód Forbróra ApkUp"
+  },
+  "nav": {
+    "homeAria": "Baile ApkUp",
+    "primaryAria": "Príomh-nascleanúint",
+    "mobileAria": "Nascleanúint shoghluaiste",
+    "toggleMenuAria": "Scoránaigh roghchlár nascleanúna",
+    "toggleThemeAria": "Timthriall téama: Dorcha, Geal, Inrochtaineacht AAA (Grian)",
+    "themeModeDark": "Téama: Dorcha (athraigh go Geal)",
+    "themeModeLight": "Téama: Geal (athraigh go Inrochtaineacht AAA)",
+    "themeModeA11y": "Téama: Inrochtaineacht AAA Grian (athraigh go Dorcha)",
+    "features": "Gnéithe",
+    "showcase": "Taispeántas",
+    "sources": "Foinsí",
+    "whatsNew": "Cad atá nua?",
+    "wiki": "Wiki",
+    "privacy": "Príobháideacht",
+    "downloads": "Íoslódálacha",
+    "download": "Íoslódáil"
+  },
+  "footer": {
+    "navAria": "Naisc bhuntásc",
+    "downloads": "Íoslódálacha",
+    "installUnknownApps": "Aipeanna Anaithnide",
+    "googleLock": "Glas 24u Google",
+    "whatsNew": "Cad atá nua?",
+    "wiki": "Wiki",
+    "sourceChecker": "Seiceálaí Foinsí",
+    "privacy": "Príobháideacht",
+    "security": "Slándáil",
+    "accessibility": "Inrochtaineacht",
+    "openSourceLicenses": "Ceadúnais foinse oscailte",
+    "canonicalRelease": "Eisiúint Chanónta",
+    "langPickerAria": "Roghnaigh teanga",
+    "helpTranslate": "Cabhraigh leis an aistriúchán →"
+  },
+  "kaoBanner": {
+    "warningLabel": "FOLÁIREAMH: SIDELOADING ANDROID I MBAOL (2026 / 2027)",
+    "normalText": "Tá Google Play Protect ag seoladh fíorú éigeantach aitheantais forbróra agus glas 24 uair i Roghanna Forbróra d'APKanna neamhfhíoraithe.",
+    "miniText": "Bagraíonn glas forbróra 24u Google ar shideloading saor APK.",
+    "ctaLabel": "Treoir dhíghlasála 24u",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Díbir an meirge foláirimh don seisiún seo"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Foinse Oscailte",
+    "title": "Gach nuashonrú aipe Android. Aon mhol amháin ar mhaithe le príobháideacht.",
+    "lead": "Aimsíonn, fíoraíonn, agus suiteálann ApkUp nuashonruithe aipeanna go huathrialach trasna Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab, agus Codeberg — gan fógraí, gan rianú, agus le suiteálacha cúlra ciúine Shizuku nó Root.",
+    "downloadPrefix": "Íoslódáil",
+    "downloadSuffix": "APK",
+    "qrCode": "Cód QR",
+    "share": "Roinn",
+    "linkCopied": "Nasc cóipeáilte!",
+    "meta": "Android 10.0 – 17 (API 29+) • SHA-256 Fíoraithe • 9 dTeanga",
+    "androidDetected": "📱 Suiteáil go díreach ar an ngléas Android seo",
+    "sideloadTrigger": "Conas APKanna anaithnide a shuiteáil & glas 24u Google a dhíghlasáil?",
+    "popoverTitle": "Treoir Shuiteála Thapa (Android 10–17)",
+    "popoverStep1": "Tapáil an APK íoslódáilte agus cumasaigh “Ceadaigh ón bhfoinse seo”.",
+    "popoverStep2": "Glas Play Protect 24u Nua (2026/27): Roghanna Forbróra (7× Uimhir Thógála) → Aipeanna ó fhorbróirí neamhfhíoraithe → Atosaigh → Tar éis 24u roghnaigh Ceadaigh go héiginnte.",
+    "popoverInstallGuide": "Treoir shuiteála →",
+    "popoverGoogleLock": "Glas 24u Google →",
+    "screenAlt": "Scáileán Nuashonruithe ApkUp ag taispeáint nuashonruithe aipeanna ar fáil agus cnaipe suiteála baisce",
+    "trust": [
+      "Gan Fógraí & Gan Teileiméadracht",
+      "Foinsí Nuashonraithe Neamhspleácha",
+      "Fíorú Sínithe APK",
+      "Eochairstór Áitiúil Google Tink"
+    ]
+  },
+  "bento": {
+    "title": "Tógtha le haghaidh nuashonruithe gan stró agus muiníne cripteagrafaí",
+    "subtitle": "Inúsáidteacht ghlan Material 3 Expressive ar an dromchla, le seiceálacha slándála infhíoraithe agus rialú ardúsáideora faoina bhun.",
+    "cards": [
+      {
+        "badge": "7+ Foinse",
+        "title": "Aimsiú Ilfhoinse le Tosaíocht & Pionnáil",
+        "desc": "Seiceáil nuashonruithe trasna Google Play, APKMirror (.apkm + cúltaca Cloudflare), F-Droid Index V2 le difríochtaí RFC 7396, IzzyOnDroid, GitHub, GitLab (lena n-áirítear foghrúpaí neadaithe), agus Codeberg / Forgejo féin-óstáilte. Tarraing agus scaoil tosaíocht foinse agus pionnáil aipeanna aonair chuig an stórlann is fearr leat."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Suiteálacha Cúlra Ciúine",
+        "desc": "Suiteálacha cúlra gan teagmháil trí Shizuku (gan Root ag teastáil) nó Root roghnach (su), cosanta ag rialacha Wi-Fi amháin, luchtú amháin, agus fuinneog ama gníomhach."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Fíorú Cosanta i nDoimhneacht",
+        "desc": "Fíoraíonn deimhnithe sínithe APK i gcoinne na haipe suiteáilte, bailíochtaíonn suimeanna SHA-256, seiceálann comhoiriúnacht minSdk / ABI, cuireann bac ar íosghráduithe, agus criptíonn comharthaí trí Google Tink AES-256-GCM."
+      },
+      {
+        "badge": "Uath-Iompórtáil & Réaltaí",
+        "title": "Iompórtáil Obtainium, ObtainX & Réaltach",
+        "desc": "Uath-iompórtáil cúltacaí ApkUp in éineacht le comhaid Obtainium, ObtainX, agus App Watcher le haon tapáil amháin, easpórtáil cumraíochtaí ar ais go JSON, nó iompaigh do stórlanna réaltacha GitHub, GitLab & Codeberg ina n-aipeanna rianaithe."
+      },
+      {
+        "badge": "Aischéimniú + SAF",
+        "title": "Cúltacaí Aischéimnithe, Liosta Faire & Sábháil APK",
+        "desc": "Rianaigh aipeanna gan suiteáil, cúltacaigh APKanna reatha (lena n-áirítear splits) roimh nuashonrú, coinnigh íoslódálacha fíoraithe i dtaisce chliste 24u, agus easpórtáil pacáistí .apk nó .apks chuig aon fhillteán SAF."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, Cainéil Réamh-Eisiúna & Féin-Nuashonraitheoir",
+        "desc": "Téamaí Brand Amber & Off-White, Dath Dinimiciúil roghnach (Material You), ráille nascleanúna oiriúnaitheach táibléid, cainéil Beta/RC/Alpha/Nightly inchumraithe in aghaidh na haipe, agus féin-nuashonraitheoir SHA256SUMS fíoraithe le tógálacha Beta roghnacha."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Deartha le haghaidh eirgeanamaíocht chrios na hordóige",
+    "subtitle": "Iniúch fíorchomhéadan na haipe — athraigh idir scáileáin thíos nó tapáil réamhamharc an fhóin chun zúmáil isteach.",
+    "tablistAria": "Gabhálacha scáileáin aipe",
+    "pauseAria": "Cuir rothlú uathoibríoch gabhálacha scáileáin ar sos",
+    "playAria": "Atosaigh rothlú uathoibríoch gabhálacha scáileáin",
+    "lightboxAria": "Réamhamharc gabhála scáileáin",
+    "closePreviewAria": "Dún réamhamharc",
+    "screens": {
+      "updates": {
+        "label": "Nuashonruithe",
+        "title": "Aon tapáil amháin le nuashonrú, nó baiscroghnú ar bhrú fada",
+        "desc": "Féach ar dhifríochtaí leagain, nótaí eisiúna, pillíní foinse, agus dul chun cinn foriomlán beo WorkManager le ETA in aon amharc socair Material 3 Expressive amháin.",
+        "alt": "Scáileán Nuashonruithe ApkUp"
+      },
+      "details": {
+        "label": "Sonraí Nuashonraithe",
+        "title": "Trédhearcacht iomlán roimh gach suiteáil",
+        "desc": "Iniúch logaí athruithe eisiúna, sábháil APKanna aonair nó pacáistí .apks, léim thar leagan ar leith, nó déan neamhaird ar aip go buan.",
+        "alt": "Scáileán Sonraí Nuashonraithe ApkUp"
+      },
+      "apps-list": {
+        "label": "Liosta Aipeanna",
+        "title": "Bainistigh aipeanna úsáideora & córais suiteáilte",
+        "desc": "Scaradh glan idir aipeanna Úsáideora agus Córais le cuardach láithreach, ranna A–Z, rianú Liosta Faire, agus scagairí foinse.",
+        "alt": "Scáileán Liosta Aipeanna ApkUp"
+      },
+      "apps-grid": {
+        "label": "Greille Aipeanna",
+        "title": "Athraigh idir tíleanna greille dlútha agus liosta mionsonraithe",
+        "desc": "Scoránaigh dlús taispeána láithreach agus scag de réir GitHub/Sideload, Faoi Fhaire, nó Nuashonraithe le Déanaí.",
+        "alt": "Scáileán Greille Aipeanna ApkUp"
+      },
+      "app-actions": {
+        "label": "Gníomhartha Aipe",
+        "title": "Ceangail shaincheaptha, cainéil réamh-eisiúna & pionnáil foinse",
+        "desc": "Pionnáil aipeanna aonair chuig foinse roghnaithe, cumraigh cainéil Beta/RC/Alpha/Nightly, nó ceangail stórlanna saincheaptha GitHub/GitLab/Codeberg.",
+        "alt": "Scáileán Gníomhartha Aipe ApkUp"
+      },
+      "sources": {
+        "label": "Foinsí & Téama",
+        "title": "Athordaigh foinsí & saincheap Material 3 Expressive",
+        "desc": "Tarraing agus scaoil tosaíocht foinse, scoránaigh Dath Dinimiciúil (Material You), nó athraigh idir téamaí Dorcha, Geal Off-White, agus Córais.",
+        "alt": "Scáileán Foinsí & Téama ApkUp"
+      },
+      "schedule": {
+        "label": "Cúlra & Shizuku",
+        "title": "Nuashonruithe cúlra ciúine roghnacha Shizuku & Root",
+        "desc": "Cumraigh gardaí Wi-Fi amháin agus luchtaithe, fuinneoga ama gníomhacha, cúltacaí aischéimnithe uathoibríocha, agus suiteálacha Shizuku nó Root (su).",
+        "alt": "Scáileán Cúlra & Shizuku ApkUp"
+      },
+      "about": {
+        "label": "Cúltaca & Maidir leis",
+        "title": "Sioncronú Obtainium, féin-nuashonraitheoir & rogha Beta",
+        "desc": "Iompórtáil/easpórtáil cumraíochtaí Obtainium JSON, cúltacaigh gach socrú, easpórtáil logaí diagnóiseacha glanta, nó cláraigh le haghaidh eisiúintí beta ApkUp.",
+        "alt": "Scáileán Cúltaca & Maidir leis ApkUp"
+      },
+      "whats-new": {
+        "label": "Cad atá nua",
+        "title": "Loga athruithe in-aip grúpáilte go míosúil",
+        "desc": "Nótaí eisiúna glana grúpáilte de réir fíormhíonna eisiúna le meirgí buaicphointí gné agus mínithe cairdiúla don úsáideoir.",
+        "alt": "Scáileán Cad atá nua ApkUp"
+      },
+      "history": {
+        "label": "Stair Nuashonruithe",
+        "title": "Stair nuashonruithe le cúltacaí aischéimnithe",
+        "desc": "Logáiltear gach nuashonrú go háitiúil le naisc thapa aischéimnithe chun leaganacha roimhe seo a athchóiriú más gá.",
+        "alt": "Scáileán Stair Nuashonruithe ApkUp"
+      }
+    }
+  },
+  "sources": {
+    "title": "Do chuid foinsí aipeanna go léir, aontaithe & curtha in ord tosaíochta",
+    "subtitle": "Cinntíonn toiliú foinse ar an gcéad seoladh nialas iarratas seachtrach go dtí go roghnaíonn tú cad le cumasú. Athordaigh tosaíochtaí go domhanda nó pionnáil aipeanna aonair.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Eisiúintí",
+        "desc": "Mapálacha FOSS ionsuite, seiceálacha baisce GraphQL le PAT roghnach, scagairí sócmhainní regex, agus fíorú SHA-256."
+      },
+      "gitlab": {
+        "tag": "Foghrúpaí Neadaithe",
+        "desc": "Tacaíonn sé le gitlab.com agus le cásanna féin-óstáilte, lena n-áirítear cosáin fhoghrúpa il-leibhéil agus comharthaí scartha de réir óstaigh."
+      },
+      "codeberg": {
+        "tag": "Réidh don Fhéin-Óstáil",
+        "desc": "Rianaigh eisiúintí go díreach ó chásanna Codeberg, Forgejo, nó Gitea le meaitseáil uathoibríoch ailtireachta."
+      },
+      "fdroid": {
+        "tag": "Difríochtaí RFC 7396 + TOFU",
+        "desc": "Inneall dúchasach Index V2 le difríochtaí incriminteacha, fíorú cripteagrafach deimhnithe JAR, agus réamhshocruithe stórlainne HTTPS saincheaptha."
+      },
+      "izzy": {
+        "tag": "Index V2 Sínithe",
+        "desc": "Comparáid leagain áitiúil gan sceitheadh i gcoinne innéacsanna sínithe IzzyOnDroid — fanann do liosta aipeanna ar do ghléas."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Íoslódálacha díreacha in-aip agus eastóscadh pacáistí split .apkm le cúltaca uathoibríoch Cloudflare WebView & brabhsálaí."
+      },
+      "playstore": {
+        "tag": "Delta Gan Ainm",
+        "desc": "Seisiúin dhíreacha gan ainm Play Store ar an ngléas (gan freastalaí dáilte seachtrach) le próifíl gléis íoslaghdaithe — níl aon chuntas Google ag teastáil."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Seiceálann sé eisiúintí oifigiúla GitHub le SHA256SUMS + bailíochtú deimhnithe agus cainéal Beta roghnach."
+      }
+    },
+    "quickTest": {
+      "title": "Tástáil Thapa URL:",
+      "placeholder": "https://github.com/owner/repo nó https://gitlab.com/group/sub/repo",
+      "ariaLabel": "URL stórlainne nó siopa",
+      "checkerLink": "Seiceálaí Obtainium JSON →",
+      "hint": "Cliceáil réamhshocrú nó greamaigh aon URL stórlainne",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Tacaíocht dhúchasach — tacaíonn sé le baisciú GraphQL (le PAT), scagairí regex sócmhainní, agus fíorú SHA-256."
+        },
+        "gitlab": {
+          "source": "GitLab (Foghrúpaí san áireamh)",
+          "msg": "Tacaíocht dhúchasach — láimhseálann cosáin fhoghrúpa il-leibhéil agus comharthaí rochtana pearsanta scartha de réir óstaigh."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Tacaíocht dhúchasach — meaitseáil uathoibríoch ABI agus tacaíocht do chásanna saincheaptha féin-óstáilte Forgejo/Gitea."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Tacaíocht dhúchasach — úsáideann difríochtaí incriminteacha RFC 7396 le fíorú cripteagrafach méarloirg JAR."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Tacaíocht dhúchasach — íoslódálacha díreacha in-aip, eastóscadh pacáistí split .apkm, agus cúltaca Cloudflare WebView."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Tacaíocht gan ainm — seiceálann sé nuashonruithe comhoiriúnacha go díreach ar an ngléas gan chuntas Google ná freastalaí dáilte seachtrach."
+        },
+        "custom": {
+          "source": "Óstach Saincheaptha",
+          "msg": "D'fhéadfadh sé a bheith ina GitLab féin-óstáilte, Forgejo, nó stórlann HTTPS F-Droid saincheaptha — cuir leis trí Cheangal Stórlainne Saincheaptha nó F-Droid ?fingerprint= sna Socruithe."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Roghnach • Shizuku nó Root (su)",
+      "title": "Nuashonruithe cúlra ciúine roghnacha",
+      "desc": "Oibríonn suiteálacha caighdeánacha Android láithreach gan aon socrú breise. Más mian leat suiteálacha cúlra gan lámha, péireáil ApkUp le Shizuku (gan Root ag teastáil) nó cumasaigh Root roghnach (su) le gardaí Wi-Fi agus luchtaithe.",
+      "modeAria": "Mód suiteála",
+      "shizukuBtn": "Shizuku (Gan Root)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Treoir Shocraithe Shizuku",
+      "rootGuideBtn": "Treoir Root & Cúlra",
+      "shizukuSteps": [
+        {
+          "title": "Tosaigh Shizuku trí Dífhabhtú Gan Sreang",
+          "desc": "Cumasaigh Shizuku ar Android 11+ i níos lú ná nóiméad gan do bhútlódóir a dhíghlasáil."
+        },
+        {
+          "title": "Deonaigh cead do ApkUp & socraigh gardaí",
+          "desc": "Scoránaigh nuashonruithe ciúine sna Socruithe agus cumraigh rialacha Wi-Fi amháin, luchtú amháin, agus uaireanta ciúine."
+        },
+        {
+          "title": "Uathshuiteáil fhíoraithe le sábháilteacht aischéimnithe",
+          "desc": "Téann gach APK trí sheiceálacha sínithe v2/v3 agus comhoiriúnachta ar dtús, le cúltaca roghnach roimh nuashonrú."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Deonaigh Superuser (su) uair amháin",
+          "desc": "Roghnaigh Root (su) i Socruithe ApkUp agus deimhnigh leid Magisk / KernelSU / APatch."
+        },
+        {
+          "title": "pm-install díreach gan seirbhís Shizuku",
+          "desc": "Oibríonn sé láithreach i ndiaidh gach atosaithe gan Dífhabhtú Gan Sreang ná péireáil ADB a bheith ag teastáil."
+        },
+        {
+          "title": "Aischéimnithe san áit le haon tapáil amháin",
+          "desc": "Cumasaíonn Root íosghráduithe gan uaim (-d) ó do Stair Nuashonruithe má bhíonn fadhb le nuashonrú aipe."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Íoslódáil ApkUp",
+    "subtitle": "Teastaíonn Android 10.0 (API 29) nó níos airde. Is é GitHub Releases an príomh-thógáil chanónta le SHA256SUMS comhoiriúnach.",
+    "recommended": "Molta",
+    "cardTitle": "GitHub Releases (APK Sínithe Díreach)",
+    "cardDesc": "Déantán eisiúna sínithe ag CI oifigiúil le fíorú SHA256SUMS agus tacaíocht ionsuite féin-nuashonraitheora.",
+    "downloadPrefix": "Íoslódáil",
+    "downloadSuffix": "APK",
+    "qrCode": "Cód QR",
+    "whatsNew": "Cad atá nua?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABIanna: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Cén fáth ApkUp?",
+    "installUnknownApps": "Suiteáil Aipeanna Anaithnide",
+    "googleLock": "Glas 24u Google",
+    "mirrorsTitle": "Scátháin Mhalartacha & Suimeanna Seiceála",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store & fíorú beo SHA-256.",
+    "mirrorsBtn": "Gach 8 Scáthán & SHA-256 →",
+    "supportTitle": "Tacaigh le forbairt ApkUp",
+    "supportDesc": "Tá ApkUp saor in aisce, gan fógraí, agus foinse oscailte. Má shábhálann sé am duit ag coinneáil d'aipeanna cothrom le dáta, smaoinigh ar réalta a thabhairt don stórlann ar GitHub nó caife a cheannach.",
+    "starOnGithub": "Réalta ar GitHub",
+    "shareWebsite": "Roinn an Suíomh Gréasáin",
+    "linkCopied": "Nasc cóipeáilte!"
+  },
+  "permissions": {
+    "title": "Ceadanna trédhearcacha & criptiú áitiúil",
+    "subtitle": "Gach cead Android ó AndroidManifest.xml mínithe i dteanga shimplí. Tá roghanna agus comharthaí roghnacha criptithe trí Google Tink (AES-256-GCM).",
+    "privacyLink": "Polasaí Príobháideachta →",
+    "securityLink": "Ailtireacht Slándála →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Iniúch aipeanna suiteáilte & deimhnithe sínithe",
+        "desc": "Úsáidtear é go docht ar an ngléas chun ainmneacha pacáiste suiteáilte, cóid leagain, agus deimhnithe sínithe v2/v3 a léamh ionas gur féidir le ApkUp nuashonruithe a bhrath agus neamhréireanna deimhnithe a bhac roimh shuiteáil."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Suiteáil APKanna fíoraithe & nuashonruithe gan uaim",
+        "desc": "Ag teastáil chun pacáistí fíoraithe a thabhairt do PackageInstaller an chórais nó do sheisiún údaraithe Shizuku, agus chun nuashonruithe gan freastal a chur i bhfeidhm go réidh ar Android 12+."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Díshuiteáil aipeanna & aischéimnithe treoraithe gan Root",
+        "desc": "Úsáidtear é amháin nuair a spreagann tú go sainráite díshuiteáil aipe nó aischéimniú dhá chéim gan Root chun leagan APK níos sine cúltacaithe a athchóiriú."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Faigh nuashonruithe ó fhoinsí ceadaithe amháin",
+        "desc": "Ní tharlaíonn aon iarratas seachtrach roimh thoiliú foinse ar an gcéad seoladh. Úsáidtear é amháin chun foinsí cumasaithe a cheistiú thar HTTPS agus gardaí Wi-Fi amháin a fhorfheidhmiú."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Baisc-íoslódálacha iontaofa le ETA beo",
+        "desc": "Cumasaíonn sé seirbhísí tulra sioncronaithe sonraí AndroidX WorkManager agus jabanna aistrithe arna dtionscnamh ag an úsáideoir ionas go gcríochnaíonn baisceanna móra il-aipe go hiontaofa."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Foláirimh nuashonraithe roghnacha & aiseolas tadhlach",
+        "desc": "Cead roghnach chun fógra a thabhairt duit faoi nuashonruithe atá ar fáil, achoimrí suiteála cúlra, agus dul chun cinn íoslódála le haiseolas tadhlach caolchúiseach."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Iontaofacht roghnach seiceálacha cúlra",
+        "desc": "Díolúine roghnach is féidir leat a dheonú sna Socruithe ionas nach gcuirfidh sábhálaithe ceallraí ionsaitheacha OEM moill ar sheiceálacha cúlra sceidealaithe ná ar jabanna aisghabhála uaireanta ciúine."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Cosaint tapjacking le linn suiteálacha",
+        "desc": "Coisceann sé forleaganacha scáileáin mailíseacha tríú páirtí ó dialóga íogaire suiteála nó ceada a cheilt fad is atá ApkUp gníomhach."
+      }
+    }
+  },
+  "faq": {
+    "title": "Ceisteanna coitianta",
+    "subtitle": "Freagraí soiléire ar cheadanna, seiceálacha sínithe, príobháideacht, agus aistriú ó nuashonraitheoirí eile.",
+    "wikiCta": "Teastaíonn treoracha céim ar chéim uait? Oscail ApkUp Wiki →",
+    "items": [
+      {
+        "q": "An bhfuil Root ag teastáil le haghaidh nuashonruithe cúlra ciúine?",
+        "a": "Níl. Tacaíonn ApkUp le Shizuku láithreach, rud a dheonaíonn ceadanna ardaithe PackageInstaller ar stoc Android (Android 11+ trí Dífhabhtú Gan Sreang nó ADB) gan do ghléas a rootáil. Tacaítear le Root roghnach (su) freisin d'úsáideoirí a ritheann gléasanna rootáilte cheana nó ar mian leo aischéimnithe san áit le haon tapáil amháin."
+      },
+      {
+        "q": "An dteastaíonn mo chuntas Google chun Google Play Store a sheiceáil?",
+        "a": "Ní theastaíonn. Gineann ApkUp seisiúin gan ainm Play Store go díreach ar an ngléas (ní fheiceann aon fhreastalaí dáilte tríú páirtí d'iarratais) mar aon le próifíl chomhoiriúnachta gléis íoslaghdaithe ó thaobh príobháideachta de (CPU ABI, Android SDK, dlús, agus teanga) chun nuashonruithe comhoiriúnacha a fháil gan aon logáil isteach phearsanta."
+      },
+      {
+        "q": "Conas a chosnaíonn ApkUp mé ar APKanna curtha as a riocht nó neamh-chomhoiriúnacha?",
+        "a": "Sula ritheann aon suiteálaí, fíoraíonn ApkUp go cripteagrafach deimhnithe APK Signature Scheme v2/v3 i gcoinne na haipe suiteáilte, bailíochtaíonn suimeanna SHA-256 agus innéacsanna sínithe F-Droid, cuireann bac ar íosghráduithe leagain, seiceálann comhoiriúnacht minSdk/ABI, agus scarann eastóscadh .apkm i gcoinne Zip-Slip agus buamaí dí-chomhbhrúite."
+      },
+      {
+        "q": "An féidir liom m'aipeanna rianaithe a aistriú ó Obtainium nó App Watcher?",
+        "a": "Is féidir. Áiríonn ApkUp réamhamharc idirghníomhach iompórtála Obtainium JSON (do cheangail aipe, stórlanna saincheaptha F-Droid, agus iarrthóirí liosta faire) chomh maith le easpórtáil Obtainium JSON agus iompórtáil dhíreach liosta faire App Watcher."
+      },
+      {
+        "q": "Conas a oibríonn féin-nuashonruithe ApkUp agus an cainéal Beta?",
+        "a": "Seiceálann ApkUp eisiúintí oifigiúla GitHub (cobhsaí amháin de réir réamhshocraithe) agus bailíochtaíonn suimeanna SHA256SUMS móide deimhnithe sínithe sula nuashonraíonn sé é féin. Faoi Socruithe → Maidir leis, is féidir leat páirt a ghlacadh sa chainéal Beta am ar bith agus filleadh go glan ar an leagan cobhsaí nuair a fhágann tú é."
+      },
+      {
+        "q": "An mbailíonn ApkUp aon anailísíocht, logaí tuairteála, nó teileiméadracht?",
+        "a": "Nialas. Níl aon backend forbróra, fógraí, SDKanna anailísíochta, ná teileiméadracht ag ApkUp. Cinntíonn toiliú foinse ar an gcéad seoladh nach ritheann aon iarratais líonra go dtí go roghnaíonn tú d'fhoinsí, agus tá roghanna/comharthaí criptithe ar fos le Google Tink (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Scan le híoslódáil ar Android",
+    "closeAria": "Dún dialóg QR",
+    "whatsNewPrefix": "Cad atá nua i",
+    "fullChangelog": "Loga athruithe iomlán →",
+    "hint": "Díríonn go díreach chuig an APK GitHub Release sínithe is déanaí."
+  },
+  "downloadsPage": {
+    "title": "Íoslódálacha, Scátháin & Fíorú SHA-256 — ApkUp",
+    "metaDesc": "Íoslódáil an APK sínithe canónta ApkUp ó GitHub Releases, fíoraigh suimeanna seiceála SHA256SUMS, agus brabhsáil gach ceann de na 8 scáthán oifigiúla & pobail.",
+    "h1": "Íoslódálacha, Scátháin & Fíorú",
+    "lead": "Prionsabal an Déantáin Aonair: Seachadann GitHub Releases an APK sínithe CI canónta agus an tsuim sheiceála SHA-256. Thíos gheobhaidh tú fíorú beo agus na 8 scáthán go léir.",
+    "canonicalBadge": "Tógáil CI Sínithe Canónta",
+    "cardTitle": "GitHub Releases (APK Sínithe Díreach)",
+    "cardDesc": "APK uilíoch le féin-nuashonraitheoir ionsuite agus fíorú cripteagrafach SHA-256.",
+    "downloadPrefix": "Íoslódáil",
+    "downloadSuffix": "APK",
+    "whatsNew": "Cad atá nua?",
+    "installUnknown": "Suiteáil Aipeanna Anaithnide →",
+    "googleLock": "Glas 24u Google →",
+    "shaTitle": "Suim Sheiceála Beo SHA-256",
+    "shaHelpAria": "Cad é SHA-256?",
+    "shaHelpBody": "Is méarloirg dhigiteach uathúil 64 carachtar den APK í suim sheiceála SHA-256. Má athraíodh nó má truaillíodh fiú beart amháin, ní mheaitseálfaidh an hais.",
+    "shaHelpWiki": "Léigh an treoir iomlán sa Wiki →",
+    "shaLead": "Suim bheo SHA-256 den tsócmhainn APK sínithe is déanaí ó GitHub Releases.",
+    "shaLoading": "Ag lódáil SHA-256…",
+    "shaUnavailable": "Suim sheiceála ar iarraidh — oscail SHA256SUMS ar GitHub Releases.",
+    "shaComparePlaceholder": "Greamaigh SHA-256 áitiúil le fíorú…",
+    "shaCompareAria": "Greamaigh hais SHA-256 áitiúil le fíorú",
+    "shaMatch": "Meaitseálann ✓",
+    "shaMismatch": "Neamhréir ✕",
+    "copy": "Cóipeáil",
+    "copied": "Cóipeáladh ✓",
+    "cmdTitle": "Orduithe Fíoraithe Áitiúla",
+    "cmdHelpAria": "Conas a oibríonn orduithe fíoraithe áitiúla?",
+    "cmdHelpBody": "Rith an t-ordú do do chóras oibriúcháin i d'fhillteán Íoslódálacha chun hais SHA-256 do chomhaid a ríomh agus é a chur i gcomparáid leis an tsuim sheiceála oifigiúil ar chlé.",
+    "cmdHelpWiki": "Treoir céim ar chéim sa Wiki →",
+    "officialMirrorsTitle": "Scátháin Oifigiúla",
+    "officialMirrorsLead": "Cothabháilte go díreach taobh le GitHub Releases.",
+    "communityMirrorsTitle": "Siopaí Pobail & Eolaire",
+    "communityMirrorsLead": "Ardáin tríú páirtí agus eolairí a innéacsaíonn nó a óstálann ApkUp.",
+    "mirrorBadges": {
+      "Zapstore": "Eisiúintí Sínithe Nostr",
+      "GitLab Releases": "Scáthán Oifigiúil",
+      "APKPure": "Nuashonruithe Moillithe",
+      "itch.io": "Íoslódáil APK Díreach",
+      "Appteka": "As Dáta",
+      "Komi Store": "Siopa FOSS",
+      "AlternativeTo": "Léirmheasanna & Eolas",
+      "Amazon Appstore": "As Dáta"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Siopa aipeanna Android díláraithe bunaithe ar Nostr le sínithe cripteagrafacha forbróra.",
+      "GitLab Releases": "Scáthán iomlán cóid fhoinse & scáthán uathoibrithe eisiúna sioncronaithe ó main.",
+      "APKPure": "Scáthán APK tríú páirtí le scuaine athbhreithnithe láimhe; d'fhéadfadh moill a bheith ar nuashonruithe.",
+      "itch.io": "Leathanach dáilte neamhspleách le íoslódáil APK díreach & nótaí leagain.",
+      "Appteka": "Seanliostú — ní fhaigheann sé tógálacha reatha a thuilleadh. Is fearr GitHub Releases.",
+      "Komi Store": "Siopa aipeanna Android FOSS coimeádta ag an bpobal.",
+      "AlternativeTo": "Léirmheasanna pobail, clibeanna gné, agus liostú roghanna eile foinse oscailte.",
+      "Amazon Appstore": "Seanliostú — ní fhaigheann sé tógálacha reatha a thuilleadh. Is fearr GitHub Releases."
+    }
+  },
+  "changelogPage": {
+    "title": "Cad atá nua? — ApkUp",
+    "metaDesc": "Stair eisiúna mhíosúil sioncronaithe ó loga athruithe in-aip foilsithe ApkUp.",
+    "h1": "Cad atá nua?",
+    "lead": "Stair eisiúna mhíosúil sioncronaithe ó loga athruithe in-aip foilsithe ApkUp. Cliceáil aon mhí thíos chun leathnú nó filleadh.",
+    "langNote": "Taispeántar na nótaí eisiúna thíos i mBéarla (teanga fhoilsithe an loga athruithe in-aip).",
+    "filterAria": "Scag eisiúintí",
+    "filterAll": "Gach Eisiúint",
+    "filterFeature": "Nuashonrú Gné",
+    "filterPatch": "Paiste & Deisiúchán",
+    "searchPlaceholder": "Scag loga athruithe…",
+    "searchAria": "Scag loga athruithe",
+    "releasesWord": "eisiúint"
+  },
+  "comparePage": {
+    "title": "Cén fáth ApkUp? Comparáid & Seiceálaí Foinsí — ApkUp",
+    "metaDesc": "Cuir ApkUp i gcomparáid le Obtainium, Aurora Store & F-Droid agus tástáil d'easpórtáil Obtainium JSON 100% as líne.",
+    "h1": "Cén fáth ApkUp? Comparáid Gnéithe",
+    "lead": "Conas a chomhcheanglaíonn ApkUp aimsiú uathoibríoch ilfhoinse, fíorú cripteagrafach, agus idir-inoibritheacht Obtainium i gcomparáid le nuashonraitheoirí agus siopaí neamhspleácha.",
+    "thCapability": "Cumas / Gné",
+    "rows": [
+      {
+        "cap": "Scanadh nuashonraithe gan chumraíocht d'aipeanna atá suiteáilte cheana",
+        "apkup": "✓ Uathoibríoch (7 bhFoinse)",
+        "obt": "✕ URL láimhe in aghaidh na haipe",
+        "aur": "✓ Play Store amháin",
+        "fdr": "✓ F-Droid amháin"
+      },
+      {
+        "cap": "Éiceachóras aontaithe (Play Store + FOSS + Ceardlanna Git + APKMirror in aon aip amháin)",
+        "apkup": "✓ Gach ceann le chéile",
+        "obt": "◐ Gan Play Store",
+        "aur": "✕ Play Store amháin",
+        "fdr": "✕ F-Droid amháin"
+      },
+      {
+        "cap": "Nuashonruithe gan ainm Google Play Store gan chuntas Google",
+        "apkup": "✓ Ionsuite (Aurora Delta)",
+        "obt": "✕ Gan tacaíocht",
+        "aur": "✓ Ionsuite",
+        "fdr": "✕ Gan tacaíocht"
+      },
+      {
+        "cap": "Íoslódálacha díreacha APKMirror in-aip & suiteáil pacáistí split .apkm",
+        "apkup": "✓ Dúchasach + Cloudflare WebView",
+        "obt": "◐ Rianú leagain amháin",
+        "aur": "✕ Gan tacaíocht",
+        "fdr": "✕ Gan tacaíocht"
+      },
+      {
+        "cap": "Difríochtaí incriminteacha F-Droid Index V2 (RFC 7396) & pionnáil deimhnithe X.509 TOFU",
+        "apkup": "✓ Dúchasach Index V2 + Difríochtaí",
+        "obt": "◐ Íoslódáil innéacs iomlán",
+        "aur": "✕ Gan tacaíocht",
+        "fdr": "✓ Dúchasach Index V2"
+      },
+      {
+        "cap": "Ceisteanna baisce GitHub GraphQL, foghrúpaí neadaithe GitLab & Codeberg/Forgejo",
+        "apkup": "✓ Tacaíocht iomlán + Scagairí Regex",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Gan tacaíocht",
+        "fdr": "✕ Gan tacaíocht"
+      },
+      {
+        "cap": "Tosaíocht dhomhanda foinsí (Tarraing & Scaoil) & pionnáil foinse in aghaidh na haipe le cúltaca",
+        "apkup": "✓ Tosaíocht + Pionnáil",
+        "obt": "✕ Foinse amháin in aghaidh na haipe",
+        "aur": "✕ Foinse amháin",
+        "fdr": "◐ Tosaíocht stórlainne amháin"
+      },
+      {
+        "cap": "Fíorú APK Signature Scheme v2/v3 roimh shuiteáil & cosaint íosghrádaithe",
+        "apkup": "✓ Seiceáil apksig roimh shuiteáil",
+        "obt": "◐ Leid Android OS amháin",
+        "aur": "◐ Leid Android OS amháin",
+        "fdr": "✓ Síniú innéacs stórlainne"
+      },
+      {
+        "cap": "Cúltacaí aischéimnithe áitiúla APK uathoibríocha (lena n-áirítear split APKanna) roimh nuashonrú",
+        "apkup": "✓ Suas le 2 GB + aischéimniú 1-tapála",
+        "obt": "✕ Níl ar fáil",
+        "aur": "✕ Níl ar fáil",
+        "fdr": "◐ Cartlann stórlainne amháin"
+      },
+      {
+        "cap": "Garda comhoiriúnachta minSdk & ailtireachta CPU ABI roimh shuiteáil",
+        "apkup": "✓ Coisceann lúba suiteála",
+        "obt": "◐ Meaitseáil ainm comhaid",
+        "aur": "✓ Próifíl gléis",
+        "fdr": "✓ Meiteashonraí innéacs"
+      },
+      {
+        "cap": "Cainéil réamh-eisiúna in aghaidh na haipe & domhanda (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 chainéal gráinneach",
+        "obt": "◐ Scoránach ginearálta réamh-eisiúna",
+        "aur": "✕ Rian cobhsaí / Play amháin",
+        "fdr": "◐ Scoránach éagobhsaí"
+      },
+      {
+        "cap": "Nuashonruithe cúlra ciúine trí Shizuku (gan Root) & Root roghnach (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Síneadh Pribhléideach"
+      },
+      {
+        "cap": "Fuinneoga ama cúlra gníomhacha, uaireanta ciúine & gardaí Wi-Fi / luchtaithe",
+        "apkup": "✓ Fuinneoga ama + aisghabháil",
+        "obt": "◐ Eatramh + Wi-Fi/luchtú",
+        "aur": "◐ Eatramh amháin",
+        "fdr": "◐ Wi-Fi / luchtú amháin"
+      },
+      {
+        "cap": "Liosta faire d'aipeanna gan suiteáil + iompórtáil/easpórtáil Obtainium & App Watcher",
+        "apkup": "✓ Obtainium 2-bhealach + Watcher",
+        "obt": "✓ Aipeanna rianaithe amháin + JSON",
+        "aur": "✕ Gan sioncronú Obtainium",
+        "fdr": "✕ Gan sioncronú Obtainium"
+      },
+      {
+        "cap": "Easpórtáil pacáistí .apk aonair nó split .apks chuig aon fhillteán SAF & taisce 24u",
+        "apkup": "✓ Sábháil APK / .apks + taisce 24u",
+        "obt": "◐ Fillteán íoslódála caighdeánach",
+        "aur": "✓ Easpórtáil pacáiste",
+        "fdr": "◐ Taisce amháin"
+      },
+      {
+        "cap": "Criptiú comharthaí Google Tink AES-256-GCM le tacaíocht crua-earraí & scaradh óstaigh",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Stóras aipe",
+        "aur": "◐ Stóras aipe",
+        "fdr": "✓ Níl comharthaí ag teastáil"
+      }
+    ],
+    "checkerTitle": "Seiceálaí Obtainium & Foinsí",
+    "checkerLead": "100% as líne i do bhrabhsálaí — ní uaslódáiltear aon ní. Greamaigh easpórtáil Obtainium JSON nó roghnaigh comhad chun réamhamharc a dhéanamh ar conas a mhapálann ApkUp d'aipeanna agus do stórlanna saincheaptha F-Droid.",
+    "chooseFile": "Roghnaigh Comhad Obtainium JSON",
+    "loadSample": "Lódáil Easpórtáil Shamplach",
+    "textareaAria": "Ábhar easpórtála Obtainium JSON",
+    "report": {
+      "invalidJson": "Formáid JSON neamhbhailí. Seiceáil d'easpórtáil Obtainium.",
+      "appsFound": "aip anailísithe",
+      "supported": "Tacaithe",
+      "custom": "Saincheaptha / Cúltaca",
+      "empty": "Níor aimsíodh aon eagar apps sa JSON."
+    }
+  },
+  "privacyPage": {
+    "title": "Polasaí Príobháideachta — ApkUp",
+    "metaDesc": "Nialas teileiméadrachta, stóráil ar an ngléas, agus sonraí dintiúr criptithe do ApkUp.",
+    "h1": "Polasaí Príobháideachta",
+    "lead": "Nuashonraithe go deireanach: 24 Samhain, 2026 • Bunaithe ar PRIVACY.md i stórlann ApkUp.",
+    "onDeviceBadge": "✓ 100% Ar an nGléas",
+    "onDeviceItems": [
+      "Scanadh aipeanna, meaitseáil leaganacha & fíorú SHA-256",
+      "Comharthaí Google Tink (AES-256-GCM) le tacaíocht crua-earraí"
+    ],
+    "neverSentBadge": "✕ Ní Sheoltar Riamh",
+    "neverSentItems": [
+      "Nialas teileiméadrachta, rianaitheoirí tuairteála, ná aitheantais fógraíochta",
+      "Gan backend forbróra, cuntais úsáideora, ná anailísíocht"
+    ],
+    "s1Title": "1. Gan Backend Forbróra, Anailísíocht, ná Fógraí",
+    "s1Items": [
+      "Níl aon fhreastalaithe ApkUp, seachfhreastalaithe, ná bunachair sonraí ag logáil ceisteanna úsáideoirí ná seoltaí IP.",
+      "Gan clárúchán, cuntais úsáideora, rianaitheoirí tuairteála (Firebase, Sentry, Crashlytics), ná teileiméadracht iompraíochta.",
+      "Ní bhailíonn sé IMEI, sraithuimhreacha crua-earraí, seoltaí MAC, ná Aitheantais Fógraíochta riamh."
+    ],
+    "s2Title": "2. Toiliú Foinse Sainráite & Gníomhaíocht Líonra",
+    "s2Items": [
+      "Ar an gcéad seoladh, taispeánann ApkUp dialóg toilithe Roghnaigh Foinsí Nuashonraithe — ní tharlaíonn aon iarratas seachtrach roimh ré.",
+      "Íoslódáiltear agus cuirtear innéacsanna F-Droid & IzzyOnDroid i gcomparáid go háitiúil ar do ghléas gan do liosta aipeanna a tharchur.",
+      "Gineann seiceálacha Google Play seisiúin gan ainm go díreach ar an ngléas gan fhreastalaí dáilte tríú páirtí, ag úsáid próifíle comhoiriúnachta íoslaghdaithe — ní úsáidtear aon chuntas pearsanta Google."
+    ],
+    "s3Title": "3. Stóráil Áitiúil Chriptithe & Iniúchadh",
+    "s3Body": "Criptítear gach rogha, ceangal, agus comhartha API roghnach ar fos trí Google Tink (AES-256-GCM) le tacaíocht ó Android Keystore. Tá cúltacaí néil agus HTTP gan chriptiú díchumasaithe.",
+    "s4Title": "4. Suíomh Gréasáin Compánach (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Óstáilte go statach ar GitHub Pages (github.io) gan aon fhianáin rianaithe céad pháirtí, SDKanna anailísíochta, ná líonraí fógraí.",
+      "Leabaíonn an rannóg Tacaíochta an cnaipe beo oifigiúil GitHub Sponsors (<iframe> ó github.com/sponsors/DurchEins/button), a sheolann iarratas brabhsálaí chuig GitHub nuair a lódáiltear é.",
+      "Faigheann ceisteanna roghnacha cliant-thaobh chuig API GitHub (api.github.com) na meiteashonraí eisiúna is déanaí agus líon na réaltaí; seachadann Google Fonts clóghrafaíocht an leathanaigh."
+    ],
+    "viewGithub": "Féach ar PRIVACY.md ar GitHub"
+  },
+  "securityPage": {
+    "title": "Polasaí Slándála — ApkUp",
+    "metaDesc": "Leaganacha tacaithe, fíorú cripteagrafach sínithe APK & SHA-256, agus nochtadh freagrach leochaileachtaí do ApkUp.",
+    "shieldBadge": "Nialas Rianaithe • Síniú APK v2/v3",
+    "h1": "Polasaí & Ailtireacht Slándála",
+    "lead": "Doiciméadú slándála iomlán bunaithe ar SECURITY.md — ag clúdach leaganacha tacaithe, fíorú cripteagrafach, agus nochtadh freagrach leochaileachtaí.",
+    "supportedTitle": "Leaganacha Tacaithe",
+    "supportedLead": "Soláthraímid paistí slándála go gníomhach do na leaganacha seo a leanas d'ApkUp:",
+    "thVersion": "Leagan",
+    "thStatus": "Stádas",
+    "orNewer": "nó níos nuaí",
+    "statusSupported": "✓ Tacaithe",
+    "statusEol": "✕ Deireadh Ré",
+    "archTitle": "Ailtireacht Slándála Cosanta i nDoimhneacht",
+    "archLead": "Cuireann ApkUp fíorú ilchisealach i bhfeidhm trasna gach céime de shaolré an nuashonraithe:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Fíorú Cripteagrafach Sínithe APK",
+        "body": "Sula dtugtar aon APK íoslódáilte nó pacáiste split .apkm do PackageInstaller, Shizuku, nó Root (su), fíoraíonn ApkIntegrityVerifier deimhnithe sínithe APK Signature Scheme v2/v3 i gcoinne an fheidhmchláir atá suiteáilte faoi láthair agus cuireann bac ar neamhréireanna deimhnithe nó íosghráduithe leagain."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Innéacsanna Sínithe F-Droid / IzzyOnDroid & Suimeanna Seiceála SHA-256",
+        "body": "Fíoraítear innéacsanna stórlainne (entry.jar / index-v1.jar) i gcoinne méarloirg deimhnithe sínithe X.509 SHA-256 64-heicsidheachúlach pionnálta, agus bailíochtaítear APKanna íoslódáilte (lena n-áirítear féin-nuashonruithe ApkUp trí SHA256SUMS) i gcoinne suimeanna SHA-256 a bhfuiltear ag súil leo."
+      },
+      {
+        "badge": "Cosaint Zip-Slip + cacheDir",
+        "title": "Scaradh Cruaite Cartlainne & Stórála",
+        "body": "Fanann gach íoslódáil i stóras inmheánach príobháideach na haipe (cacheDir), cuireann pacáistí split .apkm teorainneacha dochta Zip-Slip agus buama dí-chomhbhrúite i bhfeidhm, agus tá trácht HTTP gan chriptiú chomh maith le cúltacaí néil díchumasaithe go docht."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Dintiúir Chriptithe & Scaradh Óstaigh",
+        "body": "Criptítear roghanna áitiúla agus comharthaí roghnacha ar fos ag úsáid Google Tink (AES-256-GCM trí Android Keystore). Pionnáiltear ceanntásca údaraithe go docht lena n-óstaigh API sprice agus baintear iad trasna atreoruithe tras-óstach."
+      }
+    ],
+    "disclosureTitle": "Leochaileacht a Thuairisciú",
+    "disclosureBody": "Má aimsíonn tú leochaileacht slándála fhéideartha laistigh d'ApkUp (go háirithe maidir le fíorú sínithe APK, eastóscadh cartlainne .apkm, Shizuku IPC / rith roghnach Root su, stóráil dintiúr, nó iompar líonra), ná nocht í le do thoil trí shaincheisteanna poiblí GitHub, plé, nó na meáin shóisialta.",
+    "disclosureSteps": [
+      "Úsáid Tuairisciú Príobháideach Leochaileachta (Private Vulnerability Reporting) rúnda GitHub.",
+      "Tabhair sonraí faoin bhfadhb, céimeanna chun í a atáirgeadh, leaganacha lena mbaineann, agus cuir cruthúnas coincheapa (PoC) san áireamh má tá sé ar fáil.",
+      "Déanfaimid athbhreithniú pras ar thuairiscí isteach, imscrúdóimid an scóip, agus eiseoimid paiste sula dtarlaíonn aon nochtadh poiblí."
+    ],
+    "reportBtn": "Tuairiscigh Leochaileacht (Rúnda)",
+    "viewGithub": "Féach ar SECURITY.md ar GitHub"
+  },
+  "sideloadingPage": {
+    "title": "Suiteáil Aipeanna Anaithnide (APK Sideloading) — ApkUp",
+    "metaDesc": "Treoir céim ar chéim chun Suiteáil Aipeanna Anaithnide a chumasú ar Android 10–17, ag úsáid Shizuku nó ADB do nuashonruithe ciúine, agus ag déileáil le glas fíoraithe 24 uair Google.",
+    "badge": "Android 10 – 17 • Treoir Sideloading",
+    "h1": "Aipeanna Anaithnide a Shuiteáil ar Android",
+    "lead": "Conas cead “Suiteáil aipeanna anaithnide” Android a chumasú i 30 soicind — nó Shizuku, ADB, nó Root a úsáid le haghaidh nuashonruithe cúlra ciúine.",
+    "way1Badge": "Android Caighdeánach • 30 Soicind",
+    "way1Title": "Cead Clasaiceach “Suiteáil Aipeanna Anaithnide”",
+    "way1Steps": [
+      {
+        "title": "Íoslódáil & oscail an APK sínithe is déanaí",
+        "bodyBefore": "Íoslódáil an comhad sínithe is déanaí .apk(Up) trí ár",
+        "bodyLink": "leathanach Íoslódálacha",
+        "bodyAfter": "nó GitHub Releases agus tapáil an comhad i do bhrabhsálaí nó i do bhainisteoir comhad."
+      },
+      {
+        "title": "Cumasaigh “Ceadaigh ón bhfoinse seo”",
+        "body": "Nuair a iarrann Android ort, tapáil Socruithe, cuir Ceadaigh ón bhfoinse seo ar siúl do do bhrabhsálaí, agus tapáil Suiteáil."
+      },
+      {
+        "title": "Deonaigh cead uair amháin do ApkUp",
+        "body": "Ar do chéad nuashonrú aipe laistigh d'ApkUp, deonaigh an cead céanna do ApkUp uair amháin — nó úsáid Shizuku/Root le haghaidh nuashonruithe cúlra go hiomlán ciúin."
+      }
+    ],
+    "powerTitle": "Cosán Ardúsáideora trí Shizuku nó ADB",
+    "powerDesc": "Úsáideann suiteáil trí Shizuku (Dífhabhtú Gan Sreang ar Android 11+), adb install -r ApkUp.apk ó ríomhaire, nó Root (su) píblíne suiteálaí pacáistí forbróra Android go díreach.",
+    "generalWiki": "Wiki Ginearálta →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Foláireamh • Glas 2026 / 2027",
+    "lockTitle": "Bactha ag Glas Forbróra 24u Google?",
+    "lockDesc": "Tá Google Play Protect ag seoladh fíorú éigeantach aitheantais forbróra agus fuarú 24 uair i Roghanna Forbróra. Foghlaim conas APKanna neamhfhíoraithe a dhíghlasáil go buan agus cén fáth a dtacaímid le Keep Android Open.",
+    "lockBtn": "⚠ Glas 24u & Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ Glas Sideloading 24u Google & Keep Android Open — ApkUp",
+    "metaDesc": "Anailís mhionsonraithe & treoir dhíghlasála bhuan do ghlas sideloading 24 uair Fíorú Forbróra Android 2026/2027 Google, tionchar ar úsáideoirí, réitigh ADB/Shizuku, agus Keep Android Open.",
+    "backLink": "← Ar ais chuig Suiteáil Aipeanna Anaithnide",
+    "alertPill": "FOLÁIREAMH CRITICIÚIL • GLASÁIL ANDROID 2026 / 2027",
+    "countdownPill": "Seoladh Domhanda: Ean 2027",
+    "h1": "Glas Forbróra 24u Google & Keep Android Open",
+    "lead": "Tá an srian is mó ar shideloading ina stair os comhair Android. Ag tosú 30 Meán Fómhair, 2026 (réigiúin phíolótacha) agus ag leathadh go domhanda i mí Eanáir 2027, cuireann Google Play Protect bac ar APKanna ó fhorbróirí nár chuir aitheantas rialtais agus eochracha pacáiste faoi bhráid Google — ag cur úsáideoirí trí fhuarú ceilte 24 uair i Roghanna Forbróra.",
+    "jumpStepsBtn": "Díghlasáil Glas 24u Céim ar Chéim ↓",
+    "joinKaoBtn": "Bí páirteach i Keep Android Open ↗",
+    "shareBtn": "Roinn & Tabhair Foláireamh ↗",
+    "checkerBadge": "Seiceáil 2-Chlic",
+    "checkerTitle": "An bhfuil Tionchar ag Glas 24u Google Orm?",
+    "checkerQ1": "1. An úsáideann an gléas Google Play Services / Play Protect?",
+    "checkerQ1Yes": "Sea (Android Caighdeánach)",
+    "checkerQ1No": "Ní úsáideann (GrapheneOS / Lineage / Gan Google)",
+    "checkerQ2": "2. Conas a shuiteálann tú ApkUp / aipeanna FOSS?",
+    "checkerQ2Apk": "Tapálaim APK go díreach ar an bhfón",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Tionchar: Críochnaigh an díghlasáil 4 chéim “Ceadaigh go héiginnte” thíos uair amháin.",
+    "checkerResultAdb": "✓ Seachanta: Seachnaíonn suiteálacha ADB / Shizuku / Root glas 24u Play Protect.",
+    "checkerResultDeGoogled": "✓ Gan tionchar: Níl aon ghlas 24u ar ghléasanna gan Google Play Services.",
+    "factsBadge": "Seoladh & Fíricí",
+    "factsHeading": "Cad atá á Sheoladh ag Google — Agus Cathain",
+    "facts": [
+      {
+        "date": "30.09.2026",
+        "title": "Forfheidhmiú Píolótach Gníomhach",
+        "body": "Thosaigh Google Play Protect ag forfheidhmiú fíorú éigeantach forbróra i dtíortha píolótacha tosaigh (lena n-áirítear an Bhrasaíl, an Indinéis, Singeapór, agus an Téalainn), ag cur bac ar APKanna neamhchláraithe de réir réamhshocraithe."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Seoladh Domhanda Play Protect",
+        "body": "Ag tosú i mí Eanáir 2027, brúnn Google Play Services an srian seo ar fud an domhain chuig fóin chliste Android deimhnithe — fiú d'aipeanna nár dáileadh ar an Play Store riamh."
+      },
+      {
+        "date": "ID + KEY",
+        "title": "Aitheantas Éigeantach & Ceangal Pacáiste",
+        "body": "Ní mór d'údair neamhspleácha aitheantas rialtais a uaslódáil, táille clárúcháin a íoc, agus aitheantas pacáiste agus deimhniú sínithe gach aipe a cheangal le clárlann lárnach Google."
+      }
+    ],
+    "whyBadge": "⚠ Cén Fáth a Bhfuil Tábhacht Leis",
+    "whyHeading": "Ó Ríomhaire Oscailte go Geatóir Glasáilte",
+    "whyItems": [
+      {
+        "title": "1. Cailleann tú smacht ar do chrua-earraí féin",
+        "body": "Cheannaigh tú agus is leat do fhón cliste, ach fós socraíonn Google Play Protect go cianda cé na bogearraí a cheadaítear a rith mura dtéann tú trí fháinne feithimh 24 uair."
+      },
+      {
+        "title": "2. Éifeacht fhuaraithe ar aipeanna neamhspleácha & príobháideachta",
+        "body": "Marcáiltear caitheamh aimsire, taighdeoirí slándála, mic léinn, agus forbróirí dírithe ar phríobháideacht nach féidir leo nó nach dteastaíonn uathu aitheantas pearsanta a thabhairt do Google mar “neamhfhíoraithe” go huathoibríoch agus cuirtear bac orthu."
+      },
+      {
+        "title": "3. Frithchuimilt deartha chun úsáideoirí a bhrú ar ais chuig Play Store",
+        "body": "Tarlaíonn fíorsheiceálacha bogearraí mailíseacha trí shínithe cripteagrafacha agus cód foinse in-atáirgthe — ní trí lasc mhúchta a cheilt i Roghanna Forbróra le fuarú 24 uair agus gaiste uath-athshocraithe 7 lá."
+      }
+    ],
+    "kaoTitle": "Tacaigh le Keep Android Open",
+    "kaoBody": "Déanann comhrialtas Keep Android Open doiciméadú ar an seoladh, spreagann sé forbróirí agus úsáideoirí ar fud an domhain, agus ardaíonn sé feasacht faoi éiceachórais oscailte shoghluaiste. Roinn an feachtas nó foghlaim tuilleadh ar a suíomh.",
+    "kaoBannerBtn": "Meirge Feachtais ↗",
+    "impactBadge": "Tionchar Laethúil • Bealaí Éalaithe",
+    "impactTitle": "Cad a Chiallaíonn Sé Seo Duitse mar Úsáideoir",
+    "impactBody": "Gan Roghanna Forbróra a dhíghlasáil, is féidir le Play Protect bac a chur ar tapáil APKanna díreacha ó GitHub, GitLab, Codeberg, nó ó shuímh neamhspleácha. Nuair a roghnaíonn tú Ceadaigh go héiginnte tar éis 24u — nó nuair a nuashonraíonn tú trí ADB, Shizuku, nó Root (su) — leanann ApkUp ag obair gan srianta.",
+    "wikiChapterBtn": "Caibidil Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Roghanna Forbróra • Díghlasáil Bhuan",
+    "unlockHeading": "Conas “Aipeanna ó fhorbróirí neamhfhíoraithe” a Dhíghlasáil go Buan",
+    "unlockLead": "Lean na 4 chéim bheachta seo uair amháin in aghaidh an ghléis chun leanúint ag suiteáil ApkUp agus aipeanna foinse oscailte neamhspleácha gan bhacanna amach anseo (cliceáil/tapáil gach céim chun í a sheiceáil):",
+    "checklistProgress": "Dul Chun Cinn an tSeicliosta",
+    "resetBtn": "Athshocraigh",
+    "steps": [
+      {
+        "title": "Cumasaigh Roghanna Forbróra (7× Uimhir Thógála)",
+        "body": "Oscail Socruithe → Maidir leis an bhfón (ar Samsung: Faisnéis bogearraí) agus tapáil Uimhir Thógála 7 n-uaire go dtí go ndeimhníonn Android “Is forbróir thú anois!”.",
+        "chips": [
+          "Socruithe",
+          "Maidir leis an bhfón",
+          "Uimhir Thógála (7×)"
+        ],
+        "toast": "🎉 Is forbróir thú anois!"
+      },
+      {
+        "title": "Scoránaigh “Aipeanna ó fhorbróirí neamhfhíoraithe”",
+        "body": "Oscail Socruithe → Córas → Roghanna Forbróra (nó cuardaigh Roghanna Forbróra sna Socruithe), aimsigh Aipeanna ó fhorbróirí neamhfhíoraithe, agus cumasaigh Ceadaigh aipeanna ó fhorbróirí neamhfhíoraithe.",
+        "chips": [
+          "Córas",
+          "Roghanna Forbróra",
+          "Forbróirí neamhfhíoraithe"
+        ]
+      },
+      {
+        "title": "Deimhnigh Scáileán Glasála & Atosaigh an Gléas",
+        "body": "Fíoraigh do UAP, patrún, nó bithmhéadracht scáileáin glasála nuair a iarrtar ort, ansin atosaigh do fhón cliste. Tosaíonn an t-amadóir fuaraithe éigeantach 24 uair láithreach tar éis atosaithe.",
+        "icsBtn": "📅 Sábháil meabhrúchán féilire 24u (.ics)"
+      },
+      {
+        "title": "Tar éis 24 Uair: Roghnaigh “Ceadaigh go héiginnte”",
+        "body": "Fill ar Roghanna Forbróra → Aipeanna ó fhorbróirí neamhfhíoraithe nuair a bheidh na 24 uair caite agus roghnaigh Ceadaigh go héiginnte."
+      }
+    ],
+    "trapTitle": "⚠ Seachain Gaiste Athshocraithe na 7 Lá!",
+    "trapBody": "Tairgeann Android rogha shealadach 7 lá in aice le Ceadaigh go héiginnte. Má roghnaíonn tú 7 lá, athchumasaíonn Android an glas go huathoibríoch tar éis seachtaine — ag cur iachall ort fanacht 24 uair iomlán eile. Roghnaigh Ceadaigh go héiginnte i gcónaí!",
+    "trapTab7d": "Má roghnaíonn tú “7 Lá”",
+    "trapTabForever": "Má roghnaíonn tú “Ceadaigh go héiginnte”",
+    "trapRes7d": "Lá 1–7: Ceadaithe → Lá 8: ✕ Uath-ghlasáilte arís (+24u feithimh nua!)",
+    "trapResForever": "Lá 1+: ✓ Díghlasáilte go buan — gan athshocrú 7 lá!",
+    "compareBadge": "Comparáid",
+    "compareHeading": "Play Protect Glasáilte vs. Díghlasáilte / ADB & Shizuku",
+    "compareThScenario": "Cás",
+    "compareThLocked": "Le Glas 24u Gníomhach",
+    "compareThSafe": "Díghlasáilte / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "APK Díreach ón mBrabhsálaí",
+        "locked": "✕ Bactha mura bhfuil aitheantas Google ag an bhforbróir",
+        "safe": "✓ Suiteálann de ghnáth"
+      },
+      {
+        "scenario": "Nuashonruithe Ilfhoinse ApkUp",
+        "locked": "⚠ Cuireann Play Protect bac ar APKanna neamhfhíoraithe",
+        "safe": "✓ Oibríonn gach 7 bhfoinse gan uaim"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Fanann píblíne forbróra oscailte",
+        "safe": "✓ Nuashonruithe cúlra ciúine"
+      }
+    ],
+    "adbHeading": "Bealach Éalaithe Láithreach Forbróra (Gan Feitheamh 24u)",
+    "adbLead": "Mura féidir leat fanacht 24 uair, is féidir leat ApkUp a shuiteáil láithreach ó aon ríomhaire trí ADB (USB nó Dífhabhtú Gan Sreang), agus ansin Shizuku nó Root a chumasú laistigh d'ApkUp:",
+    "copy": "Cóipeáil",
+    "copied": "Cóipeáladh ✓",
+    "backUnknownBtn": "← Treoir Aipeanna Anaithnide",
+    "generalWikiBtn": "Wiki Ginearálta →",
+    "quickJump": "Deisiú 24u ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki & Treoracha — ApkUp",
+    "metaDesc": "Doiciméadú tagartha iomlán 22 chaibidil ApkUp a chlúdaíonn foinsí nuashonraithe, F-Droid Index V2, comharthaí PAT, nuashonruithe ciúine Shizuku & Root, iompórtáil Obtainium JSON, sideloading, glas 24u Google, agus fabhtcheartú.",
+    "h1": "ApkUp Wiki & Doiciméadú",
+    "lead": "Gach ceann de na 22 threoir oifigiúla in aon áit inchuardaithe amháin — athraigh caibidlí ar chlé nó cuardaigh trasna gach topaice thíos.",
+    "langNote": "Nóta: Déantar na hailt thagartha iomlána thíos a shioncronú ón GitHub Wiki Béarla. Tá achoimrí caibidlí, céimeanna mearthosaithe, agus táblaí logánaithe i do theanga.",
+    "searchPlaceholder": "Cuardaigh sna 22 threoir go léir (m.sh. Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Cuardaigh treoracha wiki",
+    "prevMatchAria": "Meaitseáil roimhe seo",
+    "nextMatchAria": "Chéad mheaitseáil eile",
+    "tocBtn": "Clár Ábhar (12 Chaibidil)",
+    "techGroup": "Forbhreathnú Teicniúil",
+    "minRead": "nóim léitheoireachta",
+    "openOnGithub": "Léigh an t-alt iomlán ar GitHub Wiki ↗",
+    "chapters": {
+      "home": {
+        "title": "Forbhreathnú & Mearthosú",
+        "lead": "Is nuashonraitheoir aipeanna Android ilfhoinse cliant-thaobh é ApkUp do Android 10–17 (API 29+). Seiceálann, fíoraíonn, agus suiteálann sé nuashonruithe trasna 7 n-éiceachóras gan teileiméadracht ná freastalaithe forbróra.",
+        "cards": [
+          {
+            "badge": "Toiliú Ar Dtús",
+            "title": "Nialas glaonna líonra roimh roghnú foinse",
+            "body": "Ar an gcéad seoladh, taispeánann ApkUp dialóg shainráite Roghnaigh Foinsí Nuashonraithe. Ní cheistítear ach na foinsí a chumasaíonn tú thar HTTPS."
+          },
+          {
+            "badge": "3 Phríomhchluaisín",
+            "title": "Aipeanna, Nuashonruithe & Socruithe",
+            "body": "Bainistigh aipeanna Úsáideora/Córais suiteáilte agus iontrálacha Liosta Faire in Aipeanna, rith nuashonruithe aonair nó baisce i Nuashonruithe, agus cumraigh foinsí, sceidil, agus cúltacaí i Socruithe."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Garda sínithe cripteagrafaí & ABI",
+            "body": "Seiceáiltear gach APK íoslódáilte nó pacáiste .apkm i gcoinne an deimhnithe sínithe suiteáilte, minSdk, agus CPU ABI roimh shuiteáil."
+          },
+          {
+            "badge": "Android 10–17 & 9 dTeanga",
+            "title": "Riachtanais, teangacha & uathoibriú roghnach",
+            "body": "Ritheann ar Android 10.0+ (API 29+) i 9 dteanga (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Oibríonn trí leideanna caighdeánacha Android nó go ciúin le Shizuku / Root (su)."
+          }
+        ],
+        "stepsTitle": "Mearthosú Céad-Rith i 3 Chéim",
+        "steps": [
+          {
+            "title": "Roghnaigh d'fhoinsí nuashonraithe gníomhacha",
+            "body": "Cumasaigh F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror, nó Google Play Store sa bhileog ionduchtaithe (inathraithe am ar bith i Socruithe)."
+          },
+          {
+            "title": "Ord tosaíochta foinsí & pionnáil roghnach",
+            "body": "Tarraing agus scaoil d'ord foinse roghnaithe i Socruithe (m.sh. GitHub → F-Droid → Play Store → APKMirror) nó pionnáil aipeanna ar leith in Aipeanna."
+          },
+          {
+            "title": "Scan & nuashonraigh (go hidirghníomhach nó go ciúin)",
+            "body": "Tarraing chun athnuachan i Nuashonruithe, iniúch nótaí eisiúna nó sábháil APKanna trí Sonraí, agus suiteáil aipeanna aonair nó tapáil Suiteáil Uile."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Foinsí Nuashonraithe, Nascadh Stórlanna & Cosaint Sínithe",
+        "lead": "Conas a cheistíonn ApkUp gach foinse, conas a oibríonn ceangail stórlainne 3-bhealach saincheaptha, agus cén fáth a dtarlaíonn neamhréireanna sínithe nuair a athraítear éiceachórais.",
+        "cards": [
+          {
+            "badge": "Tosaíocht & Pionnáil",
+            "title": "Ord tosaíochta domhanda le cúltaca uathoibríoch",
+            "body": "Déanann ApkUp meastóireacht ar fhoinsí cumasaithe de réir do liosta tosaíochta tarraing-agus-scaoil. Tugann pionnáil aipe tús áite don fhoinse sin ar dtús agus filleann go glan ar chúltaca mura n-aimsítear aon nuashonrú ansin."
+          },
+          {
+            "badge": "Nasc Stórlainne 3-Bhealach",
+            "title": "Naisc shaincheaptha GitHub, GitLab & Codeberg / Forgejo",
+            "body": "Ceangail aon aip shuiteáilte nó faoi fhaire le owner/repo, foghrúpaí il-leibhéil GitLab (group/sub/project), nó cásanna féin-óstáilte GitLab/Forgejo."
+          },
+          {
+            "badge": "Scagadh Sócmhainní",
+            "title": "Meaitseáil ABI, blas FOSS & scagairí Regex",
+            "body": "Roghnaíonn sé sócmhainní arm64-v8a / armeabi-v7a / x86_64 go huathoibríoch thar APKanna uilíocha, is fearr leis blasanna FOSS/fdroid nuair a bhíonn sé cumasaithe, agus tacaíonn sé le scagairí Regex sócmhainní saincheaptha."
+          },
+          {
+            "badge": "Garda Sínithe",
+            "title": "Cén fáth a gcuireann Android bac ar athruithe deimhnithe tras-foinse",
+            "body": "Sínítear tógálacha oifigiúla F-Droid leis an eochair F-Droid, ach úsáideann tógálacha GitHub/Play/IzzyOnDroid eochair an fhorbróra. Braitheann ApkUp neamhréireanna roimh shuiteáil agus ligeann sé duit fós Sábháil APK a dhéanamh."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Foinse",
+          "h2": "Prótacal & Fíordheimhniú",
+          "h3": "Cumais Speisialta"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + GraphQL Baiscithe (le PAT roghnach)",
+            "col3": "Mapálacha FOSS ionsuite, owner/repo saincheaptha, féin-nuashonraitheoir SHA256SUMS"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com & féin-óstáilte + PAT roghnach)",
+            "col3": "Tacaíonn sé le cosáin fhoghrúpa il-leibhéil neadaithe (group/sub/project)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Releases API (codeberg.org & óstaigh shaincheaptha)",
+            "col3": "Réiteach díreach sócmhainní le scagadh ABI & Regex"
+          },
+          {
+            "col1": "F-Droid & IzzyOnDroid",
+            "col2": "Index V2 Sínithe (entry.jar) + cúltaca Index V1",
+            "col3": "Difríochtaí incriminteacha RFC 7396, pionnáil X.509 TOFU, meaitseáil áitiúil amháin"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/Fothaí + cúltaca Cloudflare WebView In-Aip",
+            "col3": "Eastóscadh díreach .apk & pacáistí split .apkm le fuarú 10 nóim in aghaidh na haipe"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Seisiún díreach gan ainm ar an ngléas (gan logáil isteach Google, gan fhreastalaí dáilte)",
+            "col3": "Próifíl gléis íoslaghdaithe (ABI, SDK, dlús, teanga) & aisghabháil HTTP 429"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "Stórlanna F-Droid & Index V2",
+        "lead": "Tá inneall dúchasach F-Droid Index V2 ag ApkUp le difríochtaí incriminteacha RFC 7396 JSON Merge Patch, fíorú cripteagrafach deimhnithe JAR, agus réamhshocruithe 1-tapála.",
+        "cards": [
+          {
+            "badge": "Difríochtaí RFC 7396",
+            "title": "Suas le 95% níos lú bandaleithid ar ath-scananna",
+            "body": "In ionad innéacs iomlán 50+ MB a íoslódáil gach uair, fíoraíonn ApkUp entry.jar agus ní chuireann sé i bhfeidhm ach an difríocht bheag JSON ón tseiceáil dheireanach."
+          },
+          {
+            "badge": "Pionnáil X.509 TOFU",
+            "title": "Fíorú cripteagrafach méarloirg",
+            "body": "Fíoraítear sínithe JAR stórlainne i gcoinne a méarloirg deimhnithe X.509 SHA-256 64-heicsidheachúlach pionnálta. Diúltaítear láithreach d'aon innéacs nó difríocht curtha as a riocht."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Réamhshocrú Stórlainne",
+          "h2": "URL Oifigiúil Innéacs",
+          "h3": "Méarloirg Deimhnithe SHA-256 (Réimír)"
+        },
+        "deepDives": [
+          {
+            "q": "Conas aon stórlann HTTPS F-Droid saincheaptha a chur leis",
+            "a": "Oscail Socruithe → Foinsí Nuashonraithe → IzzyOnDroid / F-Droid → Cuir Stórlann Leis. Is féidir leat nasc roinnte iomlán F-Droid a ghreamú lena n-áirítear ?fingerprint=<64-hex> nó an mhéarloirg a fhágáil folamh ar an gcéad chur leis chun ligean do ApkUp an síniú JAR a fhíorú agus an mhéarloirg a thaispeáint do phionnáil Trust-On-First-Use (TOFU)."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "Comharthaí Rochtana Pearsanta (PAT) GitHub, GitLab & Codeberg a Chumrú",
+        "lead": "Oibríonn stórlanna poiblí láithreach gan chomharthaí. Cuireann comhartha rochtana pearsanta inléite amháin deireadh le teorainneacha ráta API (60 → 5,000 iarratas/uair ar GitHub) agus cumasaíonn sé ceisteanna baisce GraphQL.",
+        "cards": [
+          {
+            "badge": "5,000 iarratas/u + GraphQL",
+            "title": "Comhartha Mínghhránach GitHub (Inléite Amháin)",
+            "body": "Cruthaigh comhartha mínghhránach ag github.com/settings/personal-access-tokens le Public Repositories (read-only) — níl aon scóipeanna scríofa ag teastáil. Fíoraíonn ApkUp an comhartha agus taispeánann do chuóta beo atá fágtha."
+          },
+          {
+            "badge": "Scóip read_api",
+            "title": "Comharthaí GitLab & Codeberg / Forgejo",
+            "body": "Do GitLab, cruthaigh Comhartha Rochtana Pearsanta leis an scóip read_api. Do Codeberg nó Forgejo féin-óstáilte, gin comhartha stórlainne inléite amháin i Socruithe Úsáideora → Feidhmchláir."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Criptiú le tacaíocht crua-earraí & baint atreoruithe",
+            "body": "Criptítear comharthaí go háitiúil le Google Tink (AES-256-GCM) in Android Keystore. Baineann idircheapthóir OkHttp ApkUp ceanntásca Authorization go docht ar aon atreorú tras-óstach (m.sh. chuig freastalaithe sócmhainní CDN)."
+          },
+          {
+            "badge": "Tástáil 1-Tapála",
+            "title": "Bileog Ionsuite Fíoraithe Comhartha",
+            "body": "Tapáil Fíoraigh Comhartha i Socruithe → Foinsí Nuashonraithe → GitHub / GitLab chun bailíocht, ainm cuntais, agus cuóta API atá fágtha a dhearbhú láithreach."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Shizuku a Shocrú (Treoir Thapa)",
+        "lead": "Tá Shizuku go hiomlán roghnach — oibríonn suiteálacha caighdeánacha Android gan é. Cumasaíonn péireáil Shizuku nuashonruithe cúlra ciúine gan teagmháil ar ghléasanna stoc Android 11+ gan root.",
+        "stepsTitle": "Socrú Dífhabhtaithe Gan Sreang (Android 11+ — Gan Ríomhaire ná Root ag Teastáil)",
+        "steps": [
+          {
+            "title": "Suiteáil Shizuku & cumasaigh Roghanna Forbróra",
+            "body": "Suiteáil an aip oifigiúil Shizuku (ó Google Play nó GitHub) agus tapáil Uimhir Thógála 7 n-uaire i Socruithe Android → Maidir leis an bhfón chun Roghanna Forbróra a dhíghlasáil."
+          },
+          {
+            "title": "Péireáil Shizuku le Dífhabhtú Gan Sreang",
+            "body": "Ceangail le Wi-Fi, tapáil Péireáil in Shizuku, oscail Roghanna Forbróra → Dífhabhtú Gan Sreang → Péireáil gléas le cód péireála, agus cuir isteach an cód 6 dhigit i bhfógra Shizuku."
+          },
+          {
+            "title": "Tosaigh Shizuku & údaraigh ApkUp",
+            "body": "Tapáil Tosaigh in Shizuku, ansin oscail ApkUp → Socruithe → Suiteáil & Uathoibriú → scoránaigh Úsáid Shizuku do shuiteálacha cúlra agus tapáil Ceadaigh ar an leid."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Malairt: Shizuku a thosú trí ríomhaire (ADB) nó Root",
+            "a": "Ar Android 10 (nó más fearr leat dífhabhtú USB), rith \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\" ó ríomhaire. Ar ghléasanna rootáilte, roghnaigh \"Start (for rooted devices)\" laistigh de Shizuku — nó úsáid scoránach suiteálaí Root (su) díreach ApkUp."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku & Suiteáil Cúlra (Ailtireacht & Gardaí)",
+        "lead": "Léargas domhain ar conas a eagraíonn ApkUp suiteálacha cúlra gan freastal, cúltacaí seisiúin Root (su), gardaí Wi-Fi/luchtaithe, fuinneoga ama gníomhacha, agus aischéimnithe.",
+        "cards": [
+          {
+            "badge": "Píblíne IPC",
+            "title": "Seisiún Ardaithe PackageInstaller trí Binder",
+            "body": "Tar éis do sheiceálacha apksig v2/v3 agus ABI pas a fháil, sruthaíonn ApkUp an APK fíoraithe (nó splits .apkm eastósctha) isteach i seisiún ardaithe PackageInstaller trí Shizuku Binder IPC nó su pm install-create."
+          },
+          {
+            "badge": "Sábháilteacht Féin-Nuashonraithe",
+            "title": "Féin-nuashonrú curtha siar ag deireadh baisce",
+            "body": "Nuair a nuashonraítear il-aipeanna lena n-áirítear ApkUp féin, suiteálann ApkUp gach aip eile ar dtús agus sceidealaíonn sé a nuashonrú féin go deireanach ionas nach maraítear an t-oibrí reatha i lár baisce."
+          },
+          {
+            "badge": "Fuinneoga Ama",
+            "title": "Uaireanta gníomhacha, uaireanta ciúine & aisghabháil uathoibríoch",
+            "body": "Cuir srian le seiceálacha cúlra agus uath-nuashonruithe chuig fuinneog ghníomhach (m.sh. 02:00–06:00 agus é ag luchtú ar Wi-Fi). Déantar seiceálacha curtha siar a aisghabháil go huathoibríoch ag an gcéad fhuinneog cheadaithe eile."
+          },
+          {
+            "badge": "Taisce Aischéimnithe 2 GB",
+            "title": "Cúltacaí uathoibríocha roimh nuashonrú & aischéimniú 1-tapála",
+            "body": "Nuair atá Cúltacaí Aischéimnithe cumasaithe, cartlannaíonn ApkUp na APKanna bonn + split atá suiteáilte faoi láthair i stóras príobháideach (suas le 2 GB LRU) sula suiteálann sé an nuashonrú."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Conas a oibríonn aischéimniú Root san áit (-r -d) vs. aischéimniú treoraithe gan Root",
+            "a": "De ghnáth cuireann Android bac ar íosghráduithe leagain mura ndéantar an aip a dhíshuiteáil ar dtús. Le Root (su), is féidir le ApkUp íosghrádú san áit (pm install -r -d) a fhorghníomhú ag coinneáil sonraí d'aipe slán áit a dtacaíonn an aip leis. Gan Root, treoraíonn ApkUp thú trí shreabhadh glan dhá chéim: an tógáil níos nuaí a dhíshuiteáil agus an APK roimhe seo cúltacaithe a athshuiteáil láithreach (nó é a easpórtáil go hÍoslódálacha)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Treoir Aistrithe & Sioncronaithe Obtainium",
+        "lead": "Iompórtáil go gan uaim do chumraíochtaí aipe Obtainium atá ann cheana, stórlanna saincheaptha F-Droid, agus liostaí faire rianaithe amháin isteach in ApkUp — nó easpórtáil do cheangail saincheaptha ApkUp ar ais go Obtainium JSON.",
+        "stepsTitle": "Aistriú ó Obtainium i 3 Chéim",
+        "steps": [
+          {
+            "title": "Easpórtáil do JSON in Obtainium",
+            "body": "In Obtainium, oscail Import/Export → Obtainium Export chun do chomhad cumraíochta JSON a shábháil (nó tástáil as líne ar dtús é ar ár leathanach Seiceálaí Foinsí)."
+          },
+          {
+            "title": "Oscail Réamhamharc Idirghníomhach Iompórtála in ApkUp",
+            "body": "In ApkUp, nascleanúint chuig Socruithe → Ardsocruithe → Cúltaca & Easpórtáil → Iompórtáil Obtainium agus roghnaigh do chomhad JSON."
+          },
+          {
+            "title": "Athbhreithnigh ceangail meaitseáilte, stórlanna F-Droid & míreanna Liosta Faire",
+            "body": "Déanann ApkUp réamhamharc ar cheangail stórlainne aipeanna suiteáilte (GitHub, foghrúpaí GitLab, Codeberg), stórlanna saincheaptha F-Droid, agus aipeanna gan suiteáil (ar féidir iad a chur le do Liosta Faire le haon tapáil amháin)."
+          }
+        ]
+      },
+      "management": {
+        "title": "Bainistíocht Aipeanna, Liosta Faire, Scagairí, Sceidil & Cúltaca",
+        "lead": "Máistrigh uirlisí laethúla ApkUp: rianú Liosta Faire d'aipeanna gan suiteáil, cainéil réamh-eisiúna, taisce chliste 24 uair, easpórtáil APK SAF, agus cúltacaí iomlána JSON.",
+        "cards": [
+          {
+            "badge": "Liosta Faire + App Watcher",
+            "title": "Rianaigh eisiúintí d'aipeanna sula suiteálann tú iad",
+            "body": "Tapáil an cnaipe + in Aipeanna chun faire a dhéanamh ar aon aip GitHub, GitLab, Codeberg, F-Droid, nó APKMirror gan í a shuiteáil fós, marcáil leaganacha mar Feicthe, nó iompórtáil liostaí ó App Watcher."
+          },
+          {
+            "badge": "Cainéil Réamh-Eisiúna",
+            "title": "Tacaíocht roghnach Beta, RC, Alpha & Nightly",
+            "body": "Coinnigh do chóras cobhsaí de réir réamhshocraithe agus cumasaigh tógálacha Beta, Release Candidate (RC), Alpha, nó Nightly go domhanda nó go haonair d'aipeanna ar leith."
+          },
+          {
+            "badge": "Taisce 24u & Sábháil APK",
+            "title": "Atriail láithreach gan ath-íoslódáil & easpórtáil SAF",
+            "body": "Fanann íoslódálacha fíoraithe réidh i dtaisce phríobháideach ar feadh 24 uair. Úsáid Sábháil APK i Sonraí chun comhaid .apk aonair nó pacáistí split .apks a easpórtáil isteach in Download/ApkUp/ nó in aon fhillteán saincheaptha."
+          },
+          {
+            "badge": "Cúltaca Iomlán JSON",
+            "title": "Socruithe iniompartha & logaí diagnóiseacha glanta",
+            "body": "Easpórtáil gach tosaíocht foinse, aip phionnálta, liosta folaithe, stórlann shaincheaptha, agus sceideal mar chúltaca JSON (fágtar comharthaí as ar mhaithe le slándáil), agus easpórtáil logaí .txt gan chomharthaí do dhífhabhtú."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Fabhtcheartú Earráidí Foinse & Ceisteanna Coitianta",
+        "lead": "Tábla tagartha thapa do gach cód stádais líonra, teorainn ráta, dúshlán Cloudflare, agus earráid suiteálaí pacáiste — le réitigh dhíreacha.",
+        "tableHeaders": {
+          "h1": "Earráid / Comhartha",
+          "h2": "Cúis",
+          "h3": "Réiteach in ApkUp"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Sroicheadh teorainn ráta IP GitHub neamhfhíordheimhnithe (60 iarratas/uair)",
+            "col3": "Cuir Comhartha Rochtana Pearsanta GitHub inléite amháin leis i Socruithe (ardaíonn an teorainn go 5,000/u + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Dúshlán frith-bhot nó fuarú in aghaidh na haipe gníomhach ar APKMirror",
+            "col3": "Críochnaigh an tseiceáil uathoibríoch WebView in-aip nó seiceáil Socruithe → Sláinte Foinsí & Fuaruithe"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Teorainn ráta shealadach Play Store gan ainm",
+            "col3": "Fanaíonn ApkUp go huathoibríoch agus déanann iarracht arís le comhartha seisiúin úr gan ainm"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Comhartha Rochtana Pearsanta as feidhm, cúlghairthe, nó míchumtha",
+            "col3": "Oscail Socruithe → Foinsí Nuashonraithe → GitHub → Fíoraigh Comhartha agus ionadaigh nó glan an comhartha"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Foghrúpaí)",
+            "col2": "Cosán foghrúpa neamhiomlán nó stórlann phríobháideach gan chomhartha",
+            "col3": "Cuir isteach an cosán iomlán group/subgroup/project (móide comhartha read_api do stórlanna príobháideacha)"
+          },
+          {
+            "col1": "Neamhréir Méarloirg F-Droid",
+            "col2": "Ní mheaitseálann deimhniú JAR innéacs an mhéarloirg SHA-256 phionnálta",
+            "col3": "Seiceáil URL oifigiúil na stórlainne & ?fingerprint= roimh athphionnáil i Socruithe"
+          },
+          {
+            "col1": "Neamhréir Sínithe Bactha",
+            "col2": "Tá an APK nuashonraithe sínithe le heochair fhorbróra/F-Droid eile seachas an aip shuiteáilte",
+            "col3": "Pionnáil an aip chuig a foinse bhunaidh, nó úsáid Sábháil APK agus athshuiteáil go glan má tá éiceachóras á athrú agat"
+          },
+          {
+            "col1": "ABI / minSdk Neamh-chomhoiriúnach",
+            "col2": "Teastaíonn leagan Android níos nuaí nó ailtireacht CPU eile ón tsócmhainn eisiúna",
+            "col3": "Cuireann ApkUp bac ar shócmhainní neamh-chomhoiriúnacha go huathoibríoch chun lúba suiteála briste a chosc"
+          },
+          {
+            "col1": "Shizuku Dínascadh",
+            "col2": "Stop seirbhís chúlra Shizuku tar éis atosaithe gléis nó athraithe Wi-Fi",
+            "col3": "Atosaigh Shizuku trí Dífhabhtú Gan Sreang (nó cumasaigh uath-thosú gan sreang ar bhútáil laistigh de Shizuku)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "Suimeanna Seiceála SHA-256 & Fíorú Sínithe APK",
+        "lead": "Cad is suimeanna seiceála SHA-256 ann, cén fáth a gcosnaíonn siad thú ar íoslódálacha curtha as a riocht, agus conas APKanna a fhíorú ar Windows, macOS, Linux, agus Android.",
+        "cards": [
+          {
+            "badge": "Méarloirg",
+            "title": "Cad é SHA-256?",
+            "body": "Méarloirg chripteagrafach 64 carachtar de chomhad APK. Cruthaíonn athrú fiú 1 bheart amháin hais go hiomlán difriúil."
+          },
+          {
+            "badge": "Uathoibríoch",
+            "title": "Síniú APK v2/v3",
+            "body": "Laistigh d'ApkUp, fíoraítear deimhniú sínithe gach nuashonraithe go huathoibríoch i gcoinne na haipe suiteáilte roimh shuiteáil."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Aipeanna Anaithnide a Shuiteáil ar Android",
+        "lead": "Treoracha céim ar chéim do chead clasaiceach Android “Suiteáil aipeanna anaithnide” móide suiteálacha ardúsáideora trí Shizuku, ADB, agus Root.",
+        "cards": [
+          {
+            "badge": "30 Soic",
+            "title": "Sideloading Clasaiceach Android",
+            "body": "Tapáil an APK íoslódáilte, oscail Socruithe nuair a iarrtar ort, cumasaigh “Ceadaigh ón bhfoinse seo,” agus suiteáil."
+          },
+          {
+            "badge": "Ardúsáideoir",
+            "title": "Shizuku, ADB & Root (su)",
+            "body": "Úsáid Shizuku (Dífhabhtú Gan Sreang), adb install -r, nó Root (su) le haghaidh suiteálacha cúlra sruthlínithe."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Glas 24u Google & Keep Android Open",
+        "lead": "Conas fuarú 24 uair Roghanna Forbróra 2026/2027 Google (“Ceadaigh go héiginnte”) a dhíghlasáil go buan, cén fáth a gcáineann F-Droid fíorú aitheantais, agus an feachtas Keep Android Open.",
+        "cards": [
+          {
+            "badge": "Glas 24u",
+            "title": "Sreabhadh Roghanna Forbróra Google 2026/2027",
+            "body": "Cumasaigh Roghanna Forbróra (7× Uimhir Thógála) → Ceadaigh aipeanna ó fhorbróirí neamhfhíoraithe → Atosaigh → Tar éis 24u roghnaigh “Ceadaigh go héiginnte”."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid & keepandroidopen.org",
+            "body": "Tógann F-Droid APKanna foinse oscailte in-atáirgthe gan iachall a chur ar fhorbróirí gan ainm aitheantas rialtais a chur faoi bhráid Google."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Inrochtaineacht & Mód Inrochtana",
+        "lead": "Conas Mód Inrochtana a chumasú, an téama gréine ardchodarsnachta Uathoibríoch / Geal / Dorcha a chumrú, agus TalkBack nó rialtáin aon-tapála a úsáid."
+      },
+      "tech-sources": {
+        "title": "Teicniúil: Foinsí Nuashonraithe, Líonrú & Parsáil",
+        "lead": "Forbhreathnú teicniúil ar chomhiomlánú ilfhoinse, gplayapi, F-Droid Index-V2 (RFC 7396), láimhseáil APKMirror .apkm & Cloudflare, agus ceardlanna Git."
+      },
+      "tech-install": {
+        "title": "Teicniúil: Suiteáil, Shizuku, Root & WorkManager",
+        "lead": "Forbhreathnú teicniúil ar UpdateDownloadWorker, taisce 24u, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller, agus cúltacaí aischéimnithe."
+      },
+      "tech-security": {
+        "title": "Teicniúil: Slándáil, Cripteagrafaíocht & Príobháideacht",
+        "lead": "Forbhreathnú teicniúil ar ApkIntegrityVerifier (sínithe v2/v3, SHA-256, garda íosghrádaithe), Google Tink AES-256-GCM, cosaint Zip-Slip, agus folú AppJournal."
+      },
+      "tech-ui": {
+        "title": "Teicniúil: Comhéadan Úsáideora, Inrochtaineacht & Ailtireacht Suímh",
+        "lead": "Forbhreathnú teicniúil ar Material 3 Expressive Compose UI, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, suíomh Astro 9 dteanga, agus check-a11y.mjs."
+      },
+      "tech-cicd": {
+        "title": "Teicniúil: CI/CD, Eisiúintí Déantáin Aonair & Suimeanna Seiceála",
+        "lead": "Forbhreathnú teicniúil ar leaganú shéimeantach, geataí PR CI, síniú canónta APK release.yml, SHA256SUMS, Self-Updater, agus dáileadh scátháin."
+      },
+      "tech-versioning": {
+        "title": "Teicniúil: Caighdeán Leaganaithe (Oidhreacht vs. SemVer 2.0.0)",
+        "lead": "Comparáid theicniúil idir leaganú oidhreachta ApkUp (suas go v1.46.0) agus SemVer 2.0.0 (v1.47.0+), version.properties, tosaíocht Self-Updater, rialacha Major, agus scaradh worktree."
+      },
+      "tech-storage": {
+        "title": "Teicniúil: Stóráil Sonraí, Roghanna, Cúltacaí, Logaí & Giuirléid",
+        "lead": "Forbhreathnú teicniúil ar liosta ceadaithe SecurePrefsStore, CachedUpdateSnapshot, scéimre JSON ApkUpBackupConfig, AppJournal, agus UpdatesWidgetProvider (Réamhamharc)."
+      },
+      "tech-build": {
+        "title": "Teicniúil: Córas Tógála, R8 & Tástálacha Uathoibrithe",
+        "lead": "Forbhreathnú teicniúil ar leaganacha tógála Gradle, crapadh/doiléiriú R8, 413+ tástáil aonaid (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest), agus lintDebug."
+      },
+      "tech-i18n": {
+        "title": "Teicniúil: Logánú, Weblate & Píblíne Sócmhainní",
+        "lead": "Forbhreathnú teicniúil ar chomhionannas 9 logchaighdeán strings.xml & i18n suímh, Hosted Weblate, parsálaí loga athruithe, meiteashonraí Fastlane, agus SVGanna oiriúnaitheacha."
+      },
+      "licensing": {
+        "title": "Ceadúnú & Fógraí Tríú Páirtí",
+        "lead": "GPL-3.0-or-later, an cód oidhreachta APKUpdater, samplaí praiticiúla de cheadúnais copyleft laga, agus cad is gá do dháileoirí a sholáthar do spleáchais."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Ráiteas Inrochtaineachta — ApkUp",
+    "metaDesc": "Tiomantas inrochtaineachta, stádas WCAG 2.2 AA & EN 301 549, tacaíocht Android TalkBack / Voice Access, teorainneacha aitheanta, agus próiseas aiseolais do ApkUp.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Ráiteas Inrochtaineachta",
+    "lead": "Tá ApkUp deartha le haghaidh oibriú iontaofa le Android TalkBack, Voice Access, Switch Access, méarchláir chrua-earraí, agus formhéadú scáileáin — idir an aip Android agus an suíomh gréasáin seo.",
+    "statusTitle": "Stádas Comhlíonta & Dáta Iniúchta",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Díríonn an feidhmchlár Android ApkUp agus an suíomh gréasáin compánach araon ar chomhlíonadh iomlán le WCAG 2.2 Leibhéal AA, EN 301 549, Treoirlínte Inrochtaineachta Android, agus WAI-ARIA 1.2 (iniúchadh iomlán deireanach: 24 Samhain, 2026).",
+    "appTitle": "Gnéithe Inrochtaineachta na hAipe Android",
+    "appLead": "Fíoraithe trasna Nuashonruithe, Aipeanna, Socruithe, dialóga ionduchtaithe, bileoga bun, agus fógraí córais:",
+    "appItems": [
+      "Séimeantaic iomlán Jetpack Compose le lipéid tuairisciúla contentDescription, cártaí nuashonraithe grúpáilte, ceannteidil, agus fógraí stádais live-region le haghaidh scanadh, scuainí, agus íoslódálacha.",
+      "Comhsheasmhacht WCAG 2.5.3 Label-in-Name do Voice Access agus roghanna eile cliceála/gníomhaíochta saincheaptha do tarraing-chun-athnuachana, baiscroghnú ar bhrú fada, agus ordú foinsí tarraing-agus-scaoil.",
+      "Spriocanna tadhaill 48 dp ar a laghad ar rialtáin idirghníomhacha, greille mór aipeanna 2-cholún inchumraithe (réamhroghnaithe sa téama Inrochtaineachta), trasnú fócais glan, agus bileoga bun inrochtana ón méarchlár.",
+      "Pailéid chaighdeánacha WCAG 2.2 AA Geal agus Dorcha Material 3 (>= 4.5:1) móide téama tiomnaithe Inrochtaineachta AAA (>= 7.0:1) le hathrú gréine éirí/luí as líne, imlínte géara 1.5 dp, agus sos uathoibríoch Datha Dinimiciúil.",
+      "Tugann sé aird ghlan ar shocruithe laghdaithe gluaiseachta Android trasna beochaintí, lódálaithe lonracha, agus éifeachtaí amhairc."
+    ],
+    "webTitle": "Gnéithe Inrochtaineachta an tSuímh Ghréasáin",
+    "webLead": "Tógtha le HTML5 séimeantach agus rialtáin ARIA dúchasacha gan spleáchais trasna na 9 logchaighdeán go léir:",
+    "webItems": [
+      "Sainchomharthaí séimeantacha, nascleanúint léim-chuig-ábhar, roghchláir/cluaisíní/dialóga inrochtana ón méarchlár, agus táscairí fócais 3 px infheicthe.",
+      "Taispeántas gabhálacha scáileáin in-sostaithe a thugann aird ar prefers-reduced-motion in éineacht le zúmáil íomhá is féidir a spreagadh ón méarchlár agus athchóiriú fócais ar dhúnadh dialóige.",
+      "Scoránach téama trí bhealach (Dorcha, Geal, agus mód Gréine Ardchodarsnachta WCAG 2.2 AAA >= 7.0:1) bailíochtaithe trasna téacs, béimeanna, earráidí, suaitheantais chóipeáilte, agus imlínte.",
+      "Athsreabhadh leagain amach oiriúnaitheach síos go leithead amhairc 320 px agus zúmáil brabhsálaí 400% gan ghaistí scrollála cothrománacha.",
+      "Comhéadain logánaithe i 9 dteanga le haidiachtaí cruinne lang doiciméid agus rannóige agus táblaí cóid agus comparáide inscrollaithe ón méarchlár."
+    ],
+    "limitsTitle": "Teorainneacha Aitheanta & Tástáil Leanúnach",
+    "limitsBody": "Is forbróirí seachtracha a scríobhann nótaí eisiúna tríú páirtí a fhaightear go dinimiciúil ó stórlanna thuas (amhail eisiúintí GitHub nó GitLab) agus d'fhéadfadh formáidiú éagsúil a bheith iontu. Braitheann leideanna córais Android OS (Roghanna Forbróra, Suiteáil aipeanna anaithnide, agus péireáil Shizuku) ar chomhéadan córais mhonaróir an ghléis. Tá fíorú láimhe ar ghléas do TalkBack agus Voice Access trasna craicne OEM Android fós ar siúl.",
+    "soloTitle": "Nóta Pearsanta ón bhForbróir Aonair",
+    "soloBody": "Is forbróir neamhspleách amháin a thógann ApkUp. Déanaim mo dhícheall gach gné a chur i bhfeidhm chomh hinrochtana agus is féidir de réir mo chuid eolais agus coinsiasa — agus mé ag foghlaim go leanúnach ar an mbealach. Is iarracht leanúnach í an inrochtaineacht trasna na haipe agus an tsuímh ghréasáin, agus táim fíorbhuíoch as gach aon leid, nod, nó lámh chúnta ón bpobal trí ár Issues nó Discussions! ❤️",
+    "soloIssuesCta": "GitHub Issues (Leideanna & Fabhtanna) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Smaointe & Aiseolas) ↗",
+    "feedbackTitle": "Tuairiscigh Bacainn Inrochtaineachta",
+    "feedbackLead": "An bhfuair tú cnaipe gan lipéad, gaiste méarchláir, téacs ísealchodarsnachta, nó fadhb léitheora scáileáin in ApkUp nó ar an suíomh gréasáin seo? Tuairiscigh go díreach ar GitHub é le do thoil.",
+    "feedbackCta": "Oscail Saincheist Inrochtaineachta ar GitHub ↗",
+    "feedbackSecondary": "Léigh an Polasaí Teicniúil (ACCESSIBILITY.md) ↗"
+  }
+}

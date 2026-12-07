@@ -95,7 +95,7 @@ Main catalogs (**IzzyOnDroid**, **Official F-Droid**), your custom repositories,
 
 Tap the add action and fill in:
 - **Display Name:** Label shown inside ApkUp (optional).
-- **Repository URL:** `https://...` endpoint (supports `/repo`, `/archive`, `/fdroid/archive`, or `fdroidrepo://` links with `?fingerprint=…`).
+- **Repository URL:** `https://...` endpoint (supports `/repo`, `/archive`, `/fdroid/archive`, or 1-tap `fdroidrepo://` / `fdroidrepos://` deep links and verified `https://durcheins.github.io/apkup/open/` App Links with `?fingerprint=…` opened straight into ApkUp via confirmation sheet).
 - **SHA-256 Fingerprint (Optional):** 64-character hex signing fingerprint of the repository index certificate.
 
 Tap **Save**. ApkUp validates the `https://` host and includes the repository in your next update scan.

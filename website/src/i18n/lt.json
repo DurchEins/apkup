@@ -1,0 +1,1320 @@
+{
+  "meta": {
+    "defaultTitle": "ApkUp — Kelių šaltinių Android programų atnaujinimo įrankis",
+    "defaultDescription": "Atvirojo kodo, privatumą saugantis Android programų atnaujinimo įrankis, skirtas Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab ir Codeberg su tyliais Shizuku foniniais atnaujinimais.",
+    "skipToContent": "Pereiti prie pagrindinio turinio",
+    "backToTop": "Grįžti į viršų",
+    "copiedToast": "✓ Nukopijuota į iškarpinę",
+    "shareTitle": "ApkUp — Kelių šaltinių Android programų atnaujinimo įrankis",
+    "shareText": "ApkUp: atvirojo kodo Android programų atnaujinimo įrankis Google Play, F-Droid, GitHub ir kt. — be reklamų ir paruoštas Shizuku.",
+    "devModeTitle": "⚡ ApkUp kūrėjo režimas"
+  },
+  "nav": {
+    "homeAria": "ApkUp pradžia",
+    "primaryAria": "Pagrindinė navigacija",
+    "mobileAria": "Mobilioji navigacija",
+    "toggleMenuAria": "Perjungti navigacijos meniu",
+    "toggleThemeAria": "Perjungti temą: Tamsi, Šviesi, Prieinamumas AAA (Saulės)",
+    "themeModeDark": "Tema: Tamsi (perjungti į Šviesią)",
+    "themeModeLight": "Tema: Šviesi (perjungti į Prieinamumas AAA)",
+    "themeModeA11y": "Tema: Prieinamumas AAA Saulės (perjungti į Tamsią)",
+    "features": "Funkcijos",
+    "showcase": "Apžvalga",
+    "sources": "Šaltiniai",
+    "whatsNew": "Kas naujo?",
+    "wiki": "Wiki",
+    "privacy": "Privatumas",
+    "downloads": "Atsisiuntimai",
+    "download": "Atsisiųsti"
+  },
+  "footer": {
+    "navAria": "Poraštės nuorodos",
+    "downloads": "Atsisiuntimai",
+    "installUnknownApps": "Diegti nežinomas programas",
+    "googleLock": "Google 24 val. užraktas",
+    "whatsNew": "Kas naujo?",
+    "wiki": "Wiki",
+    "sourceChecker": "Šaltinių tikrintuvas",
+    "privacy": "Privatumas",
+    "security": "Sauga",
+    "accessibility": "Prieinamumas",
+    "openSourceLicenses": "Atvirojo kodo licencijos",
+    "canonicalRelease": "Kanoninis leidimas",
+    "langPickerAria": "Pasirinkite kalbą",
+    "helpTranslate": "Padėkite išversti →"
+  },
+  "kaoBanner": {
+    "warningLabel": "ĮSPĖJIMAS: ANDROID SIDELOADING PAVOJUJE (2026 / 2027)",
+    "normalText": "Google Play Protect įveda privalomą kūrėjo tapatybės patikrą ir 24 valandų Kūrėjo parinkčių užraktą nepatvirtintiems APK.",
+    "miniText": "Google 24 val. kūrėjo užraktas kelia grėsmę laisvam APK diegimui.",
+    "ctaLabel": "24 val. atrakinimo vadovas",
+    "learnMore": "keepandroidopen.org ↗",
+    "dismissAria": "Uždaryti įspėjimo juostą šiam seansui"
+  },
+  "hero": {
+    "openSourceBadge": "GPL-3.0-or-later Atvirasis kodas",
+    "title": "Kiekvienas Android programos atnaujinimas. Vienas privatumą saugantis centras.",
+    "lead": "ApkUp atranda, patikrina ir autonomiškai įdiegia programų atnaujinimus iš Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub, GitLab ir Codeberg — be reklamų, be sekimo ir su tyliais foniniais diegimais per Shizuku arba Root.",
+    "downloadPrefix": "Atsisiųsti",
+    "downloadSuffix": "",
+    "qrCode": "QR kodas",
+    "share": "Bendrinti",
+    "linkCopied": "Nuoroda nukopijuota!",
+    "meta": "Android 10.0 – 17 (API 29+) • Patikrinta SHA-256 • 9 kalbos",
+    "androidDetected": "📱 Įdiegti tiesiogiai šiame Android įrenginyje",
+    "sideloadTrigger": "Kaip įdiegti nežinomus APK ir atrakinti Google 24 val. užraktą?",
+    "popoverTitle": "Greitas diegimo vadovas (Android 10–17)",
+    "popoverStep1": "Bakstelėkite atsisiųstą APK ir įjunkite „Leisti iš šio šaltinio“.",
+    "popoverStep2": "Naujas 24 val. Play Protect užraktas (2026/27): Kūrėjo parinktys (7× Rinkinio numeris) → Nepatvirtintų kūrėjų programos → Paleisti iš naujo → Po 24 val. pasirinkite Leisti neribotai.",
+    "popoverInstallGuide": "Diegimo vadovas →",
+    "popoverGoogleLock": "Google 24 val. užraktas →",
+    "screenAlt": "ApkUp Atnaujinimų ekranas, rodantis galimus programų atnaujinimus ir masinio diegimo mygtuką",
+    "trust": [
+      "Be reklamų ir be telemetrijos",
+      "Nepriklausomi atnaujinimų šaltiniai",
+      "APK parašo patikra",
+      "Vietinė Google Tink raktinė"
+    ]
+  },
+  "bento": {
+    "title": "Sukurta sklandiems atnaujinimams ir kriptografiniam pasitikėjimui",
+    "subtitle": "Švarus Material 3 Expressive patogumas paviršiuje, paremtas patikrinamomis saugos patikromis ir pažangaus naudotojo valdymu po juo.",
+    "cards": [
+      {
+        "badge": "7+ šaltiniai",
+        "title": "Kelių šaltinių paieška su prioritetu ir prisegimu",
+        "desc": "Tikrinkite atnaujinimus per Google Play, APKMirror (.apkm + Cloudflare atsarginis), F-Droid Index V2 su RFC 7396 skirtumais, IzzyOnDroid, GitHub, GitLab (įskaitant įdėtuosius pogrupius) ir Codeberg / savarankiškai talpinamą Forgejo. Vilkdami nustatykite šaltinių prioritetą ir prisekite atskiras programas prie pageidaujamos saugyklos."
+      },
+      {
+        "badge": "Shizuku / su",
+        "title": "Tylūs foniniai diegimai",
+        "desc": "Automatiniai foniniai diegimai per Shizuku (be Root) arba pasirinktinį Root (su), saugomi tik Wi-Fi, tik kraunant ir aktyvių laiko langų taisyklių."
+      },
+      {
+        "badge": "apksig v2/v3",
+        "title": "Daugiasluoksnė saugos patikra",
+        "desc": "Patikrina APK parašo sertifikatus pagal įdiegtą programą, validuoja SHA-256 maišas, patikrina minSdk / ABI suderinamumą, blokuoja grąžinimus į senesnes versijas ir užšifruoja raktus per Google Tink AES-256-GCM."
+      },
+      {
+        "badge": "Auto-importas ir žvaigždutės",
+        "title": "Obtainium, ObtainX ir žvaigždučių importas",
+        "desc": "Automatiškai importuokite ApkUp atsargines kopijas kartu su Obtainium, ObtainX ir App Watcher failais vienu bakstelėjimu, eksportuokite konfigūracijas atgal į JSON arba paverskite savo žvaigždute pažymėtas GitHub, GitLab ir Codeberg saugyklas stebimomis programomis."
+      },
+      {
+        "badge": "Grąžinimas + SAF",
+        "title": "Grąžinimo kopijos, stebimųjų sąrašas ir APK išsaugojimas",
+        "desc": "Sekite neįdiegtas programas, prieš atnaujindami išsaugokite esamų APK atsargines kopijas (įskaitant padalintas), laikykite patikrintus atsisiuntimus 24 val. išmaniajame podėlyje ir eksportuokite .apk arba .apks paketus į bet kurį SAF aplanką."
+      },
+      {
+        "badge": "M3 Expressive",
+        "title": "Material 3 Expressive, išankstinių leidimų kanalai ir savinaujinimas",
+        "desc": "Brand Amber ir Off-White temos, pasirinktinės dinaminės spalvos (Material You), prisitaikanti planšečių naršymo juosta, kiekvienai programai pritaikomi Beta/RC/Alpha/Nightly kanalai ir SHA256SUMS patikrintas savinaujinimo įrankis su pasirinktiniais Beta rinkiniais."
+      }
+    ]
+  },
+  "showcase": {
+    "title": "Sukurta patogiam valdymui nykščiu",
+    "subtitle": "Tyrinėkite tikrą programos sąsają — perjunkite ekranus žemiau arba bakstelėkite telefono peržiūrą, kad padidintumėte.",
+    "tablistAria": "Programos ekrano kopijos",
+    "pauseAria": "Pristabdyti automatinį ekrano kopijų keitimą",
+    "playAria": "Tęsti automatinį ekrano kopijų keitimą",
+    "lightboxAria": "Ekrano kopijos peržiūra",
+    "closePreviewAria": "Uždaryti peržiūrą",
+    "screens": {
+      "updates": {
+        "label": "Atnaujinimai",
+        "title": "Vienas bakstelėjimas atnaujinimui arba masinis pasirinkimas palaikius",
+        "desc": "Matykite versijų skirtumus, leidimo pastabas, šaltinių ženklelius ir tiesioginę bendrą WorkManager ETA eigą viename ramiame Material 3 Expressive rodinyje.",
+        "alt": "ApkUp Atnaujinimų ekranas"
+      },
+      "details": {
+        "label": "Atnaujinimo detalės",
+        "title": "Visiškas skaidrumas prieš kiekvieną diegimą",
+        "desc": "Peržiūrėkite leidimų pakeitimų sąrašus, išsaugokite pavienius APK ar .apks paketus, praleiskite konkrečią versiją arba visam laikui nepaisykite programos.",
+        "alt": "ApkUp Atnaujinimo detalių ekranas"
+      },
+      "apps-list": {
+        "label": "Programų sąrašas",
+        "title": "Tvarkykite įdiegtas naudotojo ir sistemos programas",
+        "desc": "Aiškus naudotojo ir sistemos programų atskyrimas su greitąja paieška, A–Ž skyriais, stebimųjų sąrašo sekimu ir šaltinių filtrais.",
+        "alt": "ApkUp Programų sąrašo ekranas"
+      },
+      "apps-grid": {
+        "label": "Programų tinklelis",
+        "title": "Perjunkite tarp kompaktiškų tinklelio plytelių ir išsamaus sąrašo",
+        "desc": "Akies mirksniu keiskite rodymo tankį ir filtruokite pagal GitHub/Sideload, Stebimas arba Neseniai atnaujintas.",
+        "alt": "ApkUp Programų tinklelio ekranas"
+      },
+      "app-actions": {
+        "label": "Programos veiksmai",
+        "title": "Pasirinktiniai susiejimai, išankstinių leidimų kanalai ir šaltinio prisegimas",
+        "desc": "Prisekite atskiras programas prie pageidaujamo šaltinio, sukonfigūruokite Beta/RC/Alpha/Nightly kanalus arba susiekite pasirinktines GitHub/GitLab/Codeberg saugyklas.",
+        "alt": "ApkUp Programos veiksmų ekranas"
+      },
+      "sources": {
+        "label": "Šaltiniai ir tema",
+        "title": "Pertvarkykite šaltinius ir pritaikykite Material 3 Expressive",
+        "desc": "Vilkdami pakeiskite šaltinių prioritetą, įjunkite dinamines spalvas (Material You) arba perjunkite tarp Tamsios, Off-White Šviesios ir Sistemos temų.",
+        "alt": "ApkUp Šaltinių ir temos ekranas"
+      },
+      "schedule": {
+        "label": "Fonas ir Shizuku",
+        "title": "Pasirinktiniai tylūs foniniai atnaujinimai per Shizuku ir Root",
+        "desc": "Sukonfigūruokite tik Wi-Fi ir krovimo apsaugas, aktyvius laiko langus, automatines grąžinimo kopijas ir Shizuku arba Root (su) diegimus.",
+        "alt": "ApkUp Fono ir Shizuku ekranas"
+      },
+      "about": {
+        "label": "Kopijos ir Apie",
+        "title": "Obtainium sinchronizavimas, savinaujinimas ir Beta pasirinkimas",
+        "desc": "Importuokite/eksportuokite Obtainium JSON konfigūracijas, sukurkite visų nustatymų atsarginę kopiją, eksportuokite išvalytus diagnostikos žurnalus arba įjunkite ApkUp beta leidimus.",
+        "alt": "ApkUp Kopijų ir Apie ekranas"
+      },
+      "whats-new": {
+        "label": "Kas naujo",
+        "title": "Pagal mėnesius sugrupuotas programos pakeitimų žurnalas",
+        "desc": "Tvarkingos leidimų pastabos, sugrupuotos pagal tikrus leidimo mėnesius su funkcijų akcentavimo juostomis ir naudotojui suprantamais paaiškinimais.",
+        "alt": "ApkUp Kas naujo ekranas"
+      },
+      "history": {
+        "label": "Atnaujinimų istorija",
+        "title": "Atnaujinimų istorija su grąžinimo atsarginėmis kopijomis",
+        "desc": "Kiekvienas atnaujinimas registruojamas vietoje su greitomis grąžinimo nuorodomis, kad prireikus atkurtumėte ankstesnes versijas.",
+        "alt": "ApkUp Atnaujinimų istorijos ekranas"
+      }
+    }
+  },
+  "sources": {
+    "title": "Visi jūsų programų šaltiniai, suvienyti ir suskirstyti pagal prioritetą",
+    "subtitle": "Šaltinių sutikimas pirmojo paleidimo metu garantuoja nulį išorinių užklausų, kol nepasirinksite, ką įjungti. Pertvarkykite prioritetus visuotinai arba prisekite atskiras programas.",
+    "items": {
+      "github": {
+        "tag": "GraphQL + Leidimai",
+        "desc": "Integruoti FOSS susiejimai, paketinės GraphQL patikros su pasirinktiniu PAT, regex failų filtrai ir SHA-256 patikra."
+      },
+      "gitlab": {
+        "tag": "Įdėtieji pogrupiai",
+        "desc": "Palaiko gitlab.com ir savarankiškai talpinamus egzempliorius, įskaitant kelių lygių pogrupių kelius ir pagal serverį izoliuotus raktus."
+      },
+      "codeberg": {
+        "tag": "Paruošta savarankiškam talpinimui",
+        "desc": "Sekite leidimus tiesiogiai iš Codeberg, Forgejo arba Gitea egzempliorių su automatiniu architektūros parinkimu."
+      },
+      "fdroid": {
+        "tag": "RFC 7396 skirtumai + TOFU",
+        "desc": "Savieji Index V2 laipsniški skirtumai su kriptografine JAR sertifikato patikra ir pasirinktiniais HTTPS saugyklų šablonais."
+      },
+      "izzy": {
+        "tag": "Pasirašytas Index V2",
+        "desc": "Vietinis versijų palyginimas be duomenų nutekėjimo pagal pasirašytus IzzyOnDroid indeksus — jūsų programų sąrašas lieka jūsų įrenginyje."
+      },
+      "apkmirror": {
+        "tag": ".apkm + Cloudflare",
+        "desc": "Tiesioginiai atsisiuntimai programoje ir padalintų .apkm paketų išpakavimas su automatiniu Cloudflare WebView ir naršyklės atsarginiu būdu."
+      },
+      "playstore": {
+        "tag": "Anoniminė delta",
+        "desc": "Tiesioginiai anoniminiai Play Store seansai įrenginyje (be išorinio paskirstymo serverio) su sumažintu įrenginio profiliu — Google paskyra nereikalinga."
+      },
+      "selfupdater": {
+        "tag": "SHA256SUMS + Beta",
+        "desc": "Tikrina oficialius GitHub leidimus su SHA256SUMS + sertifikato validavimu ir pasirinktiniu Beta kanalu."
+      }
+    },
+    "quickTest": {
+      "title": "Greitas URL testas:",
+      "placeholder": "https://github.com/owner/repo arba https://gitlab.com/group/sub/repo",
+      "ariaLabel": "Saugyklos arba parduotuvės URL",
+      "checkerLink": "Obtainium JSON tikrintuvas →",
+      "hint": "Spustelėkite šabloną arba įklijuokite bet kurį saugyklos URL",
+      "wikiLink": "Wiki →",
+      "detected": {
+        "github": {
+          "source": "GitHub Releases",
+          "msg": "Palaikoma tiesiogiai — palaiko paketines GraphQL užklausas (su PAT), failų regex filtrus ir SHA-256 patikrą."
+        },
+        "gitlab": {
+          "source": "GitLab (įsk. pogrupius)",
+          "msg": "Palaikoma tiesiogiai — apdoroja kelių lygių pogrupių kelius ir pagal serverį izoliuotus asmeninius prieigos raktus."
+        },
+        "codeberg": {
+          "source": "Codeberg / Forgejo",
+          "msg": "Palaikoma tiesiogiai — automatinis ABI parinkimas ir pasirinktinių savarankiškai talpinamų Forgejo/Gitea egzempliorių palaikymas."
+        },
+        "fdroid": {
+          "source": "F-Droid Index V2 / IzzyOnDroid",
+          "msg": "Palaikoma tiesiogiai — naudoja RFC 7396 laipsniškus skirtumus su kriptografine JAR pirštų atspaudo patikra."
+        },
+        "apkmirror": {
+          "source": "APKMirror (.apkm)",
+          "msg": "Palaikoma tiesiogiai — tiesioginiai atsisiuntimai programoje, padalintų .apkm paketų išpakavimas ir Cloudflare WebView atsarginis būdas."
+        },
+        "playstore": {
+          "source": "Google Play Store",
+          "msg": "Palaikoma anonimiškai — tikrina suderinamus atnaujinimus tiesiogiai įrenginyje be Google paskyros ar išorinio paskirstymo serverio."
+        },
+        "custom": {
+          "source": "Pasirinktinis serveris",
+          "msg": "Tai gali būti savarankiškai talpinamas GitLab, Forgejo arba pasirinktinė HTTPS F-Droid saugykla — pridėkite per Pasirinktinį saugyklos susiejimą arba F-Droid ?fingerprint= Nustatymuose."
+        }
+      }
+    },
+    "silent": {
+      "badge": "Neprivaloma • Shizuku arba Root (su)",
+      "title": "Pasirinktiniai tylūs foniniai atnaujinimai",
+      "desc": "Standartiniai Android diegimai veikia iš karto be jokio papildomo derinimo. Jei norite foninių diegimų be prisilietimo, susiekite ApkUp su Shizuku (be Root) arba įjunkite pasirinktinį Root (su) su Wi-Fi ir krovimo apsaugomis.",
+      "modeAria": "Diegimo režimas",
+      "shizukuBtn": "Shizuku (be Root)",
+      "rootBtn": "Root (su)",
+      "shizukuGuideBtn": "Shizuku nustatymo vadovas",
+      "rootGuideBtn": "Root ir fono vadovas",
+      "shizukuSteps": [
+        {
+          "title": "Paleiskite Shizuku per belaidį derinimą",
+          "desc": "Įjunkite Shizuku Android 11+ įrenginyje greičiau nei per minutę neatrakindami įkrovos tvarkyklės."
+        },
+        {
+          "title": "Suteikite ApkUp leidimą ir nustatykite apsaugas",
+          "desc": "Įjunkite tylius atnaujinimus Nustatymuose ir sukonfigūruokite tik Wi-Fi, tik kraunant ir tylos valandas."
+        },
+        {
+          "title": "Patikrintas automatinis diegimas su grąžinimo sauga",
+          "desc": "Kiekvienas APK pirmiausia praeina v2/v3 parašo ir suderinamumo patikras, su pasirinktine atsargine kopija prieš atnaujinimą."
+        }
+      ],
+      "rootSteps": [
+        {
+          "title": "Vieną kartą suteikite Superuser (su)",
+          "desc": "Pasirinkite Root (su) ApkUp Nustatymuose ir patvirtinkite Magisk / KernelSU / APatch užklausą."
+        },
+        {
+          "title": "Tiesioginis pm-install be Shizuku paslaugos",
+          "desc": "Veikia iš karto po kiekvieno paleidimo iš naujo be belaidžio derinimo ar ADB susiejimo."
+        },
+        {
+          "title": "Grąžinimas vietoje vienu bakstelėjimu",
+          "desc": "Root leidžia sklandžiai grąžinti senesnę versiją (-d) iš Atnaujinimų istorijos, jei programos atnaujinimas veikia netinkamai."
+        }
+      ]
+    }
+  },
+  "downloadsSection": {
+    "title": "Atsisiųsti ApkUp",
+    "subtitle": "Reikalinga Android 10.0 (API 29) arba naujesnė versija. GitHub Releases yra pagrindinis kanoninis rinkinys su atitinkamu SHA256SUMS.",
+    "recommended": "Rekomenduojama",
+    "cardTitle": "GitHub Releases (Tiesiogiai pasirašytas APK)",
+    "cardDesc": "Oficialus CI pasirašytas leidimo artefaktas su SHA256SUMS patikra ir integruotu savinaujinimo palaikymu.",
+    "downloadPrefix": "Atsisiųsti",
+    "downloadSuffix": "",
+    "qrCode": "QR kodas",
+    "whatsNew": "Kas naujo?",
+    "reqLine": "Android 10.0 – 17 (API 29+) • ABI: arm64-v8a, armeabi-v7a, x86_64",
+    "whyApkUp": "Kodėl ApkUp?",
+    "installUnknownApps": "Diegti nežinomas programas",
+    "googleLock": "Google 24 val. užraktas",
+    "mirrorsTitle": "Alternatyvūs veidrodžiai ir kontrolinės sumos",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store ir tiesioginė SHA-256 patikra.",
+    "mirrorsBtn": "Visi 8 veidrodžiai ir SHA-256 →",
+    "supportTitle": "Paremkite ApkUp kūrimą",
+    "supportDesc": "ApkUp yra nemokamas, be reklamų ir atvirojo kodo. Jei jis taupo jūsų laiką palaikant programas atnaujintas, apsvarstykite galimybę pažymėti saugyklą žvaigždute GitHub arba nupirkti kavos.",
+    "starOnGithub": "Žvaigždutė GitHub",
+    "shareWebsite": "Bendrinti svetainę",
+    "linkCopied": "Nuoroda nukopijuota!"
+  },
+  "permissions": {
+    "title": "Skaidrūs leidimai ir vietinis šifravimas",
+    "subtitle": "Kiekvienas Android leidimas iš AndroidManifest.xml paaiškintas paprasta kalba. Nustatymai ir pasirinktiniai raktai užšifruoti per Google Tink (AES-256-GCM).",
+    "privacyLink": "Privatumo politika →",
+    "securityLink": "Saugos architektūra →",
+    "items": {
+      "QUERY_ALL_PACKAGES": {
+        "title": "Tikrinti įdiegtas programas ir parašo sertifikatus",
+        "desc": "Naudojama griežtai tik įrenginyje įdiegtų paketų pavadinimams, versijų kodams ir v2/v3 parašo sertifikatams nuskaityti, kad ApkUp galėtų aptikti atnaujinimus ir užblokuoti sertifikatų neatitikimus prieš diegimą."
+      },
+      "REQUEST_INSTALL_PACKAGES & UPDATE_PACKAGES_WITHOUT_USER_ACTION": {
+        "title": "Diegti patikrintus APK ir sklandžius atnaujinimus",
+        "desc": "Būtina perduoti patikrintus paketus sistemos PackageInstaller arba įgaliotam Shizuku seansui ir sklandžiai pritaikyti automatinius atnaujinimus Android 12+."
+      },
+      "REQUEST_DELETE_PACKAGES": {
+        "title": "Šalinti programas ir atlikti valdomą grąžinimą be Root",
+        "desc": "Naudojama tik tada, kai aiškiai inicijuojate programos pašalinimą arba dviejų žingsnių grąžinimą be Root, kad atkurtumėte senesnę išsaugotą APK versiją."
+      },
+      "INTERNET & ACCESS_NETWORK_STATE": {
+        "title": "Gauti atnaujinimus tik iš patvirtintų šaltinių",
+        "desc": "Prieš sutikimą dėl šaltinių pirmojo paleidimo metu nevykdomos jokios išorinės užklausos. Naudojama tik įjungtiems šaltiniams užklausti per HTTPS ir vykdyti tik Wi-Fi apsaugas."
+      },
+      "FOREGROUND_SERVICE & RUN_USER_INITIATED_JOBS": {
+        "title": "Patikimi masiniai atsisiuntimai su tiesioginiu ETA",
+        "desc": "Maitina AndroidX WorkManager duomenų sinchronizavimo priekinio plano paslaugas ir naudotojo inicijuotas perdavimo užduotis, kad dideli kelių programų atnaujinimų paketai būtų sėkmingai užbaigti."
+      },
+      "POST_NOTIFICATIONS & VIBRATE": {
+        "title": "Pasirinktiniai įspėjimai apie atnaujinimus ir lytėjimo grįžtamasis ryšys",
+        "desc": "Pasirinktinis leidimas pranešti jums apie galimus atnaujinimus, foninių diegimų suvestines ir atsisiuntimo eigą su subtiliu lytėjimo grįžtamuoju ryšiu."
+      },
+      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": {
+        "title": "Pasirinktinis foninių patikrų patikimumas",
+        "desc": "Pasirinktinė išimtis, kurią galite suteikti Nustatymuose, kad agresyvūs gamintojų baterijos taupymo režimai neatidėliotų suplanuotų foninių patikrų ir tylos valandų kompensavimo užduočių."
+      },
+      "HIDE_OVERLAY_WINDOWS": {
+        "title": "Apsauga nuo paspaudimų perėmimo diegimo metu",
+        "desc": "Neleidžia kenkėjiškoms trečiųjų šalių ekrano perdangoms paslėpti jautrių diegimo ar leidimų dialogo langų, kol ApkUp yra aktyvus."
+      }
+    }
+  },
+  "faq": {
+    "title": "Dažniausiai užduodami klausimai",
+    "subtitle": "Aiškūs atsakymai apie leidimus, parašų patikras, privatumą ir perėjimą iš kitų atnaujinimo įrankių.",
+    "wikiCta": "Reikia nuoseklių vadovų? Atidarykite ApkUp Wiki →",
+    "items": [
+      {
+        "q": "Ar tyliems foniniams atnaujinimams reikia Root?",
+        "a": "Ne. ApkUp iškart palaiko Shizuku, kuris suteikia išplėstinius PackageInstaller leidimus standartinėje Android sistemoje (Android 11+ per belaidį derinimą arba ADB) be įrenginio rootinimo. Pasirinktinis Root (su) taip pat palaikomas naudotojams, kurie jau naudoja rootintus įrenginius arba nori grąžinimo vietoje vienu bakstelėjimu."
+      },
+      {
+        "q": "Ar Google Play Store tikrinimui reikalinga mano Google paskyra?",
+        "a": "Ne. ApkUp generuoja anoniminius Play Store seansus tiesiogiai įrenginyje (joks trečiosios šalies paskirstymo serveris nemato jūsų užklausų) kartu su privatumą maksimaliai saugančiu įrenginio suderinamumo profiliu (CPU ABI, Android SDK, tankis ir kalba), kad gautų suderinamus atnaujinimus be jokio asmeninio prisijungimo."
+      },
+      {
+        "q": "Kaip ApkUp apsaugo mane nuo klastotų ar nesuderinamų APK?",
+        "a": "Prieš paleidžiant bet kokį diegiklį, ApkUp kriptografiškai patikrina APK Signature Scheme v2/v3 sertifikatus pagal įdiegtą programą, validuoja SHA-256 maišas ir pasirašytus F-Droid indeksus, blokuoja versijų grąžinimą atgal, patikrina minSdk/ABI suderinamumą ir izoliuoja .apkm išpakavimą nuo Zip-Slip ir išskleidimo bombų."
+      },
+      {
+        "q": "Ar galiu perkelti savo stebimas programas iš Obtainium arba App Watcher?",
+        "a": "Taip. ApkUp turi interaktyvią Obtainium JSON importo peržiūrą (programų susiejimams, pasirinktinėms F-Droid saugykloms ir stebimųjų sąrašo kandidatams), taip pat Obtainium JSON eksportą ir tiesioginį App Watcher stebimųjų sąrašo importą."
+      },
+      {
+        "q": "Kaip veikia ApkUp savinaujinimai ir Beta kanalas?",
+        "a": "ApkUp tikrina oficialius GitHub leidimus (pagal numatymą tik stabilius) ir patikrina SHA256SUMS maišas bei parašo sertifikatus prieš atnaujindamas save. Skiltyje Nustatymai → Apie galite bet kada įjungti Beta kanalą ir išjungę švariai grįžti prie stabilios versijos."
+      },
+      {
+        "q": "Ar ApkUp renka kokią nors analitiką, strigčių žurnalus ar telemetriją?",
+        "a": "Nulį. ApkUp neturi kūrėjo serverio, reklamų, analitikos SDK ar telemetrijos. Pirmojo paleidimo šaltinių sutikimas užtikrina, kad jokios tinklo užklausos nevyktų tol, kol nepasirinksite šaltinių, o nustatymai ir raktai saugomi užšifruoti per Google Tink (AES-256-GCM)."
+      }
+    ]
+  },
+  "qrModal": {
+    "title": "Nuskaitykite, kad atsisiųstumėte Android įrenginyje",
+    "closeAria": "Uždaryti QR dialogo langą",
+    "whatsNewPrefix": "Kas naujo versijoje",
+    "fullChangelog": "Visas pakeitimų sąrašas →",
+    "hint": "Nukreipia tiesiogiai į naujausią pasirašytą GitHub Release APK."
+  },
+  "downloadsPage": {
+    "title": "Atsisiuntimai, veidrodžiai ir SHA-256 patikra — ApkUp",
+    "metaDesc": "Atsisiųskite kanoninį pasirašytą ApkUp APK iš GitHub Releases, patikrinkite SHA256SUMS kontrolines sumas ir naršykite visus 8 oficialius bei bendruomenės veidrodžius.",
+    "h1": "Atsisiuntimai, veidrodžiai ir patikra",
+    "lead": "Vieno artefakto principas: GitHub Releases pateikia kanoninį CI pasirašytą APK ir SHA-256 kontrolinę sumą. Žemiau rasite tiesioginę patikrą ir visus 8 veidrodžius.",
+    "canonicalBadge": "Kanoninis pasirašytas CI rinkinys",
+    "cardTitle": "GitHub Releases (Tiesiogiai pasirašytas APK)",
+    "cardDesc": "Universalus APK su integruotu savinaujinimo įrankiu ir kriptografine SHA-256 patikra.",
+    "downloadPrefix": "Atsisiųsti",
+    "downloadSuffix": "",
+    "whatsNew": "Kas naujo?",
+    "installUnknown": "Diegti nežinomas programas →",
+    "googleLock": "Google 24 val. užraktas →",
+    "shaTitle": "Tiesioginė SHA-256 kontrolinė suma",
+    "shaHelpAria": "Kas yra SHA-256?",
+    "shaHelpBody": "SHA-256 kontrolinė suma yra unikalus 64 simbolių skaitmeninis APK failo pirštų atspaudas. Jei buvo pakeistas ar sugadintas bent vienas baitas, maiša nesutaps.",
+    "shaHelpWiki": "Skaitykite visą vadovą Wiki →",
+    "shaLead": "Tiesioginė naujausio pasirašyto APK failo iš GitHub Releases SHA-256 maiša.",
+    "shaLoading": "Įkeliamas SHA-256…",
+    "shaUnavailable": "Kontrolinė suma nepasiekiama — atidarykite SHA256SUMS per GitHub Releases.",
+    "shaComparePlaceholder": "Įklijuokite vietinį SHA-256 patikrai…",
+    "shaCompareAria": "Įklijuokite vietinę SHA-256 maišą patikrai",
+    "shaMatch": "Sutampa ✓",
+    "shaMismatch": "Nesutampa ✕",
+    "copy": "Kopijuoti",
+    "copied": "Nukopijuota ✓",
+    "cmdTitle": "Vietinės patikros komandos",
+    "cmdHelpAria": "Kaip veikia vietinės patikros komandos?",
+    "cmdHelpBody": "Paleiskite savo OS komandą Atsisiuntimų aplanke, kad apskaičiuotumėte failo SHA-256 maišą ir palygintumėte ją su oficialia kontroline suma kairėje.",
+    "cmdHelpWiki": "Nuoseklus vadovas Wiki →",
+    "officialMirrorsTitle": "Oficialūs veidrodžiai",
+    "officialMirrorsLead": "Tiesiogiai prižiūrimi greta GitHub Releases.",
+    "communityMirrorsTitle": "Bendruomenės parduotuvės ir katalogas",
+    "communityMirrorsLead": "Trečiųjų šalių platformos ir katalogai, indeksuojantys arba talpinantys ApkUp.",
+    "mirrorBadges": {
+      "Zapstore": "Pasirašyti Nostr leidimai",
+      "GitLab Releases": "Oficialus veidrodis",
+      "APKPure": "Vėluojantys atnaujinimai",
+      "itch.io": "Tiesioginis APK atsisiuntimas",
+      "Appteka": "Pasenęs",
+      "Komi Store": "FOSS parduotuvė",
+      "AlternativeTo": "Atsiliepimai ir informacija",
+      "Amazon Appstore": "Pasenęs"
+    },
+    "mirrorDescs": {
+      "Zapstore": "Decentralizuota Nostr pagrįsta Android programų parduotuvė su kriptografiniais kūrėjų parašais.",
+      "GitLab Releases": "Visiškas šaltinio kodo veidrodis ir automatizuotas leidimų veidrodis, sinchronizuojamas iš main.",
+      "APKPure": "Trečiosios šalies APK veidrodis su rankinės peržiūros eile; atnaujinimai gali vėluoti.",
+      "itch.io": "Nepriklausomo platinimo puslapis su tiesioginiu APK atsisiuntimu ir versijos pastabomis.",
+      "Appteka": "Senas įrašas — nebegalioja ir nebegauna naujų rinkinių. Pirmenybę teikite GitHub Releases.",
+      "Komi Store": "Bendruomenės kuruojama FOSS Android programų parduotuvė.",
+      "AlternativeTo": "Bendruomenės atsiliepimai, funkcijų žymos ir atvirojo kodo alternatyvų sąrašas.",
+      "Amazon Appstore": "Senas įrašas — nebegauna naujų rinkinių. Pirmenybę teikite GitHub Releases."
+    }
+  },
+  "changelogPage": {
+    "title": "Kas naujo? — ApkUp",
+    "metaDesc": "Mėnesinė leidimų istorija, sinchronizuota iš paskelbto ApkUp programos pakeitimų žurnalo.",
+    "h1": "Kas naujo?",
+    "lead": "Mėnesinė leidimų istorija, sinchronizuota iš paskelbto ApkUp programos pakeitimų žurnalo. Spustelėkite bet kurį mėnesį žemiau, kad išskleistumėte arba sutrauktumėte.",
+    "langNote": "Žemiau esančios leidimų pastabos rodomos anglų kalba (paskelbto programos pakeitimų žurnalo kalba).",
+    "filterAria": "Filtruoti leidimus",
+    "filterAll": "Visi leidimai",
+    "filterFeature": "Funkcijų atnaujinimas",
+    "filterPatch": "Pataisa ir taisymas",
+    "searchPlaceholder": "Filtruoti pakeitimų žurnalą…",
+    "searchAria": "Filtruoti pakeitimų žurnalą",
+    "releasesWord": "leidimai"
+  },
+  "comparePage": {
+    "title": "Kodėl ApkUp? Palyginimas ir šaltinių tikrintuvas — ApkUp",
+    "metaDesc": "Palyginkite ApkUp su Obtainium, Aurora Store ir F-Droid bei išbandykite savo Obtainium JSON eksportą 100% neprisijungę.",
+    "h1": "Kodėl ApkUp? Funkcijų palyginimas",
+    "lead": "Kaip ApkUp sujungia automatinę kelių šaltinių paiešką, kriptografinę patikrą ir Obtainium sąveikumą, palyginti su atskirais atnaujinimo įrankiais ir parduotuvėmis.",
+    "thCapability": "Galimybė / Funkcija",
+    "rows": [
+      {
+        "cap": "Atnaujinimų paieška be konfigūracijos jau įdiegtoms programoms",
+        "apkup": "✓ Automatinė (7 šaltiniai)",
+        "obt": "✕ Rankinis URL kiekvienai programai",
+        "aur": "✓ Tik Play Store",
+        "fdr": "✓ Tik F-Droid"
+      },
+      {
+        "cap": "Suvienyta ekosistema (Play Store + FOSS + Git platformos + APKMirror vienoje programoje)",
+        "apkup": "✓ Viskas kartu",
+        "obt": "◐ Be Play Store",
+        "aur": "✕ Tik Play Store",
+        "fdr": "✕ Tik F-Droid"
+      },
+      {
+        "cap": "Anoniminiai Google Play Store atnaujinimai be Google paskyros",
+        "apkup": "✓ Integruota (Aurora Delta)",
+        "obt": "✕ Nepalaikoma",
+        "aur": "✓ Integruota",
+        "fdr": "✕ Nepalaikoma"
+      },
+      {
+        "cap": "Tiesioginiai APKMirror atsisiuntimai programoje ir padalintų .apkm paketų diegimas",
+        "apkup": "✓ Savasis + Cloudflare WebView",
+        "obt": "◐ Tik versijų sekimas",
+        "aur": "✕ Nepalaikoma",
+        "fdr": "✕ Nepalaikoma"
+      },
+      {
+        "cap": "F-Droid Index V2 laipsniški skirtumai (RFC 7396) ir X.509 TOFU sertifikatų prisegimas",
+        "apkup": "✓ Savasis Index V2 + skirtumai",
+        "obt": "◐ Viso indekso atsisiuntimas",
+        "aur": "✕ Nepalaikoma",
+        "fdr": "✓ Savasis Index V2"
+      },
+      {
+        "cap": "Paketinės GitHub GraphQL užklausos, įdėtieji GitLab pogrupiai ir Codeberg/Forgejo",
+        "apkup": "✓ Visiškas palaikymas + Regex filtrai",
+        "obt": "✓ REST API + Regex",
+        "aur": "✕ Nepalaikoma",
+        "fdr": "✕ Nepalaikoma"
+      },
+      {
+        "cap": "Visuotinis šaltinių prioritetas (vilkti ir numesti) ir kiekvienos programos šaltinio prisegimas su atsarginiu",
+        "apkup": "✓ Prioritetas + prisegimas",
+        "obt": "✕ Vienas šaltinis programai",
+        "aur": "✕ Vienas šaltinis",
+        "fdr": "◐ Tik saugyklos prioritetas"
+      },
+      {
+        "cap": "APK Signature Scheme v2/v3 patikra prieš diegimą ir apsauga nuo versijos grąžinimo",
+        "apkup": "✓ apksig patikra prieš diegimą",
+        "obt": "◐ Tik Android OS užklausa",
+        "aur": "◐ Tik Android OS užklausa",
+        "fdr": "✓ Saugyklos indekso parašas"
+      },
+      {
+        "cap": "Automatinės vietinės APK grąžinimo kopijos (įskaitant padalintus APK) prieš atnaujinant",
+        "apkup": "✓ Iki 2 GB + grąžinimas 1 bakstelėjimu",
+        "obt": "✕ Nepasiekiama",
+        "aur": "✕ Nepasiekiama",
+        "fdr": "◐ Tik saugyklos archyvas"
+      },
+      {
+        "cap": "minSdk ir CPU ABI architektūros suderinamumo apsauga prieš diegimą",
+        "apkup": "✓ Apsaugo nuo diegimo ciklų",
+        "obt": "◐ Failo pavadinimo derinimas",
+        "aur": "✓ Įrenginio profilis",
+        "fdr": "✓ Indekso metaduomenys"
+      },
+      {
+        "cap": "Atskirų programų ir visuotiniai išankstinių leidimų kanalai (Beta, RC, Alpha, Nightly)",
+        "apkup": "✓ 4 tikslūs kanalai",
+        "obt": "◐ Bendras išankstinių leidimų jungiklis",
+        "aur": "✕ Tik stabilus / Play kanalas",
+        "fdr": "◐ Nestabilus jungiklis"
+      },
+      {
+        "cap": "Tylūs foniniai atnaujinimai per Shizuku (be Root) ir pasirinktinį Root (su)",
+        "apkup": "✓ Shizuku + Root (su)",
+        "obt": "✓ Shizuku + Root",
+        "aur": "✓ Shizuku + Root",
+        "fdr": "✓ Shizuku / Privileged Ext."
+      },
+      {
+        "cap": "Aktyvūs foniniai laiko langai, tylos valandos ir Wi-Fi / krovimo apsaugos",
+        "apkup": "✓ Laiko langai + kompensavimas",
+        "obt": "◐ Intervalas + Wi-Fi/krovimas",
+        "aur": "◐ Tik intervalas",
+        "fdr": "◐ Tik Wi-Fi / krovimas"
+      },
+      {
+        "cap": "Neįdiegtų programų stebimųjų sąrašas + Obtainium ir App Watcher importas/eksportas",
+        "apkup": "✓ Dvikryptis Obtainium + Watcher",
+        "obt": "✓ Tik sekamos programos + JSON",
+        "aur": "✕ Nėra Obtainium sinchronizavimo",
+        "fdr": "✕ Nėra Obtainium sinchronizavimo"
+      },
+      {
+        "cap": "Pavienių .apk arba padalintų .apks paketų eksportas į bet kurį SAF aplanką ir 24 val. podėlis",
+        "apkup": "✓ Išsaugoti APK / .apks + 24 val. podėlis",
+        "obt": "◐ Standartinis atsisiuntimų aplankas",
+        "aur": "✓ Eksportuoti paketą",
+        "fdr": "◐ Tik podėlis"
+      },
+      {
+        "cap": "Aparatinės įrangos apsaugotas Google Tink AES-256-GCM raktų šifravimas ir serverių izoliacija",
+        "apkup": "✓ Android Keystore AES-256",
+        "obt": "◐ Programos saugykla",
+        "aur": "◐ Programos saugykla",
+        "fdr": "✓ Raktai nereikalingi"
+      }
+    ],
+    "checkerTitle": "Obtainium ir šaltinių tikrintuvas",
+    "checkerLead": "100% neprisijungus jūsų naršyklėje — niekas neįkeliama. Įklijuokite Obtainium JSON eksportą arba pasirinkite failą, kad pamatytumėte, kaip ApkUp susieja jūsų programas ir pasirinktines F-Droid saugyklas.",
+    "chooseFile": "Pasirinkti Obtainium JSON failą",
+    "loadSample": "Įkelti pavyzdinį eksportą",
+    "textareaAria": "Obtainium JSON eksporto turinys",
+    "report": {
+      "invalidJson": "Neteisingas JSON formatas. Patikrinkite savo Obtainium eksportą.",
+      "appsFound": "išanalizuotų programų",
+      "supported": "Palaikoma",
+      "custom": "Pasirinktinis / Atsarginis",
+      "empty": "JSON nerastas apps masyvas."
+    }
+  },
+  "privacyPage": {
+    "title": "Privatumo politika — ApkUp",
+    "metaDesc": "Nulinė telemetrija, saugojimas įrenginyje ir užšifruotų prisijungimo duomenų detalės ApkUp programai.",
+    "h1": "Privatumo politika",
+    "lead": "Paskutinį kartą atnaujinta: 2026 m. lapkričio 24 d. • Parengta pagal PRIVACY.md ApkUp saugykloje.",
+    "onDeviceBadge": "✓ 100% įrenginyje",
+    "onDeviceItems": [
+      "Programų nuskaitymas, versijų derinimas ir SHA-256 patikra",
+      "Aparatinės įrangos apsaugoti Google Tink (AES-256-GCM) raktai"
+    ],
+    "neverSentBadge": "✕ Niekada nesiunčiama",
+    "neverSentItems": [
+      "Nulis telemetrijos, strigčių sekimo ar reklamos ID",
+      "Jokių kūrėjo serverių, naudotojų paskyrų ar analitikos"
+    ],
+    "s1Title": "1. Jokių kūrėjo serverių, analitikos ar reklamų",
+    "s1Items": [
+      "Jokių ApkUp serverių, tarpinių serverių ar duomenų bazių, registruojančių naudotojų užklausas ar IP adresus.",
+      "Jokios registracijos, naudotojų paskyrų, strigčių sekiklių (Firebase, Sentry, Crashlytics) ar elgsenos telemetrijos.",
+      "Niekada nerenka IMEI, aparatūros serijos numerių, MAC adresų ar reklamos ID."
+    ],
+    "s2Title": "2. Aiškus šaltinių sutikimas ir tinklo veikla",
+    "s2Items": [
+      "Pirmojo paleidimo metu ApkUp parodo sutikimo dialogo langą Pasirinkite atnaujinimų šaltinius — prieš tai nevykdoma jokių išorinių užklausų.",
+      "F-Droid ir IzzyOnDroid indeksai atsisiunčiami ir lyginami vietoje jūsų įrenginyje, nesiunčiant jūsų programų sąrašo.",
+      "Google Play patikros generuoja anoniminius seansus tiesiogiai įrenginyje be trečiosios šalies paskirstymo serverio, naudodamos minimalų suderinamumo profilį — nenaudojama jokia asmeninė Google paskyra."
+    ],
+    "s3Title": "3. Užšifruota vietinė saugykla ir auditas",
+    "s3Body": "Visi nustatymai, susiejimai ir pasirinktiniai API raktai ramybės būsenoje užšifruoti per Google Tink (AES-256-GCM), palaikomą Android Keystore. Atsarginės kopijos debesyje ir nešifruotas HTTP yra išjungti.",
+    "s4Title": "4. Papildoma svetainė (durcheins.github.io/apkup)",
+    "s4Items": [
+      "Statiškai talpinama GitHub Pages (github.io) be jokių pirmosios šalies sekimo slapukų, analitikos SDK ar reklamų tinklų.",
+      "Paramos skyriuje įterptas oficialus tiesioginis GitHub Sponsors mygtukas (<iframe> iš github.com/sponsors/DurchEins/button), kuris įkeliant siunčia naršyklės užklausą į GitHub.",
+      "Pasirinktinės kliento pusės GitHub API (api.github.com) užklausos gauna naujausio leidimo metaduomenis ir žvaigždučių skaičių; Google Fonts teikia puslapio tipografiją."
+    ],
+    "viewGithub": "Žiūrėti PRIVACY.md GitHub"
+  },
+  "securityPage": {
+    "title": "Saugos politika — ApkUp",
+    "metaDesc": "Palaikomos versijos, kriptografinė APK parašo ir SHA-256 patikra bei atsakingas pažeidžiamumų pranešimas ApkUp programai.",
+    "shieldBadge": "Nulis sekimo • APK parašas v2/v3",
+    "h1": "Saugos politika ir architektūra",
+    "lead": "Išsami saugos dokumentacija pagal SECURITY.md — apimanti palaikomas versijas, kriptografinę patikrą ir atsakingą pažeidžiamumų atskleidimą.",
+    "supportedTitle": "Palaikomos versijos",
+    "supportedLead": "Aktyviai teikiame saugos pataisas šioms ApkUp versijoms:",
+    "thVersion": "Versija",
+    "thStatus": "Būsena",
+    "orNewer": "arba naujesnė",
+    "statusSupported": "✓ Palaikoma",
+    "statusEol": "✕ Palaikymas baigtas",
+    "archTitle": "Daugiasluoksnė saugos architektūra",
+    "archLead": "ApkUp vykdo daugiasluoksnę patikrą kiekviename atnaujinimo gyvavimo ciklo etape:",
+    "pillars": [
+      {
+        "badge": "apksig v2 / v3",
+        "title": "Kriptografinė APK parašo patikra",
+        "body": "Prieš perduodamas bet kokį atsisiųstą APK arba padalintą .apkm paketą PackageInstaller, Shizuku arba Root (su), ApkIntegrityVerifier patikrina APK Signature Scheme v2/v3 parašo sertifikatus pagal šiuo metu įdiegtą programą ir blokuoja sertifikatų neatitikimus ar versijų grąžinimus atgal."
+      },
+      {
+        "badge": "SHA-256 + X.509 TOFU",
+        "title": "Pasirašyti F-Droid / IzzyOnDroid indeksai ir SHA-256 kontrolinės sumos",
+        "body": "Saugyklų indeksai (entry.jar / index-v1.jar) tikrinami pagal prisegtus 64 šešioliktainius SHA-256 X.509 parašo sertifikatų pirštų atspaudus, o atsisiųsti APK (įskaitant ApkUp savinaujinimus per SHA256SUMS) patvirtinami pagal numatomas SHA-256 maišas."
+      },
+      {
+        "badge": "Zip-Slip apsauga + cacheDir",
+        "title": "Sustiprinta archyvų ir saugyklos izoliacija",
+        "body": "Visi atsisiuntimai laikomi privačioje vidinėje programos saugykloje (cacheDir), padalinti .apkm paketai taiko griežtas Zip-Slip ir išskleidimo bombų ribas, o nešifruotas HTTP srautas bei atsarginės kopijos debesyje yra griežtai išjungti."
+      },
+      {
+        "badge": "Google Tink AES-256-GCM",
+        "title": "Užšifruoti duomenys ir serverių izoliacija",
+        "body": "Vietiniai nustatymai ir pasirinktiniai raktai ramybės būsenoje šifruojami naudojant Google Tink (AES-256-GCM per Android Keystore). Autorizacijos antraštės griežtai prisegamos prie tikslinių API serverių ir pašalinamos peradresavimų tarp skirtingų serverių metu."
+      }
+    ],
+    "disclosureTitle": "Pranešimas apie pažeidžiamumą",
+    "disclosureBody": "Jei aptikote galimą saugos pažeidžiamumą ApkUp viduje (ypač susijusį su APK parašo patikra, .apkm archyvo išpakavimu, Shizuku IPC / pasirinktiniu Root su vykdymu, prisijungimo duomenų saugojimu ar tinklo perdavimu), prašome NEATSKLEISTI jo per viešas GitHub problemas, diskusijas ar socialinius tinklus.",
+    "disclosureSteps": [
+      "Naudokite konfidencialią GitHub funkciją Private Vulnerability Reporting.",
+      "Detaliai aprašykite problemą, atkūrimo žingsnius, paveiktas versijas ir pridėkite koncepcijos įrodymą, jei turite.",
+      "Gautus pranešimus peržiūrėsime nedelsdami, ištirsime mastą ir išleisime pataisą prieš bet kokį viešą atskleidimą."
+    ],
+    "reportBtn": "Pranešti apie pažeidžiamumą (konfidencialiai)",
+    "viewGithub": "Žiūrėti SECURITY.md GitHub"
+  },
+  "sideloadingPage": {
+    "title": "Diegti nežinomas programas (APK sideloading) — ApkUp",
+    "metaDesc": "Nuoseklus vadovas, kaip įjungti Diegti nežinomas programas Android 10–17, naudoti Shizuku arba ADB tyliems atnaujinimams ir tvarkytis su Google 24 valandų patikros užraktu.",
+    "badge": "Android 10 – 17 • Sideloading vadovas",
+    "h1": "Nežinomų programų diegimas Android sistemoje",
+    "lead": "Kaip įjungti Android leidimą „Diegti nežinomas programas“ per 30 sekundžių — arba naudoti Shizuku, ADB ar Root tyliems foniniams atnaujinimams.",
+    "way1Badge": "Standartinis Android • 30 sekundžių",
+    "way1Title": "Klasikinis leidimas „Diegti nežinomas programas“",
+    "way1Steps": [
+      {
+        "title": "Atsisiųskite ir atidarykite naujausią pasirašytą APK",
+        "bodyBefore": "Atsisiųskite naujausią pasirašytą .apk(Up) failą per mūsų",
+        "bodyLink": "Atsisiuntimų puslapį",
+        "bodyAfter": "arba GitHub Releases ir bakstelėkite failą naršyklėje arba failų tvarkyklėje."
+      },
+      {
+        "title": "Įjunkite „Leisti iš šio šaltinio“",
+        "body": "Kai Android paprašys, bakstelėkite Nustatymai, įjunkite Leisti iš šio šaltinio savo naršyklei ir bakstelėkite Įdiegti."
+      },
+      {
+        "title": "Vieną kartą suteikite leidimą ApkUp",
+        "body": "Pirmojo programos atnaujinimo metu ApkUp viduje suteikite tą patį leidimą ApkUp vieną kartą — arba naudokite Shizuku/Root visiškai tyliems foniniams atnaujinimams."
+      }
+    ],
+    "powerTitle": "Pažangaus naudotojo kelias per Shizuku arba ADB",
+    "powerDesc": "Diegimas per Shizuku (belaidis derinimas Android 11+), adb install -r ApkUp.apk iš kompiuterio arba Root (su) tiesiogiai naudoja Android kūrėjo paketų diegimo konvejerį.",
+    "generalWiki": "Bendrasis Wiki →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "lockBadge": "⚠ Įspėjimas • 2026 / 2027 užraktas",
+    "lockTitle": "Užblokavo Google 24 val. kūrėjo užraktas?",
+    "lockDesc": "Google Play Protect įveda privalomą kūrėjo tapatybės patikrą ir 24 valandų Kūrėjo parinkčių laukimą. Sužinokite, kaip visam laikui atrakinti nepatvirtintus APK ir kodėl palaikome Keep Android Open.",
+    "lockBtn": "⚠ 24 val. užraktas ir Keep Android Open →"
+  },
+  "googleLockPage": {
+    "title": "⚠ Google 24 val. sideloading užraktas ir Keep Android Open — ApkUp",
+    "metaDesc": "Išsami analizė ir nuolatinio atrakinimo vadovas Google 2026/2027 m. Android kūrėjų patikros 24 valandų sideloading užraktui, poveikis naudotojams, ADB/Shizuku sprendimai ir Keep Android Open.",
+    "backLink": "← Atgal į Nežinomų programų diegimą",
+    "alertPill": "KRITINIS ĮSPĖJIMAS • 2026 / 2027 ANDROID UŽRAKINIMAS",
+    "countdownPill": "Visuotinis diegimas: 2027 m. sausis",
+    "h1": "Google 24 val. kūrėjo užraktas ir Keep Android Open",
+    "lead": "Android susiduria su didžiausiu sideloading apribojimu per visą savo istoriją. Nuo 2026 m. rugsėjo 30 d. (bandomieji regionai) ir visame pasaulyje 2027 m. sausį Google Play Protect blokuoja APK iš kūrėjų, nepateikusių Google asmens dokumento ir paketų raktų — versdamas naudotojus pereiti per paslėptą 24 valandų laukimą Kūrėjo parinktyse.",
+    "jumpStepsBtn": "Atrakinti 24 val. užraktą žingsnis po žingsnio ↓",
+    "joinKaoBtn": "Prisijungti prie Keep Android Open ↗",
+    "shareBtn": "Bendrinti ir įspėti kitus ↗",
+    "checkerBadge": "2 paspaudimų patikra",
+    "checkerTitle": "Ar mane paveiks Google 24 val. užraktas?",
+    "checkerQ1": "1. Įrenginys naudoja Google Play Services / Play Protect?",
+    "checkerQ1Yes": "Taip (standartinis Android)",
+    "checkerQ1No": "Ne (GrapheneOS / Lineage / DeGoogled)",
+    "checkerQ2": "2. Kaip diegiate ApkUp / FOSS programas?",
+    "checkerQ2Apk": "Bakstelėdami APK tiesiogiai telefone",
+    "checkerQ2Adb": "ADB / Shizuku / Root (su)",
+    "checkerResultAffected": "⚠ Paveikta: vieną kartą atlikite 4 žingsnių „Leisti neribotai“ atrakinimą žemiau.",
+    "checkerResultAdb": "✓ Apeita: ADB / Shizuku / Root diegimai apeina Play Protect 24 val. užraktą.",
+    "checkerResultDeGoogled": "✓ Nepaveikta: įrenginiai be Google Play Services neturi 24 val. užrakto.",
+    "factsBadge": "Diegimas ir faktai",
+    "factsHeading": "Ką Google įdiegia — ir kada",
+    "facts": [
+      {
+        "date": "2026-09-30",
+        "title": "Aktyvus bandomasis vykdymas",
+        "body": "Google Play Protect pradėjo taikyti privalomą kūrėjų patikrą pirmosiose bandomosiose šalyse (įskaitant Braziliją, Indoneziją, Singapūrą ir Tailandą), pagal numatymą blokuodamas neregistruotus APK."
+      },
+      {
+        "date": "01 / 2027",
+        "title": "Visuotinis Play Protect diegimas",
+        "body": "Nuo 2027 m. sausio mėn. Google Play Services išplatina šį apribojimą visame pasaulyje sertifikuotiems Android išmaniesiems telefonams — net ir programoms, niekada neplatintoms per Play Store."
+      },
+      {
+        "date": "ID + RAKTAS",
+        "title": "Privalomas dokumentas ir paketo susiejimas",
+        "body": "Nepriklausomi autoriai privalo įkelti valstybinį asmens dokumentą, sumokėti registracijos mokestį ir susieti kiekvienos programos paketo ID bei parašo sertifikatą su centriniu Google registru."
+      }
+    ],
+    "whyBadge": "⚠ Kodėl tai svarbu",
+    "whyHeading": "Nuo atviro kompiuterio prie užrakinto vartininko",
+    "whyItems": [
+      {
+        "title": "1. Prarandate savo aparatinės įrangos kontrolę",
+        "body": "Jūs nusipirkote ir turite savo išmanųjį telefoną, tačiau Google Play Protect nuotoliniu būdu sprendžia, kokia programinė įranga gali veikti, nebent pereisite per 24 valandų laukimo lanką."
+      },
+      {
+        "title": "2. Slopinantis poveikis nepriklausomoms ir privatumo programoms",
+        "body": "Entuziastai, saugumo tyrėjai, studentai ir į privatumą orientuoti kūrėjai, kurie negali ar nenori perduoti Google asmens dokumentų, automatiškai pažymimi kaip „nepatvirtinti“ ir gąsdinančiai blokuojami."
+      },
+      {
+        "title": "3. Kliūtys, sukurtos grąžinti naudotojus į Play Store",
+        "body": "Tikros kenkėjiškų programų patikros vyksta per kriptografinius parašus ir atkuriamą šaltinio kodą — o ne slepiant išjungiklį Kūrėjo parinktyse su 24 valandų laukimu ir 7 dienų automatinio atstatymo spąstais."
+      }
+    ],
+    "kaoTitle": "Paremkite Keep Android Open",
+    "kaoBody": "Koalicija Keep Android Open dokumentuoja diegimą, telkia kūrėjus ir naudotojus visame pasaulyje bei didina sąmoningumą apie atviras mobiliąsias ekosistemas. Bendrinkite kampaniją arba sužinokite daugiau jų svetainėje.",
+    "kaoBannerBtn": "Kampanijos juosta ↗",
+    "impactBadge": "Kasdienis poveikis • Išėjimai",
+    "impactTitle": "Ką tai reiškia jums kaip naudotojui",
+    "impactBody": "Neatrakindami Kūrėjo parinkčių, tiesioginių APK iš GitHub, GitLab, Codeberg ar nepriklausomų svetainių bakstelėjimą gali užblokuoti Play Protect. Kai po 24 val. pasirinksite Leisti neribotai — arba atnaujinsite per ADB, Shizuku ar Root (su) — ApkUp toliau veiks be apribojimų.",
+    "wikiChapterBtn": "Wiki skyrius →",
+    "rootBtn": "Root →",
+    "shizukuBtn": "Shizuku →",
+    "unlockBadge": "Kūrėjo parinktys • Nuolatinis atrakinimas",
+    "unlockHeading": "Kaip visam laikui atrakinti „Nepatvirtintų kūrėjų programos“",
+    "unlockLead": "Atlikite šiuos tikslius 4 žingsnius vieną kartą kiekviename įrenginyje, kad toliau diegtumėte ApkUp ir nepriklausomas atvirojo kodo programas be būsimų blokavimų (spustelėkite/bakstelėkite kiekvieną žingsnį, kad pažymėtumėte):",
+    "checklistProgress": "Sąrašo pažanga",
+    "resetBtn": "Atstatyti",
+    "steps": [
+      {
+        "title": "Įjunkite Kūrėjo parinktis (7× Rinkinio numeris)",
+        "body": "Atidarykite Nustatymai → Apie telefoną (Samsung: Programinės įrangos informacija) ir bakstelėkite Rinkinio numerį 7 kartus, kol Android patvirtins „Dabar esate kūrėjas!“.",
+        "chips": [
+          "Nustatymai",
+          "Apie telefoną",
+          "Rinkinio numeris (7×)"
+        ],
+        "toast": "🎉 Dabar esate kūrėjas!"
+      },
+      {
+        "title": "Įjunkite „Nepatvirtintų kūrėjų programos“",
+        "body": "Atidarykite Nustatymai → Sistema → Kūrėjo parinktys (arba ieškokite Kūrėjo parinktys Nustatymuose), raskite Nepatvirtintų kūrėjų programos ir įjunkite Leisti nepatvirtintų kūrėjų programas.",
+        "chips": [
+          "Sistema",
+          "Kūrėjo parinktys",
+          "Nepatvirtinti kūrėjai"
+        ]
+      },
+      {
+        "title": "Patvirtinkite užrakto ekraną ir paleiskite įrenginį iš naujo",
+        "body": "Paraginti patvirtinkite užrakto ekrano PIN kodą, grafinį raktą arba biometriją, tada paleiskite išmanųjį telefoną iš naujo. Privalomas 24 valandų atgalinio skaičiavimo laikmatis prasideda iškart po paleidimo iš naujo.",
+        "icsBtn": "📅 Išsaugoti 24 val. kalendoriaus priminimą (.ics)"
+      },
+      {
+        "title": "Po 24 valandų: pasirinkite „Leisti neribotai“",
+        "body": "Praėjus 24 valandoms grįžkite į Kūrėjo parinktys → Nepatvirtintų kūrėjų programos ir pasirinkite Leisti neribotai."
+      }
+    ],
+    "trapTitle": "⚠ Saugokitės 7 dienų atstatymo spąstų!",
+    "trapBody": "Android siūlo laikiną 7 dienų parinktį šalia Leisti neribotai. Jei pasirinksite 7 dienas, po savaitės Android automatiškai vėl įjungs užraktą — priversdamas jus laukti dar visas 24 valandas. Visada rinkitės Leisti neribotai!",
+    "trapTab7d": "Jei pasirinksite „7 dienos“",
+    "trapTabForever": "Jei pasirinksite „Leisti neribotai“",
+    "trapRes7d": "1–7 dienos: Leidžiama → 8 diena: ✕ Vėl automatiškai užrakinta (+24 val. naujas laukimas!)",
+    "trapResForever": "1+ diena: ✓ Visam laikui atrakinta — jokių 7 dienų atstatymų!",
+    "compareBadge": "Palyginimas",
+    "compareHeading": "Užrakintas Play Protect vs. Atrakinta / ADB ir Shizuku",
+    "compareThScenario": "Scenarijus",
+    "compareThLocked": "Su aktyviu 24 val. užraktu",
+    "compareThSafe": "Atrakinta / ADB / Shizuku",
+    "compareRows": [
+      {
+        "scenario": "Tiesioginis APK iš naršyklės",
+        "locked": "✕ Užblokuota, jei kūrėjas neturi Google ID",
+        "safe": "✓ Diegiama įprastai"
+      },
+      {
+        "scenario": "ApkUp kelių šaltinių atnaujinimai",
+        "locked": "⚠ Play Protect blokuoja nepatvirtintus APK",
+        "safe": "✓ Visi 7 šaltiniai veikia sklandžiai"
+      },
+      {
+        "scenario": "ADB / Shizuku / Root (su)",
+        "locked": "✓ Kūrėjo kanalas lieka atviras",
+        "safe": "✓ Tylūs foniniai atnaujinimai"
+      }
+    ],
+    "adbHeading": "Greitas kūrėjo išėjimas (be 24 val. laukimo)",
+    "adbLead": "Jei negalite laukti 24 valandų, galite iš karto įdiegti ApkUp iš bet kurio kompiuterio per ADB (USB arba belaidį derinimą), o tada įjungti Shizuku arba Root ApkUp viduje:",
+    "copy": "Kopijuoti",
+    "copied": "Nukopijuota ✓",
+    "backUnknownBtn": "← Nežinomų programų vadovas",
+    "generalWikiBtn": "Bendrasis Wiki →",
+    "quickJump": "24 val. sprendimas ↓"
+  },
+  "wikiPage": {
+    "title": "Wiki ir vadovai — ApkUp",
+    "metaDesc": "Išsami 22 skyrių ApkUp informacinė dokumentacija apie atnaujinimų šaltinius, F-Droid Index V2, PAT raktus, tylius Shizuku ir Root atnaujinimus, Obtainium JSON importą, sideloading, Google 24 val. užraktą ir trikčių šalinimą.",
+    "h1": "ApkUp Wiki ir dokumentacija",
+    "lead": "Visi 22 oficialūs vadovai vienoje paieškoje pasiekiamoje vietoje — perjunkite skyrius kairėje arba ieškokite visose temose žemiau.",
+    "langNote": "Pastaba: išsamūs žemiau pateikti informaciniai straipsniai yra sinchronizuoti iš angliškojo GitHub Wiki. Skyrių santraukos, greitosios pradžios žingsniai ir lentelės yra išversti į jūsų kalbą.",
+    "searchPlaceholder": "Ieškoti visuose 22 vadovuose (pvz., Shizuku, 24h, SHA-256, Cloudflare, 403, Obtainium)…",
+    "searchAria": "Ieškoti Wiki vadovuose",
+    "prevMatchAria": "Ankstesnis atitikmuo",
+    "nextMatchAria": "Kitas atitikmuo",
+    "tocBtn": "Turinys (12 skyrių)",
+    "techGroup": "Techninė apžvalga",
+    "minRead": "min. skaitymo",
+    "openOnGithub": "Skaityti visą straipsnį GitHub Wiki ↗",
+    "chapters": {
+      "home": {
+        "title": "Apžvalga ir greitoji pradžia",
+        "lead": "ApkUp yra kliento pusės kelių šaltinių Android programų atnaujinimo įrankis, skirtas Android 10–17 (API 29+). Jis tikrina, tvirtina ir diegia atnaujinimus 7 ekosistemose be telemetrijos ar kūrėjo serverių.",
+        "cards": [
+          {
+            "badge": "Pirmiausia sutikimas",
+            "title": "Nulis tinklo užklausų prieš pasirenkant šaltinius",
+            "body": "Pirmojo paleidimo metu ApkUp rodo aiškų dialogo langą Pasirinkite atnaujinimų šaltinius. Per HTTPS užklausiami tik jūsų įjungti šaltiniai."
+          },
+          {
+            "badge": "3 pagrindiniai skirtukai",
+            "title": "Programos, Atnaujinimai ir Nustatymai",
+            "body": "Tvarkykite įdiegtas naudotojo/sistemos programas bei stebimųjų sąrašo įrašus skiltyje Programos, vykdykite pavienius ar masinius atnaujinimus skiltyje Atnaujinimai ir konfigūruokite šaltinius, tvarkaraščius bei kopijas Nustatymuose."
+          },
+          {
+            "badge": "apksig v2/v3",
+            "title": "Kriptografinė parašo ir ABI apsauga",
+            "body": "Kiekvienas atsisiųstas APK arba .apkm paketas prieš diegimą patikrinamas pagal įdiegtą parašo sertifikatą, minSdk ir CPU ABI."
+          },
+          {
+            "badge": "Android 10–17 ir 9 kalbos",
+            "title": "Reikalavimai, kalbos ir pasirinktinis automatizavimas",
+            "body": "Veikia Android 10.0+ (API 29+) 9 kalbomis (EN, DE, ES, FR, IT, JA, PT, RU, ZH-CN). Veikia per standartines Android užklausas arba tyliai su Shizuku / Root (su)."
+          }
+        ],
+        "stepsTitle": "Greitoji pradžia per 3 žingsnius pirmą kartą paleidus",
+        "steps": [
+          {
+            "title": "Pasirinkite aktyvius atnaujinimų šaltinius",
+            "body": "Įjunkite F-Droid/IzzyOnDroid, GitHub, GitLab, Codeberg, APKMirror arba Google Play Store įvadiniame lange (bet kada keičiama Nustatymuose)."
+          },
+          {
+            "title": "Nustatykite šaltinių prioritetą ir pasirinktinį prisegimą",
+            "body": "Vilkdami surikiuokite pageidaujamą šaltinių tvarką Nustatymuose (pvz., GitHub → F-Droid → Play Store → APKMirror) arba prisekite konkrečias programas skiltyje Programos."
+          },
+          {
+            "title": "Nuskaitykite ir atnaujinkite (interaktyviai arba tyliai)",
+            "body": "Patraukite, kad atnaujintumėte skiltyje Atnaujinimai, peržiūrėkite leidimo pastabas arba išsaugokite APK per Išsamiau ir įdiekite atskiras programas arba bakstelėkite Įdiegti viską."
+          }
+        ]
+      },
+      "sources": {
+        "title": "Atnaujinimų šaltiniai, saugyklų susiejimas ir parašų apsauga",
+        "lead": "Kaip ApkUp užklausia kiekvieną šaltinį, kaip veikia pasirinktiniai 3 krypčių saugyklų susiejimai ir kodėl keičiant ekosistemas atsiranda parašų neatitikimų.",
+        "cards": [
+          {
+            "badge": "Prioritetas ir prisegimas",
+            "title": "Visuotinė prioriteto tvarka su automatiniu atsarginiu šaltiniu",
+            "body": "ApkUp vertina įjungtus šaltinius pagal jūsų vilkdami nustatytą prioriteto sąrašą. Programos prisegimas pirmenybę teikia tam šaltiniui ir tvarkingai grįžta prie atsarginio, jei ten atnaujinimo nerasta."
+          },
+          {
+            "badge": "3 krypčių susiejimas",
+            "title": "Pasirinktinės GitHub, GitLab ir Codeberg / Forgejo nuorodos",
+            "body": "Susiekite bet kurią įdiegtą ar stebimą programą su savininkas/saugykla, kelių lygių GitLab pogrupiais (grupė/pogrupis/projektas) arba savarankiškai talpinamais GitLab/Forgejo egzemplioriais."
+          },
+          {
+            "badge": "Failų filtravimas",
+            "title": "ABI derinimas, FOSS variantai ir Regex filtrai",
+            "body": "Automatiškai pasirenka arm64-v8a / armeabi-v7a / x86_64 failus vietoj universalių APK, kai įjungta teikia pirmenybę FOSS/fdroid variantams ir palaiko pasirinktinius Regex failų filtrus."
+          },
+          {
+            "badge": "Parašų apsauga",
+            "title": "Kodėl Android blokuoja sertifikatų pakeitimus tarp šaltinių",
+            "body": "Oficialūs F-Droid rinkiniai pasirašyti F-Droid raktu, o GitHub/Play/IzzyOnDroid rinkiniai naudoja kūrėjo raktą. ApkUp aptinka neatitikimus prieš diegimą ir vis tiek leidžia naudoti Išsaugoti APK."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Šaltinis",
+          "h2": "Protokolas ir autentifikavimas",
+          "h3": "Ypatingos galimybės"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub",
+            "col2": "REST + paketinis GraphQL (su pasirinktiniu PAT)",
+            "col3": "Integruoti FOSS susiejimai, pasirinktinis savininkas/saugykla, SHA256SUMS savinaujinimas"
+          },
+          {
+            "col1": "GitLab",
+            "col2": "REST API v4 (gitlab.com ir savarankiškas talpinimas + pasirinktinis PAT)",
+            "col3": "Palaiko įdėtuosius kelių lygių pogrupių kelius (grupė/pogrupis/projektas)"
+          },
+          {
+            "col1": "Codeberg / Forgejo",
+            "col2": "Gitea/Forgejo Releases API (codeberg.org ir pasirinktiniai serveriai)",
+            "col3": "Tiesioginis failų parinkimas su ABI ir Regex filtravimu"
+          },
+          {
+            "col1": "F-Droid ir IzzyOnDroid",
+            "col2": "Pasirašytas Index V2 (entry.jar) + Index V1 atsarginis",
+            "col3": "RFC 7396 laipsniški skirtumai, X.509 TOFU prisegimas, tik vietinis palyginimas"
+          },
+          {
+            "col1": "APKMirror",
+            "col2": "HTTPS API/srautai + programoje integruotas Cloudflare WebView atsarginis būdas",
+            "col3": "Tiesioginis .apk ir padalintų .apkm paketų išpakavimas su 10 min. pertrauka programai"
+          },
+          {
+            "col1": "Google Play Store",
+            "col2": "Tiesioginis anoniminis seansas įrenginyje (be Google prisijungimo, be paskirstymo serverio)",
+            "col3": "Sumažintas įrenginio profilis (ABI, SDK, tankis, lokalė) ir atsistatymas po HTTP 429"
+          }
+        ]
+      },
+      "fdroid": {
+        "title": "F-Droid ir Index V2 saugyklos",
+        "lead": "ApkUp turi savąjį F-Droid Index V2 variklį su laipsniškais RFC 7396 JSON Merge Patch skirtumais, kriptografine JAR sertifikato patikra ir 1 bakstelėjimo šablonais.",
+        "cards": [
+          {
+            "badge": "RFC 7396 skirtumai",
+            "title": "Iki 95% mažiau duomenų srauto kartojant patikras",
+            "body": "Užuot kaskart atsisiuntęs visą 50+ MB indeksą, ApkUp patikrina entry.jar ir pritaiko tik mažą JSON skirtumą nuo paskutinės patikros."
+          },
+          {
+            "badge": "X.509 TOFU prisegimas",
+            "title": "Kriptografinė pirštų atspaudo patikra",
+            "body": "Saugyklų JAR parašai tikrinami pagal prisegtą 64 šešioliktainį SHA-256 X.509 sertifikato pirštų atspaudą. Bet koks klastotas indeksas ar skirtumas iš karto atmetamas."
+          }
+        ],
+        "tableHeaders": {
+          "h1": "Saugyklos šablonas",
+          "h2": "Oficialus indekso URL",
+          "h3": "SHA-256 sertifikato pirštų atspaudas (priešdėlis)"
+        },
+        "deepDives": [
+          {
+            "q": "Kaip pridėti bet kurią pasirinktinę HTTPS F-Droid saugyklą",
+            "a": "Atidarykite Nustatymai → Atnaujinimų šaltiniai → IzzyOnDroid / F-Droid → Pridėti saugyklą. Galite įklijuoti visą F-Droid bendrinimo nuorodą su ?fingerprint=<64-hex> arba pirmą kartą pridedant palikti pirštų atspaudą tuščią, kad ApkUp patikrintų JAR parašą ir parodytų pirštų atspaudą Trust-On-First-Use (TOFU) prisegimui."
+          }
+        ]
+      },
+      "tokens": {
+        "title": "GitHub, GitLab ir Codeberg asmeninių prieigos raktų konfigūravimas",
+        "lead": "Viešosios saugyklos iš karto veikia be raktų. Pridėjus tik skaitymui skirtą asmeninį prieigos raktą panaikinami API užklausų limitai (60 → 5 000 užkl./val. GitHub) ir įjungiamos paketinės GraphQL užklausos.",
+        "cards": [
+          {
+            "badge": "5 000 užkl./val. + GraphQL",
+            "title": "Smulkiagrūdis GitHub raktas (tik skaitymas)",
+            "body": "Sukurkite smulkiagrūdį raktą adresu github.com/settings/personal-access-tokens su Public Repositories (tik skaitymas) — rašymo teisių nereikia. ApkUp patikrina raktą ir parodo likusią kvotą gyvai."
+          },
+          {
+            "badge": "read_api sritis",
+            "title": "GitLab ir Codeberg / Forgejo raktai",
+            "body": "GitLab sukurkite asmeninį prieigos raktą su read_api sritimi. Codeberg arba savarankiškai talpinamam Forgejo sugeneruokite tik skaitymui skirtą saugyklos raktą skiltyje Naudotojo nustatymai → Programos."
+          },
+          {
+            "badge": "AES-256-GCM",
+            "title": "Aparatinės įrangos šifravimas ir šalinimas peradresavus",
+            "body": "Raktai užšifruojami vietoje per Google Tink (AES-256-GCM) Android Keystore. ApkUp OkHttp perėmėjas griežtai pašalina Authorization antraštes bet kokio peradresavimo į kitą serverį metu (pvz., į CDN failų serverius)."
+          },
+          {
+            "badge": "1 bakstelėjimo testas",
+            "title": "Integruota rakto patikros kortelė",
+            "body": "Bakstelėkite Patikrinti raktą skiltyje Nustatymai → Atnaujinimų šaltiniai → GitHub / GitLab, kad iš karto patvirtintumėte galiojimą, paskyros vardą ir likusią API kvotą."
+          }
+        ]
+      },
+      "shizuku-setup": {
+        "title": "Shizuku nustatymas (Greitas vadovas)",
+        "lead": "Shizuku yra visiškai neprivalomas — standartiniai Android diegimai veikia be jo. Susiejimas su Shizuku įgalina tylius foninius atnaujinimus be prisilietimo standartiniuose, nerootintuose Android 11+ įrenginiuose.",
+        "stepsTitle": "Belaidžio derinimo nustatymas (Android 11+ — be kompiuterio ar Root)",
+        "steps": [
+          {
+            "title": "Įdiekite Shizuku ir įjunkite Kūrėjo parinktis",
+            "body": "Įdiekite oficialią Shizuku programą (iš Google Play arba GitHub) ir 7 kartus bakstelėkite Rinkinio numerį Android Nustatymai → Apie telefoną, kad atrakintumėte Kūrėjo parinktis."
+          },
+          {
+            "title": "Susiekite Shizuku su belaidžiu derinimu",
+            "body": "Prisijunkite prie Wi-Fi, bakstelėkite Pairing Shizuku programoje, atidarykite Kūrėjo parinktys → Belaidis derinimas → Susieti įrenginį su susiejimo kodu ir įveskite 6 skaitmenų kodą Shizuku pranešime."
+          },
+          {
+            "title": "Paleiskite Shizuku ir įgaliokite ApkUp",
+            "body": "Bakstelėkite Start Shizuku programoje, tada atidarykite ApkUp → Nustatymai → Diegimas ir automatizavimas → įjunkite Naudoti Shizuku foniniam diegimui ir bakstelėkite Leisti užklausoje."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Alternatyva: Shizuku paleidimas per kompiuterį (ADB) arba Root",
+            "a": "Android 10 sistemoje (arba jei teikiate pirmenybę USB derinimui), iš kompiuterio paleiskite \"adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh\". Rootintuose įrenginiuose tiesiog pasirinkite \"Start (for rooted devices)\" Shizuku viduje — arba naudokite tiesioginį ApkUp Root (su) diegiklio jungiklį."
+          }
+        ]
+      },
+      "shizuku-deep": {
+        "title": "Shizuku ir foninis diegimas (Architektūra ir apsaugos)",
+        "lead": "Išsami apžvalga, kaip ApkUp koordinuoja automatinius foninius diegimus, Root (su) seansų atsarginius variantus, Wi-Fi/krovimo apsaugas, aktyvius laiko langus ir grąžinimus.",
+        "cards": [
+          {
+            "badge": "IPC konvejeris",
+            "title": "Išplėstinis PackageInstaller seansas per Binder",
+            "body": "Praėjus apksig v2/v3 ir ABI patikras, ApkUp srautu perduoda patikrintą APK (arba išpakuotas .apkm dalis) į išplėstinį PackageInstaller seansą per Shizuku Binder IPC arba su pm install-create."
+          },
+          {
+            "badge": "Savinaujinimo sauga",
+            "title": "Atidėtas savinaujinimas paketo pabaigoje",
+            "body": "Kai atnaujinamos kelios programos, įskaitant patį ApkUp, ApkUp pirmiausia įdiegia visas kitas programas ir savo atnaujinimą suplanuoja paskutinį, kad veikiantis procesas niekada nebūtų nutrauktas viduryje."
+          },
+          {
+            "badge": "Laiko langai",
+            "title": "Aktyvios valandos, tylos valandos ir automatinis kompensavimas",
+            "body": "Apribokite fonines patikras ir automatinius atnaujinimus aktyviu langu (pvz., 02:00–06:00 kraunant per Wi-Fi). Atidėtos patikros automatiškai įvykdomos kitame leistiname lange."
+          },
+          {
+            "badge": "2 GB grąžinimo saugykla",
+            "title": "Automatinės kopijos prieš atnaujinimą ir 1 bakstelėjimo grąžinimas",
+            "body": "Kai įjungtos Grąžinimo atsarginės kopijos, prieš diegiant atnaujinimą ApkUp suarchyvuoja šiuo metu įdiegtą pagrindinį ir padalintus APK privačioje saugykloje (iki 2 GB LRU)."
+          }
+        ],
+        "deepDives": [
+          {
+            "q": "Kaip veikia Root grąžinimas vietoje (-r -d), palyginti su valdomu grąžinimu be Root",
+            "a": "Android paprastai blokuoja versijų grąžinimą atgal, nebent programa pirmiausia pašalinama. Su Root (su) ApkUp gali atlikti grąžinimą vietoje (pm install -r -d), išsaugodamas programos duomenis ten, kur programa tai palaiko. Be Root ApkUp veda jus per švarų dviejų žingsnių procesą: naujesnio rinkinio pašalinimą ir neatidėliotiną išsaugoto ankstesnio APK įdiegimą iš naujo (arba eksportavimą į Atsisiuntimus)."
+          }
+        ]
+      },
+      "obtainium": {
+        "title": "Obtainium perkėlimo ir sinchronizavimo vadovas",
+        "lead": "Sklandžiai importuokite esamas Obtainium programų konfigūracijas, pasirinktines F-Droid saugyklas ir tik sekimo stebimųjų sąrašus į ApkUp — arba eksportuokite pasirinktinius ApkUp susiejimus atgal į Obtainium JSON.",
+        "stepsTitle": "Perkėlimas iš Obtainium per 3 žingsnius",
+        "steps": [
+          {
+            "title": "Eksportuokite savo JSON iš Obtainium",
+            "body": "Obtainium programoje atidarykite Import/Export → Obtainium Export, kad išsaugotumėte konfigūracijos JSON failą (arba pirmiausia išbandykite jį neprisijungę mūsų Šaltinių tikrintuvo puslapyje)."
+          },
+          {
+            "title": "Atidarykite interaktyvią importo peržiūrą ApkUp",
+            "body": "ApkUp eikite į Nustatymai → Išplėstiniai nustatymai → Atsarginė kopija ir eksportas → Obtainium importas ir pasirinkite savo JSON failą."
+          },
+          {
+            "title": "Peržiūrėkite atitinkančius susiejimus, F-Droid saugyklas ir stebimųjų sąrašo elementus",
+            "body": "ApkUp parodo įdiegtų programų saugyklų susiejimų (GitHub, GitLab pogrupiai, Codeberg), pasirinktinių F-Droid saugyklų ir neįdiegtų programų (kurias vienu bakstelėjimu galima pridėti į stebimųjų sąrašą) peržiūrą."
+          }
+        ]
+      },
+      "management": {
+        "title": "Programų valdymas, stebimųjų sąrašas, filtrai, tvarkaraščiai ir kopijos",
+        "lead": "Įvaldykite kasdienius ApkUp įrankius: neįdiegtų programų sekimą stebimųjų sąraše, išankstinių leidimų kanalus, 24 val. išmanųjį podėlį, SAF APK eksportą ir visas JSON atsargines kopijas.",
+        "cards": [
+          {
+            "badge": "Stebimieji + App Watcher",
+            "title": "Sekite programų leidimus prieš jas įdiegdami",
+            "body": "Bakstelėkite + mygtuką skiltyje Programos, kad stebėtumėte bet kurią GitHub, GitLab, Codeberg, F-Droid ar APKMirror programą dar jos neįdiegę, pažymėtumėte versijas kaip Matytas arba importuotumėte sąrašus iš App Watcher."
+          },
+          {
+            "badge": "Išankstinių leidimų kanalai",
+            "title": "Atrankinis Beta, RC, Alpha ir Nightly palaikymas",
+            "body": "Pagal numatymą palaikykite sistemą stabilią ir įjunkite Beta, Release Candidate (RC), Alpha arba Nightly rinkinius visuotinai arba atskirai konkrečioms programoms."
+          },
+          {
+            "badge": "24 val. podėlis ir Išsaugoti APK",
+            "title": "Greitas pakartotinis bandymas be naujo atsisiuntimo ir SAF eksportas",
+            "body": "Patikrinti atsisiuntimai privačiame podėlyje išlieka paruošti 24 valandas. Naudokite Išsaugoti APK skiltyje Išsamiau, kad eksportuotumėte pavienius .apk failus ar supakuotus .apks paketus į Download/ApkUp/ arba bet kurį pasirinktinį aplanką."
+          },
+          {
+            "badge": "Visa JSON kopija",
+            "title": "Perkeliami nustatymai ir išvalyti diagnostikos žurnalai",
+            "body": "Eksportuokite visus šaltinių prioritetus, prisegtas programas, paslėptus sąrašus, pasirinktines saugyklas ir tvarkaraščius kaip JSON atsarginę kopiją (raktai saugumo sumetimais neįtraukiami) bei eksportuokite .txt žurnalus be raktų derinimui."
+          }
+        ]
+      },
+      "troubleshooting": {
+        "title": "Šaltinių klaidų šalinimas ir dažni klausimai",
+        "lead": "Greita informacinė lentelė kiekvienam tinklo būsenos kodui, užklausų limitui, Cloudflare patikrai ir paketų diegiklio klaidai — su tiesioginiais sprendimais.",
+        "tableHeaders": {
+          "h1": "Klaida / Simptomas",
+          "h2": "Priežastis",
+          "h3": "Sprendimas ApkUp"
+        },
+        "tableRows": [
+          {
+            "col1": "GitHub HTTP 403 / 429",
+            "col2": "Pasiektas neautentifikuotas GitHub IP užklausų limitas (60 užkl./val.)",
+            "col3": "Pridėkite tik skaitymui skirtą GitHub asmeninį prieigos raktą Nustatymuose (padidina limitą iki 5 000/val. + GraphQL)"
+          },
+          {
+            "col1": "APKMirror Cloudflare / 403",
+            "col2": "Aktyvi apsauga nuo robotų arba pertrauka programai APKMirror",
+            "col3": "Užbaikite automatinę programoje esančią WebView patikrą arba patikrinkite Nustatymai → Šaltinių būklė ir pertraukos"
+          },
+          {
+            "col1": "Google Play HTTP 429",
+            "col2": "Laikinas anoniminės Play Store užklausų limitas",
+            "col3": "ApkUp automatiškai sulėtina užklausas ir bando dar kartą su nauju anoniminiu seanso raktu"
+          },
+          {
+            "col1": "GitHub HTTP 401",
+            "col2": "Pasibaigęs, atšauktas arba netinkamai suformatuotas asmeninis prieigos raktas",
+            "col3": "Atidarykite Nustatymai → Atnaujinimų šaltiniai → GitHub → Patikrinti raktą ir pakeiskite arba išvalykite raktą"
+          },
+          {
+            "col1": "GitLab HTTP 404 (Pogrupiai)",
+            "col2": "Neišsamus pogrupio kelias arba privati saugykla be rakto",
+            "col3": "Įveskite visą grupė/pogrupis/projektas kelią (ir read_api raktą privačioms saugykloms)"
+          },
+          {
+            "col1": "F-Droid pirštų atspaudo neatitikimas",
+            "col2": "Indekso JAR sertifikatas neatitinka prisegto SHA-256 pirštų atspaudo",
+            "col3": "Patikrinkite oficialų saugyklos URL ir ?fingerprint= prieš prisegdami iš naujo Nustatymuose"
+          },
+          {
+            "col1": "Užblokuotas parašo neatitikimas",
+            "col2": "Atnaujinimo APK pasirašytas kitu kūrėjo/F-Droid raktu nei įdiegta programa",
+            "col3": "Prisekite programą prie jos pradinio šaltinio arba naudokite Išsaugoti APK ir įdiekite švariai iš naujo, jei keičiate ekosistemą"
+          },
+          {
+            "col1": "Nesuderinamas ABI / minSdk",
+            "col2": "Leidimo failas reikalauja naujesnės Android versijos arba kitos procesoriaus architektūros",
+            "col3": "ApkUp automatiškai blokuoja nesuderinamus failus, kad išvengtų nesėkmingų diegimo ciklų"
+          },
+          {
+            "col1": "Shizuku atjungtas",
+            "col2": "Shizuku foninė paslauga sustojo paleidus įrenginį iš naujo arba pakeitus Wi-Fi",
+            "col3": "Paleiskite Shizuku iš naujo per belaidį derinimą (arba įjunkite belaidį automatinį paleidimą įkrovos metu Shizuku viduje)"
+          }
+        ]
+      },
+      "sha256": {
+        "title": "SHA-256 kontrolinės sumos ir APK parašo patikra",
+        "lead": "Kas yra SHA-256 kontrolinės sumos, kodėl jos apsaugo jus nuo klastotų atsisiuntimų ir kaip patikrinti APK sistemose Windows, macOS, Linux ir Android.",
+        "cards": [
+          {
+            "badge": "Pirštų atspaudas",
+            "title": "Kas yra SHA-256?",
+            "body": "64 simbolių kriptografinis APK failo pirštų atspaudas. Pakeitus bent 1 baitą gaunama visiškai kitokia maiša."
+          },
+          {
+            "badge": "Automatinė",
+            "title": "APK parašas v2/v3",
+            "body": "ApkUp viduje kiekvieno atnaujinimo parašo sertifikatas prieš diegimą automatiškai patikrinamas pagal įdiegtą programą."
+          }
+        ]
+      },
+      "sideloading": {
+        "title": "Nežinomų programų diegimas Android sistemoje",
+        "lead": "Nuoseklios instrukcijos klasikiniam Android leidimui „Diegti nežinomas programas“ bei pažangaus naudotojo diegimams per Shizuku, ADB ir Root.",
+        "cards": [
+          {
+            "badge": "30 sek.",
+            "title": "Klasikinis Android sideloading",
+            "body": "Bakstelėkite atsisiųstą APK, paraginti atidarykite Nustatymus, įjunkite „Leisti iš šio šaltinio“ ir įdiekite."
+          },
+          {
+            "badge": "Pažangiam naudotojui",
+            "title": "Shizuku, ADB ir Root (su)",
+            "body": "Naudokite Shizuku (belaidis derinimas), adb install -r arba Root (su) sklandiems foniniams diegimams."
+          }
+        ]
+      },
+      "google-lock": {
+        "title": "Google 24 val. užraktas ir Keep Android Open",
+        "lead": "Kaip visam laikui atrakinti Google 2026/2027 m. 24 valandų Kūrėjo parinkčių laukimą („Leisti neribotai“), kodėl F-Droid kritikuoja tapatybės patikrą ir kampanija Keep Android Open.",
+        "cards": [
+          {
+            "badge": "24 val. užraktas",
+            "title": "Google 2026/2027 m. Kūrėjo parinkčių eiga",
+            "body": "Įjunkite Kūrėjo parinktis (7× Rinkinio numeris) → Leisti nepatvirtintų kūrėjų programas → Paleisti iš naujo → Po 24 val. pasirinkite „Leisti neribotai“."
+          },
+          {
+            "badge": "Keep Android Open",
+            "title": "FOSS, F-Droid ir keepandroidopen.org",
+            "body": "F-Droid kuria atkuriamus atvirojo kodo APK neversdamas anoniminių kūrėjų teikti valstybinių asmens dokumentų Google."
+          }
+        ]
+      },
+      "accessibility": {
+        "title": "Prieinamumas ir prieinamas režimas",
+        "lead": "Kaip įjungti prieinamą režimą, sukonfigūruoti didelio kontrasto saulės temą Automatinė / Šviesi / Tamsi ir naudoti TalkBack arba vieno bakstelėjimo valdiklius."
+      },
+      "tech-sources": {
+        "title": "Technika: atnaujinimų šaltiniai, tinklas ir analizė",
+        "lead": "Techninė kelių šaltinių agregavimo, gplayapi, F-Droid Index-V2 (RFC 7396), APKMirror .apkm bei Cloudflare apdorojimo ir Git platformų apžvalga."
+      },
+      "tech-install": {
+        "title": "Technika: diegimas, Shizuku, Root ir WorkManager",
+        "lead": "Techninė UpdateDownloadWorker, 24 val. podėlio, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller ir grąžinimo kopijų apžvalga."
+      },
+      "tech-security": {
+        "title": "Technika: sauga, kriptografija ir privatumas",
+        "lead": "Techninė ApkIntegrityVerifier (v2/v3 parašai, SHA-256, grąžinimo apsauga), Google Tink AES-256-GCM, Zip-Slip apsaugos ir AppJournal redagavimo apžvalga."
+      },
+      "tech-ui": {
+        "title": "Technika: sąsaja, prieinamumas ir svetainės architektūra",
+        "lead": "Techninė Material 3 Expressive Compose sąsajos, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, Astro 9 kalbų svetainės ir check-a11y.mjs apžvalga."
+      },
+      "tech-cicd": {
+        "title": "Technika: CI/CD, vieno artefakto leidimai ir kontrolinės sumos",
+        "lead": "Techninė semantinio versijavimo, PR CI vartų, kanoninio APK pasirašymo release.yml, SHA256SUMS, savinaujinimo įrankio ir veidrodžių platinimo apžvalga."
+      },
+      "tech-versioning": {
+        "title": "Technika: versijavimo standartas (Senasis vs. SemVer 2.0.0)",
+        "lead": "Techninis senojo ApkUp versijavimo (iki v1.46.0) ir SemVer 2.0.0 (v1.47.0+), version.properties, savinaujinimo pirmenybės, Major taisyklių ir darbo medžio izoliacijos palyginimas."
+      },
+      "tech-storage": {
+        "title": "Technika: duomenų saugojimas, nustatymai, kopijos, žurnalai ir valdiklis",
+        "lead": "Techninė SecurePrefsStore leidimų sąrašo, CachedUpdateSnapshot, ApkUpBackupConfig JSON schemos, AppJournal ir UpdatesWidgetProvider (Peržiūra) apžvalga."
+      },
+      "tech-build": {
+        "title": "Technika: kūrimo sistema, R8 ir automatizuoti testai",
+        "lead": "Techninė Gradle kūrimo variantų, R8 mažinimo/obfuskacijos, 413+ vienetinių testų (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) ir lintDebug apžvalga."
+      },
+      "tech-i18n": {
+        "title": "Technika: lokalizacija, Weblate ir išteklių konvejeris",
+        "lead": "Techninė 9 kalbų strings.xml ir svetainės i18n atitikties, Hosted Weblate, pakeitimų žurnalo analizatoriaus, Fastlane metaduomenų ir prisitaikančių SVG apžvalga."
+      },
+      "licensing": {
+        "title": "Licencijavimas ir trečiųjų šalių pranešimai",
+        "lead": "GPL-3.0-or-later, paveldėtas APKUpdater kodas, praktiniai silpno copyleft licencijų pavyzdžiai ir ką platintojai turi pateikti dėl priklausomybių."
+      }
+    }
+  },
+  "accessibilityPage": {
+    "title": "Prieinamumo pareiškimas — ApkUp",
+    "metaDesc": "Įsipareigojimas prieinamumui, WCAG 2.2 AA ir EN 301 549 būsena, Android TalkBack / Voice Access palaikymas, žinomi apribojimai ir grįžtamojo ryšio procesas ApkUp programai.",
+    "badge": "WCAG 2.2 AA • EN 301 549",
+    "h1": "Prieinamumo pareiškimas",
+    "lead": "ApkUp sukurtas patikimam darbui su Android TalkBack, Voice Access, Switch Access, aparatinėmis klaviatūromis ir ekrano didinimu — tiek Android programoje, tiek šioje svetainėje.",
+    "statusTitle": "Atitikties būsena ir audito data",
+    "statusPill": "WCAG 2.2 AA • Material 3",
+    "statusBody": "Tiek Android programa ApkUp, tiek papildoma svetainė siekia visiškos atitikties WCAG 2.2 AA lygiui, EN 301 549, Android prieinamumo gairėms ir WAI-ARIA 1.2 (paskutinis pilnas auditas: 2026 m. lapkričio 24 d.).",
+    "appTitle": "Android programos prieinamumo funkcijos",
+    "appLead": "Patikrinta skiltyse Atnaujinimai, Programos, Nustatymai, įvadiniuose dialogo languose, apatiniuose skydeliuose ir sistemos pranešimuose:",
+    "appItems": [
+      "Visapusiška Jetpack Compose semantika su aprašomosiomis contentDescription etiketėmis, sugrupuotomis atnaujinimų kortelėmis, antraštėmis ir tiesioginės srities būsenos pranešimais nuskaitymams, eilėms ir atsisiuntimams.",
+      "WCAG 2.5.3 Label-in-Name nuoseklumas Voice Access ir paspaudimo/pasirinktinio veiksmo alternatyvos patraukimui atnaujinti, masiniam pasirinkimui palaikius ir šaltinių rikiavimui velkant.",
+      "Minimalūs 48 dp lietimo taikiniai interaktyviuose valdikliuose, konfigūruojamas didelis 2 stulpelių programų tinklelis (iš anksto pasirinktas Prieinamumo temoje), švarus fokuso perėjimas ir klaviatūra pasiekiami apatiniai skydeliai.",
+      "Standartinės WCAG 2.2 AA Šviesios ir Tamsios Material 3 paletės (>= 4,5:1) bei speciali Prieinamumo AAA tema (>= 7,0:1) su neprisijungusiu saulėtekio/saulėlydžio perjungimu, ryškiais 1,5 dp rėmeliais ir automatiniu dinaminių spalvų pristabdymu.",
+      "Tvarkingai gerbia Android sumažinto judesio nustatymus visose animacijose, įkėlimo efektuose ir vaizdiniuose efektuose."
+    ],
+    "webTitle": "Svetainės prieinamumo funkcijos",
+    "webLead": "Sukurta su semantiniu HTML5 ir be priklausomybių veikiančiais savaisiais ARIA valdikliais visomis 9 kalbomis:",
+    "webItems": [
+      "Semantiniai orientyrai, perėjimo prie turinio navigacija, klaviatūra pasiekiami meniu/skirtukai/dialogai ir matomi 3 px fokuso indikatoriai.",
+      "Pristabdoma ekrano kopijų apžvalga, gerbianti prefers-reduced-motion, kartu su klaviatūra iškviečiamu vaizdo priartinimu ir fokuso atkūrimu uždarius dialogą.",
+      "Trijų padėčių temos jungiklis (Tamsi, Šviesi ir WCAG 2.2 AAA >= 7,0:1 didelio kontrasto Saulės režimas), patikrintas tekste, akcentuose, klaidose, kopijavimo ženkleliuose ir rėmeliuose.",
+      "Prisitaikantis išdėstymo persirikiavimas iki 320 px peržiūros srities pločio ir 400% naršyklės priartinimo be horizontalaus slinkimo spąstų.",
+      "Lokalizuotos sąsajos 9 kalbomis su tiksliais dokumento ir skyrių lang atributais bei klaviatūra slenkama kodo ir palyginimo lentelėmis."
+    ],
+    "limitsTitle": "Žinomi apribojimai ir nuolatinis testavimas",
+    "limitsBody": "Trečiųjų šalių leidimo pastabas, dinamiškai gaunamas iš išorinių saugyklų (tokių kaip GitHub ar GitLab leidimai), rašo išoriniai kūrėjai, todėl jų formatavimas gali skirtis. Android OS sistemos užklausos (Kūrėjo parinktys, Diegti nežinomas programas ir Shizuku susiejimas) priklauso nuo įrenginio gamintojo sistemos sąsajos. Rankinis TalkBack ir Voice Access tikrinimas įrenginiuose su skirtingomis Android OEM sąsajomis tebevyksta.",
+    "soloTitle": "Asmeninė žinutė nuo savarankiško kūrėjo",
+    "soloBody": "ApkUp kuria vienas nepriklausomas kūrėjas. Stengiuosi kiekvieną funkciją įgyvendinti kuo prieinamiau pagal savo geriausias žinias ir sąžinę — nuolat mokydamasis šiame kelyje. Prieinamumas programoje ir svetainėje yra nuolatinis darbas, todėl esu nuoširdžiai dėkingas už kiekvieną patarimą, užuominą ar pagalbos ranką iš bendruomenės per mūsų Issues arba Discussions! ❤️",
+    "soloIssuesCta": "GitHub Issues (Patarimai ir klaidos) ↗",
+    "soloDiscussionsCta": "GitHub Discussions (Idėjos ir atsiliepimai) ↗",
+    "feedbackTitle": "Pranešti apie prieinamumo kliūtį",
+    "feedbackLead": "Radote nepažymėtą mygtuką, klaviatūros spąstus, mažo kontrasto tekstą ar ekrano skaitytuvo problemą ApkUp programoje arba šioje svetainėje? Praneškite apie tai tiesiogiai GitHub.",
+    "feedbackCta": "Atidaryti prieinamumo problemą GitHub ↗",
+    "feedbackSecondary": "Skaityti techninę politiką (ACCESSIBILITY.md) ↗"
+  }
+}

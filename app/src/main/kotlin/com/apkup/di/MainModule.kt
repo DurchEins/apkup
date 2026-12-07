@@ -209,7 +209,8 @@ val mainModule = module {
 			selfUpdateRepository = get(),
 			downloader = get(),
 			sessionInstaller = get(),
-			snackBar = get()
+			snackBar = get(),
+			stringer = get()
 		)
 	}
 

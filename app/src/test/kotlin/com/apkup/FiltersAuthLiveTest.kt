@@ -8,12 +8,15 @@ import com.apkup.data.ui.AppStatusFilter
 import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.AppsFilterState
 import com.apkup.data.ui.AppsQuickFilter
+import com.apkup.data.ui.AppsSortOrder
 import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.InstallOrigin
 import com.apkup.data.ui.Link
+import com.apkup.data.ui.filterAndSortInstalledApps
 import com.apkup.data.ui.filterInstalledApps
 import com.apkup.data.ui.resolveAppSourceSubFilter
 import com.apkup.data.ui.resolveInstallOrigin
+import com.apkup.data.ui.shouldShowUpdatedViaPill
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.SelfUpdateRepository
@@ -371,5 +374,102 @@ class FiltersAuthLiveTest {
                 hasManualOverride = false
             )
         )
+    }
+
+    @Test
+    fun `Issue #42 InstallSourceInfo split, pre-update origin persistence, source sort and Updated via pill`() {
+        val playUpdatedByApkUp = AppInstalled(
+            name = "Signal",
+            packageName = "org.thoughtcrime.securesms",
+            version = "7.2.0",
+            versionCode = 720,
+            installerPackageName = "com.apkup",
+            updateOwnerPackageName = "com.android.vending",
+            initiatingPackageName = "com.apkup",
+            originatingPackageName = "com.android.vending"
+        )
+        assertEquals(InstallOrigin.PLAY_STORE, playUpdatedByApkUp.installOrigin)
+        assertEquals(
+            AppSourceSubFilter.PLAY_STORE,
+            resolveAppSourceSubFilter(
+                app = playUpdatedByApkUp,
+                lastInstalledSourceName = ApkMirrorSource.name
+            )
+        )
+        assertTrue(
+            shouldShowUpdatedViaPill(
+                app = playUpdatedByApkUp,
+                resolvedSourceSubFilter = AppSourceSubFilter.PLAY_STORE,
+                lastInstalledSourceName = ApkMirrorSource.name
+            )
+        )
+
+        val persistedOriginApp = AppInstalled(
+            name = "FDroidApp",
+            packageName = "com.example.fdroidapp",
+            version = "1.2",
+            versionCode = 12,
+            installerPackageName = "com.google.android.packageinstaller",
+            persistedOriginalOrigin = InstallOrigin.FDROID.name
+        )
+        assertEquals(InstallOrigin.FDROID, persistedOriginApp.installOrigin)
+
+        // Unknown custom F-Droid repo name in lastInstalledSourceName maps cleanly to FDROID_CUSTOM
+        val customFdroidApp = AppInstalled(
+            name = "Cromite",
+            packageName = "org.cromite.cromite",
+            version = "130.0",
+            versionCode = 130,
+            installerPackageName = "com.apkup.debug"
+        )
+        assertEquals(
+            AppSourceSubFilter.FDROID_CUSTOM,
+            resolveAppSourceSubFilter(
+                app = customFdroidApp,
+                lastInstalledSourceName = "Cromite Official Repo"
+            )
+        )
+
+        // AppsSortOrder.SOURCE sorts by resolved AppSourceSubFilter, not raw installOrigin
+        val sideloadUpdatedFromGitHub = AppInstalled(
+            name = "Alpha",
+            packageName = "com.example.alpha",
+            version = "1.0",
+            versionCode = 1,
+            installerPackageName = "com.apkup"
+        )
+        val sideloadUnmapped = AppInstalled(
+            name = "Beta",
+            packageName = "com.example.beta",
+            version = "1.0",
+            versionCode = 1,
+            installerPackageName = "com.android.shell"
+        )
+        val sortedBySource = filterAndSortInstalledApps(
+            apps = listOf(sideloadUnmapped, sideloadUpdatedFromGitHub, playUpdatedByApkUp),
+            searchQuery = "",
+            filterState = AppsFilterState(),
+            sortOrder = AppsSortOrder.SOURCE,
+            lastInstalledUpdateSources = mapOf("com.example.alpha" to GitHubSource.name)
+        )
+        assertEquals(
+            listOf("org.thoughtcrime.securesms", "com.example.alpha", "com.example.beta"),
+            sortedBySource.map { it.packageName }
+        )
+
+        // Backup round-trip for originalInstallOrigins and lastInstalledUpdateSources
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.recordOriginalInstallOriginIfAbsent("org.thoughtcrime.securesms", InstallOrigin.PLAY_STORE)
+        prefs.recordLastInstalledUpdateSource("org.thoughtcrime.securesms", ApkMirrorSource.name)
+        val vm = com.apkup.viewmodel.SettingsViewModel(prefs = prefs)
+        val exported = vm.exportBackupJson()
+        assertTrue(exported.contains("\"originalInstallOrigins\""))
+        assertTrue(exported.contains("\"lastInstalledUpdateSources\""))
+
+        val targetPrefs = Prefs(InMemoryPrefsBackend())
+        val targetVm = com.apkup.viewmodel.SettingsViewModel(prefs = targetPrefs)
+        assertTrue(targetVm.importBackupJsonDetailed(exported, mergeMode = false).success)
+        assertEquals("PLAY_STORE", targetPrefs.readOriginalInstallOriginsSafe()["org.thoughtcrime.securesms"])
+        assertEquals("ApkMirror", targetPrefs.readLastInstalledUpdateSourcesSafe()["org.thoughtcrime.securesms"])
     }
 }

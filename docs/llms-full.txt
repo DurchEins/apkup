@@ -1,4 +1,4 @@
-# ApkUp — Complete Documentation & Knowledge Base (v1.47.0 / Build 239)
+# ApkUp — Complete Documentation & Knowledge Base (v1.50.0 / Build 266)
 
 > ApkUp is a free, ad-free, open-source (GPL-3.0) Android app updater for Android 10.0 – 17 (API 29+). It unifies Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub Releases, GitLab Releases, Codeberg Releases, and Direct APK URLs with automatic SHA-256 & signing-certificate verification, Obtainium JSON import, and optional silent background updates via Shizuku or Root (su).
 
@@ -42,6 +42,283 @@ ApkUp checks official GitHub releases (stable-only by default) and validates SHA
 
 ### Does ApkUp collect any analytics, crash logs, or telemetry?
 Zero. ApkUp has no developer backend, no ads, no analytics SDKs, and no telemetry. First-launch source consent ensures zero network requests run until you choose your sources, and preferences/tokens are encrypted at rest with Google Tink (AES-256-GCM).
+
+---
+
+## Latest Release Notes (v1.50.0)
+
+# What's New
+
+## December 2026
+
+### December 7, 2026 | 1.50.0 (266) | Feature Update
+
+> [Banner] App Links, 34 Languages & Source Badges | Connectivity & Reach
+
+> [Section] 🔗 Verified App Links & Deep Links
+
+- **Direct App Links and Repository Deep Links** Verified web links as well as direct links for F-Droid repositories and Obtainium app entries now open straight inside ApkUp and guide you through a clear confirmation sheet before importing.
+- **Tappable Source Badges in Apps and Updates** Tapping a source badge on any app or update card now jumps straight to its matching destination, such as the linked repository page, F-Droid manager, APKMirror settings, or Play Store.
+
+> [Section] 🌍 34 Languages & Searchable Picker
+
+- **34 Languages Including All European Locales** ApkUp now speaks every European language alongside Japanese and Simplified Chinese. The new searchable language picker in Setup displays each language in its native name with a localized subtitle and switches immediately.
+
+> [Section] 🛠️ Smarter Origin Tracking, ObtainX & Starred Import
+
+- **Preserved App Origin and Exact Filters** ApkUp remembers an app's original install source across updates, separates later update sources cleanly, and improves accuracy for source sorting and recent update counts.
+- **Enhanced ObtainX and Starred Repository Imports** Latest ObtainX backup exports are recognized reliably, Merge and Replace previews show clear breakdowns, and starred repository imports detect even more Android projects automatically.
+
+> [Section] ✨ General Improvements
+
+- **General Improvements** Added the official Reddit community link in Support, organized the companion website footer cleanly, hardened external link handling, and applied stability refinements across the app.
+- **Quick Side Note** After learning thirty-four languages in one sprint, the translation parser now dreams fluently in Icelandic and Maltese, while the new App Links catch every shortcut without needing a GPS.
+
+### December 2, 2026 | 1.49.0 (263) | Feature Update
+
+> [Banner] Granular Source Filters, ObtainX & Starred Import | Control & Discovery
+
+> [Section] 🔍 Precision Filtering & Source Overrides
+
+- **Granular Source and Status Dropdowns in Apps** Compact filter pills let you narrow your app list down to individual sources such as GitHub, GitLab, Codeberg, F-Droid, IzzyOnDroid, Google Play, APKMirror, Manufacturer Stores, or Other. Tapping a group name selects all sub-sources at once, alongside an always-available Reset Filters button.
+- **True Source Badges & One-Tap Correction** App cards now highlight their detected update source rather than generic sideload labels, and tapping the source badge inside the details sheet lets you override or adjust the displayed source anytime.
+
+> [Section] 📥 Consolidated Setup, 3-Tab Hub, ObtainX & Starred Import
+
+- **Streamlined Setup & 3-Tab Backup Hub** Setup brings automation and install mode with three quick presets (Manual, Balanced, Full Auto), source priority with live status, and hidden apps plus skipped versions into three clean rows. The shared hub combines file and starred imports, exports, rollback backups, and diagnostics cleanly in three compact tabs, with one-step auto-import for ApkUp, Obtainium, ObtainX, and App Watcher files plus Merge or Replace choices.
+- **Import Starred Repositories from GitHub, GitLab & Codeberg** Turn your starred repositories into linked apps or watchlist entries using an existing token or just a public username. Multi-stage package discovery pairs with a curated starter catalog of over 180 popular apps to detect matching Android package IDs even before an app is installed.
+
+> [Section] ⚡ Live Quotas, Smarter F-Droid Sheet & Browser Tracking
+
+- **Live API Quota, Direct Source Status & Automatic Fallbacks** Token sheets and Setup cards now display remaining API requests with live reset countdowns, source health sits right inside the combined source row, and GitHub automatically falls back to lightweight web and feed checks when unauthenticated quotas run low.
+- **Smart F-Droid Repository Suggestions** When matching apps such as NewPipe or microG are already installed, ApkUp suggests enabling their verified official repository in one tap, while keeping inactive extra project repositories neatly collapsed.
+- **Seamless Browser Download Completion** Updates completed through an external browser or installer are tracked cleanly so notifications and pending update badges clear automatically once the new version arrives.
+
+> [Section] ✨ General Improvements
+
+- **General Improvements** Clearer wording across all nine languages (such as To watch instead of Watchlist) and a new eye-plus icon for watching apps, cleaner two-line changelog bullets, tidier details sheets for watched apps, continuously shimmering release badges, tighter security checks for imports and links, along with several bug fixes and overall stability improvements.
+- **Quick Side Note** No apps or settings were harmed during the move into the new backup hub, a few pesky bugs were politely traded for fresh coffee – and if the little eye in the Apps tab winks at you every couple of minutes, it's definitely not lack of sleep.
+
+## November 2026
+
+### November 30, 2026 | 1.48.0 (245) | Feature Update
+
+> [Banner] Direct App Uninstall & Guided Setup | Usability & Transparency
+
+> [Section] 🗑️ Direct App Uninstall & Cleaner Cards
+
+- **Uninstall Apps Directly from Updates and Apps** Regular user apps can now be uninstalled directly from any update card, from both detail sheets in Updates and Apps, or in sequence via multi-select without hunting through Android system settings. Uninstalled apps disappear immediately from the updates list, badge count, and widget.
+- **Cleaner Cards & Compact Details** Removed the inline launch button from app cards so version and source badges have full room again, and condensed update detail actions into three tidy rows.
+
+> [Section] 🌙 Dark Default & 3-Step Setup Wizard
+
+- **Dark First Launch & Guided Onboarding** ApkUp now starts in dark mode by default and walks new users through a connected three-step setup for appearance (with instant live Standard and Accessible previews), update sources, and optional permissions.
+
+> [Section] ⚖️ In-App Open-Source Licenses & Documentation
+
+- **Searchable Open-Source Licenses** Tapping the subtle footer link in About opens an offline, searchable list of all packaged libraries alongside the full GPL-3.0 license and APKUpdater attribution. Website and wiki also gain a unified Technical Overview menu plus a dedicated Licensing & Third-Party Notices guide.
+
+> [Section] ✨ General Improvements
+
+- **General Improvements** UI refinements, updated translations, and under-the-hood stability improvements.
+### November 26, 2026 | 1.47.0 (239) | Feature Update
+
+> [Banner] Accessible Mode & WCAG 2.2 | Accessibility
+
+> [Section] ♿ WCAG 2.2 Accessible Mode & Solar Theme
+
+- **Accessible Mode & High-Contrast Theme** A completely tailored, accessible interface can now be enabled during initial setup or anytime in Settings.
+- ↳ **First Launch & Settings** Fixed non-overlapping bottom bar, larger typography, disabled animations with haptic feedback preserved, and clear visual separation.
+- ↳ **High-Contrast Solar Theme (Auto / Light / Dark)** Automatically follows sunrise and sunset or stays permanently light or dark, with solar transition times adjustable in 15-minute steps.
+- ↳ **Clearer Reading & One-Tap Controls** Single-column lists in Apps and Updates with multi-line filter chips, labeled scroll buttons, larger touch targets, a direct Select button on every update card, and cleaner dialogs for hidden apps, skipped updates, and changelog.
+- **Website & Accessibility Statement** The project website now includes a nine-language accessibility statement alongside a high-contrast three-way theme switcher.
+
+> [Section] 🏠 Home Screen Widget, Backup Limits & Update Safety
+
+- **Home Screen Widget (Preview) & Backup Limits** Added a home screen widget (Preview) for available updates, configurable storage and retention limits for automatic rollback backups, update history export, and extra confirmation prompts before batch updates.
+- **Pre-Download Hash Hint** When a source does not provide a checksum before downloading, tapping the subtle shield icon next to the target version explains that Android still verifies the app signature on install.
+
+> [Section] ⚙️ Setup, Sources & Support
+
+- **Cleaner Setup Menu & Direct Battery Prompt** Redundant layout and view toggles as well as the live preview were removed from Settings, Dynamic Color is more compact in standard mode, F-Droid and IzzyOnDroid repositories are clearly labeled, and battery exemption opens the direct system dialog.
+- **Support & About Version Copy** Inside the app, tapping the version in About copies full build details and GitHub Sponsors joins the support options.
+
+> [Section] ✨ General Improvements
+
+- **General Improvements** Fixed minor visual issues, refined download security checks, and improved overall stability.
+
+### November 22, 2026 | 1.46.0 (231) | Feature Update
+
+> [Banner] Configurable Rollback Backups | Safety Net
+
+- **Upgraded Google Play Engine** Direct on-device Play Store integration without an external dispenser server for stronger privacy alongside faster, more reliable update checks and downloads.
+- **Configurable Rollback Backups** ApkUp can now keep safety copies of installed apps before updating. In the Setup tab, choose your preferred storage cap up to two gigabytes, set how long backups are kept from seven to thirty days or forever, view live storage usage, and clear backups with one tap.
+- **Polished Setup Experience** Refined card framing, cleaner spacing, and better organized options make managing rollback backups and update preferences easier to scan.
+- **General Improvements** UI polish, refreshed store metadata, and under-the-hood stability and maintenance updates.
+
+### November 22, 2026 | 1.45.2 (227) | Patch & Fix
+
+- **Updated Store & Browser Engines** Improved compatibility with Google Play Store, APKMirror, and the built-in in-app browser for reliable update checks and downloads.
+- **Refreshed Core & Stronger Security** Updated core platform and security libraries keep network requests and data handling even more resilient.
+- **General Improvements** Modernized app foundation for smoother performance along with under-the-hood stability and maintenance updates.
+
+### November 21, 2026 | 1.45.1 (223) | Patch & Fix
+
+- **New ApkUp Website & Web Wiki** ApkUp now has a dedicated website at [durcheins.github.io/apkup](https://durcheins.github.io/apkup/) with feature overviews, downloads, and guides; the Help button in Settings links straight to the new Web Wiki.
+- **Support & Rate ApkUp** The [About](apkup://support) section now gathers [project support options](apkup://support) alongside quick star and review links for GitHub, GitLab, and supported app stores.
+- **Expressive Interactions & Detail Polish** Live install step indicators, a floating batch action dock, hold-to-peek app details with tap-to-copy signer fingerprints, and adaptive side-pane details on wider screens.
+- **Seamless In-App Browsing** External links, repository pages, guides, and browser fallbacks now open seamlessly right inside ApkUp without throwing you out into a separate browser window.
+- **Security & Reliability** Stronger pre-uninstall checks for Root rollbacks and split APKs, cleaner diagnostic log redaction, and protection against malformed filter patterns.
+- **General Improvements** Fixed pull-to-refresh overlap on the Updates tab, more accurate Shizuku status badges on resume, and minor wording and stability refinements across all nine languages.
+
+### November 19, 2026 | 1.45.0 (211) | Feature Update
+
+> [Banner] Beta Channel & M3 Expressive | + Updated Wiki
+
+- **Material 3 Expressive Look & Off-White** Unified Amber theme across dark mode and a softer off-white light mode, plus an optional Dynamic Color (Material You) toggle in appearance settings.
+- **Expressive Progress & Actions** Wavy progress indicators for scans and downloads, a split-button for Install all with quick actions, and refined cards and dialogs.
+- **Adaptive Navigation & Accessibility** Automatic navigation rail on wider screens and tablets, plus full reduced-motion support when system animations are disabled.
+- **Opt-in Beta Channel for ApkUp Updates** You can now opt into ApkUp Beta updates directly in settings to test upcoming pre-release builds early inside the app.
+- **Reorganized Help Wiki & Direct Error Links** The entire English Help Wiki has been restructured and expanded, and all error help buttons now jump straight to the matching troubleshooting section.
+- **General Improvements** Harmonized status and notice badges, cleaner top bars without duplicate history buttons, and overall visual, localization, and usability polish.
+
+### November 16, 2026 | 1.44.0 (203) | Feature Update
+
+> [Banner] Source Priority, Pre-Releases & Rollback | + Time Window & Checks
+
+- **Source Priority & App Pinning** Reorder update sources in settings by holding and dragging, and pin individual apps to a preferred source with automatic fallback.
+- **Pre-Release Channels & Time Window** Pick individual pre-release channels (Beta, RC, Alpha, or Nightly) globally or per app, and configure quiet hours or active windows for background updates.
+- **Automatic Rollback Backups** Optionally back up the currently installed app before updating for quick rollbacks from Update History (in-place with Root, guided two-step flow without Root) or APK export.
+- **Compatibility Guard & Reliable APK Export** Checks minimum Android version and CPU architecture before installing to prevent retry loops, while saving APKs locally now works even when the installed app uses a different signing key.
+- **Watchlist Seen State, App Watcher & Source Health** Track seen versions for watched apps, import lists from App Watcher, inspect source health and cooldowns in Setup, and see distinct F-Droid icons in a compact scan tray.
+- **General Improvements** Full settings backup coverage for all new options, atomic downloads, and overall speed, stability, and usability polish.
+
+### November 14, 2026 | 1.43.1 (193) | Feature Update
+
+> [Banner] Codeberg, F-Droid & Multi-Select | + Watchlist & Save APK
+
+- **Instant Search & Flexible Sorting** Both main tabs now let you search instantly and sort by name, source, release date, or last updated time.
+- **Multi-Select & Smooth Scroll Headers** Long-press to select and install multiple updates at once while top banners and filter chips glide smoothly out of the way.
+- **Codeberg, Forgejo & F-Droid Sources** Check for updates from Codeberg, self-hosted Forgejo instances, and built-in or custom F-Droid repositories with smart open-source preference.
+- **Faster & Lighter Update Checks** F-Droid sources now fetch only small incremental changes when available, and GitHub checks batch multiple apps together when a token is configured.
+- **Watchlist, Save APKs & Update History** Track uninstalled apps you want to follow, save installers directly to your chosen folder, and review recent updates in your history.
+- **Stronger Safety & Cleaner Setup** Smart signature checks prevent incompatible downloads, an optional Root mode assists without Shizuku, and granted system permissions tuck neatly away.
+- **General Improvements** Streamlined source dialogs with automatic Cloudflare support, crisp checkmarks on success notices, shareable diagnostic logs, and overall speed and stability polish.
+
+### November 9, 2026 | 1.41.25-Beta (180) | Patch & Fix
+
+- **Compact Source Search** Space-saving source icons with clear status indicators and an expanding scanning view.
+- **Intelligent Navigation & Gestures** Reliable back navigation without backstack loops and fluid swipe-to-minimize.
+- **Faster Setup & Permissions** Direct shortcuts for system permissions and effortless background battery settings.
+- **More Reliable Updates** Accurate detection of test releases, seamless split package handling, and a refreshed app icon.
+- **General Bug Fixes** Multiple under-the-hood bug fixes, smoother transitions, and improved app stability.
+
+### November 9, 2026 | 1.41.18-Beta (173) | Feature Update
+
+> [Banner] M3 Expressive Design & New Home | + Split Switches
+
+- **New App Home** Clean separation between user and system apps with counters, instant list and grid view toggling, and alphabetical A–Z sticky sections.
+- **M3 Expressive Design** Fresh color scheme with Warm Amber and Slate in Dark Mode and Titanium Monochrome in Light Mode, featuring floating navigation and borderless cards.
+- **Native APKMirror Direct Downloads** APKMirror updates download directly inside the app with automatic security challenge resolution and without opening an external browser.
+- **Split Quick Settings** Core features like APKMirror, Shizuku, schedule intervals, GitHub/GitLab, and Wi-Fi downloads can now be toggled directly via switch or tapped for detailed settings.
+- **Autonomous Shizuku Updates** Discovered updates can be installed completely silently in the background with customizable rules for battery and Wi-Fi.
+- **Wi-Fi Download Options** Dedicated bottom sheet for network constraints, periodic background check conditions, and charging-only downloads.
+- **Streamlined Advanced Settings** App management with clear navigation for hidden apps and skipped versions, system permissions, and backup tools consolidated into a single collapsible section.
+- **Hardware-Backed Encryption** API tokens and app preferences are securely protected using Android Keystore encryption directly on your device.
+- **General Improvements** Stutter-free scrolling, smoother animations, refined touch gestures, and comprehensive stability enhancements.
+
+### November 5, 2026 | 1.40.1-Beta (153) | Patch & Fix
+
+- **Extended Obtainium Support** Harmonized detection and mapping of multi-tier GitLab repository paths.
+- **General Improvements** Internal code cleanup and hardening to improve overall stability, alongside removing obsolete configurations.
+
+### November 5, 2026 | 1.40.0-Beta (152) | Feature Update
+
+> [Banner] F-Droid Index V2 | + Obtainium Sync
+
+- **F-Droid Index V2 Support** The IzzyOnDroid repository now utilizes the modern F-Droid Index V2 standard. Thanks to lightweight diff indexes and smart caching, updates are detected swiftly with minimal data usage.
+- **Obtainium Backup & Export** Seamlessly import app configurations from Obtainium and export your custom ApkUp setup back into Obtainium format.
+- **General Improvements** Enhanced recognition of self-hosted GitLab sources and improved download reliability.
+
+### November 4, 2026 | 1.39.6-Beta (151) | Patch & Fix
+
+- **Monthly Changelog Redesign** The update history is now organized into real release months with colored version badges and visual highlight banners for feature updates.
+- **English Help Wiki** All error assistance buttons now link directly to the new step-by-step guides in the official English wiki.
+- **General Improvements** Bug fixes and visual polish.
+
+## October 2026
+
+### October 29, 2026 | 1.39.5-Beta (150) | Patch & Fix
+
+- **Clear Release Notes** All changelog entries rewritten in clear, everyday language without technical jargon or formatting symbols.
+- **General Improvements** Minor typographic and alignment corrections.
+
+### October 28, 2026 | 1.39.4-Beta (149) | Patch & Fix
+
+- **Unified Open Source Licensing** Standardized all in-app license references to GPL-3.0 across all languages.
+- **Always Readable Version Numbers** Version strings now automatically adjust their font size to prevent truncation.
+- **General Improvements** Core dependency updates and improved notification delivery on Android 16.
+
+### October 26, 2026 | 1.39.0-Beta (145) | Feature Update
+
+> [Banner] 24h Download Cache | + Instant Installation
+
+- **Downloads Cached for 24 Hours** Downloaded APK packages remain available for 24 hours. Tapping install resumes immediately without re-downloading.
+- **Instant Check Feedback** Tapping Check for updates in the About section provides smooth animated feedback and shows a green checkmark when current.
+- **Floating Notice Pills** Compact status notifications float above the bottom navigation bar without obscuring navigation buttons.
+- **Clean Settings** Advanced settings are collapsed by default with smooth expand animations.
+- **General Improvements** Performance optimizations and bug fixes.
+
+### October 25, 2026 | 1.38.0-Beta (143) | Feature Update
+
+> [Banner] Seamless Install Resume | + Smart Retry
+
+- **Instant Resume After Dismissal** Closing or canceling an install dialog no longer blocks the queue, allowing instant resumption.
+- **Direct Error Guidance** Source errors link directly to step-by-step troubleshooting articles in the help wiki.
+- **General Improvements** Reliable package identification and enhanced install queue stability.
+
+### October 25, 2026 | 1.32.0-Beta (138) | Feature Update
+
+> [Banner] Direct APKMirror Downloads | + Auto Extraction
+
+- **Direct APKMirror Downloads** Download APKMirror updates directly within ApkUp with automatic bundle extraction.
+- **Active Download Queue** Monitor active downloads with individual cancellation support.
+- **Token Verification** Verify GitHub and GitLab access tokens with a single tap before saving.
+- **General Improvements** New Wi-Fi only data saver mode and improved background check scheduling.
+
+### October 19, 2026 | 1.31.0-Beta (135) | Feature Update
+
+> [Banner] Floating Material 3 Dock | + 7 New Languages
+
+- **Floating Navigation Bar** Modern rounded dock at the bottom of the screen with smooth transitions and clear counter badges.
+- **7 New Languages** Added full localizations for Spanish, French, Portuguese, Italian, Russian, Japanese, and Chinese.
+- **Dynamic Source Filters** Filter updates and installed apps by individual repository source.
+- **General Improvements** Faster tab navigation and smoother list scrolling.
+
+### October 18, 2026 | 1.30.0-Beta (130) | Feature Update
+
+> [Banner] GitHub, GitLab & IzzyOnDroid | + Auto-Updater
+
+- **GitHub, GitLab & IzzyOnDroid Support** Direct repository binding with automatic matching of device CPU architectures.
+- **Integrated Self-Updater** Check for and install new ApkUp releases directly from GitHub.
+- **General Improvements** Pre-install certificate verification to protect against mismatched signatures.
+
+### October 18, 2026 | 1.27.0-Beta (127) | Feature Update
+
+> [Banner] In-App Changelog | + Play Store Pipeline
+
+- **In-App Changelog** Automatically display release highlights and patch notes after an update.
+- **Enhanced Play Store Installation** Split APK downloads from Google Play are merged and installed seamlessly.
+- **General Improvements** Concurrent download handling for multiple pending updates.
+
+### October 17, 2026 | 1.26.0-Beta (126) | Feature Update
+
+> [Banner] Material You Redesign | + Android 16
+
+- **Material You Interface** Dynamic color support for Android 14 through Android 16.
+- **Background Installs via Shizuku & Root** Install updates automatically and silently without prompts.
+- **Backup & Restore** Export and import all settings, ignore lists, and repository bindings to JSON.
+- **General Improvements** Architecture modernization across all core modules.
 
 ---
 
@@ -131,9 +408,9 @@ We actively provide security patches for the following versions of ApkUp:
 
 | Version | Support Status | Scope |
 | :--- | :--- | :--- |
-| `1.49.x` (or newer) | ✅ **Full support** | Active bug fixes & security patches |
-| `1.48.x` | ⚠️ **Security fixes only** | Critical security patches until next minor release |
-| `< 1.48` | ❌ **Unsupported** | Please update to the latest release |
+| `1.50.x` (or newer) | ✅ **Full support** | Active bug fixes & security patches |
+| `1.49.x` | ⚠️ **Security fixes only** | Critical security patches until next minor release |
+| `< 1.49` | ❌ **Unsupported** | Please update to the latest release |
 
 ---
 
@@ -171,6 +448,7 @@ ApkUp enforces defense-in-depth verification across every stage of checking, dow
 - **UI & Process Protections:** Sensitive confirmation controls filter obscured touches against **Tapjacking**, external intents harden against Background Activity Launch (**BAL**) restrictions, and local diagnostic logs (`AppJournal`) scrub credentials automatically before export.
 - **Privilege Boundaries:** Standard Android `PackageInstaller` requires explicit system confirmation; **Shizuku** runs via scoped ADB binder permissions; optional **Root (`su`)** execution performs explicit pre-checks on target package paths.
 - **Remote APK Manifest Probing & Import Hardening:** Package discovery across starred repositories uses a bounded HTTP-Range `AndroidManifest.xml` binary reader (`ApkManifestRangeReader`) with strict host/redirect validation (SSRF guards blocking LAN/loopback/metadata targets across all redirect hops) and lazy on-demand string decoding; imported files (`ApkUp`, `Obtainium`/`ObtainX`, `App Watcher`) enforce 2 MB payload caps, package-name validation, `https://`-only links, and ReDoS-hardened regex checks.
+- **Verified App Links & Deep Link Intent Hardening:** Android App Links (`https://durcheins.github.io/apkup/open/`) verify exclusively against ApkUp's official signing certificate via `https://durcheins.github.io/.well-known/assetlinks.json`. Incoming `fdroidrepo://`, `fdroidrepos://`, `obtainium://`, and App Link intents are validated by `DeepLinkParser` (enforcing HTTPS-only targets, `allowLanHosts = false` SSRF guards, payload/package bounds, and ignoring `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), consumed once across `onNewIntent`, and gated behind mandatory confirmation sheets.
 
 ### Local Storage & Data Isolation
 - **No Cloud Backups:** Cloud backup and device-to-device data extraction are disabled (`android:allowBackup="false"`).
@@ -186,7 +464,7 @@ ApkUp enforces defense-in-depth verification across every stage of checking, dow
 If you discover a potential security vulnerability in ApkUp (especially regarding APK signature checks, `.apkm` extraction, Shizuku IPC / optional Root `su` execution, token storage, or network transport), please report it privately via **[GitHub Private Vulnerability Reporting](https://github.com/DurchEins/apkup/security/advisories/new)**.
 
 ### What to Include in a Report
-- **ApkUp version & Android OS version** (e.g., `v1.48.0+245.9de6bd6 (Build 245)` on Android 17)
+- **ApkUp version & Android OS version** (e.g., `v1.50.0+266 (Build 266)` on Android 17)
 - **Affected component or update source** (e.g., `ApkIntegrityVerifier`, F-Droid index parser, Shizuku installer, Tink storage)
 - **Step-by-step reproduction** or Proof-of-Concept (PoC)
 - **Expected security impact** (e.g., signature bypass, arbitrary file write, credential leak)
@@ -205,9 +483,9 @@ If you discover a potential security vulnerability in ApkUp (especially regardin
 ### Unterstützte Versionen
 | Version | Status | Hinweis |
 | :--- | :--- | :--- |
-| `1.49.x` (oder neuer) | ✅ **Voller Support** | Aktive Bugfixes & Sicherheitsupdates |
-| `1.48.x` | ⚠️ **Nur Sicherheitsfixes** | Kritische Sicherheitsupdates bis zum nächsten Minor-Release |
-| `< 1.48` | ❌ **Nicht unterstützt** | Bitte auf die aktuellste Version aktualisieren |
+| `1.50.x` (oder neuer) | ✅ **Voller Support** | Aktive Bugfixes & Sicherheitsupdates |
+| `1.49.x` | ⚠️ **Nur Sicherheitsfixes** | Kritische Sicherheitsupdates bis zum nächsten Minor-Release |
+| `< 1.49` | ❌ **Nicht unterstützt** | Bitte auf die aktuellste Version aktualisieren |
 
 ### Offizieller Signatur-Fingerprint (SHA-256) & Single-Artifact-Prinzip
 Nur die über GitHub Actions signierten Release-APKs auf **GitHub Releases** sind kanonisch (identische Binärdatei & Prüfsumme auf allen offiziellen Mirrors). Offizieller Zertifikat-SHA-256-Fingerprint:
@@ -220,7 +498,7 @@ Nur die über GitHub Actions signierten Release-APKs auf **GitHub Releases** sin
 - **Signatur- & Prüfsummenschutz:** `ApkIntegrityVerifier` prüft v2/v3-Signaturzertifikate vor jeder Installation und blockiert Downgrades sowie abweichende Signaturen; F-Droid-/IzzyOnDroid-Indizes und Selbst-Updates (`SHA256SUMS`) werden kryptografisch geprüft.
 - **Verschlüsselte Speicherung & Datenisolierung:** Einstellungen und optionale Tokens liegen per **Google Tink (`AES-256-GCM`)** im Android Keystore verschlüsselt, Cloud-Backups sind deaktiviert (`allowBackup="false"`), Downloads liegen im privaten `cacheDir`. Weitere Details stehen in **[PRIVACY.md](PRIVACY.md)**.
 - **Archiv-, Netzwerk- & UI-Härtung:** Schutz vor Zip-Slip und Entpackbomben bei `.apkm`-Bundles, ausschließlich HTTPS mit strikt host-isolierten Tokens, Tapjacking-Schutz und automatische Redaktion sensibler Daten in Diagnose-Logs.
-- **Import- & Range-Probe-Härtung:** Die automatische Paket-ID-Erkennung liest entfernte APK-Manifeste strikt begrenzt per HTTP-Range (inklusive Redirect- und SSRF-Sperren für lokale/private Netze sowie geschütztem Binary-XML-Parser); sämtliche Importe (Obtainium/ObtainX, App Watcher, Backups) prüfen Dateigrößen, Paketnamen sowie sichere Filter-Muster.
+- **Import-, App-Link- & Range-Probe-Härtung:** Die automatische Paket-ID-Erkennung liest entfernte APK-Manifeste strikt begrenzt per HTTP-Range (inklusive Redirect- und SSRF-Sperren für lokale/private Netze sowie geschütztem Binary-XML-Parser); sämtliche Importe (`Obtainium`/`ObtainX`, `App Watcher`, Backups) sowie verifizierte App-Links (`assetlinks.json` auf `durcheins.github.io`) und Deep-Links (`fdroidrepo://`, `fdroidrepos://`, `obtainium://`) prüfen `https://`-Pflicht, SSRF-Grenzen (`allowLanHosts = false`), Dateigrößen sowie sichere Filter-Muster und starten erst nach ausdrücklicher Nutzer-Bestätigung.
 - **Checkliste für Meldungen:** Bitte nenne betroffene ApkUp-/Android-Version, betroffene Komponente/Quelle, Reproduktionsschritte bzw. PoC und mögliche Auswirkungen.
 - **Koordinierte Offenlegung (Coordinated Disclosure):** Best-Effort-Rückmeldung innerhalb von **7 Tagen**; wir bitten Sicherheitsforscher um eine koordinierte Offenlegung, bis ein gepatchtes Release veröffentlicht ist (üblicherweise innerhalb von **30–90 Tagen**).
 
@@ -244,7 +522,7 @@ Welcome to the central knowledge base for **ApkUp** — an open-source, privacy-
 ## 🟢 User Guides & FAQs
 
 ### 1. 🌐 Update Sources, Repository Linking & Signature Protection
-* **Main Guide:** [Update Sources, Repository Linking & Signature Protection](https://github.com/DurchEins/apkup/wiki/Update-Sources,-Repository-Linking-&-Signature-Protection) — How Google Play, APKMirror, F-Droid/IzzyOnDroid, GitHub, GitLab, and Codeberg/Forgejo work together, how **Source Priority & Per-App Pinning** work, how **Signature Verification** protects you, and how to link custom repositories.
+* **Main Guide:** [Update Sources, Repository Linking & Signature Protection](https://github.com/DurchEins/apkup/wiki/Update-Sources,-Repository-Linking-&-Signature-Protection) — How Google Play, APKMirror, F-Droid/IzzyOnDroid, GitHub, GitLab, and Codeberg/Forgejo work together, how **Source Priority, Per-App Pinning & Tappable Source Badges** work, how **Verified App Links & Deep Links** import repos/apps directly, and how **Signature Verification** protects you.
 * **Specialized Guides:**
   * [📦 F-Droid & Index V2 Repositories](https://github.com/DurchEins/apkup/wiki/F-Droid-&-Index-V2-Repositories)
   * [🔑 Configuring GitHub, GitLab & Codeberg Personal Access Tokens](https://github.com/DurchEins/apkup/wiki/Configuring-GitHub-&-GitLab-Tokens)
@@ -274,17 +552,18 @@ Comprehensive architectural and engineering documentation for developers, contri
 1. 🌐 **[Update Sources, Networking & Parsing](https://github.com/DurchEins/apkup/wiki/Tech-Update-Sources,-Networking-&-Parsing)** — Multi-source aggregation, `gplayapi`, F-Droid Index-V2 (`RFC 7396`), APKMirror `.apkm` & Cloudflare handling, GitHub GraphQL & token isolation.
 2. ⚡ **[Installation, Shizuku, Root & WorkManager](https://github.com/DurchEins/apkup/wiki/Tech-Installation,-Shizuku,-Root-&-WorkManager)** — `UpdateDownloadWorker`, 24h cache, `SessionInstaller` (`PackageInstaller`), Shizuku Binder IPC, `RootInstaller` (`su`), and rollback backups.
 3. 🛡️ **[Security, Cryptography & Privacy](https://github.com/DurchEins/apkup/wiki/Tech-Security,-Cryptography-&-Privacy)** — `ApkIntegrityVerifier` (v2/v3 signatures, SHA-256, downgrade guard), Google Tink `AES-256-GCM`, Zip-Slip/decompression-bomb limits, Tapjacking & `AppJournal` redaction.
-4. 🎨 **[UI, Accessibility & Website Architecture](https://github.com/DurchEins/apkup/wiki/Tech-UI,-Accessibility-&-Website-Architecture)** — Jetpack Compose Material 3 Expressive, `a11yAccessibleUi`, `AccessibleTypography`, `SolarScheduleCalculator`, Astro 9-language site & `check-a11y.mjs`.
+4. 🎨 **[UI, Accessibility & Website Architecture](https://github.com/DurchEins/apkup/wiki/Tech-UI,-Accessibility-&-Website-Architecture)** — Jetpack Compose Material 3 Expressive, `a11yAccessibleUi`, `AccessibleTypography`, `SolarScheduleCalculator`, Astro 34-language site & `check-a11y.mjs`.
 5. 🚀 **[CI/CD, Single-Artifact Releases & Checksums](https://github.com/DurchEins/apkup/wiki/Tech-CI-CD,-Single-Artifact-Releases-&-Checksums)** — SemVer 2.0.0 CI pipeline, PR checks, `release.yml` canonical APK, `SHA256SUMS`, Self-Updater & mirrors.
 6. 🏷️ **[Versioning Standard (Legacy vs. SemVer 2.0.0)](https://github.com/DurchEins/apkup/wiki/Tech-Versioning,-SemVer-2.0.0-&-Migration)** — Centralized `version.properties`, automatic short Git hash, `-build<N>` asset naming, Self-Updater precedence & two-stage Major rule.
 7. 💾 **[Data Storage, Prefs, Backups, Logs & Widget](https://github.com/DurchEins/apkup/wiki/Tech-Data-Storage,-Prefs,-Backups,-Logs-&-Widget)** — `SecurePrefsStore` allowlist, `CachedUpdateSnapshot`, `ApkUpBackupConfig` schema, `AppJournal`, and `UpdatesWidgetProvider` (`RemoteViews` Preview).
 8. 🧪 **[Build System, R8 & Automated Tests](https://github.com/DurchEins/apkup/wiki/Tech-Build-System,-R8-&-Automated-Tests)** — Gradle configuration, Debug vs. Release (R8), `PrefsTest`, `ChangelogBottomSheetTest`, `AccessibilityAuditTest`, and `lintDebug`.
-9. 🌍 **[Localization, Weblate & Asset Pipeline](https://github.com/DurchEins/apkup/wiki/Tech-Localization,-Weblate-&-Assets)** — 9-locale `strings.xml` & `website/src/i18n/*.json` parity, Hosted Weblate, changelog asset parser, Fastlane & adaptive SVGs.
+9. 🌍 **[Localization, Weblate & Asset Pipeline](https://github.com/DurchEins/apkup/wiki/Tech-Localization,-Weblate-&-Assets)** — 34-locale `strings.xml` & `website/src/i18n/*.json` parity, `AppLocaleManager`, searchable language picker, Hosted Weblate, changelog asset parser, Fastlane & adaptive SVGs.
 
 ---
 
 ## 🔗 Quick Project Links
 - 🏠 **[ApkUp GitHub Repository & README](https://github.com/DurchEins/apkup)**
+- 💬 **[Official ApkUp Reddit Community (r/ApkUp)](https://www.reddit.com/r/ApkUp/)**
 - 📦 **[Latest Releases & Checksums](https://github.com/DurchEins/apkup/releases)**
 - 🐛 **[Report a Bug or Request a Feature](https://github.com/DurchEins/apkup/issues)**
 - 🛡️ **[Security Policy (`SECURITY.md`)](https://github.com/DurchEins/apkup/blob/main/SECURITY.md)**
@@ -494,7 +773,7 @@ Starting with **v1.43.1** and refined in **v1.49.0**, all built-in and custom F-
 3. **Smart Suggestions & Clean View:** Main catalogs (*IzzyOnDroid*, *Official F-Droid*), your custom repositories, and enabled project repos are shown up front, while remaining inactive official project presets (*NewPipe Repo*, *microG*, *Guardian Project*) stay neatly collapsed until needed. Whenever a matching app (such as NewPipe or microG) is already installed on your device, a banner at the top lets you enable its official repository in one tap. Tap any card to expand technical URLs and SHA-256 fingerprints, and rename custom repositories anytime using the edit icon.
 4. To add a custom repository:
    * **Display Name:** Label shown inside ApkUp (optional)
-   * **Repository URL:** `https://...` endpoint (supports `/repo`, `/archive`, `/fdroid/archive`, or `fdroidrepo://` links with `?fingerprint=…`)
+   * **Repository URL:** `https://...` endpoint (supports `/repo`, `/archive`, `/fdroid/archive`, or 1-tap `fdroidrepo://` / `fdroidrepos://` deep links and verified `https://durcheins.github.io/apkup/open/` App Links with `?fingerprint=…` opened straight inside ApkUp via confirmation sheet)
    * **SHA-256 Fingerprint (Optional):** 64-character hex signing fingerprint of the repository index certificate
 5. Tap **Save**. ApkUp validates the `https://` host and includes the repository in your next update scan.
 
@@ -993,7 +1272,7 @@ ApkUp features native integration with [Obtainium](https://github.com/ImranR98/O
 ## 3. How to Import into ApkUp (One-Tap Auto-Detect & Preview)
 
 1. Open **ApkUp ➔ Setup ➔ Backup, Import & Diagnostics**.
-2. Tap **Import file** — ApkUp automatically detects **ApkUp backups**, **Obtainium exports**, **ObtainX exports** (preserving `includePrereleases` and `invertAPKFilter` rules), and **App Watcher** files without asking you to pick a format manually.
+2. Tap **Import file** — ApkUp automatically detects **ApkUp backups**, **Obtainium exports**, **ObtainX v1/v2 exports** (`schemaVersion: 1` & `2`, preserving `includePrereleases` and `invertAPKFilter` rules), and **App Watcher** files without asking you to pick a format manually. You can also tap `obtainium://` or verified `https://durcheins.github.io/apkup/open/` App Links directly on your device to open them inside ApkUp's confirmation sheet.
 3. Choose **Merge** (keep existing settings & bindings) or **Replace**, and review everything in the **Interactive Preview Sheet**:
    * **Repo Links for Installed Apps:** Matches installed package IDs to GitHub, GitLab, Codeberg/Forgejo, and `apkFilterRegEx` rules.
    * **Third-Party F-Droid Repositories:** Detects custom HTTPS `/repo` or `/archive` URLs (including 64-character `?fingerprint=` pins) and imports them into ApkUp's unified F-Droid manager.
@@ -1086,7 +1365,7 @@ This guide explains how to skip faulty updates, ignore apps, track uninstalled a
 <a id="12-search-sorting-watchlist--app-watcher-import"></a>
 ### 1.2 Search, Filters, Source Overrides, Watchlist & Browser Tracking
 * **Instant Search, Sorting & Compact Dropdown Filters:** Both **Updates** and **Apps** offer live search and flexible sorting (*Name A–Z / Z–A*, *Source*, *Newest Release Date* in Updates, *Recently Updated* in Apps). In **Apps**, compact **Source** and **Status** dropdown pills let you filter down to individual sources (GitHub, GitLab, Codeberg, F-Droid, IzzyOnDroid, Custom Repos, Google Play, APKMirror, Manufacturer / OEM, or Other) and states (**Watched**, **Recently updated**, **Ignored**); tapping an expandable group name (**F-Droid**, **Git**, **Other**) toggles all sub-sources at once.
-* **True Source Badges & One-Tap Overrides:** Inside any app's details sheet in **Apps**, tap the **source badge** to switch between *Automatic*, *Manual / Browser*, *OEM*, *ReVanced*, or any specific store/forge anytime.
+* **True Source Badges, Preserved Origin & Tappable Destinations:** ApkUp preserves each app's original install source across updates while showing later installers separately as *"Updated via …"*. Tapping the source badge on **Apps** or **Updates** cards jumps directly to the matching destination (linked repository, F-Droid manager, APKMirror settings, or Play Store), while tapping the source badge inside an app's details sheet in **Apps** lets you switch between *Automatic*, *Manual / Browser*, *OEM*, *ReVanced*, or any specific store/forge anytime.
 * **Unified Multi-Select & Browser Download Tracking:** Selecting multiple items in **Updates** or **Apps** switches to a unified `TopAppBar` selection bar for batch actions. External links open in matching native apps first or fall back to **Chrome Custom Tabs**; when completing an update through an external browser or installer, ApkUp tracks the pending update and clears it cleanly once the new version arrives.
 * **Watchlist (Uninstalled Apps):** Tap the eye-plus button in the **Apps** top bar to follow an uninstalled app by package ID (and optional GitHub/GitLab/Codeberg URL). Tracked entries appear under **Status: Watched** and surface new releases in **Updates** with a **`Watched · New`** badge and a direct **Install** button.
 * **Auto-Import from App Watcher, Obtainium & Starred Repos:** Open **Setup ➔ Advanced Settings ➔ Backups, Rollbacks & Diagnostics** to auto-import ApkUp, Obtainium, ObtainX, and App Watcher files in one flow, or import your starred GitHub, GitLab, and Codeberg repositories.
@@ -1693,6 +1972,7 @@ This page documents ApkUp's defense-in-depth security model, cryptographic verif
 
 - **`.apkm` Split-Bundle Hardening:** Archive extraction validates canonical entry paths to block **Zip-Slip** directory traversal and enforces hard per-entry and total **decompression-bomb** byte limits inside private internal storage.
 - **Tapjacking Protection:** Sensitive confirmation controls filter obscured touches (`filterTouchesWhenObscured`).
+- **Verified App Links & Deep Link Intent Hardening:** Android App Links (`https://durcheins.github.io/apkup/open/`) verify against ApkUp's official signing certificate via `https://durcheins.github.io/.well-known/assetlinks.json`. Incoming `fdroidrepo://`, `fdroidrepos://`, `obtainium://`, and App Link intents pass through `DeepLinkParser` (enforcing HTTPS-only URLs, `allowLanHosts = false` SSRF guards, payload/package bounds, and ignoring `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), consume once on `onNewIntent`, and require explicit confirmation sheets before importing.
 - **Credential-Scrubbed Logs (`AppJournal`):** Diagnostic log exports automatically redact tokens, authorization headers, and sensitive query parameters before saving.
 
 ---
@@ -1864,15 +2144,16 @@ This page documents ApkUp's Gradle build configuration, R8 shrinking, Android Li
 
 # 🌍 Technical Overview: Localization, Weblate & Asset Pipeline
 
-This page documents ApkUp's 9-language localization architecture, Weblate synchronization, in-app changelog asset structure, and vector/SVG assets.
+This page documents ApkUp's 34-language localization architecture, `AppLocaleManager`, Weblate synchronization, in-app changelog asset structure, and vector/SVG assets.
 
 ---
 
-## 1. 9-Language Localization (`strings.xml` & `website/src/i18n/`)
+## 1. 34-Language Localization (`strings.xml` & `website/src/i18n/`)
 
-- **Supported Locales:** English (`values`), German (`values-de`), Spanish (`values-es`), French (`values-fr`), Italian (`values-it`), Japanese (`values-ja`), Portuguese (`values-pt`), Russian (`values-ru`), and Simplified Chinese (`values-zh-rCN`).
-- **Hosted Weblate Integration:** Community translations sync via [Hosted Weblate](https://hosted.weblate.org/engage/apkup/), while developer PRs keep all 9 `strings.xml` files and `website/src/i18n/*.json` synchronized.
-- **Automated Parity Checks:** `AccessibilityAuditTest` and `lintDebug` (`UnusedResources` / missing translations) verify string consistency across locales.
+- **Supported Locales (34 Languages):** English (`values`), German (`values-de`), Spanish (`values-es`), French (`values-fr`), Hungarian (`values-hu`), Italian (`values-it`), Japanese (`values-ja`), Portuguese (`values-pt`), Russian (`values-ru`), Simplified Chinese (`values-zh-rCN`), and 24 additional European languages (`bg`, `ca`, `cs`, `da`, `el`, `et`, `fi`, `ga`, `hr`, `is`, `lt`, `lv`, `mt`, `nb`, `nl`, `pl`, `ro`, `sk`, `sl`, `sq`, `sr`, `sv`, `tr`, `uk`).
+- **Searchable In-App Picker & Android 13+ `LocaleManager`:** `AppLanguageBottomSheet` provides instant search and displays native language names with localized subtitles, backed by `AppLocaleManager` (native `LocaleManager` on API 33+ for HyperOS 3 compatibility, plus `attachBaseContext` on API 29–32).
+- **Hosted Weblate Integration:** Community translations sync via [Hosted Weblate](https://hosted.weblate.org/engage/apkup/), while developer PRs keep all 34 `strings.xml` files and `website/src/i18n/*.json` synchronized.
+- **Automated Parity Checks:** `validate_i18n`, `AccessibilityAuditTest` (covering all 34 locales), and `lintDebug` (`UnusedResources` / missing translations) verify string consistency across locales.
 
 ---
 

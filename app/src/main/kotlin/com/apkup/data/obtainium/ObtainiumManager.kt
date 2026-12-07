@@ -44,14 +44,22 @@ object ObtainiumManager {
                 }
                 element.isJsonObject -> {
                     val obj = element.asJsonObject
-                    if (obj.has("schemaVersion")) return false
+                    val isApkUpBackup = obj.has("customRepoBindings") ||
+                        obj.has("exportedAtMillis") ||
+                        obj.has("sourcePriorityOrder") ||
+                        obj.has("useApkMirror") ||
+                        obj.has("watchedApps") ||
+                        obj.has("ignoredApps") ||
+                        (obj.has("schemaVersion") && !obj.has("apps"))
+                    if (isApkUpBackup) return false
                     if (obj.has("apps") && obj.get("apps").isJsonArray) {
                         val array = obj.getAsJsonArray("apps")
                         if (array.size() == 0) return true
                         val first = array[0]
                         if (first.isJsonObject) {
                             val firstObj = first.asJsonObject
-                            firstObj.has("url") || firstObj.has("id")
+                            firstObj.has("url") ||
+                                (firstObj.has("id") && !firstObj.has("packageName") && !firstObj.has("title"))
                         } else false
                     } else false
                 }
@@ -167,13 +175,17 @@ object ObtainiumManager {
         val entries = parseObtainiumApps(rawJson)
         val matchedBindings = linkedMapOf<String, RepoBinding>()
         val matchedNames = linkedMapOf<String, String>()
+        val matchedFDroidInstalled = mutableListOf<ObtainiumMatchedApp>()
+        val matchedIzzyInstalled = mutableListOf<ObtainiumMatchedApp>()
+        val seenFDroidPkgs = hashSetOf<String>()
+        val seenIzzyPkgs = hashSetOf<String>()
         val watchedCandidates = mutableListOf<ObtainiumWatchedCandidate>()
         val seenWatchedPackages = hashSetOf<String>()
         val fDroidRepos = linkedMapOf<String, CustomFDroidRepo>()
         val preReleasePackages = linkedSetOf<String>()
+        val skippedEntries = mutableListOf<ObtainiumSkippedEntry>()
         var enableOfficialFDroid = false
         var enableIzzyOnDroid = false
-        var skipped = 0
 
         for (entry in entries) {
             val repo = parseFDroidRepoFromEntry(entry)
@@ -185,8 +197,18 @@ object ObtainiumManager {
             val pkg = (entry.id as String?).orEmpty().trim()
             val entryUrl = (entry.url as String?).orEmpty().trim()
             val entryName = (entry.name as String?).orEmpty().trim()
+            val parsedHost = runCatching { URI.create(entryUrl).host?.lowercase(Locale.ROOT) }
+                .getOrNull()
+                .orEmpty()
             if (!ApkIntegrityVerifier.isValidPackageName(pkg)) {
-                skipped++
+                skippedEntries.add(
+                    ObtainiumSkippedEntry(
+                        appName = entryName.ifBlank { pkg.ifBlank { "?" } },
+                        packageId = pkg,
+                        host = parsedHost,
+                        reason = ObtainiumSkipReason.INVALID_PACKAGE_ID
+                    )
+                )
                 continue
             }
 
@@ -196,12 +218,28 @@ object ObtainiumManager {
                     if (parseAdditionalSettings(entry.additionalSettings).includePrereleases) {
                         preReleasePackages.add(pkg)
                     }
+                    if (pkg in installedPackageNames && seenFDroidPkgs.add(pkg)) {
+                        matchedFDroidInstalled.add(
+                            ObtainiumMatchedApp(
+                                packageName = pkg,
+                                appName = entryName.ifBlank { pkg }
+                            )
+                        )
+                    }
                     continue
                 }
                 SpecialStoreType.IZZYONDROID -> {
                     enableIzzyOnDroid = true
                     if (parseAdditionalSettings(entry.additionalSettings).includePrereleases) {
                         preReleasePackages.add(pkg)
+                    }
+                    if (pkg in installedPackageNames && seenIzzyPkgs.add(pkg)) {
+                        matchedIzzyInstalled.add(
+                            ObtainiumMatchedApp(
+                                packageName = pkg,
+                                appName = entryName.ifBlank { pkg }
+                            )
+                        )
                     }
                     continue
                 }
@@ -210,7 +248,24 @@ object ObtainiumManager {
 
             val baseBinding = convertUrlToBinding(entryUrl, entry.overrideSource)
             if (baseBinding == null) {
-                skipped++
+                val uri = runCatching { URI.create(entryUrl) }.getOrNull()
+                val isUnsafeOrInvalidUrl = entryUrl.isBlank() ||
+                    uri == null ||
+                    uri.scheme?.equals("http", ignoreCase = true) == true ||
+                    parsedHost.isBlank() ||
+                    !com.apkup.repository.RepoHostValidator.isAllowedRepoHost(parsedHost, allowLanHosts = false)
+                skippedEntries.add(
+                    ObtainiumSkippedEntry(
+                        appName = entryName.ifBlank { pkg },
+                        packageId = pkg,
+                        host = parsedHost,
+                        reason = if (isUnsafeOrInvalidUrl) {
+                            ObtainiumSkipReason.INVALID_OR_UNSAFE_URL
+                        } else {
+                            ObtainiumSkipReason.UNSUPPORTED_SOURCE
+                        }
+                    )
+                )
                 continue
             }
             val parsedSettings = parseAdditionalSettings(entry.additionalSettings)
@@ -241,9 +296,12 @@ object ObtainiumManager {
             totalEntries = entries.size,
             matchedInstalledBindings = matchedBindings,
             matchedInstalledNames = matchedNames,
+            matchedFDroidInstalledApps = matchedFDroidInstalled,
+            matchedIzzyInstalledApps = matchedIzzyInstalled,
             uninstalledCandidateApps = watchedCandidates,
             detectedFDroidRepos = fDroidRepos.values.toList(),
-            skippedEntriesCount = skipped,
+            skippedEntriesCount = skippedEntries.size,
+            skippedEntries = skippedEntries,
             preReleasePackages = preReleasePackages,
             enableOfficialFDroid = enableOfficialFDroid,
             enableIzzyOnDroid = enableIzzyOnDroid

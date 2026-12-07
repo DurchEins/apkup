@@ -1,7 +1,52 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 export interface LangPair {
   en: string;
   de: string;
 }
+
+const DEFAULT_FALLBACK_VERSION = '1.50.0';
+const DEFAULT_FALLBACK_BUILD = '266';
+
+function readRepoVersionProps(): { version: string; build: string } {
+  try {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const candidates = [
+      resolve(here, '../../../version.properties'),
+      resolve(here, '../../../../version.properties'),
+      resolve(process.cwd(), '../version.properties'),
+      resolve(process.cwd(), 'version.properties'),
+    ];
+    const propsPath = candidates.find((candidate) => existsSync(candidate));
+    if (!propsPath) {
+      return { version: DEFAULT_FALLBACK_VERSION, build: DEFAULT_FALLBACK_BUILD };
+    }
+    const raw = readFileSync(propsPath, 'utf8');
+    const map: Record<string, string> = {};
+    for (const line of raw.split(/\r?\n/)) {
+      const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (match) map[match[1]] = match[2].trim();
+    }
+    const major = map.VERSION_MAJOR;
+    const minor = map.VERSION_MINOR;
+    const patch = map.VERSION_PATCH;
+    const pre = map.VERSION_PRE_RELEASE;
+    const code = map.VERSION_CODE;
+    if (major && minor && patch && code) {
+      return {
+        version: `${major}.${minor}.${patch}${pre ? `-${pre}` : ''}`,
+        build: code,
+      };
+    }
+  } catch {
+    // Fallback to static constants below
+  }
+  return { version: DEFAULT_FALLBACK_VERSION, build: DEFAULT_FALLBACK_BUILD };
+}
+
+const REPO_VERSION = readRepoVersionProps();
 
 export const SITE = {
   repoUrl: 'https://github.com/DurchEins/apkup',
@@ -12,8 +57,8 @@ export const SITE = {
   securityUrl: 'https://github.com/DurchEins/apkup/blob/main/SECURITY.md',
   privacyUrl: 'https://github.com/DurchEins/apkup/blob/main/PRIVACY.md',
   licenseUrl: 'https://github.com/DurchEins/apkup/blob/main/LICENSE',
-  fallbackVersion: '1.47.0',
-  fallbackBuild: '239',
+  fallbackVersion: REPO_VERSION.version,
+  fallbackBuild: REPO_VERSION.build,
 };
 
 export const SOURCES = [

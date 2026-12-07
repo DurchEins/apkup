@@ -16,9 +16,9 @@ We actively provide security patches for the following versions of ApkUp:
 
 | Version | Support Status | Scope |
 | :--- | :--- | :--- |
-| `1.49.x` (or newer) | ✅ **Full support** | Active bug fixes & security patches |
-| `1.48.x` | ⚠️ **Security fixes only** | Critical security patches until next minor release |
-| `< 1.48` | ❌ **Unsupported** | Please update to the latest release |
+| `1.50.x` (or newer) | ✅ **Full support** | Active bug fixes & security patches |
+| `1.49.x` | ⚠️ **Security fixes only** | Critical security patches until next minor release |
+| `< 1.49` | ❌ **Unsupported** | Please update to the latest release |
 
 ---
 
@@ -56,6 +56,7 @@ ApkUp enforces defense-in-depth verification across every stage of checking, dow
 - **UI & Process Protections:** Sensitive confirmation controls filter obscured touches against **Tapjacking**, external intents harden against Background Activity Launch (**BAL**) restrictions, and local diagnostic logs (`AppJournal`) scrub credentials automatically before export.
 - **Privilege Boundaries:** Standard Android `PackageInstaller` requires explicit system confirmation; **Shizuku** runs via scoped ADB binder permissions; optional **Root (`su`)** execution performs explicit pre-checks on target package paths.
 - **Remote APK Manifest Probing & Import Hardening:** Package discovery across starred repositories uses a bounded HTTP-Range `AndroidManifest.xml` binary reader (`ApkManifestRangeReader`) with strict host/redirect validation (SSRF guards blocking LAN/loopback/metadata targets across all redirect hops) and lazy on-demand string decoding; imported files (`ApkUp`, `Obtainium`/`ObtainX`, `App Watcher`) enforce 2 MB payload caps, package-name validation, `https://`-only links, and ReDoS-hardened regex checks.
+- **Verified App Links & Deep Link Intent Hardening:** Android App Links (`https://durcheins.github.io/apkup/open/`) verify exclusively against ApkUp's official signing certificate via `https://durcheins.github.io/.well-known/assetlinks.json`. Incoming `fdroidrepo://`, `fdroidrepos://`, `obtainium://`, and App Link intents are validated by `DeepLinkParser` (enforcing HTTPS-only targets, `allowLanHosts = false` SSRF guards, payload/package bounds, and ignoring `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), consumed once across `onNewIntent`, and gated behind mandatory confirmation sheets.
 
 ### Local Storage & Data Isolation
 - **No Cloud Backups:** Cloud backup and device-to-device data extraction are disabled (`android:allowBackup="false"`).
@@ -71,7 +72,7 @@ ApkUp enforces defense-in-depth verification across every stage of checking, dow
 If you discover a potential security vulnerability in ApkUp (especially regarding APK signature checks, `.apkm` extraction, Shizuku IPC / optional Root `su` execution, token storage, or network transport), please report it privately via **[GitHub Private Vulnerability Reporting](https://github.com/DurchEins/apkup/security/advisories/new)**.
 
 ### What to Include in a Report
-- **ApkUp version & Android OS version** (e.g., `v1.48.0+245.9de6bd6 (Build 245)` on Android 17)
+- **ApkUp version & Android OS version** (e.g., `v1.50.0+266 (Build 266)` on Android 17)
 - **Affected component or update source** (e.g., `ApkIntegrityVerifier`, F-Droid index parser, Shizuku installer, Tink storage)
 - **Step-by-step reproduction** or Proof-of-Concept (PoC)
 - **Expected security impact** (e.g., signature bypass, arbitrary file write, credential leak)
@@ -90,9 +91,9 @@ If you discover a potential security vulnerability in ApkUp (especially regardin
 ### Unterstützte Versionen
 | Version | Status | Hinweis |
 | :--- | :--- | :--- |
-| `1.49.x` (oder neuer) | ✅ **Voller Support** | Aktive Bugfixes & Sicherheitsupdates |
-| `1.48.x` | ⚠️ **Nur Sicherheitsfixes** | Kritische Sicherheitsupdates bis zum nächsten Minor-Release |
-| `< 1.48` | ❌ **Nicht unterstützt** | Bitte auf die aktuellste Version aktualisieren |
+| `1.50.x` (oder neuer) | ✅ **Voller Support** | Aktive Bugfixes & Sicherheitsupdates |
+| `1.49.x` | ⚠️ **Nur Sicherheitsfixes** | Kritische Sicherheitsupdates bis zum nächsten Minor-Release |
+| `< 1.49` | ❌ **Nicht unterstützt** | Bitte auf die aktuellste Version aktualisieren |
 
 ### Offizieller Signatur-Fingerprint (SHA-256) & Single-Artifact-Prinzip
 Nur die über GitHub Actions signierten Release-APKs auf **GitHub Releases** sind kanonisch (identische Binärdatei & Prüfsumme auf allen offiziellen Mirrors). Offizieller Zertifikat-SHA-256-Fingerprint:
@@ -105,7 +106,7 @@ Nur die über GitHub Actions signierten Release-APKs auf **GitHub Releases** sin
 - **Signatur- & Prüfsummenschutz:** `ApkIntegrityVerifier` prüft v2/v3-Signaturzertifikate vor jeder Installation und blockiert Downgrades sowie abweichende Signaturen; F-Droid-/IzzyOnDroid-Indizes und Selbst-Updates (`SHA256SUMS`) werden kryptografisch geprüft.
 - **Verschlüsselte Speicherung & Datenisolierung:** Einstellungen und optionale Tokens liegen per **Google Tink (`AES-256-GCM`)** im Android Keystore verschlüsselt, Cloud-Backups sind deaktiviert (`allowBackup="false"`), Downloads liegen im privaten `cacheDir`. Weitere Details stehen in **[PRIVACY.md](PRIVACY.md)**.
 - **Archiv-, Netzwerk- & UI-Härtung:** Schutz vor Zip-Slip und Entpackbomben bei `.apkm`-Bundles, ausschließlich HTTPS mit strikt host-isolierten Tokens, Tapjacking-Schutz und automatische Redaktion sensibler Daten in Diagnose-Logs.
-- **Import- & Range-Probe-Härtung:** Die automatische Paket-ID-Erkennung liest entfernte APK-Manifeste strikt begrenzt per HTTP-Range (inklusive Redirect- und SSRF-Sperren für lokale/private Netze sowie geschütztem Binary-XML-Parser); sämtliche Importe (Obtainium/ObtainX, App Watcher, Backups) prüfen Dateigrößen, Paketnamen sowie sichere Filter-Muster.
+- **Import-, App-Link- & Range-Probe-Härtung:** Die automatische Paket-ID-Erkennung liest entfernte APK-Manifeste strikt begrenzt per HTTP-Range (inklusive Redirect- und SSRF-Sperren für lokale/private Netze sowie geschütztem Binary-XML-Parser); sämtliche Importe (`Obtainium`/`ObtainX`, `App Watcher`, Backups) sowie verifizierte App-Links (`assetlinks.json` auf `durcheins.github.io`) und Deep-Links (`fdroidrepo://`, `fdroidrepos://`, `obtainium://`) prüfen `https://`-Pflicht, SSRF-Grenzen (`allowLanHosts = false`), Dateigrößen sowie sichere Filter-Muster und starten erst nach ausdrücklicher Nutzer-Bestätigung.
 - **Checkliste für Meldungen:** Bitte nenne betroffene ApkUp-/Android-Version, betroffene Komponente/Quelle, Reproduktionsschritte bzw. PoC und mögliche Auswirkungen.
 - **Koordinierte Offenlegung (Coordinated Disclosure):** Best-Effort-Rückmeldung innerhalb von **7 Tagen**; wir bitten Sicherheitsforscher um eine koordinierte Offenlegung, bis ein gepatchtes Release veröffentlicht ist (üblicherweise innerhalb von **30–90 Tagen**).
 

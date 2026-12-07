@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.apkup",
+      "sha256_cert_fingerprints": [
+        "8E:9B:51:23:71:EE:96:5A:FC:7C:C9:1F:23:49:0D:3A:51:46:23:B9:0D:48:3E:63:8B:BA:8A:07:0A:21:70:B4"
+      ]
+    }
+  }
+]

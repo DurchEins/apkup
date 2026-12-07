@@ -120,6 +120,7 @@ import com.apkup.R
 import com.apkup.data.ui.Screen
 import com.apkup.data.ui.UpdatesUiState
 import com.apkup.ui.component.ChangelogBottomSheet
+import com.apkup.ui.component.DeepLinkActionSheetHost
 import com.apkup.ui.component.InstallPermissionDialog
 import com.apkup.ui.component.SelfUpdateDialog
 import com.apkup.ui.component.SupportCommunityBottomSheet
@@ -465,6 +466,18 @@ fun MainScreen(
             onDismiss = { mainViewModel.dismissSelfUpdate() },
             onConfirmUpdate = { info -> mainViewModel.startSelfUpdate(info, context) }
         )
+
+        val pendingDeepLinkAction by mainViewModel.pendingDeepLinkAction.collectAsStateWithLifecycle()
+        if (!showOnboardingConsent) {
+            pendingDeepLinkAction?.let { deepLinkAction ->
+                DeepLinkActionSheetHost(
+                    action = deepLinkAction,
+                    appsViewModel = appsViewModel,
+                    settingsViewModel = settingsViewModel,
+                    onDismiss = { mainViewModel.dismissPendingDeepLink() }
+                )
+            }
+        }
     }
 }
 
@@ -1115,9 +1128,10 @@ fun IntentListener(
     navController: NavController
 ) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
+    val context = LocalContext.current
     DisposableEffect(Unit) {
         val listener = Consumer<Intent> {
-            mainViewModel.processIntent(it, updatesViewModel, navController)
+            mainViewModel.processIntent(it, updatesViewModel, navController, context)
         }
         activity.addOnNewIntentListener(listener)
         onDispose { activity.removeOnNewIntentListener(listener) }
@@ -1131,8 +1145,9 @@ fun CheckNotificationIntent(
     navController: NavController
 ) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
+    val context = LocalContext.current
     LaunchedEffect(Unit) {
-        mainViewModel.processIntent(activity.intent, updatesViewModel, navController)
+        mainViewModel.processIntent(activity.intent, updatesViewModel, navController, context)
     }
 }
 
@@ -1645,7 +1660,7 @@ fun NavHost(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            AppsScreen(appsViewModel, updatesViewModel)
+            AppsScreen(appsViewModel, updatesViewModel, settingsViewModel)
         }
     }
     composable(Screen.Updates.route) {
@@ -1654,7 +1669,7 @@ fun NavHost(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            UpdatesScreen(updatesViewModel, appsViewModel)
+            UpdatesScreen(updatesViewModel, appsViewModel, settingsViewModel)
         }
     }
     composable(Screen.Settings.route) {

@@ -30,6 +30,7 @@ This page documents ApkUp's defense-in-depth security model, cryptographic verif
 
 - **`.apkm` Split-Bundle Hardening:** Archive extraction validates canonical entry paths to block **Zip-Slip** directory traversal and enforces hard per-entry and total **decompression-bomb** byte limits inside private internal storage.
 - **Tapjacking Protection:** Sensitive confirmation controls filter obscured touches (`filterTouchesWhenObscured`).
+- **Verified App Links & Deep Link Hardening:** Verified App Links (`https://durcheins.github.io/apkup/open/`) match ApkUp's official release certificate SHA-256 fingerprint via `https://durcheins.github.io/.well-known/assetlinks.json`. Incoming `fdroidrepo://`, `fdroidrepos://`, `obtainium://`, and App Link intents pass through `DeepLinkParser` (enforcing HTTPS-only endpoints, `allowLanHosts = false` SSRF guards, payload/package validation, and ignoring `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), are consumed once on `onNewIntent`, and require explicit confirmation sheets before importing.
 - **Credential-Scrubbed Logs (`AppJournal`):** Diagnostic log exports automatically redact tokens, authorization headers, and sensitive query parameters before saving.
 
 ## Official Policies
