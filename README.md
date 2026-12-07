@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <a href="https://durcheins.github.io/apkup/"><i>Homepage</i></a> • <a href="#-features">Features</a> • <a href="#-downloads">Downloads</a> • <a href="#-screenshots">Screenshots</a> • <a href="#%EF%B8%8F-requirements--tech-stack">Requirements &amp; Tech Stack</a> • <a href="#-quick-guides">Quick-Guides</a> • <a href="#-troubleshooting--wiki">Wiki</a> • <a href="ACCESSIBILITY.md">Accessibility</a> • <a href="VERSIONING.md">Versioning</a> • <a href="#-support-apkup">Support</a> • <a href="https://www.reddit.com/r/ApkUp/">Reddit</a> • <a href="#-translations">Translations</a>
+  <a href="https://durcheins.github.io/apkup/"><i>Homepage</i></a> • <a href="#-features">Features</a> • <a href="#-downloads">Downloads</a> • <a href="#-quick-guides">Quick-Guides</a> • <a href="#-troubleshooting--wiki">Wiki</a> • <a href="ACCESSIBILITY.md">Accessibility</a> • <a href="#-support-apkup">Support</a> • <a href="#-translations">Translations</a> • <a href="https://www.reddit.com/r/ApkUp/">Reddit</a>
 </p>
 
 <p align="center">
