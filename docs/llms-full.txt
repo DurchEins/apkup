@@ -1,4 +1,4 @@
-# ApkUp — Complete Documentation & Knowledge Base (v1.50.1 / Build 267)
+# ApkUp — Complete Documentation & Knowledge Base (v1.50.2 / Build 268)
 
 > ApkUp is a free, ad-free, open-source (GPL-3.0) Android app updater for Android 10.0 – 17 (API 29+). It unifies Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub Releases, GitLab Releases, Codeberg Releases, and Direct APK URLs with automatic SHA-256 & signing-certificate verification, Obtainium JSON import, and optional silent background updates via Shizuku or Root (su).
 
@@ -45,11 +45,18 @@ Zero. ApkUp has no developer backend, no ads, no analytics SDKs, and no telemetr
 
 ---
 
-## Latest Release Notes (v1.50.1)
+## Latest Release Notes (v1.50.2)
 
 # What's New
 
 ## December 2026
+
+### December 7, 2026 | 1.50.2 (268) | Patch & Fix
+
+- **Improved Shizuku Installer Compatibility** A community fix resolves a command flag issue during background Shizuku installations for smoother, more reliable updates.
+- **Stronger Bundle and Rollback Backup Verification** Downloaded app bundles are checksum-verified before extraction, local rollback backups now record per-file hashes, and malformed split archives are rejected strictly.
+- **General Improvements** Tighter staging cache and decompression limits, expanded permission documentation in the privacy policy, and stability refinements.
+- **Quick Side Note** Even our integrity checks now wear a seatbelt — because two SHA-256 knots always hold better than one.
 
 ### December 7, 2026 | 1.50.1 (267) | Patch & Fix
 
@@ -364,9 +371,14 @@ On first launch, ApkUp presents a **Choose Update Sources** consent dialog. No e
 ApkUp requests only standard Android permissions necessary for its core functionality:
 - `INTERNET` & `ACCESS_NETWORK_STATE`: Required to query enabled update sources and download APK files over HTTPS.
 - `REQUEST_INSTALL_PACKAGES`: Required to hand over verified APK packages to the Android system `PackageInstaller` or optional Shizuku service.
+- `REQUEST_DELETE_PACKAGES`: Required only when you explicitly confirm uninstalling an app from within ApkUp.
+- `UPDATE_PACKAGES_WITHOUT_USER_ACTION`: Allows seamless background updates on Android 12+ when ApkUp is the installer of record.
 - `POST_NOTIFICATIONS`: Optional permission to notify you about available updates and download progress.
 - `QUERY_ALL_PACKAGES`: Required locally on the device to inspect installed package names, version codes, and signing certificates so ApkUp can detect updates and block signature-mismatched packages before installation.
+- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`: Optional permission you can grant if you want scheduled background update checks to run reliably without aggressive OS throttling.
+- `HIDE_OVERLAY_WINDOWS`: Used to block tapjacking overlays over sensitive confirmation screens on Android 12+.
 - `FOREGROUND_SERVICE` & `FOREGROUND_SERVICE_DATA_SYNC`: Used by AndroidX `WorkManager` to run user-initiated update downloads reliably.
+- `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` & `moe.shizuku.manager.permission.API_V23`: Included via AndroidX `WorkManager` (to reschedule background update checks after reboot) and the Shizuku client library (for optional user-enabled Shizuku installs).
 
 All local settings, repository bindings, and optional API tokens are stored exclusively in private app storage encrypted at rest via **Google Tink (AES-256-GCM)** backed by the Android Keystore. Cloud backups and device-to-device data extraction are disabled (`android:allowBackup="false"`). Downloaded APK files are stored inside ApkUp's private internal cache directory (and automatically purged after installation or expiration) unless you explicitly use "Save APK" to export a copy to your chosen download folder. Any local diagnostic log (`AppJournal` + process logcat) stays strictly offline on your device, strips access tokens, and is only saved or shared when explicitly triggered by you.
 
@@ -472,7 +484,7 @@ ApkUp enforces defense-in-depth verification across every stage of checking, dow
 If you discover a potential security vulnerability in ApkUp (especially regarding APK signature checks, `.apkm` extraction, Shizuku IPC / optional Root `su` execution, token storage, or network transport), please report it privately via **[GitHub Private Vulnerability Reporting](https://github.com/DurchEins/apkup/security/advisories/new)**.
 
 ### What to Include in a Report
-- **ApkUp version & Android OS version** (e.g., `v1.50.1+267 (Build 267)` on Android 17)
+- **ApkUp version & Android OS version** (e.g., `v1.50.2+268 (Build 268)` on Android 17)
 - **Affected component or update source** (e.g., `ApkIntegrityVerifier`, F-Droid index parser, Shizuku installer, Tink storage)
 - **Step-by-step reproduction** or Proof-of-Concept (PoC)
 - **Expected security impact** (e.g., signature bypass, arbitrary file write, credential leak)
