@@ -1,5 +1,5 @@
 ---
-description: Chronologische Release-Historie, Feature-Highlights und Patch-Notizen für ApkUp von v1.26.0-Beta bis v1.50.0.
+description: Chronologische Release-Historie, Feature-Highlights und Patch-Notizen für ApkUp von v1.26.0-Beta bis v1.50.2.
 icon: clock-rotate-left
 layout:
   width: wide
@@ -10,6 +10,24 @@ layout:
 Vollständige Release-Historie für ApkUp (<code class="expression">space.vars.latest_version</code> · Build <code class="expression">space.vars.version_code</code>). Über die Tag-Chips kannst du direkt nach **Feature-Update**, **Patch & Fix** oder **Major-Update** filtern.
 
 {% updates format="full" %}
+{% update date="2026-12-11" tags="patch" %}
+## v1.50.2 (268) — Patch & Fix
+
+- **Shizuku-Installer-Kompatibilität verbessert** Ein Community-Fix von [@Voya9e](https://github.com/Voya9e) behebt einen Parameter-Fehler bei Hintergrund-Installationen über Shizuku, sodass Updates dort noch zuverlässiger durchlaufen.
+- **Erweiterte Prüfungen für Bundles & Rollback-Backups** Heruntergeladene App-Bundles werden vor dem Entpacken per Prüfsumme verifiziert, lokale Rollback-Sicherungen speichern eigene Prüfsummen und fehlerhafte Teildateien werden konsequent blockiert.
+- **Allgemeine Verbesserungen** Strengere Cache- und Größenlimits beim Entpacken, dokumentierte App-Berechtigungen in der Datenschutzerklärung sowie interne Stabilitätsverbesserungen. Schau gerne bei [r/ApkUp](https://www.reddit.com/r/ApkUp/) vorbei — ich freue mich auf einen regen Austausch mit euch!
+- **Kleine Randnotiz** Selbst unsere Sicherheitsprüfungen haben jetzt einen Sicherheitsgurt – und ein doppelter SHA-256-Knoten hält bekanntlich besser.
+{% endupdate %}
+
+{% update date="2026-12-07" tags="patch" %}
+## v1.50.1 (267) — Patch & Fix
+
+- **Direktes Öffnen per App-Link** Der Link zu ApkUp (`https://durcheins.github.io/apkup/open/`) ohne weitere Parameter öffnet die App jetzt direkt ohne Fehlermeldung, sodass du die App auch über einfache Web-Verknüpfungen bequem starten kannst.
+- **Lesbarerer Update-Hinweis** Der interne Update-Dialog nutzt den verfügbaren Platz jetzt besser und blendet unnötige Textblöcke sauber aus.
+- **Allgemeine Verbesserungen** Aktualisierte Hinweise auf unsere neue Reddit-Community [r/ApkUp](https://www.reddit.com/r/ApkUp/) sowie kleine Fehlerbehebungen und Feinschliffe.
+- **Kleine Randnotiz** Wer künftig nur auf den nackten ApkUp-Link tippt, bekommt ab sofort direkt die App statt eines erhobenen Zeigefingers – höflicher wird's nicht.
+{% endupdate %}
+
 {% update date="2026-12-07" tags="feature" %}
 ## v1.50.0 (266) — Feature-Update
 

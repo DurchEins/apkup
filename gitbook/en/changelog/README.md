@@ -1,5 +1,5 @@
 ---
-description: Chronological release timeline, feature highlights, and patch notes for ApkUp from v1.26.0-Beta to v1.50.0.
+description: Chronological release timeline, feature highlights, and patch notes for ApkUp from v1.26.0-Beta to v1.50.2.
 icon: clock-rotate-left
 layout:
   width: wide
@@ -10,6 +10,36 @@ layout:
 Complete release history for ApkUp (<code class="expression">space.vars.latest_version</code> · Build <code class="expression">space.vars.version_code</code>). Use the tag chips above each entry to filter by **Feature**, **Patch**, or **Major** releases.
 
 {% updates format="full" %}
+{% update date="2026-12-11" tags="patch" %}
+## v1.50.2 (268) — Patch & Fix
+
+### Shizuku Fix & Security Hardening
+
+- **Improved Shizuku Installer Compatibility** A community fix by [@Voya9e](https://github.com/Voya9e) resolves a command flag issue during background Shizuku installations for smoother, more reliable updates.
+- **Stronger Bundle and Rollback Backup Verification** Downloaded app bundles are checksum-verified before extraction, local rollback backups now record per-file hashes, and malformed split archives are rejected strictly.
+
+### General Improvements
+
+- **General Improvements** Tighter staging cache and decompression limits, expanded permission documentation in the privacy policy, and stability refinements. Join the conversation at [r/ApkUp](https://www.reddit.com/r/ApkUp/) — I look forward to lively discussions and exchanging ideas with you!
+- **Quick Side Note** Even our integrity checks now wear a seatbelt — because two SHA-256 knots always hold better than one.
+{% endupdate %}
+
+{% update date="2026-12-07" tags="patch" %}
+## v1.50.1 (267) — Patch & Fix
+
+### Direct App Launch via App Link
+
+- **Direct App Launch** Opening the bare ApkUp app link (`https://durcheins.github.io/apkup/open/`) without extra parameters now launches ApkUp cleanly instead of showing an error message.
+
+### Cleaner In-App Update Dialog
+
+- **Cleaner Update Dialog** The self-update dialog now uses a wider layout and filters out redundant release-note boilerplate for better readability.
+
+### General Improvements
+
+- **General Improvements** Updated community links to [r/ApkUp](https://www.reddit.com/r/ApkUp/) along with minor fixes and polish.
+{% endupdate %}
+
 {% update date="2026-12-07" tags="feature" %}
 ## v1.50.0 (266) — Feature Update
 
