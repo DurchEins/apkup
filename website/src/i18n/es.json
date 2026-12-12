@@ -101,12 +101,12 @@
         "desc": "Importa copias de ApkUp y archivos de Obtainium, ObtainX y App Watcher con detección automática en un paso, o importa tus repositorios con estrella de GitHub, GitLab y Codeberg."
       },
       {
-        "badge": "Rollback + SAF",
+        "badge": "Reversión + SAF",
         "title": "Copias de rollback, lista de seguimiento y exportar APK",
         "desc": "Sigue apps no instaladas, haz copia de las APKs actuales (incluidos splits) antes de actualizar, usa la caché de 24h y exporta paquetes .apk o .apks a cualquier carpeta SAF."
       },
       {
-        "badge": "M3 Expressive",
+        "badge": "M3 Expresivo",
         "title": "Material 3 Expressive, canales Beta y autoactualizador",
         "desc": "Temas Ámbar y Blanco hueso, Color dinámico (Material You) opcional, barra adaptativa para tablet, canales Beta/RC/Alpha/Nightly por app y autoactualizador verificado con SHA256SUMS."
       }
@@ -167,7 +167,7 @@
         "label": "Copias y Acerca de",
         "title": "Sincronización Obtainium, autoactualizador y canal Beta",
         "desc": "Importa/exporta JSON de Obtainium, haz copia de todos los ajustes, exporta registros limpios o únete al canal Beta.",
-        "alt": "Pantalla Copias y Acerca de de ApkUp"
+        "alt": "Pantalla Copias y Acerca de ApkUp"
       },
       "whats-new": {
         "label": "Novedades",
@@ -188,7 +188,7 @@
     "subtitle": "El consentimiento inicial de fuentes garantiza cero peticiones externas hasta que elijas qué activar. Ordena prioridades globalmente o fija apps concretas.",
     "items": {
       "github": {
-        "tag": "GraphQL + Releases",
+        "tag": "GraphQL + Lanzamientos",
         "desc": "Mapeos FOSS integrados, consultas GraphQL por lotes con PAT opcional, filtros regex y verificación SHA-256."
       },
       "gitlab": {
@@ -196,7 +196,7 @@
         "desc": "Compatible con gitlab.com e instancias propias, incluidas rutas multinivel y tokens aislados por host."
       },
       "codeberg": {
-        "tag": "Self-Hosted Ready",
+        "tag": "Preparado para alojamiento propio",
         "desc": "Sigue lanzamientos directamente desde Codeberg, Forgejo o Gitea con detección automática de arquitectura."
       },
       "fdroid": {
@@ -213,7 +213,7 @@
       },
       "playstore": {
         "tag": "Delta anónimo",
-        "desc": "Tokens de sesión anónimos mediante Aurora Dispenser con perfil de dispositivo minimizado, sin cuenta de Google."
+        "desc": "Sesiones anónimas de Play Store directamente en el dispositivo (sin servidor distribuidor externo) con un perfil de dispositivo minimizado, cuenta de Google no requerida."
       },
       "selfupdater": {
         "tag": "SHA256SUMS + Beta",
@@ -229,7 +229,7 @@
       "wikiLink": "Wiki →",
       "detected": {
         "github": {
-          "source": "GitHub Releases",
+          "source": "Versiones GitHub",
           "msg": "Compatible de forma nativa — admite lotes GraphQL (con PAT), filtros regex y verificación SHA-256."
         },
         "gitlab": {
@@ -250,7 +250,7 @@
         },
         "playstore": {
           "source": "Google Play Store",
-          "msg": "Compatible de forma anónima — busca actualizaciones mediante Aurora Dispenser sin cuenta de Google."
+          "msg": "Compatible de forma anónima — busca actualizaciones mediante directamente en dispositivo sin cuenta de Google o servidor dispensador externo."
         },
         "custom": {
           "source": "Host personalizado",
@@ -371,7 +371,7 @@
       },
       {
         "q": "¿La comprobación de Google Play Store requiere mi cuenta de Google?",
-        "a": "No. ApkUp utiliza tokens de sesión anónimos de Aurora Dispenser junto con un perfil de compatibilidad minimizado (ABI, SDK, densidad e idioma) sin iniciar sesión con ninguna cuenta personal."
+        "a": "No. ApkUp genera sesiones Play Store directamente en dispositivo (no servidor de dispensador en parte de terceros parecen sus solicitudes) junto con un perfil de compatibilidad minimizado (ABI de CPU, SDK Android, densidad, e idioma) para obtener actualizaciones compatibles sin ningún inicio de sesión personal."
       },
       {
         "q": "¿Cómo me protege ApkUp de APKs manipuladas o incompatibles?",
@@ -475,7 +475,7 @@
     "thCapability": "Capacidad / Función",
     "rows": [
       {
-        "cap": "Búsqueda automática de actualizaciones para apps ya instaladas sin configurar URLs",
+        "cap": "Análisis de actualizaciones sin ninguna configuración para apls ya instaladas",
         "apkup": "✓ Automático (7 fuentes)",
         "obt": "✕ URL manual por app",
         "aur": "✓ Solo Play Store",
@@ -587,7 +587,7 @@
         "fdr": "✓ No requiere tokens"
       }
     ],
-    "checkerTitle": "Comprobador de fuentes y JSON de Obtainium",
+    "checkerTitle": "Comprobatorio de Fuente y Obtainium",
     "checkerLead": "100 % sin conexión en tu navegador: no se sube nada. Pega una exportación JSON de Obtainium o elige un archivo para previsualizar cómo ApkUp mapea tus apps y repositorios.",
     "chooseFile": "Elegir archivo JSON de Obtainium",
     "loadSample": "Cargar ejemplo",
@@ -625,7 +625,7 @@
     "s2Items": [
       "Al iniciar por primera vez, ApkUp muestra un diálogo para elegir fuentes: antes no se realiza ninguna petición externa.",
       "Los índices de F-Droid e IzzyOnDroid se descargan y comparan localmente sin enviar tu lista de apps.",
-      "Las comprobaciones de Google Play usan tokens anónimos de Aurora Dispenser con un perfil mínimo, sin cuenta personal."
+      "Las comprobaciones de Google Play generan directamente sesiones anónimas por dispositivo sin un servidor dispensador de terceros, utilizando un perfil de compatibilidad mínima; es utilizada una cuenta de Google no personal."
     ],
     "s3Title": "3. Almacenamiento local cifrado y auditoría abierta",
     "s3Body": "Todos los ajustes, enlaces y tokens opcionales se cifran en reposo con Google Tink (AES-256-GCM) en Android Keystore. Las copias en la nube y el HTTP sin cifrar están desactivados.",
@@ -969,7 +969,7 @@
           },
           {
             "col1": "Google Play Store",
-            "col2": "Token anónimo de Aurora Dispenser (sin cuenta)",
+            "col2": "Sesión anónima directa en el dispositivo (sin inicio de sesión a Google, ni servidor dispensador)",
             "col3": "Perfil de dispositivo minimizado y recuperación ante HTTP 429"
           }
         ]
@@ -1002,7 +1002,7 @@
         ]
       },
       "tokens": {
-        "title": "Configurar tokens PAT de GitHub, GitLab y Codeberg",
+        "title": "Configurar vales para Acceso Personal en GitHub, GitLab y Codeberg",
         "lead": "Los repositorios públicos funcionan sin token, pero un Personal Access Token de solo lectura elimina los límites de API (de 60 a 5.000 pet./h en GitHub).",
         "cards": [
           {
@@ -1131,7 +1131,7 @@
       },
       "troubleshooting": {
         "title": "Solución de errores de fuentes y preguntas comunes",
-        "lead": "Tabla de referencia rápida para códigos de estado HTTP, límites de tasa, desafíos Cloudflare y errores del instalador.",
+        "lead": "Tabla referencial rápida para cada códigos de estado de red, límite de proporción, desafíos Cloudflare y errores del instalador de paquete: con soluciones directas.",
         "tableHeaders": {
           "h1": "Error / Síntoma",
           "h2": "Causa",
@@ -1150,7 +1150,7 @@
           },
           {
             "col1": "Google Play HTTP 429",
-            "col2": "Límite temporal del Aurora Dispenser anónimo",
+            "col2": "Límite temporal de valoraciones anónimas en Play Store",
             "col3": "ApkUp espera automáticamente y solicita un nuevo token de sesión anónimo"
           },
           {
@@ -1206,7 +1206,7 @@
         "lead": "Instrucciones paso a paso para el permiso clásico «Instalar apps desconocidas» más instalación avanzada con Shizuku, ADB y Root.",
         "cards": [
           {
-            "badge": "30 seg.",
+            "badge": "30 seg",
             "title": "Sideloading clásico en Android",
             "body": "Toca el APK descargado, abre Ajustes cuando se solicite, activa «Permitir desde esta fuente» e instala."
           },
@@ -1227,14 +1227,14 @@
             "body": "Activa Opciones de desarrollador (7× N.º compilación) → Permitir apps de desarrolladores no verificados → Reiniciar → Tras 24h elegir «Permitir indefinidamente»."
           },
           {
-            "badge": "Keep Android Open",
+            "badge": "Mantener Android Abierto",
             "title": "FOSS, F-Droid y keepandroidopen.org",
             "body": "F-Droid compila APKs de código abierto reproducibles sin obligar a desarrolladores anónimos a entregar su documento a Google."
           }
         ]
       },
       "accessibility": {
-        "title": "Accessibility & Accessible Mode",
+        "title": "Accesibilidad y Modo Accesibilidad",
         "lead": "How to enable Accessible Mode, configure the high-contrast solar Auto / Light / Dark theme, and use TalkBack or one-tap controls."
       },
       "tech-sources": {
