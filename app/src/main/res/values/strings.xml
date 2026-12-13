@@ -56,6 +56,8 @@
     <string name="origin_apkmirror">APKMirror</string>
     <string name="origin_revanced">ReVanced / Patched</string>
     <string name="origin_sideload">Manual / Sideload</string>
+    <string name="origin_restored">Restored</string>
+    <string name="origin_unknown">Unknown</string>
     <string name="origin_system">System</string>
     <string name="signature_conflict_warning">Potential signature mismatch: Installed via %1$s. Updating from %2$s may fail if signing keys differ.</string>
 
@@ -433,7 +435,7 @@
     <string name="update_sources_multiple_count_singular">+%1$d source</string>
     <string name="update_sources_multiple_count_plural">+%1$d sources</string>
     <string name="apps_filter_sideload">Other</string>
-    <string name="origin_oem_store">OEM / Restore</string>
+    <string name="origin_oem_store">OEM Store</string>
     <string name="apps_filter_group_git">Git</string>
     <string name="apps_filter_sub_fdroid_official">F-Droid (Official)</string>
     <string name="apps_filter_sub_fdroid_custom">Custom Repos</string>
@@ -936,6 +938,8 @@
     <string name="install_failure_reason_generic">Download or installation error</string>
     <string name="install_failure_technical_label">Technical details</string>
     <string name="install_failure_copy_action">Copy details</string>
+    <string name="install_failure_wiki_action">Wiki help</string>
+    <string name="install_failure_report_issue_action">Report on GitHub</string>
     <string name="install_failure_copied_snack">Error details copied</string>
     <string name="install_failure_show_card">Show in list</string>
     <string name="install_failure_retry">Retry</string>
@@ -943,4 +947,25 @@
     <string name="install_failure_dismiss">Dismiss</string>
     <string name="install_failure_dismiss_all">Dismiss all</string>
     <string name="install_failure_source_prefix">Source: %1$s</string>
+    <string name="updates_card_more_actions_cd">More actions for %1$s</string>
+    <string name="updates_card_uninstall_busy_hint">Disabled while installing</string>
+    <string name="link_repo_auto_detect_btn">Auto-detect sources</string>
+    <string name="link_repo_auto_detect_searching">Searching forges…</string>
+    <string name="link_repo_auto_detect_cancel">Cancel search</string>
+    <string name="link_repo_auto_detect_privacy_hint">Checks offline F-Droid index first, then queries GitHub, GitLab &amp; Codeberg using the package ID.</string>
+    <string name="link_repo_auto_detect_empty">No matching repositories found across checked sources.</string>
+    <string name="link_repo_auto_detect_manual_divider">Or enter manually</string>
+    <string name="link_repo_auto_detect_apply">Apply</string>
+    <string name="link_repo_auto_detect_save_now">Save now</string>
+    <string name="link_repo_auto_detect_prefilled_hint">Fields pre-filled — check the test result below and tap Save to confirm.</string>
+    <string name="link_repo_auto_detect_badge_fdroid">F-Droid match</string>
+    <string name="link_repo_auto_detect_badge_exact">Exact ID match</string>
+    <string name="link_repo_auto_detect_badge_apk">APK release</string>
+    <string name="link_repo_auto_detect_badge_fork">Fork</string>
+    <string name="link_repo_auto_detect_badge_archived">Archived</string>
+    <string name="link_repo_auto_detect_badge_similarity">Name match</string>
+    <string name="link_repo_auto_detect_rate_limited">%1$s: rate limit reached — other results remain usable.</string>
+    <string name="link_repo_auto_detect_forge_error">%1$s unavailable — showing results from other sources.</string>
+    <string name="link_repo_auto_detect_undo">Undo</string>
+    <string name="link_repo_auto_detect_undone_snack">Repository link restored for %1$s</string>
 </resources>
