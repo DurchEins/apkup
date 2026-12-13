@@ -7,6 +7,7 @@ import com.apkup.data.ui.AppInstalled
 import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.AppsQuickFilter
 import com.apkup.data.ui.InstallOrigin
+import com.apkup.data.ui.InstallPackageSource
 import com.apkup.data.ui.Link
 import com.apkup.data.ui.PlaySource
 import com.apkup.data.ui.Source
@@ -610,7 +611,15 @@ class UpdateProcessingTest {
     fun installOriginAndSignatureConflictDetectionIdentifiesSideloadAndFDroid() {
         assertEquals(InstallOrigin.PLAY_STORE, resolveInstallOrigin("com.android.vending", isSystemApp = false))
         assertEquals(InstallOrigin.FDROID, resolveInstallOrigin("org.fdroid.fdroid", isSystemApp = false))
-        assertEquals(InstallOrigin.SIDELOAD, resolveInstallOrigin("com.google.android.packageinstaller", isSystemApp = false))
+        assertEquals(InstallOrigin.UNKNOWN, resolveInstallOrigin("com.google.android.packageinstaller", isSystemApp = false))
+        assertEquals(
+            InstallOrigin.SIDELOAD,
+            resolveInstallOrigin(
+                "com.google.android.packageinstaller",
+                isSystemApp = false,
+                packageSource = InstallPackageSource.LOCAL_FILE
+            )
+        )
         assertEquals(InstallOrigin.SYSTEM, resolveInstallOrigin(null, isSystemApp = true))
 
         assertTrue(hasPotentialSignatureConflict(InstallOrigin.FDROID, PlaySource))

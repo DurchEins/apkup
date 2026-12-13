@@ -2,16 +2,16 @@ package com.apkup.transform
 
 import android.content.Context
 import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.os.Build
 import com.apkup.data.ui.AppInstalled
+import com.apkup.data.ui.InstallPackageSource
 import com.apkup.repository.isSystemAppFlags
 import com.apkup.util.computeShortApkSha256
 import com.apkup.util.getSignatureSha1
 import com.apkup.util.getSignatureSha256
 import com.apkup.util.name
-
-
-import android.content.pm.PackageManager
 
 fun PackageInfo.toAppInstalled(
 	context: Context,
@@ -51,7 +51,8 @@ fun PackageInfo.toAppInstalled(
 		initiatingPackageName = sourcePackages.initiatingPackageName,
 		originatingPackageName = sourcePackages.originatingPackageName,
 		updateOwnerPackageName = sourcePackages.updateOwnerPackageName,
-		persistedOriginalOrigin = persistedOriginalOrigin
+		persistedOriginalOrigin = persistedOriginalOrigin,
+		packageSource = sourcePackages.packageSource
 	)
 }
 
@@ -59,8 +60,22 @@ internal data class InstallSourcePackages(
 	val installingPackageName: String = "",
 	val initiatingPackageName: String = "",
 	val originatingPackageName: String = "",
-	val updateOwnerPackageName: String = ""
+	val updateOwnerPackageName: String = "",
+	val packageSource: InstallPackageSource = InstallPackageSource.UNSPECIFIED
 )
+
+internal fun mapPlatformPackageSource(rawPackageSource: Int): InstallPackageSource =
+	if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+		when (rawPackageSource) {
+			PackageInstaller.PACKAGE_SOURCE_STORE -> InstallPackageSource.STORE
+			PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE -> InstallPackageSource.LOCAL_FILE
+			PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE -> InstallPackageSource.DOWNLOADED_FILE
+			PackageInstaller.PACKAGE_SOURCE_OTHER -> InstallPackageSource.OTHER
+			else -> InstallPackageSource.UNSPECIFIED
+		}
+	} else {
+		InstallPackageSource.UNSPECIFIED
+	}
 
 internal fun Context.resolveInstallSourcePackages(packageName: String): InstallSourcePackages = runCatching {
 	if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -73,6 +88,11 @@ internal fun Context.resolveInstallSourcePackages(packageName: String): InstallS
 				info.updateOwnerPackageName.orEmpty()
 			} else {
 				""
+			},
+			packageSource = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+				mapPlatformPackageSource(info.packageSource)
+			} else {
+				InstallPackageSource.UNSPECIFIED
 			}
 		)
 	} else {

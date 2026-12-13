@@ -276,7 +276,7 @@ class AuditAndObtainXTest {
         ExternalUpdateTracker.clear()
         assertTrue(ExternalUpdateTracker.hasPending(prefs, nowMillis = 3000L))
 
-        val installed = listOf(
+        val unrelatedBump = listOf(
             AppInstalled(
                 name = "Signal",
                 packageName = "org.thoughtcrime.securesms",
@@ -285,9 +285,21 @@ class AuditAndObtainXTest {
                 lastUpdateTime = 4000L
             )
         )
-        val count = ExternalUpdateTracker.reconcileInstalledApps(installed, prefs, nowMillis = 5000L)
+        assertEquals(0, ExternalUpdateTracker.reconcileInstalledApps(unrelatedBump, prefs, nowMillis = 4500L))
+        assertTrue(ExternalUpdateTracker.hasPending(prefs, nowMillis = 4500L))
+
+        val installed = listOf(
+            AppInstalled(
+                name = "Signal",
+                packageName = "org.thoughtcrime.securesms",
+                version = "7.2.0",
+                versionCode = 9999L,
+                lastUpdateTime = 5000L
+            )
+        )
+        val count = ExternalUpdateTracker.reconcileInstalledApps(installed, prefs, nowMillis = 5500L)
         assertEquals(1, count)
-        assertEquals(9500L, prefs.readUpdateHistorySafe().first().newVersionCode)
+        assertEquals(9999L, prefs.readUpdateHistorySafe().first().newVersionCode)
         assertFalse(ExternalUpdateTracker.hasPending(prefs, nowMillis = 6000L))
     }
 

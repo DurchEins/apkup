@@ -5,6 +5,8 @@ import com.apkup.data.repomapping.RepoBinding
 import com.apkup.data.ui.CachedUpdateSnapshot
 import com.apkup.data.ui.CustomFDroidRepo
 import com.apkup.data.ui.IgnoredVersionEntry
+import com.apkup.data.ui.InstallOrigin
+import com.apkup.data.ui.isPersistableStoreOrigin
 import com.apkup.data.ui.UpdateHistoryEntry
 import com.apkup.data.ui.WatchedAppEntry
 import com.apkup.util.ApkIntegrityVerifier
@@ -673,11 +675,20 @@ class Prefs(
         }
     }
 
+    private fun isPersistedStoreOriginName(originName: String?): Boolean {
+        val clean = originName?.trim().orEmpty()
+        if (clean.isEmpty()) return false
+        val parsed = InstallOrigin.entries.firstOrNull {
+            it.name.equals(clean, ignoreCase = true)
+        }
+        return parsed?.isPersistableStoreOrigin() == true
+    }
+
     fun recordOriginalInstallOriginIfAbsent(
         packageName: String,
-        origin: com.apkup.data.ui.InstallOrigin
+        origin: InstallOrigin
     ) {
-        if (origin == com.apkup.data.ui.InstallOrigin.SIDELOAD) return
+        if (!origin.isPersistableStoreOrigin()) return
         recordOriginalInstallOriginIfAbsent(packageName, origin.name)
     }
 
@@ -685,11 +696,31 @@ class Prefs(
         val pkg = packageName.trim()
         val origin = originName.trim()
         if (pkg.isBlank() || origin.isBlank()) return@synchronized
-        if (origin.equals(com.apkup.data.ui.InstallOrigin.SIDELOAD.name, ignoreCase = true)) return@synchronized
+        val parsed = InstallOrigin.entries.firstOrNull {
+            it.name.equals(origin, ignoreCase = true)
+        }
+        if (parsed == null || !parsed.isPersistableStoreOrigin()) return@synchronized
         val current = readOriginalInstallOriginsSafe()
-        if (current.containsKey(pkg)) return@synchronized
-        originalInstallOrigins.put(current + (pkg to origin))
+        if (isPersistedStoreOriginName(current[pkg])) return@synchronized
+        originalInstallOrigins.put(current + (pkg to parsed.name))
     }
+
+    fun recordOriginalInstallOriginsIfAbsent(originsByPackage: Map<String, InstallOrigin>): Int =
+        synchronized(lock) {
+            if (originsByPackage.isEmpty()) return@synchronized 0
+            val current = readOriginalInstallOriginsSafe()
+            val additions = LinkedHashMap<String, String>()
+            for ((rawPkg, origin) in originsByPackage) {
+                val pkg = rawPkg.trim()
+                if (pkg.isBlank() || !origin.isPersistableStoreOrigin()) continue
+                if (!isPersistedStoreOriginName(current[pkg]) && !additions.containsKey(pkg)) {
+                    additions[pkg] = origin.name
+                }
+            }
+            if (additions.isEmpty()) return@synchronized 0
+            originalInstallOrigins.put(current + additions)
+            additions.size
+        }
 
     fun ensureFirstLaunchTimestamp(nowMillis: Long = System.currentTimeMillis()): Long = synchronized(lock) {
         val existing = firstLaunchTimestampMillis.get()

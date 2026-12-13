@@ -11,6 +11,7 @@ import com.apkup.data.ui.AppsQuickFilter
 import com.apkup.data.ui.AppsSortOrder
 import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.InstallOrigin
+import com.apkup.data.ui.InstallPackageSource
 import com.apkup.data.ui.Link
 import com.apkup.data.ui.filterAndSortInstalledApps
 import com.apkup.data.ui.filterInstalledApps
@@ -199,7 +200,8 @@ class FiltersAuthLiveTest {
             version = "0.28.0",
             versionCode = 280,
             installerPackageName = "com.google.android.packageinstaller",
-            lastUpdateTime = now
+            lastUpdateTime = now,
+            packageSource = InstallPackageSource.LOCAL_FILE
         )
         val samsungTipsOem = AppInstalled(
             name = "Samsung Tips",
@@ -219,7 +221,7 @@ class FiltersAuthLiveTest {
         )
 
         assertEquals(InstallOrigin.OEM_STORE, samsungTipsOem.installOrigin)
-        assertEquals(InstallOrigin.OEM_STORE, resolveInstallOrigin("com.google.android.apps.restore", false))
+        assertEquals(InstallOrigin.RESTORED, resolveInstallOrigin("com.google.android.apps.restore", false))
 
         val builtInBindings = mapOf(
             signalPlay.packageName to RepoBinding(type = "github", repo = "signalapp/Signal-Android"),
