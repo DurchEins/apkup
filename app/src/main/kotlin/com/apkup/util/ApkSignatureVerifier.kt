@@ -48,10 +48,10 @@ object ApkSignatureVerifier {
 			.toSet()
 		val cleanArchiveHistory = archiveHistorySigners.map(::normalizeHash)
 			.filter { it.isNotEmpty() && it != EMPTY_SHA256 }
-			.toSet()
+			.toList()
 
 		val allInstalled = cleanInstalledCurrent + cleanInstalledHistory
-		val allArchive = cleanArchiveCurrent + cleanArchiveHistory
+		val allArchive = cleanArchiveCurrent + cleanArchiveHistory.toSet()
 
 		if (cleanInstalledCurrent.isEmpty() || cleanArchiveCurrent.isEmpty()) {
 			return ApkSignatureCheckResult.Indeterminate
@@ -69,12 +69,20 @@ object ApkSignatureVerifier {
 			return ApkSignatureCheckResult.Compatible
 		}
 
-		// Directional APK Signature Scheme v3 key-rotation check:
-		// Only allow forward rotation where the installed app's active signer is present in the
-		// candidate archive's v3 rotation lineage; never allow rollback to a retired historical key.
+		// Delegate directional v3/v3.1 key-rotation check to unified verifier logic.
 		if (cleanInstalledCurrent.size == 1 && cleanArchiveCurrent.size == 1) {
-			val installedCert = cleanInstalledCurrent.single()
-			if (installedCert in cleanArchiveHistory) {
+			val orderedLineage = if (cleanArchiveHistory.isNotEmpty() && cleanArchiveHistory.last() == cleanArchiveCurrent.single()) {
+				cleanArchiveHistory
+			} else {
+				cleanArchiveHistory + cleanArchiveCurrent.single()
+			}
+			if (ApkIntegrityVerifier.verifySignerCompatibilityOrdered(
+					installedSigners = cleanInstalledCurrent,
+					candidateSigners = cleanArchiveCurrent,
+					candidateHasMultipleSigners = false,
+					orderedCandidateLineage = orderedLineage
+				)
+			) {
 				return ApkSignatureCheckResult.Compatible
 			}
 		}
@@ -91,16 +99,39 @@ object ApkSignatureVerifier {
 			return ApkSignatureCheckResult.Indeterminate
 		}
 		val pm = context.packageManager
-		val orderedFiles = apkFiles
-			.filter { it.exists() && it.isFile }
-			.sortedByDescending { it.name.equals("base.apk", ignoreCase = true) }
-		if (orderedFiles.isEmpty()) {
+		val existingFiles = apkFiles.filter { it.exists() && it.isFile }
+		if (existingFiles.isEmpty()) {
 			return ApkSignatureCheckResult.Indeterminate
 		}
 
-		val installedParsed = getInstalledSigningPackageInfo(pm, packageName)?.toParsedSigningInfo()
-		val archiveParsed = orderedFiles.mapNotNull { apkFile ->
-			getArchiveSigningPackageInfo(pm, apkFile.absolutePath)?.toParsedSigningInfo()
+		val installedParsed = try {
+			getInstalledSigningPackageInfo(pm, packageName)?.toParsedSigningInfo()
+		} catch (_: Throwable) {
+			return ApkSignatureCheckResult.Indeterminate
+		}
+
+		// Parse manifest + cryptographic signature via unified apksig pipeline so split APKs
+		// (where PackageManager.getPackageArchiveInfo returns null on Android 14–16) are never skipped.
+		val archiveParsed = existingFiles.map { apkFile ->
+			val manifest = BinaryAndroidManifestParser.parseFromApkFile(apkFile)
+			val apksig = ApksigVerifier.verifyApkSignature(apkFile)
+			if (manifest.isBase) {
+				val pmBase = getArchiveSigningPackageInfo(pm, apkFile.absolutePath)?.toParsedSigningInfo()
+				if (pmBase != null) {
+					if (pmBase.packageName != manifest.packageName || pmBase.currentSigners != apksig.activeSignersSha256) {
+						return ApkSignatureCheckResult.Mismatch(
+							installedSignersSha256 = installedParsed?.currentSigners.orEmpty(),
+							archiveSignersSha256 = apksig.activeSignersSha256
+						)
+					}
+				}
+			}
+			ParsedPackageSigningInfo(
+				packageName = manifest.packageName,
+				currentSigners = apksig.activeSignersSha256,
+				historySigners = apksig.orderedLineageSha256.toSet(),
+				hasMultipleSigners = apksig.hasMultipleSigners
+			)
 		}
 
 		verifyParsedSigningInfos(
@@ -108,7 +139,16 @@ object ApkSignatureVerifier {
 			installed = installedParsed,
 			archives = archiveParsed
 		)
-	}.getOrDefault(ApkSignatureCheckResult.Indeterminate)
+	}.getOrElse { err ->
+		when (err) {
+			is ApkIntegrityException -> when (err.reason) {
+				ApkIntegrityException.Reason.SIGNATURE_MISMATCH,
+				ApkIntegrityException.Reason.PACKAGE_MISMATCH -> ApkSignatureCheckResult.Mismatch(emptySet(), emptySet())
+				else -> ApkSignatureCheckResult.Indeterminate
+			}
+			else -> ApkSignatureCheckResult.Indeterminate
+		}
+	}
 
 	internal fun verifyParsedSigningInfos(
 		packageName: String,
@@ -201,15 +241,23 @@ object ApkSignatureVerifier {
 		}
 
 	private fun getArchiveSigningPackageInfo(pm: PackageManager, archivePath: String): PackageInfo? =
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			pm.getPackageArchiveInfo(
-				archivePath,
-				PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
-			)
-		} else {
+		runCatching {
 			@Suppress("DEPRECATION")
-			pm.getPackageArchiveInfo(archivePath, PackageManager.GET_SIGNING_CERTIFICATES)
-		}
+			val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+				PackageManager.GET_SIGNING_CERTIFICATES
+			} else {
+				PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+			}
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+				pm.getPackageArchiveInfo(
+					archivePath,
+					PackageManager.PackageInfoFlags.of(flags.toLong())
+				)
+			} else {
+				@Suppress("DEPRECATION")
+				pm.getPackageArchiveInfo(archivePath, flags)
+			}
+		}.getOrNull()
 
 	private fun extractSignerSets(info: PackageInfo): Triple<Set<String>, Set<String>, Boolean> {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

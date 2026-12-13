@@ -920,4 +920,27 @@
     <string name="deeplink_add_app_confirm_watch">Watch app</string>
     <string name="deeplink_add_app_linked_snack">Linked %1$s to %2$s</string>
     <string name="deeplink_add_app_watched_snack">Added %1$s to your watched apps</string>
+    <string name="updates_jump_to_error_count">Jump to error (%1$d) ↑</string>
+    <string name="install_failure_sheet_title_single">Update failed</string>
+    <string name="install_failure_sheet_title_multi">%1$d updates failed</string>
+    <string name="install_failure_sheet_security_caution">Security or package verification blocked this build. Retrying the same file may fail unless you switch sources.</string>
+    <string name="install_failure_reason_signature">Signing certificate mismatch</string>
+    <string name="install_failure_reason_archive">Invalid or corrupt APK archive</string>
+    <string name="install_failure_reason_hash">SHA-256 checksum mismatch</string>
+    <string name="install_failure_reason_package">Package ID mismatch</string>
+    <string name="install_failure_reason_downgrade">Version downgrade blocked</string>
+    <string name="install_failure_reason_compat">Incompatible with this device</string>
+    <string name="install_failure_reason_save">APK export failed</string>
+    <string name="install_failure_reason_aborted">Installation cancelled</string>
+    <string name="install_failure_reason_storage">Insufficient storage space</string>
+    <string name="install_failure_reason_generic">Download or installation error</string>
+    <string name="install_failure_technical_label">Technical details</string>
+    <string name="install_failure_copy_action">Copy details</string>
+    <string name="install_failure_copied_snack">Error details copied</string>
+    <string name="install_failure_show_card">Show in list</string>
+    <string name="install_failure_retry">Retry</string>
+    <string name="install_failure_retry_blocked">Retry anyway</string>
+    <string name="install_failure_dismiss">Dismiss</string>
+    <string name="install_failure_dismiss_all">Dismiss all</string>
+    <string name="install_failure_source_prefix">Source: %1$s</string>
 </resources>

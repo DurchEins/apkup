@@ -257,6 +257,7 @@ dependencies {
     implementation(libs.koin.androidx.compose)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
+    implementation(libs.android.apksig)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

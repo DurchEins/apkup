@@ -1,6 +1,6 @@
 # Third-Party Software Notices
 
-Generated automatically from ApkUp's resolved `releaseRuntimeClasspath` dependencies (141 libraries, including transitive dependencies).
+Generated automatically from ApkUp's resolved `releaseRuntimeClasspath` dependencies (142 libraries, including transitive dependencies).
 
 ApkUp itself is licensed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see [`LICENSE`](LICENSE) and the [Licensing & Third-Party Notices guide](website/src/data/wiki/Licensing-and-Third-Party-Notices.md).
 
@@ -41,37 +41,38 @@ ApkUp itself is licensed under the **GNU General Public License v3.0 or later (`
 | [coil-network-okhttp](https://github.com/coil-kt/coil) | `io.coil-kt.coil3:coil-network-okhttp-android` | `3.6.3` | The Apache License, Version 2.0 |
 | [collections](https://developer.android.com/jetpack/androidx/releases/collection#1.6.0) | `androidx.collection:collection-jvm` | `1.6.0` | The Apache Software License, Version 2.0 |
 | [Collections Kotlin Extensions](https://developer.android.com/jetpack/androidx/releases/collection#1.6.0) | `androidx.collection:collection-ktx` | `1.6.0` | The Apache Software License, Version 2.0 |
-| [Compose Animation](https://developer.android.com/jetpack/androidx/releases/compose-animation#1.13.0) | `androidx.compose.animation:animation-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [com.android.tools.build.apksig](http://tools.android.com/) | `com.android.tools.build:apksig` | `9.5.3` | The Apache Software License, Version 2.0 |
+| [Compose Animation](https://developer.android.com/jetpack/androidx/releases/compose-animation#1.13.1) | `androidx.compose.animation:animation-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose Animation](https://github.com/JetBrains/compose-multiplatform) | `org.jetbrains.compose.animation:animation-android` | `1.12.0` | The Apache Software License, Version 2.0 |
-| [Compose Animation Core](https://developer.android.com/jetpack/androidx/releases/compose-animation#1.13.0) | `androidx.compose.animation:animation-core-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [Compose Animation Core](https://developer.android.com/jetpack/androidx/releases/compose-animation#1.13.1) | `androidx.compose.animation:animation-core-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose Animation Core](https://github.com/JetBrains/compose-multiplatform) | `org.jetbrains.compose.animation:animation-core-android` | `1.12.0` | The Apache Software License, Version 2.0 |
-| [Compose Foundation](https://developer.android.com/jetpack/androidx/releases/compose-foundation#1.13.0) | `androidx.compose.foundation:foundation-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [Compose Foundation](https://developer.android.com/jetpack/androidx/releases/compose-foundation#1.13.1) | `androidx.compose.foundation:foundation-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose Foundation](https://github.com/JetBrains/compose-multiplatform) | `org.jetbrains.compose.foundation:foundation-android` | `1.12.0` | The Apache Software License, Version 2.0 |
-| [Compose Geometry](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.0) | `androidx.compose.ui:ui-geometry-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [Compose Geometry](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1) | `androidx.compose.ui:ui-geometry-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose Geometry](https://github.com/JetBrains/compose-multiplatform) | `org.jetbrains.compose.ui:ui-geometry-android` | `1.12.0` | The Apache Software License, Version 2.0 |
-| [Compose Graphics](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.0) | `androidx.compose.ui:ui-graphics-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [Compose Graphics](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1) | `androidx.compose.ui:ui-graphics-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose Graphics](https://github.com/JetBrains/compose-multiplatform) | `org.jetbrains.compose.ui:ui-graphics-android` | `1.12.0` | The Apache Software License, Version 2.0 |
-| [Compose Layouts](https://developer.android.com/jetpack/androidx/releases/compose-foundation#1.13.0) | `androidx.compose.foundation:foundation-layout-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [Compose Layouts](https://developer.android.com/jetpack/androidx/releases/compose-foundation#1.13.1) | `androidx.compose.foundation:foundation-layout-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose Layouts](https://github.com/JetBrains/compose-multiplatform) | `org.jetbrains.compose.foundation:foundation-layout-android` | `1.12.0` | The Apache Software License, Version 2.0 |
 | [Compose Material Icons Core](https://developer.android.com/jetpack/androidx/releases/compose-material#1.7.8) | `androidx.compose.material:material-icons-core-android` | `1.7.8` | The Apache Software License, Version 2.0 |
 | [Compose Material Icons Extended](https://developer.android.com/jetpack/androidx/releases/compose-material#1.7.8) | `androidx.compose.material:material-icons-extended-android` | `1.7.8` | The Apache Software License, Version 2.0 |
-| [Compose Material Ripple](https://developer.android.com/jetpack/androidx/releases/compose-material#1.13.0) | `androidx.compose.material:material-ripple-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [Compose Material Ripple](https://developer.android.com/jetpack/androidx/releases/compose-material#1.13.1) | `androidx.compose.material:material-ripple-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose Material3 Components](https://developer.android.com/jetpack/androidx/releases/compose-material3#1.5.0) | `androidx.compose.material3:material3-android` | `1.5.0` | The Apache Software License, Version 2.0 |
 | [Compose Material3 Ripple](https://developer.android.com/jetpack/androidx/releases/compose-material3#1.5.0) | `androidx.compose.material3:material3-ripple-android` | `1.5.0` | The Apache Software License, Version 2.0 |
 | [Compose Navigation](https://developer.android.com/jetpack/androidx/releases/navigation#2.10.2) | `androidx.navigation:navigation-compose-android` | `2.10.2` | The Apache Software License, Version 2.0 |
-| [Compose Runtime](https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.13.0) | `androidx.compose.runtime:runtime-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [Compose Runtime](https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.13.1) | `androidx.compose.runtime:runtime-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose Runtime](https://github.com/JetBrains/compose-multiplatform) | `org.jetbrains.compose.runtime:runtime-android` | `1.12.0` | The Apache Software License, Version 2.0 |
-| [Compose Runtime Annotation](https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.13.0) | `androidx.compose.runtime:runtime-annotation-android` | `1.13.0` | The Apache Software License, Version 2.0 |
-| [Compose Runtime Retain](https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.13.0) | `androidx.compose.runtime:runtime-retain-android` | `1.13.0` | The Apache Software License, Version 2.0 |
-| [Compose Saveable](https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.13.0) | `androidx.compose.runtime:runtime-saveable-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [Compose Runtime Annotation](https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.13.1) | `androidx.compose.runtime:runtime-annotation-android` | `1.13.1` | The Apache Software License, Version 2.0 |
+| [Compose Runtime Retain](https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.13.1) | `androidx.compose.runtime:runtime-retain-android` | `1.13.1` | The Apache Software License, Version 2.0 |
+| [Compose Saveable](https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.13.1) | `androidx.compose.runtime:runtime-saveable-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose Saveable](https://github.com/JetBrains/compose-multiplatform) | `org.jetbrains.compose.runtime:runtime-saveable-android` | `1.12.0` | The Apache Software License, Version 2.0 |
-| [Compose UI](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.0) | `androidx.compose.ui:ui-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [Compose UI](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1) | `androidx.compose.ui:ui-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose UI](https://github.com/JetBrains/compose-multiplatform) | `org.jetbrains.compose.ui:ui-android` | `1.12.0` | The Apache Software License, Version 2.0 |
-| [Compose UI Text](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.0) | `androidx.compose.ui:ui-text-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [Compose UI Text](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1) | `androidx.compose.ui:ui-text-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose UI Text](https://github.com/JetBrains/compose-multiplatform) | `org.jetbrains.compose.ui:ui-text-android` | `1.12.0` | The Apache Software License, Version 2.0 |
-| [Compose Unit](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.0) | `androidx.compose.ui:ui-unit-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [Compose Unit](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1) | `androidx.compose.ui:ui-unit-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose Unit](https://github.com/JetBrains/compose-multiplatform) | `org.jetbrains.compose.ui:ui-unit-android` | `1.12.0` | The Apache Software License, Version 2.0 |
-| [Compose Util](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.0) | `androidx.compose.ui:ui-util-android` | `1.13.0` | The Apache Software License, Version 2.0 |
+| [Compose Util](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1) | `androidx.compose.ui:ui-util-android` | `1.13.1` | The Apache Software License, Version 2.0 |
 | [Compose Util](https://github.com/JetBrains/compose-multiplatform) | `org.jetbrains.compose.ui:ui-util-android` | `1.12.0` | The Apache Software License, Version 2.0 |
 | [Converter: Gson](https://github.com/square/retrofit) | `com.squareup.retrofit2:converter-gson` | `3.0.0` | The Apache Software License, Version 2.0 |
 | [Core](https://developer.android.com/jetpack/androidx/releases/core#1.19.1) | `androidx.core:core` | `1.19.1` | The Apache Software License, Version 2.0 |
@@ -97,7 +98,7 @@ ApkUp itself is licensed under the **GNU General Public License v3.0 or later (`
 | [Koin](https://insert-koin.io/) | `io.insert-koin:koin-compose-viewmodel-android` | `4.2.2` | The Apache Software License, Version 2.0 |
 | [Koin](https://insert-koin.io/) | `io.insert-koin:koin-core-jvm` | `4.2.2` | The Apache Software License, Version 2.0 |
 | [Koin](https://insert-koin.io/) | `io.insert-koin:koin-core-viewmodel-android` | `4.2.2` | The Apache Software License, Version 2.0 |
-| [Kotlin Stdlib](https://kotlinlang.org/) | `org.jetbrains.kotlin:kotlin-stdlib` | `2.4.21` | Apache-2.0 |
+| [Kotlin Stdlib](https://kotlinlang.org/) | `org.jetbrains.kotlin:kotlin-stdlib` | `2.5.0` | Apache-2.0 |
 | [kotlinx-coroutines-android](https://github.com/Kotlin/kotlinx.coroutines) | `org.jetbrains.kotlinx:kotlinx-coroutines-android` | `1.11.0` | Apache-2.0 |
 | [kotlinx-coroutines-core](https://github.com/Kotlin/kotlinx.coroutines) | `org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm` | `1.11.0` | Apache-2.0 |
 | [kotlinx-serialization-core](https://github.com/Kotlin/kotlinx.serialization) | `org.jetbrains.kotlinx:kotlinx-serialization-core-jvm` | `1.11.0` | Apache-2.0 |

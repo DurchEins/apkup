@@ -475,7 +475,7 @@
     "thCapability": "Capacidad / Función",
     "rows": [
       {
-        "cap": "Análisis de actualizaciones sin ninguna configuración para apls ya instaladas",
+        "cap": "Búsqueda automática de actualizaciones sin configurar nada para apps ya instaladas",
         "apkup": "✓ Automático (7 fuentes)",
         "obt": "✕ URL manual por app",
         "aur": "✓ Solo Play Store",
@@ -587,7 +587,7 @@
         "fdr": "✓ No requiere tokens"
       }
     ],
-    "checkerTitle": "Comprobatorio de Fuente y Obtainium",
+    "checkerTitle": "Comprobador de fuentes y JSON de Obtainium",
     "checkerLead": "100 % sin conexión en tu navegador: no se sube nada. Pega una exportación JSON de Obtainium o elige un archivo para previsualizar cómo ApkUp mapea tus apps y repositorios.",
     "chooseFile": "Elegir archivo JSON de Obtainium",
     "loadSample": "Cargar ejemplo",
@@ -625,7 +625,7 @@
     "s2Items": [
       "Al iniciar por primera vez, ApkUp muestra un diálogo para elegir fuentes: antes no se realiza ninguna petición externa.",
       "Los índices de F-Droid e IzzyOnDroid se descargan y comparan localmente sin enviar tu lista de apps.",
-      "Las comprobaciones de Google Play generan directamente sesiones anónimas por dispositivo sin un servidor dispensador de terceros, utilizando un perfil de compatibilidad mínima; es utilizada una cuenta de Google no personal."
+      "Las comprobaciones de Google Play generan directamente sesiones anónimas por dispositivo sin un servidor dispensador de terceros, utilizando un perfil de compatibilidad mínimo; no se utiliza ninguna cuenta personal de Google."
     ],
     "s3Title": "3. Almacenamiento local cifrado y auditoría abierta",
     "s3Body": "Todos los ajustes, enlaces y tokens opcionales se cifran en reposo con Google Tink (AES-256-GCM) en Android Keystore. Las copias en la nube y el HTTP sin cifrar están desactivados.",
@@ -1002,7 +1002,7 @@
         ]
       },
       "tokens": {
-        "title": "Configurar vales para Acceso Personal en GitHub, GitLab y Codeberg",
+        "title": "Configurar tokens PAT de GitHub, GitLab y Codeberg",
         "lead": "Los repositorios públicos funcionan sin token, pero un Personal Access Token de solo lectura elimina los límites de API (de 60 a 5.000 pet./h en GitHub).",
         "cards": [
           {
@@ -1131,7 +1131,7 @@
       },
       "troubleshooting": {
         "title": "Solución de errores de fuentes y preguntas comunes",
-        "lead": "Tabla referencial rápida para cada códigos de estado de red, límite de proporción, desafíos Cloudflare y errores del instalador de paquete: con soluciones directas.",
+        "lead": "Tabla de referencia rápida para códigos de estado HTTP, límites de tasa, desafíos Cloudflare y errores del instalador de paquetes, con soluciones directas.",
         "tableHeaders": {
           "h1": "Error / Síntoma",
           "h2": "Causa",
@@ -1150,7 +1150,7 @@
           },
           {
             "col1": "Google Play HTTP 429",
-            "col2": "Límite temporal de valoraciones anónimas en Play Store",
+            "col2": "Límite temporal de tasa en sesiones anónimas de Play Store",
             "col3": "ApkUp espera automáticamente y solicita un nuevo token de sesión anónimo"
           },
           {
@@ -1227,15 +1227,15 @@
             "body": "Activa Opciones de desarrollador (7× N.º compilación) → Permitir apps de desarrolladores no verificados → Reiniciar → Tras 24h elegir «Permitir indefinidamente»."
           },
           {
-            "badge": "Mantener Android Abierto",
+            "badge": "Keep Android Open",
             "title": "FOSS, F-Droid y keepandroidopen.org",
             "body": "F-Droid compila APKs de código abierto reproducibles sin obligar a desarrolladores anónimos a entregar su documento a Google."
           }
         ]
       },
       "accessibility": {
-        "title": "Accesibilidad y Modo Accesibilidad",
-        "lead": "How to enable Accessible Mode, configure the high-contrast solar Auto / Light / Dark theme, and use TalkBack or one-tap controls."
+        "title": "Accesibilidad y Modo Accesible",
+        "lead": "Cómo activar el Modo Accesible, configurar el tema solar de alto contraste Automático / Claro / Oscuro y usar TalkBack o controles de un toque."
       },
       "tech-sources": {
         "title": "Tech: Update Sources, Networking & Parsing",

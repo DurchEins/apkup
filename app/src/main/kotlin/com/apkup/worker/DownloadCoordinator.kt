@@ -437,9 +437,34 @@ class DownloadCoordinator(
                     }
                     val msg = runCatching { stringer.get(R.string.apk_save_success, exportResult.displayLocation) }.getOrDefault("")
                     snackBar.emit(TextSnack(msg, visualType = com.apkup.data.snack.SnackVisualType.SUCCESS))
+                    installLog.emitStatus(
+                        AppInstallStatus(
+                            success = true,
+                            id = update.id,
+                            snack = false,
+                            packageName = update.packageName,
+                            appName = update.name,
+                            sourceName = update.source.name,
+                            isSaveOnly = true
+                        )
+                    )
                 } else {
                     val msg = runCatching { stringer.get(R.string.apk_save_error) }.getOrDefault("")
                     snackBar.emit(TextSnack(msg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
+                    installLog.emitStatus(
+                        AppInstallStatus(
+                            success = false,
+                            id = update.id,
+                            snack = false,
+                            failureReason = InstallFailureReason.SAVE_APK_FAILED,
+                            packageName = update.packageName,
+                            appName = update.name,
+                            sourceName = update.source.name,
+                            userMessage = msg.ifBlank { null },
+                            technicalDetail = "Export failed (destination=${exportResult.displayLocation})",
+                            isSaveOnly = true
+                        )
+                    )
                 }
                 installLog.emitProgress(AppInstallProgress(update.id, 0L))
                 knownUpdatesById.remove(update.id)
@@ -472,6 +497,19 @@ class DownloadCoordinator(
                     else -> runCatching { stringer.get(R.string.install_error_integrity_failed) }.getOrDefault("Incompatible APK")
                 }
                 snackBar.emit(TextSnack(errMsg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
+                installLog.emitStatus(
+                    AppInstallStatus(
+                        success = false,
+                        id = update.id,
+                        snack = false,
+                        failureReason = InstallFailureReason.COMPATIBILITY_ERROR,
+                        packageName = update.packageName,
+                        appName = update.name,
+                        sourceName = update.source.name,
+                        userMessage = errMsg,
+                        technicalDetail = "Compatibility=${compat.failureReason}, minSdk=${compat.requiredMinSdk}, abis=${compat.apkAbis.joinToString()}"
+                    )
+                )
                 refreshNotification(force = true)
                 return
             }
@@ -496,7 +534,14 @@ class DownloadCoordinator(
                         success = false,
                         id = update.id,
                         snack = true,
-                        failureReason = InstallFailureReason.SIGNATURE_MISMATCH
+                        failureReason = InstallFailureReason.SIGNATURE_MISMATCH,
+                        packageName = update.packageName,
+                        appName = update.name,
+                        sourceName = update.source.name,
+                        userMessage = runCatching {
+                            stringer.get(R.string.install_failure_signature_mismatch, update.name.ifBlank { update.packageName })
+                        }.getOrNull(),
+                        technicalDetail = "Signature mismatch: installed=${sigCheck.installedSignersSha256.joinToString()}, archive=${sigCheck.archiveSignersSha256.joinToString()}"
                     )
                 )
                 refreshNotification(force = true)
@@ -593,6 +638,24 @@ class DownloadCoordinator(
                 recordIncompatibleRepoIfApplicable(update, installedSha)
             }
             val wasSaveOnly = saveOnlyTaskIds.remove(update.id) || activeTasks[update.id]?.isSaveOnly == true
+            val mappedReason = when (integrityErr.reason) {
+                ApkIntegrityException.Reason.SIGNATURE_MISMATCH -> InstallFailureReason.SIGNATURE_MISMATCH
+                ApkIntegrityException.Reason.INVALID_ARCHIVE -> InstallFailureReason.INTEGRITY_INVALID_ARCHIVE
+                ApkIntegrityException.Reason.HASH_MISMATCH -> InstallFailureReason.INTEGRITY_HASH_MISMATCH
+                ApkIntegrityException.Reason.PACKAGE_MISMATCH -> InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH
+                ApkIntegrityException.Reason.VERSION_DOWNGRADE -> InstallFailureReason.INTEGRITY_DOWNGRADE
+            }
+            val userMsg = when (integrityErr.reason) {
+                ApkIntegrityException.Reason.SIGNATURE_MISMATCH ->
+                    runCatching { stringer.get(R.string.install_failure_signature_mismatch, update.name.ifBlank { update.packageName }) }.getOrNull()
+                ApkIntegrityException.Reason.HASH_MISMATCH ->
+                    runCatching { stringer.get(R.string.install_error_hash_mismatch) }.getOrNull()
+                ApkIntegrityException.Reason.VERSION_DOWNGRADE ->
+                    runCatching { stringer.get(R.string.install_error_downgrade_blocked) }.getOrNull()
+                ApkIntegrityException.Reason.INVALID_ARCHIVE,
+                ApkIntegrityException.Reason.PACKAGE_MISMATCH ->
+                    runCatching { stringer.get(R.string.install_error_integrity_failed) }.getOrNull()
+            }
             if (wasSaveOnly) {
                 val msg = runCatching { stringer.get(R.string.apk_save_error) }.getOrDefault("")
                 snackBar.emit(TextSnack(msg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
@@ -600,16 +663,20 @@ class DownloadCoordinator(
             knownUpdatesById.remove(update.id)
             removeTask(update.id)
             installLog.emitProgress(AppInstallProgress(update.id, 0L))
-            if (!wasSaveOnly) {
-                installLog.emitStatus(
-                    AppInstallStatus(
-                        success = false,
-                        id = update.id,
-                        snack = true,
-                        failureReason = if (isSigMismatch) InstallFailureReason.SIGNATURE_MISMATCH else InstallFailureReason.GENERIC
-                    )
+            installLog.emitStatus(
+                AppInstallStatus(
+                    success = false,
+                    id = update.id,
+                    snack = !wasSaveOnly,
+                    failureReason = mappedReason,
+                    packageName = update.packageName,
+                    appName = update.name,
+                    sourceName = update.source.name,
+                    userMessage = userMsg,
+                    technicalDetail = "${integrityErr.reason}: ${integrityErr.message.orEmpty()}",
+                    isSaveOnly = wasSaveOnly
                 )
-            }
+            )
             refreshNotification(force = true)
         } catch (error: Throwable) {
             if (com.apkup.BuildConfig.DEBUG) {
@@ -622,7 +689,19 @@ class DownloadCoordinator(
             recordFailedBatchUpdate(update)
             knownUpdatesById.remove(update.id)
             removeTask(update.id)
-            installLog.emitStatus(AppInstallStatus(success = false, id = update.id, snack = true))
+            installLog.emitStatus(
+                AppInstallStatus(
+                    success = false,
+                    id = update.id,
+                    snack = true,
+                    failureReason = InstallFailureReason.GENERIC,
+                    packageName = update.packageName,
+                    appName = update.name,
+                    sourceName = update.source.name,
+                    userMessage = error.localizedMessage ?: error.message,
+                    technicalDetail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+                )
+            )
             refreshNotification(force = true)
         }
     }

@@ -7,6 +7,9 @@ import android.os.Build
 import java.io.File
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
 import java.util.zip.ZipFile
 
 class ApkIntegrityException(
@@ -24,22 +27,45 @@ class ApkIntegrityException(
     }
 }
 
+internal data class VerifiedInstalledAppInfo(
+    val longVersionCode: Long,
+    val activeSignersSha256: Set<String>,
+    val hasMultipleSigners: Boolean
+)
+
+internal data class VerifiedApkArtifact(
+    val file: File,
+    val manifest: ParsedApkManifest,
+    val signers: VerifiedApkSigners
+)
+
+internal data class VerifiedStagedBundle(
+    val base: VerifiedApkArtifact,
+    val splits: List<VerifiedApkArtifact>
+)
+
 /**
- * 100% Fail-Closed APK & Split-APK Integrity Verifier (F-01, F-02, CRIT-01, CRIT-02).
+ * 100% Fail-Closed APK & Split-APK Integrity Verifier (F-01, F-02, CRIT-01, CRIT-02, Issue #72).
  *
- * Enforced invariants before ANY installation (`PackageInstaller` or `Shizuku`):
+ * Enforced invariants before ANY installation (`PackageInstaller`, `Shizuku`, or `Root`) and export:
  * 1. Sanitizes every split filename against path traversal and CLI flag injection (`-S` etc.).
- * 2. Validates SHA-256 file hash whenever `expectedSha256` is supplied (mandatory for F-Droid/IzzyOnDroid,
- *    verified for GitHub `asset.digest` / `.sha256` and Self-Update).
- * 3. Parses `base.apk` via `PackageManager.getPackageArchiveInfo(..., GET_SIGNING_CERTIFICATES)` and
- *    strictly rejects `null` (`INVALID_ARCHIVE` — never "proceeding with caution").
- * 4. Verifies `archiveInfo.packageName == expectedPackageName` across base and any inspectable split APKs.
- * 5. Blocks version-code downgrades (`archiveVersionCode < installedVersionCode`).
- * 6. Verifies X.509 signing certificates against the currently installed app (supporting single-signer,
- *    multi-signer exact set equality, and Android APK Signature Scheme v3 cryptographic key-rotation lineage).
+ * 2. Validates SHA-256 file hash whenever `expectedSha256` is supplied.
+ * 3. Parses binary `AndroidManifest.xml` in EVERY staged APK via [BinaryAndroidManifestParser]
+ *    (Zip-Slip protection, single-manifest enforcement, size limits, namespace/resource-ID check).
+ * 4. Requires manifest-based bundle integrity: exactly 1 base APK (no `split` attribute), unique
+ *    split names, identical `packageName == expectedPackageName` across base + all splits, and
+ *    matching `longVersionCode` (while allowing per-split `revisionCode`).
+ * 5. Cryptographically verifies v1/v2/v3/v3.1 signatures on EVERY file (base + every split) via
+ *    Google's official `apksig` (`ApksigVerifier`), ensuring non-empty signers on every split and
+ *    exact active-signer equality with base.
+ * 6. Cross-checks the base APK via `PackageManager.getPackageArchiveInfo` on Android without falsely
+ *    rejecting valid config/feature splits when `getPackageArchiveInfo` returns `null` on Android 14–16.
+ * 7. Blocks version-code downgrades and enforces directional X.509 / v3+ key-rotation compatibility
+ *    against the installed app (forward rotation only; key rollback blocked).
  */
 object ApkIntegrityVerifier {
 
+    private const val MAX_PARALLEL_VERIFICATIONS = 4
     private val SAFE_PART_NAME_REGEX = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\\.apk$")
     private val ANDROID_PACKAGE_NAME_REGEX =
         Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
@@ -132,32 +158,53 @@ object ApkIntegrityVerifier {
 
     /**
      * Pure certificate-match evaluator (also directly unit-testable without Android framework).
-     *
-     * @param installedSigners Active X.509 signer SHA-256 set of the currently installed app.
-     * @param candidateSigners Active X.509 signer SHA-256 set of the downloaded update APK.
-     * @param candidateHasMultipleSigners True if candidate APK has multiple simultaneous signers.
-     * @param candidateRotationLineage Ordered/set of ancestor + current SHA-256 certs from verified v3 Proof-of-Rotation.
      */
     internal fun verifySignerCompatibility(
         installedSigners: Set<String>,
         candidateSigners: Set<String>,
         candidateHasMultipleSigners: Boolean,
         candidateRotationLineage: Set<String>
+    ): Boolean = verifySignerCompatibilityOrdered(
+        installedSigners = installedSigners,
+        candidateSigners = candidateSigners,
+        candidateHasMultipleSigners = candidateHasMultipleSigners,
+        orderedCandidateLineage = candidateRotationLineage.toList()
+    )
+
+    /**
+     * Strictly directional certificate-match evaluator using ordered rotation lineage (oldest -> newest).
+     */
+    internal fun verifySignerCompatibilityOrdered(
+        installedSigners: Set<String>,
+        candidateSigners: Set<String>,
+        candidateHasMultipleSigners: Boolean,
+        orderedCandidateLineage: List<String>
     ): Boolean {
-        if (installedSigners.isEmpty() || candidateSigners.isEmpty()) {
+        val normInstalled = installedSigners
+            .map { it.lowercase(Locale.ROOT) }
+            .filter { it.isNotBlank() && it != ApkSignatureVerifier.EMPTY_SHA256 }
+            .toSet()
+        val normCandidate = candidateSigners
+            .map { it.lowercase(Locale.ROOT) }
+            .filter { it.isNotBlank() && it != ApkSignatureVerifier.EMPTY_SHA256 }
+            .toSet()
+        if (normInstalled.isEmpty() || normCandidate.isEmpty()) {
             return false
         }
-        val normInstalled = installedSigners.map { it.lowercase(Locale.ROOT) }.toSet()
-        val normCandidate = candidateSigners.map { it.lowercase(Locale.ROOT) }.toSet()
         if (normInstalled == normCandidate) {
             return true
         }
-        // Android APK Signature Scheme v3 key rotation: single-signer app rotated from old key in lineage to new key
+        // Directional APK Signature Scheme v3/v3.1 key rotation:
+        // Only allow forward rotation where installedCert strictly precedes candidateCert in the verified lineage.
         if (!candidateHasMultipleSigners && normInstalled.size == 1 && normCandidate.size == 1) {
-            val normLineage = candidateRotationLineage.map { it.lowercase(Locale.ROOT) }.toSet()
+            val normLineage = orderedCandidateLineage
+                .map { it.lowercase(Locale.ROOT) }
+                .filter { it.isNotBlank() && it != ApkSignatureVerifier.EMPTY_SHA256 }
             val installedCert = normInstalled.single()
             val candidateCert = normCandidate.single()
-            if (installedCert in normLineage && candidateCert in normLineage) {
+            val installedIndex = normLineage.indexOf(installedCert)
+            val candidateIndex = normLineage.indexOf(candidateCert)
+            if (installedIndex >= 0 && candidateIndex > installedIndex) {
                 return true
             }
         }
@@ -165,7 +212,8 @@ object ApkIntegrityVerifier {
     }
 
     /**
-     * Performs full fail-closed verification on staged APK files before handing them to Shizuku or PackageInstaller.
+     * Performs full fail-closed verification on staged APK files before handing them to Shizuku,
+     * Root, PackageInstaller, or SAF export.
      */
     fun verifyStagedApkFiles(
         context: Context?,
@@ -174,6 +222,223 @@ object ApkIntegrityVerifier {
         allowSameVersionCode: Boolean = true,
         allowDowngrade: Boolean = false,
         verifyAgainstInstalled: Boolean = true
+    ) {
+        validateBasicStagedInputs(expectedPackageName, stagedFiles)
+
+        val isAndroidRuntime = Build.FINGERPRINT != null
+        val ctx = context ?: if (isAndroidRuntime) {
+            throw ApkIntegrityException(
+                "Missing Android Context for APK integrity verification",
+                ApkIntegrityException.Reason.INVALID_ARCHIVE
+            )
+        } else {
+            return
+        }
+
+        val pm: PackageManager? = runCatching { ctx.packageManager }.getOrNull()
+        if (pm == null) {
+            if (isAndroidRuntime) {
+                throw ApkIntegrityException(
+                    "Android PackageManager unavailable for APK integrity verification",
+                    ApkIntegrityException.Reason.INVALID_ARCHIVE
+                )
+            }
+            // Pure JVM unit-test fallback with dummy ContextWrapper(null)
+            for ((file, _) in stagedFiles) {
+                val hasManifest = runCatching {
+                    ZipFile(file).use { zip -> zip.getEntry("AndroidManifest.xml") != null }
+                }.getOrDefault(false)
+                if (!hasManifest) {
+                    throw ApkIntegrityException(
+                        "Staged file '${file.name}' is not a valid Android APK (missing AndroidManifest.xml)",
+                        ApkIntegrityException.Reason.INVALID_ARCHIVE
+                    )
+                }
+            }
+            return
+        }
+
+        val installedInfo = if (verifyAgainstInstalled) {
+            getInstalledPackageInfoStrict(pm, expectedPackageName)
+        } else {
+            null
+        }
+        val installedSummary = installedInfo?.let { info ->
+            val signers = extractActiveSignersSha256(info)
+            if (signers.isEmpty()) {
+                throw ApkIntegrityException(
+                    "Installed package '$expectedPackageName' returned empty signing certificates",
+                    ApkIntegrityException.Reason.SIGNATURE_MISMATCH
+                )
+            }
+            VerifiedInstalledAppInfo(
+                longVersionCode = info.longVersionCode,
+                activeSignersSha256 = signers,
+                hasMultipleSigners = info.signingInfo?.hasMultipleSigners() == true
+            )
+        }
+
+        val verifiedBundle = verifyStagedApkSetOffline(
+            expectedPackageName = expectedPackageName,
+            stagedFiles = stagedFiles,
+            allowSameVersionCode = allowSameVersionCode,
+            allowDowngrade = allowDowngrade,
+            installedApp = installedSummary,
+            platformSdkVersion = ApksigVerifier.defaultPlatformSdkVersion()
+        )
+
+        // Hybrid 1A platform cross-check on the manifest-identified base APK.
+        // Splits are already cryptographically + structurally verified by apksig + BinaryAndroidManifestParser;
+        // Android 14–16 PackageManager.getPackageArchiveInfo legitimately returns null for config/feature splits.
+        val baseFile = verifiedBundle.base.file
+        val baseArchiveInfo = getArchivePackageInfoCompat(pm, baseFile)
+            ?: throw ApkIntegrityException(
+                "Android PackageManager rejected archive '${baseFile.name}' (corrupt APK or invalid signature)",
+                ApkIntegrityException.Reason.INVALID_ARCHIVE
+            )
+
+        if (baseArchiveInfo.packageName != expectedPackageName) {
+            throw ApkIntegrityException(
+                "APK package mismatch: expected '$expectedPackageName', got '${baseArchiveInfo.packageName}'",
+                ApkIntegrityException.Reason.PACKAGE_MISMATCH
+            )
+        }
+
+        val pmBaseSigners = extractActiveSignersSha256(baseArchiveInfo)
+        if (pmBaseSigners.isEmpty()) {
+            throw ApkIntegrityException(
+                "Downloaded APK '${baseFile.name}' has no valid X.509 signing certificates",
+                ApkIntegrityException.Reason.SIGNATURE_MISMATCH
+            )
+        }
+        if (pmBaseSigners != verifiedBundle.base.signers.activeSignersSha256) {
+            throw ApkIntegrityException(
+                "Base APK '${baseFile.name}' signature disagreement between PackageManager and apksig",
+                ApkIntegrityException.Reason.SIGNATURE_MISMATCH
+            )
+        }
+
+        if (installedInfo != null && verifiedBundle.base.manifest.longVersionCode == null && !allowDowngrade) {
+            val installedVersionCode = installedInfo.longVersionCode
+            val candidateVersionCode = baseArchiveInfo.longVersionCode
+            val isDowngrade = if (allowSameVersionCode) {
+                candidateVersionCode < installedVersionCode
+            } else {
+                candidateVersionCode <= installedVersionCode
+            }
+            if (isDowngrade) {
+                throw ApkIntegrityException(
+                    "Blocked version downgrade for $expectedPackageName: candidate=$candidateVersionCode < installed=$installedVersionCode",
+                    ApkIntegrityException.Reason.VERSION_DOWNGRADE
+                )
+            }
+        }
+    }
+
+    /**
+     * Full JVM-testable fail-closed verification pipeline (Manifest + ZIP + apksig + Split + Installed checks)
+     * without requiring Android framework `PackageManager`.
+     */
+    internal fun verifyStagedApkSetOffline(
+        expectedPackageName: String,
+        stagedFiles: List<Pair<File, String?>>,
+        allowSameVersionCode: Boolean = true,
+        allowDowngrade: Boolean = false,
+        installedApp: VerifiedInstalledAppInfo? = null,
+        platformSdkVersion: Int = ApksigVerifier.defaultPlatformSdkVersion()
+    ): VerifiedStagedBundle {
+        validateBasicStagedInputs(expectedPackageName, stagedFiles)
+
+        val filesOnly = stagedFiles.map { it.first }
+        val artifacts = verifyEachArtifact(filesOnly, platformSdkVersion)
+
+        for (artifact in artifacts) {
+            if (artifact.manifest.packageName != expectedPackageName) {
+                throw ApkIntegrityException(
+                    "APK '${artifact.file.name}' package '${artifact.manifest.packageName}' != '$expectedPackageName'",
+                    ApkIntegrityException.Reason.PACKAGE_MISMATCH
+                )
+            }
+        }
+
+        val baseArtifacts = artifacts.filter { it.manifest.isBase }
+        if (baseArtifacts.size != 1) {
+            throw ApkIntegrityException(
+                "Expected exactly 1 base APK (without split attribute) for $expectedPackageName, found ${baseArtifacts.size}",
+                ApkIntegrityException.Reason.INVALID_ARCHIVE
+            )
+        }
+        val base = baseArtifacts.single()
+        val splits = artifacts.filterNot { it.manifest.isBase }
+
+        val seenSplitNames = HashSet<String>(splits.size)
+        for (split in splits) {
+            val splitName = split.manifest.splitName
+                ?: throw ApkIntegrityException(
+                    "Split APK '${split.file.name}' is missing split name",
+                    ApkIntegrityException.Reason.INVALID_ARCHIVE
+                )
+            if (!seenSplitNames.add(splitName)) {
+                throw ApkIntegrityException(
+                    "Duplicate split name '$splitName' in staged bundle for $expectedPackageName",
+                    ApkIntegrityException.Reason.INVALID_ARCHIVE
+                )
+            }
+            val baseVersion = base.manifest.longVersionCode
+            val splitVersion = split.manifest.longVersionCode
+            if (baseVersion != null && splitVersion != null && splitVersion != baseVersion) {
+                throw ApkIntegrityException(
+                    "Split APK '${split.file.name}' versionCode ($splitVersion) does not match base ($baseVersion)",
+                    ApkIntegrityException.Reason.INVALID_ARCHIVE
+                )
+            }
+            // Strictly reject empty split signers or mismatch vs base (fixes fail-open on empty signers)
+            if (split.signers.activeSignersSha256.isEmpty() ||
+                split.signers.activeSignersSha256 != base.signers.activeSignersSha256
+            ) {
+                throw ApkIntegrityException(
+                    "Split APK '${split.file.name}' signing certificate does not match ${base.file.name}",
+                    ApkIntegrityException.Reason.SIGNATURE_MISMATCH
+                )
+            }
+        }
+
+        if (installedApp != null) {
+            val candidateVersion = base.manifest.longVersionCode
+            if (!allowDowngrade && candidateVersion != null) {
+                val isDowngrade = if (allowSameVersionCode) {
+                    candidateVersion < installedApp.longVersionCode
+                } else {
+                    candidateVersion <= installedApp.longVersionCode
+                }
+                if (isDowngrade) {
+                    throw ApkIntegrityException(
+                        "Blocked version downgrade for $expectedPackageName: candidate=$candidateVersion < installed=${installedApp.longVersionCode}",
+                        ApkIntegrityException.Reason.VERSION_DOWNGRADE
+                    )
+                }
+            }
+
+            val compatible = verifySignerCompatibilityOrdered(
+                installedSigners = installedApp.activeSignersSha256,
+                candidateSigners = base.signers.activeSignersSha256,
+                candidateHasMultipleSigners = base.signers.hasMultipleSigners,
+                orderedCandidateLineage = base.signers.orderedLineageSha256
+            )
+            if (!compatible) {
+                throw ApkIntegrityException(
+                    "Signing certificate mismatch for $expectedPackageName! Installed signer(s) do not match downloaded APK.",
+                    ApkIntegrityException.Reason.SIGNATURE_MISMATCH
+                )
+            }
+        }
+
+        return VerifiedStagedBundle(base = base, splits = splits)
+    }
+
+    private fun validateBasicStagedInputs(
+        expectedPackageName: String,
+        stagedFiles: List<Pair<File, String?>>
     ) {
         if (!isValidPackageName(expectedPackageName)) {
             throw ApkIntegrityException(
@@ -187,8 +452,6 @@ object ApkIntegrityVerifier {
                 ApkIntegrityException.Reason.INVALID_ARCHIVE
             )
         }
-
-        // 1. Verify non-empty files + optional/mandatory SHA-256 hashes first (pure JVM + Android)
         for ((file, expectedHash) in stagedFiles) {
             if (!file.isFile || file.length() <= 0L) {
                 throw ApkIntegrityException(
@@ -200,110 +463,51 @@ object ApkIntegrityVerifier {
                 verifyFileSha256(file, expectedHash)
             }
         }
+    }
 
-        // When running in pure JVM unit tests with context == null, hash/file checks above still execute.
-        val ctx = context ?: return
-
-        // 2. Verify every staged file is a structurally valid APK containing AndroidManifest.xml
-        for ((file, _) in stagedFiles) {
-            val hasManifest = runCatching {
-                ZipFile(file).use { zip -> zip.getEntry("AndroidManifest.xml") != null }
-            }.getOrDefault(false)
-            if (!hasManifest) {
-                throw ApkIntegrityException(
-                    "Staged file '${file.name}' is not a valid Android APK (missing AndroidManifest.xml)",
-                    ApkIntegrityException.Reason.INVALID_ARCHIVE
-                )
+    private fun verifyEachArtifact(
+        files: List<File>,
+        platformSdkVersion: Int
+    ): List<VerifiedApkArtifact> {
+        if (files.size <= 1) {
+            return files.map { file -> verifySingleArtifact(file, platformSdkVersion) }
+        }
+        val poolSize = minOf(MAX_PARALLEL_VERIFICATIONS, files.size)
+        val semaphore = Semaphore(poolSize)
+        val executor = Executors.newFixedThreadPool(poolSize)
+        try {
+            val futures = files.map { file ->
+                executor.submit(Callable {
+                    semaphore.acquire()
+                    try {
+                        verifySingleArtifact(file, platformSdkVersion)
+                    } finally {
+                        semaphore.release()
+                    }
+                })
             }
-        }
-
-        val pm: PackageManager = runCatching { ctx.packageManager }.getOrNull() ?: return
-
-        // 3. Parse base APK via PackageManager with GET_SIGNING_CERTIFICATES (fail closed on null!)
-        val filesOnly = stagedFiles.map { it.first }
-        val baseFile = filesOnly.firstOrNull { it.name.equals("base.apk", ignoreCase = true) }
-            ?: filesOnly.firstOrNull { getArchivePackageInfoCompat(pm, it) != null }
-            ?: filesOnly.first()
-
-        val baseArchiveInfo = getArchivePackageInfoCompat(pm, baseFile)
-            ?: throw ApkIntegrityException(
-                "Android PackageManager rejected archive '${baseFile.name}' (corrupt APK or invalid v2/v3 signature)",
-                ApkIntegrityException.Reason.INVALID_ARCHIVE
-            )
-
-        if (baseArchiveInfo.packageName != expectedPackageName) {
-            throw ApkIntegrityException(
-                "APK package mismatch: expected '$expectedPackageName', got '${baseArchiveInfo.packageName}'",
-                ApkIntegrityException.Reason.PACKAGE_MISMATCH
-            )
-        }
-
-        val candidateSigners = extractActiveSignersSha256(baseArchiveInfo)
-        if (candidateSigners.isEmpty()) {
-            throw ApkIntegrityException(
-                "Downloaded APK '${baseFile.name}' has no valid X.509 signing certificates",
-                ApkIntegrityException.Reason.SIGNATURE_MISMATCH
-            )
-        }
-        val candidateMultiple = baseArchiveInfo.signingInfo?.hasMultipleSigners() == true
-        val candidateLineage = extractLineageSignersSha256(baseArchiveInfo)
-
-        // 4. Inspect every split APK to enforce valid archive, identical package & signers
-        for (splitFile in filesOnly) {
-            if (splitFile == baseFile) continue
-            val splitInfo = getArchivePackageInfoCompat(pm, splitFile)
-                ?: throw ApkIntegrityException(
-                    "Split APK '${splitFile.name}' could not be parsed (corrupt or invalid archive)",
-                    ApkIntegrityException.Reason.INVALID_ARCHIVE
-                )
-            if (splitInfo.packageName != expectedPackageName) {
-                throw ApkIntegrityException(
-                    "Split APK '${splitFile.name}' package '${splitInfo.packageName}' != '$expectedPackageName'",
-                    ApkIntegrityException.Reason.PACKAGE_MISMATCH
-                )
-            }
-            val splitSigners = extractActiveSignersSha256(splitInfo)
-            if (splitSigners.isNotEmpty() && splitSigners != candidateSigners) {
-                throw ApkIntegrityException(
-                    "Split APK '${splitFile.name}' signing certificate does not match base.apk",
-                    ApkIntegrityException.Reason.SIGNATURE_MISMATCH
-                )
-            }
-        }
-
-        // 5. Compare against currently installed package (anti-downgrade + X.509 cert / v3 lineage check)
-        val installedInfo = if (verifyAgainstInstalled) getInstalledPackageInfoCompat(pm, expectedPackageName) else null
-        if (installedInfo != null) {
-            val installedVersionCode = installedInfo.longVersionCode
-            val candidateVersionCode = baseArchiveInfo.longVersionCode
-            if (!allowDowngrade) {
-                val isDowngrade = if (allowSameVersionCode) {
-                    candidateVersionCode < installedVersionCode
-                } else {
-                    candidateVersionCode <= installedVersionCode
-                }
-                if (isDowngrade) {
+            return futures.map { future ->
+                try {
+                    future.get()
+                } catch (execEx: java.util.concurrent.ExecutionException) {
+                    val cause = execEx.cause
+                    if (cause is ApkIntegrityException) throw cause
                     throw ApkIntegrityException(
-                        "Blocked version downgrade for $expectedPackageName: candidate=$candidateVersionCode < installed=$installedVersionCode",
-                        ApkIntegrityException.Reason.VERSION_DOWNGRADE
+                        "APK verification failed: ${cause?.message ?: execEx.message}",
+                        ApkIntegrityException.Reason.INVALID_ARCHIVE,
+                        cause ?: execEx
                     )
                 }
             }
-
-            val installedSigners = extractActiveSignersSha256(installedInfo)
-            val compatible = verifySignerCompatibility(
-                installedSigners = installedSigners,
-                candidateSigners = candidateSigners,
-                candidateHasMultipleSigners = candidateMultiple,
-                candidateRotationLineage = candidateLineage
-            )
-            if (!compatible) {
-                throw ApkIntegrityException(
-                    "Signing certificate mismatch for $expectedPackageName! Installed signer(s) do not match downloaded APK.",
-                    ApkIntegrityException.Reason.SIGNATURE_MISMATCH
-                )
-            }
+        } finally {
+            executor.shutdownNow()
         }
+    }
+
+    private fun verifySingleArtifact(file: File, platformSdkVersion: Int): VerifiedApkArtifact {
+        val manifest = BinaryAndroidManifestParser.parseFromApkFile(file)
+        val signers = ApksigVerifier.verifyApkSignature(file, platformSdkVersion)
+        return VerifiedApkArtifact(file = file, manifest = manifest, signers = signers)
     }
 
     fun extractActiveSignersSha256(info: PackageInfo): Set<String> {
@@ -316,7 +520,7 @@ object ApkIntegrityVerifier {
         }
         return rawSigners
             ?.map { it.toByteArray().toSha256().lowercase(Locale.ROOT) }
-            ?.filter { it.isNotBlank() }
+            ?.filter { it.isNotBlank() && it != ApkSignatureVerifier.EMPTY_SHA256 }
             ?.toSet()
             .orEmpty()
     }
@@ -326,14 +530,19 @@ object ApkIntegrityVerifier {
         if (signing.hasMultipleSigners()) return emptySet()
         val history = signing.signingCertificateHistory
             ?.map { it.toByteArray().toSha256().lowercase(Locale.ROOT) }
-            ?.filter { it.isNotBlank() }
+            ?.filter { it.isNotBlank() && it != ApkSignatureVerifier.EMPTY_SHA256 }
             ?.toSet()
             .orEmpty()
         return history + extractActiveSignersSha256(info)
     }
 
     private fun getArchivePackageInfoCompat(pm: PackageManager, apkFile: File): PackageInfo? = runCatching {
-        val flags = PackageManager.GET_SIGNING_CERTIFICATES
+        @Suppress("DEPRECATION")
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             pm.getPackageArchiveInfo(
                 apkFile.absolutePath,
@@ -345,16 +554,24 @@ object ApkIntegrityVerifier {
         }
     }.getOrNull()
 
-    private fun getInstalledPackageInfoCompat(pm: PackageManager, packageName: String): PackageInfo? = runCatching {
-        val flags = PackageManager.GET_SIGNING_CERTIFICATES
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.getPackageInfo(
-                packageName,
-                PackageManager.PackageInfoFlags.of(flags.toLong())
+    private fun getInstalledPackageInfoStrict(pm: PackageManager, packageName: String): PackageInfo? =
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(
+                    packageName,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            }
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        } catch (t: Throwable) {
+            throw ApkIntegrityException(
+                "Unable to inspect installed package '$packageName': ${t.message ?: t.javaClass.simpleName}",
+                ApkIntegrityException.Reason.INVALID_ARCHIVE,
+                t
             )
-        } else {
-            @Suppress("DEPRECATION")
-            pm.getPackageInfo(packageName, flags)
         }
-    }.getOrNull()
 }

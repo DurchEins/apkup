@@ -909,4 +909,27 @@
     <string name="deeplink_add_app_confirm_watch">App beobachten</string>
     <string name="deeplink_add_app_linked_snack">%1$s mit %2$s verknüpft</string>
     <string name="deeplink_add_app_watched_snack">%1$s zu beobachteten Apps hinzugefügt</string>
+    <string name="updates_jump_to_error_count">Zu Fehlern (%1$d) ↑</string>
+    <string name="install_failure_sheet_title_single">Update fehlgeschlagen</string>
+    <string name="install_failure_sheet_title_multi">%1$d Updates fehlgeschlagen</string>
+    <string name="install_failure_sheet_security_caution">Die Sicherheits- oder Paketprüfung hat diesen Build blockiert. Ein erneuter Versuch mit derselben Datei schlägt wahrscheinlich erneut fehl.</string>
+    <string name="install_failure_reason_signature">Signaturzertifikat stimmt nicht überein</string>
+    <string name="install_failure_reason_archive">Ungültiges oder beschädigtes APK-Archiv</string>
+    <string name="install_failure_reason_hash">SHA-256-Prüfsumme stimmt nicht überein</string>
+    <string name="install_failure_reason_package">Paket-ID stimmt nicht überein</string>
+    <string name="install_failure_reason_downgrade">Versions-Downgrade blockiert</string>
+    <string name="install_failure_reason_compat">Nicht mit diesem Gerät kompatibel</string>
+    <string name="install_failure_reason_save">APK-Export fehlgeschlagen</string>
+    <string name="install_failure_reason_aborted">Installation abgebrochen</string>
+    <string name="install_failure_reason_storage">Nicht genügend Speicherplatz</string>
+    <string name="install_failure_reason_generic">Download- oder Installationsfehler</string>
+    <string name="install_failure_technical_label">Technische Details</string>
+    <string name="install_failure_copy_action">Details kopieren</string>
+    <string name="install_failure_copied_snack">Fehlerdetails kopiert</string>
+    <string name="install_failure_show_card">In Liste zeigen</string>
+    <string name="install_failure_retry">Erneut versuchen</string>
+    <string name="install_failure_retry_blocked">Trotzdem versuchen</string>
+    <string name="install_failure_dismiss">Verwerfen</string>
+    <string name="install_failure_dismiss_all">Alle verwerfen</string>
+    <string name="install_failure_source_prefix">Quelle: %1$s</string>
 </resources>
