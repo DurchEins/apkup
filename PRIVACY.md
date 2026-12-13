@@ -1,6 +1,6 @@
 # Privacy Policy for ApkUp
 
-**Last Updated:** November 24, 2026
+**Last Updated:** December 2026
 
 ApkUp is an open-source, client-side Android application developed by DurchEins. This Privacy Policy explains how both the ApkUp Android app and its companion documentation website handle data and respect user privacy.
 
@@ -22,7 +22,7 @@ On first launch, ApkUp presents a **Choose Update Sources** consent dialog. No e
 - **F-Droid & IzzyOnDroid (Signed Repository Indexes):** Downloads signed repository index archives (`index-v1.jar` / `entry.json`) via HTTPS from `f-droid.org`, `apt.izzysoft.de`, or custom HTTPS F-Droid mirrors you add, and compares versions locally on your device. Your list of installed apps is **not** transmitted to F-Droid or IzzyOnDroid.
 - **GitHub, GitLab & Codeberg / Forgejo:** Queries public release endpoints (`api.github.com`, `gitlab.com`, `codeberg.org`, or user-configured self-hosted GitLab/Forgejo hosts) via HTTPS solely for installed or user-watched apps mapped to open-source repositories. Optional Personal Access Tokens are sent strictly to their respective host and never forwarded across cross-host redirects.
 - **APKMirror:** Queries `www.apkmirror.com` via HTTPS (API and/or public RSS/Atom feeds) to check version numbers and resolve APK download links for tracked packages.
-- **Google Play Store (Anonymous Compatibility Check):** When enabled, ApkUp requests an anonymous session token from the community Aurora Dispenser (`auroraoss.com`) and queries `android.clients.google.com` via HTTPS using installed package IDs and a minimized device compatibility profile (CPU ABI, Android SDK version, screen density, and normalized language code) to retrieve compatible update metadata. No personal Google account is used.
+- **Google Play Store (Anonymous Compatibility Check):** When enabled, ApkUp generates anonymous Play Store sessions directly on-device (`DefaultPlaySessions` via `gplayapi`) without relying on an external Aurora Dispenser server, and queries `android.clients.google.com` via HTTPS using installed package IDs and a minimized device compatibility profile (CPU ABI, Android SDK version, screen density, and normalized language code) to retrieve compatible update metadata. No personal Google account is used.
 
 ---
 

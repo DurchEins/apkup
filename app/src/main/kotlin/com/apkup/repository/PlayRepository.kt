@@ -24,7 +24,6 @@ import com.aurora.gplayapi.device.DeviceProfile
 import com.aurora.gplayapi.device.DeviceRegistry
 import com.aurora.gplayapi.model.App
 import com.aurora.gplayapi.model.AppFile
-import com.aurora.gplayapi.net.HttpResponse
 import com.aurora.gplayapi.session.AnonymousSession
 import com.aurora.gplayapi.session.DefaultPlaySessions
 import com.aurora.gplayapi.session.PlaySession
@@ -53,11 +52,8 @@ class PlayRepository(
     private val prefs: Prefs
 ) {
     companion object {
-        internal const val AUTH_MAX_ATTEMPTS = 3
-        internal const val AUTH_INITIAL_BACKOFF_MS = 400L
         internal const val SESSION_CHECK_INTERVAL_MS = 60 * 60 * 1_000L // 1 hour
         internal const val DEFAULT_PLAY_COOLDOWN_MS = 60_000L
-        internal const val DEFAULT_DISPENSER_COOLDOWN_MS = 60_000L
         internal const val SHORT_COOLDOWN_WAIT_THRESHOLD_MS = 3_000L
         internal const val DELIVERY_RETRY_BACKOFF_MS = 2_000L
     }
@@ -70,9 +66,6 @@ class PlayRepository(
 
     @Volatile
     internal var playCooldownUntilMs: Long = 0L
-
-    @Volatile
-    internal var dispenserCooldownUntilMs: Long = 0L
 
     private val deviceProperties by lazy {
         NativeDeviceInfoProvider(context).getNativeDeviceProperties()
@@ -103,14 +96,8 @@ class PlayRepository(
     internal fun isPlayCooldownActive(now: Long = SystemClock.elapsedRealtime()): Boolean =
         now < playCooldownUntilMs
 
-    internal fun isDispenserCooldownActive(now: Long = SystemClock.elapsedRealtime()): Boolean =
-        now < dispenserCooldownUntilMs
-
     internal fun getRemainingPlayCooldownMs(now: Long = SystemClock.elapsedRealtime()): Long =
         (playCooldownUntilMs - now).coerceAtLeast(0L)
-
-    internal fun getRemainingDispenserCooldownMs(now: Long = SystemClock.elapsedRealtime()): Long =
-        (dispenserCooldownUntilMs - now).coerceAtLeast(0L)
 
     internal fun activatePlayCooldown(
         durationMs: Long = DEFAULT_PLAY_COOLDOWN_MS,
@@ -123,19 +110,6 @@ class PlayRepository(
 
     internal fun setPlayCooldown(durationMs: Long, now: Long = SystemClock.elapsedRealtime()) {
         activatePlayCooldown(durationMs, now)
-    }
-
-    internal fun activateDispenserCooldown(
-        durationMs: Long = DEFAULT_DISPENSER_COOLDOWN_MS,
-        now: Long = SystemClock.elapsedRealtime()
-    ) {
-        synchronized(this) {
-            dispenserCooldownUntilMs = maxOf(dispenserCooldownUntilMs, now + durationMs)
-        }
-    }
-
-    internal fun setDispenserCooldown(durationMs: Long, now: Long = SystemClock.elapsedRealtime()) {
-        activateDispenserCooldown(durationMs, now)
     }
 
     internal fun enforcePlayCooldown(
@@ -155,7 +129,6 @@ class PlayRepository(
 
     internal fun resetCooldowns() {
         playCooldownUntilMs = 0L
-        dispenserCooldownUntilMs = 0L
     }
 
     internal suspend fun auth(): PlaySession {
@@ -436,57 +409,6 @@ class PlayRepository(
 
 internal const val PLAY_DETAILS_BATCH_SIZE = 20
 internal const val PLAY_DETAILS_REQUEST_CONCURRENCY = 2
-
-internal fun <Parsed> requestTokenDispenserWithRetry(
-    maxAttempts: Int = PlayRepository.AUTH_MAX_ATTEMPTS,
-    initialDelayMs: Long = PlayRepository.AUTH_INITIAL_BACKOFF_MS,
-    sleep: (Long) -> Unit = { Thread.sleep(it) },
-    request: () -> HttpResponse,
-    parse: (ByteArray) -> Parsed,
-    onRetry: (attempt: Int, maxAttempts: Int, reason: String, delayMs: Long) -> Unit = { _, _, _, _ -> }
-): Parsed {
-    require(maxAttempts > 0) { "maxAttempts must be greater than zero" }
-    var delayMs = initialDelayMs.coerceAtLeast(0L)
-    var lastException: Exception? = null
-
-    for (attempt in 1..maxAttempts) {
-        try {
-            val response = request()
-            if (response.code !in 200..299) {
-                val reason = "HTTP ${response.code}"
-                val failure = IllegalStateException("Auth not successful ($reason).")
-                if (attempt < maxAttempts && isRetryableAuthStatusCode(response.code)) {
-                    onRetry(attempt, maxAttempts, reason, delayMs)
-                    if (delayMs > 0L) sleep(delayMs)
-                    delayMs = (delayMs * 2L).coerceAtMost(3_000L)
-                    lastException = failure
-                    continue
-                }
-                throw failure
-            }
-            return parse(response.body)
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (exception: Exception) {
-            lastException = exception
-            val retryable = exception !is UnknownHostException &&
-                (exception is IOException || exception is JsonParseException)
-            if (attempt < maxAttempts && retryable) {
-                val reason = describePlayFailure(exception, 0)
-                onRetry(attempt, maxAttempts, reason, delayMs)
-                if (delayMs > 0L) sleep(delayMs)
-                delayMs = (delayMs * 2L).coerceAtMost(3_000L)
-                continue
-            }
-            throw exception
-        }
-    }
-
-    throw lastException ?: IllegalStateException("Auth not successful.")
-}
-
-internal fun isRetryableAuthStatusCode(code: Int): Boolean =
-    code == 408 || code == 425 || code == 429 || code in 500..599
 
 internal fun <Auth, Result> requestWithUnauthorizedRetry(
     initialAuth: Auth,
