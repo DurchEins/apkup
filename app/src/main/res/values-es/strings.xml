@@ -1,7 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <string name="tab_apps">Apps</string>
-    <string name="tab_updates">Updates</string>
+    <string name="tab_apps">Apls</string>
+    <string name="tab_updates">Actualizaciones</string>
     <string name="tab_settings">Ajustes</string>
     <string name="something_went_wrong">"Algo salió mal\n\uD83E\uDD26"</string>
     <string name="action_back">← Volver</string>
@@ -32,7 +32,6 @@
     <string name="install_error_hash_mismatch">Alerta de seguridad: la suma SHA-256 del APK descargado no coincide. Instalación bloqueada.</string>
     <string name="install_error_downgrade_blocked">Degradación de versión detectada y bloqueada para proteger tus datos.</string>
     <string name="install_error_integrity_failed">La verificación del paquete APK falló (archivo dañado o no coincidente).</string>
-
     <!-- Onboarding Source Consent -->
     <string name="onboarding_consent_title">Elegir fuentes de actualización</string>
     <string name="onboarding_consent_desc">Selecciona qué fuentes externas puede consultar ApkUp para buscar actualizaciones de tus apps instaladas. Puedes cambiarlo en cualquier momento en Ajustes.</string>
@@ -41,7 +40,6 @@
     <string name="onboarding_consent_fdroid_desc">Índices firmados de repositorios F-Droid e IzzyOnDroid</string>
     <string name="onboarding_consent_git_desc">Consulta lanzamientos de repositorios de código abierto vinculados</string>
     <string name="onboarding_consent_confirm">Guardar y empezar</string>
-
     <!-- Update Details Sheet and Origin -->
     <string name="whats_new_title">Novedades</string>
     <string name="whats_new_empty">Esta fuente no proporcionó notas de la versión.</string>
@@ -51,12 +49,11 @@
     <string name="origin_label">Instalada desde: %1$s</string>
     <string name="origin_play">Google Play Store</string>
     <string name="origin_fdroid">F-Droid</string>
-    <string name="origin_apkmirror">APKMirror</string>
+    <string name="origin_apkmirror">Espejo APK</string>
     <string name="origin_revanced">ReVanced / Parcheada</string>
-    <string name="origin_sideload">Manual / Sideload</string>
+    <string name="origin_sideload">Manual / Fuente externa</string>
     <string name="origin_system">Sistema</string>
     <string name="signature_conflict_warning">Posible conflicto de firma: instalada desde %1$s. Actualizar desde %2$s puede fallar si las claves difieren.</string>
-
     <!-- Apps Search, Filters and Actions -->
     <string name="apps_search_placeholder">Buscar app o ID de paquete…</string>
     <string name="apps_filter_all">Todas</string>
@@ -68,7 +65,6 @@
     <string name="apps_search_empty_message">Prueba con otro término de búsqueda o filtro.</string>
     <string name="apps_scroll_to_bottom">Ir al final</string>
     <string name="apps_scroll_to_top">Ir al principio</string>
-
     <!-- Settings -->
     <string name="settings_shizuku_installer">Usar Shizuku en segundo plano</string>
     <string name="shizuku_fallback_not_running">Servicio Shizuku no disponible – usando instalador estándar.</string>
@@ -174,13 +170,12 @@
     <string name="theme_system">Sistema</string>
     <string name="theme_dark">Oscuro</string>
     <string name="theme_light">Claro</string>
-    <string name="about_copyright">Copyright &#169; 2026 DurchEins &#8226; GPL-3.0</string>
+    <string name="about_copyright">© 2026 DurchEins</string>
     <string name="about_tribute">Rediseñado desde cero con amor por DurchEins. ♥</string>
     <string name="about_original_project">Basado en el proyecto original de rumboalla (GPL-3.0)</string>
     <string name="changelog_title">Novedades</string>
     <string name="changelog_menu_subtitle">Ver mejoras y cambios destacados de esta versión</string>
     <string name="changelog_button_dismiss">Entendido</string>
-
     <!-- Self-Updater -->
     <string name="self_update_dialog_title">Actualización de ApkUp disponible</string>
     <string name="self_update_dialog_version">Nueva versión %1$s</string>
@@ -189,15 +184,13 @@
     <string name="self_update_downloading">Descargando actualización… %1$d%%</string>
     <string name="self_update_installing">Preparando instalación…</string>
     <string name="self_update_error">No se pudo buscar o descargar la actualización de ApkUp.</string>
-
     <!-- Settings Sections -->
     <string name="settings_section_appearance">Apariencia y diseño</string>
     <string name="settings_section_sources">Fuentes de actualización</string>
     <string name="settings_section_app_management">Gestión de apps</string>
-
     <string name="hidden_apps_title">Apps ocultas permanentemente</string>
     <string name="hidden_apps_explanation">Estas apps se ignoran por completo. No aparecerán en tu lista de apps ni en futuras búsquedas de actualizaciones.</string>
-    <string name="hidden_apps_badge_count">%1$d apps</string>
+    <string name="hidden_apps_badge_count">%1$d apls</string>
     <string name="hidden_apps_empty">Actualmente no hay apps ocultas.</string>
     <string name="hidden_apps_count">%1$d app(s) oculta(s)</string>
     <string name="hidden_apps_select_all">Seleccionar todo</string>
@@ -207,7 +200,6 @@
     <string name="hidden_apps_hide_selected">Ocultar seleccionadas</string>
     <string name="hidden_apps_search">Buscar apps…</string>
     <string name="settings_ignored_versions_explanation">Aquí solo se omite una versión específica defectuosa o no deseada. Cuando el desarrollador publique una versión más reciente, volverás a recibir aviso.</string>
-
     <!-- Notifications -->
     <string name="notification_channel_name">Actualizaciones</string>
     <string name="notification_channel_description">Canal para notificaciones de actualizaciones.</string>
@@ -218,23 +210,19 @@
         <item quantity="many">Se encontraron %1$d actualizaciones.</item>
         <item quantity="other">Se encontraron %1$d actualizaciones.</item>
     </plurals>
-
     <!-- Permission Dialog -->
     <string name="permission_install_unknown_apps_title">Permiso necesario</string>
     <string name="permission_install_unknown_apps_message">Para instalar actualizaciones directamente, ApkUp necesita el permiso del sistema \"Instalar apps desconocidas\".</string>
     <string name="permission_install_unknown_apps_button">Activar en ajustes</string>
     <string name="permission_install_unknown_apps_later">Más tarde</string>
-
     <string name="dialog_battery_title">¿Descargar usando batería?</string>
     <string name="dialog_battery_message">Has activado \"Al cargar\" para las descargas y tu dispositivo no está conectado a la corriente. ¿Descargar de todos modos?</string>
     <string name="dialog_battery_confirm">Descargar igual</string>
-
     <!-- Obtainium Import / Export -->
-    <string name="action_export_obtainium">Exportar a Obtainium</string>
-    <string name="backup_obtainium_import_success">Se importaron %1$d de %2$d apps desde Obtainium.</string>
+    <string name="action_export_obtainium">Exportar a Obtainium / ObtainX</string>
+    <string name="backup_obtainium_import_success">Se importaron %1$d de %2$d apps desde Obtainium / ObtainX.</string>
     <string name="backup_obtainium_skipped_domains">Se omitieron %1$d entradas no compatibles (%2$s)</string>
-    <string name="backup_obtainium_export_success">Exportación para Obtainium creada correctamente.</string>
-
+    <string name="backup_obtainium_export_success">Exportación para Obtainium / ObtainX creada correctamente.</string>
     <!-- Autonomous Shizuku Background Updates & Wiki Bento -->
     <string name="settings_auto_install_title">Actualizaciones autónomas en segundo plano</string>
     <string name="settings_auto_install_desc">Descargar e instalar actualizaciones silenciosamente en segundo plano mediante Shizuku</string>
@@ -410,7 +398,7 @@
     <string name="update_sources_multiple_count_singular">+%1$d fuente</string>
     <string name="update_sources_multiple_count_plural">+%1$d fuentes</string>
     <string name="apps_filter_sideload">Otros</string>
-    <string name="apps_sort_count_label">%1$d apps · %2$s</string>
+    <string name="apps_sort_count_label">%1$d apls · %2$s</string>
     <string name="apps_sort_action">Ordenar apps</string>
     <string name="apps_sort_name_asc">Nombre (A–Z)</string>
     <string name="apps_sort_name_desc">Nombre (Z–A)</string>
@@ -473,9 +461,9 @@
     <string name="custom_fdroid_unpinned_hint">Sin huella SHA-256 fijada — la primera firma del índice se aceptará en la primera descarga</string>
     <string name="custom_fdroid_tofu_pinned_badge">Fijado (TOFU)</string>
     <string name="custom_fdroid_tofu_pinned_hint">Huella fijada automáticamente en la primera descarga (TOFU): %1$s…</string>
-    <string name="action_import_obtainium">Importar Obtainium</string>
-    <string name="obtainium_import_success">Configuración de Obtainium importada.</string>
-    <string name="obtainium_import_title">Importar exportación de Obtainium</string>
+    <string name="action_import_obtainium">Importar Obtainium / ObtainX</string>
+    <string name="obtainium_import_success">Configuración de Obtainium / ObtainX importada.</string>
+    <string name="obtainium_import_title">Importar exportación de Obtainium / ObtainX</string>
     <string name="obtainium_import_subtitle">Se encontraron %1$d entradas en el archivo JSON</string>
     <string name="obtainium_import_section_mappings">Enlaces de repos para apps instaladas (%1$d)</string>
     <string name="obtainium_import_section_fdroid">Repositorios F-Droid de terceros (%1$d)</string>
@@ -531,23 +519,23 @@
     <string name="unit_mb_per_sec">MB/s</string>
     <string name="apkmirror_cloudflare_auto_hint">Si APKMirror muestra una verificación de Cloudflare durante una descarga, ApkUp la abre automáticamente en el WebView integrado.</string>
     <string name="settings_permissions_all_granted">Todos concedidos</string>
-    <string name="settings_source_priority_title">Source Priority</string>
-    <string name="settings_source_priority_desc">Order used when an app is available from multiple sources. Pinned apps always prefer their pinned source.</string>
+    <string name="settings_source_priority_title">Prioridad Fuente</string>
+    <string name="settings_source_priority_desc">Orden que se aplica cuando una aplicación está disponible desde varias fuentes. Las aplicaciones ancladas siempre dan prioridad a la fuente desde la que fueron ancladas.</string>
     <string name="settings_source_priority_reset">Reset to default</string>
-    <string name="settings_source_priority_move_up">Move up</string>
-    <string name="settings_source_priority_move_down">Move down</string>
+    <string name="settings_source_priority_move_up">Subir</string>
+    <string name="settings_source_priority_move_down">Bajar</string>
     <string name="pin_source_title">Pin Update Source</string>
-    <string name="pin_source_desc">Prefer a specific source for %1$s whenever it offers an update, with automatic fallback if unavailable.</string>
-    <string name="pin_source_auto">Automatic (Default)</string>
+    <string name="pin_source_desc">Dar preferencia a una fuente específica para %1$s siempre que ofrezca una actualización, con una alternativa automática en caso de que no esté disponible.</string>
+    <string name="pin_source_auto">Automático (Predeterminado)</string>
     <string name="pin_source_menu_action">Pin source</string>
-    <string name="pin_source_menu_pinned">Pinned: %1$s</string>
-    <string name="pin_source_chip_label">Pinned</string>
-    <string name="settings_include_prereleases_title">Include Pre-Releases (Alpha / Beta / RC)</string>
-    <string name="prerelease_override_section_title">Pre-Releases (Alpha / Beta / RC)</string>
+    <string name="pin_source_menu_pinned">Pinchado: %1$s</string>
+    <string name="pin_source_chip_label">Pinchado</string>
+    <string name="settings_include_prereleases_title">Incluir versiones Pre-Lanzamiento (Alpha / Beta / RC)</string>
+    <string name="prerelease_override_section_title">Pre‐Lanzamiento (Alpha / Beta / RC)</string>
     <string name="prerelease_override_default">Default</string>
-    <string name="prerelease_override_allow">Always allow</string>
-    <string name="prerelease_override_block">Always block</string>
-    <string name="settings_rollback_backups_title">Automatic Rollback Backups</string>
+    <string name="prerelease_override_allow">Siempre conceder</string>
+    <string name="prerelease_override_block">Siempre bloquear</string>
+    <string name="settings_rollback_backups_title">Respaldos para reversión automática</string>
     <string name="settings_rollback_backups_desc">Guarda el APK instalado antes de actualizar (límite de almacenamiento configurable) para revertir fácilmente desde el historial.</string>
     <string name="settings_rollback_sheet_desc">Crea copias de seguridad automáticas antes de cada actualización y controla el límite de espacio y la caducidad.</string>
     <string name="settings_rollback_budget_title">Límite máximo de almacenamiento</string>
@@ -561,50 +549,50 @@
     <string name="settings_rollback_clear_all_btn">Eliminar todas las copias de reversión</string>
     <string name="rollback_backups_cleared_snack">Se eliminaron todas las copias de reversión.</string>
     <string name="settings_rollback_subtitle_active">%1$s · %2$s · %3$s en uso</string>
-    <string name="rollback_action_button">Rollback to v%1$s (Saved APK)</string>
-    <string name="rollback_export_button">Export APK</string>
-    <string name="rollback_dialog_title">Rollback %1$s to v%2$s</string>
-    <string name="rollback_dialog_root_desc">Root is active: ApkUp will attempt an in-place downgrade (-r -d) keeping your app data. If the app crashes due to a newer database schema, use Clean Reinstall.</string>
-    <string name="rollback_dialog_non_root_desc">Android blocks direct version downgrades without Root. Step 1 uninstalls the current version (app data will be cleared), then Step 2 installs your saved v%1$s backup.</string>
-    <string name="rollback_btn_root_inplace">In-Place Downgrade (Keep Data)</string>
-    <string name="rollback_btn_root_clean">Clean Reinstall (Clear Data)</string>
-    <string name="rollback_btn_step1_uninstall">1. Uninstall Current App</string>
-    <string name="rollback_btn_step2_install">2. Install Saved v%1$s</string>
-    <string name="rollback_success_snack">Rolled back %1$s to v%2$s</string>
-    <string name="rollback_failed_root_hint">In-place downgrade rejected by Android. Try Clean Reinstall (Clear Data).</string>
-    <string name="rollback_failed_generic">Rollback failed. If the newer version is still installed, uninstall it first.</string>
-    <string name="settings_update_window_title">Background Update Time Window</string>
-    <string name="settings_update_window_desc">Restrict background checks, notifications, and auto-updates to a specific time window or pause during quiet hours.</string>
-    <string name="settings_update_window_mode_quiet">Pause during Quiet Hours</string>
-    <string name="settings_update_window_mode_allow">Run only inside Time Window</string>
-    <string name="settings_update_window_from">From %1$s</string>
-    <string name="settings_update_window_until">Until %1$s</string>
-    <string name="install_error_incompatible_sdk">Incompatible APK: requires Android API %1$d or newer.</string>
-    <string name="install_error_incompatible_abi">Incompatible CPU architecture (%1$s).</string>
-    <string name="watched_mark_seen_action">Seen</string>
-    <string name="watched_mark_seen_snack">Marked v%1$s as seen</string>
-    <string name="settings_import_app_watcher_title">Import from App Watcher</string>
-    <string name="app_watcher_import_success">App Watcher: %1$d added to Watchlist (%2$d installed skipped)</string>
-    <string name="app_watcher_import_error">Could not read App Watcher export file</string>
-    <string name="settings_source_health_title">Source Health &amp; Cooldowns</string>
-    <string name="settings_source_health_desc">View last check status, response times, active cooldowns, and recent errors per source.</string>
-    <string name="source_health_empty">No source checks recorded in this session yet.</string>
-    <string name="source_health_status_ok">OK (%1$d updates, %2$d ms)</string>
-    <string name="source_health_status_cooldown">Cooldown (%1$ds left)</string>
+    <string name="rollback_action_button">Revertir a v%1$s (APK Guardado)</string>
+    <string name="rollback_export_button">Exportar APK</string>
+    <string name="rollback_dialog_title">Restaurar %1$s a v%2$s</string>
+    <string name="rollback_dialog_root_desc">Raíz está activo: ApkUp intentará una degradación en su lugar (-r -d) conservando sus datos de apl. Si la app se cuelga debido a un esquema de base de datos más nueva, utiliza Purgar Reinstalación.</string>
+    <string name="rollback_dialog_non_root_desc">Android impide volver a una versión anterior directamente si no se dispone de acceso root. El paso 1 desinstala la versión actual (se borrarán los datos de la aplicación) y, a continuación, el paso 2 instala la copia de respaldo guardada de la versión %1$s.</string>
+    <string name="rollback_btn_root_inplace">Degradación de versión in situ (conservar datos)</string>
+    <string name="rollback_btn_root_clean">Reinstalación limpia (Purgado de datos)</string>
+    <string name="rollback_btn_step1_uninstall">1. Desinstalar la aplicación actual</string>
+    <string name="rollback_btn_step2_install">2. Instalar v%1$s Guardada</string>
+    <string name="rollback_success_snack">%1$s revertido a v%2$s</string>
+    <string name="rollback_failed_root_hint">Android ha rechazado la degradación de versión sin eliminar datos. Intenta realizar una Reinstalación Limpia (Purgar Datos).</string>
+    <string name="rollback_failed_generic">Reversión incorrecta. Si la versión más reciente sigue instalada, desinstálala primero.</string>
+    <string name="settings_update_window_title">Tiempo de Actualización en la Ventana en Segundo Plano</string>
+    <string name="settings_update_window_desc">Restringe comprobaciones en segundo plano, las notificaciones y las actualizaciones automáticas a un intervalo de tiempo específico, o bien suspéndelas durante los periodos de inactividad.</string>
+    <string name="settings_update_window_mode_quiet">Pausa durante horario de silencio</string>
+    <string name="settings_update_window_mode_allow">Ejecutar solo dentro de la ventana de tiempo</string>
+    <string name="settings_update_window_from">De %1$s</string>
+    <string name="settings_update_window_until">Hasta %1$s</string>
+    <string name="install_error_incompatible_sdk">APK incompatible: requiere API %1$d de Android o más reciente.</string>
+    <string name="install_error_incompatible_abi">Arquitectura de CPU Incompatible (%1$s).</string>
+    <string name="watched_mark_seen_action">Visto</string>
+    <string name="watched_mark_seen_snack">v%1$s marcada como vista</string>
+    <string name="settings_import_app_watcher_title">Importar desde App Watcher</string>
+    <string name="app_watcher_import_success">App Watcher: %1$d agregado a Watchlist (%2$d instalado omitido)</string>
+    <string name="app_watcher_import_error">No se pudo leer el archivo de exportación de App Watcher</string>
+    <string name="settings_source_health_title">Salud de Origen y Tiempos de Reutilización</string>
+    <string name="settings_source_health_desc">Consulta el estado de la última comprobación, los tiempos de respuesta, los periodos de espera activos y los errores recientes por fuente.</string>
+    <string name="source_health_empty">Aún no se han registrado comprobaciones de fuentes en esta sesión.</string>
+    <string name="source_health_status_ok">OK (%1$d actualizaciones, %2$d ms)</string>
+    <string name="source_health_status_cooldown">Enfriarse (%1$ds quitado)</string>
     <string name="source_health_status_error">Error: %1$s</string>
-    <string name="prerelease_sheet_title">Pre-Release Channels</string>
-    <string name="prerelease_sheet_desc">Choose which pre-release channels are allowed globally when enabled.</string>
+    <string name="prerelease_sheet_title">Canales de prelanzamiento</string>
+    <string name="prerelease_sheet_desc">Elige cuáles canales de pre‐lanzamiento están concedidos a nivel global cuando sea habilitada.</string>
     <string name="prerelease_channel_beta">Beta</string>
-    <string name="prerelease_channel_beta_desc">Feature-complete test builds before final release</string>
-    <string name="prerelease_channel_rc">Release Candidate (RC)</string>
-    <string name="prerelease_channel_rc_desc">Final verification builds right before stable release</string>
+    <string name="prerelease_channel_beta_desc">Creaciones de prueba con características completas antes del lanzamiento final</string>
+    <string name="prerelease_channel_rc">Candidato de Lanzamiento (RC)</string>
+    <string name="prerelease_channel_rc_desc">Compilaciones de verificación final justo antes del lanzamiento estable</string>
     <string name="prerelease_channel_alpha">Alpha</string>
-    <string name="prerelease_channel_alpha_desc">Early development builds, may contain bugs</string>
-    <string name="prerelease_channel_nightly">Nightly / Dev / Canary</string>
-    <string name="prerelease_channel_nightly_desc">Automated daily or experimental developer snapshots</string>
-    <string name="prerelease_summary_off">Disabled (stable versions only)</string>
-    <string name="prerelease_summary_none">Enabled, no channel selected</string>
-    <string name="update_window_summary_off">Disabled (runs anytime)</string>
+    <string name="prerelease_channel_alpha_desc">Creaciones de desarrollo inicial; pueden contener bichos</string>
+    <string name="prerelease_channel_nightly">Nocturno / Dev / Canaria</string>
+    <string name="prerelease_channel_nightly_desc">Instantáneas de desarrollador automáticos diarios o experimentales</string>
+    <string name="prerelease_summary_off">Inhabilitado (sólo versiones estables)</string>
+    <string name="prerelease_summary_none">Habilitado, ningún canal seleccionado</string>
+    <string name="update_window_summary_off">Inhabilitado (ejecuta en cualquier momento)</string>
     <string name="self_update_prerelease_title">Recibir betas de ApkUp</string>
     <string name="self_update_prerelease_subtitle_short">Incluye preliminares · Vuelve a estable al desactivar</string>
     <string name="self_update_prerelease_subtitle">Incluye versiones preliminares de ApkUp. Al desactivarlo, volverás automáticamente a la versión estable con el próximo lanzamiento regular.</string>
@@ -616,8 +604,8 @@
     <string name="support_sheet_title">Apoyar a ApkUp</string>
     <string name="support_sheet_description" formatted="false">ApkUp es 100 % gratuito, de código abierto y sin anuncios ni rastreo. Si la app te ahorra tiempo, ¡cualquier apoyo voluntario ayuda!</string>
     <string name="support_section_direct">Apoyo directo</string>
-    <string name="support_bmac_title">Buy Me a Coffee</string>
-    <string name="support_coindrop_title">Coindrop</string>
+    <string name="support_bmac_title">Invítame a un café</string>
+    <string name="support_coindrop_title">Lanzamiento monetario</string>
     <string name="support_section_free">Ayuda gratis: estrella y reseñas</string>
     <string name="support_section_free_desc">Deja una estrella en GitHub o GitLab, o escribe una reseña en tu tienda favorita:</string>
     <string name="support_prompt_title">¿Te gusta ApkUp?</string>
@@ -656,13 +644,14 @@
     <string name="a11y_sun_reset_btn">Usar sol auto</string>
     <string name="dynamic_color_paused_a11y">En pausa con el tema de accesibilidad para garantizar el máximo contraste (7:1)</string>
     <string name="widget_updates_description">Muestra actualizaciones de ApkUp disponibles y permite comprobar rápido (Preview)</string>
-    <string name="widget_updates_checking">Buscando…</string>
+    <string name="widget_updates_checking">Comprobando actualizaciones…</string>
     <string name="widget_updates_never_checked">Sin comprobar</string>
     <string name="widget_updates_up_to_date">Todo al día</string>
     <string name="widget_updates_last_checked">Última vez: %1$s</string>
     <string name="widget_updates_tap_to_check">Toca para comprobar</string>
     <plurals name="widget_updates_available">
         <item quantity="one">%1$d actualización</item>
+        <item quantity="many">%1$d o más actualizaciones</item>
         <item quantity="other">%1$d actualizaciones</item>
     </plurals>
     <string name="notification_install_all_action">Instalar todo</string>
@@ -709,7 +698,7 @@
     <string name="updates_select_action">Seleccionar</string>
     <string name="a11y_selected_label">Seleccionado</string>
     <string name="updates_missing_prehash_hint">La fuente no proporciona un hash previo; Android verifica la firma de la app al instalar.</string>
-    <string name="widget_updates_preview_badge">Preview</string>
+    <string name="widget_updates_preview_badge">Vista previa</string>
     <string name="version_copied_snack">Versión copiada: %1$s</string>
     <string name="a11y_copy_version_action">Copiar versión y número de compilación</string>
     <string name="notification_up_to_date_title">Todas las apps están actualizadas</string>
@@ -795,7 +784,7 @@
     <string name="starred_import_filter_apk_only">Solo con lanzamiento APK</string>
     <string name="starred_import_pick_installed_btn">Elegir app instalada</string>
     <string name="starred_import_pick_app_title">Elegir app instalada</string>
-    <string name="starred_import_autodetect_pkg_btn">Detectar auto.</string>
+    <string name="starred_import_autodetect_pkg_btn">Auto‐detectar</string>
     <string name="starred_import_autodetect_not_found">No se pudo detectar el ID del paquete; introdúcelo manualmente.</string>
     <string name="apps_filter_pill_source">Fuente: %1$s</string>
     <string name="apps_filter_pill_status">Estado: %1$s</string>
@@ -850,10 +839,10 @@
     <string name="settings_automation_root_check">Comprobar Root (su)</string>
     <string name="settings_ignored_combined_title">Apps y versiones ignoradas</string>
     <string name="settings_ignored_combined_subtitle">%1$d ocultas · %2$d omitidas</string>
-    <string name="settings_ignored_tab_apps">Apps (%1$d)</string>
+    <string name="settings_ignored_tab_apps">Apls (%1$d)</string>
     <string name="settings_ignored_tab_versions">Versiones (%1$d)</string>
     <string name="settings_backup_tab_import_export">Importar/Exportar</string>
-    <string name="settings_backup_tab_rollbacks">Rollbacks</string>
+    <string name="settings_backup_tab_rollbacks">Reversiones</string>
     <string name="settings_backup_section_import">Importar</string>
     <string name="settings_backup_import_combined_desc">Detecta automáticamente archivos de ApkUp, Obtainium, ObtainX y App Watcher o importa tus estrellas Git.</string>
     <string name="settings_backup_import_file_short">Desde archivo</string>
