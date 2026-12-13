@@ -23,9 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +56,8 @@ import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.UpdateFailure
 import com.apkup.data.ui.findMatchingUpdate
+import com.apkup.data.ui.resolveWikiUrlForInstallFailure
+import com.apkup.data.ui.shouldShowReportIssueButton
 import com.apkup.ui.theme.ApkUpTheme
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,7 +73,9 @@ fun InstallFailureDetailsSheet(
     onDismissAll: () -> Unit,
     onShowInList: (AppUpdate) -> Unit,
     onRetry: (AppUpdate) -> Unit,
-    onCopiedDetails: () -> Unit
+    onCopiedDetails: () -> Unit,
+    onOpenWiki: (String) -> Unit = {},
+    onReportIssue: (UpdateFailure) -> Unit = {}
 ) {
     val sheetState = rememberExpandedModalSheetState()
     val clipboard = LocalClipboard.current
@@ -105,7 +111,16 @@ fun InstallFailureDetailsSheet(
             onDismissFailure = onDismissFailure,
             onDismissAll = onDismissAll,
             onShowInList = onShowInList,
-            onRetry = onRetry
+            onRetry = onRetry,
+            onOpenWiki = onOpenWiki,
+            onReportIssue = { failure ->
+                val text = buildFailureDiagnosticText(failure)
+                scope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("ApkUp error details", text)))
+                }
+                onCopiedDetails()
+                onReportIssue(failure)
+            }
         )
     }
 }
@@ -120,7 +135,9 @@ internal fun InstallFailureDetailsSheetContent(
     onDismissFailure: (UpdateFailure) -> Unit,
     onDismissAll: () -> Unit,
     onShowInList: (AppUpdate) -> Unit,
-    onRetry: (AppUpdate) -> Unit
+    onRetry: (AppUpdate) -> Unit,
+    onOpenWiki: (String) -> Unit = {},
+    onReportIssue: (UpdateFailure) -> Unit = {}
 ) {
     val highContrast = ApkUpTheme.isHighContrast
 
@@ -291,15 +308,13 @@ internal fun InstallFailureDetailsSheetContent(
                             Text(text = stringResource(R.string.install_failure_copy_action))
                         }
 
-                        if (showInListVisible) {
-                            matchingAny?.let { targetUpdate ->
-                                FilledTonalButton(
-                                    onClick = { onShowInList(targetUpdate) },
-                                    shape = CircleShape,
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Text(text = stringResource(R.string.install_failure_show_card))
-                                }
+                        if (showInListVisible && matchingAny != null) {
+                            FilledTonalButton(
+                                onClick = { onShowInList(matchingAny) },
+                                shape = CircleShape,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(text = stringResource(R.string.install_failure_show_card))
                             }
                         }
 
@@ -339,6 +354,36 @@ internal fun InstallFailureDetailsSheetContent(
                             }
                         }
 
+                        resolveWikiUrlForInstallFailure(failure)?.let { wikiUrl ->
+                            TextButton(
+                                onClick = { onOpenWiki(wikiUrl) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = stringResource(R.string.install_failure_wiki_action))
+                            }
+                        }
+
+                        if (shouldShowReportIssueButton(failure)) {
+                            TextButton(
+                                onClick = { onReportIssue(failure) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.BugReport,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = stringResource(R.string.install_failure_report_issue_action))
+                            }
+                        }
+
                         TextButton(
                             onClick = { onDismissFailure(failure) },
                             modifier = Modifier.heightIn(min = 48.dp)
@@ -371,6 +416,7 @@ internal fun buildFailureDiagnosticText(failure: UpdateFailure): String = buildS
     if (failure.packageName.isNotBlank()) appendLine("Package: ${failure.packageName}")
     if (failure.sourceName.isNotBlank()) appendLine("Source: ${failure.sourceName}")
     appendLine("Reason: ${failure.reason.name}")
+    if (failure.retryCount > 0) appendLine("Retries: ${failure.retryCount}")
     failure.userMessage?.takeIf { it.isNotBlank() }?.let { appendLine("Message: $it") }
     failure.technicalDetail?.takeIf { it.isNotBlank() }?.let { appendLine("Detail: $it") }
 }.trim()

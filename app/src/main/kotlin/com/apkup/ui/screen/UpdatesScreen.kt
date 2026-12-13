@@ -1,6 +1,7 @@
 package com.apkup.ui.screen
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -74,6 +75,7 @@ import com.apkup.ui.component.ApkUpWavyLinearProgressIndicator
 import com.apkup.ui.component.sourcePriorityLabel
 import com.apkup.ui.theme.ApkUpTheme
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
@@ -83,9 +85,12 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
@@ -99,6 +104,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -179,6 +185,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.apkup.BuildConfig
 import com.apkup.R
 import com.apkup.ui.component.CollapsibleScrollHeader
 import com.apkup.ui.component.rememberCollapsibleHeaderState
@@ -189,6 +196,7 @@ import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.JumpToErrorAction
 import com.apkup.data.ui.UpdateFailure
 import com.apkup.data.ui.applyInstallStatusToFailures
+import com.apkup.data.ui.buildGitHubIssueUrlForInstallFailure
 import com.apkup.data.ui.cleanChangelogSpeechText
 import com.apkup.data.ui.cleanChangelogText
 import com.apkup.data.ui.FDroidSource
@@ -205,6 +213,7 @@ import com.apkup.data.ui.PlaySource
 import com.apkup.data.ui.Source
 import com.apkup.data.ui.hasPotentialSignatureConflict
 import com.apkup.data.ui.resolveJumpToErrorAction
+import com.apkup.repository.RepoMappingManager
 import com.apkup.service.DownloadTaskState
 import com.apkup.ui.component.AppEmptyState
 import com.apkup.ui.component.GrandFestivalEmptyState
@@ -228,7 +237,10 @@ import com.apkup.util.InstallLog
 import com.apkup.util.SourceHealthTracker
 import com.apkup.util.buildUninstallIntent
 import com.apkup.util.canUninstallPackage
+import com.apkup.util.openAppInPlayStore
+import com.apkup.util.openAppSystemSettings
 import com.apkup.util.openSafeHttpsUri
+import com.apkup.util.openUrl
 import com.apkup.util.requestAppUninstall
 import com.apkup.viewmodel.AppsViewModel
 import com.apkup.viewmodel.SettingsViewModel
@@ -666,18 +678,30 @@ fun UpdatesScreenSuccess(
 	val copiedDetailsMsg = stringResource(R.string.install_failure_copied_snack)
 	val latestUpdates by rememberUpdatedState(updates)
 	var failedUpdates by remember { mutableStateOf<Map<String, UpdateFailure>>(emptyMap()) }
+	var retryingFailureKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
 	var jumpToErrorTick by remember { mutableIntStateOf(0) }
 	var jumpTargetPackage by remember { mutableStateOf<String?>(null) }
 	var highlightedFailurePackage by remember { mutableStateOf<String?>(null) }
 	var showFailureSheet by remember { mutableStateOf(false) }
 	LaunchedEffect(installLog) {
 		installLog.status().collect { status ->
-			failedUpdates = applyInstallStatusToFailures(failedUpdates, status, latestUpdates)
+			failedUpdates = applyInstallStatusToFailures(
+				current = failedUpdates,
+				status = status,
+				updates = latestUpdates,
+				retryingKeys = retryingFailureKeys
+			)
+			val handledPkgKey = status.packageName.trim()
+			val handledIdKey = if (status.id != 0) "id:${status.id}" else ""
+			if (handledPkgKey.isNotEmpty() || handledIdKey.isNotEmpty()) {
+				retryingFailureKeys = retryingFailureKeys - setOf(handledPkgKey, handledIdKey)
+			}
 		}
 	}
 	LaunchedEffect(isChecking) {
 		if (isChecking) {
 			failedUpdates = emptyMap()
+			retryingFailureKeys = emptySet()
 			highlightedFailurePackage = null
 			showFailureSheet = false
 		}
@@ -1417,6 +1441,11 @@ fun UpdatesScreenSuccess(
 			onRetry = { targetUpdate ->
 				val failureForTarget = failedUpdates[targetUpdate.packageName]
 					?: orderedFailures.firstOrNull { it.updateId == targetUpdate.id }
+				if (failureForTarget != null) {
+					retryingFailureKeys = retryingFailureKeys + failureForTarget.stableKey
+				} else if (targetUpdate.packageName.isNotBlank()) {
+					retryingFailureKeys = retryingFailureKeys + targetUpdate.packageName
+				}
 				showFailureSheet = false
 				if (failureForTarget?.isSaveOnly == true) {
 					requestSaveApkSingle(targetUpdate)
@@ -1428,6 +1457,18 @@ fun UpdatesScreenSuccess(
 				snackScope.launch {
 					snackBar.emit(TextSnack(copiedDetailsMsg, visualType = SnackVisualType.INFO))
 				}
+			},
+			onOpenWiki = { wikiUrl ->
+				handler.openSafeHttpsUri(wikiUrl)
+			},
+			onReportIssue = { failure ->
+				val issueUrl = buildGitHubIssueUrlForInstallFailure(
+					failure = failure,
+					appVersion = BuildConfig.VERSION_NAME,
+					androidRelease = Build.VERSION.RELEASE.orEmpty(),
+					sdkInt = Build.VERSION.SDK_INT
+				)
+				handler.openSafeHttpsUri(issueUrl)
 			}
 		)
 	}
@@ -1780,8 +1821,10 @@ private fun DockedUpdatesSearchBar(
 	)
 }
 
+internal fun shouldShowUpdatesHeroSubline(hasInstallable: Boolean): Boolean = !hasInstallable
+
 @Composable
-private fun UpdatesHeroBanner(
+internal fun UpdatesHeroBanner(
 	updatesCount: Int,
 	hasInstallable: Boolean,
 	activeTasks: List<DownloadTaskState> = emptyList(),
@@ -2076,17 +2119,16 @@ private fun UpdatesHeroBanner(
 		border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)),
 		shadowElevation = 0.dp
 	) {
-		Row(
+		Column(
 			modifier = Modifier
 				.fillMaxWidth()
-				.padding(horizontal = 16.dp, vertical = 12.dp),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.SpaceBetween
+				.padding(horizontal = 16.dp, vertical = 14.dp),
+			verticalArrangement = Arrangement.spacedBy(12.dp)
 		) {
 			Row(
+				modifier = Modifier.fillMaxWidth(),
 				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(12.dp),
-				modifier = Modifier.weight(1f, fill = false)
+				horizontalArrangement = Arrangement.spacedBy(12.dp)
 			) {
 				Surface(
 					shape = CircleShape,
@@ -2102,76 +2144,129 @@ private fun UpdatesHeroBanner(
 						)
 					}
 				}
-				Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+				Column(
+					modifier = Modifier.weight(1f),
+					verticalArrangement = Arrangement.spacedBy(2.dp)
+				) {
 					Text(
 						text = pluralStringResource(R.plurals.updates_banner_title_count, updatesCount, updatesCount),
 						style = MaterialTheme.typography.titleMedium,
 						fontWeight = FontWeight.Bold,
 						color = MaterialTheme.colorScheme.onSurface
 					)
-					Text(
-						text = stringResource(if (hasInstallable) R.string.tab_updates else R.string.updates_empty_source_filter_message),
-						style = MaterialTheme.typography.labelSmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant,
-						maxLines = 1,
-						overflow = TextOverflow.Ellipsis
-					)
+					if (shouldShowUpdatesHeroSubline(hasInstallable)) {
+						Text(
+							text = stringResource(R.string.updates_empty_source_filter_message),
+							style = MaterialTheme.typography.labelSmall,
+							color = MaterialTheme.colorScheme.onSurfaceVariant
+						)
+					}
 				}
 			}
 			if (hasInstallable) {
-				Spacer(Modifier.width(8.dp))
-				androidx.compose.animation.AnimatedContent(
-					targetState = showBatchCompletePop,
-					label = "UpdateAllMorph"
-				) { completed ->
-					if (completed) {
-						Surface(
-							shape = CircleShape,
-							color = MaterialTheme.colorScheme.primaryContainer,
-							border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
-						) {
-							Row(
-								modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-								verticalAlignment = Alignment.CenterVertically,
-								horizontalArrangement = Arrangement.spacedBy(6.dp)
+				Row(
+					modifier = Modifier.fillMaxWidth(),
+					horizontalArrangement = Arrangement.End,
+					verticalAlignment = Alignment.CenterVertically
+				) {
+					androidx.compose.animation.AnimatedContent(
+						targetState = showBatchCompletePop,
+						label = "UpdateAllMorph"
+					) { completed ->
+						if (completed) {
+							Surface(
+								shape = CircleShape,
+								color = MaterialTheme.colorScheme.primaryContainer,
+								border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
 							) {
-								Icon(
-									imageVector = Icons.Rounded.CheckCircle,
-									contentDescription = null,
-									tint = MaterialTheme.colorScheme.primary,
-									modifier = Modifier.size(18.dp)
-								)
+								Row(
+									modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+									verticalAlignment = Alignment.CenterVertically,
+									horizontalArrangement = Arrangement.spacedBy(6.dp)
+								) {
+									Icon(
+										imageVector = Icons.Rounded.CheckCircle,
+										contentDescription = null,
+										tint = MaterialTheme.colorScheme.primary,
+										modifier = Modifier.size(18.dp)
+									)
+								}
 							}
-						}
-					} else if (ApkUpTheme.isAccessibleUi) {
-						var showAccessibleMoreMenu by remember { mutableStateOf(false) }
-						Column(
-							verticalArrangement = Arrangement.spacedBy(8.dp),
-							horizontalAlignment = Alignment.End
-						) {
-							Button(
-								onClick = onInstallAll,
-								modifier = Modifier.heightIn(min = 48.dp)
+						} else if (ApkUpTheme.isAccessibleUi) {
+							var showAccessibleMoreMenu by remember { mutableStateOf(false) }
+							Column(
+								verticalArrangement = Arrangement.spacedBy(8.dp),
+								horizontalAlignment = Alignment.End
 							) {
-								Icon(
-									painter = painterResource(R.drawable.ic_install),
-									contentDescription = null,
-									modifier = Modifier.size(18.dp)
-								)
-								Spacer(Modifier.width(6.dp))
-								Text(text = stringResource(R.string.install_all))
-							}
-							Box {
-								OutlinedButton(
-									onClick = { showAccessibleMoreMenu = true },
+								Button(
+									onClick = onInstallAll,
 									modifier = Modifier.heightIn(min = 48.dp)
 								) {
-									Text(text = stringResource(R.string.a11y_updates_more_actions))
+									Icon(
+										painter = painterResource(R.drawable.ic_install),
+										contentDescription = null,
+										modifier = Modifier.size(18.dp)
+									)
+									Spacer(Modifier.width(6.dp))
+									Text(
+										text = stringResource(R.string.install_all),
+										maxLines = 2,
+										overflow = TextOverflow.Ellipsis
+									)
 								}
-								DropdownMenu(
-									expanded = showAccessibleMoreMenu,
-									onDismissRequest = { showAccessibleMoreMenu = false }
-								) {
+								Box {
+									OutlinedButton(
+										onClick = { showAccessibleMoreMenu = true },
+										modifier = Modifier.heightIn(min = 48.dp)
+									) {
+										Text(
+											text = stringResource(R.string.a11y_updates_more_actions),
+											maxLines = 2,
+											overflow = TextOverflow.Ellipsis
+										)
+									}
+									DropdownMenu(
+										expanded = showAccessibleMoreMenu,
+										onDismissRequest = { showAccessibleMoreMenu = false }
+									) {
+										if (onOpenHistory != null) {
+											DropdownMenuItem(
+												text = { Text(stringResource(R.string.update_history_title)) },
+												leadingIcon = {
+													Icon(
+														imageVector = Icons.Rounded.History,
+														contentDescription = null
+													)
+												},
+												onClick = {
+													showAccessibleMoreMenu = false
+													onOpenHistory()
+												}
+											)
+										}
+										DropdownMenuItem(
+											text = { Text(stringResource(R.string.updates_select_all)) },
+											leadingIcon = {
+												Icon(
+													imageVector = Icons.Filled.Check,
+													contentDescription = null
+												)
+											},
+											onClick = {
+												showAccessibleMoreMenu = false
+												onSelectAll()
+											}
+										)
+									}
+								}
+							}
+						} else {
+							ApkUpSplitActionButton(
+								label = stringResource(R.string.install_all),
+								iconRes = R.drawable.ic_install,
+								onClick = onInstallAll,
+								menuContentDescription = stringResource(R.string.updates_more_actions_cd),
+								menuContent = { dismiss ->
 									if (onOpenHistory != null) {
 										DropdownMenuItem(
 											text = { Text(stringResource(R.string.update_history_title)) },
@@ -2182,7 +2277,7 @@ private fun UpdatesHeroBanner(
 												)
 											},
 											onClick = {
-												showAccessibleMoreMenu = false
+												dismiss()
 												onOpenHistory()
 											}
 										)
@@ -2196,50 +2291,13 @@ private fun UpdatesHeroBanner(
 											)
 										},
 										onClick = {
-											showAccessibleMoreMenu = false
+											dismiss()
 											onSelectAll()
 										}
 									)
 								}
-							}
+							)
 						}
-					} else {
-						ApkUpSplitActionButton(
-							label = stringResource(R.string.install_all),
-							iconRes = R.drawable.ic_install,
-							onClick = onInstallAll,
-							menuContentDescription = stringResource(R.string.updates_more_actions_cd),
-							menuContent = { dismiss ->
-								if (onOpenHistory != null) {
-									DropdownMenuItem(
-										text = { Text(stringResource(R.string.update_history_title)) },
-										leadingIcon = {
-											Icon(
-												imageVector = Icons.Rounded.History,
-												contentDescription = null
-											)
-										},
-										onClick = {
-											dismiss()
-											onOpenHistory()
-										}
-									)
-								}
-								DropdownMenuItem(
-									text = { Text(stringResource(R.string.updates_select_all)) },
-									leadingIcon = {
-										Icon(
-											imageVector = Icons.Filled.Check,
-									contentDescription = null
-								)
-							},
-							onClick = {
-								dismiss()
-								onSelectAll()
-							}
-						)
-					}
-				)
 					}
 				}
 			}
@@ -3272,6 +3330,7 @@ private fun UpdatesList(
 	viewModel: UpdatesViewModel,
 	appsViewModel: AppsViewModel = koinViewModel(),
 	settingsViewModel: SettingsViewModel = koinViewModel(),
+	repoMappingManager: RepoMappingManager = koinInject(),
 	updates: List<AppUpdate>,
 	scrollResetKey: Any = Unit,
 	activeTasksMap: Map<Int, DownloadTaskState> = emptyMap(),
@@ -3354,6 +3413,43 @@ private fun UpdatesList(
 						update.installOrigin != InstallOrigin.SYSTEM &&
 						context.canUninstallPackage(update.packageName)
 				}
+				val hasLauncherIntent = remember(update.packageName) {
+					!update.isWatchedApp() &&
+						context.packageManager.getLaunchIntentForPackage(update.packageName) != null
+				}
+				val repoBinding = remember(update.packageName, linkRepoTarget) {
+					repoMappingManager.getBinding(update.packageName)
+				}
+				val externalSourceLabel: String?
+				val externalSourceIconRes: Int?
+				val onOpenExternalSource: (() -> Unit)?
+				when {
+					repoBinding != null -> {
+						externalSourceLabel = stringResource(
+							when {
+								repoBinding.isCodeberg -> R.string.repo_view_on_codeberg
+								repoBinding.isGitLab -> R.string.repo_view_on_gitlab
+								else -> R.string.repo_view_on_github
+							}
+						)
+						externalSourceIconRes = when {
+							repoBinding.isCodeberg -> R.drawable.ic_codeberg
+							repoBinding.isGitLab -> R.drawable.ic_gitlab
+							else -> R.drawable.ic_github
+						}
+						onOpenExternalSource = { context.openUrl(repoBinding.webUrl) }
+					}
+					!update.isWatchedApp() && update.installOrigin == InstallOrigin.PLAY_STORE -> {
+						externalSourceLabel = stringResource(R.string.apps_context_store)
+						externalSourceIconRes = R.drawable.ic_play
+						onOpenExternalSource = { context.openAppInPlayStore(update.packageName) }
+					}
+					else -> {
+						externalSourceLabel = null
+						externalSourceIconRes = null
+						onOpenExternalSource = null
+					}
+				}
 				StaggeredCascadeItem(
 					index = index,
 					modifier = Modifier.animateItem()
@@ -3368,6 +3464,9 @@ private fun UpdatesList(
 						isSelected = isSelected,
 						isSelectable = isSelectable,
 						canUninstall = canUninstall,
+						hasLauncherIntent = hasLauncherIntent,
+						externalSourceLabel = externalSourceLabel,
+						externalSourceIconRes = externalSourceIconRes,
 						onSelect = {
 							if (isSelectionMode) {
 								if (isSelectable) onToggleSelection(update.id)
@@ -3386,6 +3485,34 @@ private fun UpdatesList(
 						},
 						onUninstall = {
 							context.requestAppUninstall(update.packageName)
+						},
+						onOpenApp = {
+							val launchIntent = context.packageManager.getLaunchIntentForPackage(update.packageName)
+							if (launchIntent != null) {
+								launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+								runCatching { context.startActivity(launchIntent) }
+									.onFailure { context.openAppSystemSettings(update.packageName) }
+							} else {
+								context.openAppSystemSettings(update.packageName)
+							}
+						},
+						onOpenAppInfo = {
+							context.openAppSystemSettings(update.packageName)
+						},
+						onOpenExternalSource = onOpenExternalSource,
+						onOpenLinkRepo = {
+							linkRepoTarget = update
+						},
+						onIgnoreVersion = {
+							if (update.isWatchedApp()) {
+								viewModel.markWatchedAppSeen(update)
+							} else {
+								viewModel.ignoreVersion(update.id)
+							}
+						},
+						onIgnoreApp = {
+							viewModel.ignoreAppPermanently(update.packageName)
+							appsViewModel.refresh(false)
 						},
 						onSourceBadgeClick = {
 							when (update.source) {
@@ -3513,6 +3640,54 @@ private fun UpdatesList(
 	}
 }
 
+internal enum class UpdateCardMenuActionType {
+	OPEN_APP,
+	APP_INFO,
+	OPEN_EXTERNAL_SOURCE,
+	LINK_REPO,
+	IGNORE_VERSION,
+	IGNORE_APP,
+	UNINSTALL
+}
+
+internal data class UpdateCardMenuActionSpec(
+	val type: UpdateCardMenuActionType,
+	val enabled: Boolean,
+	val isDestructive: Boolean = false
+)
+
+internal fun buildUpdateCardMenuActions(
+	isWatchedApp: Boolean,
+	hasLauncherIntent: Boolean,
+	hasExternalSourceLink: Boolean,
+	canUninstall: Boolean,
+	isBusy: Boolean
+): List<UpdateCardMenuActionSpec> = buildList {
+	if (!isWatchedApp && hasLauncherIntent) {
+		add(UpdateCardMenuActionSpec(UpdateCardMenuActionType.OPEN_APP, enabled = true))
+	}
+	if (!isWatchedApp) {
+		add(UpdateCardMenuActionSpec(UpdateCardMenuActionType.APP_INFO, enabled = true))
+	}
+	if (hasExternalSourceLink) {
+		add(UpdateCardMenuActionSpec(UpdateCardMenuActionType.OPEN_EXTERNAL_SOURCE, enabled = true))
+	}
+	add(UpdateCardMenuActionSpec(UpdateCardMenuActionType.LINK_REPO, enabled = true))
+	add(UpdateCardMenuActionSpec(UpdateCardMenuActionType.IGNORE_VERSION, enabled = !isBusy))
+	if (!isWatchedApp) {
+		add(UpdateCardMenuActionSpec(UpdateCardMenuActionType.IGNORE_APP, enabled = !isBusy))
+	}
+	if (canUninstall && !isWatchedApp) {
+		add(
+			UpdateCardMenuActionSpec(
+				type = UpdateCardMenuActionType.UNINSTALL,
+				enabled = !isBusy,
+				isDestructive = true
+			)
+		)
+	}
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun UpdateCard(
@@ -3525,11 +3700,20 @@ internal fun UpdateCard(
 	isSelected: Boolean = false,
 	isSelectable: Boolean = true,
 	canUninstall: Boolean = false,
+	hasLauncherIntent: Boolean = false,
+	externalSourceLabel: String? = null,
+	externalSourceIconRes: Int? = null,
 	modifier: Modifier = Modifier,
 	onSelect: () -> Unit,
 	onLongPress: () -> Unit = {},
 	onInstall: () -> Unit,
 	onUninstall: () -> Unit = {},
+	onOpenApp: () -> Unit = {},
+	onOpenAppInfo: () -> Unit = {},
+	onOpenExternalSource: (() -> Unit)? = null,
+	onOpenLinkRepo: () -> Unit = {},
+	onIgnoreVersion: () -> Unit = {},
+	onIgnoreApp: () -> Unit = {},
 	onSourceBadgeClick: (() -> Unit)? = null,
 	onMultiSourceBadgeClick: (() -> Unit)? = null
 ) {
@@ -3552,6 +3736,7 @@ internal fun UpdateCard(
 	val cardShape = MaterialTheme.shapes.large
 	val highContrast = ApkUpTheme.isHighContrast
 	val isAccessibleUi = ApkUpTheme.isAccessibleUi
+	val isLargeFont = LocalConfiguration.current.fontScale >= 1.3f
 	Surface(
 		modifier = modifier
 			.fillMaxWidth()
@@ -3966,9 +4151,8 @@ internal fun UpdateCard(
 				}
 			}
 
-			// Bottom Actions: Details link (+ direct Uninstall in Standard mode) & Install Button (hidden in selection mode)
+			// Bottom Actions: Overflow App Menu (9A) & Install Button (hidden in selection mode)
 			if (!isSelectionMode) {
-				val detailsActionText = stringResource(R.string.updates_detail_view)
 				val installActionText = stringResource(
 					when {
 						isCachedReady -> R.string.install_cached_action
@@ -3976,61 +4160,255 @@ internal fun UpdateCard(
 						else -> R.string.update_action
 					}
 				)
-				val uninstallShortText = stringResource(R.string.action_uninstall_app)
-				val showCardUninstall = canUninstall && !effQueued && !effInstalling
+				val isBusy = effQueued || effInstalling
+				val hasExternalSourceLink = onOpenExternalSource != null && !externalSourceLabel.isNullOrBlank()
+				val isWatched = update.isWatchedApp()
+				val menuActions = remember(
+					isWatched,
+					hasLauncherIntent,
+					hasExternalSourceLink,
+					canUninstall,
+					isBusy
+				) {
+					buildUpdateCardMenuActions(
+						isWatchedApp = isWatched,
+						hasLauncherIntent = hasLauncherIntent,
+						hasExternalSourceLink = hasExternalSourceLink,
+						canUninstall = canUninstall,
+						isBusy = isBusy
+					)
+				}
+				val group1 = menuActions.filter {
+					it.type == UpdateCardMenuActionType.OPEN_APP ||
+						it.type == UpdateCardMenuActionType.APP_INFO ||
+						it.type == UpdateCardMenuActionType.OPEN_EXTERNAL_SOURCE ||
+						it.type == UpdateCardMenuActionType.LINK_REPO
+				}
+				val group2 = menuActions.filter {
+					it.type == UpdateCardMenuActionType.IGNORE_VERSION ||
+						it.type == UpdateCardMenuActionType.IGNORE_APP ||
+						it.type == UpdateCardMenuActionType.UNINSTALL
+				}
+				val moreActionsCd = stringResource(R.string.updates_card_more_actions_cd, card.appName)
+				var menuExpanded by remember { mutableStateOf(false) }
+
 				Row(
 					modifier = Modifier.fillMaxWidth(),
 					verticalAlignment = Alignment.CenterVertically,
 					horizontalArrangement = Arrangement.SpaceBetween
 				) {
-					Row(
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(2.dp)
-					) {
-						TextButton(
-							onClick = onSelect,
-							contentPadding = PaddingValues(horizontal = if (isAccessibleUi) 10.dp else 4.dp, vertical = 0.dp),
+					Box {
+						IconButton(
+							onClick = { menuExpanded = true },
 							modifier = Modifier
-								.then(if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier)
+								.minimumInteractiveComponentSize()
 								.semantics {
-									contentDescription = "$detailsActionText ${card.appName}"
+									contentDescription = moreActionsCd
 								}
 						) {
-							Text(
-								text = detailsActionText,
-								style = if (isAccessibleUi) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
-								color = MaterialTheme.colorScheme.onSurfaceVariant
+							Icon(
+								imageVector = Icons.Rounded.MoreVert,
+								contentDescription = null,
+								tint = MaterialTheme.colorScheme.onSurfaceVariant
 							)
 						}
-						if (showCardUninstall && !isAccessibleUi) {
-							IconButton(
-								onClick = onUninstall,
-								modifier = Modifier
-									.minimumInteractiveComponentSize()
-									.semantics {
-										contentDescription = uninstallActionLabel
+						DropdownMenu(
+							expanded = menuExpanded,
+							onDismissRequest = { menuExpanded = false },
+							shape = RoundedCornerShape(16.dp),
+							containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+						) {
+							val renderItem: @Composable (UpdateCardMenuActionSpec) -> Unit = { spec ->
+								val disabledTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+								when (spec.type) {
+									UpdateCardMenuActionType.OPEN_APP -> {
+										DropdownMenuItem(
+											text = { Text(stringResource(R.string.apps_launch_action)) },
+											leadingIcon = {
+												Icon(
+													imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+													contentDescription = null,
+													tint = MaterialTheme.colorScheme.primary
+												)
+											},
+											enabled = spec.enabled,
+											onClick = {
+												menuExpanded = false
+												onOpenApp()
+											}
+										)
 									}
-							) {
-								Icon(
-									imageVector = Icons.Filled.Delete,
-									contentDescription = null,
-									tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
-									modifier = Modifier.size(18.dp)
+									UpdateCardMenuActionType.APP_INFO -> {
+										DropdownMenuItem(
+											text = { Text(stringResource(R.string.apps_context_details)) },
+											leadingIcon = {
+												Icon(
+													imageVector = Icons.Filled.Info,
+													contentDescription = null,
+													tint = MaterialTheme.colorScheme.primary
+												)
+											},
+											enabled = spec.enabled,
+											onClick = {
+												menuExpanded = false
+												onOpenAppInfo()
+											}
+										)
+									}
+									UpdateCardMenuActionType.OPEN_EXTERNAL_SOURCE -> {
+										DropdownMenuItem(
+											text = { Text(externalSourceLabel.orEmpty()) },
+											leadingIcon = {
+												if (externalSourceIconRes != null) {
+													Icon(
+														painter = painterResource(externalSourceIconRes),
+														contentDescription = null,
+														tint = MaterialTheme.colorScheme.primary,
+														modifier = Modifier.size(20.dp)
+													)
+												} else {
+													Icon(
+														imageVector = Icons.Outlined.PlayArrow,
+														contentDescription = null,
+														tint = MaterialTheme.colorScheme.primary
+													)
+												}
+											},
+											enabled = spec.enabled,
+											onClick = {
+												menuExpanded = false
+												onOpenExternalSource?.invoke()
+											}
+										)
+									}
+									UpdateCardMenuActionType.LINK_REPO -> {
+										val isLinkedRepo = hasExternalSourceLink && (
+											externalSourceIconRes == R.drawable.ic_github ||
+												externalSourceIconRes == R.drawable.ic_gitlab ||
+												externalSourceIconRes == R.drawable.ic_codeberg
+											)
+										DropdownMenuItem(
+											text = {
+												Text(
+													stringResource(
+														if (isLinkedRepo) R.string.repo_menu_linked else R.string.repo_menu_link
+													)
+												)
+											},
+											leadingIcon = {
+												Icon(
+													imageVector = Icons.Rounded.PushPin,
+													contentDescription = null,
+													tint = MaterialTheme.colorScheme.onSurfaceVariant
+												)
+											},
+											enabled = spec.enabled,
+											onClick = {
+												menuExpanded = false
+												onOpenLinkRepo()
+											}
+										)
+									}
+									UpdateCardMenuActionType.IGNORE_VERSION -> {
+										DropdownMenuItem(
+											text = {
+												Text(
+													stringResource(
+														if (isWatched) R.string.watched_mark_seen_short
+														else R.string.skip_this_version
+													)
+												)
+											},
+											leadingIcon = {
+												Icon(
+													imageVector = Icons.Rounded.Block,
+													contentDescription = null,
+													tint = if (spec.enabled) MaterialTheme.colorScheme.onSurfaceVariant else disabledTint
+												)
+											},
+											enabled = spec.enabled,
+											onClick = {
+												menuExpanded = false
+												onIgnoreVersion()
+											}
+										)
+									}
+									UpdateCardMenuActionType.IGNORE_APP -> {
+										DropdownMenuItem(
+											text = { Text(stringResource(R.string.apps_context_ignore)) },
+											leadingIcon = {
+												Icon(
+													painter = painterResource(R.drawable.ic_visible_off),
+													contentDescription = null,
+													tint = if (spec.enabled) MaterialTheme.colorScheme.onSurfaceVariant else disabledTint,
+													modifier = Modifier.size(20.dp)
+												)
+											},
+											enabled = spec.enabled,
+											onClick = {
+												menuExpanded = false
+												onIgnoreApp()
+											}
+										)
+									}
+									UpdateCardMenuActionType.UNINSTALL -> {
+										val uninstallTint = if (spec.enabled) MaterialTheme.colorScheme.error else disabledTint
+										DropdownMenuItem(
+											text = {
+												Column {
+													Text(
+														text = stringResource(R.string.action_uninstall_app),
+														color = uninstallTint
+													)
+													if (!spec.enabled) {
+														Text(
+															text = stringResource(R.string.updates_card_uninstall_busy_hint),
+															style = MaterialTheme.typography.labelSmall,
+															color = disabledTint
+														)
+													}
+												}
+											},
+											leadingIcon = {
+												Icon(
+													imageVector = Icons.Filled.Delete,
+													contentDescription = null,
+													tint = uninstallTint
+												)
+											},
+											enabled = spec.enabled,
+											onClick = {
+												menuExpanded = false
+												onUninstall()
+											}
+										)
+									}
+								}
+							}
+
+							group1.forEach { renderItem(it) }
+							if (group1.isNotEmpty() && group2.isNotEmpty()) {
+								HorizontalDivider(
+									modifier = Modifier.padding(vertical = 4.dp),
+									color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
 								)
 							}
+							group2.forEach { renderItem(it) }
 						}
 					}
 					if (card.canInstall && !effQueued && !effInstalling) {
+						Spacer(Modifier.width(8.dp))
 						Button(
 							onClick = onInstall,
 							shape = RoundedCornerShape(10.dp),
-							contentPadding = PaddingValues(horizontal = 14.dp, vertical = if (isAccessibleUi) 10.dp else 6.dp),
+							contentPadding = PaddingValues(horizontal = 14.dp, vertical = if (isAccessibleUi || isLargeFont) 10.dp else 6.dp),
 							colors = ButtonDefaults.buttonColors(
 								containerColor = MaterialTheme.colorScheme.primary,
 								contentColor = MaterialTheme.colorScheme.onPrimary
 							),
 							modifier = Modifier
-								.then(if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier)
+								.weight(1f, fill = false)
+								.then(if (isAccessibleUi || isLargeFont) Modifier.heightIn(min = 48.dp) else Modifier)
 								.semantics {
 									contentDescription = "$installActionText ${card.appName}"
 								}
@@ -4044,35 +4422,11 @@ internal fun UpdateCard(
 							Text(
 								text = installActionText,
 								style = MaterialTheme.typography.labelMedium,
-								fontWeight = FontWeight.Bold
+								fontWeight = FontWeight.Bold,
+								maxLines = if (isLargeFont) 2 else 1,
+								overflow = TextOverflow.Ellipsis
 							)
 						}
-					}
-				}
-				if (showCardUninstall && isAccessibleUi) {
-					OutlinedButton(
-						onClick = onUninstall,
-						shape = RoundedCornerShape(10.dp),
-						border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
-						modifier = Modifier
-							.fillMaxWidth()
-							.heightIn(min = 48.dp)
-							.semantics {
-								contentDescription = uninstallActionLabel
-							}
-					) {
-						Icon(
-							imageVector = Icons.Filled.Delete,
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.error,
-							modifier = Modifier.size(18.dp)
-						)
-						Spacer(Modifier.width(8.dp))
-						Text(
-							text = uninstallShortText,
-							style = MaterialTheme.typography.labelLarge,
-							color = MaterialTheme.colorScheme.error
-						)
 					}
 				}
 			}
@@ -4801,8 +5155,10 @@ private fun installOriginLabel(origin: InstallOrigin): String = when (origin) {
 	InstallOrigin.APKMIRROR -> stringResource(R.string.origin_apkmirror)
 	InstallOrigin.REVANCED -> stringResource(R.string.origin_revanced)
 	InstallOrigin.OEM_STORE -> stringResource(R.string.origin_oem_store)
+	InstallOrigin.RESTORED -> stringResource(R.string.origin_restored)
 	InstallOrigin.SIDELOAD -> stringResource(R.string.origin_sideload)
 	InstallOrigin.SYSTEM -> stringResource(R.string.origin_system)
+	InstallOrigin.UNKNOWN -> stringResource(R.string.origin_unknown)
 }
 
 internal fun formatSizeMegabytes(bytes: Long): String {

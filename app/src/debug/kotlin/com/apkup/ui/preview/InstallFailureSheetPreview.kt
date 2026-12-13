@@ -46,7 +46,8 @@ private val singleFailure = listOf(
         sourceName = "APKMirror",
         reason = InstallFailureReason.INTEGRITY_INVALID_ARCHIVE,
         userMessage = "APK package verification failed (corrupt or mismatched package).",
-        technicalDetail = "INVALID_ARCHIVE: Split APK 'split_AdsDynamite_installtime.apk' failed manifest validation."
+        technicalDetail = "INVALID_ARCHIVE: Split APK 'split_AdsDynamite_installtime.apk' failed manifest validation.",
+        retryCount = 2
     )
 )
 

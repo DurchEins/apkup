@@ -8,10 +8,14 @@ import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.JumpToErrorAction
 import com.apkup.data.ui.UpdateFailure
 import com.apkup.data.ui.applyInstallStatusToFailures
+import com.apkup.data.ui.buildGitHubIssueUrlForInstallFailure
 import com.apkup.data.ui.isUpdateFailed
 import com.apkup.data.ui.resolveJumpToErrorAction
+import com.apkup.data.ui.resolveWikiUrlForInstallFailure
+import com.apkup.data.ui.shouldShowReportIssueButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -148,5 +152,98 @@ class InstallFailureTrackingTest {
         val item = tracked.getValue("org.example.app")
         assertTrue(item.isSaveOnly)
         assertFalse(item.isPermanentSecurityError)
+    }
+
+    @Test
+    fun `retryCount increments across failed retries and triggers GitHub issue button at threshold 2`() {
+        val u1 = sampleUpdate("com.google.android.gms", "Play Services", id = 77)
+        val updates = listOf(u1)
+        val failStatus = AppInstallStatus(
+            success = false,
+            id = 77,
+            failureReason = InstallFailureReason.INTEGRITY_INVALID_ARCHIVE,
+            packageName = u1.packageName,
+            appName = u1.name,
+            sourceName = "APKMirror",
+            userMessage = "Archive invalid",
+            technicalDetail = "split_AdsDynamite.apk"
+        )
+
+        val initial = applyInstallStatusToFailures(emptyMap(), failStatus, updates)
+        assertEquals(0, initial.getValue(u1.packageName).retryCount)
+        assertFalse(shouldShowReportIssueButton(initial.getValue(u1.packageName)))
+
+        val afterRetry1 = applyInstallStatusToFailures(
+            initial,
+            failStatus,
+            updates,
+            retryingKeys = setOf(u1.packageName)
+        )
+        assertEquals(1, afterRetry1.getValue(u1.packageName).retryCount)
+        assertFalse(shouldShowReportIssueButton(afterRetry1.getValue(u1.packageName)))
+
+        val afterRetry2 = applyInstallStatusToFailures(
+            afterRetry1,
+            failStatus,
+            updates,
+            retryingKeys = setOf(u1.packageName)
+        )
+        val failedTwice = afterRetry2.getValue(u1.packageName)
+        assertEquals(2, failedTwice.retryCount)
+        assertTrue(shouldShowReportIssueButton(failedTwice))
+
+        val issueUrl = buildGitHubIssueUrlForInstallFailure(
+            failure = failedTwice,
+            appVersion = "1.50.3",
+            androidRelease = "16",
+            sdkInt = 36
+        )
+        assertTrue(issueUrl.startsWith("https://github.com/DurchEins/apkup/issues/new?"))
+        assertTrue(issueUrl.contains("template=bug_report.yml"))
+        assertTrue(issueUrl.contains("labels=bug"))
+        assertTrue(issueUrl.contains("com.google.android.gms"))
+        assertTrue(issueUrl.contains("INTEGRITY_INVALID_ARCHIVE"))
+    }
+
+    @Test
+    fun `wiki URL and report issue visibility respect failure categories`() {
+        fun failure(
+            reason: InstallFailureReason,
+            source: String = "GitHub",
+            detail: String? = null,
+            retryCount: Int = 3
+        ) = UpdateFailure(
+            updateId = 1,
+            packageName = "org.example.app",
+            appName = "Example",
+            sourceName = source,
+            reason = reason,
+            userMessage = null,
+            technicalDetail = detail,
+            retryCount = retryCount
+        )
+
+        assertNull(resolveWikiUrlForInstallFailure(failure(InstallFailureReason.ABORTED)))
+        assertNull(resolveWikiUrlForInstallFailure(failure(InstallFailureReason.STORAGE_FULL)))
+        assertFalse(shouldShowReportIssueButton(failure(InstallFailureReason.ABORTED)))
+        assertFalse(shouldShowReportIssueButton(failure(InstallFailureReason.STORAGE_FULL)))
+        assertFalse(shouldShowReportIssueButton(failure(InstallFailureReason.SIGNATURE_MISMATCH)))
+
+        assertTrue(
+            resolveWikiUrlForInstallFailure(failure(InstallFailureReason.SIGNATURE_MISMATCH))!!
+                .contains("#signature-conflicts")
+        )
+        assertTrue(
+            resolveWikiUrlForInstallFailure(failure(InstallFailureReason.INTEGRITY_INVALID_ARCHIVE, source = "APKMirror"))!!
+                .contains("#23-direct-apkmirror-resolution")
+        )
+        assertTrue(
+            resolveWikiUrlForInstallFailure(failure(InstallFailureReason.GENERIC, detail = "Shizuku binder not running"))!!
+                .contains("Shizuku-&-Background-Installation")
+        )
+        assertTrue(
+            resolveWikiUrlForInstallFailure(failure(InstallFailureReason.GENERIC, detail = "INSTALL_FAILED_VERIFICATION_FAILURE Play Protect"))!!
+                .contains("Google-24h-Lock")
+        )
     }
 }
