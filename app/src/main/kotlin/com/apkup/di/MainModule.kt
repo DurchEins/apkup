@@ -2,6 +2,7 @@ package com.apkup.di
 
 import androidx.work.WorkManager
 import com.apkup.BuildConfig
+import com.apkup.data.starred.SourceAutoDiscoveryManager
 import com.apkup.prefs.Prefs
 import com.apkup.prefs.PrefsBackend
 import com.apkup.prefs.TinkSecurePrefsBackend
@@ -145,6 +146,17 @@ val mainModule = module {
 	single { GitLabRepository(androidContext(), get(), get(), get(), get()) }
 
 	single { CodebergRepository(androidContext(), get(), get(), get(), get()) }
+
+	single {
+		SourceAutoDiscoveryManager(
+			context = androidContext(),
+			okHttpClient = get(),
+			prefs = get(),
+			gitHubRepository = get(),
+			gitLabRepository = get(),
+			codebergRepository = get()
+		)
+	}
 
 	single { CustomFDroidReposRepository(androidContext(), get(), get(), get(), get()) }
 
