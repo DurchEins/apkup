@@ -94,9 +94,11 @@ jobs:
           fi
 
           APKSIGNER_BIN=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
-          if [ -n "$APKSIGNER_BIN" ]; then
-            "$APKSIGNER_BIN" verify --verbose "$APK_FILE"
+          if [ -z "$APKSIGNER_BIN" ] || [ ! -x "$APKSIGNER_BIN" ]; then
+            echo "::error::apksigner binary not found in ANDROID_HOME/build-tools; refusing unverified release APK."
+            exit 1
           fi
+          "$APKSIGNER_BIN" verify --verbose "$APK_FILE"
 
           RAW_LABEL="${INPUT_TAG:-run-${GITHUB_RUN_NUMBER}}"
           SAFE_LABEL=$(printf '%s' "$RAW_LABEL" | tr -cd 'A-Za-z0-9._-')
@@ -234,9 +236,15 @@ jobs:
 
       - name: Read Release Metadata
         id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag_name }}
         run: |
-          RELEASE_TITLE=$(head -n 1 release_assets/RELEASE_TITLE.txt 2>/dev/null || echo "${{ inputs.tag_name }}")
-          echo "release_title=${RELEASE_TITLE}" >> "$GITHUB_OUTPUT"
+          SAFE_TAG=$(printf '%s' "$INPUT_TAG" | tr -cd 'A-Za-z0-9._-')
+          RELEASE_TITLE=$(head -n 1 release_assets/RELEASE_TITLE.txt 2>/dev/null | tr -d '\r' || true)
+          if [ -z "$RELEASE_TITLE" ]; then
+            RELEASE_TITLE="$SAFE_TAG"
+          fi
+          printf 'release_title=%s\n' "$RELEASE_TITLE" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
