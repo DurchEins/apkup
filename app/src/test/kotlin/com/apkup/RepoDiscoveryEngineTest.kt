@@ -1,0 +1,221 @@
+package com.apkup
+
+import com.apkup.data.repomapping.RepoBinding
+import com.apkup.data.starred.DiscoveryEvidence
+import com.apkup.data.starred.DiscoveryEvidenceTier
+import com.apkup.data.starred.RepoDiscoveryEngine
+import com.apkup.data.starred.StarredForge
+import com.apkup.data.starred.StarredMatchKind
+import com.apkup.data.starred.StarredRepoItem
+import com.apkup.data.starred.StarredReposManager
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+class RepoDiscoveryEngineTest {
+
+    @Test
+    fun `evidence ladder enforces strict deterministic hierarchy and tie-breaking`() {
+        val tiersInDescendingOrder = listOf(
+            DiscoveryEvidenceTier.EXACT_PACKAGE_ID,
+            DiscoveryEvidenceTier.MANIFEST_APP_ID,
+            DiscoveryEvidenceTier.RELEASE_APK_EVIDENCE,
+            DiscoveryEvidenceTier.FDROID_INDEX_CACHE,
+            DiscoveryEvidenceTier.REPO_METADATA,
+            DiscoveryEvidenceTier.NAME_SIMILARITY_SUGGESTION_ONLY
+        )
+
+        for (i in 0 until tiersInDescendingOrder.lastIndex) {
+            assertTrue(tiersInDescendingOrder[i].isStrongerThan(tiersInDescendingOrder[i + 1]))
+            assertFalse(tiersInDescendingOrder[i + 1].isStrongerThan(tiersInDescendingOrder[i]))
+        }
+
+        // Permuted inputs must always yield the exact same deterministic ranking
+        val evidencesA = listOf(
+            DiscoveryEvidence(DiscoveryEvidenceTier.NAME_SIMILARITY_SUGGESTION_ONLY, "com.example.guess", "name"),
+            DiscoveryEvidence(DiscoveryEvidenceTier.REPO_METADATA, null, "topics"),
+            DiscoveryEvidence(DiscoveryEvidenceTier.FDROID_INDEX_CACHE, "com.example.fdroid", "index-v2"),
+            DiscoveryEvidence(DiscoveryEvidenceTier.RELEASE_APK_EVIDENCE, "com.example.apk", "apk-name"),
+            DiscoveryEvidence(DiscoveryEvidenceTier.MANIFEST_APP_ID, "com.example.gradle", "build.gradle.kts"),
+            DiscoveryEvidence(DiscoveryEvidenceTier.EXACT_PACKAGE_ID, "com.example.exact", "known_repos")
+        )
+        val evidencesB = evidencesA.reversed()
+
+        val rankedA = RepoDiscoveryEngine.rankEvidences(evidencesA)
+        val rankedB = RepoDiscoveryEngine.rankEvidences(evidencesB)
+        assertEquals(rankedA, rankedB)
+        assertEquals(DiscoveryEvidenceTier.EXACT_PACKAGE_ID, RepoDiscoveryEngine.selectBestEvidence(evidencesA)?.tier)
+        assertEquals("com.example.exact", RepoDiscoveryEngine.selectBestEvidence(evidencesA)?.packageName)
+
+        // Same tier deterministic alphabetical tie-breaker
+        val sameTier = listOf(
+            DiscoveryEvidence(DiscoveryEvidenceTier.MANIFEST_APP_ID, "org.zeta.app", "gradle"),
+            DiscoveryEvidence(DiscoveryEvidenceTier.MANIFEST_APP_ID, "com.alpha.app", "gradle")
+        )
+        assertEquals("com.alpha.app", RepoDiscoveryEngine.selectBestEvidence(sameTier)?.packageName)
+    }
+
+    @Test
+    fun `extractStructuredSourcePackageIds and extractPackageIdFromApkFilename ignore generic prefixes`() {
+        val gradleSource = """
+            android {
+                namespace = "com.example.namespace"
+                defaultConfig {
+                    applicationId = "com.example.realapp"
+                }
+            }
+        """.trimIndent()
+        val evidences = RepoDiscoveryEngine.extractStructuredSourcePackageIds(gradleSource)
+        assertEquals(2, evidences.size)
+        assertEquals("com.example.realapp", evidences[0].packageName)
+        assertEquals(DiscoveryEvidenceTier.MANIFEST_APP_ID, evidences[0].tier)
+        assertEquals("com.example.namespace", evidences[1].packageName)
+
+        assertEquals(
+            "org.example.client",
+            RepoDiscoveryEngine.extractPackageIdFromApkFilename("org.example.client-v2.1.0-arm64.apk")
+        )
+        assertNull(RepoDiscoveryEngine.extractPackageIdFromApkFilename("app.universal-release.apk"))
+        assertNull(RepoDiscoveryEngine.extractPackageIdFromApkFilename("debug.build-1.0.apk"))
+    }
+
+    @Test
+    fun `offline F-Droid index-v2 and index-v1 cache lookup resolves forward and reverse mappings`() {
+        val cacheDir = Files.createTempDirectory("repo_discovery_cache").toFile()
+        try {
+            val fdroidDir = File(cacheDir, "fdroid").apply { mkdirs() }
+            File(fdroidDir, "index-v2.json").writeText(
+                """
+                {
+                  "packages": {
+                    "org.schabi.newpipe": {
+                      "metadata": {
+                        "sourceCode": "https://www.github.com/TeamNewPipe/NewPipe.git"
+                      }
+                    }
+                  }
+                }
+                """.trimIndent()
+            )
+            val izzyDir = File(cacheDir, "izzy").apply { mkdirs() }
+            File(izzyDir, "index-v1.json").writeText(
+                """
+                {
+                  "apps": [
+                    {
+                      "packageName": "org.fdroid.fdroid",
+                      "sourceCode": "https://gitlab.com/fdroid/fdroidclient/"
+                    }
+                  ]
+                }
+                """.trimIndent()
+            )
+
+            assertEquals(
+                "org.schabi.newpipe",
+                RepoDiscoveryEngine.lookupPackageIdInFDroidCache(
+                    forge = StarredForge.GITHUB,
+                    fullSlug = "TeamNewPipe/NewPipe",
+                    fdroidCacheDir = cacheDir
+                )
+            )
+            assertEquals(
+                "org.fdroid.fdroid",
+                RepoDiscoveryEngine.lookupPackageIdInFDroidCache(
+                    forge = StarredForge.GITLAB,
+                    fullSlug = "fdroid/fdroidclient",
+                    fdroidCacheDir = cacheDir
+                )
+            )
+
+            val pkgToRepo = RepoDiscoveryEngine.buildFDroidPackageToRepoIndex(cacheDir)
+            assertEquals(listOf("github.com/teamnewpipe/newpipe"), pkgToRepo["org.schabi.newpipe"])
+            assertEquals(listOf("gitlab.com/fdroid/fdroidclient"), pkgToRepo["org.fdroid.fdroid"])
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `discoverStarredRepoMatches assigns deterministic tiers and preserves StarredReposManager compatibility`() {
+        val repos = listOf(
+            StarredRepoItem(
+                forge = StarredForge.GITHUB,
+                fullSlug = "TeamNewPipe/NewPipe",
+                name = "NewPipe",
+                language = "Java",
+                starsCount = 30000
+            ),
+            StarredRepoItem(
+                forge = StarredForge.GITHUB,
+                fullSlug = "Swordfish90/Lemuroid",
+                name = "Lemuroid",
+                language = "Kotlin",
+                starsCount = 4500
+            ),
+            StarredRepoItem(
+                forge = StarredForge.GITHUB,
+                fullSlug = "bikram-agarwal/ObtainX",
+                name = "ObtainX",
+                language = "",
+                starsCount = 800
+            ),
+            StarredRepoItem(
+                forge = StarredForge.CODEBERG,
+                fullSlug = "someorg/kotlin-tool",
+                name = "kotlin-tool",
+                language = "Kotlin",
+                topics = listOf("android"),
+                starsCount = 120
+            )
+        )
+
+        val discovery = RepoDiscoveryEngine.discoverStarredRepoMatches(
+            repos = repos,
+            knownBindings = mapOf("org.schabi.newpipe" to RepoBinding("github", "TeamNewPipe/NewPipe")),
+            customBindings = emptyMap(),
+            installedAppsByPkg = mapOf(
+                "org.schabi.newpipe" to "NewPipe",
+                "dev.bikram.obtainx" to "ObtainX"
+            ),
+            fdroidRepoToPkgs = mapOf("github.com/swordfish90/lemuroid" to listOf("com.swordfish.lemuroid"))
+        ).associateBy { it.item.fullSlug }
+
+        assertEquals(DiscoveryEvidenceTier.EXACT_PACKAGE_ID, discovery["TeamNewPipe/NewPipe"]?.highestTier)
+        assertEquals(StarredMatchKind.MATCHED_INSTALLED, discovery["TeamNewPipe/NewPipe"]?.matchKind)
+
+        assertEquals(DiscoveryEvidenceTier.FDROID_INDEX_CACHE, discovery["Swordfish90/Lemuroid"]?.highestTier)
+        assertEquals(StarredMatchKind.MATCHED_WATCHLIST, discovery["Swordfish90/Lemuroid"]?.matchKind)
+
+        assertEquals(DiscoveryEvidenceTier.NAME_SIMILARITY_SUGGESTION_ONLY, discovery["bikram-agarwal/ObtainX"]?.highestTier)
+        assertEquals(StarredMatchKind.MATCHED_INSTALLED, discovery["bikram-agarwal/ObtainX"]?.matchKind)
+
+        assertEquals(DiscoveryEvidenceTier.REPO_METADATA, discovery["someorg/kotlin-tool"]?.highestTier)
+        assertEquals(StarredMatchKind.UNMAPPED_ANDROID_HINT, discovery["someorg/kotlin-tool"]?.matchKind)
+
+        // Verify StarredReposManager delegates cleanly and populates evidenceTier
+        val compatCandidates = StarredReposManager.matchStarredRepos(
+            repos = repos,
+            knownBindings = mapOf("org.schabi.newpipe" to RepoBinding("github", "TeamNewPipe/NewPipe")),
+            customBindings = emptyMap(),
+            installedAppsByPkg = mapOf(
+                "org.schabi.newpipe" to "NewPipe",
+                "dev.bikram.obtainx" to "ObtainX"
+            ),
+            fdroidRepoToPkgs = mapOf("github.com/swordfish90/lemuroid" to listOf("com.swordfish.lemuroid"))
+        )
+        assertEquals(4, compatCandidates.size)
+        assertEquals(
+            DiscoveryEvidenceTier.EXACT_PACKAGE_ID,
+            compatCandidates.first { it.item.fullSlug == "TeamNewPipe/NewPipe" }.evidenceTier
+        )
+        assertEquals(
+            DiscoveryEvidenceTier.FDROID_INDEX_CACHE,
+            compatCandidates.first { it.item.fullSlug == "Swordfish90/Lemuroid" }.evidenceTier
+        )
+    }
+}

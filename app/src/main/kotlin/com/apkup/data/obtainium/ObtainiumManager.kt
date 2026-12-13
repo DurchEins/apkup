@@ -5,10 +5,12 @@ import com.apkup.data.repomapping.ReleaseAssetFilter
 import com.apkup.data.repomapping.RepoBinding
 import com.apkup.data.ui.CustomFDroidRepo
 import com.apkup.prefs.Prefs
+import com.apkup.repository.RepoHostValidator
 import com.apkup.repository.RepoMappingManager
 import com.apkup.util.ApkIntegrityVerifier
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -24,6 +26,56 @@ object ObtainiumManager {
             .setPrettyPrinting()
             .disableHtmlEscaping()
             .create()
+    }
+
+    private val URL_QUERY_TOKEN_REGEX = Regex(
+        """([?&](?:private_token|access_token|token|auth|api_key|apikey|secret)=)([^&#\s]+)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val URL_BASIC_AUTH_REGEX = Regex(
+        """([a-zA-Z][a-zA-Z0-9+.-]*://)([^/@\s]+)@""",
+        RegexOption.IGNORE_CASE
+    )
+    private val AUTH_HEADER_WITH_SCHEME_REGEX = Regex(
+        """(\bAuthorization\s*[:=]\s*(?:Bearer|token|Basic)\s+)([^\s,;,"']+)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val AUTH_HEADER_GENERIC_REGEX = Regex(
+        """(\bAuthorization\s*[:=]\s*)([^\s,;,"']+)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val BEARER_TOKEN_REGEX = Regex(
+        """(\bBearer\s+)([A-Za-z0-9._~+/=-]{4,})""",
+        RegexOption.IGNORE_CASE
+    )
+    private val KV_SECRET_REGEX = Regex(
+        """(\b(?:private_token|access_token|token|private-token|x-gitlab-token)\s*=\s*)([^\s&;,"']+)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val COLON_SECRET_REGEX = Regex(
+        """(\b(?:private_token|access_token|private-token|x-gitlab-token)\s*:\s*)([^\s,;,"']+)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun redactDiagnosticUrl(rawUrl: String): String {
+        if (rawUrl.isBlank()) return ""
+        var clean = rawUrl.trim()
+        clean = URL_BASIC_AUTH_REGEX.replace(clean, "$1[REDACTED]@")
+        clean = URL_QUERY_TOKEN_REGEX.replace(clean, "$1[REDACTED]")
+        return redactDiagnosticSecrets(clean)
+    }
+
+    fun redactDiagnosticSecrets(rawText: String): String {
+        if (rawText.isBlank()) return ""
+        var clean = rawText
+        clean = URL_BASIC_AUTH_REGEX.replace(clean, "$1[REDACTED]@")
+        clean = URL_QUERY_TOKEN_REGEX.replace(clean, "$1[REDACTED]")
+        clean = AUTH_HEADER_WITH_SCHEME_REGEX.replace(clean, "$1[REDACTED]")
+        clean = AUTH_HEADER_GENERIC_REGEX.replace(clean, "$1[REDACTED]")
+        clean = BEARER_TOKEN_REGEX.replace(clean, "$1[REDACTED]")
+        clean = KV_SECRET_REGEX.replace(clean, "$1[REDACTED]")
+        clean = COLON_SECRET_REGEX.replace(clean, "$1[REDACTED]")
+        return clean
     }
 
     fun isObtainiumJson(rawJson: String): Boolean {
@@ -91,7 +143,7 @@ object ObtainiumManager {
     /**
      * Converts an Obtainium repository or release URL into an ApkUp [RepoBinding] (`F-03`, `F-04b`, `HIGH-03`).
      * Supports GitHub, GitLab, and Codeberg / Forgejo URLs over HTTPS (or `owner/repo` slugs) and
-     * NEVER hijacks unrelated domains (such as `f-droid.org`, `apkpure.com`, or private LAN hosts) to GitHub.
+     * NEVER hijacks unrelated domains (such as `f-droid.org`, `apkpure.com`, `apkmirror.com`, or private LAN hosts) to GitHub.
      */
     fun convertUrlToBinding(url: String, overrideSource: String? = null): RepoBinding? {
         val raw = url.trim()
@@ -99,9 +151,12 @@ object ObtainiumManager {
         val lower = raw.lowercase(Locale.ROOT)
         val lowerSource = overrideSource?.trim()?.lowercase(Locale.ROOT).orEmpty()
         if (lower.startsWith("fdroidrepo://") ||
+            lower.startsWith("fdroidrepos://") ||
             lowerSource.contains("fdroid") ||
+            lowerSource.contains("apkmirror") ||
             lower.contains("f-droid.org") ||
-            lower.contains("izzysoft.de")
+            lower.contains("izzysoft.de") ||
+            lower.contains("apkmirror.com")
         ) {
             return null
         }
@@ -119,7 +174,7 @@ object ObtainiumManager {
         val lowerSource = entry.overrideSource?.trim()?.lowercase(Locale.ROOT).orEmpty()
         val isExplicitFDroidRepoSource = lowerSource.contains("fdroid") &&
             (lowerSource.contains("thirdparty") || lowerSource.contains("repo"))
-        val isFDroidScheme = lowerUrl.startsWith("fdroidrepo://")
+        val isFDroidScheme = lowerUrl.startsWith("fdroidrepo://") || lowerUrl.startsWith("fdroidrepos://")
         val pathWithoutQuery = rawUrl.substringBefore("?").trim().trimEnd('/')
         val isRepoPath = pathWithoutQuery.endsWith("/repo", ignoreCase = true) ||
             pathWithoutQuery.endsWith("/fdroid/repo", ignoreCase = true)
@@ -139,8 +194,12 @@ object ObtainiumManager {
         if (!httpUrl.startsWith("https://", ignoreCase = true)) {
             return null
         }
-        val parsedHost = runCatching { URI.create(httpUrl).host }.getOrNull()
-        if (!com.apkup.repository.RepoHostValidator.isAllowedRepoHost(parsedHost, allowLanHosts = false)) {
+        val parsedUri = runCatching { URI.create(httpUrl) }.getOrNull() ?: return null
+        if (parsedUri.userInfo != null) {
+            return null
+        }
+        val parsedHost = parsedUri.host
+        if (!RepoHostValidator.isAllowedRepoHost(parsedHost, allowLanHosts = false)) {
             return null
         }
 
@@ -163,9 +222,41 @@ object ObtainiumManager {
         )
     }
 
+    private data class SeenPackageClaim(
+        val index: Int,
+        val sourceLabel: String,
+        val sourceKey: String,
+        val sanitizedUrl: String
+    )
+
+    private data class SeenRepoClaim(
+        val index: Int,
+        val repo: CustomFDroidRepo,
+        val sanitizedUrl: String
+    )
+
+    private fun normalizeCustomRepoKey(rawBaseUrl: String): String =
+        (FDroidRepoConfig.normalizeRepoBaseUrl(rawBaseUrl) ?: rawBaseUrl.trim().trimEnd('/'))
+            .lowercase(Locale.ROOT)
+
+    private fun isApkMirrorHost(host: String): Boolean {
+        val clean = host.trim().lowercase(Locale.ROOT)
+        return clean == "apkmirror.com" || clean.endsWith(".apkmirror.com")
+    }
+
+    private fun isUnsafeOrInvalidUrl(entryUrl: String, parsedHost: String): Boolean {
+        if (entryUrl.isBlank()) return true
+        val uri = runCatching { URI.create(entryUrl) }.getOrNull() ?: return true
+        if (uri.userInfo != null || uri.port != -1) return true
+        val scheme = uri.scheme
+        if (scheme == null || !scheme.equals("https", ignoreCase = true)) return true
+        if (parsedHost.isBlank()) return true
+        return !RepoHostValidator.isAllowedRepoHost(parsedHost, allowLanHosts = false)
+    }
+
     /**
-     * Builds an interactive preview for the Obtainium import sheet, separating
-     * installed app mappings, uninstalled watchlist candidates, and custom F-Droid repos.
+     * Builds a lossless, interactive preview for the Obtainium import sheet.
+     * Guarantees strict reconciliation: every entry in [parseObtainiumApps] is counted exactly once.
      */
     @Suppress("SENSELESS_COMPARISON")
     fun buildImportPreview(
@@ -177,116 +268,454 @@ object ObtainiumManager {
         val matchedNames = linkedMapOf<String, String>()
         val matchedFDroidInstalled = mutableListOf<ObtainiumMatchedApp>()
         val matchedIzzyInstalled = mutableListOf<ObtainiumMatchedApp>()
-        val seenFDroidPkgs = hashSetOf<String>()
-        val seenIzzyPkgs = hashSetOf<String>()
         val watchedCandidates = mutableListOf<ObtainiumWatchedCandidate>()
-        val seenWatchedPackages = hashSetOf<String>()
-        val fDroidRepos = linkedMapOf<String, CustomFDroidRepo>()
+        val fDroidRepos = linkedMapOf<String, SeenRepoClaim>()
         val preReleasePackages = linkedSetOf<String>()
         val skippedEntries = mutableListOf<ObtainiumSkippedEntry>()
+        val duplicateConflicts = mutableListOf<ObtainiumDuplicateConflict>()
+        val repoFingerprintConflicts = mutableListOf<ObtainiumRepoFingerprintConflict>()
+        val itemResults = mutableListOf<ObtainiumImportItemResult>()
+        val outcomeCounts = linkedMapOf<ObtainiumItemOutcome, Int>()
+        val seenPackages = linkedMapOf<String, SeenPackageClaim>()
         var enableOfficialFDroid = false
         var enableIzzyOnDroid = false
 
-        for (entry in entries) {
-            val repo = parseFDroidRepoFromEntry(entry)
-            if (repo != null) {
-                fDroidRepos.putIfAbsent(repo.baseUrl.lowercase(Locale.ROOT), repo)
-                continue
-            }
+        fun recordOutcome(item: ObtainiumImportItemResult) {
+            itemResults.add(item)
+            outcomeCounts[item.outcome] = (outcomeCounts[item.outcome] ?: 0) + 1
+        }
 
+        entries.forEachIndexed { index, entry ->
             val pkg = (entry.id as String?).orEmpty().trim()
             val entryUrl = (entry.url as String?).orEmpty().trim()
             val entryName = (entry.name as String?).orEmpty().trim()
+            val sanitizedUrl = redactDiagnosticUrl(entryUrl)
             val parsedHost = runCatching { URI.create(entryUrl).host?.lowercase(Locale.ROOT) }
                 .getOrNull()
                 .orEmpty()
+            val displayName = entryName.ifBlank { pkg.ifBlank { "?" } }
+
+            val repo = parseFDroidRepoFromEntry(entry)
+            if (repo != null) {
+                val repoKey = normalizeCustomRepoKey(repo.baseUrl)
+                val existingRepo = fDroidRepos[repoKey]
+                if (existingRepo == null) {
+                    fDroidRepos[repoKey] = SeenRepoClaim(index = index, repo = repo, sanitizedUrl = sanitizedUrl)
+                    recordOutcome(
+                        ObtainiumImportItemResult(
+                            index = index,
+                            packageName = pkg,
+                            appName = repo.name,
+                            sanitizedUrl = sanitizedUrl,
+                            host = parsedHost,
+                            overrideSource = entry.overrideSource,
+                            outcome = ObtainiumItemOutcome.CUSTOM_FDROID_REPO,
+                            reasonDetail = "Custom F-Droid repository detected"
+                        )
+                    )
+                } else {
+                    val existingFp = existingRepo.repo.fingerprint.trim().lowercase(Locale.ROOT)
+                    val newFp = repo.fingerprint.trim().lowercase(Locale.ROOT)
+                    val hasFingerprintMismatch = (existingFp.isNotEmpty() || newFp.isNotEmpty()) && existingFp != newFp
+                    if (hasFingerprintMismatch) {
+                        repoFingerprintConflicts.add(
+                            ObtainiumRepoFingerprintConflict(
+                                normalizedBaseUrl = repoKey,
+                                primaryName = existingRepo.repo.name,
+                                primaryFingerprint = existingFp,
+                                conflictingName = repo.name,
+                                conflictingFingerprint = newFp,
+                                primaryIndex = existingRepo.index,
+                                conflictingIndex = index
+                            )
+                        )
+                    }
+                    duplicateConflicts.add(
+                        ObtainiumDuplicateConflict(
+                            packageName = pkg.ifBlank { repoKey },
+                            appName = repo.name,
+                            primaryIndex = existingRepo.index,
+                            primarySourceLabel = "F-Droid Repo",
+                            primaryUrl = existingRepo.sanitizedUrl,
+                            conflictingIndex = index,
+                            conflictingSourceLabel = "F-Droid Repo",
+                            conflictingUrl = sanitizedUrl,
+                            isMultiSourceConflict = hasFingerprintMismatch
+                        )
+                    )
+                    recordOutcome(
+                        ObtainiumImportItemResult(
+                            index = index,
+                            packageName = pkg,
+                            appName = repo.name,
+                            sanitizedUrl = sanitizedUrl,
+                            host = parsedHost,
+                            overrideSource = entry.overrideSource,
+                            outcome = ObtainiumItemOutcome.DUPLICATE_CONFLICT,
+                            reasonDetail = if (hasFingerprintMismatch) {
+                                "Custom F-Droid repo fingerprint conflict on $repoKey"
+                            } else {
+                                "Duplicate custom F-Droid repo for $repoKey"
+                            },
+                            conflictingWithIndex = existingRepo.index
+                        )
+                    )
+                }
+                return@forEachIndexed
+            }
+
             if (!ApkIntegrityVerifier.isValidPackageName(pkg)) {
                 skippedEntries.add(
                     ObtainiumSkippedEntry(
-                        appName = entryName.ifBlank { pkg.ifBlank { "?" } },
+                        appName = displayName,
                         packageId = pkg,
                         host = parsedHost,
                         reason = ObtainiumSkipReason.INVALID_PACKAGE_ID
                     )
                 )
-                continue
+                recordOutcome(
+                    ObtainiumImportItemResult(
+                        index = index,
+                        packageName = pkg,
+                        appName = displayName,
+                        sanitizedUrl = sanitizedUrl,
+                        host = parsedHost,
+                        overrideSource = entry.overrideSource,
+                        outcome = ObtainiumItemOutcome.INVALID_PACKAGE_ID,
+                        reasonDetail = "Invalid Android package ID"
+                    )
+                )
+                return@forEachIndexed
+            }
+
+            val parsedSettings = parseAdditionalSettings(entry.additionalSettings)
+            if (parsedSettings.trackOnly) {
+                skippedEntries.add(
+                    ObtainiumSkippedEntry(
+                        appName = displayName,
+                        packageId = pkg,
+                        host = parsedHost,
+                        reason = ObtainiumSkipReason.UNSUPPORTED_SOURCE,
+                        detail = ObtainiumSkipDetail.TRACK_ONLY
+                    )
+                )
+                recordOutcome(
+                    ObtainiumImportItemResult(
+                        index = index,
+                        packageName = pkg,
+                        appName = displayName,
+                        sanitizedUrl = sanitizedUrl,
+                        host = parsedHost,
+                        overrideSource = entry.overrideSource,
+                        outcome = ObtainiumItemOutcome.TRACK_ONLY,
+                        reasonDetail = "Entry marked trackOnly in Obtainium settings"
+                    )
+                )
+                return@forEachIndexed
             }
 
             when (detectSpecialStore(entryUrl, entry.overrideSource)) {
                 SpecialStoreType.FDROID_OFFICIAL -> {
                     enableOfficialFDroid = true
-                    if (parseAdditionalSettings(entry.additionalSettings).includePrereleases) {
+                    val existing = seenPackages[pkg]
+                    if (existing != null) {
+                        duplicateConflicts.add(
+                            ObtainiumDuplicateConflict(
+                                packageName = pkg,
+                                appName = displayName,
+                                primaryIndex = existing.index,
+                                primarySourceLabel = existing.sourceLabel,
+                                primaryUrl = existing.sanitizedUrl,
+                                conflictingIndex = index,
+                                conflictingSourceLabel = "F-Droid",
+                                conflictingUrl = sanitizedUrl,
+                                isMultiSourceConflict = existing.sourceKey != "fdroid_official"
+                            )
+                        )
+                        recordOutcome(
+                            ObtainiumImportItemResult(
+                                index = index,
+                                packageName = pkg,
+                                appName = displayName,
+                                sanitizedUrl = sanitizedUrl,
+                                host = parsedHost,
+                                overrideSource = entry.overrideSource,
+                                outcome = ObtainiumItemOutcome.DUPLICATE_CONFLICT,
+                                reasonDetail = "Duplicate package entry (already claimed by ${existing.sourceLabel})",
+                                conflictingWithIndex = existing.index
+                            )
+                        )
+                        return@forEachIndexed
+                    }
+                    seenPackages[pkg] = SeenPackageClaim(
+                        index = index,
+                        sourceLabel = "F-Droid",
+                        sourceKey = "fdroid_official",
+                        sanitizedUrl = sanitizedUrl
+                    )
+                    if (parsedSettings.includePrereleases) {
                         preReleasePackages.add(pkg)
                     }
-                    if (pkg in installedPackageNames && seenFDroidPkgs.add(pkg)) {
+                    if (pkg in installedPackageNames) {
                         matchedFDroidInstalled.add(
                             ObtainiumMatchedApp(
                                 packageName = pkg,
                                 appName = entryName.ifBlank { pkg }
                             )
                         )
+                        recordOutcome(
+                            ObtainiumImportItemResult(
+                                index = index,
+                                packageName = pkg,
+                                appName = displayName,
+                                sanitizedUrl = sanitizedUrl,
+                                host = parsedHost,
+                                overrideSource = entry.overrideSource,
+                                outcome = ObtainiumItemOutcome.IMPORTED_FDROID,
+                                reasonDetail = "Installed app matched to official F-Droid"
+                            )
+                        )
+                    } else {
+                        watchedCandidates.add(
+                            ObtainiumWatchedCandidate(
+                                packageName = pkg,
+                                appName = entryName.ifBlank { pkg },
+                                repoUrl = sanitizedUrl,
+                                binding = null,
+                                sourceType = ObtainiumWatchedSourceType.FDROID_OFFICIAL
+                            )
+                        )
+                        recordOutcome(
+                            ObtainiumImportItemResult(
+                                index = index,
+                                packageName = pkg,
+                                appName = displayName,
+                                sanitizedUrl = sanitizedUrl,
+                                host = parsedHost,
+                                overrideSource = entry.overrideSource,
+                                outcome = ObtainiumItemOutcome.WATCHLIST_CANDIDATE,
+                                reasonDetail = "Uninstalled F-Droid watchlist candidate"
+                            )
+                        )
                     }
-                    continue
+                    return@forEachIndexed
                 }
                 SpecialStoreType.IZZYONDROID -> {
                     enableIzzyOnDroid = true
-                    if (parseAdditionalSettings(entry.additionalSettings).includePrereleases) {
+                    val existing = seenPackages[pkg]
+                    if (existing != null) {
+                        duplicateConflicts.add(
+                            ObtainiumDuplicateConflict(
+                                packageName = pkg,
+                                appName = displayName,
+                                primaryIndex = existing.index,
+                                primarySourceLabel = existing.sourceLabel,
+                                primaryUrl = existing.sanitizedUrl,
+                                conflictingIndex = index,
+                                conflictingSourceLabel = "IzzyOnDroid",
+                                conflictingUrl = sanitizedUrl,
+                                isMultiSourceConflict = existing.sourceKey != "izzyondroid"
+                            )
+                        )
+                        recordOutcome(
+                            ObtainiumImportItemResult(
+                                index = index,
+                                packageName = pkg,
+                                appName = displayName,
+                                sanitizedUrl = sanitizedUrl,
+                                host = parsedHost,
+                                overrideSource = entry.overrideSource,
+                                outcome = ObtainiumItemOutcome.DUPLICATE_CONFLICT,
+                                reasonDetail = "Duplicate package entry (already claimed by ${existing.sourceLabel})",
+                                conflictingWithIndex = existing.index
+                            )
+                        )
+                        return@forEachIndexed
+                    }
+                    seenPackages[pkg] = SeenPackageClaim(
+                        index = index,
+                        sourceLabel = "IzzyOnDroid",
+                        sourceKey = "izzyondroid",
+                        sanitizedUrl = sanitizedUrl
+                    )
+                    if (parsedSettings.includePrereleases) {
                         preReleasePackages.add(pkg)
                     }
-                    if (pkg in installedPackageNames && seenIzzyPkgs.add(pkg)) {
+                    if (pkg in installedPackageNames) {
                         matchedIzzyInstalled.add(
                             ObtainiumMatchedApp(
                                 packageName = pkg,
                                 appName = entryName.ifBlank { pkg }
                             )
                         )
+                        recordOutcome(
+                            ObtainiumImportItemResult(
+                                index = index,
+                                packageName = pkg,
+                                appName = displayName,
+                                sanitizedUrl = sanitizedUrl,
+                                host = parsedHost,
+                                overrideSource = entry.overrideSource,
+                                outcome = ObtainiumItemOutcome.IMPORTED_IZZY,
+                                reasonDetail = "Installed app matched to IzzyOnDroid"
+                            )
+                        )
+                    } else {
+                        watchedCandidates.add(
+                            ObtainiumWatchedCandidate(
+                                packageName = pkg,
+                                appName = entryName.ifBlank { pkg },
+                                repoUrl = sanitizedUrl,
+                                binding = null,
+                                sourceType = ObtainiumWatchedSourceType.IZZYONDROID
+                            )
+                        )
+                        recordOutcome(
+                            ObtainiumImportItemResult(
+                                index = index,
+                                packageName = pkg,
+                                appName = displayName,
+                                sanitizedUrl = sanitizedUrl,
+                                host = parsedHost,
+                                overrideSource = entry.overrideSource,
+                                outcome = ObtainiumItemOutcome.WATCHLIST_CANDIDATE,
+                                reasonDetail = "Uninstalled IzzyOnDroid watchlist candidate"
+                            )
+                        )
                     }
-                    continue
+                    return@forEachIndexed
                 }
                 SpecialStoreType.NONE -> Unit
             }
 
             val baseBinding = convertUrlToBinding(entryUrl, entry.overrideSource)
             if (baseBinding == null) {
-                val uri = runCatching { URI.create(entryUrl) }.getOrNull()
-                val isUnsafeOrInvalidUrl = entryUrl.isBlank() ||
-                    uri == null ||
-                    uri.scheme?.equals("http", ignoreCase = true) == true ||
-                    parsedHost.isBlank() ||
-                    !com.apkup.repository.RepoHostValidator.isAllowedRepoHost(parsedHost, allowLanHosts = false)
+                val unsafeOrInvalid = isUnsafeOrInvalidUrl(entryUrl, parsedHost)
+                val isApkMirror = !unsafeOrInvalid &&
+                    (isApkMirrorHost(parsedHost) || entry.overrideSource?.contains("apkmirror", ignoreCase = true) == true)
+                val skipReason = if (unsafeOrInvalid) {
+                    ObtainiumSkipReason.INVALID_OR_UNSAFE_URL
+                } else {
+                    ObtainiumSkipReason.UNSUPPORTED_SOURCE
+                }
+                val skipDetail = if (isApkMirror) {
+                    ObtainiumSkipDetail.APK_MIRROR_UNSUPPORTED
+                } else {
+                    ObtainiumSkipDetail.NONE
+                }
+                val outcome = when {
+                    unsafeOrInvalid -> ObtainiumItemOutcome.INVALID_OR_UNSAFE_URL
+                    isApkMirror -> ObtainiumItemOutcome.UNSUPPORTED_APKMIRROR
+                    else -> ObtainiumItemOutcome.UNSUPPORTED_SOURCE
+                }
                 skippedEntries.add(
                     ObtainiumSkippedEntry(
-                        appName = entryName.ifBlank { pkg },
+                        appName = displayName,
                         packageId = pkg,
                         host = parsedHost,
-                        reason = if (isUnsafeOrInvalidUrl) {
-                            ObtainiumSkipReason.INVALID_OR_UNSAFE_URL
-                        } else {
-                            ObtainiumSkipReason.UNSUPPORTED_SOURCE
+                        reason = skipReason,
+                        detail = skipDetail
+                    )
+                )
+                recordOutcome(
+                    ObtainiumImportItemResult(
+                        index = index,
+                        packageName = pkg,
+                        appName = displayName,
+                        sanitizedUrl = sanitizedUrl,
+                        host = parsedHost,
+                        overrideSource = entry.overrideSource,
+                        outcome = outcome,
+                        reasonDetail = when (outcome) {
+                            ObtainiumItemOutcome.UNSUPPORTED_APKMIRROR -> "APKMirror URL is not importable as an Obtainium binding"
+                            ObtainiumItemOutcome.INVALID_OR_UNSAFE_URL -> "Invalid, non-HTTPS, credential-bearing, or unsafe host URL"
+                            else -> "Unsupported source domain ($parsedHost)"
                         }
                     )
                 )
-                continue
+                return@forEachIndexed
             }
-            val parsedSettings = parseAdditionalSettings(entry.additionalSettings)
+
             val filterRegex = parsedSettings.apkFilterRegex
+            val binding = if (filterRegex != null) baseBinding.copy(assetFilterRegex = filterRegex) else baseBinding
+            val existing = seenPackages[pkg]
+            if (existing != null) {
+                duplicateConflicts.add(
+                    ObtainiumDuplicateConflict(
+                        packageName = pkg,
+                        appName = displayName,
+                        primaryIndex = existing.index,
+                        primarySourceLabel = existing.sourceLabel,
+                        primaryUrl = existing.sanitizedUrl,
+                        conflictingIndex = index,
+                        conflictingSourceLabel = binding.type,
+                        conflictingUrl = sanitizedUrl,
+                        isMultiSourceConflict = existing.sourceKey != binding.canonicalKey()
+                    )
+                )
+                recordOutcome(
+                    ObtainiumImportItemResult(
+                        index = index,
+                        packageName = pkg,
+                        appName = displayName,
+                        sanitizedUrl = sanitizedUrl,
+                        host = parsedHost,
+                        overrideSource = entry.overrideSource,
+                        outcome = ObtainiumItemOutcome.DUPLICATE_CONFLICT,
+                        reasonDetail = "Duplicate package entry (already claimed by ${existing.sourceLabel})",
+                        conflictingWithIndex = existing.index
+                    )
+                )
+                return@forEachIndexed
+            }
+
+            seenPackages[pkg] = SeenPackageClaim(
+                index = index,
+                sourceLabel = binding.type,
+                sourceKey = binding.canonicalKey(),
+                sanitizedUrl = sanitizedUrl
+            )
             if (parsedSettings.includePrereleases) {
                 preReleasePackages.add(pkg)
             }
-            val binding = if (filterRegex != null) baseBinding.copy(assetFilterRegex = filterRegex) else baseBinding
 
             if (pkg in installedPackageNames) {
                 matchedBindings[pkg] = binding
                 if (entryName.isNotBlank()) {
                     matchedNames[pkg] = entryName
                 }
-            } else if (seenWatchedPackages.add(pkg)) {
+                recordOutcome(
+                    ObtainiumImportItemResult(
+                        index = index,
+                        packageName = pkg,
+                        appName = displayName,
+                        sanitizedUrl = sanitizedUrl,
+                        host = parsedHost,
+                        overrideSource = entry.overrideSource,
+                        outcome = ObtainiumItemOutcome.IMPORTED_INSTALLED,
+                        reasonDetail = "Installed app matched to ${binding.type} (${binding.repo})"
+                    )
+                )
+            } else {
                 watchedCandidates.add(
                     ObtainiumWatchedCandidate(
                         packageName = pkg,
                         appName = entryName.ifBlank { pkg },
-                        repoUrl = entryUrl,
-                        binding = binding
+                        repoUrl = sanitizedUrl,
+                        binding = binding,
+                        sourceType = ObtainiumWatchedSourceType.GIT_FORGE
+                    )
+                )
+                recordOutcome(
+                    ObtainiumImportItemResult(
+                        index = index,
+                        packageName = pkg,
+                        appName = displayName,
+                        sanitizedUrl = sanitizedUrl,
+                        host = parsedHost,
+                        overrideSource = entry.overrideSource,
+                        outcome = ObtainiumItemOutcome.WATCHLIST_CANDIDATE,
+                        reasonDetail = "Uninstalled ${binding.type} watchlist candidate (${binding.repo})"
                     )
                 )
             }
@@ -299,19 +728,35 @@ object ObtainiumManager {
             matchedFDroidInstalledApps = matchedFDroidInstalled,
             matchedIzzyInstalledApps = matchedIzzyInstalled,
             uninstalledCandidateApps = watchedCandidates,
-            detectedFDroidRepos = fDroidRepos.values.toList(),
+            detectedFDroidRepos = fDroidRepos.values.map { it.repo },
             skippedEntriesCount = skippedEntries.size,
             skippedEntries = skippedEntries,
             preReleasePackages = preReleasePackages,
             enableOfficialFDroid = enableOfficialFDroid,
-            enableIzzyOnDroid = enableIzzyOnDroid
+            enableIzzyOnDroid = enableIzzyOnDroid,
+            duplicateConflicts = duplicateConflicts,
+            repoFingerprintConflicts = repoFingerprintConflicts,
+            itemResults = itemResults,
+            outcomeCounts = outcomeCounts
         )
     }
 
     internal data class ParsedAdditionalSettings(
         val apkFilterRegex: String? = null,
-        val includePrereleases: Boolean = false
+        val includePrereleases: Boolean = false,
+        val trackOnly: Boolean = false
     )
+
+    private fun JsonObject.readBooleanFlag(key: String): Boolean {
+        val el = get(key) ?: return false
+        if (!el.isJsonPrimitive) return false
+        val prim = el.asJsonPrimitive
+        return when {
+            prim.isBoolean -> runCatching { prim.asBoolean }.getOrDefault(false)
+            prim.isString -> prim.asString.trim().equals("true", ignoreCase = true)
+            else -> false
+        }
+    }
 
     internal fun parseAdditionalSettings(additionalSettings: JsonElement?): ParsedAdditionalSettings {
         if (additionalSettings == null || additionalSettings.isJsonNull) {
@@ -323,20 +768,21 @@ object ObtainiumManager {
                 additionalSettings.isJsonPrimitive && additionalSettings.asJsonPrimitive.isString -> {
                     val raw = additionalSettings.asString.trim()
                     if (raw.isEmpty()) return@runCatching ParsedAdditionalSettings()
-                    val parsed = JsonParser.parseString(raw)
+                    var parsed = JsonParser.parseString(raw)
+                    if (parsed.isJsonPrimitive && parsed.asJsonPrimitive.isString) {
+                        val inner = parsed.asString.trim()
+                        if (inner.startsWith("{")) {
+                            parsed = JsonParser.parseString(inner)
+                        }
+                    }
                     if (parsed.isJsonObject) parsed.asJsonObject else return@runCatching ParsedAdditionalSettings()
                 }
                 else -> return@runCatching ParsedAdditionalSettings()
             }
 
-            val includePrereleases = obj.get("includePrereleases")
-                ?.takeIf { it.isJsonPrimitive }
-                ?.let { runCatching { it.asBoolean }.getOrDefault(false) }
-                ?: false
-            val invertApkFilter = obj.get("invertAPKFilter")
-                ?.takeIf { it.isJsonPrimitive }
-                ?.let { runCatching { it.asBoolean }.getOrDefault(false) }
-                ?: false
+            val includePrereleases = obj.readBooleanFlag("includePrereleases")
+            val invertApkFilter = obj.readBooleanFlag("invertAPKFilter")
+            val trackOnly = obj.readBooleanFlag("trackOnly")
             val rawRegex = obj.get("apkFilterRegEx")
                 ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
                 ?.asString
@@ -355,7 +801,8 @@ object ObtainiumManager {
             }
             ParsedAdditionalSettings(
                 apkFilterRegex = resolvedRegex,
-                includePrereleases = includePrereleases
+                includePrereleases = includePrereleases,
+                trackOnly = trackOnly
             )
         }.getOrElse { ParsedAdditionalSettings() }
     }
@@ -379,10 +826,10 @@ object ObtainiumManager {
     }
 
     /**
-     * Imports an Obtainium JSON payload (`F-03`):
-     * - Maps supported GitHub / GitLab repositories into [RepoMappingManager].
+     * Imports an Obtainium JSON payload (`F-03`) with lossless duplicate/conflict tracking:
+     * - Maps supported GitHub / GitLab / Codeberg repositories into [RepoMappingManager] (first-wins, no silent overwrite).
      * - Automatically activates F-Droid / IzzyOnDroid in [prefs] when F-Droid / Izzy URLs are present.
-     * - Skips unsupported domains cleanly (instead of hijacking them to GitHub) and reports them for UI warning.
+     * - Handles `trackOnly`, `apkmirror.com`, and unsupported/unsafe domains cleanly with full reconciliation.
      */
     @Suppress("SENSELESS_COMPARISON")
     fun importObtainium(
@@ -395,58 +842,333 @@ object ObtainiumManager {
             return ObtainiumImportResult()
         }
 
-        val newBindings = mutableMapOf<String, RepoBinding>()
+        val newBindings = linkedMapOf<String, RepoBinding>()
         val importedPackages = mutableListOf<String>()
         val unsupportedDomains = linkedSetOf<String>()
+        val duplicateConflicts = mutableListOf<ObtainiumDuplicateConflict>()
+        val repoFingerprintConflicts = mutableListOf<ObtainiumRepoFingerprintConflict>()
+        val itemResults = mutableListOf<ObtainiumImportItemResult>()
+        val outcomeCounts = linkedMapOf<ObtainiumItemOutcome, Int>()
+        val seenPackages = linkedMapOf<String, SeenPackageClaim>()
+        val seenRepos = linkedMapOf<String, SeenRepoClaim>()
         var skipped = 0
         var fdroidCount = 0
         var izzyCount = 0
+        var customRepoCount = 0
+        var trackOnlyCount = 0
+        var apkMirrorCount = 0
 
-        for (app in apps) {
+        fun recordOutcome(item: ObtainiumImportItemResult) {
+            itemResults.add(item)
+            outcomeCounts[item.outcome] = (outcomeCounts[item.outcome] ?: 0) + 1
+        }
+
+        apps.forEachIndexed { index, app ->
             val packageName = (app.id as String?).orEmpty().trim()
             val rawUrl = (app.url as String?).orEmpty().trim()
+            val appName = (app.name as String?).orEmpty().trim().ifBlank { packageName.ifBlank { "?" } }
+            val sanitizedUrl = redactDiagnosticUrl(rawUrl)
+            val parsedHost = runCatching { URI.create(rawUrl).host?.lowercase(Locale.ROOT) }
+                .getOrNull()
+                .orEmpty()
+
+            val repo = parseFDroidRepoFromEntry(app)
+            if (repo != null) {
+                val repoKey = normalizeCustomRepoKey(repo.baseUrl)
+                val existingRepo = seenRepos[repoKey]
+                if (existingRepo == null) {
+                    seenRepos[repoKey] = SeenRepoClaim(index = index, repo = repo, sanitizedUrl = sanitizedUrl)
+                    customRepoCount++
+                    recordOutcome(
+                        ObtainiumImportItemResult(
+                            index = index,
+                            packageName = packageName,
+                            appName = repo.name,
+                            sanitizedUrl = sanitizedUrl,
+                            host = parsedHost,
+                            overrideSource = app.overrideSource,
+                            outcome = ObtainiumItemOutcome.CUSTOM_FDROID_REPO,
+                            reasonDetail = "Custom F-Droid repository detected"
+                        )
+                    )
+                } else {
+                    val existingFp = existingRepo.repo.fingerprint.trim().lowercase(Locale.ROOT)
+                    val newFp = repo.fingerprint.trim().lowercase(Locale.ROOT)
+                    val hasMismatch = (existingFp.isNotEmpty() || newFp.isNotEmpty()) && existingFp != newFp
+                    if (hasMismatch) {
+                        repoFingerprintConflicts.add(
+                            ObtainiumRepoFingerprintConflict(
+                                normalizedBaseUrl = repoKey,
+                                primaryName = existingRepo.repo.name,
+                                primaryFingerprint = existingFp,
+                                conflictingName = repo.name,
+                                conflictingFingerprint = newFp,
+                                primaryIndex = existingRepo.index,
+                                conflictingIndex = index
+                            )
+                        )
+                    }
+                    duplicateConflicts.add(
+                        ObtainiumDuplicateConflict(
+                            packageName = packageName.ifBlank { repoKey },
+                            appName = repo.name,
+                            primaryIndex = existingRepo.index,
+                            primarySourceLabel = "F-Droid Repo",
+                            primaryUrl = existingRepo.sanitizedUrl,
+                            conflictingIndex = index,
+                            conflictingSourceLabel = "F-Droid Repo",
+                            conflictingUrl = sanitizedUrl,
+                            isMultiSourceConflict = hasMismatch
+                        )
+                    )
+                    recordOutcome(
+                        ObtainiumImportItemResult(
+                            index = index,
+                            packageName = packageName,
+                            appName = repo.name,
+                            sanitizedUrl = sanitizedUrl,
+                            host = parsedHost,
+                            overrideSource = app.overrideSource,
+                            outcome = ObtainiumItemOutcome.DUPLICATE_CONFLICT,
+                            reasonDetail = "Duplicate or conflicting custom F-Droid repo for $repoKey",
+                            conflictingWithIndex = existingRepo.index
+                        )
+                    )
+                }
+                return@forEachIndexed
+            }
+
             if (!ApkIntegrityVerifier.isValidPackageName(packageName)) {
                 skipped++
-                continue
+                recordOutcome(
+                    ObtainiumImportItemResult(
+                        index = index,
+                        packageName = packageName,
+                        appName = appName,
+                        sanitizedUrl = sanitizedUrl,
+                        host = parsedHost,
+                        overrideSource = app.overrideSource,
+                        outcome = ObtainiumItemOutcome.INVALID_PACKAGE_ID,
+                        reasonDetail = "Invalid Android package ID"
+                    )
+                )
+                return@forEachIndexed
+            }
+
+            val parsedSettings = parseAdditionalSettings(app.additionalSettings)
+            if (parsedSettings.trackOnly) {
+                skipped++
+                trackOnlyCount++
+                recordOutcome(
+                    ObtainiumImportItemResult(
+                        index = index,
+                        packageName = packageName,
+                        appName = appName,
+                        sanitizedUrl = sanitizedUrl,
+                        host = parsedHost,
+                        overrideSource = app.overrideSource,
+                        outcome = ObtainiumItemOutcome.TRACK_ONLY,
+                        reasonDetail = "Entry marked trackOnly in Obtainium settings"
+                    )
+                )
+                return@forEachIndexed
             }
 
             when (detectSpecialStore(rawUrl, app.overrideSource)) {
                 SpecialStoreType.FDROID_OFFICIAL -> {
+                    val existing = seenPackages[packageName]
+                    if (existing != null) {
+                        duplicateConflicts.add(
+                            ObtainiumDuplicateConflict(
+                                packageName = packageName,
+                                appName = appName,
+                                primaryIndex = existing.index,
+                                primarySourceLabel = existing.sourceLabel,
+                                primaryUrl = existing.sanitizedUrl,
+                                conflictingIndex = index,
+                                conflictingSourceLabel = "F-Droid",
+                                conflictingUrl = sanitizedUrl,
+                                isMultiSourceConflict = existing.sourceKey != "fdroid_official"
+                            )
+                        )
+                        recordOutcome(
+                            ObtainiumImportItemResult(
+                                index = index,
+                                packageName = packageName,
+                                appName = appName,
+                                sanitizedUrl = sanitizedUrl,
+                                host = parsedHost,
+                                overrideSource = app.overrideSource,
+                                outcome = ObtainiumItemOutcome.DUPLICATE_CONFLICT,
+                                reasonDetail = "Duplicate package entry (already claimed by ${existing.sourceLabel})",
+                                conflictingWithIndex = existing.index
+                            )
+                        )
+                        return@forEachIndexed
+                    }
+                    seenPackages[packageName] = SeenPackageClaim(index, "F-Droid", "fdroid_official", sanitizedUrl)
                     fdroidCount++
                     importedPackages.add(packageName)
-                    if (parseAdditionalSettings(app.additionalSettings).includePrereleases) {
+                    if (parsedSettings.includePrereleases) {
                         prefs?.setAppPreReleaseOverride(packageName, com.apkup.data.ui.PreReleaseOverride.ALLOW)
                     }
-                    continue
+                    recordOutcome(
+                        ObtainiumImportItemResult(
+                            index = index,
+                            packageName = packageName,
+                            appName = appName,
+                            sanitizedUrl = sanitizedUrl,
+                            host = parsedHost,
+                            overrideSource = app.overrideSource,
+                            outcome = ObtainiumItemOutcome.IMPORTED_FDROID,
+                            reasonDetail = "Matched to official F-Droid"
+                        )
+                    )
+                    return@forEachIndexed
                 }
                 SpecialStoreType.IZZYONDROID -> {
+                    val existing = seenPackages[packageName]
+                    if (existing != null) {
+                        duplicateConflicts.add(
+                            ObtainiumDuplicateConflict(
+                                packageName = packageName,
+                                appName = appName,
+                                primaryIndex = existing.index,
+                                primarySourceLabel = existing.sourceLabel,
+                                primaryUrl = existing.sanitizedUrl,
+                                conflictingIndex = index,
+                                conflictingSourceLabel = "IzzyOnDroid",
+                                conflictingUrl = sanitizedUrl,
+                                isMultiSourceConflict = existing.sourceKey != "izzyondroid"
+                            )
+                        )
+                        recordOutcome(
+                            ObtainiumImportItemResult(
+                                index = index,
+                                packageName = packageName,
+                                appName = appName,
+                                sanitizedUrl = sanitizedUrl,
+                                host = parsedHost,
+                                overrideSource = app.overrideSource,
+                                outcome = ObtainiumItemOutcome.DUPLICATE_CONFLICT,
+                                reasonDetail = "Duplicate package entry (already claimed by ${existing.sourceLabel})",
+                                conflictingWithIndex = existing.index
+                            )
+                        )
+                        return@forEachIndexed
+                    }
+                    seenPackages[packageName] = SeenPackageClaim(index, "IzzyOnDroid", "izzyondroid", sanitizedUrl)
                     izzyCount++
                     importedPackages.add(packageName)
-                    if (parseAdditionalSettings(app.additionalSettings).includePrereleases) {
+                    if (parsedSettings.includePrereleases) {
                         prefs?.setAppPreReleaseOverride(packageName, com.apkup.data.ui.PreReleaseOverride.ALLOW)
                     }
-                    continue
+                    recordOutcome(
+                        ObtainiumImportItemResult(
+                            index = index,
+                            packageName = packageName,
+                            appName = appName,
+                            sanitizedUrl = sanitizedUrl,
+                            host = parsedHost,
+                            overrideSource = app.overrideSource,
+                            outcome = ObtainiumItemOutcome.IMPORTED_IZZY,
+                            reasonDetail = "Matched to IzzyOnDroid"
+                        )
+                    )
+                    return@forEachIndexed
                 }
                 SpecialStoreType.NONE -> Unit
             }
 
             val binding = convertUrlToBinding(rawUrl, app.overrideSource)
             if (binding != null) {
-                val parsedSettings = parseAdditionalSettings(app.additionalSettings)
                 val filterRegex = parsedSettings.apkFilterRegex
+                val resolvedBinding = if (filterRegex != null) binding.copy(assetFilterRegex = filterRegex) else binding
+                val existing = seenPackages[packageName]
+                if (existing != null) {
+                    duplicateConflicts.add(
+                        ObtainiumDuplicateConflict(
+                            packageName = packageName,
+                            appName = appName,
+                            primaryIndex = existing.index,
+                            primarySourceLabel = existing.sourceLabel,
+                            primaryUrl = existing.sanitizedUrl,
+                            conflictingIndex = index,
+                            conflictingSourceLabel = resolvedBinding.type,
+                            conflictingUrl = sanitizedUrl,
+                            isMultiSourceConflict = existing.sourceKey != resolvedBinding.canonicalKey()
+                        )
+                    )
+                    recordOutcome(
+                        ObtainiumImportItemResult(
+                            index = index,
+                            packageName = packageName,
+                            appName = appName,
+                            sanitizedUrl = sanitizedUrl,
+                            host = parsedHost,
+                            overrideSource = app.overrideSource,
+                            outcome = ObtainiumItemOutcome.DUPLICATE_CONFLICT,
+                            reasonDetail = "Duplicate package entry (already claimed by ${existing.sourceLabel})",
+                            conflictingWithIndex = existing.index
+                        )
+                    )
+                    return@forEachIndexed
+                }
+                seenPackages[packageName] = SeenPackageClaim(
+                    index = index,
+                    sourceLabel = resolvedBinding.type,
+                    sourceKey = resolvedBinding.canonicalKey(),
+                    sanitizedUrl = sanitizedUrl
+                )
                 if (parsedSettings.includePrereleases) {
                     prefs?.setAppPreReleaseOverride(packageName, com.apkup.data.ui.PreReleaseOverride.ALLOW)
                 }
-                newBindings[packageName] = if (filterRegex != null) binding.copy(assetFilterRegex = filterRegex) else binding
+                newBindings[packageName] = resolvedBinding
                 importedPackages.add(packageName)
+                recordOutcome(
+                    ObtainiumImportItemResult(
+                        index = index,
+                        packageName = packageName,
+                        appName = appName,
+                        sanitizedUrl = sanitizedUrl,
+                        host = parsedHost,
+                        overrideSource = app.overrideSource,
+                        outcome = ObtainiumItemOutcome.IMPORTED_INSTALLED,
+                        reasonDetail = "Mapped to ${resolvedBinding.type} (${resolvedBinding.repo})"
+                    )
+                )
             } else {
                 skipped++
-                val host = runCatching { URI.create(rawUrl).host?.lowercase(Locale.ROOT) }
-                    .getOrNull()
-                    ?.takeIf { it.isNotBlank() }
-                if (host != null) {
-                    unsupportedDomains.add(host)
+                val unsafeOrInvalid = isUnsafeOrInvalidUrl(rawUrl, parsedHost)
+                val isApkMirror = !unsafeOrInvalid &&
+                    (isApkMirrorHost(parsedHost) || app.overrideSource?.contains("apkmirror", ignoreCase = true) == true)
+                if (isApkMirror) {
+                    apkMirrorCount++
                 }
+                if (parsedHost.isNotBlank()) {
+                    unsupportedDomains.add(parsedHost)
+                }
+                val outcome = when {
+                    unsafeOrInvalid -> ObtainiumItemOutcome.INVALID_OR_UNSAFE_URL
+                    isApkMirror -> ObtainiumItemOutcome.UNSUPPORTED_APKMIRROR
+                    else -> ObtainiumItemOutcome.UNSUPPORTED_SOURCE
+                }
+                recordOutcome(
+                    ObtainiumImportItemResult(
+                        index = index,
+                        packageName = packageName,
+                        appName = appName,
+                        sanitizedUrl = sanitizedUrl,
+                        host = parsedHost,
+                        overrideSource = app.overrideSource,
+                        outcome = outcome,
+                        reasonDetail = when (outcome) {
+                            ObtainiumItemOutcome.UNSUPPORTED_APKMIRROR -> "APKMirror URL is not importable as an Obtainium binding"
+                            ObtainiumItemOutcome.INVALID_OR_UNSAFE_URL -> "Invalid or unsafe URL"
+                            else -> "Unsupported source domain ($parsedHost)"
+                        }
+                    )
+                )
             }
         }
 
@@ -477,8 +1199,125 @@ object ObtainiumManager {
             importedPackages = importedPackages,
             detectedFDroidCount = fdroidCount,
             detectedIzzyCount = izzyCount,
-            unsupportedDomains = unsupportedDomains.toList()
+            unsupportedDomains = unsupportedDomains.toList(),
+            duplicateConflictsCount = duplicateConflicts.size,
+            duplicateConflicts = duplicateConflicts,
+            repoFingerprintConflicts = repoFingerprintConflicts,
+            trackOnlyCount = trackOnlyCount,
+            apkMirrorUnsupportedCount = apkMirrorCount,
+            itemResults = itemResults,
+            outcomeCounts = outcomeCounts
         )
+    }
+
+    /**
+     * Builds an exportable, token-redacted JSON diagnostic report for an Obtainium import preview.
+     */
+    fun buildImportDiagnosticReportJson(
+        preview: ObtainiumImportPreview,
+        rawErrorLogs: List<String> = emptyList(),
+        generatedAtMillis: Long = System.currentTimeMillis()
+    ): String {
+        val root = JsonObject().apply {
+            addProperty("reportType", "obtainium_import")
+            addProperty("generatedAtMillis", generatedAtMillis)
+            add(
+                "summary",
+                JsonObject().apply {
+                    addProperty("totalEntries", preview.totalEntries)
+                    addProperty("importedInstalledCount", preview.matchedInstalledBindings.size)
+                    addProperty("importedFDroidCount", preview.matchedFDroidInstalledApps.size)
+                    addProperty("importedIzzyCount", preview.matchedIzzyInstalledApps.size)
+                    addProperty("watchlistCandidateCount", preview.uninstalledCandidateApps.size)
+                    addProperty("customFDroidRepoCount", preview.detectedFDroidRepos.size)
+                    addProperty("duplicateConflictCount", preview.duplicateConflicts.size)
+                    addProperty("repoFingerprintConflictCount", preview.repoFingerprintConflicts.size)
+                    addProperty("skippedCount", preview.skippedEntriesCount)
+                    addProperty("reconciliationValid", preview.isReconciliationValid)
+                    addProperty("enableOfficialFDroid", preview.enableOfficialFDroid)
+                    addProperty("enableIzzyOnDroid", preview.enableIzzyOnDroid)
+                }
+            )
+            add(
+                "outcomeCounts",
+                JsonObject().apply {
+                    ObtainiumItemOutcome.entries.forEach { outcome ->
+                        addProperty(outcome.name, preview.outcomeCounts[outcome] ?: 0)
+                    }
+                }
+            )
+            add(
+                "duplicateConflicts",
+                JsonArray().apply {
+                    preview.duplicateConflicts.forEach { conflict ->
+                        add(
+                            JsonObject().apply {
+                                addProperty("packageName", conflict.packageName)
+                                addProperty("appName", conflict.appName)
+                                addProperty("primaryIndex", conflict.primaryIndex)
+                                addProperty("primarySourceLabel", conflict.primarySourceLabel)
+                                addProperty("primaryUrl", redactDiagnosticUrl(conflict.primaryUrl))
+                                addProperty("conflictingIndex", conflict.conflictingIndex)
+                                addProperty("conflictingSourceLabel", conflict.conflictingSourceLabel)
+                                addProperty("conflictingUrl", redactDiagnosticUrl(conflict.conflictingUrl))
+                                addProperty("isMultiSourceConflict", conflict.isMultiSourceConflict)
+                            }
+                        )
+                    }
+                }
+            )
+            add(
+                "repoFingerprintConflicts",
+                JsonArray().apply {
+                    preview.repoFingerprintConflicts.forEach { fpConflict ->
+                        add(
+                            JsonObject().apply {
+                                addProperty("normalizedBaseUrl", redactDiagnosticUrl(fpConflict.normalizedBaseUrl))
+                                addProperty("primaryName", fpConflict.primaryName)
+                                addProperty("primaryFingerprint", fpConflict.primaryFingerprint)
+                                addProperty("conflictingName", fpConflict.conflictingName)
+                                addProperty("conflictingFingerprint", fpConflict.conflictingFingerprint)
+                                addProperty("primaryIndex", fpConflict.primaryIndex)
+                                addProperty("conflictingIndex", fpConflict.conflictingIndex)
+                            }
+                        )
+                    }
+                }
+            )
+            add(
+                "itemResults",
+                JsonArray().apply {
+                    preview.itemResults.forEach { item ->
+                        add(
+                            JsonObject().apply {
+                                addProperty("index", item.index)
+                                addProperty("packageName", item.packageName)
+                                addProperty("appName", item.appName)
+                                addProperty("sanitizedUrl", redactDiagnosticUrl(item.sanitizedUrl))
+                                addProperty("host", item.host)
+                                if (item.overrideSource != null) {
+                                    addProperty("overrideSource", item.overrideSource)
+                                }
+                                addProperty("outcome", item.outcome.name)
+                                addProperty("reasonDetail", redactDiagnosticSecrets(item.reasonDetail))
+                                if (item.conflictingWithIndex != null) {
+                                    addProperty("conflictingWithIndex", item.conflictingWithIndex)
+                                }
+                            }
+                        )
+                    }
+                }
+            )
+            add(
+                "logs",
+                JsonArray().apply {
+                    rawErrorLogs.forEach { line ->
+                        add(redactDiagnosticSecrets(line))
+                    }
+                }
+            )
+        }
+        return gson.toJson(root)
     }
 
     fun exportObtainium(
