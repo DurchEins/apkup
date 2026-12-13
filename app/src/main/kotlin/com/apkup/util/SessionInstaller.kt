@@ -321,30 +321,44 @@ class SessionInstaller internal constructor(
         return verifiedParts to tempVerifyDir
     }
 
-    private fun handleIntegrityAbort(id: Int, error: ApkIntegrityException, showSnack: Boolean) {
+    private fun handleIntegrityAbort(id: Int, packageName: String, error: ApkIntegrityException, showSnack: Boolean) {
         Log.e("SessionInstaller", "Blocked unsafe APK installation ($id, reason=${error.reason}): ${error.message}")
-        val failureReason = if (error.reason == ApkIntegrityException.Reason.SIGNATURE_MISMATCH) {
-            InstallFailureReason.SIGNATURE_MISMATCH
-        } else {
-            InstallFailureReason.GENERIC
+        val failureReason = when (error.reason) {
+            ApkIntegrityException.Reason.SIGNATURE_MISMATCH -> InstallFailureReason.SIGNATURE_MISMATCH
+            ApkIntegrityException.Reason.INVALID_ARCHIVE -> InstallFailureReason.INTEGRITY_INVALID_ARCHIVE
+            ApkIntegrityException.Reason.HASH_MISMATCH -> InstallFailureReason.INTEGRITY_HASH_MISMATCH
+            ApkIntegrityException.Reason.PACKAGE_MISMATCH -> InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH
+            ApkIntegrityException.Reason.VERSION_DOWNGRADE -> InstallFailureReason.INTEGRITY_DOWNGRADE
         }
+        val msgRes = when (error.reason) {
+            ApkIntegrityException.Reason.HASH_MISMATCH -> R.string.install_error_hash_mismatch
+            ApkIntegrityException.Reason.VERSION_DOWNGRADE -> R.string.install_error_downgrade_blocked
+            ApkIntegrityException.Reason.SIGNATURE_MISMATCH -> R.string.install_failure_signature_mismatch
+            else -> R.string.install_error_integrity_failed
+        }
+        val resolvedMsg = runCatching {
+            val str = stringer ?: return@runCatching null
+            if (error.reason == ApkIntegrityException.Reason.SIGNATURE_MISMATCH) {
+                str.get(msgRes, packageName)
+            } else {
+                str.get(msgRes)
+            }
+        }.getOrNull()
         installLog.emitStatus(
             AppInstallStatus(
                 success = false,
                 id = id,
                 snack = showSnack && failureReason == InstallFailureReason.SIGNATURE_MISMATCH,
-                failureReason = failureReason
+                failureReason = failureReason,
+                packageName = packageName,
+                userMessage = resolvedMsg,
+                technicalDetail = "${error.reason}: ${error.message.orEmpty()}"
             )
         )
         if (showSnack && failureReason != InstallFailureReason.SIGNATURE_MISMATCH) {
             val snack = snackBar
             val str = stringer
             if (snack != null && str != null) {
-                val msgRes = when (error.reason) {
-                    ApkIntegrityException.Reason.HASH_MISMATCH -> R.string.install_error_hash_mismatch
-                    ApkIntegrityException.Reason.VERSION_DOWNGRADE -> R.string.install_error_downgrade_blocked
-                    else -> R.string.install_error_integrity_failed
-                }
                 snack.snackBar(scope, TextSnack(str.get(msgRes), visualType = com.apkup.data.snack.SnackVisualType.ERROR))
             }
         }
@@ -357,14 +371,14 @@ class SessionInstaller internal constructor(
     ): Boolean {
         installLog.beginInstall(id)
         if (parts.isEmpty()) {
-            installLog.emitStatus(AppInstallStatus(false, id, snack = true))
+            installLog.emitStatus(AppInstallStatus(false, id, snack = true, packageName = packageName))
             throw IOException("No installation parts provided for $packageName")
         }
 
         val (verifiedParts, tempVerifyDir) = try {
             prepareAndVerifyParts(id, packageName, parts, emitProgress = false)
         } catch (sec: ApkIntegrityException) {
-            handleIntegrityAbort(id, sec, showSnack = true)
+            handleIntegrityAbort(id, packageName, sec, showSnack = true)
             return false
         }
 
@@ -378,17 +392,25 @@ class SessionInstaller internal constructor(
                     }
                     val failure = shizukuResult.exceptionOrNull()
                     if (failure is ApkIntegrityException) {
-                        handleIntegrityAbort(id, failure, showSnack = true)
+                        handleIntegrityAbort(id, packageName, failure, showSnack = true)
                         return false
                     }
                     if (failure is SecurityException) {
                         Log.e("SessionInstaller", "Security rejection during Shizuku install; refusing fallback", failure)
-                        installLog.emitStatus(AppInstallStatus(false, id, snack = true))
+                        installLog.emitStatus(
+                            AppInstallStatus(
+                                success = false,
+                                id = id,
+                                snack = true,
+                                packageName = packageName,
+                                technicalDetail = failure.message
+                            )
+                        )
                         return false
                     }
                     if (shizukuResult.isSuccess) {
                         val succeeded = shizukuResult.getOrDefault(false)
-                        installLog.emitStatus(AppInstallStatus(succeeded, id, snack = true))
+                        installLog.emitStatus(AppInstallStatus(succeeded, id, snack = true, packageName = packageName))
                         return succeeded
                     } else {
                         Log.w("SessionInstaller", "Shizuku installation failed; trying fallback installer")
@@ -413,14 +435,22 @@ class SessionInstaller internal constructor(
             val fallbackOverride = packageInstallerFallbackOverride
             if (fallbackOverride != null) {
                 val result = fallbackOverride(id, packageName, verifiedParts)
-                installLog.emitStatus(AppInstallStatus(result, id, snack = true))
+                installLog.emitStatus(AppInstallStatus(result, id, snack = true, packageName = packageName))
                 return result
             }
             val result = withTimeoutOrNull(120_000L) {
                 installWithPackageInstaller(id, packageName, verifiedParts)
             } ?: run {
                 finish(id)
-                installLog.emitStatus(AppInstallStatus(false, id, snack = true))
+                installLog.emitStatus(
+                    AppInstallStatus(
+                        success = false,
+                        id = id,
+                        snack = true,
+                        packageName = packageName,
+                        technicalDetail = "PackageInstaller session timed out after 120s"
+                    )
+                )
                 false
             }
             return result
@@ -453,11 +483,13 @@ class SessionInstaller internal constructor(
         val (verifiedParts, tempVerifyDir) = try {
             prepareAndVerifyParts(id, packageName, parts, emitProgress = false)
         } catch (sec: ApkIntegrityException) {
-            handleIntegrityAbort(id, sec, showSnack = false)
+            handleIntegrityAbort(id, packageName, sec, showSnack = false)
             return false
         } catch (e: Exception) {
             Log.w("SessionInstaller", "Silent pre-install verification failed", e)
-            installLog.emitStatus(AppInstallStatus(false, id, snack = false))
+            installLog.emitStatus(
+                AppInstallStatus(false, id, snack = false, packageName = packageName, technicalDetail = e.message)
+            )
             return false
         }
 
@@ -468,15 +500,17 @@ class SessionInstaller internal constructor(
                 }
                 val shizukuError = shizukuResult.exceptionOrNull()
                 if (shizukuError is ApkIntegrityException) {
-                    handleIntegrityAbort(id, shizukuError, showSnack = false)
+                    handleIntegrityAbort(id, packageName, shizukuError, showSnack = false)
                     return false
                 }
                 if (shizukuError is SecurityException) {
-                    installLog.emitStatus(AppInstallStatus(false, id, snack = false))
+                    installLog.emitStatus(
+                        AppInstallStatus(false, id, snack = false, packageName = packageName, technicalDetail = shizukuError.message)
+                    )
                     return false
                 }
                 if (shizukuResult.isSuccess && shizukuResult.getOrDefault(false)) {
-                    installLog.emitStatus(AppInstallStatus(true, id, snack = false))
+                    installLog.emitStatus(AppInstallStatus(true, id, snack = false, packageName = packageName))
                     return true
                 }
             }
@@ -488,7 +522,7 @@ class SessionInstaller internal constructor(
                 }
             }
 
-            installLog.emitStatus(AppInstallStatus(false, id, snack = false))
+            installLog.emitStatus(AppInstallStatus(false, id, snack = false, packageName = packageName))
             return false
         } finally {
             tempVerifyDir?.let { runCatching { it.deleteRecursively() } }
@@ -529,7 +563,7 @@ class SessionInstaller internal constructor(
         )
         if (rootResult.success) {
             installLog.emitProgress(AppInstallProgress(id, 0L))
-            installLog.emitStatus(AppInstallStatus(true, id, snack = emitSnackOnResult))
+            installLog.emitStatus(AppInstallStatus(true, id, snack = emitSnackOnResult, packageName = packageName))
             return true
         }
         if (rootResult.failureReason == InstallFailureReason.SIGNATURE_MISMATCH) {
@@ -539,7 +573,9 @@ class SessionInstaller internal constructor(
                     success = false,
                     id = id,
                     snack = emitSnackOnResult,
-                    failureReason = InstallFailureReason.SIGNATURE_MISMATCH
+                    failureReason = InstallFailureReason.SIGNATURE_MISMATCH,
+                    packageName = packageName,
+                    technicalDetail = rootResult.details
                 )
             )
             return false
@@ -1019,7 +1055,8 @@ class SessionInstaller internal constructor(
             fun completeOnce(
                 success: Boolean,
                 abandonIfFailed: Boolean = false,
-                failureReason: InstallFailureReason? = null
+                failureReason: InstallFailureReason? = null,
+                technicalDetail: String? = null
             ) {
                 if (terminalHandled.compareAndSet(false, true)) {
                     val sessId = createdSessionId
@@ -1040,7 +1077,9 @@ class SessionInstaller internal constructor(
                             success = success,
                             id = id,
                             snack = true,
-                            failureReason = if (success) null else failureReason
+                            failureReason = if (success) null else failureReason,
+                            packageName = packageName,
+                            technicalDetail = if (success) null else technicalDetail?.takeIf { it.isNotBlank() }
                         )
                     )
                     safeUnregisterReceiver()
@@ -1130,7 +1169,8 @@ class SessionInstaller internal constructor(
                             completeOnce(
                                 success = false,
                                 abandonIfFailed = true,
-                                failureReason = resolveInstallFailureReason(status, message)
+                                failureReason = resolveInstallFailureReason(status, message),
+                                technicalDetail = message?.takeIf { it.isNotBlank() } ?: "PackageInstaller status=$status"
                             )
                         }
                     }

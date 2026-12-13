@@ -132,6 +132,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -180,8 +182,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.apkup.R
 import com.apkup.ui.component.CollapsibleScrollHeader
 import com.apkup.ui.component.rememberCollapsibleHeaderState
+import com.apkup.data.snack.SnackVisualType
+import com.apkup.data.snack.TextSnack
 import com.apkup.data.ui.ApkMirrorSource
 import com.apkup.data.ui.AppUpdate
+import com.apkup.data.ui.JumpToErrorAction
+import com.apkup.data.ui.UpdateFailure
+import com.apkup.data.ui.applyInstallStatusToFailures
 import com.apkup.data.ui.cleanChangelogSpeechText
 import com.apkup.data.ui.cleanChangelogText
 import com.apkup.data.ui.FDroidSource
@@ -189,6 +196,7 @@ import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.CodebergSource
 import com.apkup.data.ui.CustomFDroidSource
 import com.apkup.data.ui.GitLabSource
+import com.apkup.data.ui.isUpdateFailed
 import com.apkup.data.ui.isWatchedApp
 import com.apkup.data.ui.InstallOrigin
 import com.apkup.data.ui.IzzyOnDroidSource
@@ -196,9 +204,11 @@ import com.apkup.data.ui.Link
 import com.apkup.data.ui.PlaySource
 import com.apkup.data.ui.Source
 import com.apkup.data.ui.hasPotentialSignatureConflict
+import com.apkup.data.ui.resolveJumpToErrorAction
 import com.apkup.service.DownloadTaskState
 import com.apkup.ui.component.AppEmptyState
 import com.apkup.ui.component.GrandFestivalEmptyState
+import com.apkup.ui.component.InstallFailureDetailsSheet
 import com.apkup.ui.component.MultiSourceScanTray
 import com.apkup.ui.component.ScanSourceStatus
 import com.apkup.ui.component.LoadingImageApp
@@ -651,21 +661,33 @@ fun UpdatesScreenSuccess(
 	onOpenHistory: (() -> Unit)? = null
 ) {
 	val installLog: InstallLog = koinInject()
-	var failedUpdateIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
+	val snackBar: com.apkup.util.SnackBar = koinInject()
+	val snackScope = rememberCoroutineScope()
+	val copiedDetailsMsg = stringResource(R.string.install_failure_copied_snack)
+	val latestUpdates by rememberUpdatedState(updates)
+	var failedUpdates by remember { mutableStateOf<Map<String, UpdateFailure>>(emptyMap()) }
 	var jumpToErrorTick by remember { mutableIntStateOf(0) }
+	var jumpTargetPackage by remember { mutableStateOf<String?>(null) }
+	var highlightedFailurePackage by remember { mutableStateOf<String?>(null) }
+	var showFailureSheet by remember { mutableStateOf(false) }
 	LaunchedEffect(installLog) {
 		installLog.status().collect { status ->
-			failedUpdateIds = if (status.success) {
-				failedUpdateIds - status.id
-			} else if (status.id != 0) {
-				failedUpdateIds + status.id
-			} else {
-				failedUpdateIds
-			}
+			failedUpdates = applyInstallStatusToFailures(failedUpdates, status, latestUpdates)
 		}
 	}
 	LaunchedEffect(isChecking) {
-		if (isChecking) failedUpdateIds = emptySet()
+		if (isChecking) {
+			failedUpdates = emptyMap()
+			highlightedFailurePackage = null
+			showFailureSheet = false
+		}
+	}
+	val isReducedMotionHighlight = ApkUpTheme.isReducedMotion
+	LaunchedEffect(highlightedFailurePackage, jumpToErrorTick) {
+		if (highlightedFailurePackage != null) {
+			delay(if (isReducedMotionHighlight) 1200L else 1800L)
+			highlightedFailurePackage = null
+		}
 	}
 
 	val context = LocalContext.current
@@ -1284,7 +1306,9 @@ fun UpdatesScreenSuccess(
 					scrollResetKey = Triple(sortOrder, selectedSourceFilter, searchQuery.trim()),
 					activeTasksMap = activeTasksMap,
 					readyUpdateIds = readyUpdateIds,
-					failedUpdateIds = failedUpdateIds,
+					failedUpdates = failedUpdates,
+					highlightedFailurePackage = highlightedFailurePackage,
+					jumpTargetPackage = jumpTargetPackage,
 					jumpToErrorTick = jumpToErrorTick,
 					extraBottomPadding = 0.dp,
 					handler = handler,
@@ -1302,13 +1326,11 @@ fun UpdatesScreenSuccess(
 	}
 	}
 
-	val hasVisibleFailedItem = remember(failedUpdateIds, displayedUpdates) {
-		failedUpdateIds.isNotEmpty() && displayedUpdates.any { it.id in failedUpdateIds }
-	}
+	val hasAnyFailedItem = failedUpdates.isNotEmpty()
 	val isReducedMotionDock = ApkUpTheme.isReducedMotion
 
 	AnimatedVisibility(
-		visible = hasVisibleFailedItem && !isSelectionMode,
+		visible = hasAnyFailedItem && !isSelectionMode,
 		enter = if (isReducedMotionDock) fadeIn(tween(80)) else slideInVertically { it } + fadeIn(),
 		exit = if (isReducedMotionDock) fadeOut(tween(80)) else slideOutVertically { it } + fadeOut(),
 		modifier = Modifier
@@ -1317,16 +1339,30 @@ fun UpdatesScreenSuccess(
 			.padding(bottom = 96.dp)
 	) {
 		Surface(
-			onClick = { jumpToErrorTick++ },
+			onClick = {
+				when (val action = resolveJumpToErrorAction(failedUpdates, displayedUpdates)) {
+					is JumpToErrorAction.ScrollAndOpenSingle -> {
+						jumpTargetPackage = action.update.packageName
+						highlightedFailurePackage = action.update.packageName
+						jumpToErrorTick++
+						showFailureSheet = true
+					}
+					is JumpToErrorAction.OpenFailureSheet -> {
+						showFailureSheet = true
+					}
+					JumpToErrorAction.None -> Unit
+				}
+			},
 			shape = CircleShape,
 			color = MaterialTheme.colorScheme.errorContainer,
 			contentColor = MaterialTheme.colorScheme.onErrorContainer,
 			tonalElevation = 4.dp,
 			shadowElevation = 6.dp,
-			border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+			border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+			modifier = Modifier.heightIn(min = 48.dp)
 		) {
 			Row(
-				modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+				modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(6.dp)
 			) {
@@ -1336,13 +1372,64 @@ fun UpdatesScreenSuccess(
 					modifier = Modifier.size(16.dp)
 				)
 				Text(
-					text = stringResource(R.string.updates_jump_to_error),
+					text = if (failedUpdates.size <= 1) {
+						stringResource(R.string.updates_jump_to_error)
+					} else {
+						stringResource(R.string.updates_jump_to_error_count, failedUpdates.size)
+					},
 					style = MaterialTheme.typography.labelLarge,
 					fontWeight = FontWeight.SemiBold
 				)
 			}
 		}
 	}
+	}
+
+	if (showFailureSheet && failedUpdates.isNotEmpty()) {
+		val orderedFailures = remember(failedUpdates) {
+			failedUpdates.values.sortedByDescending { it.timestampMs }
+		}
+		InstallFailureDetailsSheet(
+			failures = orderedFailures,
+			displayedUpdates = displayedUpdates,
+			allUpdates = updates,
+			onDismiss = { showFailureSheet = false },
+			onDismissFailure = { failure ->
+				failedUpdates = failedUpdates - failure.stableKey
+				if (failedUpdates.isEmpty()) showFailureSheet = false
+			},
+			onDismissAll = {
+				failedUpdates = emptyMap()
+				highlightedFailurePackage = null
+				showFailureSheet = false
+			},
+			onShowInList = { targetUpdate ->
+				if (displayedUpdates.none { it.packageName == targetUpdate.packageName }) {
+					searchQuery = ""
+					searchExpanded = false
+					selectedSourceFilter = null
+				}
+				jumpTargetPackage = targetUpdate.packageName
+				highlightedFailurePackage = targetUpdate.packageName
+				jumpToErrorTick++
+				showFailureSheet = false
+			},
+			onRetry = { targetUpdate ->
+				val failureForTarget = failedUpdates[targetUpdate.packageName]
+					?: orderedFailures.firstOrNull { it.updateId == targetUpdate.id }
+				showFailureSheet = false
+				if (failureForTarget?.isSaveOnly == true) {
+					requestSaveApkSingle(targetUpdate)
+				} else {
+					requestInstallSingle(targetUpdate)
+				}
+			},
+			onCopiedDetails = {
+				snackScope.launch {
+					snackBar.emit(TextSnack(copiedDetailsMsg, visualType = SnackVisualType.INFO))
+				}
+			}
+		)
 	}
 
 	if (showQueueSheet) {
@@ -3189,7 +3276,9 @@ private fun UpdatesList(
 	scrollResetKey: Any = Unit,
 	activeTasksMap: Map<Int, DownloadTaskState> = emptyMap(),
 	readyUpdateIds: Set<Int> = emptySet(),
-	failedUpdateIds: Set<Int> = emptySet(),
+	failedUpdates: Map<String, UpdateFailure> = emptyMap(),
+	highlightedFailurePackage: String? = null,
+	jumpTargetPackage: String? = null,
 	jumpToErrorTick: Int = 0,
 	extraBottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
 	handler: UriHandler,
@@ -3215,9 +3304,14 @@ private fun UpdatesList(
 			gridState.scrollToItem(0)
 		}
 	}
-	LaunchedEffect(jumpToErrorTick) {
+	LaunchedEffect(jumpToErrorTick, jumpTargetPackage) {
 		if (jumpToErrorTick > 0) {
-			val idx = updates.indexOfFirst { it.id in failedUpdateIds }
+			val targetPkg = jumpTargetPackage
+			val idx = if (!targetPkg.isNullOrBlank()) {
+				updates.indexOfFirst { it.packageName == targetPkg }
+			} else {
+				updates.indexOfFirst { isUpdateFailed(it, failedUpdates) }
+			}
 			if (idx >= 0) {
 				gridState.animateScrollToItem(idx)
 			}
@@ -3249,7 +3343,8 @@ private fun UpdatesList(
 				val liveTask = activeTasksMap[update.id]
 					?: activeTasksMap.values.firstOrNull { it.packageName == update.packageName }
 				val isCachedReady = update.id in readyUpdateIds || update.alternativeUpdates.any { it.id in readyUpdateIds }
-				val isFailed = update.id in failedUpdateIds
+				val isFailed = isUpdateFailed(update, failedUpdates)
+				val isFailureHighlighted = highlightedFailurePackage == update.packageName
 				val effInstalling = liveTask?.let { it.isInstalling || !it.isQueued } ?: update.isInstalling
 				val effQueued = liveTask?.isQueued ?: update.isQueued
 				val isSelectable = !effInstalling && !effQueued
@@ -3268,6 +3363,7 @@ private fun UpdatesList(
 						liveTask = liveTask,
 						isCachedReady = isCachedReady,
 						isFailed = isFailed,
+						isFailureHighlighted = isFailureHighlighted,
 						isSelectionMode = isSelectionMode,
 						isSelected = isSelected,
 						isSelectable = isSelectable,
@@ -3424,6 +3520,7 @@ internal fun UpdateCard(
 	liveTask: DownloadTaskState? = null,
 	isCachedReady: Boolean = false,
 	isFailed: Boolean = false,
+	isFailureHighlighted: Boolean = false,
 	isSelectionMode: Boolean = false,
 	isSelected: Boolean = false,
 	isSelectable: Boolean = true,
@@ -3493,14 +3590,19 @@ internal fun UpdateCard(
 		shape = cardShape,
 		color = when {
 			isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+			isFailureHighlighted -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.48f)
 			isFailed -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.28f)
 			else -> MaterialTheme.colorScheme.surfaceContainerLow
 		},
 		border = BorderStroke(
-			width = if (isSelected || isFailed || highContrast) 1.5.dp else 1.dp,
+			width = when {
+				isFailureHighlighted -> 2.5.dp
+				isSelected || isFailed || highContrast -> 1.5.dp
+				else -> 1.dp
+			},
 			color = when {
 				isSelected -> MaterialTheme.colorScheme.primary
-				isFailed -> MaterialTheme.colorScheme.error
+				isFailureHighlighted || isFailed -> MaterialTheme.colorScheme.error
 				highContrast -> MaterialTheme.colorScheme.outlineVariant
 				else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
 			}
