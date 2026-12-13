@@ -1,5 +1,6 @@
 [versions]
 agp = "9.5.3"
+apksig = "9.5.3"
 kotlinCompose = "2.5.0"
 protobuf = "4.36.2"
 
@@ -63,6 +64,7 @@ koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin" }
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
 shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
+android-apksig = { module = "com.android.tools.build:apksig", version.ref = "apksig" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espressoCore" }
