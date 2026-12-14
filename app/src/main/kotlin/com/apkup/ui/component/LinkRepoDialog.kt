@@ -87,6 +87,7 @@ import com.apkup.repository.CodebergRepository
 import com.apkup.repository.GitHubRepository
 import com.apkup.repository.GitLabRepository
 import com.apkup.repository.RepoHostValidator
+import com.apkup.di.createScopedLanTestClient
 import com.apkup.repository.RepoMappingManager
 import com.apkup.ui.theme.ApkUpTheme
 import com.apkup.util.SnackBar
@@ -96,6 +97,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import org.koin.compose.koinInject
 import java.io.File
 import java.util.Locale
@@ -111,7 +113,8 @@ fun LinkRepoDialog(
     gitLabRepository: GitLabRepository = koinInject(),
     codebergRepository: CodebergRepository = koinInject(),
     sourceAutoDiscoveryManager: SourceAutoDiscoveryManager = koinInject(),
-    snackBar: SnackBar = koinInject()
+    snackBar: SnackBar = koinInject(),
+    okHttpClient: OkHttpClient = koinInject()
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -151,7 +154,7 @@ fun LinkRepoDialog(
         testResult = null
         testJob = coroutineScope.launch {
             try {
-                val res = runTest(context, binding, gitHubRepository, gitLabRepository, codebergRepository)
+                val res = runTest(context, binding, gitHubRepository, gitLabRepository, codebergRepository, okHttpClient)
                 testResult = res
             } finally {
                 isTesting = false
@@ -1366,21 +1369,32 @@ internal fun buildBinding(
     return null
 }
 
-private suspend fun runTest(
+internal suspend fun runTest(
     context: Context,
     binding: RepoBinding,
     gitHubRepository: GitHubRepository,
     gitLabRepository: GitLabRepository,
-    codebergRepository: CodebergRepository
+    codebergRepository: CodebergRepository,
+    baseOkHttpClient: OkHttpClient
 ): LinkRepoTestResult = withContext(Dispatchers.IO) {
     try {
         if (binding.isGitLab) {
-            val release = gitLabRepository.fetchLatestRelease(binding, allowLanHost = true)
+            val testClient = createScopedLanTestClient(baseOkHttpClient, binding.resolvedHost)
+            val isLanTarget = RepoHostValidator.isLanHostOrLocalDomain(binding.resolvedHost)
+            val release = gitLabRepository.fetchLatestRelease(
+                binding = binding,
+                allowLanHost = isLanTarget,
+                clientOverride = testClient
+            )
                 ?: return@withContext LinkRepoTestResult.Error(
                     context.getString(R.string.link_repo_test_failed, "HTTP 404 / Release not found")
                 )
             val tag = release.safeTagName.ifBlank { release.safeName }
-            val apk = gitLabRepository.extractBestApkLink(release, assetFilterRegex = binding.assetFilterRegex)
+            val apk = gitLabRepository.extractBestApkLink(
+                release = release,
+                expectedHost = binding.resolvedHost,
+                assetFilterRegex = binding.assetFilterRegex
+            )
             if (apk != null) {
                 LinkRepoTestResult.Success(context.getString(R.string.link_repo_test_success, tag, apk.safeName))
             } else {
@@ -1388,7 +1402,13 @@ private suspend fun runTest(
             }
         } else {
             val release = if (binding.isCodeberg) {
-                codebergRepository.fetchLatestRelease(binding, allowLanHost = true)
+                val testClient = createScopedLanTestClient(baseOkHttpClient, binding.resolvedHost)
+                val isLanTarget = RepoHostValidator.isLanHostOrLocalDomain(binding.resolvedHost)
+                codebergRepository.fetchLatestRelease(
+                    binding = binding,
+                    allowLanHost = isLanTarget,
+                    clientOverride = testClient
+                )
             } else {
                 gitHubRepository.fetchLatestRelease(binding.repo)
             } ?: return@withContext LinkRepoTestResult.Error(

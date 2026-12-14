@@ -101,11 +101,13 @@ class GitLabRepository(
                     async(Dispatchers.IO) {
                         val outcome = requestSemaphore.withPermit {
                             val isManualCustom = repoMappingManager.hasCustomBinding(app.packageName)
-                            if (!RepoHostValidator.isAllowedRepoHost(binding.resolvedHost, allowLanHosts = isManualCustom)) {
+                            val isConfiguredLanBinding =
+                                isManualCustom && RepoHostValidator.isLanHostOrLocalDomain(binding.resolvedHost)
+                            if (!RepoHostValidator.isAllowedRepoHost(binding.resolvedHost, allowLanHosts = isConfiguredLanBinding)) {
                                 AppCheckOutcome(status = CheckStatus.SKIPPED)
                             } else {
                                 try {
-                                    val release = fetchLatestRelease(binding, allowLanHost = isManualCustom)
+                                    val release = fetchLatestRelease(binding, allowLanHost = isConfiguredLanBinding)
                                     var builtUpdate: AppUpdate? = null
                                     if (release != null) {
                                         val candidateTag = release.safeTagName.ifBlank { release.safeName }
@@ -123,7 +125,7 @@ class GitLabRepository(
                                                 val downloadUrl = resolveSafeGitLabAssetUrl(
                                                     rawUrl = apkLink.safeDirectAssetUrl.ifBlank { apkLink.safeUrl },
                                                     expectedHost = binding.resolvedHost,
-                                                    allowLanHost = isManualCustom
+                                                    allowLanHost = isConfiguredLanBinding
                                                 )
                                                 if (downloadUrl != null) {
                                                     val candidateUpdate = AppUpdate(
@@ -275,14 +277,29 @@ class GitLabRepository(
     ): String? {
         val trimmed = rawUrl.trim()
         if (trimmed.isBlank()) return null
+        val normalizedExpectedHost = RepoHostValidator.normalizeHost(expectedHost)
+        val hostForUrl = if (normalizedExpectedHost.contains(':')) "[$normalizedExpectedHost]" else normalizedExpectedHost
         val candidate = when {
             trimmed.startsWith("https://", ignoreCase = true) -> trimmed
-            trimmed.startsWith("/") && !trimmed.startsWith("//") -> "https://$expectedHost$trimmed"
+            trimmed.startsWith("/") && !trimmed.startsWith("//") -> {
+                if (hostForUrl.isEmpty()) return null
+                "https://$hostForUrl$trimmed"
+            }
             else -> return null // Never silently upgrade arbitrary http:// or scheme-relative links
         }
         val uri = runCatching { URI.create(candidate) }.getOrNull() ?: return null
-        val urlHost = uri.host?.lowercase(Locale.ROOT) ?: return null
-        if (!RepoHostValidator.isAllowedRepoHost(urlHost, allowLanHosts = allowLanHost)) {
+        if (uri.userInfo != null) return null
+        if (uri.port != -1 && uri.port != 443) return null
+        val urlHost = RepoHostValidator.normalizeHost(uri.host)
+        if (urlHost.isEmpty()) return null
+        val isAllowedHost = if (RepoHostValidator.isLanHostOrLocalDomain(urlHost)) {
+            allowLanHost &&
+                RepoHostValidator.isLanHostOrLocalDomain(normalizedExpectedHost) &&
+                urlHost == normalizedExpectedHost
+        } else {
+            RepoHostValidator.isAllowedRepoHost(urlHost, allowLanHosts = false)
+        }
+        if (!isAllowedHost) {
             return null
         }
         return candidate
@@ -343,7 +360,8 @@ class GitLabRepository(
 
     internal suspend fun fetchLatestRelease(
         binding: RepoBinding,
-        allowLanHost: Boolean = false
+        allowLanHost: Boolean = false,
+        clientOverride: OkHttpClient? = null
     ): GitLabReleaseDto? = withContext(Dispatchers.IO) {
         val host = binding.resolvedHost.trim().lowercase(Locale.ROOT)
         if (!RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = allowLanHost)) {
@@ -386,7 +404,7 @@ class GitLabRepository(
             requestBuilder.header("If-None-Match", cached.etag)
         }
 
-        okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
+        (clientOverride ?: okHttpClient).newCall(requestBuilder.build()).execute().use { response ->
             val cooldownMs = if (host.equals("gitlab.com", ignoreCase = true)) {
                 com.apkup.util.SourceHealthTracker.recordRateLimitHeaders(
                     sourceName = GitLabSource.name,

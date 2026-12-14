@@ -222,4 +222,68 @@ class CodebergRepositoryTest {
         assertEquals(1, result.updates.size)
         assertEquals("org.example.port443", result.updates.single().packageName)
     }
+
+    @Test
+    fun updatesRejectsLanAssetsForPublicCustomBindingAndAllowsOnlyExactLanHostForSavedLanBinding() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val manager = RepoMappingManager(context = null, prefs = prefs, gson = Gson())
+        manager.setCustomBinding("org.cb.public.lanip", RepoBinding(type = "codeberg", repo = "org/app1", host = "codeberg.org"))
+        manager.setCustomBinding("org.cb.public.local", RepoBinding(type = "codeberg", repo = "org/app2", host = "codeberg.org"))
+        manager.setCustomBinding("org.cb.public.cdn", RepoBinding(type = "codeberg", repo = "org/app3", host = "codeberg.org"))
+        manager.setCustomBinding("org.cb.lan.exact", RepoBinding(type = "codeberg", repo = "team/app4", host = "192.168.1.50"))
+        manager.setCustomBinding("org.cb.lan.other", RepoBinding(type = "codeberg", repo = "team/app5", host = "192.168.1.50"))
+        manager.setCustomBinding("org.cb.lan.local", RepoBinding(type = "codeberg", repo = "team/app6", host = "192.168.1.50"))
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val url = chain.request().url.toString()
+                val downloadUrl = when {
+                    url.contains("app1") -> "https://192.168.1.1/attachments/bad1.apk"
+                    url.contains("app2") -> "https://router.local/attachments/bad2.apk"
+                    url.contains("app3") -> "https://cdn.example.org/attachments/good-cdn.apk"
+                    url.contains("app4") -> "https://192.168.1.50/attachments/good-lan.apk"
+                    url.contains("app5") -> "https://192.168.1.99/attachments/bad-other-lan.apk"
+                    else -> "https://router.local/attachments/bad-other-local.apk"
+                }
+                val body = """
+                    [
+                      {
+                        "tag_name": "v2.0.0",
+                        "draft": false,
+                        "prerelease": false,
+                        "assets": [
+                          {
+                            "name": "app-2.0.0.apk",
+                            "size": 1024,
+                            "browser_download_url": "$downloadUrl"
+                          }
+                        ]
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val repo = CodebergRepository(okHttpClient = client, gson = Gson(), prefs = prefs, repoMappingManager = manager)
+        val result = repo.updates(
+            listOf(
+                AppInstalled(name = "PubLanIp", packageName = "org.cb.public.lanip", version = "1.0.0", versionCode = 10L),
+                AppInstalled(name = "PubLocal", packageName = "org.cb.public.local", version = "1.0.0", versionCode = 10L),
+                AppInstalled(name = "PubCdn", packageName = "org.cb.public.cdn", version = "1.0.0", versionCode = 10L),
+                AppInstalled(name = "LanExact", packageName = "org.cb.lan.exact", version = "1.0.0", versionCode = 10L),
+                AppInstalled(name = "LanOther", packageName = "org.cb.lan.other", version = "1.0.0", versionCode = 10L),
+                AppInstalled(name = "LanLocal", packageName = "org.cb.lan.local", version = "1.0.0", versionCode = 10L)
+            )
+        ).first()
+
+        val updatedPackages = result.updates.map { it.packageName }.toSet()
+        assertEquals(setOf("org.cb.public.cdn", "org.cb.lan.exact"), updatedPackages)
+    }
 }

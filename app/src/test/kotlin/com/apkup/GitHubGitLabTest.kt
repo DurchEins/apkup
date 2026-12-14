@@ -11,6 +11,7 @@ import com.apkup.data.ui.AppInstalled
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.GitHubRepository
+import com.apkup.repository.GitLabRepository
 import com.apkup.repository.KnownRepoEntry
 import com.apkup.repository.RepoMappingManager
 import com.google.gson.Gson
@@ -348,5 +349,125 @@ class GitHubGitLabTest {
         assertEquals(2, result.updates.size)
         assertEquals("2.0.0", result.updates.first { it.packageName == "com.example.one" }.version)
         assertEquals("3.1.0", result.updates.first { it.packageName == "com.example.two" }.version)
+    }
+
+    @Test
+    fun testResolveSafeGitLabAssetUrlRejectsLanUserInfoAndNon443PortsWhileBindingLanToExpectedHost() {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val repo = GitLabRepository(
+            context = null,
+            okHttpClient = OkHttpClient(),
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        // Public gitlab.com binding: rejects LAN IPs, .local hosts, userInfo, non-443 ports, and http://
+        assertNull(repo.resolveSafeGitLabAssetUrl("https://192.168.1.1:8443/app.apk", expectedHost = "gitlab.com", allowLanHost = false))
+        assertNull(repo.resolveSafeGitLabAssetUrl("https://192.168.1.1/app.apk", expectedHost = "gitlab.com", allowLanHost = false))
+        assertNull(repo.resolveSafeGitLabAssetUrl("https://router.local/app.apk", expectedHost = "gitlab.com", allowLanHost = false))
+        assertNull(repo.resolveSafeGitLabAssetUrl("https://user:pass@gitlab.com/org/repo/app.apk", expectedHost = "gitlab.com", allowLanHost = false))
+        assertNull(repo.resolveSafeGitLabAssetUrl("https://gitlab.com:8443/org/repo/app.apk", expectedHost = "gitlab.com", allowLanHost = false))
+        assertNull(repo.resolveSafeGitLabAssetUrl("http://gitlab.com/org/repo/app.apk", expectedHost = "gitlab.com", allowLanHost = false))
+        // Even if allowLanHost=true is passed with a public expectedHost, LAN assets must still be rejected
+        assertNull(repo.resolveSafeGitLabAssetUrl("https://192.168.1.1/app.apk", expectedHost = "gitlab.com", allowLanHost = true))
+
+        // Public gitlab.com binding: allows gitlab.com (implicit or :443) and public CDN/storage hosts
+        assertEquals(
+            "https://gitlab.com:443/org/repo/app.apk",
+            repo.resolveSafeGitLabAssetUrl("https://gitlab.com:443/org/repo/app.apk", expectedHost = "gitlab.com", allowLanHost = false)
+        )
+        assertEquals(
+            "https://cdn.example.org/releases/app.apk",
+            repo.resolveSafeGitLabAssetUrl("https://cdn.example.org/releases/app.apk", expectedHost = "gitlab.com", allowLanHost = false)
+        )
+
+        // Configured LAN binding (192.168.1.50): allows exact same LAN host and relative paths, rejects other LAN hosts & loopback/metadata
+        assertEquals(
+            "https://192.168.1.50/uploads/app.apk",
+            repo.resolveSafeGitLabAssetUrl("https://192.168.1.50/uploads/app.apk", expectedHost = "192.168.1.50", allowLanHost = true)
+        )
+        assertEquals(
+            "https://192.168.1.50/uploads/app.apk",
+            repo.resolveSafeGitLabAssetUrl("/uploads/app.apk", expectedHost = "192.168.1.50", allowLanHost = true)
+        )
+        assertNull(repo.resolveSafeGitLabAssetUrl("https://192.168.1.99/uploads/app.apk", expectedHost = "192.168.1.50", allowLanHost = true))
+        assertNull(repo.resolveSafeGitLabAssetUrl("https://router.local/uploads/app.apk", expectedHost = "192.168.1.50", allowLanHost = true))
+        assertNull(repo.resolveSafeGitLabAssetUrl("https://127.0.0.1/uploads/app.apk", expectedHost = "192.168.1.50", allowLanHost = true))
+        assertNull(repo.resolveSafeGitLabAssetUrl("https://169.254.169.254/uploads/app.apk", expectedHost = "192.168.1.50", allowLanHost = true))
+    }
+
+    @Test
+    fun testGitLabUpdatesRejectsLanAndUserInfoAssetsForCustomPublicBindingAndBindsLanAssetsToBindingHost() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding("org.gl.lanport", RepoBinding(type = "gitlab", repo = "org/app1", host = "gitlab.com"))
+        mappingManager.setCustomBinding("org.gl.local", RepoBinding(type = "gitlab", repo = "org/app2", host = "gitlab.com"))
+        mappingManager.setCustomBinding("org.gl.userinfo", RepoBinding(type = "gitlab", repo = "org/app3", host = "gitlab.com"))
+        mappingManager.setCustomBinding("org.gl.cdn", RepoBinding(type = "gitlab", repo = "org/app4", host = "gitlab.com"))
+        mappingManager.setCustomBinding("org.gl.lan.same", RepoBinding(type = "gitlab", repo = "team/app5", host = "192.168.1.50"))
+        mappingManager.setCustomBinding("org.gl.lan.other", RepoBinding(type = "gitlab", repo = "team/app6", host = "192.168.1.50"))
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val url = chain.request().url.toString()
+                val assetUrl = when {
+                    url.contains("app1") -> "https://192.168.1.1:8443/app.apk"
+                    url.contains("app2") -> "https://router.local/app.apk"
+                    url.contains("app3") -> "https://user:pass@gitlab.com/org/app3/app.apk"
+                    url.contains("app4") -> "https://cdn.example.org/releases/app4.apk"
+                    url.contains("app5") -> "https://192.168.1.50/team/app5/uploads/app5.apk"
+                    else -> "https://192.168.1.99/team/app6/uploads/app6.apk"
+                }
+                val body = """
+                    {
+                      "name": "v2.0.0",
+                      "tag_name": "v2.0.0",
+                      "description": "Release",
+                      "released_at": "2026-11-15T10:00:00Z",
+                      "assets": {
+                        "count": 1,
+                        "links": [
+                          {
+                            "name": "app-2.0.0.apk",
+                            "url": "$assetUrl",
+                            "direct_asset_url": "$assetUrl",
+                            "link_type": "package"
+                          }
+                        ]
+                      }
+                    }
+                """.trimIndent()
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val repo = GitLabRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        val apps = listOf(
+            AppInstalled(name = "LanPort", packageName = "org.gl.lanport", version = "1.0.0", versionCode = 10L),
+            AppInstalled(name = "Local", packageName = "org.gl.local", version = "1.0.0", versionCode = 10L),
+            AppInstalled(name = "UserInfo", packageName = "org.gl.userinfo", version = "1.0.0", versionCode = 10L),
+            AppInstalled(name = "Cdn", packageName = "org.gl.cdn", version = "1.0.0", versionCode = 10L),
+            AppInstalled(name = "LanSame", packageName = "org.gl.lan.same", version = "1.0.0", versionCode = 10L),
+            AppInstalled(name = "LanOther", packageName = "org.gl.lan.other", version = "1.0.0", versionCode = 10L)
+        )
+
+        val result = repo.updates(apps).first()
+        val updatedPackages = result.updates.map { it.packageName }.toSet()
+        assertEquals(setOf("org.gl.cdn", "org.gl.lan.same"), updatedPackages)
     }
 }
