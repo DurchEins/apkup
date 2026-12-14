@@ -1,0 +1,607 @@
+package com.apkup.repository
+
+import android.content.Context
+import android.content.ContextWrapper
+import com.apkup.data.ui.ApkMirrorSource
+import com.apkup.data.ui.AppInstalled
+import com.apkup.data.ui.AppUpdate
+import com.apkup.data.ui.CodebergSource
+import com.apkup.data.ui.CustomFDroidSource
+import com.apkup.data.ui.GitHubSource
+import com.apkup.data.ui.GitLabSource
+import com.apkup.data.ui.IzzyOnDroidSource
+import com.apkup.data.ui.Link
+import com.apkup.data.ui.PlaySource
+import com.apkup.data.ui.Source
+import com.apkup.data.ui.SourceUpdateResult
+import com.apkup.data.ui.UpdateCheckResult
+import com.apkup.data.ui.UpdatesUiState
+import com.apkup.data.ui.combineSourceResults
+import com.apkup.data.ui.isMeaningfulVersionUpgrade
+import com.apkup.prefs.InMemoryPrefsBackend
+import com.apkup.prefs.Prefs
+import com.apkup.service.ApkMirrorService
+import com.apkup.util.Badger
+import com.apkup.util.Downloader
+import com.apkup.util.InstallLog
+import com.apkup.util.SessionInstaller
+import com.apkup.util.SnackBar
+import com.apkup.util.Stringer
+import com.apkup.util.play.PlayHttpClient
+import com.apkup.viewmodel.UpdatesViewModel
+import com.google.gson.Gson
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import okhttp3.Cache
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class UpdatesRepositorySnapshotFastPathTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun createTestRepository(prefs: Prefs): UpdatesRepository {
+        val baseDir = tempFolder.newFolder("repo_base_${System.nanoTime()}")
+        val fakeContext = object : ContextWrapper(null) {
+            override fun getApplicationContext(): Context = this
+            override fun getFilesDir(): File = baseDir
+            override fun getNoBackupFilesDir(): File = baseDir
+            override fun getCacheDir(): File = baseDir
+        }
+        val httpClient = OkHttpClient.Builder().build()
+        val gson = Gson()
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val appsRepo = AppsRepository(context = fakeContext, prefs = prefs)
+        val apkMirrorService = Retrofit.Builder()
+            .client(httpClient)
+            .baseUrl("https://www.apkmirror.com")
+            .addConverterFactory(GsonConverterFactory.create(gson))
+            .build()
+            .create(ApkMirrorService::class.java)
+        return UpdatesRepository(
+            appsRepository = appsRepo,
+            apkMirrorRepository = ApkMirrorRepository(apkMirrorService, fakeContext.packageManager, httpClient),
+            playRepository = PlayRepository(
+                fakeContext,
+                PlayHttpClient(Cache(File(baseDir, "play_cache").apply { mkdirs() }, 1024L * 1024L)),
+                gson,
+                prefs
+            ),
+            izzyOnDroidRepository = IzzyOnDroidRepository(fakeContext, httpClient, gson, prefs, mappingManager),
+            gitHubRepository = GitHubRepository(fakeContext, httpClient, gson, prefs, mappingManager),
+            gitLabRepository = GitLabRepository(fakeContext, httpClient, gson, prefs, mappingManager),
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+    }
+
+    private fun buildBenchmarkDataset(appCount: Int = 200): Pair<List<AppInstalled>, List<Triple<String, Source, List<AppUpdate>>>> {
+        val installedApps = (0 until appCount).map { idx ->
+            val pkg = "com.bench.app.%03d".format(idx)
+            val installerPkg = when (idx % 4) {
+                0 -> "com.android.vending"
+                1 -> "org.fdroid.fdroid"
+                2 -> "com.apkup"
+                else -> "com.apkmirror.helper.prod"
+            }
+            AppInstalled(
+                name = "Bench App %03d".format(idx),
+                packageName = pkg,
+                version = "1.0.$idx",
+                versionCode = 100L + idx,
+                signatureSha256 = "%064x".format(idx + 1),
+                installerPackageName = installerPkg
+            )
+        }
+
+        val sourceSpecs = listOf(
+            "APKMirror" to ApkMirrorSource,
+            "Google Play" to PlaySource,
+            "F-Droid / IzzyOnDroid" to IzzyOnDroidSource,
+            "Custom F-Droid" to CustomFDroidSource,
+            "GitHub" to GitHubSource,
+            "GitLab" to GitLabSource,
+            "Codeberg" to CodebergSource
+        )
+
+        val perSourceUpdates = sourceSpecs.mapIndexed { sourceIdx, (sourceName, source) ->
+            val candidates = installedApps.mapIndexedNotNull { appIdx, app ->
+                // Realistic overlap across multiple sources so deduplication & alternatives run on ~60% of apps.
+                if ((appIdx + sourceIdx) % 3 != 0) return@mapIndexedNotNull null
+                val newCode = app.versionCode + 10L + (sourceIdx % 3)
+                AppUpdate(
+                    id = sourceIdx * 10_000 + appIdx,
+                    name = app.name,
+                    packageName = app.packageName,
+                    version = "2.${sourceIdx}.$appIdx",
+                    oldVersion = app.version,
+                    versionCode = newCode,
+                    oldVersionCode = app.versionCode,
+                    source = source,
+                    link = Link.Url("https://example.org/${source.name.lowercase()}/${app.packageName}/$newCode.apk"),
+                    installOrigin = app.installOrigin
+                )
+            }
+            Triple(sourceName, source, candidates)
+        }
+
+        return installedApps to perSourceUpdates
+    }
+
+    @Test
+    fun `batch callbacks reuse cached source snapshot and bound recomputations to at most N plus 1`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val repo = createTestRepository(prefs)
+        val (apps, sourceData) = buildBenchmarkDataset(appCount = 200)
+        val packageBatches = apps.map { it.packageName }.chunked(25) // 8 batches per source * 7 sources = 56 callbacks
+
+        val recomputations = AtomicInteger(0)
+        val emissions = CopyOnWriteArrayList<UpdateCheckResult<AppUpdate>>()
+
+        val sourceChecks: List<Pair<String, suspend (suspend (List<String>) -> Unit) -> SourceUpdateResult<AppUpdate>>> =
+            sourceData.map { (sourceName, _, updates) ->
+                sourceName to { onBatchSuccess ->
+                    packageBatches.forEach { batch ->
+                        onBatchSuccess(batch)
+                    }
+                    SourceUpdateResult(
+                        updates = updates,
+                        successfulRequests = packageBatches.size,
+                        failedRequests = 0,
+                        sourceName = sourceName
+                    )
+                }
+            }
+
+        repo.runSourceChecks(
+            appsToCheck = apps,
+            sourceChecks = sourceChecks,
+            emit = { emissions.add(it) },
+            onSnapshotRecomputed = { recomputations.incrementAndGet() }
+        )
+
+        // N = 7 sources, B = 56 batch callbacks -> at most N + 1 = 8 recomputations instead of 64.
+        assertEquals(sourceData.size + 1, recomputations.get())
+        assertTrue(emissions.isNotEmpty())
+        assertFalse(emissions.last().isChecking)
+        assertEquals(200, emissions.last().checkedApps)
+        assertEquals(200, emissions.last().totalApps)
+        assertTrue(emissions.last().updates.isNotEmpty())
+    }
+
+    @Test
+    fun `redundant batch callbacks without visible progress or active source change are suppressed`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val repo = createTestRepository(prefs)
+        val apps = (1..20).map { idx ->
+            AppInstalled(
+                name = "App $idx",
+                packageName = "com.example.app$idx",
+                version = "1.0",
+                versionCode = 1L,
+                signatureSha256 = "aa".repeat(32)
+            )
+        }
+        val firstSourceFinishedBatches = CompletableDeferred<Unit>()
+        val releaseSecondSource = CompletableDeferred<Unit>()
+        val emissions = CopyOnWriteArrayList<UpdateCheckResult<AppUpdate>>()
+
+        val sourceChecks: List<Pair<String, suspend (suspend (List<String>) -> Unit) -> SourceUpdateResult<AppUpdate>>> = listOf(
+            "APKMirror" to { onBatchSuccess ->
+                // Source 1 completes 4 batches while Source 2 has 0 batches -> visibleCheckedApps stays 0
+                // and activeSourceName stays "APKMirror" (already emitted initially).
+                apps.map { it.packageName }.chunked(5).forEach { batch ->
+                    onBatchSuccess(batch)
+                }
+                firstSourceFinishedBatches.complete(Unit)
+                releaseSecondSource.await()
+                SourceUpdateResult(emptyList(), successfulRequests = 4, failedRequests = 0, sourceName = "APKMirror")
+            },
+            "Google Play" to { onBatchSuccess ->
+                firstSourceFinishedBatches.await()
+                // Before Source 2 reports anything, only the initial emission should exist.
+                assertEquals(1, emissions.size)
+                // Now Source 2 reports first 5 apps -> activeSourceName changes to "Google Play" and visibleCheckedApps becomes 5.
+                onBatchSuccess(apps.take(5).map { it.packageName })
+                // Repeating the exact same batch must not emit a duplicate progress event.
+                onBatchSuccess(apps.take(5).map { it.packageName })
+                val countAfterDuplicate = emissions.size
+                assertEquals(2, countAfterDuplicate)
+                releaseSecondSource.complete(Unit)
+                SourceUpdateResult(emptyList(), successfulRequests = 2, failedRequests = 0, sourceName = "Google Play")
+            }
+        )
+
+        repo.runSourceChecks(
+            appsToCheck = apps,
+            sourceChecks = sourceChecks,
+            emit = { emissions.add(it) }
+        )
+
+        // Initial (1) + Source 2 first batch (1) + 2 source completions (2) = 4 total emissions.
+        assertEquals(4, emissions.size)
+    }
+
+    @Test
+    fun `delayed batch callback after source completion never overwrites newer updates list`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val repo = createTestRepository(prefs)
+        val apps = listOf(
+            AppInstalled(name = "Alpha", packageName = "com.example.alpha", version = "1.0", versionCode = 1L),
+            AppInstalled(name = "Beta", packageName = "com.example.beta", version = "1.0", versionCode = 1L)
+        )
+        val alphaUpdate = AppUpdate(
+            id = 101,
+            name = "Alpha",
+            packageName = "com.example.alpha",
+            version = "2.0",
+            oldVersion = "1.0",
+            versionCode = 2L,
+            oldVersionCode = 1L,
+            source = PlaySource,
+            link = Link.Url("https://example.org/alpha.apk")
+        )
+        val sourceAEmitted = CompletableDeferred<Unit>()
+        val emissions = CopyOnWriteArrayList<UpdateCheckResult<AppUpdate>>()
+
+        val sourceChecks: List<Pair<String, suspend (suspend (List<String>) -> Unit) -> SourceUpdateResult<AppUpdate>>> = listOf(
+            "Google Play" to { onBatchSuccess ->
+                onBatchSuccess(listOf("com.example.alpha"))
+                SourceUpdateResult(
+                    updates = listOf(alphaUpdate),
+                    successfulRequests = 1,
+                    failedRequests = 0,
+                    sourceName = "Google Play"
+                )
+            },
+            "GitHub" to { onBatchSuccess ->
+                // Wait until Google Play's completed snapshot with alphaUpdate has been emitted.
+                sourceAEmitted.await()
+                // Fire a delayed batch callback from GitHub.
+                onBatchSuccess(listOf("com.example.alpha"))
+                onBatchSuccess(listOf("com.example.beta"))
+                SourceUpdateResult(
+                    updates = emptyList(),
+                    successfulRequests = 2,
+                    failedRequests = 0,
+                    sourceName = "GitHub"
+                )
+            }
+        )
+
+        repo.runSourceChecks(
+            appsToCheck = apps,
+            sourceChecks = sourceChecks,
+            emit = { emission ->
+                emissions.add(emission)
+                if (emission.updates.any { it.packageName == "com.example.alpha" }) {
+                    sourceAEmitted.complete(Unit)
+                }
+            }
+        )
+
+        val firstAlphaIdx = emissions.indexOfFirst { it.updates.any { u -> u.packageName == "com.example.alpha" } }
+        assertTrue("Expected Google Play snapshot with alphaUpdate to be emitted", firstAlphaIdx >= 0)
+
+        val alphaSnapshotUpdatesRef = emissions[firstAlphaIdx].updates
+        val emissionsAfterAlpha = emissions.subList(firstAlphaIdx + 1, emissions.size)
+        assertTrue("Expected at least one progress emission plus final emission after Source A", emissionsAfterAlpha.size >= 2)
+
+        // No emission after Source A completed may ever drop alphaUpdate.
+        emissionsAfterAlpha.forEach { later ->
+            assertTrue(
+                "Delayed batch callback must not reset updates list",
+                later.updates.any { it.packageName == "com.example.alpha" }
+            )
+        }
+        // Pure progress emissions after Source A (while still checking) must reuse the exact updates reference.
+        val progressAfterAlpha = emissionsAfterAlpha.filter { it.isChecking }
+        assertTrue(progressAfterAlpha.isNotEmpty())
+        progressAfterAlpha.forEach { progressEmission ->
+            assertSame(alphaSnapshotUpdatesRef, progressEmission.updates)
+        }
+    }
+
+    @Test
+    fun `UpdatesViewModel setSuccess takes progress fast-path and skips heavy filtering and badge updates`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val repo = createTestRepository(prefs)
+        val baseDir = tempFolder.newFolder("vm_fast_path")
+        val fakeContext = object : ContextWrapper(null) {
+            override fun getApplicationContext(): Context = this
+            override fun getFilesDir(): File = baseDir
+            override fun getNoBackupFilesDir(): File = baseDir
+            override fun getCacheDir(): File = baseDir
+        }
+        val httpClient = OkHttpClient.Builder().build()
+        val installLog = InstallLog()
+        val badger = Badger()
+        val vm = UpdatesViewModel(
+            updatesRepository = repo,
+            installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs),
+            prefs = prefs,
+            badger = badger,
+            downloader = Downloader(httpClient, httpClient),
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeContext),
+            installLog = installLog,
+            context = fakeContext
+        )
+
+        val sampleUpdate = AppUpdate(
+            id = 42,
+            name = "Sample",
+            packageName = "com.example.sample",
+            version = "2.0",
+            oldVersion = "1.0",
+            versionCode = 20L,
+            oldVersionCode = 10L,
+            source = PlaySource,
+            link = Link.Url("https://example.org/sample.apk")
+        )
+
+        // 1. Initial emission (isChecking = true, emptyList) -> full path
+        val initial = UpdateCheckResult<AppUpdate>(
+            updates = emptyList(),
+            successfulRequests = 0,
+            failedRequests = 0,
+            isChecking = true,
+            checkedApps = 0,
+            totalApps = 200,
+            activeSourceName = "APKMirror"
+        )
+        vm.setSuccess(initial)
+        assertEquals(1, vm.fullCheckResultProcessingCountForTest)
+        assertEquals(0, vm.progressFastPathCountForTest)
+
+        // 2. 10 pure progress emissions sharing the exact updates list & sourceErrors -> fast-path
+        for (i in 1..10) {
+            vm.setSuccess(
+                initial.copy(
+                    checkedApps = i * 10,
+                    activeSourceName = if (i % 2 == 0) "Google Play" else "APKMirror"
+                )
+            )
+        }
+        assertEquals(1, vm.fullCheckResultProcessingCountForTest)
+        assertEquals(10, vm.progressFastPathCountForTest)
+        val midState = vm.state().value as UpdatesUiState.Success
+        assertEquals(100, midState.checkedApps)
+        assertEquals(200, midState.totalApps)
+        assertEquals("Google Play", midState.activeSourceName)
+        assertTrue(midState.isChecking)
+
+        // 3. Source completes with a new updates list reference -> full path
+        val sourceCompleted = UpdateCheckResult(
+            updates = listOf(sampleUpdate),
+            successfulRequests = 8,
+            failedRequests = 0,
+            isChecking = true,
+            checkedApps = 120,
+            totalApps = 200,
+            activeSourceName = "GitHub"
+        )
+        vm.setSuccess(sourceCompleted)
+        assertEquals(2, vm.fullCheckResultProcessingCountForTest)
+        assertEquals(10, vm.progressFastPathCountForTest)
+        assertEquals("1", badger.flow().value[com.apkup.data.ui.Screen.Updates.route])
+
+        // 4. 5 more pure progress emissions sharing sourceCompleted.updates reference -> fast-path
+        for (i in 1..5) {
+            vm.setSuccess(sourceCompleted.copy(checkedApps = 120 + i * 10, activeSourceName = "GitLab"))
+        }
+        assertEquals(2, vm.fullCheckResultProcessingCountForTest)
+        assertEquals(15, vm.progressFastPathCountForTest)
+        assertEquals(170, (vm.state().value as UpdatesUiState.Success).checkedApps)
+
+        // 5. Source error changes even with same updates reference -> must NOT take fast-path
+        val withError = sourceCompleted.copy(
+            failedRequests = 1,
+            sourceErrors = mapOf("Codeberg" to "timeout"),
+            checkedApps = 180
+        )
+        vm.setSuccess(withError)
+        assertEquals(3, vm.fullCheckResultProcessingCountForTest)
+        assertTrue((vm.state().value as UpdatesUiState.Success).hasSourceErrors)
+        assertEquals(mapOf("Codeberg" to "timeout"), (vm.state().value as UpdatesUiState.Success).sourceErrors)
+
+        // 6. Final emission (isChecking = false) -> full path
+        val finalResult = withError.copy(
+            isChecking = false,
+            checkedApps = 200,
+            activeSourceName = null
+        )
+        vm.setSuccess(finalResult)
+        assertEquals(4, vm.fullCheckResultProcessingCountForTest)
+        assertFalse((vm.state().value as UpdatesUiState.Success).isChecking)
+        assertEquals(200, (vm.state().value as UpdatesUiState.Success).checkedApps)
+    }
+
+    @Test
+    fun `benchmark 200 apps across 7 sources shows clear recomputation and latency reduction with identical output`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val repo = createTestRepository(prefs)
+        val (apps, sourceData) = buildBenchmarkDataset(appCount = 200)
+        val packageBatches = apps.map { it.packageName }.chunked(25) // 8 batches per source * 7 sources = 56 callbacks
+
+        // Baseline: replicates the pre-optimization behavior where every batch callback and source
+        // completion recomputed filtering, combineSourceResults, shortHashesByPackage, and enrichWithSourceAlternatives.
+        fun runBaselineScan(): Pair<UpdateCheckResult<AppUpdate>, Int> {
+            val sourceResults = mutableListOf<SourceUpdateResult<AppUpdate>>()
+            val pinnedSources = prefs.readPinnedAppSourcesSafe()
+            val priorityOrder = prefs.readSourcePriorityOrderSafe()
+            val prioritySelector: (AppUpdate) -> Int = { candidate ->
+                computeUpdateSourcePriority(candidate, null, pinnedSources, priorityOrder)
+            }
+            var recomputeCount = 0
+            fun legacyCurrentResult(isChecking: Boolean): UpdateCheckResult<AppUpdate> {
+                recomputeCount++
+                val watchedByPkg = prefs.readWatchedAppsSafe().associateBy { it.packageName }
+                val filteredResults = sourceResults.map { sr ->
+                    sr.copy(
+                        updates = sr.updates.filter { candidate ->
+                            if (!candidate.isMeaningfulVersionUpgrade()) return@filter false
+                            if (!prefs.isPreReleaseCandidateAllowed(candidate.packageName, candidate.version)) return@filter false
+                            if (candidate.oldVersionCode < 0L) {
+                                val watchedEntry = watchedByPkg[candidate.packageName]
+                                if (watchedEntry != null && !watchedEntry.isCandidateUnseen(candidate.version, candidate.versionCode)) {
+                                    return@filter false
+                                }
+                            }
+                            true
+                        }
+                    )
+                }
+                val combined = combineSourceResults(
+                    filteredResults,
+                    packageName = AppUpdate::packageName,
+                    versionCode = AppUpdate::versionCode,
+                    sourcePriority = prioritySelector
+                )
+                val shortHashesByPackage = apps.associate { it.packageName to it.shortSha256 }
+                val enrichedUpdates = enrichWithSourceAlternatives(
+                    primaryUpdates = combined.updates,
+                    allCandidates = filteredResults.flatMap { it.updates },
+                    sourcePriority = prioritySelector
+                ).map { update ->
+                    val shortHash = shortHashesByPackage[update.packageName].orEmpty()
+                    if (shortHash.isNotEmpty() && update.installedShortSha256.isEmpty()) {
+                        update.copy(installedShortSha256 = shortHash)
+                    } else {
+                        update
+                    }
+                }
+                return combined.copy(updates = enrichedUpdates, isChecking = isChecking)
+            }
+
+            // Initial emission
+            var latest = legacyCurrentResult(isChecking = true)
+            // Simulate sources completing while batches arrive across all 7 sources
+            sourceData.forEachIndexed { idx, (sourceName, _, updates) ->
+                packageBatches.forEach { _ ->
+                    latest = legacyCurrentResult(isChecking = true)
+                }
+                sourceResults += SourceUpdateResult(
+                    updates = updates,
+                    successfulRequests = packageBatches.size,
+                    failedRequests = 0,
+                    sourceName = sourceName
+                )
+                latest = legacyCurrentResult(isChecking = idx < sourceData.lastIndex)
+            }
+            return latest to recomputeCount
+        }
+
+        suspend fun runOptimizedScan(): Pair<UpdateCheckResult<AppUpdate>, Int> {
+            val recomputeCount = AtomicInteger(0)
+            var latest: UpdateCheckResult<AppUpdate>? = null
+            val sourceChecks: List<Pair<String, suspend (suspend (List<String>) -> Unit) -> SourceUpdateResult<AppUpdate>>> =
+                sourceData.map { (sourceName, _, updates) ->
+                    sourceName to { onBatchSuccess ->
+                        packageBatches.forEach { batch ->
+                            onBatchSuccess(batch)
+                        }
+                        SourceUpdateResult(
+                            updates = updates,
+                            successfulRequests = packageBatches.size,
+                            failedRequests = 0,
+                            sourceName = sourceName
+                        )
+                    }
+                }
+            repo.runSourceChecks(
+                appsToCheck = apps,
+                sourceChecks = sourceChecks,
+                emit = { latest = it },
+                onSnapshotRecomputed = { recomputeCount.incrementAndGet() }
+            )
+            return latest!! to recomputeCount.get()
+        }
+
+        // Warmup JIT
+        repeat(3) {
+            runBaselineScan()
+            runOptimizedScan()
+        }
+
+        val iterations = 15
+        val baselineStartNs = System.nanoTime()
+        var baselineResult: UpdateCheckResult<AppUpdate>? = null
+        var baselineRecomputations = 0
+        repeat(iterations) {
+            val (res, count) = runBaselineScan()
+            baselineResult = res
+            baselineRecomputations = count
+        }
+        val baselineTotalMs = (System.nanoTime() - baselineStartNs) / 1_000_000.0
+
+        val optimizedStartNs = System.nanoTime()
+        var optimizedResult: UpdateCheckResult<AppUpdate>? = null
+        var optimizedRecomputations = 0
+        repeat(iterations) {
+            val (res, count) = runOptimizedScan()
+            optimizedResult = res
+            optimizedRecomputations = count
+        }
+        val optimizedTotalMs = (System.nanoTime() - optimizedStartNs) / 1_000_000.0
+
+        println(
+            "BENCHMARK (200 apps, 7 sources, 56 batches, $iterations iterations): " +
+                "baseline=${"%.2f".format(baselineTotalMs)}ms ($baselineRecomputations recomputations/scan) vs " +
+                "optimized=${"%.2f".format(optimizedTotalMs)}ms ($optimizedRecomputations recomputations/scan)"
+        )
+
+        // Verify identical final results (order-independent by packageName)
+        val finalBaseline = requireNotNull(baselineResult)
+        val finalOptimized = requireNotNull(optimizedResult)
+        val expectedByPkg = finalBaseline.updates.associateBy { it.packageName }
+        val actualByPkg = finalOptimized.updates.associateBy { it.packageName }
+        assertEquals(expectedByPkg.keys, actualByPkg.keys)
+        expectedByPkg.forEach { (pkg, expected) ->
+            assertEquals("Update mismatch for $pkg", expected, actualByPkg[pkg])
+        }
+        assertEquals(finalBaseline.successfulRequests, finalOptimized.successfulRequests)
+        assertEquals(finalBaseline.failedRequests, finalOptimized.failedRequests)
+        assertEquals(finalBaseline.sourceErrors, finalOptimized.sourceErrors)
+
+        // Verify recomputation reduction: 64 -> 8 (N + 1)
+        assertEquals(64, baselineRecomputations)
+        assertEquals(8, optimizedRecomputations)
+        assertTrue(
+            "Expected optimized scan (${"%.2f".format(optimizedTotalMs)}ms) to be faster than baseline (${"%.2f".format(baselineTotalMs)}ms)",
+            optimizedTotalMs < baselineTotalMs
+        )
+    }
+}
