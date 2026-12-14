@@ -44,6 +44,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -735,6 +736,38 @@ class GitHubRepository(
         val rateLimited: Boolean = false
     )
 
+    internal fun decodeRfc3986Tag(raw: String): String? {
+        val bytes = ByteArrayOutputStream(raw.length)
+        var i = 0
+        var literalStart = 0
+        while (i < raw.length) {
+            if (raw[i] == '%' && i + 2 < raw.length) {
+                val hi = Character.digit(raw[i + 1], 16)
+                val lo = Character.digit(raw[i + 2], 16)
+                if (hi >= 0 && lo >= 0) {
+                    if (literalStart < i) {
+                        bytes.write(raw.substring(literalStart, i).toByteArray(Charsets.UTF_8))
+                    }
+                    bytes.write((hi shl 4) or lo)
+                    i += 3
+                    literalStart = i
+                    continue
+                }
+            }
+            i++
+        }
+        if (literalStart < raw.length) {
+            bytes.write(raw.substring(literalStart).toByteArray(Charsets.UTF_8))
+        }
+        val rawDecoded = bytes.toString(Charsets.UTF_8.name())
+        if (rawDecoded.any { Character.isISOControl(it) }) return null
+        val decoded = rawDecoded.trim()
+        if (decoded.isEmpty()) return null
+        if (decoded == "." || decoded == ".." || decoded.contains("..")) return null
+        if (decoded.split('/', '\\').any { it == "." || it == ".." }) return null
+        return decoded
+    }
+
     private suspend fun fetchReleaseViaAtomFallback(
         owner: String,
         repoName: String,
@@ -771,16 +804,20 @@ class GitHubRepository(
             var selectedIsPre = false
             for (entry in entries) {
                 val linkHref = entry.selectFirst("link[href]")?.attr("href").orEmpty()
-                val rawTag = linkHref.substringAfter("/releases/tag/", "").substringBefore('?').ifBlank {
-                    entry.selectFirst("id")?.text()?.substringAfterLast('/').orEmpty()
-                }.trim()
+                val rawTag = linkHref.substringAfter("/releases/tag/", "")
+                    .substringBefore('#')
+                    .substringBefore('?')
+                    .ifBlank {
+                        entry.selectFirst("id")?.text()?.substringAfterLast('/').orEmpty()
+                    }.trim()
                 if (rawTag.isBlank()) continue
-                val clean = ReleaseAssetFilter.cleanVersionString(rawTag)
-                val isPre = ReleaseAssetFilter.isPreReleaseVersion(rawTag) ||
+                val decodedTag = decodeRfc3986Tag(rawTag) ?: continue
+                val clean = ReleaseAssetFilter.cleanVersionString(decodedTag)
+                val isPre = ReleaseAssetFilter.isPreReleaseVersion(decodedTag) ||
                     ReleaseAssetFilter.isPreReleaseVersion(clean)
                 if (isPre && !includePreReleases) continue
-                selectedTag = rawTag
-                selectedTitle = entry.selectFirst("title")?.text()?.trim().orEmpty().ifBlank { rawTag }
+                selectedTag = decodedTag
+                selectedTitle = entry.selectFirst("title")?.text()?.trim().orEmpty().ifBlank { decodedTag }
                 selectedUpdated = entry.selectFirst("updated")?.text()?.trim().orEmpty()
                 selectedIsPre = isPre
                 break

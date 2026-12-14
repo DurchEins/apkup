@@ -17,6 +17,7 @@ import com.apkup.data.ui.isMeaningfulVersionUpgrade
 import com.apkup.prefs.Prefs
 import com.apkup.util.ApkIntegrityVerifier
 import com.google.gson.Gson
+import com.google.gson.JsonParseException
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -308,7 +309,7 @@ class CodebergRepository(
         }
         val repo = "$owner/$repoName"
 
-        val url = HttpUrl.Builder()
+        val urlBuilder = HttpUrl.Builder()
             .scheme("https")
             .host(host)
             .addPathSegment("api")
@@ -317,7 +318,12 @@ class CodebergRepository(
             .addPathSegment(owner)
             .addPathSegment(repoName)
             .addPathSegment("releases")
-            .addQueryParameter("limit", "5")
+            .addQueryParameter("draft", "false")
+        if (!includePreReleases) {
+            urlBuilder.addQueryParameter("pre-release", "false")
+        }
+        val url = urlBuilder
+            .addQueryParameter("limit", "10")
             .build()
         val cacheKey = if (includePreReleases) "${binding.canonicalKey()}#pre" else binding.canonicalKey()
         val cached = releaseCache[cacheKey]
@@ -355,9 +361,12 @@ class CodebergRepository(
 
             val etag = response.header("ETag")
             val listType = object : TypeToken<List<GitHubReleaseDto>>() {}.type
-            val releases: List<GitHubReleaseDto> = runCatching {
+            val releases: List<GitHubReleaseDto> = try {
                 gson.fromJson<List<GitHubReleaseDto>>(response.body.charStream(), listType)
-            }.getOrNull().orEmpty()
+                    ?: throw IOException("Empty or null JSON response when fetching Codeberg/Forgejo releases for $repo")
+            } catch (e: JsonParseException) {
+                throw IOException("Invalid JSON response when fetching Codeberg/Forgejo releases for $repo", e)
+            }
 
             val chosen = if (includePreReleases) {
                 releases.firstOrNull { !it.draft && it.safeAssets.any { a -> a.safeName.endsWith(".apk", ignoreCase = true) } }

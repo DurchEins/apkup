@@ -143,12 +143,30 @@ object ReleaseAssetFilter {
     private const val INVERTED_PREFIX = "^(?!.*(?:"
     private const val INVERTED_SUFFIX = ")).*$"
 
-    private val KNOWN_INCOMPATIBLE_ABIS = mapOf(
-        "x86" to setOf("x86", "i386", "i686"),
-        "x86_64" to setOf("x86_64", "x64", "amd64"),
-        "armeabi-v7a" to setOf("armeabi-v7a", "armv7", "armv7a", "armeabi"),
-        "arm64-v8a" to setOf("arm64-v8a", "arm64", "aarch64")
+    private val KNOWN_INCOMPATIBLE_ABIS = linkedMapOf(
+        "x86_64" to setOf("x86_64", "x86-64", "x64", "amd64"),
+        "arm64-v8a" to setOf("arm64-v8a", "arm64_v8a", "arm64", "aarch64", "v8a"),
+        "armeabi-v7a" to setOf("armeabi-v7a", "armv7", "armv7a", "armeabi", "v7a", "arm32"),
+        "x86" to setOf("x86", "i386", "i686")
     )
+
+    private data class AbiAliasPattern(
+        val canonicalAbi: String,
+        val alias: String,
+        val regex: Regex
+    )
+
+    private val PRECOMPILED_ABI_PATTERNS: List<AbiAliasPattern> = KNOWN_INCOMPATIBLE_ABIS
+        .flatMap { (canonicalAbi, aliases) ->
+            aliases.map { alias ->
+                AbiAliasPattern(
+                    canonicalAbi = canonicalAbi,
+                    alias = alias,
+                    regex = Regex("(?<=^|[._-])${Regex.escape(alias)}(?=[._-]|\\.apk$)")
+                )
+            }
+        }
+        .sortedByDescending { it.alias.length }
 
     private data class RegexGroupState(
         var hasQuantifier: Boolean = false,
@@ -428,26 +446,31 @@ object ReleaseAssetFilter {
                 return@mapNotNull null
             }
 
-            var detectedAbi: String? = null
-            for ((canonicalAbi, aliases) in KNOWN_INCOMPATIBLE_ABIS) {
-                if (aliases.any { alias ->
-                        filename.contains(
-                            Regex(
-                                "[._-]${Regex.escape(alias)}[._-]|^${Regex.escape(alias)}[._-]|[._-]${Regex.escape(alias)}\\.apk$"
-                            )
-                        )
+            val detectedAbis = mutableSetOf<String>()
+            val matchedSpans = mutableListOf<IntRange>()
+            for (pattern in PRECOMPILED_ABI_PATTERNS) {
+                for (match in pattern.regex.findAll(filename)) {
+                    val range = match.range
+                    val overlapsExisting = matchedSpans.any { existing ->
+                        range.first <= existing.last && existing.first <= range.last
                     }
-                ) {
-                    detectedAbi = canonicalAbi
-                    break
+                    if (!overlapsExisting) {
+                        matchedSpans.add(range)
+                        detectedAbis.add(pattern.canonicalAbi)
+                    }
                 }
             }
 
-            val baseScore = if (detectedAbi != null) {
-                if (detectedAbi !in deviceSupportedAbis) {
+            val baseScore = if (detectedAbis.isNotEmpty()) {
+                val compatibleAbis = detectedAbis.filter { it in deviceSupportedAbis }
+                if (compatibleAbis.isEmpty()) {
                     return@mapNotNull null
                 }
-                if (detectedAbi == primaryAbi) 100 else 80
+                when {
+                    primaryAbi in compatibleAbis && detectedAbis.size == 1 -> 100
+                    primaryAbi in compatibleAbis -> 90
+                    else -> 80
+                }
             } else {
                 val isExplicitUniversal = filename.contains("universal")
                 if (isExplicitUniversal) 60 else 50
