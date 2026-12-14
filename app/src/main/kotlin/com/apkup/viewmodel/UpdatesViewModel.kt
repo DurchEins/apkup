@@ -138,6 +138,27 @@ class UpdatesViewModel(
 	@Volatile
 	private var lastEvaluatedReadyCandidateKeys: Set<Pair<Int, Long>> = emptySet()
 
+	@Volatile
+	private var lastCheckEmissionUpdatesRef: List<AppUpdate>? = null
+
+	@Volatile
+	private var lastCheckEmissionSourceErrors: Map<String, String>? = null
+
+	@Volatile
+	private var lastCheckEmissionHasFailures: Boolean? = null
+
+	internal var fullCheckResultProcessingCountForTest: Int = 0
+		private set
+
+	internal var progressFastPathCountForTest: Int = 0
+		private set
+
+	private fun resetCheckEmissionTracking() {
+		lastCheckEmissionUpdatesRef = null
+		lastCheckEmissionSourceErrors = null
+		lastCheckEmissionHasFailures = null
+	}
+
 	private fun getCacheDir(): File =
 		appContext?.let { DownloadStorageManager.getDownloadDir(it) }
 			?: File(System.getProperty("java.io.tmpdir") ?: ".", "apkup_cache")
@@ -515,6 +536,7 @@ class UpdatesViewModel(
 	fun beginRefresh() {
 		updateCheckJob?.cancel()
 		updateCheckJob = null
+		resetCheckEmissionTracking()
 		retainedUpdatesDuringCheck = rawLatestUpdates.ifEmpty { state.value.updates() }
 		state.value = updateCheckLoadingState(state.value)
 		appContext?.let { com.apkup.widget.UpdatesWidgetProvider.notifyWidgetDataChanged(it, isChecking = true) }
@@ -596,10 +618,14 @@ class UpdatesViewModel(
 		}
 		if (load) beginRefresh() else {
 			updateCheckJob?.cancel()
+			resetCheckEmissionTracking()
 			retainedUpdatesDuringCheck = rawLatestUpdates.ifEmpty { state.value.updates() }
 		}
 		return viewModelScope.launch(Dispatchers.IO) {
 			scanMutex.withLock {
+				uiStateMutex.withLock {
+					resetCheckEmissionTracking()
+				}
 				if (retainedUpdatesDuringCheck.isEmpty()) {
 					badger.changeUpdatesBadge("")
 				}
@@ -1137,9 +1163,42 @@ class UpdatesViewModel(
 		}
 	}
 
-	private fun setSuccess(result: UpdateCheckResult<AppUpdate>) {
+	internal fun setSuccess(result: UpdateCheckResult<AppUpdate>) {
+		val currentSuccess = state.value as? UpdatesUiState.Success
+		if (
+			result.isChecking &&
+			currentSuccess != null &&
+			currentSuccess.isChecking &&
+			lastCheckEmissionUpdatesRef === result.updates &&
+			lastCheckEmissionSourceErrors == result.sourceErrors &&
+			lastCheckEmissionHasFailures == result.hasFailures
+		) {
+			progressFastPathCountForTest++
+			if (
+				currentSuccess.checkedApps != result.checkedApps ||
+				currentSuccess.totalApps != result.totalApps ||
+				currentSuccess.activeSourceName != result.activeSourceName
+			) {
+				state.value = currentSuccess.copy(
+					checkedApps = result.checkedApps,
+					totalApps = result.totalApps,
+					activeSourceName = result.activeSourceName
+				)
+			}
+			if (!isAppInForeground) {
+				updatesNotification?.showCheckProgressNotification(
+					checkedApps = result.checkedApps,
+					totalApps = result.totalApps,
+					activeSource = result.activeSourceName
+				)
+			}
+			return
+		}
+
+		fullCheckResultProcessingCountForTest++
 		when (val mappedState = result.toUpdatesUiState()) {
 			UpdatesUiState.Error -> {
+				resetCheckEmissionTracking()
 				updatesNotification?.cancelCheckProgressNotification()
 				if (retainedUpdatesDuringCheck.isNotEmpty()) {
 					setSuccess(
@@ -1159,6 +1218,13 @@ class UpdatesViewModel(
 				}
 			}
 			is UpdatesUiState.Success -> {
+				if (mappedState.isChecking) {
+					lastCheckEmissionUpdatesRef = result.updates
+					lastCheckEmissionSourceErrors = result.sourceErrors
+					lastCheckEmissionHasFailures = result.hasFailures
+				} else {
+					resetCheckEmissionTracking()
+				}
 				val wasChecking = state.value is UpdatesUiState.Loading || state.value.isChecking()
 				val effectiveUpdates = mergeRetainedUpdatesDuringCheck(
 					retainedUpdates = retainedUpdatesDuringCheck,

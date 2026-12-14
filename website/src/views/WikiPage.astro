@@ -5,6 +5,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import WikiNavGroup from '../components/WikiNavGroup.astro';
+import DataTable from '../components/DataTable.astro';
 import { SITE } from '../data/content';
 import { WIKI_SYNONYMS } from '../data/wikiSynonyms';
 import { renderFullWikiHtml } from '../utils/wikiParser';
@@ -231,26 +232,23 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
                 )}
 
                 {ch.tableHeaders && ch.tableRows && (
-                  <div class="wiki-table-wrap" tabindex="0" role="region" aria-label={ch.tableHeaders.h1}>
-                    <table class="wiki-table">
-                      <thead>
-                        <tr>
-                          <th>{ch.tableHeaders.h1}</th>
-                          <th>{ch.tableHeaders.h2}</th>
-                          <th>{ch.tableHeaders.h3}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {ch.tableRows.map((r) => (
-                          <tr>
-                            <td class="mono"><strong>{r.col1}</strong></td>
-                            <td>{r.col2}</td>
-                            <td>{r.col3}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <DataTable
+                    caption={ch.title}
+                    wrapClass="wiki-table-wrap"
+                    tableClass="wiki-table"
+                    columns={[
+                      { label: ch.tableHeaders.h1 },
+                      { label: ch.tableHeaders.h2 },
+                      { label: ch.tableHeaders.h3 },
+                    ]}
+                    rows={ch.tableRows.map((r) => ({
+                      header: { text: r.col1, class: 'mono' },
+                      cells: [
+                        { text: r.col2 },
+                        { text: r.col3 },
+                      ],
+                    }))}
+                  />
                 )}
 
                 {ch.deepDives && ch.deepDives.length > 0 && (
@@ -1283,9 +1281,14 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     text-align: start;
   }
 
-  .wk-table th {
+  .wk-table thead th {
     background: var(--surface);
     font-weight: 700;
+  }
+
+  .wk-table tbody th[scope='row'] {
+    font-weight: 400;
+    color: inherit;
   }
 
   .wk-faq {
@@ -1517,15 +1520,21 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     line-height: 1.5;
   }
 
-  .wiki-table tr:last-child td {
+  .wiki-table tbody tr:last-child th,
+  .wiki-table tbody tr:last-child td {
     border-block-end: none;
   }
 
-  .wiki-table th {
+  .wiki-table thead th {
     background: var(--surface);
     color: var(--text);
     font-weight: 700;
     white-space: nowrap;
+  }
+
+  .wiki-table tbody th[scope='row'] {
+    font-weight: 700;
+    color: var(--text);
   }
 
   .wiki-deep-list {
