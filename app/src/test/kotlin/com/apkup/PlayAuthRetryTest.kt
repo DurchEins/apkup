@@ -1,5 +1,6 @@
 package com.apkup
 
+import com.apkup.repository.PlayRepository
 import com.apkup.repository.executeWithPlayDeliveryRetry
 import com.apkup.repository.isPlayRateLimited
 import com.apkup.repository.requestWithUnauthorizedRetry
@@ -25,6 +26,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -355,11 +358,108 @@ class PlayAuthRetryTest {
     @Test
     fun isPlayRateLimitedDetectsBothCodeAndExceptionMessages() {
         assertTrue(isPlayRateLimited(429, null))
+        assertTrue(isPlayRateLimited(0, PlayException.RateLimited(429, "limit")))
+        assertTrue(isPlayRateLimited(0, IOException("wrapped", PlayException.RateLimited(429, "nested"))))
         assertTrue(isPlayRateLimited(200, IOException("HTTP 429 Too Many Requests")))
         assertTrue(isPlayRateLimited(0, IllegalStateException("Google Play returned Too Many Requests")))
+        assertTrue(isPlayRateLimited(0, IOException("status 429 from dispenser")))
+        assertTrue(isPlayRateLimited(0, IOException("HTTP/2 429")))
+        assertTrue(isPlayRateLimited(0, IOException("status code: 429")))
 
         assertFalse(isPlayRateLimited(200, null))
         assertFalse(isPlayRateLimited(500, IOException("Server Error")))
+        assertFalse(isPlayRateLimited(0, IOException("Download failed on port 4290 for version 1429")))
+        assertFalse(isPlayRateLimited(0, IOException("Failed to connect on port 429")))
+        assertFalse(isPlayRateLimited(0, IOException("Request failed for https://example.com/releases/429/app.apk")))
+        assertFalse(isPlayRateLimited(0, IOException("Version 429 metadata parse error")))
+    }
+
+    @Test
+    fun deliveryRefreshAuth429EnforcesCooldownAndRethrowsException() {
+        var enforcedCooldown: Long? = null
+        val refreshRateLimit = PlayException.RateLimited(429, "dispenser rate limited")
+
+        val thrown = assertThrows(PlayException.RateLimited::class.java) {
+            executeWithPlayDeliveryRetry<AnonymousSession, AppFile>(
+                maxAttempts = 2,
+                sleep = { /* no-op */ },
+                getAuth = { createTestAuth("stale-token") },
+                refreshAuth = { throw refreshRateLimit },
+                responseCode = { 429 },
+                onCooldownEnforced = { enforcedCooldown = it },
+                operation = { throw IOException("HTTP 429 Too Many Requests") }
+            )
+        }
+
+        assertEquals(refreshRateLimit, thrown)
+        assertEquals(PlayRepository.DEFAULT_PLAY_COOLDOWN_MS, enforcedCooldown)
+
+        // Also verify IOException with explicit HTTP 429 message from refreshAuth enforces cooldown
+        var enforcedCooldownHttp = 0L
+        val http429Refresh = IOException("HTTP 429 Too Many Requests from dispenser")
+        val thrownHttp = assertThrows(IOException::class.java) {
+            executeWithPlayDeliveryRetry<AnonymousSession, AppFile>(
+                maxAttempts = 2,
+                sleep = { /* no-op */ },
+                getAuth = { createTestAuth("stale-token") },
+                refreshAuth = { throw http429Refresh },
+                responseCode = { 429 },
+                onCooldownEnforced = { enforcedCooldownHttp = it },
+                operation = { throw IOException("HTTP 429 Too Many Requests") }
+            )
+        }
+        assertEquals(http429Refresh, thrownHttp)
+        assertEquals(PlayRepository.DEFAULT_PLAY_COOLDOWN_MS, enforcedCooldownHttp)
+    }
+
+    @Test
+    fun deliveryRefreshAuthTransportAndCancellationErrorsDoNotEnforceCooldown() {
+        var cooldownCalled = false
+        val timeout = SocketTimeoutException("dispenser timed out")
+
+        val thrownTimeout = assertThrows(SocketTimeoutException::class.java) {
+            executeWithPlayDeliveryRetry<AnonymousSession, AppFile>(
+                maxAttempts = 2,
+                sleep = { /* no-op */ },
+                getAuth = { createTestAuth("stale-token") },
+                refreshAuth = { throw timeout },
+                responseCode = { 429 },
+                onCooldownEnforced = { cooldownCalled = true },
+                operation = { throw IOException("HTTP 429 Too Many Requests") }
+            )
+        }
+        assertEquals(timeout, thrownTimeout)
+        assertFalse("SocketTimeoutException during refreshAuth must not enforce cooldown despite stale 429 responseCode", cooldownCalled)
+
+        val dnsError = UnknownHostException("dispenser unreachable")
+        val thrownDns = assertThrows(UnknownHostException::class.java) {
+            executeWithPlayDeliveryRetry<AnonymousSession, AppFile>(
+                maxAttempts = 2,
+                sleep = { /* no-op */ },
+                getAuth = { createTestAuth("stale-token") },
+                refreshAuth = { throw dnsError },
+                responseCode = { 429 },
+                onCooldownEnforced = { cooldownCalled = true },
+                operation = { throw IOException("HTTP 429 Too Many Requests") }
+            )
+        }
+        assertEquals(dnsError, thrownDns)
+        assertFalse("UnknownHostException during refreshAuth must not enforce cooldown", cooldownCalled)
+
+        val cancelled = CancellationException("user cancelled during refresh")
+        val thrownCancel = assertThrows(CancellationException::class.java) {
+            executeWithPlayDeliveryRetry<AnonymousSession, AppFile>(
+                maxAttempts = 2,
+                sleep = { /* no-op */ },
+                getAuth = { createTestAuth("stale-token") },
+                refreshAuth = { throw cancelled },
+                responseCode = { 429 },
+                onCooldownEnforced = { cooldownCalled = true },
+                operation = { throw IOException("HTTP 429 Too Many Requests") }
+            )
+        }
+        assertEquals(cancelled, thrownCancel)
+        assertFalse("CancellationException during refreshAuth must not enforce cooldown", cooldownCalled)
     }
 
     @Test

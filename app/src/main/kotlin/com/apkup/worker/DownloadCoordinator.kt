@@ -159,7 +159,8 @@ class DownloadCoordinator(
     private val apkMirrorResolver: ApkMirrorResolver,
     private val repoMappingManager: RepoMappingManager,
     private val notificationManager: DownloadNotificationManager,
-    private val workSchedulerOverride: ((ExistingWorkPolicy, OneTimeWorkRequest) -> Unit)? = null
+    private val workSchedulerOverride: ((ExistingWorkPolicy, OneTimeWorkRequest) -> Unit)? = null,
+    private val compatibilityCheckerOverride: ((File) -> com.apkup.util.ApkCompatibilityResult)? = null
 ) {
     companion object {
         private const val TAG = "DownloadCoordinator"
@@ -825,10 +826,12 @@ class DownloadCoordinator(
                 return null
             }
 
-            val compat = com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
-                context = appContext,
-                target = if (readyFiles.size == 1) readyFiles.first() else stagingDir
-            )
+            val compatTarget = if (readyFiles.size == 1) readyFiles.first() else stagingDir
+            val compat = compatibilityCheckerOverride?.invoke(compatTarget)
+                ?: com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
+                    context = appContext,
+                    target = compatTarget
+                )
             if (!compat.isCompatible) {
                 prefs.markVersionIncompatible(update.packageName, update.versionCode)
                 AppJournal.record(
