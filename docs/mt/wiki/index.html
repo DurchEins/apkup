@@ -1123,7 +1123,7 @@ Complete Reference Guide (Full English GitHub Wiki)
 <li>Open <strong>PowerShell</strong> in your Downloads folder (or <code class="wk-code mono">cd $HOME\Downloads</code>).</li>
 <li>Run:</li>
 </ol>
-<div class="wk-codeblock"><button type="button" class="wk-copy-btn mono" data-copy-code>Copy</button><pre class="wk-pre mono" tabindex="0" role="region" aria-label="Windows (PowerShell) — code 1"><code data-lang="powershell">Get-FileHash .\ApkUp-*.apk -Algorithm SHA256</code></pre></div>
+<div class="wk-codeblock"><button type="button" class="wk-copy-btn mono" data-copy-code aria-label="Copy Windows (PowerShell) code 1"><span aria-hidden="true" data-copy-label>Copy</span></button><pre class="wk-pre mono" tabindex="0" role="region" aria-label="Windows (PowerShell) — code 1"><code data-lang="powershell">Get-FileHash .\ApkUp-*.apk -Algorithm SHA256</code></pre></div>
 <ol class="wk-ol">
 <li>Compare the printed <code class="wk-code mono">Hash</code> (case-insensitive) with the <strong>Live SHA-256 Checksum</strong> shown on <a href="/apkup/downloads/">ApkUp Downloads</a> or in <code class="wk-code mono">SHA256SUMS</code> on GitHub Releases.</li>
 </ol>
@@ -1132,7 +1132,7 @@ Complete Reference Guide (Full English GitHub Wiki)
 <li>Download both the <code class="wk-code mono">.apk</code> and <code class="wk-code mono">SHA256SUMS</code> from <a href="https://github.com/DurchEins/apkup/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a> into the same folder.</li>
 <li>Run:</li>
 </ol>
-<div class="wk-codeblock"><button type="button" class="wk-copy-btn mono" data-copy-code>Copy</button><pre class="wk-pre mono" tabindex="0" role="region" aria-label="Linux — code 2"><code data-lang="bash">sha256sum -c SHA256SUMS</code></pre></div>
+<div class="wk-codeblock"><button type="button" class="wk-copy-btn mono" data-copy-code aria-label="Copy Linux code 2"><span aria-hidden="true" data-copy-label>Copy</span></button><pre class="wk-pre mono" tabindex="0" role="region" aria-label="Linux — code 2"><code data-lang="bash">sha256sum -c SHA256SUMS</code></pre></div>
 <ol class="wk-ol">
 <li>Look for <strong><code class="wk-code mono">ApkUp-v....apk: OK</code></strong>.</li>
 </ol>
@@ -1141,7 +1141,7 @@ Complete Reference Guide (Full English GitHub Wiki)
 <li>Open <strong>Terminal</strong> in your Downloads folder (<code class="wk-code mono">cd ~/Downloads</code>).</li>
 <li>Run:</li>
 </ol>
-<div class="wk-codeblock"><button type="button" class="wk-copy-btn mono" data-copy-code>Copy</button><pre class="wk-pre mono" tabindex="0" role="region" aria-label="macOS — code 3"><code data-lang="bash">shasum -a 256 ApkUp-*.apk</code></pre></div>
+<div class="wk-codeblock"><button type="button" class="wk-copy-btn mono" data-copy-code aria-label="Copy macOS code 3"><span aria-hidden="true" data-copy-label>Copy</span></button><pre class="wk-pre mono" tabindex="0" role="region" aria-label="macOS — code 3"><code data-lang="bash">shasum -a 256 ApkUp-*.apk</code></pre></div>
 <ol class="wk-ol">
 <li>Compare the output hash with the official hash on <a href="/apkup/downloads/">ApkUp Downloads</a>.</li>
 </ol>
@@ -2058,18 +2058,21 @@ const copiedLabel = "Ikkupjat ✓";
     }
 
     document.querySelectorAll('[data-copy-code]').forEach(function (btn) {
+      var resetTimer = null;
       btn.addEventListener('click', function () {
         var pre = btn.nextElementSibling;
-        if (!pre) return;
+        if (!pre || !navigator.clipboard || !navigator.clipboard.writeText) return;
         navigator.clipboard.writeText(pre.textContent || '').then(function () {
-          btn.textContent = '✓';
+          var labelEl = btn.querySelector('[data-copy-label]');
+          if (labelEl) labelEl.textContent = '✓';
           btn.classList.add('is-copied');
           if (window.__apkupAnnounce) window.__apkupAnnounce(copiedLabel);
-          setTimeout(function () {
-            btn.textContent = 'Copy';
+          clearTimeout(resetTimer);
+          resetTimer = setTimeout(function () {
+            if (labelEl) labelEl.textContent = 'Copy';
             btn.classList.remove('is-copied');
           }, 1400);
-        });
+        }).catch(function () {});
       });
     });
 
