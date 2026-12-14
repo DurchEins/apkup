@@ -455,6 +455,7 @@ fun Settings(
 		}
 	}
 
+	val downloadFolderPermissionErrorText = stringResource(R.string.settings_apk_download_folder_permission_error)
 	val pickDownloadFolderLauncher = rememberLauncherForActivityResult(
 		PersistableOpenDocumentTreeContract()
 	) { uri ->
@@ -475,7 +476,7 @@ fun Settings(
 				configRefreshKey++
 			} else {
 				viewModel.notifyTextSnack(
-					context.getString(R.string.settings_apk_download_folder_permission_error),
+					downloadFolderPermissionErrorText,
 					com.apkup.data.snack.SnackVisualType.ERROR
 				)
 			}
