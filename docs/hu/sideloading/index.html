@@ -138,7 +138,24 @@ const cleanSubPath = "sideloading/";
     } catch (e) {}
     if (dismiss) {
       dismiss.addEventListener('click', function () {
-        banner.hidden = true;
+        var hideBanner = function () {
+          banner.hidden = true;
+        };
+        if (window.__apkupHideWithFocus) {
+          window.__apkupHideWithFocus(
+            banner,
+            hideBanner,
+            [
+              document.querySelector('.site-header .brand'),
+              document.querySelector('.site-header a, .site-header button'),
+              document.getElementById('main-content'),
+              document.querySelector('.skip-link'),
+            ],
+            { preventScroll: true }
+          );
+        } else {
+          hideBanner();
+        }
         try {
           sessionStorage.setItem('apkup-kao-dismissed', '1');
         } catch (e) {}
@@ -425,6 +442,111 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/hu/sideloading/";
           });
         };
 
+        function isFocusableElementVisible(el) {
+          if (!el || el.nodeType !== 1 || !el.isConnected) return false;
+          if (el === document.body || el === document.documentElement) return false;
+          if (el.disabled || el.hidden) return false;
+          if (el.closest && (el.closest('[hidden]') || el.closest('[aria-hidden="true"]'))) return false;
+          var style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+          if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
+          return typeof el.getClientRects === 'function' && el.getClientRects().length > 0;
+        }
+
+        function isNativelyFocusable(el) {
+          if (!el || el.nodeType !== 1 || el.disabled) return false;
+          var tag = el.tagName;
+          if (tag === 'A' || tag === 'AREA') return el.hasAttribute('href');
+          if (tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'SUMMARY' || tag === 'IFRAME') {
+            return true;
+          }
+          if (tag === 'INPUT') return (el.getAttribute('type') || '').toLowerCase() !== 'hidden';
+          if (tag === 'AUDIO' || tag === 'VIDEO') return el.hasAttribute('controls');
+          if (el.isContentEditable) return true;
+          return false;
+        }
+
+        function resolveFocusElement(candidate) {
+          var el = candidate;
+          if (typeof el === 'function') {
+            try { el = el(); } catch (e) { return null; }
+          } else if (typeof el === 'string') {
+            el = document.querySelector(el);
+          }
+          if (!el || el.nodeType !== 1) return null;
+          if (el.tagName === 'DETAILS') {
+            for (var i = 0; i < el.children.length; i++) {
+              if (el.children[i].tagName === 'SUMMARY') {
+                return el.children[i];
+              }
+            }
+          }
+          return el;
+        }
+
+        window.__apkupFocusTarget = function (target, options) {
+          var el = resolveFocusElement(target);
+          if (!isFocusableElementVisible(el)) return false;
+
+          var addedTempTabindex = false;
+          if (!isNativelyFocusable(el) && !el.hasAttribute('tabindex')) {
+            el.setAttribute('tabindex', '-1');
+            el.setAttribute('data-apkup-temp-tabindex', '1');
+            addedTempTabindex = true;
+            el.addEventListener('blur', function () {
+              if (el.getAttribute('data-apkup-temp-tabindex') === '1') {
+                el.removeAttribute('tabindex');
+                el.removeAttribute('data-apkup-temp-tabindex');
+              }
+            }, { once: true });
+          }
+
+          var focusOpts = options && options.preventScroll ? { preventScroll: true } : undefined;
+          try {
+            if (typeof el.focus === 'function') {
+              if (focusOpts) el.focus(focusOpts);
+              else el.focus();
+            }
+          } catch (e) {
+            try { el.focus(); } catch (err) {}
+          }
+
+          var focused = document.activeElement === el;
+          if (!focused && addedTempTabindex && el.getAttribute('data-apkup-temp-tabindex') === '1') {
+            el.removeAttribute('tabindex');
+            el.removeAttribute('data-apkup-temp-tabindex');
+          }
+          return focused;
+        };
+
+        window.__apkupHideWithFocus = function (container, hideFn, targets, options) {
+          var active = document.activeElement;
+          var focusInside = !!(
+            container &&
+            active &&
+            active !== document.body &&
+            (active === container || (typeof container.contains === 'function' && container.contains(active)))
+          );
+
+          if (focusInside) {
+            var candidates = Array.isArray(targets) ? targets.slice() : (targets ? [targets] : []);
+            candidates.push(document.getElementById('main-content'), document.querySelector('.skip-link'));
+            for (var i = 0; i < candidates.length; i++) {
+              var resolved = resolveFocusElement(candidates[i]);
+              if (!resolved) continue;
+              if (container && (resolved === container || (typeof container.contains === 'function' && container.contains(resolved)))) {
+                continue;
+              }
+              if (window.__apkupFocusTarget(resolved, options)) {
+                break;
+              }
+            }
+          }
+
+          if (typeof hideFn === 'function') {
+            hideFn();
+          }
+        };
+
         var headerEl = document.querySelector('.site-header');
         function syncHeaderHeight() {
           if (headerEl && headerEl.offsetHeight) {
@@ -518,14 +640,31 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/hu/sideloading/";
         var devPerf = document.getElementById('dev-hud-perf');
         var konami = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
         var kPos = 0;
+        var devHudReturnFocus = null;
+        function hideDevHud() {
+          if (!devHud || devHud.hidden) return;
+          var returnTarget = devHudReturnFocus;
+          devHudReturnFocus = null;
+          window.__apkupHideWithFocus(
+            devHud,
+            function () { devHud.hidden = true; },
+            [returnTarget, document.getElementById('main-content'), document.querySelector('.skip-link')],
+            { preventScroll: true }
+          );
+        }
         function toggleDevHud() {
           if (!devHud) return;
-          devHud.hidden = !devHud.hidden;
-          if (!devHud.hidden && devPerf && window.performance) {
-            devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
+          if (devHud.hidden) {
+            devHudReturnFocus = document.activeElement;
+            devHud.hidden = false;
+            if (devPerf && window.performance) {
+              devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
+            }
+          } else {
+            hideDevHud();
           }
         }
-        if (devClose) devClose.addEventListener('click', function () { if (devHud) devHud.hidden = true; });
+        if (devClose) devClose.addEventListener('click', hideDevHud);
         document.addEventListener('keydown', function (e) {
           if (e.altKey && (e.key === 'd' || e.key === 'D')) {
             e.preventDefault();
@@ -553,20 +692,28 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/hu/sideloading/";
               topBtn.removeAttribute('tabindex');
               topBtn.removeAttribute('aria-hidden');
             } else {
-              if (document.activeElement === topBtn) {
-                var skip = document.querySelector('.skip-link') || document.querySelector('.site-header .brand');
-                if (skip && typeof skip.focus === 'function') skip.focus({ preventScroll: true });
-                else topBtn.blur();
-              }
-              topBtn.setAttribute('tabindex', '-1');
-              topBtn.setAttribute('aria-hidden', 'true');
+              window.__apkupHideWithFocus(
+                topBtn,
+                function () {
+                  topBtn.setAttribute('tabindex', '-1');
+                  topBtn.setAttribute('aria-hidden', 'true');
+                },
+                [
+                  document.querySelector('.skip-link'),
+                  document.querySelector('.site-header .brand'),
+                  document.getElementById('main-content'),
+                ],
+                { preventScroll: true }
+              );
             }
           }
           window.addEventListener('scroll', syncTopBtn, { passive: true });
           syncTopBtn();
           topBtn.addEventListener('click', function () {
-            var skip = document.querySelector('.skip-link') || document.querySelector('.site-header .brand');
-            if (skip && typeof skip.focus === 'function') skip.focus({ preventScroll: true });
+            window.__apkupFocusTarget(
+              document.querySelector('.skip-link') || document.querySelector('.site-header .brand') || document.getElementById('main-content'),
+              { preventScroll: true }
+            );
             window.scrollTo({ top: 0, behavior: 'smooth' });
           });
         }
