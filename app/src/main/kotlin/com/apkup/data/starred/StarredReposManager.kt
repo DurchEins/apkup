@@ -589,7 +589,8 @@ object StarredReposManager {
         rawToken: String = "",
         fdroidCacheDir: File? = null,
         maxCount: Int = 25,
-        indexBuilder: (File?) -> Map<String, List<String>> = ::buildFDroidRepoToPackageIndex
+        indexBuilder: (File?) -> Map<String, List<String>> = ::buildFDroidRepoToPackageIndex,
+        baseApiUrlOverride: String? = null
     ): Map<String, ApkProbeResult> = coroutineScope {
         val gate = Semaphore(4)
         val targets = candidates.take(maxCount.coerceIn(1, 30))
@@ -604,23 +605,27 @@ object StarredReposManager {
         targets.map { candidate ->
             async {
                 gate.withPermit {
-                    val releaseResult = probeApkReleaseAndPackageId(
+                    val releaseResult = probeApkReleaseAndPackageIdInternal(
                         okHttpClient = okHttpClient,
                         forge = forge,
                         fullSlug = candidate.item.fullSlug,
                         rawToken = rawToken,
                         detectPackageId = false,
-                        fdroidCacheDir = null
+                        fdroidCacheDir = null,
+                        baseApiUrlOverride = baseApiUrlOverride
                     )
-                    // Resolve local F-Droid/Izzy cache hits via O(1) lookup against the single-pass batch index.
-                    val cachedPkg = if (candidate.matchedPackageName == null && releaseResult.detectedPackageId == null) {
+                    // Resolve local F-Droid/Izzy cache hits via O(1) lookup BEFORE APK filename heuristics.
+                    val cachedPkg = if (candidate.matchedPackageName == null) {
                         buildFDroidRepoKey(forge, candidate.item.fullSlug)?.let { key ->
                             fdroidRepoIndex[key]?.firstOrNull()
                         }
                     } else null
-                    val finalPkg = releaseResult.detectedPackageId ?: cachedPkg
-                    val finalTier = releaseResult.evidenceTier
-                        ?: if (cachedPkg != null) DiscoveryEvidenceTier.FDROID_INDEX_CACHE else null
+                    val finalPkg = cachedPkg ?: releaseResult.detectedPackageId
+                    val finalTier = when {
+                        cachedPkg != null -> DiscoveryEvidenceTier.FDROID_INDEX_CACHE
+                        releaseResult.detectedPackageId != null -> releaseResult.evidenceTier
+                        else -> null
+                    }
                     candidate.item.fullSlug to releaseResult.copy(
                         detectedPackageId = finalPkg,
                         evidenceTier = finalTier
@@ -674,33 +679,48 @@ object StarredReposManager {
                 slugParts = parts,
                 token = token
             )
-            var detectedPkg = releaseProbe.pkgFromName
+            // Stage 1: Zero-cost offline F-Droid / IzzyOnDroid index lookup BEFORE APK filename heuristic
+            var detectedPkg: String? = lookupPackageIdInFDroidCache(forge, fullSlug, fdroidCacheDir)
             var evidenceTier: DiscoveryEvidenceTier? = if (detectedPkg != null) {
-                DiscoveryEvidenceTier.RELEASE_APK_EVIDENCE
+                DiscoveryEvidenceTier.FDROID_INDEX_CACHE
             } else {
                 null
             }
 
-            if (detectPackageId && detectedPkg == null) {
-                // Stage 1: Zero-cost offline F-Droid / IzzyOnDroid index lookup
-                detectedPkg = lookupPackageIdInFDroidCache(forge, fullSlug, fdroidCacheDir)
-                if (detectedPkg != null) {
-                    evidenceTier = DiscoveryEvidenceTier.FDROID_INDEX_CACHE
-                }
+            if (detectedPkg == null && releaseProbe.pkgFromName != null) {
+                detectedPkg = releaseProbe.pkgFromName
+                evidenceTier = DiscoveryEvidenceTier.RELEASE_APK_EVIDENCE
             }
 
             if (detectPackageId && detectedPkg == null) {
                 // Stage 2: Check default `app/` first, then discover multi-module paths from
                 // root and `android/` settings.gradle(.kts), plus Flutter/KMP/root conventions.
-                val probedModules = linkedSetOf("app")
-                detectedPkg = probeGradleModuleFiles(
-                    okHttpClient = okHttpClient,
-                    forge = forge,
-                    baseUrl = baseHttpUrl,
-                    slugParts = parts,
-                    moduleDir = "app",
-                    token = token
-                )
+                // Strictly prefer explicit `applicationId` over `namespace`, and ignore `com.android.library` modules.
+                val probedModules = linkedSetOf<String>()
+                var fallbackNamespacePkg: String? = null
+
+                fun probeModule(moduleDir: String): Boolean {
+                    if (!probedModules.add(moduleDir)) return false
+                    val match = probeGradleModuleFiles(
+                        okHttpClient = okHttpClient,
+                        forge = forge,
+                        baseUrl = baseHttpUrl,
+                        slugParts = parts,
+                        moduleDir = moduleDir,
+                        token = token
+                    )
+                    if (match.isAndroidLibrary) return false
+                    if (match.applicationId != null) {
+                        detectedPkg = match.applicationId
+                        return true
+                    }
+                    if (fallbackNamespacePkg == null && match.fallbackNamespace != null) {
+                        fallbackNamespacePkg = match.fallbackNamespace
+                    }
+                    return false
+                }
+
+                probeModule("app")
                 if (detectedPkg == null) {
                     val settingsText = fetchRepoRawFileText(
                         okHttpClient = okHttpClient,
@@ -722,16 +742,7 @@ object StarredReposManager {
                             .filterNot { it in probedModules }
                             .take(4)
                         for (moduleDir in candidateModules) {
-                            probedModules.add(moduleDir)
-                            detectedPkg = probeGradleModuleFiles(
-                                okHttpClient = okHttpClient,
-                                forge = forge,
-                                baseUrl = baseHttpUrl,
-                                slugParts = parts,
-                                moduleDir = moduleDir,
-                                token = token
-                            )
-                            if (detectedPkg != null) break
+                            if (probeModule(moduleDir)) break
                         }
                     }
                 }
@@ -757,16 +768,7 @@ object StarredReposManager {
                             .filterNot { it in probedModules }
                             .take(4)
                         for (moduleDir in androidModules) {
-                            probedModules.add(moduleDir)
-                            detectedPkg = probeGradleModuleFiles(
-                                okHttpClient = okHttpClient,
-                                forge = forge,
-                                baseUrl = baseHttpUrl,
-                                slugParts = parts,
-                                moduleDir = moduleDir,
-                                token = token
-                            )
-                            if (detectedPkg != null) break
+                            if (probeModule(moduleDir)) break
                         }
                     }
                 }
@@ -774,17 +776,11 @@ object StarredReposManager {
                     val fallbackModules = listOf("android/app", "composeApp", "androidApp", "mobile", "")
                         .filterNot { it in probedModules }
                     for (moduleDir in fallbackModules) {
-                        probedModules.add(moduleDir)
-                        detectedPkg = probeGradleModuleFiles(
-                            okHttpClient = okHttpClient,
-                            forge = forge,
-                            baseUrl = baseHttpUrl,
-                            slugParts = parts,
-                            moduleDir = moduleDir,
-                            token = token
-                        )
-                        if (detectedPkg != null) break
+                        if (probeModule(moduleDir)) break
                     }
+                }
+                if (detectedPkg == null && fallbackNamespacePkg != null) {
+                    detectedPkg = fallbackNamespacePkg
                 }
                 if (detectedPkg != null) {
                     evidenceTier = DiscoveryEvidenceTier.MANIFEST_APP_ID
@@ -823,7 +819,7 @@ object StarredReposManager {
         slugParts: List<String>,
         moduleDir: String,
         token: String
-    ): String? {
+    ): RepoDiscoveryEngine.SourcePackageIdMatch {
         val cleanModule = moduleDir.trim('/')
         val relPaths = if (cleanModule.isEmpty()) {
             listOf("build.gradle.kts", "build.gradle", "src/main/AndroidManifest.xml")
@@ -834,6 +830,7 @@ object StarredReposManager {
                 "$cleanModule/src/main/AndroidManifest.xml"
             )
         }
+        var fallbackNamespace: String? = null
         for (relPath in relPaths) {
             val text = fetchRepoRawFileText(
                 okHttpClient = okHttpClient,
@@ -844,11 +841,20 @@ object StarredReposManager {
                 token = token
             )
             if (!text.isNullOrBlank()) {
-                val found = extractPackageIdFromSourceText(text)
-                if (found != null) return found
+                val match = RepoDiscoveryEngine.extractSourcePackageIdMatch(text)
+                if (match.isAndroidLibrary) {
+                    // Library module: stop probing this module (do not fall through to AndroidManifest.xml)
+                    return match
+                }
+                if (match.applicationId != null) {
+                    return match
+                }
+                if (fallbackNamespace == null && match.fallbackNamespace != null) {
+                    fallbackNamespace = match.fallbackNamespace
+                }
             }
         }
-        return null
+        return RepoDiscoveryEngine.SourcePackageIdMatch(fallbackNamespace = fallbackNamespace)
     }
 
     internal fun extractGradleModulePaths(settingsText: String): List<String> =
