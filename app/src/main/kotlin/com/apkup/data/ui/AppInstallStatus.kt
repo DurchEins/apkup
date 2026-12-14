@@ -11,6 +11,7 @@ enum class InstallFailureReason {
 	INTEGRITY_PACKAGE_MISMATCH,
 	INTEGRITY_DOWNGRADE,
 	COMPATIBILITY_ERROR,
+	LOW_TARGET_SDK_BLOCKED,
 	SAVE_APK_FAILED,
 	ABORTED,
 	STORAGE_FULL,
@@ -77,6 +78,8 @@ internal fun resolveInstallFailureReason(
 			msg.contains("INSTALL_FAILED_SHARED_USER_INCOMPATIBLE", ignoreCase = true) ||
 			msg.contains("signatures do not match", ignoreCase = true) ||
 			status == PackageInstaller.STATUS_FAILURE_CONFLICT -> InstallFailureReason.SIGNATURE_MISMATCH
+		msg.contains("INSTALL_FAILED_DEPRECATED_SDK_VERSION", ignoreCase = true) ||
+			msg.contains("deprecated target sdk", ignoreCase = true) -> InstallFailureReason.LOW_TARGET_SDK_BLOCKED
 		status == PackageInstaller.STATUS_FAILURE_ABORTED -> InstallFailureReason.ABORTED
 		status == PackageInstaller.STATUS_FAILURE_STORAGE -> InstallFailureReason.STORAGE_FULL
 		else -> InstallFailureReason.GENERIC
@@ -183,6 +186,8 @@ internal fun resolveWikiUrlForInstallFailure(failure: UpdateFailure): String? {
 	return when (failure.reason) {
 		InstallFailureReason.ABORTED,
 		InstallFailureReason.STORAGE_FULL -> null
+		InstallFailureReason.LOW_TARGET_SDK_BLOCKED ->
+			"https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation"
 		InstallFailureReason.SIGNATURE_MISMATCH ->
 			"https://github.com/DurchEins/apkup/wiki/Troubleshooting-Source-Errors#signature-conflicts"
 		InstallFailureReason.INTEGRITY_INVALID_ARCHIVE,
@@ -221,7 +226,8 @@ internal fun shouldShowReportIssueButton(failure: UpdateFailure): Boolean =
 	failure.retryCount >= 2 &&
 		failure.reason != InstallFailureReason.ABORTED &&
 		failure.reason != InstallFailureReason.STORAGE_FULL &&
-		failure.reason != InstallFailureReason.SIGNATURE_MISMATCH
+		failure.reason != InstallFailureReason.SIGNATURE_MISMATCH &&
+		failure.reason != InstallFailureReason.LOW_TARGET_SDK_BLOCKED
 
 internal fun buildGitHubIssueUrlForInstallFailure(
 	failure: UpdateFailure,

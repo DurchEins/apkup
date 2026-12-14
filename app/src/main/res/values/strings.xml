@@ -620,6 +620,7 @@
     <string name="settings_update_window_until">Until %1$s</string>
     <string name="install_error_incompatible_sdk">Incompatible APK: requires Android API %1$d or newer.</string>
     <string name="install_error_incompatible_abi">Incompatible CPU architecture (%1$s).</string>
+    <string name="install_error_low_target_sdk">Android blocks standard installation for apps targeting API %1$d (requires API %2$d+ on this Android version). Enable Shizuku or Root in Settings to bypass this restriction.</string>
     <string name="watched_mark_seen_action">Seen</string>
     <string name="watched_mark_seen_snack">Marked v%1$s as seen</string>
     <string name="settings_import_app_watcher_title">Import from App Watcher</string>
@@ -932,6 +933,7 @@
     <string name="install_failure_reason_package">Package ID mismatch</string>
     <string name="install_failure_reason_downgrade">Version downgrade blocked</string>
     <string name="install_failure_reason_compat">Incompatible with this device</string>
+    <string name="install_failure_reason_low_target_sdk">Blocked by Android (outdated targetSdk)</string>
     <string name="install_failure_reason_save">APK export failed</string>
     <string name="install_failure_reason_aborted">Installation cancelled</string>
     <string name="install_failure_reason_storage">Insufficient storage space</string>
