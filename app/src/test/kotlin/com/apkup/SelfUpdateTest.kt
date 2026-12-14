@@ -192,4 +192,19 @@ class SelfUpdateTest {
         assertTrue(isSideNoteChangelogEntry("  quick side note  "))
         assertFalse(isSideNoteChangelogEntry("General Improvements"))
     }
+
+    @Test
+    fun extractCleanReleaseNotesHandlesStandaloneSubLineAndCleanInlineMarkdownStripsSubTags() {
+        val sampleBody = """
+            ### ✨ New
+
+            <sub>**Kleine Randnotiz:** Ohne Aufzählungszeichen und mit Tags.</sub>
+        """.trimIndent()
+
+        val entries = extractCleanReleaseNotes(sampleBody)
+        assertEquals(1, entries.size)
+        assertEquals("Kleine Randnotiz", entries[0].title)
+        assertEquals("Ohne Aufzählungszeichen und mit Tags.", entries[0].description)
+        assertEquals("Sauberer Text", com.apkup.ui.component.cleanInlineMarkdown("<sub>Sauberer <em>Text</em></sub>"))
+    }
 }

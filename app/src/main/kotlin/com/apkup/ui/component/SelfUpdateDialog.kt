@@ -69,16 +69,22 @@ internal fun extractCleanReleaseNotes(rawBody: String): List<ChangelogEntry> {
         ) {
             break
         }
+        val isStandaloneSub = trimmed.startsWith("<sub", ignoreCase = true)
         if (trimmed.isEmpty() ||
-            trimmed.startsWith("<") ||
+            (trimmed.startsWith("<") && !isStandaloneSub) ||
             trimmed.startsWith("![") ||
             trimmed.startsWith("#") ||
             trimmed.startsWith(">")
         ) {
             continue
         }
-        if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-            val itemText = trimmed.substring(2).trim().replace(inlineHtmlTagRegex, "").trim()
+        val rawItem = when {
+            trimmed.startsWith("- ") || trimmed.startsWith("* ") -> trimmed.substring(2)
+            isStandaloneSub -> trimmed
+            else -> null
+        }
+        if (rawItem != null) {
+            val itemText = rawItem.trim().replace(inlineHtmlTagRegex, "").trim()
             val match = boldRegex.find(itemText)
             val entry = if (match != null) {
                 val icon = match.groupValues[1].ifBlank { "•" }
