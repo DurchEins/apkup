@@ -18,6 +18,7 @@ import com.apkup.data.ui.SourceUpdateResult
 import com.apkup.data.ui.isMeaningfulVersionUpgrade
 import com.apkup.prefs.Prefs
 import com.google.gson.Gson
+import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -52,11 +53,12 @@ class GitLabRepository(
     companion object {
         private const val BATCH_NOTIFY_SIZE = 10
         private const val MAX_CONCURRENT_REQUESTS = 4
+        private const val RELEASES_PER_PAGE = 10
     }
 
-    private data class CachedRelease(
+    private data class CachedReleases(
         val etag: String?,
-        val release: GitLabReleaseDto,
+        val releases: List<GitLabReleaseDto>,
         val timestamp: Long
     )
 
@@ -68,7 +70,8 @@ class GitLabRepository(
         val failureReason: String? = null
     )
 
-    private val releaseCache = ConcurrentHashMap<String, CachedRelease>()
+    private val releaseCache = ConcurrentHashMap<String, CachedReleases>()
+    private val preReleasePolicy = PreReleasePolicy(prefs)
 
     fun updates(
         apps: List<AppInstalled>,
@@ -109,52 +112,57 @@ class GitLabRepository(
                             } else {
                                 try {
                                     val allowedCustomPort = binding.resolvedPort?.takeIf { isManualCustom }
-                                    val release = fetchLatestRelease(
+                                    val releases = fetchReleases(
                                         binding = binding,
                                         allowLanHost = isConfiguredLanBinding,
                                         allowCustomPort = isManualCustom
                                     )
                                     var builtUpdate: AppUpdate? = null
-                                    if (release != null) {
+                                    for (release in releases) {
                                         val candidateTag = release.safeTagName.ifBlank { release.safeName }
                                         val cleanCandidate = ReleaseAssetFilter.cleanVersionString(candidateTag)
-
-                                        if (ReleaseAssetFilter.isNewer(app.version, cleanCandidate)) {
-                                            val apkLink = extractBestApkLink(
-                                                release = release,
-                                                expectedHost = binding.resolvedHost,
-                                                requiredSubstring = binding.assetFilter,
-                                                assetFilterRegex = binding.assetFilterRegex,
-                                                preferFossFlavor = app.installOrigin == InstallOrigin.FDROID
+                                        if (!preReleasePolicy.isCandidateAllowed(
+                                                packageName = app.packageName,
+                                                versionOrTag = candidateTag.ifBlank { cleanCandidate },
+                                                isExplicitPreRelease = release.upcoming_release
                                             )
-                                            if (apkLink != null) {
-                                                val downloadUrl = resolveSafeGitLabAssetUrl(
-                                                    rawUrl = apkLink.safeDirectAssetUrl.ifBlank { apkLink.safeUrl },
-                                                    expectedHost = binding.resolvedHost,
-                                                    allowLanHost = isConfiguredLanBinding,
-                                                    expectedPort = allowedCustomPort
-                                                )
-                                                if (downloadUrl != null) {
-                                                    val candidateUpdate = AppUpdate(
-                                                        name = app.name,
-                                                        packageName = app.packageName,
-                                                        version = cleanCandidate,
-                                                        oldVersion = app.version,
-                                                        versionCode = maxOf(1L, app.versionCode + 1L),
-                                                        oldVersionCode = app.versionCode,
-                                                        source = GitLabSource,
-                                                        link = Link.Url(link = downloadUrl, size = 0L),
-                                                        whatsNew = release.safeDescription,
-                                                        totalSize = 0L,
-                                                        updatedOn = (release.released_at as String?).orEmpty(),
-                                                        installOrigin = app.installOrigin,
-                                                        installerPackageName = app.installerPackageName
-                                                    )
-                                                    if (candidateUpdate.isMeaningfulVersionUpgrade()) {
-                                                        builtUpdate = candidateUpdate
-                                                    }
-                                                }
-                                            }
+                                        ) {
+                                            continue
+                                        }
+                                        if (!ReleaseAssetFilter.isNewer(app.version, cleanCandidate)) {
+                                            continue
+                                        }
+                                        val apkLink = extractBestApkLink(
+                                            release = release,
+                                            expectedHost = binding.resolvedHost,
+                                            requiredSubstring = binding.assetFilter,
+                                            assetFilterRegex = binding.assetFilterRegex,
+                                            preferFossFlavor = app.installOrigin == InstallOrigin.FDROID
+                                        ) ?: continue
+                                        val downloadUrl = resolveSafeGitLabAssetUrl(
+                                            rawUrl = apkLink.safeDirectAssetUrl.ifBlank { apkLink.safeUrl },
+                                            expectedHost = binding.resolvedHost,
+                                            allowLanHost = isConfiguredLanBinding,
+                                            expectedPort = allowedCustomPort
+                                        ) ?: continue
+                                        val candidateUpdate = AppUpdate(
+                                            name = app.name,
+                                            packageName = app.packageName,
+                                            version = cleanCandidate,
+                                            oldVersion = app.version,
+                                            versionCode = maxOf(1L, app.versionCode + 1L),
+                                            oldVersionCode = app.versionCode,
+                                            source = GitLabSource,
+                                            link = Link.Url(link = downloadUrl, size = 0L),
+                                            whatsNew = release.safeDescription,
+                                            totalSize = 0L,
+                                            updatedOn = (release.released_at as String?).orEmpty(),
+                                            installOrigin = app.installOrigin,
+                                            installerPackageName = app.installerPackageName
+                                        )
+                                        if (candidateUpdate.isMeaningfulVersionUpgrade()) {
+                                            builtUpdate = candidateUpdate
+                                            break
                                         }
                                     }
                                     AppCheckOutcome(status = CheckStatus.SUCCESS, update = builtUpdate)
@@ -399,14 +407,26 @@ class GitLabRepository(
         allowLanHost: Boolean = false,
         clientOverride: OkHttpClient? = null,
         allowCustomPort: Boolean = allowLanHost
-    ): GitLabReleaseDto? = withContext(Dispatchers.IO) {
+    ): GitLabReleaseDto? = fetchReleases(
+        binding = binding,
+        allowLanHost = allowLanHost,
+        clientOverride = clientOverride,
+        allowCustomPort = allowCustomPort
+    ).firstOrNull()
+
+    internal suspend fun fetchReleases(
+        binding: RepoBinding,
+        allowLanHost: Boolean = false,
+        clientOverride: OkHttpClient? = null,
+        allowCustomPort: Boolean = allowLanHost
+    ): List<GitLabReleaseDto> = withContext(Dispatchers.IO) {
         val host = binding.resolvedHost.trim().lowercase(Locale.ROOT)
         if (!RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = allowLanHost)) {
-            return@withContext null
+            return@withContext emptyList()
         }
         val cleanSegments = binding.repo.trim().trim('/').split('/').filter { it.isNotBlank() }
         if (!RepoHostValidator.isValidRepoSlugSegments(cleanSegments)) {
-            return@withContext null
+            return@withContext emptyList()
         }
         val normalizedRepo = cleanSegments.joinToString("/")
         val encodedRepo = URLEncoder.encode(normalizedRepo, "UTF-8").replace("+", "%20")
@@ -421,8 +441,7 @@ class GitLabRepository(
             .addPathSegment("projects")
             .addEncodedPathSegment(encodedRepo)
             .addPathSegment("releases")
-            .addPathSegment("permalink")
-            .addPathSegment("latest")
+            .addQueryParameter("per_page", RELEASES_PER_PAGE.toString())
             .build()
 
         val cacheKey = "$host${configuredPort?.let { ":$it" }.orEmpty()}/$normalizedRepo"
@@ -456,7 +475,7 @@ class GitLabRepository(
             }
 
             if (response.code == 304 && cached != null) {
-                return@withContext cached.release
+                return@withContext cached.releases
             }
 
             if (response.code == 401) {
@@ -471,12 +490,12 @@ class GitLabRepository(
                         cooldownDurationMillis = cooldownMs
                     )
                 }
-                if (cached != null) return@withContext cached.release
+                if (cached != null) return@withContext cached.releases
                 throw IOException("HTTP ${response.code} (GitLab API rate limit)")
             }
 
             if (response.code == 404) {
-                return@withContext null
+                return@withContext emptyList()
             }
 
             if (!response.isSuccessful) {
@@ -484,11 +503,29 @@ class GitLabRepository(
             }
 
             val etag = response.header("ETag")
-            val release = gson.fromJson(response.body.charStream(), GitLabReleaseDto::class.java)
-            if (release != null) {
-                releaseCache[cacheKey] = CachedRelease(etag, release, System.currentTimeMillis())
+            val parsedReleases = parseReleasesJson(response.body.charStream())
+            if (parsedReleases.isNotEmpty() || etag != null) {
+                releaseCache[cacheKey] = CachedReleases(etag, parsedReleases, System.currentTimeMillis())
             }
-            release
+            parsedReleases
+        }
+    }
+
+    private fun parseReleasesJson(reader: java.io.Reader): List<GitLabReleaseDto> {
+        val root = runCatching { JsonParser.parseReader(reader) }.getOrNull() ?: return emptyList()
+        return when {
+            root.isJsonArray -> root.asJsonArray
+                .asSequence()
+                .filter { it != null && it.isJsonObject }
+                .mapNotNull { elem ->
+                    runCatching { gson.fromJson(elem, GitLabReleaseDto::class.java) }.getOrNull()
+                }
+                .take(RELEASES_PER_PAGE)
+                .toList()
+            root.isJsonObject -> listOfNotNull(
+                runCatching { gson.fromJson(root, GitLabReleaseDto::class.java) }.getOrNull()
+            )
+            else -> emptyList()
         }
     }
 }

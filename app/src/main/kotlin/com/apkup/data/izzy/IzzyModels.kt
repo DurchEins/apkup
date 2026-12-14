@@ -29,7 +29,8 @@ data class IzzyAppInfo(
     val icon: String = "",
     val authorName: String = "",
     val categories: List<String> = emptyList(),
-    val source: String? = null
+    val source: String? = null,
+    val suggestedVersionCode: String? = null
 )
 
 data class IzzyPackageInfo(
@@ -45,7 +46,8 @@ data class IzzyPackageInfo(
     val nativecode: List<String>? = null,
     val added: Long = 0L,
     val sig: String = "",
-    val maxSdkVersion: Int = 0
+    val maxSdkVersion: Int = 0,
+    val releaseChannels: List<String>? = null
 )
 
 /**
@@ -74,7 +76,8 @@ internal fun IzzyAppInfo.sanitized(): IzzyAppInfo = copy(
     description = (description as String?).orEmpty(),
     icon = (icon as String?).orEmpty(),
     authorName = (authorName as String?).orEmpty(),
-    categories = (categories as List<String?>?).orEmpty().filterNotNull()
+    categories = (categories as List<String?>?).orEmpty().filterNotNull(),
+    suggestedVersionCode = (suggestedVersionCode as String?)?.trim()?.takeIf { it.isNotEmpty() }
 )
 
 @Suppress("USELESS_CAST")
@@ -85,7 +88,10 @@ internal fun IzzyPackageInfo.sanitized(): IzzyPackageInfo = copy(
     hashType = (hashType as String?).orEmpty(),
     signer = (signer as String?).orEmpty(),
     nativecode = (nativecode as List<String?>?)?.filterNotNull(),
-    sig = (sig as String?).orEmpty()
+    sig = (sig as String?).orEmpty(),
+    releaseChannels = (releaseChannels as List<String?>?)
+        ?.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+        ?.takeIf { it.isNotEmpty() }
 )
 
 @Suppress("USELESS_CAST")

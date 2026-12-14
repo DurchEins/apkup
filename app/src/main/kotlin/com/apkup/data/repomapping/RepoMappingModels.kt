@@ -110,6 +110,7 @@ data class GitLabReleaseDto(
     val name: String = "",
     val description: String = "",
     val released_at: String = "",
+    val upcoming_release: Boolean = false,
     val assets: GitLabAssetsDto = GitLabAssetsDto()
 ) {
     @Suppress("SENSELESS_COMPARISON")

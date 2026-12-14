@@ -1564,4 +1564,184 @@ class GitHubGitLabTest {
         assertEquals(1, result.updates.size)
         assertEquals("1.2.0+build1", result.updates.single().version)
     }
+
+    @Test
+    fun testGitLabReleaseListSkipsPreReleaseAndUpcomingWhenDisabledAndSelectsItOnOptIn() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.includePreReleasesGlobal.put(false)
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding("org.gl.pretest", RepoBinding(type = "gitlab", repo = "team/pretest", host = "gitlab.com"))
+
+        val requestedUrls = mutableListOf<String>()
+        var requestCount = 0
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                requestCount++
+                val req = chain.request()
+                requestedUrls.add(req.url.toString())
+                if (req.header("If-None-Match") == "\"etag-v1\"") {
+                    return@addInterceptor Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(304)
+                        .message("Not Modified")
+                        .body("".toResponseBody("application/json".toMediaType()))
+                        .build()
+                }
+                val body = """
+                    [
+                      {
+                        "name": "v2.2.0",
+                        "tag_name": "v2.2.0",
+                        "description": "Upcoming release without prerelease token",
+                        "released_at": "2026-12-02T10:00:00Z",
+                        "upcoming_release": true,
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "name": "pretest-2.2.0.apk",
+                              "url": "https://gitlab.com/team/pretest/uploads/pretest-2.2.0.apk",
+                              "direct_asset_url": "https://gitlab.com/team/pretest/uploads/pretest-2.2.0.apk",
+                              "link_type": "package"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "v2.1.0-beta.1",
+                        "tag_name": "v2.1.0-beta.1",
+                        "description": "Beta release",
+                        "released_at": "2026-12-01T10:00:00Z",
+                        "upcoming_release": null,
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "name": "pretest-2.1.0-beta.1.apk",
+                              "url": "https://gitlab.com/team/pretest/uploads/pretest-2.1.0-beta.1.apk",
+                              "direct_asset_url": "https://gitlab.com/team/pretest/uploads/pretest-2.1.0-beta.1.apk",
+                              "link_type": "package"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "v2.0.5",
+                        "tag_name": "v2.0.5",
+                        "description": "Stable release",
+                        "released_at": "2026-11-20T10:00:00Z",
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "name": "pretest-2.0.5.apk",
+                              "url": "https://gitlab.com/team/pretest/uploads/pretest-2.0.5.apk",
+                              "direct_asset_url": "https://gitlab.com/team/pretest/uploads/pretest-2.0.5.apk",
+                              "link_type": "package"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header("ETag", "\"etag-v1\"")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val repo = GitLabRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+        val app = AppInstalled(
+            name = "PreTest",
+            packageName = "org.gl.pretest",
+            version = "2.0.0",
+            versionCode = 20L
+        )
+
+        // With pre-releases disabled, both upcoming_release=true and v2.1.0-beta.1 are skipped -> v2.0.5 wins
+        val stableResult = repo.updates(listOf(app)).first()
+        assertEquals(1, stableResult.updates.size)
+        assertEquals("2.0.5", stableResult.updates.single().version)
+        assertTrue(requestedUrls.first().endsWith("/api/v4/projects/team%2Fpretest/releases?per_page=10"))
+
+        // With per-app ALLOW override (and ETag 304 cache hit!), first eligible release is selected
+        prefs.setAppPreReleaseOverride("org.gl.pretest", PreReleaseOverride.ALLOW)
+        val optInResult = repo.updates(listOf(app)).first()
+        assertEquals(2, requestCount)
+        assertEquals(1, optInResult.updates.size)
+        assertEquals("2.2.0", optInResult.updates.single().version)
+
+        // Also test release list containing only v2.1.0-beta.1 and v2.0.5
+        val clientBetaOnly = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val body = """
+                    [
+                      {
+                        "name": "v2.1.0-beta.1",
+                        "tag_name": "v2.1.0-beta.1",
+                        "released_at": "2026-12-01T10:00:00Z",
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "name": "pretest-2.1.0-beta.1.apk",
+                              "url": "https://gitlab.com/team/pretest/uploads/pretest-2.1.0-beta.1.apk",
+                              "direct_asset_url": "https://gitlab.com/team/pretest/uploads/pretest-2.1.0-beta.1.apk"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "v2.0.5",
+                        "tag_name": "v2.0.5",
+                        "released_at": "2026-11-20T10:00:00Z",
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "name": "pretest-2.0.5.apk",
+                              "url": "https://gitlab.com/team/pretest/uploads/pretest-2.0.5.apk",
+                              "direct_asset_url": "https://gitlab.com/team/pretest/uploads/pretest-2.0.5.apk"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val betaRepo = GitLabRepository(
+            context = null,
+            okHttpClient = clientBetaOnly,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+        val betaOptIn = betaRepo.updates(listOf(app)).first()
+        assertEquals("2.1.0-beta.1", betaOptIn.updates.single().version)
+
+        prefs.setAppPreReleaseOverride("org.gl.pretest", PreReleaseOverride.BLOCK)
+        val blockedResult = betaRepo.updates(listOf(app)).first()
+        assertEquals("2.0.5", blockedResult.updates.single().version)
+    }
 }
