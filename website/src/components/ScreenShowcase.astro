@@ -358,7 +358,7 @@ type ScreenKey = keyof typeof t.showcase.screens;
     border-radius: 999px;
     background: rgba(18, 19, 22, 0.45);
     transform-origin: left;
-    animation: tabProgress 3.2s linear infinite;
+    animation: tabProgress 3.2s linear infinite; /* a11y-allow-infinite: pause-control */
   }
 
   #showcase:hover .tab-btn.is-active::after,
