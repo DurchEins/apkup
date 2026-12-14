@@ -1,5 +1,5 @@
 ---
-description: Chronological release timeline, feature highlights, and patch notes for ApkUp from v1.26.0-Beta to v1.50.2.
+description: Chronological release timeline, feature highlights, and patch notes for ApkUp from v1.26.0-Beta to v1.51.0.
 icon: clock-rotate-left
 layout:
   width: wide
@@ -10,6 +10,29 @@ layout:
 Complete release history for ApkUp (<code class="expression">space.vars.latest_version</code> · Build <code class="expression">space.vars.version_code</code>). Use the tag chips above each entry to filter by **Feature**, **Patch**, or **Major** releases.
 
 {% updates format="full" %}
+{% update date="2026-12-14" tags="feature" %}
+## v1.51.0 (269) — Feature Update
+
+**Auto-Detect Sources, Updates Menu & Split-APK Guard** — *Comfort & Stability*
+
+### ✨ New
+
+- **Auto-Detect Source Discovery** Instead of hunting down repository links by hand, simply tap Auto-Detect inside Source Settings ([#67](https://github.com/DurchEins/apkup/issues/67)). ApkUp searches GitHub, GitLab, Codeberg, and F-Droid indexes on demand, shows clear trust hints like stars and matching packages, and fills in the fields only after you pick a match.
+- **Cleaner Updates Header and Restored App Menu** The top summary card now adapts cleanly across every language without awkward line breaks, removes duplicate labels, and places Install All consistently in the bottom-right corner ([#65](https://github.com/DurchEins/apkup/issues/65)). At the same time, every update card brings back the full app menu so you can open an app, open App Info, or adjust its source directly from Updates while tapping the card opens the details ([#66](https://github.com/DurchEins/apkup/issues/66)).
+
+### 🛠️ Fixed
+
+- **Split-APK Verification and Jump to Error Fixed on Android 16 and 17** Large app bundles with language or feature splits from APKMirror — such as Google Play Store and Google Play Services — now install reliably instead of being rejected as invalid archives ([#72](https://github.com/DurchEins/apkup/issues/72)). Tapping Jump to Error also reliably scrolls to the failed item or opens the full failure details with retry options.
+- **Reliable Custom Download Folders** Choosing your own download folder now verifies persistent write permissions properly on Android 16, Android 17, and HyperOS ([#81](https://github.com/DurchEins/apkup/issues/81)). If Android ever revokes folder access and ApkUp falls back to the standard Downloads folder, you receive a clear notice instead of a silent fallback.
+
+### ⚡ Improved
+
+- **Exact App Origins and Transparent Imports** Each app's original install source remains preserved across later updates so filters always add up accurately and apps stop disappearing into wrong buckets ([#42](https://github.com/DurchEins/apkup/issues/42)). When importing ObtainX backups or starred repositories, ApkUp now reports clearly which items were imported, matched as duplicates, or skipped and why ([#41](https://github.com/DurchEins/apkup/issues/41)).
+- **Faster Checks and Clearer Installer Recovery** Update checks across Google Play, F-Droid, and APKMirror run noticeably smoother, while rollbacks, download cancellations, and root checks no longer stall the screen. Downgrades are separated cleanly from signature conflicts, and auto-update notifications provide working retry actions plus clear guidance for Android 13 restricted settings.
+- **General Improvements** Updated Spanish and Swedish translations, stronger keyboard and screen-reader accessibility on the companion website, and ongoing stability and security refinements. Join our official subreddit [r/ApkUp](https://www.reddit.com/r/ApkUp/) for questions, feedback, and discussions!
+- <sub>**Quick Side Note** Split APKs used to play hide-and-seek with Android's package checker — now ApkUp brings a flashlight, a proper seal check, and a direct shortcut to the error details.</sub>
+{% endupdate %}
+
 {% update date="2026-12-11" tags="patch" %}
 ## v1.50.2 (268) — Patch & Fix
 

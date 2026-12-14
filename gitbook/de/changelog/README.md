@@ -1,5 +1,5 @@
 ---
-description: Chronologische Release-Historie, Feature-Highlights und Patch-Notizen für ApkUp von v1.26.0-Beta bis v1.50.2.
+description: Chronologische Release-Historie, Feature-Highlights und Patch-Notizen für ApkUp von v1.26.0-Beta bis v1.51.0.
 icon: clock-rotate-left
 layout:
   width: wide
@@ -10,6 +10,29 @@ layout:
 Vollständige Release-Historie für ApkUp (<code class="expression">space.vars.latest_version</code> · Build <code class="expression">space.vars.version_code</code>). Über die Tag-Chips kannst du direkt nach **Feature-Update**, **Patch & Fix** oder **Major-Update** filtern.
 
 {% updates format="full" %}
+{% update date="2026-12-14" tags="feature" %}
+## v1.51.0 (269) — Feature-Update
+
+**Auto-Quellensuche, Updates-Menü & Split-APK-Schutz** — *Komfort & Stabilität*
+
+### ✨ Neu
+
+- **Quellen automatisch finden** Statt Repository-Adressen von Hand herauszusuchen, tippst du in den Quellen-Einstellungen jetzt einfach auf Automatisch erkennen ([#67](https://github.com/DurchEins/apkup/issues/67)). ApkUp durchsucht auf Wunsch GitHub, GitLab, Codeberg und F-Droid-Verzeichnisse, zeigt hilfreiche Hinweise wie Sterne und passende Paket-Treffer und füllt die Felder erst nach deiner Auswahl aus.
+- **Updates-Tab mit kompaktem Kopf und komplettem App-Menü** Die Übersichtskarte oben im Updates-Tab passt jetzt in jeder Sprache sauber ohne unschöne Zeilenumbrüche und spart sich doppelte Beschriftungen, während Alle installieren einheitlich unten rechts sitzt ([#65](https://github.com/DurchEins/apkup/issues/65)). Gleichzeitig ist auf jeder Update-Karte das vertraute App-Menü zurück, mit dem du eine App direkt öffnen, die App-Info aufrufen oder ihre Quelle anpassen kannst ([#66](https://github.com/DurchEins/apkup/issues/66)).
+
+### 🛠️ Behoben
+
+- **Split-APKs und Fehler-Sprung auf Android 16 und 17 behoben** Große App-Pakete mit Sprach- oder Zusatzmodulen von APKMirror wie der Play Store oder die Play-Dienste werden wieder zuverlässig geprüft und installiert, statt als beschädigt abgegewiesen zu werden ([#72](https://github.com/DurchEins/apkup/issues/72)). Außerdem führt dich ein Tipp auf Zum Fehler springen jetzt verlässlich direkt zur betroffenen App oder öffnet die komplette Fehlerübersicht samt Wiederholen-Knopf.
+- **Zuverlässiges Speichern in eigenen Ordnern** Wenn du einen eigenen Download-Ordner wählst, prüft ApkUp ab sofort sauber auf Android 16 und 17 sowie HyperOS, ob die Schreibrechte dauerhaft aktiv sind ([#81](https://github.com/DurchEins/apkup/issues/81)). Falls Android den Zugriff zurücksetzt und auf den Standard-Download-Ordner ausgewichen wird, erhältst du sofort einen klaren Hinweis statt einer stillen Umleitung.
+
+### ⚡ Verbessert
+
+- **Verlässliche App-Herkunft und transparente Importe** Die ursprüngliche Installationsquelle einer App bleibt über spätere Updates hinweg sauber erhalten, sodass Filter immer exakt aufgehen ([#42](https://github.com/DurchEins/apkup/issues/42)). Beim Import von ObtainX-Backups oder mit Sternen markierten Repositories siehst du zudem genau für jeden Eintrag, ob er übernommen, doppelt erkannt oder übersprungen wurde ([#41](https://github.com/DurchEins/apkup/issues/41)).
+- **Spürbar schnellere Update-Checks und klarere Installationen** Abfragen über Google Play, F-Droid und APKMirror laufen flüssiger, und auch Rollbacks oder Download-Abbrüche blockieren die Oberfläche nicht mehr. Downgrades werden sauber von Signaturkonflikten getrennt, und Auto-Update-Benachrichtigungen bieten funktionierende Wiederholen-Aktionen sowie klare Hinweise bei eingeschränkten Installationsrechten ab Android 13.
+- **Allgemeine Verbesserungen** Aktualisierte spanische und schwedische Übersetzungen, verbesserte Barrierefreiheit für Tastatur und Screenreader auf der Website sowie zahlreiche Stabilitäts- und Sicherheits-Feinschliffe. Schau gerne bei [r/ApkUp](https://www.reddit.com/r/ApkUp/) vorbei — ich freue mich auf Feedback und den Austausch mit euch!
+- <sub>**Kleine Randnotiz** Split-APKs haben früher gern Verstecken gespielt — ab sofort bringt ApkUp Taschenlampe, Prüfsiegel und einen direkten Wegweiser zum Fehlerfenster mit.</sub>
+{% endupdate %}
+
 {% update date="2026-12-11" tags="patch" %}
 ## v1.50.2 (268) — Patch & Fix
 
