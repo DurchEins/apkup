@@ -3043,6 +3043,112 @@ p {
     .quick-compat-result.is-ok { animation: none; }
   }
 
+/* src/components/ValidationField.astro */
+.vf-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .vf-field.is-compact {
+    gap: 6px;
+  }
+
+  .vf-label {
+    display: block;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .vf-field.is-compact .vf-label {
+    font-size: 0.82rem;
+  }
+
+  .vf-input-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .vf-control {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--control-border);
+    background: var(--bg);
+    color: var(--text);
+    transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
+  }
+
+  .vf-textarea {
+    padding: 14px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  .vf-input {
+    flex: 1 1 200px;
+    padding: 7px 11px;
+    font-size: 0.78rem;
+  }
+
+  .vf-control:focus {
+    border-color: var(--accent);
+  }
+
+  .vf-control.is-dragover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+
+  .vf-control[aria-invalid='true'] {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 1px var(--danger);
+  }
+
+  [data-a11y='true'] .vf-control {
+    border-width: 1.5px;
+  }
+
+  .vf-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid var(--danger);
+    border-inline-start: 4px solid var(--danger);
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .vf-error-icon {
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .vf-error-text {
+    min-width: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vf-control {
+      transition: none;
+    }
+  }
+
 /* src/views/AccessibilityPage.astro */
 .a11y-title {
     margin-block-start: 12px;
@@ -3480,17 +3586,6 @@ p {
     box-shadow: 0 0 0 6px var(--accent-soft);
   }
 
-  .compat-textarea {
-    width: 100%;
-    padding: 14px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--control-border);
-    background: var(--bg);
-    color: var(--text);
-    font-size: 0.85rem;
-    resize: vertical;
-  }
-
   .compat-summary {
     font-size: 0.85rem;
     color: var(--accent);
@@ -3532,11 +3627,6 @@ p {
 
   .compat-report:empty {
     display: none;
-  }
-
-  .compat-err {
-    color: var(--danger);
-    margin: 0;
   }
 
 /* src/views/DownloadsPage.astro */
@@ -3791,29 +3881,6 @@ p {
     .dl-live-dot.is-live { animation: none; }
   }
 
-  .dl-compare-wrap {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .dl-compare-input {
-    flex: 1 1 200px;
-    min-width: 0;
-    max-width: 100%;
-    padding: 7px 11px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--control-border);
-    background: var(--bg);
-    color: var(--text);
-    font-size: 0.78rem;
-  }
-
-  .dl-compare-input:focus {
-    border-color: var(--accent);
-  }
-
   .dl-compare-badge {
     padding: 4px 10px;
     border-radius: 999px;
@@ -3827,27 +3894,15 @@ p {
   }
 
   .dl-compare-badge.is-match {
-    background: rgba(16, 185, 129, 0.16);
-    color: #6ee7b7;
-    border: 1px solid rgba(16, 185, 129, 0.45);
+    background: var(--tertiary-soft);
+    color: var(--tertiary-soft-ink);
+    border: 1px solid var(--tertiary);
   }
 
   .dl-compare-badge.is-mismatch {
-    background: rgba(239, 68, 68, 0.16);
-    color: #fca5a5;
-    border: 1px solid rgba(239, 68, 68, 0.45);
-  }
-
-  [data-theme='light'] .dl-compare-badge.is-match {
-    background: rgba(4, 120, 87, 0.12);
-    color: #065f46;
-    border-color: rgba(4, 120, 87, 0.45);
-  }
-
-  [data-theme='light'] .dl-compare-badge.is-mismatch {
-    background: rgba(185, 28, 28, 0.12);
-    color: #b91c1c;
-    border-color: rgba(185, 28, 28, 0.45);
+    background: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid var(--danger);
   }
 
   .dl-mirror-card {

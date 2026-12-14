@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import ValidationField from '../components/ValidationField.astro';
 import DataTable from '../components/DataTable.astro';
 import {
   DEFAULT_LOCALE,
@@ -86,13 +87,15 @@ const c = t.comparePage;
             </button>
           </div>
 
-          <textarea
+          <ValidationField
             id="obt-json-input"
-            class="compat-textarea mono"
-            rows="7"
+            label={c.textareaAria}
+            multiline
+            rows={7}
             placeholder='{"apps": [{"id": "com.apkup", "url": "https://github.com/DurchEins/apkup", "name": "ApkUp"}]}'
-            aria-label={c.textareaAria}
-          ></textarea>
+            controlClass="compat-textarea"
+            errorId="obt-json-error"
+          />
 
           <div id="obt-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
           <div id="obt-report" class="compat-report"></div>
@@ -162,22 +165,39 @@ const c = t.comparePage;
         .replace(/'/g, '&#39;');
     }
 
+    function setFieldValidity(invalid, message) {
+      if (window.__apkupSetFieldValidity) {
+        window.__apkupSetFieldValidity(textarea, {
+          invalid: invalid,
+          errorId: 'obt-json-error',
+          message: message,
+        });
+      }
+    }
+
     function analyze(raw) {
       if (!report) return;
       var text = (raw || '').trim();
       if (!text) {
         report.innerHTML = '';
+        setFieldValidity(false);
         setObtStatus('');
         return;
       }
       try {
         var parsed = JSON.parse(text);
-        var apps = Array.isArray(parsed) ? parsed : Array.isArray(parsed.apps) ? parsed.apps : [];
+        var apps = Array.isArray(parsed)
+          ? parsed
+          : parsed && Array.isArray(parsed.apps)
+            ? parsed.apps
+            : [];
         if (!apps.length) {
-          report.innerHTML = '<p class="compat-err">' + escapeHtml(reportMsg.empty) + '</p>';
+          report.innerHTML = '';
+          setFieldValidity(true, reportMsg.empty);
           setObtStatus(reportMsg.empty);
           return;
         }
+        setFieldValidity(false);
         var rows = apps.map(function (a) {
           var name = escapeHtml(a.name || a.id || 'App');
           var rawUrl = String(a.url || '');
@@ -197,7 +217,8 @@ const c = t.comparePage;
           '<div class="compat-rows">' + rows.join('') + '</div>';
         setObtStatus(summaryTxt);
       } catch (e) {
-        report.innerHTML = '<p class="compat-err">' + escapeHtml(reportMsg.invalidJson) + '</p>';
+        report.innerHTML = '';
+        setFieldValidity(true, reportMsg.invalidJson);
         setObtStatus(reportMsg.invalidJson);
       }
     }
@@ -367,17 +388,6 @@ const c = t.comparePage;
     box-shadow: 0 0 0 6px var(--accent-soft);
   }
 
-  .compat-textarea {
-    width: 100%;
-    padding: 14px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--control-border);
-    background: var(--bg);
-    color: var(--text);
-    font-size: 0.85rem;
-    resize: vertical;
-  }
-
   .compat-summary {
     font-size: 0.85rem;
     color: var(--accent);
@@ -419,10 +429,5 @@ const c = t.comparePage;
 
   .compat-report:empty {
     display: none;
-  }
-
-  .compat-err {
-    color: var(--danger);
-    margin: 0;
   }
 </style>

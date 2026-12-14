@@ -328,22 +328,47 @@ function auditHtmlFiles() {
       }
     }
 
-    // Check unlabelled visible text/url/search inputs
-    const labelForIds = new Set();
-    const labelRegex = /<label\b[^>]*\bfor="([^"]+)"/gi;
+    // Check unlabelled visible inputs/textareas and hidden (.sr-only) labels on visible fields
+    const labelInfoByFor = new Map();
+    const labelRegex = /<label\b([^>]*)>/gi;
     let lm;
-    while ((lm = labelRegex.exec(html)) !== null) labelForIds.add(lm[1]);
+    while ((lm = labelRegex.exec(html)) !== null) {
+      const lAttrs = lm[1];
+      const forMatch = lAttrs.match(/\bfor="([^"]+)"/i);
+      if (!forMatch) continue;
+      const classMatch = lAttrs.match(/\bclass="([^"]*)"/i);
+      const isSrOnly = Boolean(classMatch && /\bsr-only\b/.test(classMatch[1]));
+      const prev = labelInfoByFor.get(forMatch[1]);
+      labelInfoByFor.set(forMatch[1], {
+        hasVisible: (prev?.hasVisible || false) || !isSrOnly,
+        hasSrOnly: (prev?.hasSrOnly || false) || isSrOnly,
+      });
+    }
 
-    const inputRegex = /<input\b([^>]*)>/gi;
-    let ipm;
-    while ((ipm = inputRegex.exec(html)) !== null) {
-      const attrs = ipm[1];
-      if (/\btype="hidden"/i.test(attrs) || /\bhidden\b/i.test(attrs)) continue;
+    const fieldRegex = /<(input|textarea)\b([^>]*)>/gi;
+    let fm;
+    while ((fm = fieldRegex.exec(html)) !== null) {
+      const tag = fm[1].toLowerCase();
+      const attrs = fm[2];
+      if ((tag === 'input' && /\btype="hidden"/i.test(attrs)) || /\bhidden\b/i.test(attrs)) continue;
+      const controlClassMatch = attrs.match(/\bclass="([^"]*)"/i);
+      const isControlSrOnly = Boolean(controlClassMatch && /\bsr-only\b/.test(controlClassMatch[1]));
       const idMatch = attrs.match(/\bid="([^"]+)"/i);
-      const hasFor = idMatch && labelForIds.has(idMatch[1]);
+      const labelInfo = idMatch ? labelInfoByFor.get(idMatch[1]) : undefined;
+      const hasFor = Boolean(labelInfo);
       const hasAria = /\baria-label="[^"]+"/i.test(attrs) || /\baria-labelledby="[^"]+"/i.test(attrs);
       if (!hasFor && !hasAria) {
-        errors.push(`${rel}: Unlabelled <input ${attrs.slice(0, 80)}>`);
+        errors.push(`${rel}: Unlabelled <${tag} ${attrs.slice(0, 80)}>`);
+      }
+      if (!isControlSrOnly && labelInfo && !labelInfo.hasVisible && labelInfo.hasSrOnly) {
+        errors.push(
+          `${rel}: Visible <${tag} id="${idMatch[1]}"> only has a .sr-only <label> (violates WCAG 3.3.2 visible label requirement)`
+        );
+      }
+      if (tag === 'textarea' && !isControlSrOnly && !(labelInfo && labelInfo.hasVisible)) {
+        errors.push(
+          `${rel}: Visible <textarea ${attrs.slice(0, 80)}> missing visible <label for="..."> (violates WCAG 3.3.2)`
+        );
       }
     }
 

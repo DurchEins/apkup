@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import QrModal from '../components/QrModal.astro';
 import MirrorIcon from '../components/MirrorIcon.astro';
+import ValidationField from '../components/ValidationField.astro';
 import { SITE, MIRRORS } from '../data/content';
 import {
   DEFAULT_LOCALE,
@@ -142,17 +143,15 @@ const downloadSchema = {
               {d.copy}
             </button>
           </div>
-          <div class="dl-compare-wrap">
-            <label for="sha256-compare-input" class="sr-only">{d.shaCompareAria}</label>
-            <input
-              type="text"
-              id="sha256-compare-input"
-              class="dl-compare-input mono"
-              placeholder={d.shaComparePlaceholder}
-              spellcheck="false"
-            />
-            <span class="dl-compare-badge mono" id="sha256-compare-badge"></span>
-          </div>
+          <ValidationField
+            id="sha256-compare-input"
+            label={d.shaCompareAria}
+            placeholder={d.shaComparePlaceholder}
+            compact
+            controlClass="dl-compare-input"
+          >
+            <span class="dl-compare-badge mono" id="sha256-compare-badge" slot="feedback"></span>
+          </ValidationField>
         </div>
 
         <div class="dl-bento-card has-spotlight">
@@ -335,6 +334,41 @@ const downloadSchema = {
       }
     }
 
+    var cmpInput = document.getElementById('sha256-compare-input');
+    var cmpBadge = document.getElementById('sha256-compare-badge');
+
+    function setCompareValidity(invalid) {
+      if (window.__apkupSetFieldValidity) {
+        window.__apkupSetFieldValidity(cmpInput, {
+          invalid: invalid,
+          errorId: 'sha256-compare-badge',
+        });
+      }
+    }
+
+    function compareSha() {
+      if (!cmpInput || !cmpBadge) return;
+      var val = (cmpInput.value || '').trim().toLowerCase();
+      var liveHash = (shaText.split(/\s+/)[0] || '').toLowerCase();
+      if (!val || !liveHash) {
+        cmpBadge.textContent = '';
+        cmpBadge.className = 'dl-compare-badge mono';
+        setCompareValidity(false);
+        return;
+      }
+      if (val === liveHash) {
+        cmpBadge.textContent = shaMatchMsg;
+        cmpBadge.className = 'dl-compare-badge mono is-match';
+        setCompareValidity(false);
+        if (window.__apkupAnnounce) window.__apkupAnnounce(shaMatchMsg);
+      } else {
+        cmpBadge.textContent = shaMismatchMsg;
+        cmpBadge.className = 'dl-compare-badge mono is-mismatch';
+        setCompareValidity(true);
+        if (window.__apkupAnnounce) window.__apkupAnnounce(shaMismatchMsg);
+      }
+    }
+
     function renderSha(text) {
       shaText = (text || '').trim();
       var liveDot = document.getElementById('sha256-live-dot');
@@ -347,29 +381,11 @@ const downloadSchema = {
         out.textContent = shaUnavailableMsg;
         if (copyBtn) copyBtn.hidden = true;
       }
+      compareSha();
     }
 
-    var cmpInput = document.getElementById('sha256-compare-input');
-    var cmpBadge = document.getElementById('sha256-compare-badge');
     if (cmpInput && cmpBadge) {
-      cmpInput.addEventListener('input', function () {
-        var val = (cmpInput.value || '').trim().toLowerCase();
-        var liveHash = (shaText.split(/\s+/)[0] || '').toLowerCase();
-        if (!val) {
-          cmpBadge.textContent = '';
-          cmpBadge.className = 'dl-compare-badge mono';
-          return;
-        }
-        if (liveHash && val === liveHash) {
-          cmpBadge.textContent = shaMatchMsg;
-          cmpBadge.className = 'dl-compare-badge mono is-match';
-          if (window.__apkupAnnounce) window.__apkupAnnounce(shaMatchMsg);
-        } else {
-          cmpBadge.textContent = shaMismatchMsg;
-          cmpBadge.className = 'dl-compare-badge mono is-mismatch';
-          if (window.__apkupAnnounce) window.__apkupAnnounce(shaMismatchMsg);
-        }
-      });
+      cmpInput.addEventListener('input', compareSha);
     }
 
     if (copyBtn) {
@@ -761,29 +777,6 @@ const downloadSchema = {
     .dl-live-dot.is-live { animation: none; }
   }
 
-  .dl-compare-wrap {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .dl-compare-input {
-    flex: 1 1 200px;
-    min-width: 0;
-    max-width: 100%;
-    padding: 7px 11px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--control-border);
-    background: var(--bg);
-    color: var(--text);
-    font-size: 0.78rem;
-  }
-
-  .dl-compare-input:focus {
-    border-color: var(--accent);
-  }
-
   .dl-compare-badge {
     padding: 4px 10px;
     border-radius: 999px;
@@ -797,27 +790,15 @@ const downloadSchema = {
   }
 
   .dl-compare-badge.is-match {
-    background: rgba(16, 185, 129, 0.16);
-    color: #6ee7b7;
-    border: 1px solid rgba(16, 185, 129, 0.45);
+    background: var(--tertiary-soft);
+    color: var(--tertiary-soft-ink);
+    border: 1px solid var(--tertiary);
   }
 
   .dl-compare-badge.is-mismatch {
-    background: rgba(239, 68, 68, 0.16);
-    color: #fca5a5;
-    border: 1px solid rgba(239, 68, 68, 0.45);
-  }
-
-  :global([data-theme='light']) .dl-compare-badge.is-match {
-    background: rgba(4, 120, 87, 0.12);
-    color: #065f46;
-    border-color: rgba(4, 120, 87, 0.45);
-  }
-
-  :global([data-theme='light']) .dl-compare-badge.is-mismatch {
-    background: rgba(185, 28, 28, 0.12);
-    color: #b91c1c;
-    border-color: rgba(185, 28, 28, 0.45);
+    background: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid var(--danger);
   }
 
   .dl-mirror-card {
