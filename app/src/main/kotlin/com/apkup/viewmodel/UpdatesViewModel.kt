@@ -927,6 +927,9 @@ class UpdatesViewModel(
 	}
 
 	override fun onInstallFailed(status: AppInstallStatus): Job {
+		if (status.failureReason == InstallFailureReason.INSTALL_PERMISSION_REQUIRED && isAppInForeground) {
+			triggerInstallPermissionPrompt()
+		}
 		if (status.failureReason == InstallFailureReason.SIGNATURE_MISMATCH) {
 			AppJournal.record("Install", "Signature mismatch pruned candidate (updateId=${status.id})")
 			return viewModelScope.launchWithMutex(uiStateMutex, Dispatchers.IO) {
@@ -1106,6 +1109,7 @@ class UpdatesViewModel(
 					log.failureReason == InstallFailureReason.STORAGE_FULL -> R.string.install_failure_storage_full
 					log.failureReason == InstallFailureReason.COMPATIBILITY_ERROR -> R.string.install_failure_compatibility
 					log.failureReason == InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> R.string.install_failure_low_target_sdk
+					log.failureReason == InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> R.string.install_failure_permission_required
 					else -> R.string.install_failure
 				}
 				val visualType = if (log.success) {

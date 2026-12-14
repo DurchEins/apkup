@@ -407,6 +407,7 @@ private fun localizedFailureReasonLabel(reason: InstallFailureReason): String = 
     InstallFailureReason.VERSION_DOWNGRADE -> stringResource(R.string.install_failure_reason_downgrade)
     InstallFailureReason.COMPATIBILITY_ERROR -> stringResource(R.string.install_failure_reason_compat)
     InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> stringResource(R.string.install_failure_reason_low_target_sdk)
+    InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> stringResource(R.string.install_failure_reason_permission)
     InstallFailureReason.SAVE_APK_FAILED -> stringResource(R.string.install_failure_reason_save)
     InstallFailureReason.ABORTED -> stringResource(R.string.install_failure_reason_aborted)
     InstallFailureReason.STORAGE_FULL -> stringResource(R.string.install_failure_reason_storage)
