@@ -492,7 +492,7 @@ class IzzyOnDroidRepository(
                 val verifiedEntry = verifiedJar.payload
                 val verifiedSignerFp = verifiedJar.signerSha256Fingerprint
 
-                enforceAntiRollbackTimestamp(repo, verifiedEntry.timestamp)
+                enforceAntiRollbackTimestamp(repo, verifiedEntry.timestamp, persist = false)
 
                 val indexRef = verifiedEntry.index
                     ?: throw SecurityException("Verified entry.json for ${repo.name} is missing 'index' reference")
@@ -514,6 +514,8 @@ class IzzyOnDroidRepository(
                             FDroidIndexEngine.streamParseV2IndexFile(targetV2File, installedPackages, gson)
                         }.getOrNull()
                         if (parsedDisk != null) {
+                            val resolvedTs = verifiedEntry.timestamp.takeIf { it > 0L } ?: meta.timestamp
+                            enforceAntiRollbackTimestamp(repo, resolvedTs)
                             saveMetadata(
                                 repoDir,
                                 IndexMetadata(
@@ -522,7 +524,7 @@ class IzzyOnDroidRepository(
                                     indexSha256 = diskSha,
                                     format = "v2",
                                     serverIndexSha256 = expectedIndexSha,
-                                    timestamp = verifiedEntry.timestamp.takeIf { it > 0L } ?: meta.timestamp
+                                    timestamp = resolvedTs
                                 )
                             )
                             recordTofuPinIfUnpinned(repo, verifiedSignerFp)
@@ -650,7 +652,8 @@ class IzzyOnDroidRepository(
             }
 
             val parsed = patchResult.index
-            parsed.repo?.timestamp?.takeIf { it > 0L }?.let { enforceAntiRollbackTimestamp(repo, it) }
+            val resolvedTs = parsed.repo?.timestamp?.takeIf { it > 0L } ?: newTimestamp
+            resolvedTs.takeIf { it > 0L }?.let { enforceAntiRollbackTimestamp(repo, it) }
 
             atomicReplaceFile(patchedTempFile, targetV2File)
 
@@ -805,9 +808,6 @@ class IzzyOnDroidRepository(
 
             if (!retryUnconditional) {
                 if (!response.isSuccessful) {
-                    if (cacheDirectory == null || !meta.indexSha256.isNullOrBlank()) {
-                        runCatching { if (targetFile.exists()) targetFile.delete() }
-                    }
                     throw IOException("HTTP ${response.code} fetching index-v1.jar for ${repo.name}")
                 }
 
@@ -868,7 +868,11 @@ class IzzyOnDroidRepository(
         onTofuFingerprintVerified?.invoke(cleanFp)
     }
 
-    private fun enforceAntiRollbackTimestamp(repo: FDroidRepoConfig, candidateTimestamp: Long) {
+    private fun enforceAntiRollbackTimestamp(
+        repo: FDroidRepoConfig,
+        candidateTimestamp: Long,
+        persist: Boolean = true
+    ) {
         if (candidateTimestamp <= 0L) return
         val p = prefs ?: return
         val previous = p.getFDroidRepoTimestamp(repo.id)
@@ -877,7 +881,9 @@ class IzzyOnDroidRepository(
                 "Blocked F-Droid replay/rollback attack for ${repo.name}: timestamp $candidateTimestamp < $previous"
             )
         }
-        p.recordFDroidRepoTimestamp(repo.id, candidateTimestamp)
+        if (persist) {
+            p.recordFDroidRepoTimestamp(repo.id, candidateTimestamp)
+        }
     }
 
     /**
