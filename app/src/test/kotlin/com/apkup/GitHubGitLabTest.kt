@@ -1247,4 +1247,501 @@ class GitHubGitLabTest {
             cacheDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun testDualAbiApkAcceptedOnArm64AndSingleAbiPreferredOverDualAbi() {
+        val dualOnly = listOf(
+            GitHubAssetDto(
+                name = "app-armeabi-v7a-arm64-v8a.apk",
+                browser_download_url = "https://example.com/dual.apk",
+                size = 20000
+            )
+        )
+        val selectedDual = ReleaseAssetFilter.findBestApk(
+            assets = dualOnly,
+            getFilename = { it.name },
+            supportedAbis = arrayOf("arm64-v8a")
+        )
+        assertNotNull(selectedDual)
+        assertEquals("app-armeabi-v7a-arm64-v8a.apk", selectedDual?.name)
+
+        // Pure single-ABI primary (100) must beat dual-ABI containing primary (90)
+        val singleAndDual = listOf(
+            GitHubAssetDto(
+                name = "app-armeabi-v7a-arm64-v8a.apk",
+                browser_download_url = "https://example.com/dual.apk",
+                size = 20000
+            ),
+            GitHubAssetDto(
+                name = "app-arm64-v8a.apk",
+                browser_download_url = "https://example.com/arm64.apk",
+                size = 18000
+            ),
+            GitHubAssetDto(
+                name = "app-universal.apk",
+                browser_download_url = "https://example.com/universal.apk",
+                size = 25000
+            )
+        )
+        val preferredSingle = ReleaseAssetFilter.findBestApk(
+            assets = singleAndDual,
+            getFilename = { it.name },
+            supportedAbis = arrayOf("arm64-v8a")
+        )
+        assertEquals("app-arm64-v8a.apk", preferredSingle?.name)
+
+        // Dual-ABI containing primary (90) must beat secondary ABI (80) and universal (60)
+        val dualVsSecondary = listOf(
+            GitHubAssetDto(
+                name = "app-universal.apk",
+                browser_download_url = "https://example.com/universal.apk",
+                size = 25000
+            ),
+            GitHubAssetDto(
+                name = "app-armeabi-v7a.apk",
+                browser_download_url = "https://example.com/armv7.apk",
+                size = 16000
+            ),
+            GitHubAssetDto(
+                name = "app-armeabi-v7a-arm64-v8a.apk",
+                browser_download_url = "https://example.com/dual.apk",
+                size = 20000
+            )
+        )
+        val preferredDual = ReleaseAssetFilter.findBestApk(
+            assets = dualVsSecondary,
+            getFilename = { it.name },
+            supportedAbis = arrayOf("arm64-v8a", "armeabi-v7a")
+        )
+        assertEquals("app-armeabi-v7a-arm64-v8a.apk", preferredDual?.name)
+    }
+
+    @Test
+    fun testAbiAliasesRecognizeX86Dash64AndArmShorthandsWithoutFalseX86Match() {
+        val x86Dash64 = listOf(
+            GitHubAssetDto(
+                name = "app-x86-64.apk",
+                browser_download_url = "https://example.com/x86-64.apk",
+                size = 16000
+            )
+        )
+        // Must be recognized as x86_64, NOT x86
+        assertEquals(
+            "app-x86-64.apk",
+            ReleaseAssetFilter.findBestApk(x86Dash64, { it.name }, supportedAbis = arrayOf("x86_64"))?.name
+        )
+        assertNull(
+            ReleaseAssetFilter.findBestApk(x86Dash64, { it.name }, supportedAbis = arrayOf("x86"))
+        )
+
+        // arm64-v8a aliases: v8a and arm64_v8a
+        val v8a = listOf(GitHubAssetDto(name = "app-v8a.apk", browser_download_url = "https://example.com/v8a.apk"))
+        val arm64Underscore = listOf(GitHubAssetDto(name = "app-arm64_v8a.apk", browser_download_url = "https://example.com/arm64_v8a.apk"))
+        assertEquals(
+            "app-v8a.apk",
+            ReleaseAssetFilter.findBestApk(v8a, { it.name }, supportedAbis = arrayOf("arm64-v8a"))?.name
+        )
+        assertEquals(
+            "app-arm64_v8a.apk",
+            ReleaseAssetFilter.findBestApk(arm64Underscore, { it.name }, supportedAbis = arrayOf("arm64-v8a"))?.name
+        )
+        assertNull(
+            ReleaseAssetFilter.findBestApk(v8a, { it.name }, supportedAbis = arrayOf("armeabi-v7a"))
+        )
+
+        // armeabi-v7a aliases: v7a and arm32
+        val v7a = listOf(GitHubAssetDto(name = "app-v7a.apk", browser_download_url = "https://example.com/v7a.apk"))
+        val arm32 = listOf(GitHubAssetDto(name = "app-arm32.apk", browser_download_url = "https://example.com/arm32.apk"))
+        assertEquals(
+            "app-v7a.apk",
+            ReleaseAssetFilter.findBestApk(v7a, { it.name }, supportedAbis = arrayOf("armeabi-v7a"))?.name
+        )
+        assertEquals(
+            "app-arm32.apk",
+            ReleaseAssetFilter.findBestApk(arm32, { it.name }, supportedAbis = arrayOf("armeabi-v7a"))?.name
+        )
+        assertNull(
+            ReleaseAssetFilter.findBestApk(arm32, { it.name }, supportedAbis = arrayOf("arm64-v8a"))
+        )
+    }
+
+    @Test
+    fun testGitLabExtractBestApkLinkResolvesHumanReadableNamesAndFallsBackToSameHostMarkdown() {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val repo = GitLabRepository(
+            context = null,
+            okHttpClient = OkHttpClient(),
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        // Human-readable link name without .apk suffix -> resolved from direct_asset_url (before ? and #)
+        val humanNamedRelease = GitLabReleaseDto(
+            tag_name = "v2.0.0",
+            assets = GitLabAssetsDto(
+                count = 2,
+                links = listOf(
+                    GitLabLinkDto(
+                        name = "Download APK (x86)",
+                        url = "https://gitlab.com/org/app/uploads/app-x86.apk",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/app-x86.apk"
+                    ),
+                    GitLabLinkDto(
+                        name = "Download APK (64-bit)",
+                        url = "https://gitlab.com/org/app/releases/download",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/app-arm64-v8a.apk?inline=false#top"
+                    )
+                )
+            )
+        )
+        val selected = repo.extractBestApkLink(
+            release = humanNamedRelease,
+            expectedHost = "gitlab.com",
+            supportedAbis = arrayOf("arm64-v8a")
+        )
+        assertNotNull(selected)
+        assertEquals("Download APK (64-bit)", selected?.name)
+        assertEquals(
+            "https://gitlab.com/org/app/uploads/app-arm64-v8a.apk?inline=false#top",
+            selected?.direct_asset_url
+        )
+
+        // Incompatible safeLinks (only x86) -> must fall back to same-host Markdown link and reject foreign host
+        val markdownFallbackRelease = GitLabReleaseDto(
+            tag_name = "v2.1.0",
+            description = """
+                Downloads:
+                - Mirror (untrusted): https://evil.example.org/files/app-arm64-v8a.apk
+                - Official: https://gitlab.com/org/app/uploads/app-arm64-v8a.apk
+            """.trimIndent(),
+            assets = GitLabAssetsDto(
+                count = 1,
+                links = listOf(
+                    GitLabLinkDto(
+                        name = "Download x86 APK",
+                        url = "https://gitlab.com/org/app/uploads/app-x86.apk",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/app-x86.apk"
+                    )
+                )
+            )
+        )
+        val fallbackSelected = repo.extractBestApkLink(
+            release = markdownFallbackRelease,
+            expectedHost = "gitlab.com",
+            supportedAbis = arrayOf("arm64-v8a")
+        )
+        assertNotNull(fallbackSelected)
+        assertEquals("https://gitlab.com/org/app/uploads/app-arm64-v8a.apk", fallbackSelected?.direct_asset_url)
+
+        // Cross-host-only Markdown link must still be rejected (HIGH-05)
+        val foreignOnlyRelease = GitLabReleaseDto(
+            tag_name = "v2.1.0",
+            description = "Download: https://evil.example.org/files/app-arm64-v8a.apk",
+            assets = GitLabAssetsDto(
+                count = 1,
+                links = listOf(
+                    GitLabLinkDto(
+                        name = "app-x86.apk",
+                        url = "https://gitlab.com/org/app/uploads/app-x86.apk",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/app-x86.apk"
+                    )
+                )
+            )
+        )
+        assertNull(
+            repo.extractBestApkLink(
+                release = foreignOnlyRelease,
+                expectedHost = "gitlab.com",
+                supportedAbis = arrayOf("arm64-v8a")
+            )
+        )
+    }
+
+    @Test
+    fun testGitHubAtomFallbackDecodesPercentEncodedTagsOnceAndRejectsUnsafeTags() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding("com.example.atomplus", RepoBinding(type = "github", repo = "org/atom-plus"))
+
+        val requestedExpandedUrls = mutableListOf<String>()
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val url = req.url.toString()
+                when {
+                    url.startsWith("https://api.github.com/") -> {
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(403)
+                            .message("Forbidden")
+                            .header("x-ratelimit-remaining", "0")
+                            .body("""{"message":"API rate limit exceeded"}""".toResponseBody("application/json".toMediaType()))
+                            .build()
+                    }
+                    url == "https://github.com/org/atom-plus/releases.atom" -> {
+                        val atomXml = """
+                            <?xml version="1.0" encoding="UTF-8"?>
+                            <feed xmlns="http://www.w3.org/2005/Atom">
+                              <entry>
+                                <id>tag:github.com,2008:Repository/1/v1.2.0%2Bbuild1</id>
+                                <updated>2026-12-01T10:00:00Z</updated>
+                                <link rel="alternate" type="text/html" href="https://github.com/org/atom-plus/releases/tag/v1.2.0%2Bbuild1"/>
+                                <title>v1.2.0+build1</title>
+                              </entry>
+                            </feed>
+                        """.trimIndent()
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(atomXml.toResponseBody("application/atom+xml".toMediaType()))
+                            .build()
+                    }
+                    url.startsWith("https://github.com/org/atom-plus/releases/expanded_assets/") -> {
+                        requestedExpandedUrls.add(url)
+                        val html = """
+                            <html><body>
+                              <a href="/org/atom-plus/releases/download/v1.2.0%2Bbuild1/app-universal.apk">app-universal.apk</a>
+                            </body></html>
+                        """.trimIndent()
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(html.toResponseBody("text/html".toMediaType()))
+                            .build()
+                    }
+                    else -> {
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(404)
+                            .message("Not Found")
+                            .body("".toResponseBody("text/plain".toMediaType()))
+                            .build()
+                    }
+                }
+            }
+            .build()
+
+        val repo = GitHubRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        // Direct RFC-3986 decoder checks (preserves '+', decodes '%2F', rejects traversal & control chars)
+        assertEquals("v1.2.0+build1", repo.decodeRfc3986Tag("v1.2.0%2Bbuild1"))
+        assertEquals("v1.2.0+build1", repo.decodeRfc3986Tag("v1.2.0+build1"))
+        assertEquals("android/v2.0", repo.decodeRfc3986Tag("android%2Fv2.0"))
+        assertNull(repo.decodeRfc3986Tag(".."))
+        assertNull(repo.decodeRfc3986Tag("."))
+        assertNull(repo.decodeRfc3986Tag("%2e%2e"))
+        assertNull(repo.decodeRfc3986Tag("v1%2F..%2Fv2"))
+        assertNull(repo.decodeRfc3986Tag("v1.0%00"))
+        assertNull(repo.decodeRfc3986Tag("v1.0%0d%0a"))
+
+        val result = repo.updates(
+            listOf(AppInstalled(name = "AtomPlus", packageName = "com.example.atomplus", version = "1.0.0", versionCode = 1L))
+        ).first()
+
+        assertEquals(1, requestedExpandedUrls.size)
+        val expandedUrl = requestedExpandedUrls.single()
+        assertFalse("Expanded assets URL must not double-encode %2B as %252B: $expandedUrl", expandedUrl.contains("%252B", ignoreCase = true))
+        assertTrue(
+            "Expanded assets URL must target decoded tag segment: $expandedUrl",
+            expandedUrl.endsWith("/releases/expanded_assets/v1.2.0+build1") ||
+                expandedUrl.endsWith("/releases/expanded_assets/v1.2.0%2Bbuild1")
+        )
+        assertEquals(0, result.failedRequests)
+        assertEquals(1, result.updates.size)
+        assertEquals("1.2.0+build1", result.updates.single().version)
+    }
+
+    @Test
+    fun testGitLabReleaseListSkipsPreReleaseAndUpcomingWhenDisabledAndSelectsItOnOptIn() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.includePreReleasesGlobal.put(false)
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding("org.gl.pretest", RepoBinding(type = "gitlab", repo = "team/pretest", host = "gitlab.com"))
+
+        val requestedUrls = mutableListOf<String>()
+        var requestCount = 0
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                requestCount++
+                val req = chain.request()
+                requestedUrls.add(req.url.toString())
+                if (req.header("If-None-Match") == "\"etag-v1\"") {
+                    return@addInterceptor Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(304)
+                        .message("Not Modified")
+                        .body("".toResponseBody("application/json".toMediaType()))
+                        .build()
+                }
+                val body = """
+                    [
+                      {
+                        "name": "v2.2.0",
+                        "tag_name": "v2.2.0",
+                        "description": "Upcoming release without prerelease token",
+                        "released_at": "2026-12-02T10:00:00Z",
+                        "upcoming_release": true,
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "name": "pretest-2.2.0.apk",
+                              "url": "https://gitlab.com/team/pretest/uploads/pretest-2.2.0.apk",
+                              "direct_asset_url": "https://gitlab.com/team/pretest/uploads/pretest-2.2.0.apk",
+                              "link_type": "package"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "v2.1.0-beta.1",
+                        "tag_name": "v2.1.0-beta.1",
+                        "description": "Beta release",
+                        "released_at": "2026-12-01T10:00:00Z",
+                        "upcoming_release": null,
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "name": "pretest-2.1.0-beta.1.apk",
+                              "url": "https://gitlab.com/team/pretest/uploads/pretest-2.1.0-beta.1.apk",
+                              "direct_asset_url": "https://gitlab.com/team/pretest/uploads/pretest-2.1.0-beta.1.apk",
+                              "link_type": "package"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "v2.0.5",
+                        "tag_name": "v2.0.5",
+                        "description": "Stable release",
+                        "released_at": "2026-11-20T10:00:00Z",
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "name": "pretest-2.0.5.apk",
+                              "url": "https://gitlab.com/team/pretest/uploads/pretest-2.0.5.apk",
+                              "direct_asset_url": "https://gitlab.com/team/pretest/uploads/pretest-2.0.5.apk",
+                              "link_type": "package"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header("ETag", "\"etag-v1\"")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val repo = GitLabRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+        val app = AppInstalled(
+            name = "PreTest",
+            packageName = "org.gl.pretest",
+            version = "2.0.0",
+            versionCode = 20L
+        )
+
+        // With pre-releases disabled, both upcoming_release=true and v2.1.0-beta.1 are skipped -> v2.0.5 wins
+        val stableResult = repo.updates(listOf(app)).first()
+        assertEquals(1, stableResult.updates.size)
+        assertEquals("2.0.5", stableResult.updates.single().version)
+        assertTrue(requestedUrls.first().endsWith("/api/v4/projects/team%2Fpretest/releases?per_page=10"))
+
+        // With per-app ALLOW override (and ETag 304 cache hit!), first eligible release is selected
+        prefs.setAppPreReleaseOverride("org.gl.pretest", PreReleaseOverride.ALLOW)
+        val optInResult = repo.updates(listOf(app)).first()
+        assertEquals(2, requestCount)
+        assertEquals(1, optInResult.updates.size)
+        assertEquals("2.2.0", optInResult.updates.single().version)
+
+        // Also test release list containing only v2.1.0-beta.1 and v2.0.5
+        val clientBetaOnly = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val body = """
+                    [
+                      {
+                        "name": "v2.1.0-beta.1",
+                        "tag_name": "v2.1.0-beta.1",
+                        "released_at": "2026-12-01T10:00:00Z",
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "name": "pretest-2.1.0-beta.1.apk",
+                              "url": "https://gitlab.com/team/pretest/uploads/pretest-2.1.0-beta.1.apk",
+                              "direct_asset_url": "https://gitlab.com/team/pretest/uploads/pretest-2.1.0-beta.1.apk"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "v2.0.5",
+                        "tag_name": "v2.0.5",
+                        "released_at": "2026-11-20T10:00:00Z",
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "name": "pretest-2.0.5.apk",
+                              "url": "https://gitlab.com/team/pretest/uploads/pretest-2.0.5.apk",
+                              "direct_asset_url": "https://gitlab.com/team/pretest/uploads/pretest-2.0.5.apk"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val betaRepo = GitLabRepository(
+            context = null,
+            okHttpClient = clientBetaOnly,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+        val betaOptIn = betaRepo.updates(listOf(app)).first()
+        assertEquals("2.1.0-beta.1", betaOptIn.updates.single().version)
+
+        prefs.setAppPreReleaseOverride("org.gl.pretest", PreReleaseOverride.BLOCK)
+        val blockedResult = betaRepo.updates(listOf(app)).first()
+        assertEquals("2.0.5", blockedResult.updates.single().version)
+    }
 }

@@ -23,6 +23,8 @@ import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.GitLabSource
 import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.Link
+import com.apkup.data.ui.TrackedUpdateFailure
+import com.apkup.data.ui.UpdateFailure
 import com.apkup.data.ui.UpdateInstallMode
 import com.apkup.prefs.Prefs
 import com.apkup.repository.ApkMirrorResolutionResult
@@ -33,6 +35,7 @@ import com.apkup.util.ApkIntegrityException
 import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.ApkSignatureCheckResult
 import com.apkup.util.ApkSignatureVerifier
+import com.apkup.util.ApkmExtractionException
 import com.apkup.util.ApkmExtractor
 import com.apkup.util.AppJournal
 import com.apkup.util.AppLifecycleTracker
@@ -54,7 +57,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +69,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -162,7 +168,8 @@ class DownloadCoordinator(
     private val repoMappingManager: RepoMappingManager,
     private val notificationManager: DownloadNotificationManager,
     private val workSchedulerOverride: ((ExistingWorkPolicy, OneTimeWorkRequest) -> Unit)? = null,
-    private val isNetworkAvailableOverride: (() -> Boolean)? = null
+    private val isNetworkAvailableOverride: (() -> Boolean)? = null,
+    private val compatibilityCheckerOverride: ((File) -> com.apkup.util.ApkCompatibilityResult)? = null
 ) {
     companion object {
         private const val TAG = "DownloadCoordinator"
@@ -183,7 +190,11 @@ class DownloadCoordinator(
     private val _completedTasksFlow = MutableStateFlow<List<DownloadTaskState>>(emptyList())
     val completedTasksFlow: StateFlow<List<DownloadTaskState>> = _completedTasksFlow.asStateFlow()
 
-    private val failedBatchUpdates = ConcurrentHashMap<Int, AppUpdate>()
+    private val trackedFailures = ConcurrentHashMap<String, TrackedUpdateFailure>()
+    private val retryingPreviousCounts = ConcurrentHashMap<String, Int>()
+    private val _failedUpdatesFlow = MutableStateFlow<Map<String, TrackedUpdateFailure>>(emptyMap())
+    val failedUpdatesFlow: StateFlow<Map<String, TrackedUpdateFailure>> = _failedUpdatesFlow.asStateFlow()
+
     private val _failedBatchUpdatesFlow = MutableStateFlow<List<AppUpdate>>(emptyList())
     val failedBatchUpdatesFlow: StateFlow<List<AppUpdate>> = _failedBatchUpdatesFlow.asStateFlow()
 
@@ -200,10 +211,23 @@ class DownloadCoordinator(
     private var batchStartedAtMs = 0L
     private val saveOnlyTaskIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
+    private data class PreparedInstallTask(
+        val update: AppUpdate,
+        val readyFiles: List<File>,
+        val expectedSha256: String?,
+        val stagingDir: File
+    )
+
     private val taskOrder = CopyOnWriteArrayList<Int>()
     private val knownUpdatesById = ConcurrentHashMap<Int, AppUpdate>()
     private val activeDownloadJobs = ConcurrentHashMap<Int, Job>()
     private val dispatchedTaskIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+    private val installStateLock = Any()
+    private val pendingInstalls = ConcurrentHashMap<Int, PreparedInstallTask>()
+    private val installQueueSignal = Channel<Unit>(Channel.CONFLATED)
+    private var activeInstallJob: Job? = null
+    private var activeInstallTaskId: Int? = null
+    private val installExecutionMutex = Mutex()
     private val drainMutex = Mutex()
     private val isDraining = AtomicBoolean(false)
     private val foregroundPromoterRef = AtomicReference<((Notification) -> Unit)?>(null)
@@ -232,14 +256,157 @@ class DownloadCoordinator(
         _completedTasksFlow.value = emptyList()
     }
 
-    fun clearFailedBatchUpdates() {
-        failedBatchUpdates.clear()
-        _failedBatchUpdatesFlow.value = emptyList()
+    fun clearFailedUpdates() {
+        trackedFailures.clear()
+        retryingPreviousCounts.clear()
+        publishFailedUpdates()
     }
 
-    private fun recordFailedBatchUpdate(update: AppUpdate) {
-        failedBatchUpdates[update.id] = update
-        _failedBatchUpdatesFlow.value = failedBatchUpdates.values.toList()
+    fun clearFailedBatchUpdates() {
+        clearFailedUpdates()
+    }
+
+    fun dismissFailure(stableKey: String) {
+        val removed = trackedFailures.remove(stableKey)
+        retryingPreviousCounts.remove(stableKey)
+        if (removed != null) {
+            if (removed.failure.updateId != 0) {
+                retryingPreviousCounts.remove("id:${removed.failure.updateId}")
+            }
+            publishFailedUpdates()
+        }
+    }
+
+    internal fun prepareRetryForKeys(keys: Collection<String>) {
+        if (keys.isEmpty()) return
+        var modified = false
+        for (key in keys) {
+            val existing = trackedFailures.remove(key) ?: continue
+            retryingPreviousCounts[existing.failure.stableKey] = existing.failure.retryCount
+            if (existing.failure.updateId != 0) {
+                retryingPreviousCounts["id:${existing.failure.updateId}"] = existing.failure.retryCount
+            }
+            modified = true
+        }
+        if (modified) {
+            publishFailedUpdates()
+        }
+    }
+
+    private fun prepareRetryForUpdate(update: AppUpdate): Boolean {
+        val keysToRemove = trackedFailures.entries.mapNotNull { (key, entry) ->
+            val matchesPkg = update.packageName.isNotBlank() &&
+                (entry.failure.packageName == update.packageName || key == update.packageName)
+            val matchesId = update.id != 0 && (
+                entry.failure.updateId == update.id ||
+                    entry.update?.id == update.id ||
+                    update.alternativeUpdates.any { it.id == entry.failure.updateId }
+                )
+            if (matchesPkg || matchesId) key to entry else null
+        }
+        if (keysToRemove.isEmpty()) return false
+        for ((key, entry) in keysToRemove) {
+            trackedFailures.remove(key)
+            retryingPreviousCounts[entry.failure.stableKey] = entry.failure.retryCount
+            if (entry.failure.updateId != 0) {
+                retryingPreviousCounts["id:${entry.failure.updateId}"] = entry.failure.retryCount
+            }
+            if (update.id != 0) {
+                retryingPreviousCounts["id:${update.id}"] = entry.failure.retryCount
+            }
+        }
+        return true
+    }
+
+    private fun isAlreadyRecorded(status: AppInstallStatus): Boolean {
+        val pkgKey = status.packageName.trim()
+        val existing = when {
+            pkgKey.isNotEmpty() -> trackedFailures[pkgKey]
+            status.id != 0 -> trackedFailures["id:${status.id}"]
+            else -> null
+        } ?: return false
+        return existing.failure.updateId == status.id &&
+            existing.failure.timestampMs == status.timestampMs &&
+            existing.failure.reason == (status.failureReason ?: InstallFailureReason.GENERIC)
+    }
+
+    private fun recordFailure(status: AppInstallStatus, update: AppUpdate?) {
+        if (status.isSelfUpdate) return
+        val resolvedPackage = status.packageName.ifBlank { update?.packageName.orEmpty() }
+        val resolvedName = status.appName.ifBlank { update?.name.orEmpty() }
+        val resolvedSource = status.sourceName.ifBlank { update?.source?.name.orEmpty() }
+        val resolvedUpdateId = status.id.takeIf { it != 0 } ?: (update?.id ?: 0)
+        if (resolvedUpdateId == 0 && resolvedPackage.isBlank()) return
+
+        val candidateKey = resolvedPackage.trim().ifBlank { "id:$resolvedUpdateId" }
+        val existing = trackedFailures[candidateKey]
+            ?: if (resolvedUpdateId != 0) trackedFailures["id:$resolvedUpdateId"] else null
+
+        val prevFromRetry = retryingPreviousCounts.remove(candidateKey)
+            ?: if (resolvedUpdateId != 0) retryingPreviousCounts.remove("id:$resolvedUpdateId") else null
+        if (resolvedUpdateId != 0) {
+            retryingPreviousCounts.remove("id:$resolvedUpdateId")
+        }
+
+        val nextRetryCount = if (prevFromRetry != null) {
+            prevFromRetry + 1
+        } else {
+            existing?.failure?.retryCount ?: 0
+        }
+
+        val failure = UpdateFailure(
+            updateId = resolvedUpdateId,
+            packageName = resolvedPackage,
+            appName = resolvedName,
+            sourceName = resolvedSource,
+            reason = status.failureReason ?: InstallFailureReason.GENERIC,
+            userMessage = status.userMessage?.takeIf { it.isNotBlank() },
+            technicalDetail = status.technicalDetail?.takeIf { it.isNotBlank() },
+            isSaveOnly = status.isSaveOnly,
+            timestampMs = status.timestampMs,
+            retryCount = nextRetryCount
+        )
+        if (failure.packageName.isNotBlank() && failure.updateId != 0) {
+            trackedFailures.remove("id:${failure.updateId}")
+        }
+        trackedFailures[failure.stableKey] = TrackedUpdateFailure(
+            failure = failure,
+            update = update ?: existing?.update,
+            retryableInBatch = failure.isRetryableInBatch
+        )
+        publishFailedUpdates()
+    }
+
+    private fun clearFailureForSuccess(status: AppInstallStatus, resolvedPackageName: String) {
+        val pkg = resolvedPackageName.trim()
+        if (pkg.isNotEmpty()) {
+            retryingPreviousCounts.remove(pkg)
+        }
+        if (status.id != 0) {
+            retryingPreviousCounts.remove("id:${status.id}")
+        }
+        if (trackedFailures.isEmpty()) return
+        val keysToRemove = trackedFailures.entries.mapNotNull { (key, entry) ->
+            val matchesPkg = pkg.isNotEmpty() && (entry.failure.packageName == pkg || key == pkg)
+            val matchesId = status.id != 0 && (
+                entry.failure.updateId == status.id ||
+                    entry.update?.id == status.id ||
+                    entry.update?.alternativeUpdates?.any { it.id == status.id } == true
+                )
+            if (matchesPkg || matchesId) key else null
+        }
+        if (keysToRemove.isNotEmpty()) {
+            keysToRemove.forEach { trackedFailures.remove(it) }
+            publishFailedUpdates()
+        }
+    }
+
+    private fun publishFailedUpdates() {
+        val snapshot = trackedFailures.toMap()
+        _failedUpdatesFlow.value = snapshot
+        _failedBatchUpdatesFlow.value = snapshot.values
+            .filter { it.retryableInBatch }
+            .mapNotNull { it.update }
     }
 
     private fun expectedInitialTotalBytes(update: AppUpdate): Long = when {
@@ -261,13 +428,19 @@ class DownloadCoordinator(
             if (activeTasks.isEmpty()) {
                 completedTasks.clear()
                 _completedTasksFlow.value = emptyList()
-                failedBatchUpdates.clear()
-                _failedBatchUpdatesFlow.value = emptyList()
                 batchStartedAtMs = System.currentTimeMillis()
             }
+            var failuresModified = false
             for (update in updates) {
-                if (activeDownloadJobs[update.id]?.isActive == true || activeTasks[update.id]?.isInstalling == true) {
+                if (activeDownloadJobs[update.id]?.isActive == true ||
+                    activeTasks[update.id]?.isInstalling == true ||
+                    activeTasks[update.id]?.isWaitingForInstall == true ||
+                    pendingInstalls.containsKey(update.id)
+                ) {
                     continue
+                }
+                if (prepareRetryForUpdate(update)) {
+                    failuresModified = true
                 }
                 if (saveOnly) {
                     saveOnlyTaskIds.add(update.id)
@@ -289,10 +462,14 @@ class DownloadCoordinator(
                     total = expectedInitialTotalBytes(update),
                     isInstalling = false,
                     isQueued = true,
+                    isWaitingForInstall = false,
                     isResolvingLink = false,
                     isSaveOnly = saveOnly
                 )
                 newlyScheduled += update
+            }
+            if (failuresModified) {
+                publishFailedUpdates()
             }
             publishActiveTasks()
         }
@@ -305,10 +482,17 @@ class DownloadCoordinator(
 
     fun cancelTask(id: Int) {
         activeDownloadJobs.remove(id)?.cancel()
+        synchronized(installStateLock) {
+            pendingInstalls.remove(id)
+            if (activeInstallTaskId == id) {
+                activeInstallJob?.cancel()
+            }
+        }
         dispatchedTaskIds.remove(id)
         knownUpdatesById.remove(id)
         saveOnlyTaskIds.remove(id)
         removeTask(id)
+        installQueueSignal.trySend(Unit)
         refreshNotification(force = true)
 
         scope.launch {
@@ -319,7 +503,7 @@ class DownloadCoordinator(
                 runCatching { stagingDir.deleteRecursively() }
             }
             installer.finish(id)
-            installLog.emitStatus(AppInstallStatus(success = false, id = id, snack = false))
+            installLog.cancelInstall(id, snack = false)
         }
     }
 
@@ -329,6 +513,12 @@ class DownloadCoordinator(
             for (id in copy) {
                 activeDownloadJobs.remove(id)?.cancel()
             }
+            synchronized(installStateLock) {
+                pendingInstalls.clear()
+                activeInstallJob?.cancel()
+                activeInstallJob = null
+                activeInstallTaskId = null
+            }
             dispatchedTaskIds.clear()
             saveOnlyTaskIds.clear()
             activeTasks.clear()
@@ -337,6 +527,7 @@ class DownloadCoordinator(
             publishActiveTasks()
             copy
         }
+        installQueueSignal.trySend(Unit)
         scope.launch {
             downloader.cancelAll()
             for (id in ids) {
@@ -346,7 +537,7 @@ class DownloadCoordinator(
                     runCatching { stagingDir.deleteRecursively() }
                 }
                 installer.finish(id)
-                installLog.emitStatus(AppInstallStatus(success = false, id = id, snack = false))
+                installLog.cancelInstall(id, snack = false)
             }
             runCatching { notificationManager.cancel() }
             runCatching {
@@ -404,7 +595,7 @@ class DownloadCoordinator(
             )
         )
         if (!isDraining.get()) {
-            movePendingTasksToFailed(recordFailures = true)
+            movePendingTasksToFailed(recordFailures = true, detail = detail)
         }
     }
 
@@ -427,11 +618,17 @@ class DownloadCoordinator(
         )
     }
 
-    private fun movePendingTasksToFailed(recordFailures: Boolean): Pair<List<Int>, Int> {
+    private fun movePendingTasksToFailed(recordFailures: Boolean, detail: String): Pair<List<Int>, Int> {
         val allIds: List<Int>
         val failedUpdates = mutableListOf<AppUpdate>()
         synchronized(enqueueLock) {
             allIds = (taskOrder.toList() + knownUpdatesById.keys.toList()).distinct()
+            synchronized(installStateLock) {
+                pendingInstalls.clear()
+                activeInstallJob?.cancel()
+                activeInstallJob = null
+                activeInstallTaskId = null
+            }
             for (id in allIds) {
                 activeDownloadJobs.remove(id)?.cancel()
                 dispatchedTaskIds.remove(id)
@@ -444,16 +641,33 @@ class DownloadCoordinator(
                 taskOrder.remove(id)
             }
             if (failedUpdates.isNotEmpty()) {
-                failedUpdates.forEach { failedBatchUpdates[it.id] = it }
-                _failedBatchUpdatesFlow.value = failedBatchUpdates.values.toList()
+                failedUpdates.forEach { update ->
+                    recordFailure(
+                        status = AppInstallStatus(
+                            success = false,
+                            id = update.id,
+                            snack = false,
+                            failureReason = InstallFailureReason.GENERIC,
+                            packageName = update.packageName,
+                            appName = update.name,
+                            sourceName = update.source.name,
+                            technicalDetail = detail
+                        ),
+                        update = update
+                    )
+                }
             }
             publishActiveTasks()
         }
+        installQueueSignal.trySend(Unit)
         return allIds to failedUpdates.size
     }
 
     internal fun onWorkerCancelled() {
-        val (affectedIds, movedCount) = movePendingTasksToFailed(recordFailures = true)
+        val (affectedIds, movedCount) = movePendingTasksToFailed(
+            recordFailures = true,
+            detail = "Download worker interrupted"
+        )
         AppJournal.record(
             "DownloadWorker",
             "Download worker cancelled (${affectedIds.size} active task(s), $movedCount moved to retry)"
@@ -475,14 +689,14 @@ class DownloadCoordinator(
                     runCatching { stagingDir.deleteRecursively() }
                 }
                 installer.finish(id)
-                installLog.emitStatus(AppInstallStatus(success = false, id = id, snack = false))
+                installLog.cancelInstall(id, snack = false)
             }
             runCatching { notificationManager.cancel() }
         }
     }
 
     internal fun buildInitialForegroundNotification(): Notification {
-        val firstId = taskOrder.firstOrNull()
+        val firstId = selectNotificationTaskId()
         val task = firstId?.let { activeTasks[it] }
         val (batchIndex, batchTotal) = computeDynamicBatchPosition(firstId)
         return if (task != null) {
@@ -496,7 +710,8 @@ class DownloadCoordinator(
                 batchTotal = batchTotal,
                 isResolvingLink = task.isResolvingLink,
                 batchSummary = _batchProgressFlow.value,
-                isSaveOnly = task.isSaveOnly
+                isSaveOnly = task.isSaveOnly,
+                isWaitingForInstall = task.isWaitingForInstall
             )
         } else {
             notificationManager.buildNotification(
@@ -517,41 +732,58 @@ class DownloadCoordinator(
             foregroundPromoterRef.set(onForegroundNotification)
             try {
                 coroutineScope {
-                    while (true) {
-                        val toLaunch = synchronized(enqueueLock) {
-                            taskOrder.mapNotNull { id ->
-                                val update = knownUpdatesById[id] ?: return@mapNotNull null
-                                if (dispatchedTaskIds.add(id)) update else null
-                            }
-                        }
-                        for (update in toLaunch) {
-                            val job = launch(Dispatchers.IO) {
-                                executeDownloadAndInstall(update)
-                            }
-                            activeDownloadJobs[update.id] = job
-                            job.invokeOnCompletion {
-                                activeDownloadJobs.remove(update.id, job)
-                            }
-                        }
-                        refreshNotification(force = true)
-
-                        val runningJobs = activeDownloadJobs.values.toList()
-                        if (runningJobs.isEmpty()) {
-                            val shouldExit = synchronized(enqueueLock) {
-                                if (activeTasks.isEmpty()) {
-                                    isDraining.set(false)
-                                    true
-                                } else {
-                                    false
+                    val installLoopJob = launch(Dispatchers.IO) {
+                        runSerialInstallLoop()
+                    }
+                    try {
+                        while (true) {
+                            val toLaunch = synchronized(enqueueLock) {
+                                taskOrder.mapNotNull { id ->
+                                    val update = knownUpdatesById[id] ?: return@mapNotNull null
+                                    if (dispatchedTaskIds.add(id)) update else null
                                 }
                             }
-                            if (shouldExit) break
-                            _activeTasksFlow.first { tasks ->
-                                tasks.isEmpty() || tasks.keys.any { it !in dispatchedTaskIds }
+                            for (update in toLaunch) {
+                                val job = launch(Dispatchers.IO) {
+                                    val prepared = executeDownloadAndVerify(update)
+                                    if (prepared != null) {
+                                        enqueuePreparedInstall(prepared)
+                                    }
+                                }
+                                activeDownloadJobs[update.id] = job
+                                job.invokeOnCompletion {
+                                    activeDownloadJobs.remove(update.id, job)
+                                }
                             }
-                        } else {
-                            runningJobs.forEach { it.join() }
+                            refreshNotification(force = true)
+
+                            val runningJobs = activeDownloadJobs.values.toList()
+                            if (runningJobs.isEmpty()) {
+                                val (activeInstall, hasPending) = synchronized(installStateLock) {
+                                    activeInstallJob to pendingInstalls.isNotEmpty()
+                                }
+                                if (activeTasks.isEmpty() && !hasPending) {
+                                    activeInstall?.join()
+                                    val shouldExit = synchronized(enqueueLock) {
+                                        if (activeTasks.isEmpty() && pendingInstalls.isEmpty()) {
+                                            isDraining.set(false)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                    if (shouldExit) break
+                                } else {
+                                    _activeTasksFlow.first { tasks ->
+                                        tasks.isEmpty() || tasks.keys.any { it !in dispatchedTaskIds }
+                                    }
+                                }
+                            } else {
+                                runningJobs.forEach { it.join() }
+                            }
                         }
+                    } finally {
+                        installLoopJob.cancel()
                     }
                 }
             } finally {
@@ -566,10 +798,77 @@ class DownloadCoordinator(
         }
     }
 
+    private fun enqueuePreparedInstall(prepared: PreparedInstallTask) {
+        val totalPayloadSize = prepared.readyFiles.sumOf { it.length() }
+        val enqueued = synchronized(installStateLock) {
+            if (!activeTasks.containsKey(prepared.update.id)) {
+                false
+            } else {
+                pendingInstalls[prepared.update.id] = prepared
+                true
+            }
+        }
+        if (!enqueued) return
+        mutateTask(prepared.update.id) {
+            it.copy(
+                isQueued = false,
+                isResolvingLink = false,
+                isWaitingForInstall = true,
+                isInstalling = false,
+                progress = totalPayloadSize,
+                total = if (totalPayloadSize > 0L) totalPayloadSize else it.total
+            )
+        }
+        refreshNotification(force = true)
+        installQueueSignal.trySend(Unit)
+    }
+
+    private fun pollNextPendingInstall(): PreparedInstallTask? = synchronized(installStateLock) {
+        val nextId = taskOrder.firstOrNull { id -> pendingInstalls.containsKey(id) }
+            ?: pendingInstalls.keys.firstOrNull()
+            ?: return@synchronized null
+        pendingInstalls.remove(nextId)
+    }
+
+    private suspend fun runSerialInstallLoop() = coroutineScope {
+        while (currentCoroutineContext().isActive) {
+            val next = pollNextPendingInstall()
+            if (next == null) {
+                installQueueSignal.receive()
+                continue
+            }
+            val childJob = launch(Dispatchers.IO) {
+                executeVerifiedInstall(next)
+            }
+            synchronized(installStateLock) {
+                activeInstallTaskId = next.update.id
+                activeInstallJob = childJob
+                if (!activeTasks.containsKey(next.update.id)) {
+                    childJob.cancel()
+                }
+            }
+            try {
+                childJob.join()
+            } finally {
+                synchronized(installStateLock) {
+                    if (activeInstallJob === childJob) {
+                        activeInstallJob = null
+                        activeInstallTaskId = null
+                    }
+                }
+            }
+        }
+    }
+
     internal suspend fun executeDownloadAndInstall(update: AppUpdate) {
+        val prepared = executeDownloadAndVerify(update) ?: return
+        executeVerifiedInstall(prepared)
+    }
+
+    private suspend fun executeDownloadAndVerify(update: AppUpdate): PreparedInstallTask? {
         val storageDir = DownloadStorageManager.getDownloadDir(appContext)
         val stagingDir = DownloadStorageManager.getStagingDir(appContext, update.id)
-        installLog.beginInstall(update.id)
+        installLog.resetAttempt(update.id)
 
         try {
             val (readyFiles, wasCached) = downloadSemaphore.withPermit {
@@ -679,46 +978,48 @@ class DownloadCoordinator(
                         val msg = runCatching { stringer.get(R.string.apk_save_success, exportResult.displayLocation) }.getOrDefault("")
                         snackBar.emit(TextSnack(msg, visualType = com.apkup.data.snack.SnackVisualType.SUCCESS))
                     }
-                    installLog.emitStatus(
-                        AppInstallStatus(
-                            success = true,
-                            id = update.id,
-                            snack = false,
-                            packageName = update.packageName,
-                            appName = update.name,
-                            sourceName = update.source.name,
-                            isSaveOnly = true
-                        )
+                    val saveSuccessStatus = AppInstallStatus(
+                        success = true,
+                        id = update.id,
+                        snack = false,
+                        packageName = update.packageName,
+                        appName = update.name,
+                        sourceName = update.source.name,
+                        isSaveOnly = true
                     )
+                    clearFailureForSuccess(saveSuccessStatus, update.packageName)
+                    installLog.emitStatus(saveSuccessStatus)
                 } else {
                     val msg = runCatching { stringer.get(R.string.apk_save_error) }.getOrDefault("")
                     snackBar.emit(TextSnack(msg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
-                    installLog.emitStatus(
-                        AppInstallStatus(
-                            success = false,
-                            id = update.id,
-                            snack = false,
-                            failureReason = InstallFailureReason.SAVE_APK_FAILED,
-                            packageName = update.packageName,
-                            appName = update.name,
-                            sourceName = update.source.name,
-                            userMessage = msg.ifBlank { null },
-                            technicalDetail = "Export failed (destination=${exportResult.displayLocation})",
-                            isSaveOnly = true
-                        )
+                    val saveFailStatus = AppInstallStatus(
+                        success = false,
+                        id = update.id,
+                        snack = false,
+                        failureReason = InstallFailureReason.SAVE_APK_FAILED,
+                        packageName = update.packageName,
+                        appName = update.name,
+                        sourceName = update.source.name,
+                        userMessage = msg.ifBlank { null },
+                        technicalDetail = "Export failed (destination=${exportResult.displayLocation})",
+                        isSaveOnly = true
                     )
+                    recordFailure(saveFailStatus, update)
+                    installLog.emitStatus(saveFailStatus)
                 }
                 installLog.emitProgress(AppInstallProgress(update.id, 0L))
                 knownUpdatesById.remove(update.id)
                 removeTask(update.id)
                 refreshNotification(force = true)
-                return
+                return null
             }
 
-            val compat = com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
-                context = appContext,
-                target = if (readyFiles.size == 1) readyFiles.first() else stagingDir
-            )
+            val compatTarget = if (readyFiles.size == 1) readyFiles.first() else stagingDir
+            val compat = compatibilityCheckerOverride?.invoke(compatTarget)
+                ?: com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
+                    context = appContext,
+                    target = compatTarget
+                )
             if (!compat.isCompatible) {
                 prefs.markVersionIncompatible(update.packageName, update.versionCode)
                 AppJournal.record(
@@ -739,21 +1040,21 @@ class DownloadCoordinator(
                     else -> runCatching { stringer.get(R.string.install_error_integrity_failed) }.getOrDefault("Incompatible APK")
                 }
                 snackBar.emit(TextSnack(errMsg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
-                installLog.emitStatus(
-                    AppInstallStatus(
-                        success = false,
-                        id = update.id,
-                        snack = false,
-                        failureReason = InstallFailureReason.COMPATIBILITY_ERROR,
-                        packageName = update.packageName,
-                        appName = update.name,
-                        sourceName = update.source.name,
-                        userMessage = errMsg,
-                        technicalDetail = "Compatibility=${compat.failureReason}, minSdk=${compat.requiredMinSdk}, abis=${compat.apkAbis.joinToString()}"
-                    )
+                val compatFailStatus = AppInstallStatus(
+                    success = false,
+                    id = update.id,
+                    snack = false,
+                    failureReason = InstallFailureReason.COMPATIBILITY_ERROR,
+                    packageName = update.packageName,
+                    appName = update.name,
+                    sourceName = update.source.name,
+                    userMessage = errMsg,
+                    technicalDetail = "Compatibility=${compat.failureReason}, minSdk=${compat.requiredMinSdk}, abis=${compat.apkAbis.joinToString()}"
                 )
+                recordFailure(compatFailStatus, update)
+                installLog.emitStatus(compatFailStatus)
                 refreshNotification(force = true)
-                return
+                return null
             }
 
             val sigCheck = ApkSignatureVerifier.verifyApkFilesAgainstInstalled(
@@ -771,66 +1072,30 @@ class DownloadCoordinator(
                 knownUpdatesById.remove(update.id)
                 removeTask(update.id)
                 installLog.emitProgress(AppInstallProgress(update.id, 0L))
-                installLog.emitStatus(
-                    AppInstallStatus(
-                        success = false,
-                        id = update.id,
-                        snack = true,
-                        failureReason = InstallFailureReason.SIGNATURE_MISMATCH,
-                        packageName = update.packageName,
-                        appName = update.name,
-                        sourceName = update.source.name,
-                        userMessage = runCatching {
-                            stringer.get(R.string.install_failure_signature_mismatch, update.name.ifBlank { update.packageName })
-                        }.getOrNull(),
-                        technicalDetail = "Signature mismatch: installed=${sigCheck.installedSignersSha256.joinToString()}, archive=${sigCheck.archiveSignersSha256.joinToString()}"
-                    )
+                val sigFailStatus = AppInstallStatus(
+                    success = false,
+                    id = update.id,
+                    snack = true,
+                    failureReason = InstallFailureReason.SIGNATURE_MISMATCH,
+                    packageName = update.packageName,
+                    appName = update.name,
+                    sourceName = update.source.name,
+                    userMessage = runCatching {
+                        stringer.get(R.string.install_failure_signature_mismatch, update.name.ifBlank { update.packageName })
+                    }.getOrNull(),
+                    technicalDetail = "Signature mismatch: installed=${sigCheck.installedSignersSha256.joinToString()}, archive=${sigCheck.archiveSignersSha256.joinToString()}"
                 )
+                recordFailure(sigFailStatus, update)
+                installLog.emitStatus(sigFailStatus)
                 refreshNotification(force = true)
-                return
+                return null
             }
 
-            val totalPayloadSize = readyFiles.sumOf { it.length() }
-            mutateTask(update.id) {
-                it.copy(
-                    isQueued = false,
-                    isResolvingLink = false,
-                    isInstalling = true,
-                    progress = totalPayloadSize,
-                    total = totalPayloadSize
-                )
-            }
-            refreshNotification(force = true)
-
-            val parts = readyFiles.map { file ->
-                InstallPart(
-                    name = file.name,
-                    sizeBytes = file.length(),
-                    expectedSha256 = expectedSha256,
-                    backingFile = file,
-                    openStream = { file.inputStream() }
-                )
-            }
-
-            if (update.oldVersionCode >= 0L && prefs.enableRollbackBackups.get()) {
-                val maxBudgetBytes = com.apkup.util.RollbackBackupManager.budgetMbToBytes(
-                    prefs.rollbackMaxBudgetMb.get()
-                )
-                val maxAgeDays = com.apkup.util.RollbackBackupManager.normalizeMaxAgeDays(
-                    prefs.rollbackMaxAgeDays.get()
-                )
-                com.apkup.util.RollbackBackupManager(appContext)
-                    .backupInstalledPackageBeforeUpdate(
-                        packageName = update.packageName,
-                        maxTotalBytes = maxBudgetBytes,
-                        maxAgeDays = maxAgeDays
-                    )
-            }
-            prefs.recordOriginalInstallOriginIfAbsent(update.packageName, update.installOrigin)
-            val started = installer.installParts(update.id, update.packageName, parts)
-            AppJournal.record(
-                "Install",
-                "Submitted ${update.packageName} v${update.version} (${update.source.name}, started=$started)"
+            return PreparedInstallTask(
+                update = update,
+                readyFiles = readyFiles,
+                expectedSha256 = expectedSha256,
+                stagingDir = stagingDir
             )
         } catch (cancelled: CancellationException) {
             if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
@@ -852,6 +1117,7 @@ class DownloadCoordinator(
             removeTask(update.id)
             installLog.emitStatus(AppInstallStatus(success = false, id = update.id, snack = false))
             refreshNotification(force = true)
+            return null
         } catch (resolutionErr: ApkMirrorDirectResolutionException) {
             AppJournal.record("ApkMirror", "Resolution failed (${resolutionErr.message ?: "error"}) for ${update.packageName}; browser fallback")
             if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
@@ -865,6 +1131,7 @@ class DownloadCoordinator(
             removeTask(update.id)
             installLog.emitStatus(AppInstallStatus(success = false, id = update.id, snack = false))
             refreshNotification(force = true)
+            return null
         } catch (integrityErr: ApkIntegrityException) {
             if (com.apkup.BuildConfig.DEBUG) {
                 Log.e(TAG, "APK integrity check failed for ${update.packageName} (${integrityErr.reason}): ${integrityErr.message}")
@@ -905,21 +1172,56 @@ class DownloadCoordinator(
             knownUpdatesById.remove(update.id)
             removeTask(update.id)
             installLog.emitProgress(AppInstallProgress(update.id, 0L))
-            installLog.emitStatus(
-                AppInstallStatus(
-                    success = false,
-                    id = update.id,
-                    snack = !wasSaveOnly,
-                    failureReason = mappedReason,
-                    packageName = update.packageName,
-                    appName = update.name,
-                    sourceName = update.source.name,
-                    userMessage = userMsg,
-                    technicalDetail = "${integrityErr.reason}: ${integrityErr.message.orEmpty()}",
-                    isSaveOnly = wasSaveOnly
-                )
+            val integrityFailStatus = AppInstallStatus(
+                success = false,
+                id = update.id,
+                snack = !wasSaveOnly,
+                failureReason = mappedReason,
+                packageName = update.packageName,
+                appName = update.name,
+                sourceName = update.source.name,
+                userMessage = userMsg,
+                technicalDetail = "${integrityErr.reason}: ${integrityErr.message.orEmpty()}",
+                isSaveOnly = wasSaveOnly
             )
+            recordFailure(integrityFailStatus, update)
+            installLog.emitStatus(integrityFailStatus)
             refreshNotification(force = true)
+            return null
+        } catch (extractErr: ApkmExtractionException) {
+            if (com.apkup.BuildConfig.DEBUG) {
+                Log.e(TAG, "APKM extraction failed for ${update.packageName} (${extractErr.reason}): ${extractErr.message}")
+            }
+            AppJournal.record(
+                "Security",
+                "APKM extraction failed for ${update.packageName} v${update.version} (${update.source.name}, reason=${extractErr.reason}): ${extractErr.message.orEmpty()}"
+            )
+            runCatching { stagingDir.deleteRecursively() }
+            val wasSaveOnly = saveOnlyTaskIds.remove(update.id) || activeTasks[update.id]?.isSaveOnly == true
+            val userMsg = runCatching { stringer.get(R.string.install_error_integrity_failed) }.getOrNull()
+            if (wasSaveOnly) {
+                val msg = runCatching { stringer.get(R.string.apk_save_error) }.getOrDefault("")
+                snackBar.emit(TextSnack(msg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
+            }
+            knownUpdatesById.remove(update.id)
+            removeTask(update.id)
+            installLog.emitProgress(AppInstallProgress(update.id, 0L))
+            val extractFailStatus = AppInstallStatus(
+                success = false,
+                id = update.id,
+                snack = !wasSaveOnly,
+                failureReason = InstallFailureReason.INTEGRITY_INVALID_ARCHIVE,
+                packageName = update.packageName,
+                appName = update.name,
+                sourceName = update.source.name,
+                userMessage = userMsg,
+                technicalDetail = "${extractErr.reason}: ${extractErr.message.orEmpty()}",
+                isSaveOnly = wasSaveOnly
+            )
+            recordFailure(extractFailStatus, update)
+            installLog.emitStatus(extractFailStatus)
+            refreshNotification(force = true)
+            return null
         } catch (error: Throwable) {
             if (com.apkup.BuildConfig.DEBUG) {
                 Log.e(TAG, "Download/install failed for ${update.packageName}: ${error.message}")
@@ -928,23 +1230,114 @@ class DownloadCoordinator(
             if (error is SecurityException || !File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
                 runCatching { stagingDir.deleteRecursively() }
             }
-            recordFailedBatchUpdate(update)
+            val wasSaveOnly = saveOnlyTaskIds.remove(update.id) || activeTasks[update.id]?.isSaveOnly == true
+            val genericFailStatus = AppInstallStatus(
+                success = false,
+                id = update.id,
+                snack = true,
+                failureReason = InstallFailureReason.GENERIC,
+                packageName = update.packageName,
+                appName = update.name,
+                sourceName = update.source.name,
+                userMessage = error.localizedMessage ?: error.message,
+                technicalDetail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}",
+                isSaveOnly = wasSaveOnly
+            )
+            recordFailure(genericFailStatus, update)
             knownUpdatesById.remove(update.id)
             removeTask(update.id)
-            installLog.emitStatus(
-                AppInstallStatus(
-                    success = false,
-                    id = update.id,
-                    snack = true,
-                    failureReason = InstallFailureReason.GENERIC,
-                    packageName = update.packageName,
-                    appName = update.name,
-                    sourceName = update.source.name,
-                    userMessage = error.localizedMessage ?: error.message,
-                    technicalDetail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}"
-                )
-            )
+            installLog.emitStatus(genericFailStatus)
             refreshNotification(force = true)
+            return null
+        }
+    }
+
+    private suspend fun executeVerifiedInstall(prepared: PreparedInstallTask) = installExecutionMutex.withLock {
+        val update = prepared.update
+        val readyFiles = prepared.readyFiles
+        val stagingDir = prepared.stagingDir
+        try {
+            if (isDraining.get() && !activeTasks.containsKey(update.id)) {
+                return@withLock
+            }
+            val totalPayloadSize = readyFiles.sumOf { it.length() }
+            mutateTask(update.id) {
+                it.copy(
+                    isQueued = false,
+                    isResolvingLink = false,
+                    isWaitingForInstall = false,
+                    isInstalling = true,
+                    progress = totalPayloadSize,
+                    total = totalPayloadSize
+                )
+            }
+            refreshNotification(force = true)
+
+            val parts = readyFiles.map { file ->
+                InstallPart(
+                    name = file.name,
+                    sizeBytes = file.length(),
+                    expectedSha256 = prepared.expectedSha256,
+                    backingFile = file,
+                    openStream = { file.inputStream() }
+                )
+            }
+
+            if (update.oldVersionCode >= 0L && prefs.enableRollbackBackups.get()) {
+                val maxBudgetBytes = com.apkup.util.RollbackBackupManager.budgetMbToBytes(
+                    prefs.rollbackMaxBudgetMb.get()
+                )
+                val maxAgeDays = com.apkup.util.RollbackBackupManager.normalizeMaxAgeDays(
+                    prefs.rollbackMaxAgeDays.get()
+                )
+                com.apkup.util.RollbackBackupManager(appContext)
+                    .backupInstalledPackageBeforeUpdate(
+                        packageName = update.packageName,
+                        maxTotalBytes = maxBudgetBytes,
+                        maxAgeDays = maxAgeDays
+                    )
+            }
+            prefs.recordOriginalInstallOriginIfAbsent(update.packageName, update.installOrigin)
+            val started = installer.installParts(update.id, update.packageName, parts)
+            AppJournal.record(
+                "Install",
+                "Submitted ${update.packageName} v${update.version} (${update.source.name}, started=$started)"
+            )
+        } catch (cancelled: CancellationException) {
+            if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
+                runCatching { stagingDir.deleteRecursively() }
+            }
+            removeTask(update.id)
+            refreshNotification(force = true)
+            throw cancelled
+        } catch (error: Throwable) {
+            if (com.apkup.BuildConfig.DEBUG) {
+                Log.e(TAG, "Install failed for ${update.packageName}: ${error.message}")
+            }
+            AppJournal.record("Install", "Failed for ${update.packageName} (${update.source.name}): ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
+            if (error is SecurityException || !File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
+                runCatching { stagingDir.deleteRecursively() }
+            }
+            val installFailStatus = AppInstallStatus(
+                success = false,
+                id = update.id,
+                snack = true,
+                failureReason = InstallFailureReason.GENERIC,
+                packageName = update.packageName,
+                appName = update.name,
+                sourceName = update.source.name,
+                userMessage = error.localizedMessage ?: error.message,
+                technicalDetail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+            )
+            recordFailure(installFailStatus, update)
+            knownUpdatesById.remove(update.id)
+            removeTask(update.id)
+            installLog.emitStatus(installFailStatus)
+            refreshNotification(force = true)
+        } finally {
+            mutateTask(update.id) { task ->
+                if (task.isInstalling) task.copy(isInstalling = false) else task
+            }
         }
     }
 
@@ -1105,10 +1498,15 @@ class DownloadCoordinator(
 
         scope.launch {
             installLog.status().collect { status ->
+                if (status.isSelfUpdate) return@collect
                 if (status.success) {
                     runCatching {
                         DownloadStorageManager.getStagingDir(appContext, status.id).deleteRecursively()
                     }
+                    val resolvedSuccessPkg = status.packageName
+                        .ifBlank { knownUpdatesById[status.id]?.packageName.orEmpty() }
+                        .ifBlank { activeTasks[status.id]?.packageName.orEmpty() }
+                    clearFailureForSuccess(status, resolvedSuccessPkg)
                     activeTasks[status.id]?.let { completedTask ->
                         if (completedTasks.none { it.id == completedTask.id }) {
                             completedTasks.add(
@@ -1116,6 +1514,7 @@ class DownloadCoordinator(
                                 completedTask.copy(
                                     isInstalling = false,
                                     isQueued = false,
+                                    isWaitingForInstall = false,
                                     isResolvingLink = false
                                 )
                             )
@@ -1139,6 +1538,8 @@ class DownloadCoordinator(
                                 )
                             )
                         }
+                    } else {
+                        knownUpdatesById.remove(status.id)
                     }
                 } else {
                     val failedUpdate = knownUpdatesById.remove(status.id)
@@ -1153,6 +1554,11 @@ class DownloadCoordinator(
                             )
                             recordIncompatibleRepoIfApplicable(failedUpdate, installedSha)
                         }
+                    }
+                    if (failedUpdate != null) {
+                        recordFailure(status, failedUpdate)
+                    } else if ((status.failureReason != null || status.packageName.isNotBlank()) && !isAlreadyRecorded(status)) {
+                        recordFailure(status, null)
                     }
                     installer.finish(status.id)
                 }
@@ -1228,11 +1634,21 @@ class DownloadCoordinator(
         }
     }
 
-    private fun refreshNotification(force: Boolean) {
-        val currentActiveId = taskOrder.firstOrNull { id ->
+    private fun selectNotificationTaskId(): Int? =
+        taskOrder.firstOrNull { id ->
             val task = activeTasks[id]
-            task != null && !task.isQueued
-        } ?: taskOrder.firstOrNull()
+            task != null && task.isInstalling && !task.isSaveOnly
+        }
+            ?: taskOrder.firstOrNull { id -> activeTasks[id]?.isInstalling == true }
+            ?: taskOrder.firstOrNull { id ->
+                val task = activeTasks[id]
+                task != null && !task.isQueued && !task.isWaitingForInstall
+            }
+            ?: taskOrder.firstOrNull { id -> activeTasks[id]?.isWaitingForInstall == true }
+            ?: taskOrder.firstOrNull()
+
+    private fun refreshNotification(force: Boolean) {
+        val currentActiveId = selectNotificationTaskId()
 
         if (currentActiveId == null) {
             runCatching { notificationManager.cancel() }
@@ -1269,7 +1685,8 @@ class DownloadCoordinator(
                 batchTotal = batchTotal,
                 isResolvingLink = activeTask.isResolvingLink,
                 batchSummary = batchSummary,
-                isSaveOnly = activeTask.isSaveOnly
+                isSaveOnly = activeTask.isSaveOnly,
+                isWaitingForInstall = activeTask.isWaitingForInstall
             )
             val promoter = foregroundPromoterRef.get()
             if (promoter != null) {

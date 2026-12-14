@@ -269,4 +269,97 @@ class IzzyOnDroidV2Test {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `V2 releaseChannels blocks Beta version when pre-releases are disabled and selects it when allowed`() {
+        val signerHex = "11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff"
+        val json = """
+            {
+                "repo": {
+                    "timestamp": 1730761200000,
+                    "version": 20002,
+                    "name": { "en-US": "F-Droid V2 Test" },
+                    "address": "https://f-droid.org/repo"
+                },
+                "packages": {
+                    "com.example.channelapp": {
+                        "metadata": {
+                            "name": { "en-US": "Channel App" }
+                        },
+                        "versions": {
+                            "stableHash": {
+                                "added": 1730761000000,
+                                "file": {
+                                    "name": "/channelapp_200.apk",
+                                    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                    "size": 1024
+                                },
+                                "manifest": {
+                                    "versionName": "2.0.0",
+                                    "versionCode": 200,
+                                    "usesSdk": { "minSdkVersion": 24, "targetSdkVersion": 34 },
+                                    "signer": { "sha256": ["$signerHex"] }
+                                },
+                                "releaseChannels": null
+                            },
+                            "betaHash": {
+                                "added": 1730761200000,
+                                "file": {
+                                    "name": "/channelapp_210.apk",
+                                    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                                    "size": 2048
+                                },
+                                "manifest": {
+                                    "versionName": "2.1.0",
+                                    "versionCode": 210,
+                                    "usesSdk": { "minSdkVersion": 24, "targetSdkVersion": 34 },
+                                    "signer": { "sha256": ["$signerHex"] }
+                                },
+                                "releaseChannels": ["Beta"]
+                            }
+                        }
+                    }
+                }
+            }
+        """.trimIndent()
+
+        val converted = gson.fromJson(json, FDroidV2Index::class.java).toIzzyIndexResponse(Locale.US)
+        val versions = converted.packages["com.example.channelapp"].orEmpty()
+        assertEquals(2, versions.size)
+        assertNull(versions.single { it.versionCode == 200L }.releaseChannels)
+        assertEquals(listOf("Beta"), versions.single { it.versionCode == 210L }.releaseChannels)
+
+        val installed = com.apkup.data.ui.AppInstalled(
+            name = "Channel App",
+            packageName = "com.example.channelapp",
+            version = "1.0.0",
+            versionCode = 100L,
+            signatureSha256 = signerHex
+        )
+
+        val prefs = com.apkup.prefs.Prefs(com.apkup.prefs.InMemoryPrefsBackend())
+        prefs.includePreReleasesGlobal.put(false)
+        val repo = IzzyOnDroidRepository(okHttpClient = okhttp3.OkHttpClient(), gson = gson, prefs = prefs)
+
+        val stableWinner = repo.findBestPackage(
+            app = installed,
+            packages = versions,
+            supportedAbis = arrayOf("arm64-v8a"),
+            currentSdk = 34
+        )
+        assertNotNull(stableWinner)
+        assertEquals(200L, stableWinner?.versionCode)
+        assertEquals("2.0.0", stableWinner?.versionName)
+
+        prefs.setAppPreReleaseOverride("com.example.channelapp", com.apkup.data.ui.PreReleaseOverride.ALLOW)
+        val betaWinner = repo.findBestPackage(
+            app = installed,
+            packages = versions,
+            supportedAbis = arrayOf("arm64-v8a"),
+            currentSdk = 34
+        )
+        assertNotNull(betaWinner)
+        assertEquals(210L, betaWinner?.versionCode)
+        assertEquals("2.1.0", betaWinner?.versionName)
+    }
 }

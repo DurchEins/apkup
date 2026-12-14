@@ -13,11 +13,21 @@ enum class InstallFailureReason {
 	VERSION_DOWNGRADE,
 	COMPATIBILITY_ERROR,
 	LOW_TARGET_SDK_BLOCKED,
+	INSTALL_PERMISSION_REQUIRED,
 	SAVE_APK_FAILED,
 	ABORTED,
 	STORAGE_FULL,
+	INSTALL_BLOCKED,
+	INVALID_PACKAGE,
+	INSTALL_TIMEOUT,
+	CONFIRMATION_FAILED,
 	GENERIC
 }
+
+data class OpenFailureDetailsRequest(
+	val packageName: String = "",
+	val updateId: Int = 0
+)
 
 data class AppInstallStatus(
 	val success: Boolean,
@@ -58,7 +68,22 @@ data class UpdateFailure(
 			InstallFailureReason.INTEGRITY_DOWNGRADE -> true
 			else -> false
 		}
+
+	val isRetryableInBatch: Boolean
+		get() = !isPermanentSecurityError && when (reason) {
+			InstallFailureReason.COMPATIBILITY_ERROR,
+			InstallFailureReason.ABORTED,
+			InstallFailureReason.VERSION_DOWNGRADE,
+			InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> false
+			else -> true
+		}
 }
+
+data class TrackedUpdateFailure(
+	val failure: UpdateFailure,
+	val update: AppUpdate? = null,
+	val retryableInBatch: Boolean = failure.isRetryableInBatch
+)
 
 sealed class JumpToErrorAction {
 	data object None : JumpToErrorAction()
@@ -86,7 +111,11 @@ internal fun resolveInstallFailureReason(
 		msg.contains("INSTALL_FAILED_OLDER_SDK", ignoreCase = true) ||
 			msg.contains("INSTALL_FAILED_NEWER_SDK", ignoreCase = true) ||
 			msg.contains("INSTALL_FAILED_CPU_ABI_INCOMPATIBLE", ignoreCase = true) ||
-			msg.contains("INSTALL_FAILED_NO_MATCHING_ABIS", ignoreCase = true) -> InstallFailureReason.COMPATIBILITY_ERROR
+			msg.contains("INSTALL_FAILED_NO_MATCHING_ABIS", ignoreCase = true) ||
+			status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> InstallFailureReason.COMPATIBILITY_ERROR
+		status == PackageInstaller.STATUS_FAILURE_BLOCKED -> InstallFailureReason.INSTALL_BLOCKED
+		status == PackageInstaller.STATUS_FAILURE_INVALID -> InstallFailureReason.INVALID_PACKAGE
+		status == PackageInstaller.STATUS_FAILURE_TIMEOUT -> InstallFailureReason.INSTALL_TIMEOUT
 		status == PackageInstaller.STATUS_FAILURE_ABORTED -> InstallFailureReason.ABORTED
 		status == PackageInstaller.STATUS_FAILURE_STORAGE -> InstallFailureReason.STORAGE_FULL
 		else -> InstallFailureReason.GENERIC
@@ -197,12 +226,15 @@ internal fun resolveWikiUrlForInstallFailure(failure: UpdateFailure): String? {
 		InstallFailureReason.VERSION_DOWNGRADE -> null
 		InstallFailureReason.LOW_TARGET_SDK_BLOCKED ->
 			"https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation"
+		InstallFailureReason.INSTALL_PERMISSION_REQUIRED ->
+			"https://github.com/DurchEins/apkup/wiki/Installing-Unknown-Apps"
 		InstallFailureReason.SIGNATURE_MISMATCH ->
 			"https://github.com/DurchEins/apkup/wiki/Troubleshooting-Source-Errors#signature-conflicts"
 		InstallFailureReason.INTEGRITY_INVALID_ARCHIVE,
 		InstallFailureReason.INTEGRITY_HASH_MISMATCH,
 		InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH,
-		InstallFailureReason.INTEGRITY_DOWNGRADE -> {
+		InstallFailureReason.INTEGRITY_DOWNGRADE,
+		InstallFailureReason.INVALID_PACKAGE -> {
 			if (failure.sourceName.contains("apkmirror", ignoreCase = true)) {
 				"https://github.com/DurchEins/apkup/wiki/Update-Sources,-Repository-Linking-&-Signature-Protection#23-direct-apkmirror-resolution--hardened-apkm-split-extraction"
 			} else {
@@ -211,6 +243,9 @@ internal fun resolveWikiUrlForInstallFailure(failure: UpdateFailure): String? {
 		}
 		InstallFailureReason.COMPATIBILITY_ERROR,
 		InstallFailureReason.SAVE_APK_FAILED,
+		InstallFailureReason.INSTALL_BLOCKED,
+		InstallFailureReason.INSTALL_TIMEOUT,
+		InstallFailureReason.CONFIRMATION_FAILED,
 		InstallFailureReason.GENERIC -> {
 			val combined = "${failure.userMessage.orEmpty()} ${failure.technicalDetail.orEmpty()}".lowercase()
 			when {
@@ -237,7 +272,9 @@ internal fun shouldShowReportIssueButton(failure: UpdateFailure): Boolean =
 		failure.reason != InstallFailureReason.STORAGE_FULL &&
 		failure.reason != InstallFailureReason.SIGNATURE_MISMATCH &&
 		failure.reason != InstallFailureReason.VERSION_DOWNGRADE &&
-		failure.reason != InstallFailureReason.LOW_TARGET_SDK_BLOCKED
+		failure.reason != InstallFailureReason.LOW_TARGET_SDK_BLOCKED &&
+		failure.reason != InstallFailureReason.INSTALL_PERMISSION_REQUIRED &&
+		failure.reason != InstallFailureReason.INSTALL_BLOCKED
 
 internal fun buildGitHubIssueUrlForInstallFailure(
 	failure: UpdateFailure,
