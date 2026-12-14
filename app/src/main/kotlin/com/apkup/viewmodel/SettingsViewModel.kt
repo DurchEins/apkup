@@ -23,6 +23,7 @@ import com.apkup.data.ui.BackgroundCheckInterval
 import com.apkup.data.ui.CustomFDroidRepo
 import com.apkup.data.ui.IgnoredVersionEntry
 import com.apkup.data.ui.ShizukuSetupStatus
+import com.apkup.data.ui.SilentInstallMethod
 import com.apkup.data.ui.SourcePriorityKeys
 import com.apkup.data.ui.WatchedAppEntry
 import com.apkup.data.ui.isPersistableStoreOrigin
@@ -195,24 +196,61 @@ class SettingsViewModel(
 	val codebergTokenFlow: StateFlow<String> = prefs.codebergTokenFlow
 
 	init {
-		if (!shizukuSetupStatusFlow.value.isReady && prefs.useShizukuInstaller.get()) {
-			prefs.useShizukuInstaller.put(false)
+		val initialMethod = when {
+			prefs.useShizukuInstaller.get() && shizukuSetupStatusFlow.value.isReady ->
+				SilentInstallMethod.SHIZUKU
+			prefs.useRootInstaller.get() ->
+				SilentInstallMethod.ROOT
+			else ->
+				SilentInstallMethod.STANDARD
 		}
+		applySilentInstallMethod(initialMethod)
 		unregisterShizukuListeners = sessionInstaller?.observeShizukuEvents(
 			onPermissionResult = { granted ->
 				val latest = sessionInstaller.getShizukuSetupStatus()
 				shizukuSetupStatusFlow.value = latest
 				if (granted && latest.isReady) {
-					prefs.useShizukuInstaller.put(true)
-					shizukuEnabledFlow.value = true
+					applySilentInstallMethod(SilentInstallMethod.SHIZUKU)
 					pendingEnableOnReady = false
 					showShizukuSetupSheetFlow.value = false
+				} else if (!latest.isReady && (prefs.useShizukuInstaller.get() || shizukuEnabledFlow.value)) {
+					val fallbackMethod = if (prefs.useRootInstaller.get()) {
+						SilentInstallMethod.ROOT
+					} else {
+						SilentInstallMethod.STANDARD
+					}
+					applySilentInstallMethod(fallbackMethod)
 				}
 			},
 			onBinderChanged = {
 				refreshShizukuStatus()
 			}
 		)
+	}
+
+	private fun applySilentInstallMethod(method: SilentInstallMethod) {
+		when (method) {
+			SilentInstallMethod.STANDARD -> {
+				prefs.useShizukuInstaller.put(false)
+				shizukuEnabledFlow.value = false
+				prefs.useRootInstaller.put(false)
+				rootEnabledFlow.value = false
+				prefs.autoInstallUpdates.put(false)
+				workManager?.let { ShizukuAutoUpdateWorker.cancel(it) }
+			}
+			SilentInstallMethod.SHIZUKU -> {
+				prefs.useShizukuInstaller.put(true)
+				shizukuEnabledFlow.value = true
+				prefs.useRootInstaller.put(false)
+				rootEnabledFlow.value = false
+			}
+			SilentInstallMethod.ROOT -> {
+				prefs.useShizukuInstaller.put(false)
+				shizukuEnabledFlow.value = false
+				prefs.useRootInstaller.put(true)
+				rootEnabledFlow.value = true
+			}
+		}
 	}
 
 	override fun onCleared() {
@@ -232,28 +270,17 @@ class SettingsViewModel(
 	fun getUseRootInstaller(): Boolean = rootEnabledFlow.value
 
 	fun setUseRootInstaller(enabled: Boolean) {
-		sessionInstaller?.invalidateRootCache()
 		if (!enabled) {
-			prefs.useRootInstaller.put(false)
-			rootEnabledFlow.value = false
-			if (!getUseShizukuInstaller()) {
-				workManager?.let { ShizukuAutoUpdateWorker.cancel(it) }
+			sessionInstaller?.invalidateRootCache()
+			val fallbackMethod = if (getUseShizukuInstaller()) {
+				SilentInstallMethod.SHIZUKU
+			} else {
+				SilentInstallMethod.STANDARD
 			}
+			applySilentInstallMethod(fallbackMethod)
 			return
 		}
-		viewModelScope.launch(Dispatchers.IO) {
-			val available = sessionInstaller?.testRootAvailability(forceRefresh = true) ?: false
-			rootAvailableFlow.value = available
-			if (available) {
-				prefs.useRootInstaller.put(true)
-				rootEnabledFlow.value = true
-				notifySnack(R.string.root_installer_enabled_ok)
-			} else {
-				prefs.useRootInstaller.put(false)
-				rootEnabledFlow.value = false
-				notifySnack(R.string.root_installer_unavailable)
-			}
-		}
+		selectInstallMethod(SilentInstallMethod.ROOT)
 	}
 
 	fun refreshRootStatus() {
@@ -261,9 +288,13 @@ class SettingsViewModel(
 		viewModelScope.launch(Dispatchers.IO) {
 			val available = sessionInstaller?.testRootAvailability(forceRefresh = true) ?: false
 			rootAvailableFlow.value = available
-			if (!available && prefs.useRootInstaller.get()) {
-				prefs.useRootInstaller.put(false)
-				rootEnabledFlow.value = false
+			if (!available && (prefs.useRootInstaller.get() || rootEnabledFlow.value)) {
+				val fallbackMethod = if (getUseShizukuInstaller()) {
+					SilentInstallMethod.SHIZUKU
+				} else {
+					SilentInstallMethod.STANDARD
+				}
+				applySilentInstallMethod(fallbackMethod)
 			}
 		}
 	}
@@ -280,15 +311,23 @@ class SettingsViewModel(
 		val status = sessionInstaller?.getShizukuSetupStatus() ?: ShizukuSetupStatus()
 		shizukuSetupStatusFlow.value = status
 		if (pendingEnableOnReady && status.isReady) {
-			prefs.useShizukuInstaller.put(true)
-			shizukuEnabledFlow.value = true
+			applySilentInstallMethod(SilentInstallMethod.SHIZUKU)
 			pendingEnableOnReady = false
 			showShizukuSetupSheetFlow.value = false
 		} else if (!status.isReady) {
-			prefs.useShizukuInstaller.put(false)
-			shizukuEnabledFlow.value = false
+			val fallbackMethod = if (prefs.useRootInstaller.get()) {
+				SilentInstallMethod.ROOT
+			} else {
+				SilentInstallMethod.STANDARD
+			}
+			applySilentInstallMethod(fallbackMethod)
 		} else {
-			shizukuEnabledFlow.value = prefs.useShizukuInstaller.get()
+			val currentMethod = when {
+				prefs.useShizukuInstaller.get() -> SilentInstallMethod.SHIZUKU
+				prefs.useRootInstaller.get() -> SilentInstallMethod.ROOT
+				else -> SilentInstallMethod.STANDARD
+			}
+			applySilentInstallMethod(currentMethod)
 		}
 	}
 
@@ -297,51 +336,47 @@ class SettingsViewModel(
 	fun setUseShizukuInstaller(requested: Boolean) {
 		val status = sessionInstaller?.getShizukuSetupStatus() ?: ShizukuSetupStatus()
 		shizukuSetupStatusFlow.value = status
+		if (!requested) {
+			pendingEnableOnReady = false
+			val fallbackMethod = if (getUseRootInstaller()) {
+				SilentInstallMethod.ROOT
+			} else {
+				SilentInstallMethod.STANDARD
+			}
+			applySilentInstallMethod(fallbackMethod)
+			return
+		}
 		if (!status.isReady) {
-			prefs.useShizukuInstaller.put(false)
-			shizukuEnabledFlow.value = false
+			val fallbackMethod = if (getUseRootInstaller()) {
+				SilentInstallMethod.ROOT
+			} else {
+				SilentInstallMethod.STANDARD
+			}
+			applySilentInstallMethod(fallbackMethod)
 			pendingEnableOnReady = true
 			showShizukuSetupSheetFlow.value = true
 			return
 		}
-		if (!requested) {
-			pendingEnableOnReady = false
-			prefs.useShizukuInstaller.put(false)
-			shizukuEnabledFlow.value = false
-			if (!getUseRootInstaller()) {
-				workManager?.let { ShizukuAutoUpdateWorker.cancel(it) }
-			}
-			return
-		}
-		prefs.useShizukuInstaller.put(true)
-		shizukuEnabledFlow.value = true
+		applySilentInstallMethod(SilentInstallMethod.SHIZUKU)
 		pendingEnableOnReady = false
 		showShizukuSetupSheetFlow.value = false
 	}
 
 	fun selectInstallMethod(
-		method: com.apkup.data.ui.SilentInstallMethod,
+		method: SilentInstallMethod,
 		onApplied: (() -> Unit)? = null
 	) {
 		when (method) {
-			com.apkup.data.ui.SilentInstallMethod.STANDARD -> {
+			SilentInstallMethod.STANDARD -> {
 				pendingEnableOnReady = false
-				prefs.useShizukuInstaller.put(false)
-				shizukuEnabledFlow.value = false
-				prefs.useRootInstaller.put(false)
-				rootEnabledFlow.value = false
-				prefs.autoInstallUpdates.put(false)
-				workManager?.let { ShizukuAutoUpdateWorker.cancel(it) }
+				applySilentInstallMethod(SilentInstallMethod.STANDARD)
 				onApplied?.invoke()
 			}
-			com.apkup.data.ui.SilentInstallMethod.SHIZUKU -> {
+			SilentInstallMethod.SHIZUKU -> {
 				val status = sessionInstaller?.getShizukuSetupStatus() ?: ShizukuSetupStatus()
 				shizukuSetupStatusFlow.value = status
 				if (status.isReady) {
-					prefs.useShizukuInstaller.put(true)
-					shizukuEnabledFlow.value = true
-					prefs.useRootInstaller.put(false)
-					rootEnabledFlow.value = false
+					applySilentInstallMethod(SilentInstallMethod.SHIZUKU)
 					pendingEnableOnReady = false
 					showShizukuSetupSheetFlow.value = false
 					onApplied?.invoke()
@@ -350,24 +385,28 @@ class SettingsViewModel(
 					onApplied?.invoke()
 				}
 			}
-			com.apkup.data.ui.SilentInstallMethod.ROOT -> {
+			SilentInstallMethod.ROOT -> {
 				sessionInstaller?.invalidateRootCache()
 				viewModelScope.launch(Dispatchers.IO) {
 					val available = sessionInstaller?.testRootAvailability(forceRefresh = true) ?: false
 					rootAvailableFlow.value = available
 					if (available) {
-						prefs.useRootInstaller.put(true)
-						rootEnabledFlow.value = true
-						prefs.useShizukuInstaller.put(false)
-						shizukuEnabledFlow.value = false
+						pendingEnableOnReady = false
+						applySilentInstallMethod(SilentInstallMethod.ROOT)
 						notifySnack(R.string.root_installer_enabled_ok)
 					} else {
-						prefs.useRootInstaller.put(false)
-						rootEnabledFlow.value = false
+						val fallbackMethod = if (getUseShizukuInstaller()) {
+							SilentInstallMethod.SHIZUKU
+						} else {
+							SilentInstallMethod.STANDARD
+						}
+						applySilentInstallMethod(fallbackMethod)
 						notifySnack(R.string.root_installer_unavailable)
 					}
-					withContext(Dispatchers.Main) {
-						onApplied?.invoke()
+					if (onApplied != null) {
+						withContext(Dispatchers.Main) {
+							onApplied.invoke()
+						}
 					}
 				}
 			}
@@ -386,14 +425,9 @@ class SettingsViewModel(
 			prefs.downloadWifiOnly.put(false)
 			prefs.backgroundCheckWifiOnly.put(false)
 			prefs.autoInstallWifiOnly.put(false)
-			prefs.useShizukuInstaller.put(false)
-			shizukuEnabledFlow.value = false
-			prefs.useRootInstaller.put(false)
-			rootEnabledFlow.value = false
-			prefs.autoInstallUpdates.put(false)
+			applySilentInstallMethod(SilentInstallMethod.STANDARD)
 			workManager?.let {
 				UpdatesWorker.cancel(it)
-				ShizukuAutoUpdateWorker.cancel(it)
 			}
 			onApplied?.invoke()
 			return
@@ -426,29 +460,8 @@ class SettingsViewModel(
 				prefs.autoInstallWifiOnly.put(false)
 			}
 			pendingEnableOnReady = false
-			when (silentMethod) {
-				com.apkup.data.ui.SilentInstallMethod.SHIZUKU -> {
-					prefs.useShizukuInstaller.put(true)
-					shizukuEnabledFlow.value = true
-					prefs.useRootInstaller.put(false)
-					rootEnabledFlow.value = false
-					setAutoInstallUpdates(true)
-				}
-				com.apkup.data.ui.SilentInstallMethod.ROOT -> {
-					prefs.useShizukuInstaller.put(false)
-					shizukuEnabledFlow.value = false
-					prefs.useRootInstaller.put(true)
-					rootEnabledFlow.value = true
-					setAutoInstallUpdates(true)
-				}
-				com.apkup.data.ui.SilentInstallMethod.STANDARD -> {
-					prefs.useShizukuInstaller.put(false)
-					shizukuEnabledFlow.value = false
-					prefs.useRootInstaller.put(false)
-					rootEnabledFlow.value = false
-					setAutoInstallUpdates(false)
-				}
-			}
+			applySilentInstallMethod(silentMethod)
+			setAutoInstallUpdates(silentMethod != SilentInstallMethod.STANDARD)
 			workManager?.let { UpdatesWorker.launch(it, replaceExisting = true) }
 			onApplied?.invoke()
 		}
@@ -917,9 +930,10 @@ class SettingsViewModel(
 	fun getAutoInstallUpdates(): Boolean = prefs.autoInstallUpdates.get()
 
 	fun setAutoInstallUpdates(enabled: Boolean) {
-		prefs.autoInstallUpdates.put(enabled)
+		val effectiveEnabled = enabled && (getUseShizukuInstaller() || getUseRootInstaller())
+		prefs.autoInstallUpdates.put(effectiveEnabled)
 		val wm = workManager ?: return
-		if (enabled && (getUseShizukuInstaller() || getUseRootInstaller())) {
+		if (effectiveEnabled) {
 			if (prefs.readCachedSnapshotSafe().updates.orEmpty().isNotEmpty()) {
 				ShizukuAutoUpdateWorker.enqueue(
 					workManager = wm,
@@ -1575,18 +1589,22 @@ class SettingsViewModel(
 			setTheme((config.theme ?: 0).coerceIn(THEME_SYSTEM, THEME_ACCESSIBILITY))
 			val canEnableShizuku = (config.useShizukuInstaller ?: false) &&
 				(sessionInstaller?.getShizukuSetupStatus()?.isReady == true)
-			prefs.useShizukuInstaller.put(canEnableShizuku)
-			shizukuEnabledFlow.value = canEnableShizuku
 			// Never auto-enable root installer from imported backup JSON (Q-01d).
 			val requestedRootFromBackup = config.useRootInstaller == true
 			val useRoot = false
-			prefs.useRootInstaller.put(useRoot)
-			rootEnabledFlow.value = useRoot
-			val autoInstallEnabled = config.autoInstallUpdates ?: false
+			pendingEnableOnReady = false
+			applySilentInstallMethod(
+				when {
+					canEnableShizuku -> SilentInstallMethod.SHIZUKU
+					useRoot -> SilentInstallMethod.ROOT
+					else -> SilentInstallMethod.STANDARD
+				}
+			)
+			val autoInstallEnabled = (config.autoInstallUpdates ?: false) && (canEnableShizuku || useRoot)
 			prefs.autoInstallUpdates.put(autoInstallEnabled)
 			prefs.autoInstallWifiOnly.put(config.autoInstallWifiOnly ?: true)
 			prefs.autoInstallChargingOnly.put(config.autoInstallChargingOnly ?: true)
-			if ((!canEnableShizuku && !useRoot) || !autoInstallEnabled) {
+			if (!autoInstallEnabled) {
 				workManager?.let { ShizukuAutoUpdateWorker.cancel(it) }
 			}
 			prefs.downloadWifiOnly.put(config.downloadWifiOnly ?: false)

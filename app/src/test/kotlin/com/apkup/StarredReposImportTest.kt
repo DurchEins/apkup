@@ -941,4 +941,266 @@ class StarredReposImportTest {
         val ambiguousMatch = candidates.first { it.item.fullSlug == "other/ambiguous" }
         assertNull(ambiguousMatch.matchedPackageName)
     }
+
+    @Test
+    fun `extractPackageIdFromApkFilename rejects false positives and preserves v-segments without ReDoS`() {
+        // False positives must return null
+        assertNull(StarredReposManager.extractPackageIdFromApkFilename("MyApp.v1.2.apk"))
+        assertNull(StarredReposManager.extractPackageIdFromApkFilename("Lemuroid.universal.apk"))
+        assertNull(StarredReposManager.extractPackageIdFromApkFilename("App.release.apk"))
+        assertNull(StarredReposManager.extractPackageIdFromApkFilename("com.example.v1.2.apk"))
+        assertNull(StarredReposManager.extractPackageIdFromApkFilename("foo.bar.apk"))
+
+        // Valid reverse-DNS package IDs with version/ABI suffixes and v-segments
+        assertEquals(
+            "com.example.v2ray",
+            StarredReposManager.extractPackageIdFromApkFilename("com.example.v2ray-1.0.apk")
+        )
+        assertEquals(
+            "com.swordfish.lemuroid",
+            StarredReposManager.extractPackageIdFromApkFilename("com.swordfish.lemuroid-1.16.0-arm64.apk")
+        )
+        assertEquals(
+            "com.example.v2ray",
+            StarredReposManager.extractPackageIdFromApkFilename("com.example.v2ray_v2.apk")
+        )
+        assertEquals(
+            "com.example.client",
+            StarredReposManager.extractPackageIdFromApkFilename("com.example.client.universal.apk")
+        )
+        assertEquals(
+            "com.example.client",
+            StarredReposManager.extractPackageIdFromApkFilename("com.example.client.arm64.apk")
+        )
+        assertEquals(
+            "com.example.my_app",
+            StarredReposManager.extractPackageIdFromApkFilename("com.example.my_app-2.3.4-universal.apk")
+        )
+    }
+
+    @Test
+    fun `extractGradleModulePaths prioritizes app modules over core-android and library modules`() {
+        val settingsKts = """
+            include(":core:android", ":lib:android", ":common:app", ":shared:android", ":test:android", ":sample:app", ":mobile", ":app-foss")
+        """.trimIndent()
+        val modules = StarredReposManager.extractGradleModulePaths(settingsKts)
+        val mobileIdx = modules.indexOf("mobile")
+        val appFossIdx = modules.indexOf("app-foss")
+        val coreAndroidIdx = modules.indexOf("core/android")
+        val libAndroidIdx = modules.indexOf("lib/android")
+        val sampleAppIdx = modules.indexOf("sample/app")
+
+        assertTrue("mobile must be present", mobileIdx >= 0)
+        assertTrue("app-foss must be present", appFossIdx >= 0)
+        assertTrue("core/android must be present", coreAndroidIdx >= 0)
+        assertTrue("mobile must rank before core/android", mobileIdx < coreAndroidIdx)
+        assertTrue("app-foss must rank before core/android", appFossIdx < coreAndroidIdx)
+        assertTrue("app-foss must rank before lib/android", appFossIdx < libAndroidIdx)
+        assertTrue("app-foss must rank before sample/app", appFossIdx < sampleAppIdx)
+    }
+
+    @Test
+    fun `probeApkReleaseAndPackageId ignores android library namespace and prefers applicationId over namespace`() = runBlocking {
+        val libraryGradle = """
+            plugins {
+                id("com.android.library")
+            }
+            android {
+                namespace = "com.example.core.android"
+            }
+        """.trimIndent()
+        assertNull(StarredReposManager.extractPackageIdFromSourceText(libraryGradle))
+
+        val namespaceOnlyGradle = """
+            android {
+                namespace = "com.example.shared.ns"
+            }
+        """.trimIndent()
+        val appGradle = """
+            plugins {
+                id("com.android.application")
+            }
+            android {
+                namespace = "com.example.mobile.ns"
+                defaultConfig {
+                    applicationId = "com.example.realmobile"
+                }
+            }
+        """.trimIndent()
+
+        // 1. Multi-module repo: :core:android is a library, :app has only namespace, :mobile has applicationId
+        val multiModuleClient = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val (code, body) = when (req.url.encodedPath) {
+                    "/repos/Org/MultiApp/releases/latest" ->
+                        200 to """{"tag_name":"v1.0","assets":[{"name":"MyApp.v1.2.apk"}]}"""
+                    "/repos/Org/MultiApp/contents/app/build.gradle.kts" ->
+                        200 to namespaceOnlyGradle
+                    "/repos/Org/MultiApp/contents/settings.gradle.kts" ->
+                        200 to """include(":core:android", ":mobile")"""
+                    "/repos/Org/MultiApp/contents/core/android/build.gradle.kts" ->
+                        200 to libraryGradle
+                    "/repos/Org/MultiApp/contents/mobile/build.gradle.kts" ->
+                        200 to appGradle
+                    else -> 404 to "{}"
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(code)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val multiResult = StarredReposManager.probeApkReleaseAndPackageIdForTest(
+            okHttpClient = multiModuleClient,
+            forge = StarredForge.GITHUB,
+            fullSlug = "Org/MultiApp",
+            detectPackageId = true,
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertTrue(multiResult.hasApkRelease)
+        assertEquals("com.example.realmobile", multiResult.detectedPackageId)
+
+        // 2. Repo with ONLY a com.android.library module must NOT return its namespace, falling through to Stage 3
+        val axmlBytes = buildMinimalBinaryManifest("com.example.stage3app")
+        val apkZipBytes = ByteArrayOutputStream().also { baos ->
+            ZipOutputStream(baos).use { zos ->
+                zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
+                zos.write(axmlBytes)
+                zos.closeEntry()
+            }
+        }.toByteArray()
+
+        val libraryOnlyClient = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val path = req.url.encodedPath
+                if (path == "/dl/Lemuroid.universal.apk") {
+                    if (req.method == "HEAD") {
+                        return@Interceptor Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .header("Content-Length", apkZipBytes.size.toString())
+                            .body("".toResponseBody(null))
+                            .build()
+                    }
+                    val (start, end) = parseTestByteRange(req.header("Range").orEmpty(), apkZipBytes.size)
+                    val slice = apkZipBytes.copyOfRange(start, end + 1)
+                    return@Interceptor Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", "bytes $start-$end/${apkZipBytes.size}")
+                        .body(slice.toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                        .build()
+                }
+                val (code, body) = when (path) {
+                    "/repos/Org/LibOnly/releases/latest" ->
+                        200 to """{"tag_name":"v1.0","assets":[{"name":"Lemuroid.universal.apk","browser_download_url":"http://localhost:8080/dl/Lemuroid.universal.apk"}]}"""
+                    "/repos/Org/LibOnly/contents/settings.gradle.kts" ->
+                        200 to """include(":core:android")"""
+                    "/repos/Org/LibOnly/contents/core/android/build.gradle.kts" ->
+                        200 to libraryGradle
+                    "/repos/Org/LibOnly/contents/core/android/src/main/AndroidManifest.xml" ->
+                        200 to """<manifest package="com.example.core.android"/>"""
+                    else -> 404 to "{}"
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(code)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val libOnlyResult = StarredReposManager.probeApkReleaseAndPackageIdForTest(
+            okHttpClient = libraryOnlyClient,
+            forge = StarredForge.GITHUB,
+            fullSlug = "Org/LibOnly",
+            detectPackageId = true,
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertTrue(libOnlyResult.hasApkRelease)
+        assertEquals("com.example.stage3app", libOnlyResult.detectedPackageId)
+    }
+
+    @Test
+    fun `local F-Droid cache takes precedence over APK filename heuristic in single and batch probes`() = runBlocking {
+        val cacheDir = Files.createTempDirectory("fdroid_priority_test").toFile()
+        try {
+            val fdroidDir = File(cacheDir, "fdroid").apply { mkdirs() }
+            File(fdroidDir, "index-v2.json").writeText(
+                """
+                {
+                  "packages": {
+                    "org.official.realpkg": {
+                      "metadata": {
+                        "sourceCode": "https://github.com/Org/MyApp"
+                      }
+                    }
+                  }
+                }
+                """.trimIndent()
+            )
+
+            val client = OkHttpClient.Builder()
+                .addInterceptor(Interceptor { chain ->
+                    val req = chain.request()
+                    val (code, body) = when (req.url.encodedPath) {
+                        "/repos/Org/MyApp/releases/latest" ->
+                            200 to """{"tag_name":"v1.5","assets":[{"name":"com.misleading.filename-1.5.apk"}]}"""
+                        else -> 404 to "{}"
+                    }
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(code)
+                        .message("OK")
+                        .body(body.toResponseBody("application/json".toMediaType()))
+                        .build()
+                })
+                .build()
+
+            val singleProbe = StarredReposManager.probeApkReleaseAndPackageIdForTest(
+                okHttpClient = client,
+                forge = StarredForge.GITHUB,
+                fullSlug = "Org/MyApp",
+                detectPackageId = true,
+                fdroidCacheDir = cacheDir,
+                baseApiUrlOverride = "http://localhost:8080"
+            )
+            assertTrue(singleProbe.hasApkRelease)
+            assertEquals("org.official.realpkg", singleProbe.detectedPackageId)
+
+            val batchCandidate = StarredImportCandidate(
+                item = StarredRepoItem(StarredForge.GITHUB, "Org/MyApp", "MyApp"),
+                binding = RepoBinding(type = "github", repo = "Org/MyApp"),
+                matchedPackageName = null,
+                matchedAppName = null,
+                alreadyCustomLinked = false,
+                matchKind = StarredMatchKind.UNMAPPED_ANDROID_HINT
+            )
+            val batchResults = StarredReposManager.probeCandidatesBatchInternal(
+                okHttpClient = client,
+                forge = StarredForge.GITHUB,
+                candidates = listOf(batchCandidate),
+                fdroidCacheDir = cacheDir,
+                baseApiUrlOverride = "http://localhost:8080"
+            )
+            val batchProbe = batchResults["Org/MyApp"]
+            assertNotNull(batchProbe)
+            assertEquals("org.official.realpkg", batchProbe!!.detectedPackageId)
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
 }
