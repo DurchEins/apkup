@@ -159,29 +159,6 @@ type ScreenKey = keyof typeof t.showcase.screens;
       });
     }
 
-    tabs.forEach(function (tab, index) {
-      tab.addEventListener('click', function () {
-        activate(tab.getAttribute('data-screen-tab'), false);
-      });
-
-      tab.addEventListener('keydown', function (e) {
-        var nextIndex = index;
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-          nextIndex = (index + 1) % tabs.length;
-        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-          nextIndex = (index - 1 + tabs.length) % tabs.length;
-        } else if (e.key === 'Home') {
-          nextIndex = 0;
-        } else if (e.key === 'End') {
-          nextIndex = tabs.length - 1;
-        } else {
-          return;
-        }
-        e.preventDefault();
-        activate(tabs[nextIndex].getAttribute('data-screen-tab'), true);
-      });
-    });
-
     var showcaseEl = document.getElementById('showcase');
     var pauseBtn = document.getElementById('showcase-pause-btn');
     var autoIdx = 0;
@@ -209,6 +186,38 @@ type ScreenKey = keyof typeof t.showcase.screens;
       }
     }
 
+    function selectTab(index, focusTab) {
+      activate(tabs[index].getAttribute('data-screen-tab'), focusTab);
+      autoIdx = index;
+      if (!reducedMotion) {
+        userPaused = true;
+        syncPauseState();
+      }
+    }
+
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener('click', function () {
+        selectTab(index, false);
+      });
+
+      tab.addEventListener('keydown', function (e) {
+        var nextIndex = index;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          nextIndex = (index + 1) % tabs.length;
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          nextIndex = (index - 1 + tabs.length) % tabs.length;
+        } else if (e.key === 'Home') {
+          nextIndex = 0;
+        } else if (e.key === 'End') {
+          nextIndex = tabs.length - 1;
+        } else {
+          return;
+        }
+        e.preventDefault();
+        selectTab(nextIndex, true);
+      });
+    });
+
     if (reducedMotion && pauseBtn) {
       pauseBtn.hidden = true;
     }
@@ -234,13 +243,6 @@ type ScreenKey = keyof typeof t.showcase.screens;
           syncPauseState();
         });
       }
-      tabs.forEach(function (t, i) {
-        t.addEventListener('click', function () {
-          autoIdx = i;
-          userPaused = true;
-          syncPauseState();
-        });
-      });
       syncPauseState();
       startAuto();
     } else {
