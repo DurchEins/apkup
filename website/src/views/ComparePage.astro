@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import ValidationField from '../components/ValidationField.astro';
+import DataTable from '../components/DataTable.astro';
 import {
   DEFAULT_LOCALE,
   absoluteLocaleUrl,
@@ -43,32 +44,27 @@ const c = t.comparePage;
         </div>
 
         <div class="compare-table-card">
-          <div class="compare-scroll" tabindex="0" role="region" aria-label={c.h1}>
-            <table class="compare-table">
-              <thead>
-                <tr>
-                  <th>{c.thCapability}</th>
-                  <th class="is-apkup">ApkUp</th>
-                  <th>Obtainium</th>
-                  <th>Aurora Store</th>
-                  <th>F-Droid</th>
-                </tr>
-              </thead>
-              <tbody>
-                {
-                  c.rows.map((row) => (
-                    <tr>
-                      <td>{row.cap}</td>
-                      <td class="is-apkup mono">{row.apkup}</td>
-                      <td class="mono">{row.obt}</td>
-                      <td class="mono">{row.aur}</td>
-                      <td class="mono">{row.fdr}</td>
-                    </tr>
-                  ))
-                }
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption={c.h1}
+            wrapClass="compare-scroll"
+            tableClass="compare-table"
+            columns={[
+              { label: c.thCapability },
+              { label: 'ApkUp', class: 'is-apkup' },
+              { label: 'Obtainium' },
+              { label: 'Aurora Store' },
+              { label: 'F-Droid' },
+            ]}
+            rows={c.rows.map((row) => ({
+              header: { text: row.cap },
+              cells: [
+                { text: row.apkup, class: 'is-apkup mono' },
+                { text: row.obt, class: 'mono' },
+                { text: row.aur, class: 'mono' },
+                { text: row.fdr, class: 'mono' },
+              ],
+            }))}
+          />
         </div>
       </div>
 
@@ -318,7 +314,8 @@ const c = t.comparePage;
     vertical-align: top;
   }
 
-  .compare-table tr:last-child td {
+  .compare-table tbody tr:last-child th,
+  .compare-table tbody tr:last-child td {
     border-block-end: none;
   }
 
@@ -332,10 +329,16 @@ const c = t.comparePage;
     }
   }
 
-  .compare-table th {
+  .compare-table thead th {
     font-size: 0.82rem;
     color: var(--text-muted);
     font-weight: 800;
+  }
+
+  .compare-table tbody th[scope='row'] {
+    font-weight: 400;
+    color: inherit;
+    text-align: start;
   }
 
   .compare-table td.is-apkup {

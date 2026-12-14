@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import DataTable from '../components/DataTable.astro';
 import { SITE } from '../data/content';
 import { DEFAULT_LOCALE, getTranslations, type Locale } from '../i18n';
 
@@ -67,28 +68,29 @@ const supportedRows = loadSupportedVersions();
         <article class="sec-card">
           <h2>{s.supportedTitle}</h2>
           <p>{s.supportedLead}</p>
-          <div class="sec-table-wrap">
-            <table class="sec-table">
-              <thead>
-                <tr>
-                  <th>{s.thVersion}</th>
-                  <th>{s.thStatus}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {supportedRows.map((row) => (
-                  <tr>
-                    <td class="mono">{row.orNewer ? `${row.version} (${s.orNewer})` : row.version}</td>
-                    <td>
-                      <span class={`pill-badge ${row.supported ? 'pill-emerald' : 'pill-danger'}`}>
-                        {row.supported ? s.statusSupported : s.statusEol}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption={s.supportedTitle}
+            wrapClass="sec-table-wrap"
+            tableClass="sec-table"
+            columns={[
+              { label: s.thVersion },
+              { label: s.thStatus },
+            ]}
+            rows={supportedRows.map((row) => ({
+              header: {
+                text: row.orNewer ? `${row.version} (${s.orNewer})` : row.version,
+                class: 'mono',
+              },
+              cells: [
+                {
+                  badge: {
+                    text: row.supported ? s.statusSupported : s.statusEol,
+                    class: `pill-badge ${row.supported ? 'pill-emerald' : 'pill-danger'}`,
+                  },
+                },
+              ],
+            }))}
+          />
         </article>
 
         <article class="sec-card">
@@ -218,10 +220,16 @@ const supportedRows = loadSupportedVersions();
     border-block-end: 1px solid var(--outline);
   }
 
-  .sec-table th {
+  .sec-table thead th {
     font-size: 0.85rem;
     color: var(--text-muted);
     font-weight: 700;
+  }
+
+  .sec-table tbody th[scope='row'] {
+    font-weight: 400;
+    color: inherit;
+    text-align: start;
   }
 
   .sec-pillars {

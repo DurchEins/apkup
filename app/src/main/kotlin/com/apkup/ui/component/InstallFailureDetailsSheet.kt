@@ -398,7 +398,7 @@ internal fun InstallFailureDetailsSheetContent(
 }
 
 @Composable
-private fun localizedFailureReasonLabel(reason: InstallFailureReason): String = when (reason) {
+internal fun localizedFailureReasonLabel(reason: InstallFailureReason): String = when (reason) {
     InstallFailureReason.SIGNATURE_MISMATCH -> stringResource(R.string.install_failure_reason_signature)
     InstallFailureReason.INTEGRITY_INVALID_ARCHIVE -> stringResource(R.string.install_failure_reason_archive)
     InstallFailureReason.INTEGRITY_HASH_MISMATCH -> stringResource(R.string.install_failure_reason_hash)

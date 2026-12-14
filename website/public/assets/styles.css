@@ -3511,7 +3511,8 @@ p {
     vertical-align: top;
   }
 
-  .compare-table tr:last-child td {
+  .compare-table tbody tr:last-child th,
+  .compare-table tbody tr:last-child td {
     border-block-end: none;
   }
 
@@ -3525,10 +3526,16 @@ p {
     }
   }
 
-  .compare-table th {
+  .compare-table thead th {
     font-size: 0.82rem;
     color: var(--text-muted);
     font-weight: 800;
+  }
+
+  .compare-table tbody th[scope='row'] {
+    font-weight: 400;
+    color: inherit;
+    text-align: start;
   }
 
   .compare-table td.is-apkup {
@@ -4334,12 +4341,17 @@ p {
     border-bottom: 1px solid var(--outline);
   }
 
-  .kao-table th {
+  .kao-table thead th {
     color: var(--text-muted);
     font-weight: 700;
     font-size: 0.82rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
+  }
+
+  .kao-table tbody th[scope='row'] {
+    color: var(--text);
+    font-weight: 700;
   }
 
   .kao-td-bad {
@@ -5166,10 +5178,16 @@ p {
     border-block-end: 1px solid var(--outline);
   }
 
-  .sec-table th {
+  .sec-table thead th {
     font-size: 0.85rem;
     color: var(--text-muted);
     font-weight: 700;
+  }
+
+  .sec-table tbody th[scope='row'] {
+    font-weight: 400;
+    color: inherit;
+    text-align: start;
   }
 
   .sec-pillars {
@@ -5781,9 +5799,14 @@ p {
     text-align: start;
   }
 
-  .wk-table th {
+  .wk-table thead th {
     background: var(--surface);
     font-weight: 700;
+  }
+
+  .wk-table tbody th[scope='row'] {
+    font-weight: 400;
+    color: inherit;
   }
 
   .wk-faq {
@@ -6015,15 +6038,21 @@ p {
     line-height: 1.5;
   }
 
-  .wiki-table tr:last-child td {
+  .wiki-table tbody tr:last-child th,
+  .wiki-table tbody tr:last-child td {
     border-block-end: none;
   }
 
-  .wiki-table th {
+  .wiki-table thead th {
     background: var(--surface);
     color: var(--text);
     font-weight: 700;
     white-space: nowrap;
+  }
+
+  .wiki-table tbody th[scope='row'] {
+    font-weight: 700;
+    color: var(--text);
   }
 
   .wiki-deep-list {

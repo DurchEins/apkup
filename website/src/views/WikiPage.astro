@@ -5,6 +5,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import WikiNavGroup from '../components/WikiNavGroup.astro';
+import DataTable from '../components/DataTable.astro';
 import { SITE } from '../data/content';
 import { WIKI_SYNONYMS } from '../data/wikiSynonyms';
 import { renderFullWikiHtml } from '../utils/wikiParser';
@@ -231,26 +232,23 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
                 )}
 
                 {ch.tableHeaders && ch.tableRows && (
-                  <div class="wiki-table-wrap" tabindex="0" role="region" aria-label={ch.tableHeaders.h1}>
-                    <table class="wiki-table">
-                      <thead>
-                        <tr>
-                          <th>{ch.tableHeaders.h1}</th>
-                          <th>{ch.tableHeaders.h2}</th>
-                          <th>{ch.tableHeaders.h3}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {ch.tableRows.map((r) => (
-                          <tr>
-                            <td class="mono"><strong>{r.col1}</strong></td>
-                            <td>{r.col2}</td>
-                            <td>{r.col3}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <DataTable
+                    caption={ch.title}
+                    wrapClass="wiki-table-wrap"
+                    tableClass="wiki-table"
+                    columns={[
+                      { label: ch.tableHeaders.h1 },
+                      { label: ch.tableHeaders.h2 },
+                      { label: ch.tableHeaders.h3 },
+                    ]}
+                    rows={ch.tableRows.map((r) => ({
+                      header: { text: r.col1, class: 'mono' },
+                      cells: [
+                        { text: r.col2 },
+                        { text: r.col3 },
+                      ],
+                    }))}
+                  />
                 )}
 
                 {ch.deepDives && ch.deepDives.length > 0 && (
@@ -327,14 +325,27 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
 
     var mobileTocBtn = document.getElementById('wiki-mobile-toc-btn');
     var sidebarEl = document.querySelector('.wiki-sidebar');
+    var navCardEl = document.getElementById('wiki-nav-card');
 
-    if (mobileTocBtn && sidebarEl) {
-      function closeMobileToc(focusBtn) {
-        if (!sidebarEl.classList.contains('is-mobile-open')) return;
+    function closeMobileTocWithTarget(target, forceFocusBtn) {
+      if (!mobileTocBtn || !sidebarEl || !sidebarEl.classList.contains('is-mobile-open')) return;
+      var hideDrawer = function () {
         sidebarEl.classList.remove('is-mobile-open');
         mobileTocBtn.setAttribute('aria-expanded', 'false');
-        if (focusBtn) mobileTocBtn.focus();
+      };
+      var targets = target ? [target, mobileTocBtn] : [mobileTocBtn];
+      if (window.__apkupHideWithFocus) {
+        window.__apkupHideWithFocus(navCardEl || sidebarEl, hideDrawer, targets);
+        if (forceFocusBtn && document.activeElement !== mobileTocBtn && window.__apkupFocusTarget) {
+          window.__apkupFocusTarget(mobileTocBtn);
+        }
+      } else {
+        hideDrawer();
+        if (forceFocusBtn) mobileTocBtn.focus();
       }
+    }
+
+    if (mobileTocBtn && sidebarEl) {
       mobileTocBtn.addEventListener('click', function () {
         var open = sidebarEl.classList.toggle('is-mobile-open');
         mobileTocBtn.setAttribute('aria-expanded', String(open));
@@ -342,7 +353,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && sidebarEl.classList.contains('is-mobile-open')) {
           e.preventDefault();
-          closeMobileToc(true);
+          closeMobileTocWithTarget(mobileTocBtn, true);
         }
       });
     }
@@ -350,11 +361,9 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     document.querySelectorAll('[data-wiki-chapter-link], [data-wiki-jump]').forEach(function (link) {
       link.addEventListener('click', function () {
         var slug = link.getAttribute('data-wiki-chapter-link') || link.getAttribute('data-wiki-jump');
+        var target = slug ? document.getElementById('doc-' + slug) : null;
         if (slug) setActiveNav(slug, true);
-        if (sidebarEl && mobileTocBtn) {
-          sidebarEl.classList.remove('is-mobile-open');
-          mobileTocBtn.setAttribute('aria-expanded', 'false');
-        }
+        closeMobileTocWithTarget(target, false);
       });
     });
 
@@ -362,13 +371,15 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
       subLink.addEventListener('click', function () {
         var targetId = subLink.getAttribute('data-wiki-sub');
         var target = targetId ? document.getElementById(targetId) : null;
-        if (target && target.tagName === 'DETAILS') {
-          target.open = true;
+        if (target) {
+          if (target.tagName === 'DETAILS') {
+            target.open = true;
+          } else if (target.closest) {
+            var parentDetails = target.closest('details');
+            if (parentDetails) parentDetails.open = true;
+          }
         }
-        if (sidebarEl && mobileTocBtn) {
-          sidebarEl.classList.remove('is-mobile-open');
-          mobileTocBtn.setAttribute('aria-expanded', 'false');
-        }
+        closeMobileTocWithTarget(target, false);
       });
     });
 
@@ -1270,9 +1281,14 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     text-align: start;
   }
 
-  .wk-table th {
+  .wk-table thead th {
     background: var(--surface);
     font-weight: 700;
+  }
+
+  .wk-table tbody th[scope='row'] {
+    font-weight: 400;
+    color: inherit;
   }
 
   .wk-faq {
@@ -1504,15 +1520,21 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     line-height: 1.5;
   }
 
-  .wiki-table tr:last-child td {
+  .wiki-table tbody tr:last-child th,
+  .wiki-table tbody tr:last-child td {
     border-block-end: none;
   }
 
-  .wiki-table th {
+  .wiki-table thead th {
     background: var(--surface);
     color: var(--text);
     font-weight: 700;
     white-space: nowrap;
+  }
+
+  .wiki-table tbody th[scope='row'] {
+    font-weight: 700;
+    color: var(--text);
   }
 
   .wiki-deep-list {
