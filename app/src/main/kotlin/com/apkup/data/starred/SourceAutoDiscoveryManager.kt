@@ -15,6 +15,7 @@ import com.apkup.repository.RepoHostValidator
 import com.apkup.repository.RepoMappingManager
 import com.apkup.util.SourceHealthTracker
 import com.apkup.util.readUtf8Bounded
+import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -249,10 +250,12 @@ class SourceAutoDiscoveryManager(
             warnings = warnings.toList(),
             fromCache = false
         )
-        resultCache[cacheKey] = CachedAutoDetectResult(
-            result = finalResult,
-            cachedAtMillis = clockMillis()
-        )
+        if (finalResult.warnings.isEmpty()) {
+            resultCache[cacheKey] = CachedAutoDetectResult(
+                result = finalResult,
+                cachedAtMillis = clockMillis()
+            )
+        }
         return finalResult
     }
 
@@ -302,9 +305,9 @@ class SourceAutoDiscoveryManager(
         return try {
             okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
                 val cooldownMs = recordForgeHeaders(forge, response)
-                if (response.code == 403 || response.code == 429) {
+                if (isRateLimitResponse(forge, response)) {
                     SourceHealthTracker.recordError(
-                        sourceName = forgeSourceName(forge),
+                        sourceName = forgeSearchSourceName(forge),
                         message = "HTTP ${response.code} (${forge.displayName} search rate limit)",
                         cooldownDurationMillis = cooldownMs
                     )
@@ -377,7 +380,6 @@ class SourceAutoDiscoveryManager(
                     .addPathSegment("projects")
                     .addQueryParameter("search", packageName)
                     .addQueryParameter("per_page", SEARCH_RESULTS_LIMIT.toString())
-                    .addQueryParameter("simple", "true")
             }
             StarredForge.CODEBERG -> {
                 builder.addPathSegment("api")
@@ -397,14 +399,23 @@ class SourceAutoDiscoveryManager(
         packageName: String,
         appName: String
     ): List<AutoDetectCandidate> {
-        val root = runCatching { JsonParser.parseString(rawJson) }.getOrNull() ?: return emptyList()
+        if (rawJson.isBlank()) {
+            throw IOException("Empty ${forge.displayName} search response")
+        }
+        val root = JsonParser.parseString(rawJson)
         val itemsArray = when (forge) {
-            StarredForge.GITHUB -> root.takeIf { it.isJsonObject }?.asJsonObject?.getAsJsonArray("items")
-            StarredForge.GITLAB -> root.takeIf { it.isJsonArray }?.asJsonArray
+            StarredForge.GITHUB -> {
+                if (!root.isJsonObject) throw IOException("Invalid GitHub search response")
+                root.asJsonObject.safeJsonArray("items")
+            }
+            StarredForge.GITLAB -> {
+                if (!root.isJsonArray) throw IOException("Invalid GitLab search response")
+                root.asJsonArray
+            }
             StarredForge.CODEBERG -> when {
-                root.isJsonObject -> root.asJsonObject.getAsJsonArray("data")
+                root.isJsonObject -> root.asJsonObject.safeJsonArray("data")
                 root.isJsonArray -> root.asJsonArray
-                else -> null
+                else -> throw IOException("Invalid Codeberg search response")
             }
         } ?: return emptyList()
 
@@ -613,32 +624,48 @@ class SourceAutoDiscoveryManager(
         else -> null
     }
 
+    private fun isRateLimitResponse(forge: StarredForge, response: Response): Boolean {
+        if (response.code == 429) return true
+        if (response.code != 403) return false
+        val remainingHeader = when (forge) {
+            StarredForge.GITHUB -> response.header("x-ratelimit-remaining")
+            StarredForge.GITLAB -> response.header("RateLimit-Remaining")
+            StarredForge.CODEBERG -> response.header("X-RateLimit-Remaining")
+        }
+        val remaining = remainingHeader?.trim()?.toIntOrNull()
+        if (remaining != null && remaining <= 0) return true
+        return !response.header("Retry-After")?.trim().isNullOrEmpty()
+    }
+
     private fun recordForgeHeaders(forge: StarredForge, response: Response): Long = when (forge) {
         StarredForge.GITHUB -> SourceHealthTracker.recordRateLimitHeaders(
-            sourceName = GitHubSource.name,
+            sourceName = forgeSearchSourceName(forge),
             remainingRaw = response.header("x-ratelimit-remaining"),
             totalRaw = response.header("x-ratelimit-limit"),
             resetEpochSecondsRaw = response.header("x-ratelimit-reset")
         )
         StarredForge.GITLAB -> SourceHealthTracker.recordRateLimitHeaders(
-            sourceName = GitLabSource.name,
+            sourceName = forgeSearchSourceName(forge),
             remainingRaw = response.header("RateLimit-Remaining"),
             totalRaw = response.header("RateLimit-Limit"),
             resetEpochSecondsRaw = response.header("RateLimit-Reset")
         )
         StarredForge.CODEBERG -> SourceHealthTracker.recordRateLimitHeaders(
-            sourceName = CodebergSource.name,
+            sourceName = forgeSearchSourceName(forge),
             remainingRaw = response.header("X-RateLimit-Remaining"),
             totalRaw = response.header("X-RateLimit-Limit"),
             resetEpochSecondsRaw = response.header("X-RateLimit-Reset")
         )
     }
 
-    private fun forgeSourceName(forge: StarredForge): String = when (forge) {
-        StarredForge.GITHUB -> GitHubSource.name
-        StarredForge.GITLAB -> GitLabSource.name
-        StarredForge.CODEBERG -> CodebergSource.name
+    internal fun forgeSearchSourceName(forge: StarredForge): String = when (forge) {
+        StarredForge.GITHUB -> "${GitHubSource.name} Search"
+        StarredForge.GITLAB -> "${GitLabSource.name} Search"
+        StarredForge.CODEBERG -> "${CodebergSource.name} Search"
     }
+
+    private fun JsonObject.safeJsonArray(key: String): JsonArray? =
+        get(key)?.takeIf { it.isJsonArray }?.asJsonArray
 
     private fun JsonObject.safeString(key: String): String {
         val el = get(key) ?: return ""

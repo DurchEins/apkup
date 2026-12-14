@@ -3,7 +3,9 @@ package com.apkup.util
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.concurrent.ConcurrentHashMap
+import java.util.Collections
+import java.util.Locale
+import java.util.TreeMap
 
 data class SourceHealthEntry(
     val sourceName: String,
@@ -27,16 +29,34 @@ data class SourceHealthEntry(
         if (rateLimitResetAtMillis > nowMillis) (rateLimitResetAtMillis - nowMillis + 999L) / 1_000L else 0L
 
     val hasRecentError: Boolean
-        get() = lastErrorMillis > 0L && lastErrorMillis >= lastSuccessMillis
+        get() = lastErrorMillis > 0L && lastErrorMillis > lastSuccessMillis
 }
 
 object SourceHealthTracker {
-    private val entries = ConcurrentHashMap<String, SourceHealthEntry>()
-    private val _entriesFlow = MutableStateFlow<Map<String, SourceHealthEntry>>(emptyMap())
+    private val lock = Any()
+    private val entries = TreeMap<String, SourceHealthEntry>(String.CASE_INSENSITIVE_ORDER)
+    private val _entriesFlow = MutableStateFlow<Map<String, SourceHealthEntry>>(
+        Collections.unmodifiableMap(TreeMap(String.CASE_INSENSITIVE_ORDER))
+    )
     val entriesFlow: StateFlow<Map<String, SourceHealthEntry>> = _entriesFlow.asStateFlow()
 
-    private fun publishSnapshot() {
-        _entriesFlow.value = entries.toMap()
+    private fun publishSnapshotLocked() {
+        val snapshot = TreeMap<String, SourceHealthEntry>(String.CASE_INSENSITIVE_ORDER)
+        snapshot.putAll(entries)
+        _entriesFlow.value = Collections.unmodifiableMap(snapshot)
+    }
+
+    private inline fun updateEntry(
+        sourceName: String,
+        transform: (key: String, prev: SourceHealthEntry?) -> SourceHealthEntry
+    ) {
+        val key = sourceName.trim()
+        if (key.isEmpty()) return
+        synchronized(lock) {
+            val prev = entries[key]
+            entries[key] = transform(key, prev)
+            publishSnapshotLocked()
+        }
     }
 
     fun recordSuccess(
@@ -45,9 +65,7 @@ object SourceHealthTracker {
         durationMillis: Long = 0L,
         nowMillis: Long = System.currentTimeMillis()
     ) {
-        val key = sourceName.trim()
-        if (key.isEmpty()) return
-        entries.compute(key) { _, prev ->
+        updateEntry(sourceName) { key, prev ->
             (prev ?: SourceHealthEntry(sourceName = key)).copy(
                 lastSuccessMillis = nowMillis,
                 lastDurationMillis = durationMillis.coerceAtLeast(0L),
@@ -55,7 +73,6 @@ object SourceHealthTracker {
                 lastErrorMessage = if ((prev?.cooldownUntilMillis ?: 0L) > nowMillis) prev?.lastErrorMessage.orEmpty() else ""
             )
         }
-        publishSnapshot()
     }
 
     fun recordError(
@@ -64,17 +81,14 @@ object SourceHealthTracker {
         cooldownDurationMillis: Long = 0L,
         nowMillis: Long = System.currentTimeMillis()
     ) {
-        val key = sourceName.trim()
-        if (key.isEmpty()) return
         val cooldownUntil = if (cooldownDurationMillis > 0L) nowMillis + cooldownDurationMillis else 0L
-        entries.compute(key) { _, prev ->
+        updateEntry(sourceName) { key, prev ->
             (prev ?: SourceHealthEntry(sourceName = key)).copy(
                 lastErrorMillis = nowMillis,
                 lastErrorMessage = message.trim().take(240),
                 cooldownUntilMillis = maxOf(prev?.cooldownUntilMillis ?: 0L, cooldownUntil)
             )
         }
-        publishSnapshot()
     }
 
     fun recordCooldown(
@@ -82,16 +96,13 @@ object SourceHealthTracker {
         cooldownUntilMillis: Long,
         reason: String = ""
     ) {
-        val key = sourceName.trim()
-        if (key.isEmpty()) return
-        entries.compute(key) { _, prev ->
+        updateEntry(sourceName) { key, prev ->
             val current = prev ?: SourceHealthEntry(sourceName = key)
             current.copy(
                 cooldownUntilMillis = maxOf(current.cooldownUntilMillis, cooldownUntilMillis),
                 lastErrorMessage = reason.trim().ifEmpty { current.lastErrorMessage }
             )
         }
-        publishSnapshot()
     }
 
     fun recordRateLimit(
@@ -100,10 +111,8 @@ object SourceHealthTracker {
         total: Int?,
         resetAtMillis: Long = 0L
     ) {
-        val key = sourceName.trim()
-        if (key.isEmpty()) return
         if (remaining == null && total == null && resetAtMillis <= 0L) return
-        entries.compute(key) { _, prev ->
+        updateEntry(sourceName) { key, prev ->
             val current = prev ?: SourceHealthEntry(sourceName = key)
             current.copy(
                 rateLimitRemaining = remaining ?: current.rateLimitRemaining,
@@ -111,7 +120,6 @@ object SourceHealthTracker {
                 rateLimitResetAtMillis = if (resetAtMillis > 0L) resetAtMillis else current.rateLimitResetAtMillis
             )
         }
-        publishSnapshot()
     }
 
     /**
@@ -147,10 +155,12 @@ object SourceHealthTracker {
     }
 
     fun snapshot(): List<SourceHealthEntry> =
-        entries.values.sortedBy { it.sourceName.lowercase() }
+        _entriesFlow.value.values.sortedBy { it.sourceName.lowercase(Locale.ROOT) }
 
     fun clear() {
-        entries.clear()
-        publishSnapshot()
+        synchronized(lock) {
+            entries.clear()
+            publishSnapshotLocked()
+        }
     }
 }
