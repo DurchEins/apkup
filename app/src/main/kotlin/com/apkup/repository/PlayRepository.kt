@@ -1,4 +1,4 @@
-﻿package com.apkup.repository
+package com.apkup.repository
 
 import android.content.Context
 import android.os.SystemClock
@@ -47,6 +47,7 @@ import java.net.UnknownHostException
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 
 class PlayRepository(
@@ -76,18 +77,24 @@ class PlayRepository(
     @Volatile
     internal var playCooldownUntilMs: Long = 0L
 
-    private val deviceProperties by lazy {
-        NativeDeviceInfoProvider(context).getNativeDeviceProperties()
+    private val deviceInfoProvider by lazy {
+        NativeDeviceInfoProvider(context)
     }
 
-    private val deviceProfile: DeviceProfile by lazy {
-        deviceProfileOverride ?: DeviceRegistry.parse("native", deviceProperties)
+    private val deviceProfileCache = ConcurrentHashMap<String, DeviceProfile>()
+
+    internal fun deviceProfileFor(locale: Locale): DeviceProfile {
+        deviceProfileOverride?.let { return it }
+        val normalizedLocale = resolveActivePlayStoreLocale(locale)
+        return deviceProfileCache.computeIfAbsent(normalizedLocale.toLanguageTag()) {
+            DeviceRegistry.parse("native", deviceInfoProvider.getNativeDeviceProperties(normalizedLocale))
+        }
     }
 
     private val defaultPlaySessions: DefaultPlaySessions by lazy {
         DefaultPlaySessions(
             playHttpClient,
-            { deviceProfile },
+            { deviceProfileFor(activeLocaleProvider()) },
             activeLocaleProvider
         )
     }
@@ -148,29 +155,49 @@ class PlayRepository(
         playCooldownUntilMs = 0L
     }
 
+    private fun invalidateAnonymousSession() {
+        if (invalidateSessionOverride != null) {
+            invalidateSessionOverride.invoke()
+        } else if (playSessionsOverride == null) {
+            defaultPlaySessions.invalidateAnonymous()
+        }
+    }
+
+    private fun PlaySession.isReusableInMemoryFor(locale: Locale, nowMillis: Long): Boolean {
+        if (this.locale != locale) return false
+        if (this is AnonymousSession) {
+            val ageMillis = nowMillis - mintedAtMillis
+            return mintedAtMillis > 0L && ageMillis >= 0L && ageMillis < SESSION_CHECK_INTERVAL_MS
+        }
+        return true
+    }
+
     internal suspend fun auth(): PlaySession {
         val activeLocale = activeLocaleProvider()
+        val fastPathNow = clockMillis()
         lastKnownSession?.let { cached ->
-            if (cached.locale == activeLocale) {
+            if (cached.isReusableInMemoryFor(activeLocale, fastPathNow)) {
                 return cached
             }
         }
 
         return sessionMutex.withLock {
+            val now = clockMillis()
             lastKnownSession?.let { cached ->
-                if (cached.locale == activeLocale) {
+                if (cached.isReusableInMemoryFor(activeLocale, now)) {
                     return@withLock cached
                 }
             }
 
-            val now = clockMillis()
             val stored = readStoredPlaySession()
             if (stored.isReusableFor(activeLocale, now)) {
-                val hydrated = stored.toAnonymousSession(deviceProfile, activeLocale)
+                val hydrated = stored.toAnonymousSession(deviceProfileFor(activeLocale), activeLocale)
                 lastKnownSession = hydrated
                 return@withLock hydrated
             }
 
+            invalidateAnonymousSession()
+            lastKnownSession = null
             val minted = playSessions.session()
             lastKnownSession = minted
             if (minted is AnonymousSession) {
@@ -198,11 +225,7 @@ class PlayRepository(
             return@withLock current
         }
 
-        if (invalidateSessionOverride != null) {
-            invalidateSessionOverride.invoke()
-        } else if (playSessionsOverride == null) {
-            defaultPlaySessions.invalidateAnonymous()
-        }
+        invalidateAnonymousSession()
         lastKnownSession = null
         prefs.playAuthData.put(StoredPlaySession())
         val refreshed = playSessions.session()
@@ -575,11 +598,28 @@ internal fun shouldRefreshPlayAuth(responseCode: Int, exception: Throwable? = nu
         exception is PlayException.Unauthorized ||
         exception is PlayException.RateLimited
 
-internal fun isPlayRateLimited(responseCode: Int, exception: Throwable? = null): Boolean =
-    responseCode == 429 ||
-        exception is PlayException.RateLimited ||
-        exception?.message?.contains("429") == true ||
-        exception?.message?.contains("Too Many Requests", ignoreCase = true) == true
+private val HTTP_429_STATUS_REGEX = Regex(
+    """\b(?:http/1\.1|http/2|http status|status code|http|status|code)[:=\s]+429\b""",
+    RegexOption.IGNORE_CASE
+)
+
+internal fun isPlayRateLimited(responseCode: Int, exception: Throwable? = null): Boolean {
+    if (responseCode == 429) return true
+    var current = exception
+    val visited = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
+    while (current != null && visited.add(current)) {
+        if (current is PlayException.RateLimited) return true
+        val message = current.message
+        if (message != null &&
+            (message.contains("Too Many Requests", ignoreCase = true) ||
+                HTTP_429_STATUS_REGEX.containsMatchIn(message))
+        ) {
+            return true
+        }
+        current = current.cause
+    }
+    return false
+}
 
 internal fun <Auth, Result> executeWithPlayDeliveryRetry(
     maxAttempts: Int = 2,
@@ -633,7 +673,16 @@ internal fun <Auth, Result> executeWithPlayDeliveryRetry(
                     sleep(PlayRepository.DELIVERY_RETRY_BACKOFF_MS)
                 }
                 if (rateLimited || authExpired) {
-                    currentAuth = refreshAuth(currentAuth)
+                    currentAuth = try {
+                        refreshAuth(currentAuth)
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (refreshException: Exception) {
+                        if (isPlayRateLimited(0, refreshException)) {
+                            onCooldownEnforced(PlayRepository.DEFAULT_PLAY_COOLDOWN_MS)
+                        }
+                        throw refreshException
+                    }
                 }
                 continue
             }
@@ -682,11 +731,14 @@ internal fun StoredPlaySession.hasRequiredPlaySession(): Boolean =
 internal fun StoredPlaySession.isReusableFor(
     locale: Locale,
     nowMillis: Long = System.currentTimeMillis()
-): Boolean =
-    hasRequiredPlaySession() &&
+): Boolean {
+    val ageMillis = nowMillis - mintedAtMillis
+    return hasRequiredPlaySession() &&
         localeTag == locale.toLanguageTag() &&
         mintedAtMillis > 0L &&
-        (nowMillis - mintedAtMillis) < PlayRepository.SESSION_CHECK_INTERVAL_MS
+        ageMillis >= 0L &&
+        ageMillis < PlayRepository.SESSION_CHECK_INTERVAL_MS
+}
 
 internal fun StoredPlaySession.toAnonymousSession(
     device: DeviceProfile,
