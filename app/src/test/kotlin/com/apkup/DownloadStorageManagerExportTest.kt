@@ -6,6 +6,8 @@ import com.apkup.util.DownloadStorageManager
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -93,6 +95,7 @@ class DownloadStorageManagerExportTest {
             )
             assertTrue(safFallbackResult.success)
             assertTrue(safFallbackResult.usedSafFallback)
+            assertNotNull(safFallbackResult.safErrorReason)
             assertTrue(safFallbackResult.displayLocation.startsWith("Download/ApkUp/"))
             assertTrue(File(File(fallbackRoot, "ApkUp"), safFallbackResult.fileName).exists())
 
@@ -106,8 +109,22 @@ class DownloadStorageManagerExportTest {
             )
             assertTrue(directDefaultResult.success)
             assertFalse(directDefaultResult.usedSafFallback)
+            assertNull(directDefaultResult.safErrorReason)
         } finally {
             DownloadStorageManager.legacyDownloadsDirOverrideForTest = null
         }
+    }
+
+    @Test
+    fun hasPersistedSafWritePermissionReturnsFalseForBlankOrUnpersistedContext() {
+        val fakeContext = object : ContextWrapper(null) {}
+        assertFalse(DownloadStorageManager.hasPersistedSafWritePermission(fakeContext, ""))
+        assertFalse(DownloadStorageManager.hasPersistedSafWritePermission(fakeContext, "   "))
+        assertFalse(
+            DownloadStorageManager.hasPersistedSafWritePermission(
+                fakeContext,
+                "content://com.android.externalstorage.documents/tree/primary%3AApkUp"
+            )
+        )
     }
 }

@@ -2,6 +2,7 @@ package com.apkup.util
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -19,7 +20,8 @@ data class ApkExportResult(
     val fileName: String,
     val displayLocation: String,
     val errorMessage: String? = null,
-    val usedSafFallback: Boolean = false
+    val usedSafFallback: Boolean = false,
+    val safErrorReason: String? = null
 )
 
 /**
@@ -142,6 +144,25 @@ object DownloadStorageManager {
         }.getOrElse { treeUriString }
     }
 
+    fun hasPersistedSafWritePermission(context: Context, folderUri: String): Boolean {
+        if (folderUri.isBlank()) return false
+        return runCatching {
+            val targetUri = Uri.parse(folderUri)
+            context.contentResolver?.persistedUriPermissions.orEmpty()
+                .any { it.uri == targetUri && it.isWritePermission }
+        }.getOrDefault(false)
+    }
+
+    fun releasePersistedSafPermission(context: Context, folderUri: String) {
+        if (folderUri.isBlank()) return
+        runCatching {
+            context.contentResolver?.releasePersistableUriPermission(
+                Uri.parse(folderUri),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }
+    }
+
     internal fun writeApkOrBundleToStream(files: List<File>, outputStream: OutputStream) {
         if (files.isEmpty()) {
             throw IOException("No APK files to export")
@@ -199,6 +220,7 @@ object DownloadStorageManager {
         val mimeType = if (isSplitBundle) "application/zip" else "application/vnd.android.package-archive"
 
         var safFallbackTriggered = false
+        var safErrorReason: String? = null
         if (customFolderUri.isNotBlank()) {
             val safResult = runCatching {
                 val treeUri = Uri.parse(customFolderUri)
@@ -211,9 +233,14 @@ object DownloadStorageManager {
                     fileName
                 ) ?: throw IOException("Failed to create SAF document for $fileName")
 
-                context.contentResolver.openOutputStream(createdUri)?.use { out ->
-                    writeApkOrBundleToStream(validFiles, out)
-                } ?: throw IOException("Could not open SAF output stream")
+                try {
+                    context.contentResolver.openOutputStream(createdUri, "w")?.use { out ->
+                        writeApkOrBundleToStream(validFiles, out)
+                    } ?: throw IOException("Could not open SAF output stream")
+                } catch (err: Throwable) {
+                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, createdUri) }
+                    throw err
+                }
 
                 ApkExportResult(
                     success = true,
@@ -226,6 +253,9 @@ object DownloadStorageManager {
                 return safResult.getOrThrow()
             }
             safFallbackTriggered = true
+            safErrorReason = safResult.exceptionOrNull()
+                ?.let { "${it::class.java.simpleName}: ${it.message.orEmpty().take(180)}" }
+                ?: "Unknown SAF error"
         }
 
         return runCatching {
@@ -257,7 +287,8 @@ object DownloadStorageManager {
                     success = true,
                     fileName = fileName,
                     displayLocation = "Download/$PUBLIC_EXPORT_SUBFOLDER/$fileName",
-                    usedSafFallback = safFallbackTriggered
+                    usedSafFallback = safFallbackTriggered,
+                    safErrorReason = safErrorReason
                 )
             } else {
                 @Suppress("DEPRECATION")
@@ -272,7 +303,8 @@ object DownloadStorageManager {
                     success = true,
                     fileName = fileName,
                     displayLocation = "Download/$PUBLIC_EXPORT_SUBFOLDER/${destFile.name}",
-                    usedSafFallback = safFallbackTriggered
+                    usedSafFallback = safFallbackTriggered,
+                    safErrorReason = safErrorReason
                 )
             }
         }.getOrElse { err ->
@@ -281,7 +313,8 @@ object DownloadStorageManager {
                 fileName = fileName,
                 displayLocation = "Download/$PUBLIC_EXPORT_SUBFOLDER/$fileName",
                 errorMessage = err.message ?: err.javaClass.simpleName,
-                usedSafFallback = safFallbackTriggered
+                usedSafFallback = safFallbackTriggered,
+                safErrorReason = safErrorReason
             )
         }
     }

@@ -490,6 +490,8 @@
     <string name="settings_apk_download_folder_desc">„APK speichern“ legt .apk- oder Split-.apks-Pakete hier ab.</string>
     <string name="action_choose_folder">Ordner wählen</string>
     <string name="action_reset_default_folder">Standard</string>
+    <string name="settings_apk_download_folder_permission_error">Dauerhafter Schreibzugriff für diesen Ordner fehlgeschlagen. Bitte wähle einen anderen Ordner.</string>
+    <string name="settings_apk_download_folder_permission_missing">Schreibzugriff auf diesen Ordner fehlt oder ist abgelaufen. Bitte wähle den Ordner erneut aus.</string>
     <string name="source_custom_fdroid">Eigene F-Droid-Repos</string>
     <string name="settings_source_codeberg_desc">Codeberg &amp; eigene Forgejo-Instanzen</string>
     <string name="codeberg_token_status_set">API-Token hinterlegt · Höheres Limit &amp; private Repos</string>

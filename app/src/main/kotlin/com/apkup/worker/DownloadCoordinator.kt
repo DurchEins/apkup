@@ -470,7 +470,7 @@ class DownloadCoordinator(
                 )
                 AppJournal.record(
                     "SaveAPK",
-                    "Exported ${update.packageName} v${update.version} (${update.source.name}, success=${exportResult.success}, safFallback=${exportResult.usedSafFallback}, dest=${exportResult.displayLocation})"
+                    "Exported ${update.packageName} v${update.version} (${update.source.name}, success=${exportResult.success}, safFallback=${exportResult.usedSafFallback}, safError=${exportResult.safErrorReason ?: "none"}, dest=${exportResult.displayLocation})"
                 )
                 if (exportResult.success) {
                     activeTasks[update.id]?.let { finishedTask ->
@@ -484,9 +484,10 @@ class DownloadCoordinator(
                     }
                     if (exportResult.usedSafFallback) {
                         _safFallbackEvents.tryEmit(update.name.ifBlank { update.packageName })
+                    } else {
+                        val msg = runCatching { stringer.get(R.string.apk_save_success, exportResult.displayLocation) }.getOrDefault("")
+                        snackBar.emit(TextSnack(msg, visualType = com.apkup.data.snack.SnackVisualType.SUCCESS))
                     }
-                    val msg = runCatching { stringer.get(R.string.apk_save_success, exportResult.displayLocation) }.getOrDefault("")
-                    snackBar.emit(TextSnack(msg, visualType = com.apkup.data.snack.SnackVisualType.SUCCESS))
                     installLog.emitStatus(
                         AppInstallStatus(
                             success = true,
