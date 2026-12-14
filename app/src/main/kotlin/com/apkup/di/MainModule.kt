@@ -404,7 +404,8 @@ val mainModule = module {
 			downloader = get(),
 			sessionInstaller = get(),
 			snackBar = get(),
-			stringer = get()
+			stringer = get(),
+			installLog = get()
 		)
 	}
 

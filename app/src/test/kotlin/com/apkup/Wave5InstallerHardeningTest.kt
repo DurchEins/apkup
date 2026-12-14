@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.Resources
 import android.provider.Settings
 import com.apkup.data.selfupdate.SelfUpdateInfo
+import com.apkup.data.selfupdate.SelfUpdateState
 import com.apkup.data.snack.SnackVisualType
 import com.apkup.data.snack.TextSnack
 import com.apkup.data.ui.AppInstallStatus
@@ -642,6 +643,208 @@ class Wave5InstallerHardeningTest {
 
         assertEquals(1, permissionPromptCount.get())
         assertEquals(0, downloadCalls.get())
+    }
+
+    @Test
+    fun `MainViewModel startSelfUpdate transitions to InstallFailed for SIGNATURE_MISMATCH, STORAGE_FULL, ABORTED, and download failure`() = runBlocking {
+        val sampleInfo = SelfUpdateInfo(
+            versionName = "1.52.0",
+            tagName = "v1.52.0",
+            releaseNotes = "",
+            downloadUrl = "https://github.com/DurchEins/apkup/releases/download/v1.52.0/ApkUp.apk",
+            apkSize = 16L
+        )
+
+        fun okDownloadClient(succeed: Boolean = true): OkHttpClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                if (!succeed) {
+                    throw IOException("Simulated network timeout")
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("apk-payload-data".toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        // 1. SIGNATURE_MISMATCH via ShizukuPmFailureException
+        run {
+            val fakeCtx = createFakeContext(tempFolder.newFolder("su_sig_b"), tempFolder.newFolder("su_sig_c"))
+            val prefs = Prefs(InMemoryPrefsBackend()).apply { useShizukuInstaller.put(true) }
+            val installLog = InstallLog()
+            val emittedStatus = async(start = CoroutineStart.UNDISPATCHED) { installLog.status().first() }
+            val shizukuBridge = object : ShizukuBridge {
+                override fun isPackageInstalled() = true
+                override fun pingBinder() = true
+                override fun isPermissionGranted() = true
+                override fun requestPermission(requestCode: Int) = Unit
+                override fun observeEvents(onPermissionResult: (Boolean) -> Unit, onBinderChanged: () -> Unit): () -> Unit = {}
+                override suspend fun awaitPermissionResult(timeoutMs: Long) = true
+                override fun executeShizukuInstall(id: Int, packageName: String, parts: List<InstallPart>, allowDowngrade: Boolean): Boolean {
+                    throw ShizukuPmFailureException(
+                        reason = InstallFailureReason.SIGNATURE_MISMATCH,
+                        message = "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]"
+                    )
+                }
+            }
+            val installer = SessionInstaller(
+                context = null,
+                installLog = installLog,
+                prefs = prefs,
+                shizukuBridgeOverride = shizukuBridge,
+                canRequestPackageInstallsOverride = { true }
+            )
+            val okHttp = okDownloadClient(true)
+            val mainVm = MainViewModel(
+                prefs = prefs,
+                downloader = Downloader(okHttp, okHttp),
+                sessionInstaller = installer,
+                snackBar = SnackBar(),
+                stringer = Stringer(fakeCtx),
+                installLog = installLog
+            )
+
+            mainVm.startSelfUpdate(sampleInfo, fakeCtx).join()
+
+            val state = mainVm.selfUpdateState.value
+            assertTrue("Expected InstallFailed, got $state", state is SelfUpdateState.InstallFailed)
+            state as SelfUpdateState.InstallFailed
+            assertEquals(InstallFailureReason.SIGNATURE_MISMATCH, state.reason)
+            assertFalse(state.isDownloadFailure)
+            assertEquals("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]", state.technicalDetail)
+            assertTrue(emittedStatus.await().isSelfUpdate)
+
+            // Support prompt must be blocked while InstallFailed dialog is visible
+            prefs.hasCompletedOnboarding.put(true)
+            prefs.successfulUpdatesCount.put(10)
+            mainVm.checkSupportPrompt(nowMillis = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000)
+            assertFalse(mainVm.showSupportPrompt.value)
+        }
+
+        // 2. STORAGE_FULL via ShizukuPmFailureException
+        run {
+            val fakeCtx = createFakeContext(tempFolder.newFolder("su_sto_b"), tempFolder.newFolder("su_sto_c"))
+            val prefs = Prefs(InMemoryPrefsBackend()).apply { useShizukuInstaller.put(true) }
+            val installLog = InstallLog()
+            val shizukuBridge = object : ShizukuBridge {
+                override fun isPackageInstalled() = true
+                override fun pingBinder() = true
+                override fun isPermissionGranted() = true
+                override fun requestPermission(requestCode: Int) = Unit
+                override fun observeEvents(onPermissionResult: (Boolean) -> Unit, onBinderChanged: () -> Unit): () -> Unit = {}
+                override suspend fun awaitPermissionResult(timeoutMs: Long) = true
+                override fun executeShizukuInstall(id: Int, packageName: String, parts: List<InstallPart>, allowDowngrade: Boolean): Boolean {
+                    throw ShizukuPmFailureException(
+                        reason = InstallFailureReason.STORAGE_FULL,
+                        message = "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]"
+                    )
+                }
+            }
+            val installer = SessionInstaller(
+                context = null,
+                installLog = installLog,
+                prefs = prefs,
+                shizukuBridgeOverride = shizukuBridge,
+                canRequestPackageInstallsOverride = { true }
+            )
+            val okHttp = okDownloadClient(true)
+            val mainVm = MainViewModel(
+                prefs = prefs,
+                downloader = Downloader(okHttp, okHttp),
+                sessionInstaller = installer,
+                snackBar = SnackBar(),
+                stringer = Stringer(fakeCtx),
+                installLog = installLog
+            )
+
+            mainVm.startSelfUpdate(sampleInfo, fakeCtx).join()
+
+            val state = mainVm.selfUpdateState.value
+            assertTrue("Expected InstallFailed, got $state", state is SelfUpdateState.InstallFailed)
+            state as SelfUpdateState.InstallFailed
+            assertEquals(InstallFailureReason.STORAGE_FULL, state.reason)
+            assertFalse(state.isDownloadFailure)
+            assertEquals("Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]", state.technicalDetail)
+        }
+
+        // 3. ABORTED emitted via InstallLog during PackageInstaller fallback
+        run {
+            val fakeCtx = createFakeContext(tempFolder.newFolder("su_ab_b"), tempFolder.newFolder("su_ab_c"))
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val installLog = InstallLog()
+            val installer = SessionInstaller(
+                context = null,
+                installLog = installLog,
+                prefs = prefs,
+                canRequestPackageInstallsOverride = { true },
+                packageInstallerFallbackOverride = { id, pkg, _ ->
+                    installLog.emitStatus(
+                        AppInstallStatus(
+                            success = false,
+                            id = id,
+                            snack = true,
+                            failureReason = InstallFailureReason.ABORTED,
+                            packageName = pkg,
+                            technicalDetail = "User cancelled self-update",
+                            isSelfUpdate = true
+                        )
+                    )
+                    false
+                }
+            )
+            val okHttp = okDownloadClient(true)
+            val mainVm = MainViewModel(
+                prefs = prefs,
+                downloader = Downloader(okHttp, okHttp),
+                sessionInstaller = installer,
+                snackBar = SnackBar(),
+                stringer = Stringer(fakeCtx),
+                installLog = installLog
+            )
+
+            mainVm.startSelfUpdate(sampleInfo, fakeCtx).join()
+
+            val state = mainVm.selfUpdateState.value
+            assertTrue("Expected InstallFailed, got $state", state is SelfUpdateState.InstallFailed)
+            state as SelfUpdateState.InstallFailed
+            assertEquals(InstallFailureReason.ABORTED, state.reason)
+            assertFalse(state.isDownloadFailure)
+            assertEquals("User cancelled self-update", state.technicalDetail)
+        }
+
+        // 4. Download failure (network IOException before install phase)
+        run {
+            val fakeCtx = createFakeContext(tempFolder.newFolder("su_dl_b"), tempFolder.newFolder("su_dl_c"))
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val installLog = InstallLog()
+            val installer = SessionInstaller(
+                context = null,
+                installLog = installLog,
+                prefs = prefs,
+                canRequestPackageInstallsOverride = { true }
+            )
+            val okHttp = okDownloadClient(false)
+            val mainVm = MainViewModel(
+                prefs = prefs,
+                downloader = Downloader(okHttp, okHttp),
+                sessionInstaller = installer,
+                snackBar = SnackBar(),
+                stringer = Stringer(fakeCtx),
+                installLog = installLog
+            )
+
+            mainVm.startSelfUpdate(sampleInfo, fakeCtx).join()
+
+            val state = mainVm.selfUpdateState.value
+            assertTrue("Expected InstallFailed, got $state", state is SelfUpdateState.InstallFailed)
+            state as SelfUpdateState.InstallFailed
+            assertEquals(InstallFailureReason.GENERIC, state.reason)
+            assertTrue(state.isDownloadFailure)
+            assertNotNull(state.technicalDetail)
+        }
     }
 
     @Test

@@ -286,6 +286,157 @@ class Wave5SourcesHardeningTest {
         assertEquals("recovered-1", corruptPrefs.playAuthData.get().gsfId)
     }
 
+    @Test
+    fun `PlayRepository auth expires in-memory session after TTL, invalidates anonymous session, and remints once under concurrency`() = runBlocking {
+        val now = AtomicLong(10_000_000L)
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mintCalls = AtomicInteger(0)
+        val invalidations = AtomicInteger(0)
+        val playHttpClient = PlayHttpClient(
+            cache = Cache(tempFolder.newFolder("play_ttl_cache"), 512L * 1024L),
+            okHttpClientOverride = OkHttpClient()
+        )
+        val repo = PlayRepository(
+            context = fakeContext,
+            playHttpClient = playHttpClient,
+            gson = gson,
+            prefs = prefs,
+            playSessionsOverride = object : PlaySessions {
+                override suspend fun session(): PlaySession {
+                    delay(20L)
+                    val n = mintCalls.incrementAndGet()
+                    return anonymousSession("ttl-session-$n", Locale.US, now.get())
+                }
+            },
+            invalidateSessionOverride = { invalidations.incrementAndGet() },
+            clockMillis = { now.get() },
+            activeLocaleProvider = { Locale.US },
+            deviceProfileOverride = DeviceRegistry.default
+        )
+
+        // Initial mint
+        val s1 = repo.auth()
+        assertEquals("ttl-session-1", s1.gsfId)
+        assertEquals(1, mintCalls.get())
+        val invalidationsAfterInit = invalidations.get()
+
+        // Just before TTL expiry (1ms under 1 hour) -> still reuses in-memory session
+        now.addAndGet(PlayRepository.SESSION_CHECK_INTERVAL_MS - 1L)
+        val s1StillValid = repo.auth()
+        assertEquals("ttl-session-1", s1StillValid.gsfId)
+        assertEquals(1, mintCalls.get())
+        assertEquals(invalidationsAfterInit, invalidations.get())
+
+        // Exactly at TTL expiry (1 hour) -> invalidates and remints once even across concurrent callers
+        now.addAndGet(1L)
+        val concurrentRefreshed = (1..8).map {
+            async(Dispatchers.Default) { repo.auth() }
+        }.awaitAll()
+        assertEquals(2, mintCalls.get())
+        assertEquals(invalidationsAfterInit + 1, invalidations.get())
+        assertTrue(concurrentRefreshed.all { it.gsfId == "ttl-session-2" })
+        assertEquals("ttl-session-2", prefs.playAuthData.get().gsfId)
+    }
+
+    @Test
+    fun `PlayRepository auth rejects in-memory session with non-positive mintedAtMillis or clock rollback`() = runBlocking {
+        val now = AtomicLong(50_000_000L)
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mintCalls = AtomicInteger(0)
+        val invalidations = AtomicInteger(0)
+        val playHttpClient = PlayHttpClient(
+            cache = Cache(tempFolder.newFolder("play_clock_rollback_cache"), 512L * 1024L),
+            okHttpClientOverride = OkHttpClient()
+        )
+        val repo = PlayRepository(
+            context = fakeContext,
+            playHttpClient = playHttpClient,
+            gson = gson,
+            prefs = prefs,
+            playSessionsOverride = object : PlaySessions {
+                override suspend fun session(): PlaySession {
+                    val n = mintCalls.incrementAndGet()
+                    val mintedAt = if (n == 1) 0L else now.get()
+                    return anonymousSession("clock-session-$n", Locale.US, mintedAt)
+                }
+            },
+            invalidateSessionOverride = { invalidations.incrementAndGet() },
+            clockMillis = { now.get() },
+            activeLocaleProvider = { Locale.US },
+            deviceProfileOverride = DeviceRegistry.default
+        )
+
+        // First session has mintedAtMillis == 0L -> next call must reject and remint
+        val s1 = repo.auth()
+        assertEquals("clock-session-1", s1.gsfId)
+        assertEquals(1, mintCalls.get())
+
+        val s2 = repo.auth()
+        assertEquals("clock-session-2", s2.gsfId)
+        assertEquals(2, mintCalls.get())
+
+        // Clock jumps backwards by 5 minutes -> negative age must reject and remint
+        now.addAndGet(-5 * 60_000L)
+        val invalidationsBeforeRollback = invalidations.get()
+        val s3 = repo.auth()
+        assertEquals("clock-session-3", s3.gsfId)
+        assertEquals(3, mintCalls.get())
+        assertEquals(invalidationsBeforeRollback + 1, invalidations.get())
+    }
+
+    @Test
+    fun `PlayRepository auth updates DeviceProfile and invalidates anonymous session on locale switch`() = runBlocking {
+        val now = AtomicLong(20_000_000L)
+        var activeLocale: Locale = Locale.US
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mintCalls = AtomicInteger(0)
+        val invalidations = AtomicInteger(0)
+        val playHttpClient = PlayHttpClient(
+            cache = Cache(tempFolder.newFolder("play_locale_switch_cache"), 512L * 1024L),
+            okHttpClientOverride = OkHttpClient()
+        )
+        lateinit var repo: PlayRepository
+        repo = PlayRepository(
+            context = fakeContext,
+            playHttpClient = playHttpClient,
+            gson = gson,
+            prefs = prefs,
+            playSessionsOverride = object : PlaySessions {
+                override suspend fun session(): PlaySession {
+                    val n = mintCalls.incrementAndGet()
+                    return AnonymousSession(
+                        device = repo.deviceProfileFor(activeLocale),
+                        locale = activeLocale,
+                        additionalLocales = emptyList(),
+                        gsfId = "locale-gsf-$n",
+                        deviceConfigToken = "token-$n",
+                        checkinConsistencyToken = "consistency-$n",
+                        mintedAtMillis = now.get()
+                    )
+                }
+            },
+            invalidateSessionOverride = { invalidations.incrementAndGet() },
+            clockMillis = { now.get() },
+            activeLocaleProvider = { activeLocale },
+            deviceProfileOverride = null
+        )
+
+        val usSession = repo.auth()
+        assertEquals("locale-gsf-1", usSession.gsfId)
+        assertEquals("en_US", usSession.device.property("Locales"))
+        assertEquals(Locale.US.toLanguageTag(), prefs.playAuthData.get().localeTag)
+        val invalidationsAfterUs = invalidations.get()
+
+        // Switch to language-only German locale -> invalidates old session, normalizes DeviceProfile Locales to de_DE,en_US
+        activeLocale = Locale.forLanguageTag("de")
+        val deSession = repo.auth()
+        assertEquals("locale-gsf-2", deSession.gsfId)
+        assertEquals(2, mintCalls.get())
+        assertEquals(invalidationsAfterUs + 1, invalidations.get())
+        assertEquals("de_DE,en_US", deSession.device.property("Locales"))
+        assertEquals(Locale.forLanguageTag("de").toLanguageTag(), prefs.playAuthData.get().localeTag)
+    }
+
     // =========================================================================
     // 2. PlayHttpClient PlayStatusContext, Dynamic Refresh, Bisection, Delivery, Health
     // =========================================================================
