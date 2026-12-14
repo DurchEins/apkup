@@ -127,7 +127,8 @@ data class ObtainiumImportResult(
     val trackOnlyCount: Int = 0,
     val apkMirrorUnsupportedCount: Int = 0,
     val itemResults: List<ObtainiumImportItemResult> = emptyList(),
-    val outcomeCounts: Map<ObtainiumItemOutcome, Int> = emptyMap()
+    val outcomeCounts: Map<ObtainiumItemOutcome, Int> = emptyMap(),
+    val importedCustomFDroidReposCount: Int = 0
 )
 
 data class ObtainiumWatchedCandidate(

@@ -1,6 +1,7 @@
 package com.apkup.data.obtainium
 
 import com.apkup.data.repomapping.RepoBinding
+import com.apkup.util.AppWatcherImporter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -276,5 +277,131 @@ class ObtainiumManagerTest {
         )
         assertEquals("arm64.*\\.apk$", reimported.matchedInstalledBindings["org.example.filtered"]?.assetFilterRegex)
         assertNull(reimported.matchedInstalledBindings["org.example.plain"]?.assetFilterRegex)
+    }
+
+    @Test
+    fun parseObtainiumAppsSkipsNullAndNonObjectsAndToleratesStringSchemaAndPreferredApkIndex() {
+        val arrayWithNulls = """
+            [
+              null,
+              "not-an-object",
+              42,
+              {
+                "id": "org.example.app",
+                "url": "https://github.com/o/r",
+                "name": "Example"
+              }
+            ]
+        """.trimIndent()
+        assertTrue(ObtainiumManager.isObtainiumJson(arrayWithNulls))
+        val parsedArray = ObtainiumManager.parseObtainiumApps(arrayWithNulls)
+        assertEquals(1, parsedArray.size)
+        assertEquals("org.example.app", parsedArray[0].id)
+        assertEquals("https://github.com/o/r", parsedArray[0].url)
+
+        val containerWithStringSchemaAndEmptyIndex = """
+            {
+              "schemaVersion": "2.0",
+              "apps": [
+                null,
+                {
+                  "id": "org.example.app",
+                  "url": "https://github.com/o/r",
+                  "preferredApkIndex": ""
+                },
+                {
+                  "id": "org.example.two",
+                  "url": "https://codeberg.org/o/r2",
+                  "preferredApkIndex": "2"
+                }
+              ]
+            }
+        """.trimIndent()
+        assertTrue(ObtainiumManager.isObtainiumJson(containerWithStringSchemaAndEmptyIndex))
+        val parsedContainer = ObtainiumManager.parseObtainiumApps(containerWithStringSchemaAndEmptyIndex)
+        assertEquals(2, parsedContainer.size)
+        assertEquals("org.example.app", parsedContainer[0].id)
+        assertNull(parsedContainer[0].preferredApkIndex)
+        assertEquals("org.example.two", parsedContainer[1].id)
+        assertEquals(2, parsedContainer[1].preferredApkIndex)
+    }
+
+    @Test
+    fun isObtainiumJsonRejectsAppWatcherFormatsAndDelegatesToAppWatcherImporter() {
+        val appWatcherArray = """
+            [
+              {
+                "id": "org.example.watched",
+                "name": "Watched App",
+                "status": "1",
+                "versionCode": 42
+              }
+            ]
+        """.trimIndent()
+        assertFalse(ObtainiumManager.isObtainiumJson(appWatcherArray))
+        assertTrue(AppWatcherImporter.isAppWatcherJson(appWatcherArray))
+
+        val appWatcherContainer = """
+            {
+              "apps": [
+                {
+                  "id": "org.example.watched",
+                  "name": "Watched App",
+                  "status": "1",
+                  "versionCode": 42
+                }
+              ]
+            }
+        """.trimIndent()
+        assertFalse(ObtainiumManager.isObtainiumJson(appWatcherContainer))
+        assertTrue(AppWatcherImporter.isAppWatcherJson(appWatcherContainer))
+
+        val appWatcherPackageNameArray = """
+            [
+              {
+                "packageName": "org.example.watched",
+                "title": "Watched App"
+              }
+            ]
+        """.trimIndent()
+        assertFalse(ObtainiumManager.isObtainiumJson(appWatcherPackageNameArray))
+        assertTrue(AppWatcherImporter.isAppWatcherJson(appWatcherPackageNameArray))
+
+        val idOnlyArray = """[{"id":"org.example.generic","name":"Generic"}]"""
+        assertFalse(ObtainiumManager.isObtainiumJson(idOnlyArray))
+    }
+
+    @Test
+    fun parseFDroidRepoFromEntryHandlesUppercaseFingerprintColonsAndFragments() {
+        val rawHex = "626c860f384a98b5626c860f384a98b5626c860f384a98b5626c860f384a98b5"
+        val colonUppercaseFp = rawHex.uppercase().chunked(2).joinToString(":")
+
+        val entryWithUpperKeyColonsAndFragment = ObtainiumAppEntry(
+            id = "fdroid.repo.custom",
+            url = "https://repo.example.org/fdroid/repo?FINGERPRINT=$colonUppercaseFp#section",
+            name = "Pinned Repo"
+        )
+        val parsed = ObtainiumManager.parseFDroidRepoFromEntry(entryWithUpperKeyColonsAndFragment)
+        assertNotNull(parsed)
+        assertEquals("https://repo.example.org/fdroid/repo", parsed!!.baseUrl)
+        assertEquals(rawHex, parsed.fingerprint)
+
+        val entryWithFragmentOnly = ObtainiumAppEntry(
+            id = "fdroid.repo.fragonly",
+            url = "https://repo.example.org/fdroid/repo#mirror",
+            name = "Fragment Repo"
+        )
+        val parsedFragOnly = ObtainiumManager.parseFDroidRepoFromEntry(entryWithFragmentOnly)
+        assertNotNull(parsedFragOnly)
+        assertEquals("https://repo.example.org/fdroid/repo", parsedFragOnly!!.baseUrl)
+        assertEquals("", parsedFragOnly.fingerprint)
+
+        // Security invariants remain enforced even with fragments/uppercase params
+        val lanRepoEntry = ObtainiumAppEntry(
+            id = "fdroid.repo.lan",
+            url = "https://192.168.1.10/fdroid/repo?FINGERPRINT=$colonUppercaseFp#frag",
+            name = "LAN Repo"
+        )
+        assertNull(ObtainiumManager.parseFDroidRepoFromEntry(lanRepoEntry))
     }
 }
