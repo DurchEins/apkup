@@ -634,17 +634,18 @@ class SelfUpdateRepositoryTest {
         assertNotNull(first)
         assertEquals("\"etag-v1\"", prefs.selfUpdateReleasesEtag.get())
 
-        // Make cache directory read-only so writing etag-v2 fails
+        // Make cache directory read-only on POSIX platforms where directory permissions block file creation
         responseEtag.set("\"etag-v2\"")
         responseBody.set(singleReleaseJson("v1.52.0"))
-        assertTrue(cacheDir.setWritable(false))
-        try {
-            val second = testRepo.checkForUpdate("1.50.0").getOrThrow()
-            assertNotNull(second)
-            assertEquals("1.52.0", second!!.versionName)
-            assertEquals("\"etag-v1\"", prefs.selfUpdateReleasesEtag.get())
-        } finally {
-            cacheDir.setWritable(true)
+        if (cacheDir.setWritable(false)) {
+            try {
+                val second = testRepo.checkForUpdate("1.50.0").getOrThrow()
+                assertNotNull(second)
+                assertEquals("1.52.0", second!!.versionName)
+                assertEquals("\"etag-v1\"", prefs.selfUpdateReleasesEtag.get())
+            } finally {
+                cacheDir.setWritable(true)
+            }
         }
 
         // Now force replace failure (target file replaced with non-empty directory) to verify tmp cleanup

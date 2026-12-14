@@ -476,22 +476,6 @@ class DownloadCoordinator(
 
         if (newlyScheduled.isEmpty()) return
 
-        // Perform fast metadata readiness check off the calling thread and outside enqueueLock.
-        scope.launch {
-            val storageDir = DownloadStorageManager.getDownloadDir(appContext)
-            for (update in newlyScheduled) {
-                if (Downloader.hasReadyCachedApkMetadata(storageDir, update.id, update.versionCode)) {
-                    mutateTask(update.id) { task ->
-                        if (task.isQueued && !task.isInstalling && !task.isWaitingForInstall) {
-                            task.copy(isQueued = false)
-                        } else {
-                            task
-                        }
-                    }
-                }
-            }
-        }
-
         ensureWorkerScheduled(replaceExisting = false)
         refreshNotification(force = true)
     }
@@ -1203,6 +1187,7 @@ class DownloadCoordinator(
             recordFailure(integrityFailStatus, update)
             installLog.emitStatus(integrityFailStatus)
             refreshNotification(force = true)
+            return null
         } catch (extractErr: ApkmExtractionException) {
             if (com.apkup.BuildConfig.DEBUG) {
                 Log.e(TAG, "APKM extraction failed for ${update.packageName} (${extractErr.reason}): ${extractErr.message}")
@@ -1333,22 +1318,21 @@ class DownloadCoordinator(
             if (error is SecurityException || !File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
                 runCatching { stagingDir.deleteRecursively() }
             }
-            recordFailedBatchUpdate(update)
+            val installFailStatus = AppInstallStatus(
+                success = false,
+                id = update.id,
+                snack = true,
+                failureReason = InstallFailureReason.GENERIC,
+                packageName = update.packageName,
+                appName = update.name,
+                sourceName = update.source.name,
+                userMessage = error.localizedMessage ?: error.message,
+                technicalDetail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+            )
+            recordFailure(installFailStatus, update)
             knownUpdatesById.remove(update.id)
             removeTask(update.id)
-            installLog.emitStatus(
-                AppInstallStatus(
-                    success = false,
-                    id = update.id,
-                    snack = true,
-                    failureReason = InstallFailureReason.GENERIC,
-                    packageName = update.packageName,
-                    appName = update.name,
-                    sourceName = update.source.name,
-                    userMessage = error.localizedMessage ?: error.message,
-                    technicalDetail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}"
-                )
-            )
+            installLog.emitStatus(installFailStatus)
             refreshNotification(force = true)
         } finally {
             mutateTask(update.id) { task ->

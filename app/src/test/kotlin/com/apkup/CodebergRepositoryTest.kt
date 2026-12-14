@@ -459,7 +459,9 @@ class CodebergRepositoryTest {
 
         assertTrue(
             "Codeberg API request must target port 8443",
-            requestedUrls.any { it == "https://git.home.lan:8443/api/v1/repos/team/app/releases?limit=5" }
+            requestedUrls.any {
+                it == "https://git.home.lan:8443/api/v1/repos/team/app/releases?draft=false&pre-release=false&limit=10"
+            }
         )
         assertEquals(1, cbResult.updates.size)
         assertEquals("org.lan.codeberg.app", cbResult.updates.single().packageName)
@@ -470,23 +472,25 @@ class CodebergRepositoryTest {
                 val req = chain.request()
                 capturedGitLabUrl = req.url.toString()
                 val body = """
-                    {
-                      "tag_name": "v3.0.0",
-                      "name": "3.0.0",
-                      "description": "LAN release",
-                      "released_at": "2026-12-01T00:00:00Z",
-                      "assets": {
-                        "count": 1,
-                        "links": [
-                          {
-                            "id": 1,
-                            "name": "app-3.0.0.apk",
-                            "url": "https://git.home.lan:8443/group/sub/app/uploads/app-3.0.0.apk",
-                            "direct_asset_url": "https://git.home.lan:8443/group/sub/app/uploads/app-3.0.0.apk"
-                          }
-                        ]
+                    [
+                      {
+                        "tag_name": "v3.0.0",
+                        "name": "3.0.0",
+                        "description": "LAN release",
+                        "released_at": "2026-12-01T00:00:00Z",
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "id": 1,
+                              "name": "app-3.0.0.apk",
+                              "url": "https://git.home.lan:8443/group/sub/app/uploads/app-3.0.0.apk",
+                              "direct_asset_url": "https://git.home.lan:8443/group/sub/app/uploads/app-3.0.0.apk"
+                            }
+                          ]
+                        }
                       }
-                    }
+                    ]
                 """.trimIndent()
                 Response.Builder()
                     .request(req)
@@ -511,7 +515,7 @@ class CodebergRepositoryTest {
         ).first()
 
         assertEquals(
-            "https://git.home.lan:8443/api/v4/projects/group%2Fsub%2Fapp/releases/permalink/latest",
+            "https://git.home.lan:8443/api/v4/projects/group%2Fsub%2Fapp/releases?per_page=10",
             capturedGitLabUrl
         )
         assertEquals(1, glResult.updates.size)

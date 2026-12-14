@@ -329,7 +329,7 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun refreshRootStatusFailureClearsRootAndOrphanedAutoInstallUpdates() {
+    fun refreshRootStatusFailurePreservesRootAndAutoInstallUpdates() {
         var rootGranted = true
         val prefs = Prefs(InMemoryPrefsBackend())
         val shizukuBridge = FakeShizukuBridge(installed = false, binderAlive = false, permissionGranted = false)
@@ -346,14 +346,14 @@ class BackupRestoreTest {
         assertTrue(viewModel.getUseRootInstaller())
         assertTrue(viewModel.getAutoInstallUpdates())
 
-        // Root access is revoked -> refreshRootStatus disables Root and clears autoInstallUpdates
+        // Root probe temporarily fails -> refreshRootStatus updates rootAvailable=false while preserving preferences
         rootGranted = false
         viewModel.refreshRootStatus()
-        waitUntil { viewModel.rootAvailable().value == false && !viewModel.getUseRootInstaller() }
-        assertFalse(viewModel.getUseRootInstaller())
-        assertFalse(prefs.useRootInstaller.get())
-        assertFalse(viewModel.getAutoInstallUpdates())
-        assertFalse(prefs.autoInstallUpdates.get())
+        waitUntil { viewModel.rootAvailable().value == false }
+        assertTrue(viewModel.getUseRootInstaller())
+        assertTrue(prefs.useRootInstaller.get())
+        assertTrue(viewModel.getAutoInstallUpdates())
+        assertTrue(prefs.autoInstallUpdates.get())
     }
 
     @Test
@@ -375,7 +375,7 @@ class BackupRestoreTest {
         assertFalse(prefsDualReady.useRootInstaller.get())
         assertTrue(vmDualReady.getAutoInstallUpdates())
 
-        // Case 2: Both flags set and Shizuku is NOT ready -> disable Shizuku, keep Root, keep autoInstallUpdates
+        // Case 2: Both flags set and Shizuku is NOT ready -> preserve Shizuku preference, clear duplicate Root flag, keep autoInstallUpdates
         val prefsDualShizukuDown = Prefs(InMemoryPrefsBackend()).apply {
             useShizukuInstaller.put(true)
             useRootInstaller.put(true)
@@ -386,10 +386,10 @@ class BackupRestoreTest {
             prefs = prefsDualShizukuDown,
             sessionInstaller = createSessionInstaller(prefs = prefsDualShizukuDown, shizukuBridge = notReadyBridge)
         )
-        assertFalse(vmDualShizukuDown.getUseShizukuInstaller())
-        assertFalse(prefsDualShizukuDown.useShizukuInstaller.get())
-        assertTrue(vmDualShizukuDown.getUseRootInstaller())
-        assertTrue(prefsDualShizukuDown.useRootInstaller.get())
+        assertTrue(vmDualShizukuDown.getUseShizukuInstaller())
+        assertTrue(prefsDualShizukuDown.useShizukuInstaller.get())
+        assertFalse(vmDualShizukuDown.getUseRootInstaller())
+        assertFalse(prefsDualShizukuDown.useRootInstaller.get())
         assertTrue(vmDualShizukuDown.getAutoInstallUpdates())
 
         // Case 3: Orphaned autoInstallUpdates=true with no active silent installer -> reset to false

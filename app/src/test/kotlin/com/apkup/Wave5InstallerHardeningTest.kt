@@ -669,7 +669,15 @@ class Wave5InstallerHardeningTest {
             apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
             repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
             notificationManager = DownloadNotificationManager(fakeContext),
-            isNetworkAvailableOverride = { true }
+            isNetworkAvailableOverride = { true },
+            compatibilityCheckerOverride = { target ->
+                com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
+                    target = target,
+                    deviceSdkInt = 35,
+                    deviceSupportedAbis = listOf("arm64-v8a"),
+                    readSdkMetadata = { com.apkup.util.ApkSdkMetadata(minSdkVersion = 24, targetSdkVersion = 35) }
+                )
+            }
         )
 
         val iterations = 15
@@ -764,7 +772,15 @@ class Wave5InstallerHardeningTest {
             apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
             repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
             notificationManager = DownloadNotificationManager(fakeContext),
-            isNetworkAvailableOverride = { false }
+            isNetworkAvailableOverride = { false },
+            compatibilityCheckerOverride = { target ->
+                com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
+                    target = target,
+                    deviceSdkInt = 35,
+                    deviceSupportedAbis = listOf("arm64-v8a"),
+                    readSdkMetadata = { com.apkup.util.ApkSdkMetadata(minSdkVersion = 24, targetSdkVersion = 35) }
+                )
+            }
         )
 
         val updateId = 430
@@ -828,7 +844,15 @@ class Wave5InstallerHardeningTest {
             apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
             repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
             notificationManager = DownloadNotificationManager(fakeContext),
-            isNetworkAvailableOverride = { false }
+            isNetworkAvailableOverride = { false },
+            compatibilityCheckerOverride = { target ->
+                com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
+                    target = target,
+                    deviceSdkInt = 35,
+                    deviceSupportedAbis = listOf("arm64-v8a"),
+                    readSdkMetadata = { com.apkup.util.ApkSdkMetadata(minSdkVersion = 24, targetSdkVersion = 35) }
+                )
+            }
         )
 
         val statusDeferred = async(start = CoroutineStart.UNDISPATCHED) {
@@ -903,7 +927,15 @@ class Wave5InstallerHardeningTest {
             repoMappingManager = mappingManager,
             notificationManager = DownloadNotificationManager(fakeContext),
             workSchedulerOverride = { _, _ -> /* Keep task queued until executeDownloadAndInstall is invoked */ },
-            isNetworkAvailableOverride = { false }
+            isNetworkAvailableOverride = { false },
+            compatibilityCheckerOverride = { target ->
+                com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
+                    target = target,
+                    deviceSdkInt = 35,
+                    deviceSupportedAbis = listOf("arm64-v8a"),
+                    readSdkMetadata = { com.apkup.util.ApkSdkMetadata(minSdkVersion = 24, targetSdkVersion = 35) }
+                )
+            }
         )
         val appsRepo = AppsRepository(context = fakeContext, prefs = prefs)
         val apkMirrorService = Retrofit.Builder()

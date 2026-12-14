@@ -194,6 +194,12 @@ class SettingsViewModel(
 	val codebergTokenFlow: StateFlow<String> = prefs.codebergTokenFlow
 
 	init {
+		val initialMethod = when {
+			prefs.useShizukuInstaller.get() -> SilentInstallMethod.SHIZUKU
+			prefs.useRootInstaller.get() -> SilentInstallMethod.ROOT
+			else -> SilentInstallMethod.STANDARD
+		}
+		applySilentInstallMethod(initialMethod)
 		unregisterShizukuListeners = sessionInstaller?.observeShizukuEvents(
 			onPermissionResult = { granted ->
 				val latest = sessionInstaller.getShizukuSetupStatus()
