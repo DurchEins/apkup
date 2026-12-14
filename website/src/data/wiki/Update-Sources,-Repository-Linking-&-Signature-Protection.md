@@ -83,9 +83,9 @@ When an app offers updates on multiple sources simultaneously, ApkUp keeps your 
 
 <a id="15-guide-linking-a-custom-github-gitlab-or-codeberg-project"></a>
 ### 1.5 Guide: Linking a Custom GitHub, GitLab, or Codeberg Project
-1. Open the **Apps** tab and tap the desired app.
+1. Open the **Apps** tab and tap the desired app (or open **Source Settings** from the **Updates** app menu).
 2. Select **Link Repository (GitHub / GitLab / Codeberg)**.
-3. Paste the full repository URL or shorthand (`owner/repo` for GitHub/Codeberg, `group/subgroup/project` for GitLab, plus custom host if self-hosted).
+3. Tap **Auto-Detect** to search GitHub, GitLab, Codeberg, and F-Droid indexes on demand by package ID and app name — ApkUp ranks matching candidates with trust signals (stars, release availability, exact package match) and pre-fills the fields only after you pick a candidate — or paste the repository URL/shorthand directly (`owner/repo` for GitHub/Codeberg, `group/subgroup/project` for GitLab, plus custom host if self-hosted).
 4. Optionally add an **APK Asset Regex** (with live test preview) if the release ships multiple APK variants, then tap **Save**.
 
 [⬆️ Back to Table of Contents](#-table-of-contents)
@@ -109,7 +109,7 @@ APKMirror uses Cloudflare bot protection. When Cloudflare requires human verific
 
 <a id="34-what-are-apkm-files-and-can-apkup-install-them-directly"></a>
 ### 3.4 What are `.apkm` files and can ApkUp install them directly?
-Yes! `.apkm` files are split APK bundles (base app + language/ABI/density splits). ApkUp extracts and installs all matching splits automatically.
+Yes! `.apkm` files are split APK bundles (base app + language/ABI/density/feature splits). ApkUp extracts and cryptographically verifies all matching splits (using APK Signature Scheme v2/v3 and binary manifest verification even when Android's archive parser skips standalone config splits on Android 16/17) and installs them seamlessly.
 
 <a id="35-how-do-i-manage-alpha--beta-pre-releases-for-apps-and-apkup-itself"></a>
 ### 3.5 How do I manage Alpha / Beta pre-releases (for apps and ApkUp itself)?

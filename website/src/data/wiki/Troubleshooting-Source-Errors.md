@@ -125,6 +125,7 @@ When checking for updates or downloading packages, ApkUp communicates with multi
   1. Open the update card and pick a matching source under **Alternative Sources** (or pin the app to its original source).
   2. If you intentionally want to switch signers (e.g., Play Store ➔ GitHub), **uninstall the existing app first** (back up its data beforehand!) and install the new build cleanly.
   3. **Exporting APKs (`Save APK`):** Saving an `.apk` locally still works even if the installed app uses a different signature — ApkUp verifies file/archive/SHA-256 integrity without blocking local export.
+  4. **Jump to Error & Recovery Guidance:** When an update fails in the **Updates** tab, tap **Jump to Error** in the error banner to scroll directly to the affected app or open the full failure sheet with retry options. Downgrades are flagged separately from signature mismatches, and Android 13+ restricted-settings hints link straight to **App Info**.
 
 ---
 
