@@ -46,6 +46,7 @@ import com.apkup.util.buildUpdateHistoryEntry
 import com.apkup.util.openSafeHttpsUri
 import com.apkup.util.launchWithMutex
 import com.apkup.worker.DownloadCoordinator
+import com.apkup.worker.DownloadWorkerIssueType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +56,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class UpdatesViewModel(
@@ -141,7 +143,9 @@ class UpdatesViewModel(
 			?: File(System.getProperty("java.io.tmpdir") ?: ".", "apkup_cache")
 
 	init {
-		downloader.cleanupOrphanStagingFiles(getCacheDir())
+		viewModelScope.launch(Dispatchers.IO) {
+			downloader.cleanupOrphanStagingFilesOnIo(getCacheDir())
+		}
 		subscribeToInstallStatus()
 		subscribeToInstallProgress { progress ->
 			viewModelScope.launch(Dispatchers.IO) {
@@ -156,6 +160,23 @@ class UpdatesViewModel(
 			viewModelScope.launch(Dispatchers.Main.immediate) {
 				downloadCoordinator.safFallbackEvents.collect { labelOrLocation ->
 					notifySafFallbackUsed(labelOrLocation)
+				}
+			}
+			viewModelScope.launch(Dispatchers.IO) {
+				downloadCoordinator.workerIssueEvents.collect { issue ->
+					val (msgRes, visualType) = when (issue.type) {
+						DownloadWorkerIssueType.FOREGROUND_START_BLOCKED,
+						DownloadWorkerIssueType.FOREGROUND_UPDATE_FAILED ->
+							R.string.download_worker_foreground_blocked to com.apkup.data.snack.SnackVisualType.WARNING
+						DownloadWorkerIssueType.WORKER_ENQUEUE_FAILED ->
+							R.string.download_worker_enqueue_failed to com.apkup.data.snack.SnackVisualType.ERROR
+						DownloadWorkerIssueType.WORKER_INTERRUPTED ->
+							R.string.download_worker_interrupted to com.apkup.data.snack.SnackVisualType.WARNING
+					}
+					val msg = runCatching { stringer.get(msgRes) }.getOrNull()
+					if (!msg.isNullOrBlank()) {
+						snackBar.snackBar(viewModelScope, TextSnack(msg, visualType = visualType))
+					}
 				}
 			}
 			viewModelScope.launch(Dispatchers.IO) {
@@ -312,6 +333,10 @@ class UpdatesViewModel(
 	fun canProceedWithInstall(): Boolean =
 		installer.isSilentInstallerReady() || installer.canRequestPackageInstalls()
 
+	suspend fun canProceedWithInstallAsync(): Boolean = withContext(Dispatchers.IO) {
+		installer.isSilentInstallerReadyAsync() || installer.canRequestPackageInstalls()
+	}
+
 	fun triggerInstallPermissionPrompt() {
 		_showInstallPermissionDialog.value = true
 	}
@@ -428,6 +453,30 @@ class UpdatesViewModel(
 		if (failed.isEmpty()) return
 		downloadCoordinator?.clearFailedBatchUpdates()
 		installBatchAsync(failed)
+	}
+
+	fun retryPackagesByName(packageNames: List<String>) {
+		val targetPackages = packageNames.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+		viewModelScope.launch(Dispatchers.IO) {
+			val installedSnapshot = updatesRepository.getInstalledApps()
+			if (state.value.updates().isEmpty()) {
+				restoreCacheImmediately(installedSnapshot)
+			}
+			var currentUpdates = state.value.updates()
+			if (currentUpdates.isEmpty()) {
+				refresh(load = true, installedAppsSnapshot = installedSnapshot).join()
+				currentUpdates = state.value.updates()
+			}
+			val matching = if (targetPackages.isNotEmpty()) {
+				currentUpdates.filter { it.packageName in targetPackages }
+			} else {
+				failedBatchUpdatesFlow.value
+			}
+			if (matching.isNotEmpty()) {
+				downloadCoordinator?.clearFailedBatchUpdates()
+				installBatch(matching)
+			}
+		}
 	}
 
 	fun dismissFailedBatchUpdates() {
@@ -580,10 +629,16 @@ class UpdatesViewModel(
 		}
 		lastEvaluatedReadyCandidateKeys = uniqueCandidates.keys.toSet()
 		val ready = uniqueCandidates.values.asSequence()
-			.filter { update -> downloader.hasReadyCachedApk(cache, update.id, update.versionCode) }
+			.filter { update -> downloader.hasReadyCachedApkMetadata(cache, update.id, update.versionCode) }
 			.map { it.id }
 			.toSet()
 		_readyUpdateIds.value = ready
+	}
+
+	private fun launchRefreshReadyUpdateIds() {
+		viewModelScope.launch(Dispatchers.IO) {
+			refreshReadyUpdateIds()
+		}
 	}
 
 	override fun isApkMirrorBlocked(): Boolean =
@@ -602,18 +657,20 @@ class UpdatesViewModel(
 			AppJournal.record("ApkMirror", "Cooldown active on tap for ${update.packageName}; opening browser fallback")
 		}
 		val isDirectDownload = update.source != ApkMirrorSource || isDirectApkMirror
-		val isCachedReady = downloader.hasReadyCachedApk(getCacheDir(), update.id, update.versionCode)
-		if (isDirectDownload && !canProceedWithInstall()) {
-			triggerInstallPermissionPrompt()
+		if (!isDirectDownload) {
+			super.install(update, uriHandler)
 			return
 		}
-		if (isDirectDownload) {
+		viewModelScope.launch(Dispatchers.IO) {
+			val isCachedReady = downloader.hasReadyCachedApkMetadata(getCacheDir(), update.id, update.versionCode)
+			if (!canProceedWithInstallAsync()) {
+				triggerInstallPermissionPrompt()
+				return@launch
+			}
 			runWithDownloadGuards(isCachedReady = isCachedReady) {
 				super.install(update, uriHandler)
 			}
-			return
 		}
-		super.install(update, uriHandler)
 	}
 
 	fun saveApk(update: AppUpdate, uriHandler: UriHandler) {
@@ -635,14 +692,16 @@ class UpdatesViewModel(
 		}
 		if (update.link is Link.Empty) return
 		val isDirectDownload = update.source != ApkMirrorSource || isDirectApkMirror
-		val isCachedReady = downloader.hasReadyCachedApk(getCacheDir(), update.id, update.versionCode)
-		if (isDirectDownload) {
+		if (!isDirectDownload) {
+			saveApkDirect(update)
+			return
+		}
+		viewModelScope.launch(Dispatchers.IO) {
+			val isCachedReady = downloader.hasReadyCachedApkMetadata(getCacheDir(), update.id, update.versionCode)
 			runWithDownloadGuards(isCachedReady = isCachedReady) {
 				saveApkDirect(update)
 			}
-			return
 		}
-		saveApkDirect(update)
 	}
 
 	private fun saveApkDirect(update: AppUpdate) {
@@ -677,13 +736,13 @@ class UpdatesViewModel(
 			}
 			return
 		}
-		if (!canProceedWithInstall()) {
+		if (!canProceedWithInstallAsync()) {
 			triggerInstallPermissionPrompt()
 			return
 		}
 
 		val allCachedReady = directInstallable.all { candidate ->
-			downloader.hasReadyCachedApk(getCacheDir(), candidate.id, candidate.versionCode)
+			downloader.hasReadyCachedApkMetadata(getCacheDir(), candidate.id, candidate.versionCode)
 		}
 
 		val proceedInstall = {
@@ -1043,6 +1102,10 @@ class UpdatesViewModel(
 				val message = when {
 					log.success -> R.string.install_success
 					log.failureReason == InstallFailureReason.SIGNATURE_MISMATCH -> R.string.install_failure_signature_mismatch
+					log.failureReason == InstallFailureReason.VERSION_DOWNGRADE -> R.string.install_failure_version_downgrade
+					log.failureReason == InstallFailureReason.STORAGE_FULL -> R.string.install_failure_storage_full
+					log.failureReason == InstallFailureReason.COMPATIBILITY_ERROR -> R.string.install_failure_compatibility
+					log.failureReason == InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> R.string.install_failure_low_target_sdk
 					else -> R.string.install_failure
 				}
 				val visualType = if (log.success) {
@@ -1166,7 +1229,7 @@ class UpdatesViewModel(
 			}
 		}
 		if (!isChecking || candidateKeys != lastEvaluatedReadyCandidateKeys) {
-			refreshReadyUpdateIds()
+			launchRefreshReadyUpdateIds()
 		}
 		if (isChecking) {
 			if (!isAppInForeground) {

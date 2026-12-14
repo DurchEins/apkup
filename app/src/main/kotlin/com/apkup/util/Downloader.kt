@@ -66,7 +66,12 @@ class Downloader(
             }
         }
 
-        fun getReadyStagingFiles(baseDir: File, updateId: Int, versionCode: Long): List<File>? {
+        private fun resolveReadyStagingFilesInternal(
+            baseDir: File,
+            updateId: Int,
+            versionCode: Long,
+            verifySha256: Boolean
+        ): List<File>? {
             return runCatching {
                 val directStaging = File(baseDir, "download_staging_$updateId")
                 val persistentStaging = File(File(baseDir, "downloads"), "download_staging_$updateId")
@@ -86,14 +91,14 @@ class Downloader(
                 val headerParts = lines[0].split(":")
                 val savedVersionCode = headerParts.getOrNull(0)?.toLongOrNull() ?: return@runCatching null
                 if (savedVersionCode != versionCode) {
-                    stagingDir.deleteRecursively()
+                    if (verifySha256) stagingDir.deleteRecursively()
                     return@runCatching null
                 }
 
                 val timestamp = headerParts.getOrNull(1)?.toLongOrNull() ?: marker.lastModified()
                 val now = System.currentTimeMillis()
                 if (now - timestamp > READY_CACHE_TTL_MS) {
-                    stagingDir.deleteRecursively()
+                    if (verifySha256) stagingDir.deleteRecursively()
                     return@runCatching null
                 }
 
@@ -105,41 +110,48 @@ class Downloader(
                 ).orEmpty()
 
                 if (apkFiles.isEmpty()) {
-                    stagingDir.deleteRecursively()
+                    if (verifySha256) stagingDir.deleteRecursively()
                     return@runCatching null
                 }
 
                 // Require recorded file hashes and lengths in .ready manifest (CRIT-01 / HIGH-06)
                 if (lines.size <= 1) {
-                    Log.w("Downloader", "Ready staging manifest missing file hashes for $updateId; purging")
-                    stagingDir.deleteRecursively()
+                    if (verifySha256) {
+                        Log.w("Downloader", "Ready staging manifest missing file hashes for $updateId; purging")
+                        stagingDir.deleteRecursively()
+                    }
                     return@runCatching null
                 }
 
-                run {
-                    val recorded = lines.drop(1).mapNotNull { line ->
-                        val cols = line.split("|")
-                        if (cols.size == 3) {
-                            val name = cols[0]
-                            val len = cols[1].toLongOrNull() ?: return@mapNotNull null
-                            val sha = cols[2].lowercase(Locale.ROOT)
-                            name to (len to sha)
-                        } else null
-                    }.toMap()
+                val recorded = lines.drop(1).mapNotNull { line ->
+                    val cols = line.split("|")
+                    if (cols.size == 3) {
+                        val name = cols[0]
+                        val len = cols[1].toLongOrNull() ?: return@mapNotNull null
+                        val sha = cols[2].lowercase(Locale.ROOT)
+                        if (name.isBlank() || sha.isEmpty()) return@mapNotNull null
+                        name to (len to sha)
+                    } else null
+                }.toMap()
 
-                    if (recorded.size != apkFiles.size) {
+                if (recorded.size != apkFiles.size) {
+                    if (verifySha256) {
                         Log.w("Downloader", "Ready staging file count mismatch for $updateId; purging")
                         stagingDir.deleteRecursively()
-                        return@runCatching null
                     }
+                    return@runCatching null
+                }
 
-                    for (apk in apkFiles) {
-                        val expected = recorded[apk.name]
-                        if (expected == null || apk.length() != expected.first) {
+                for (apk in apkFiles) {
+                    val expected = recorded[apk.name]
+                    if (expected == null || apk.length() != expected.first) {
+                        if (verifySha256) {
                             Log.w("Downloader", "Ready staging size mismatch for ${apk.name}; purging")
                             stagingDir.deleteRecursively()
-                            return@runCatching null
                         }
+                        return@runCatching null
+                    }
+                    if (verifySha256) {
                         val actualSha = ApkIntegrityVerifier.computeFileSha256(apk)
                         if (!actualSha.equals(expected.second, ignoreCase = true)) {
                             Log.e("Downloader", "Ready staging SHA-256 mismatch for ${apk.name}; purging tampered file")
@@ -153,6 +165,12 @@ class Downloader(
             }.getOrNull()
         }
 
+        fun getReadyStagingFiles(baseDir: File, updateId: Int, versionCode: Long): List<File>? =
+            resolveReadyStagingFilesInternal(baseDir, updateId, versionCode, verifySha256 = true)
+
+        fun hasReadyCachedApkMetadata(cacheDir: File, updateId: Int, versionCode: Long): Boolean =
+            resolveReadyStagingFilesInternal(cacheDir, updateId, versionCode, verifySha256 = false) != null
+
         fun hasReadyCachedApk(cacheDir: File, updateId: Int, versionCode: Long): Boolean =
             getReadyStagingFiles(cacheDir, updateId, versionCode) != null
     }
@@ -164,6 +182,19 @@ class Downloader(
 
     fun getReadyStagingFiles(cacheDir: File, updateId: Int, versionCode: Long): List<File>? =
         Companion.getReadyStagingFiles(cacheDir, updateId, versionCode)
+
+    suspend fun getReadyStagingFilesOnIo(cacheDir: File, updateId: Int, versionCode: Long): List<File>? =
+        withContext(Dispatchers.IO) {
+            Companion.getReadyStagingFiles(cacheDir, updateId, versionCode)
+        }
+
+    fun hasReadyCachedApkMetadata(cacheDir: File, updateId: Int, versionCode: Long): Boolean =
+        Companion.hasReadyCachedApkMetadata(cacheDir, updateId, versionCode)
+
+    suspend fun hasReadyCachedApkMetadataOnIo(cacheDir: File, updateId: Int, versionCode: Long): Boolean =
+        withContext(Dispatchers.IO) {
+            Companion.hasReadyCachedApkMetadata(cacheDir, updateId, versionCode)
+        }
 
     fun hasReadyCachedApk(cacheDir: File, updateId: Int, versionCode: Long): Boolean =
         Companion.hasReadyCachedApk(cacheDir, updateId, versionCode)
@@ -362,6 +393,12 @@ class Downloader(
                     }
                 }
             }
+        }
+    }
+
+    suspend fun cleanupOrphanStagingFilesOnIo(cacheDir: File) {
+        withContext(Dispatchers.IO) {
+            cleanupOrphanStagingFiles(cacheDir)
         }
     }
 

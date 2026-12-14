@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
@@ -51,6 +52,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -68,6 +71,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 private class ApkMirrorChallengeFallbackException(val fallbackUrl: String) :
@@ -123,6 +127,18 @@ internal class ProgressEmissionThrottler(
     }
 }
 
+enum class DownloadWorkerIssueType {
+    FOREGROUND_START_BLOCKED,
+    FOREGROUND_UPDATE_FAILED,
+    WORKER_ENQUEUE_FAILED,
+    WORKER_INTERRUPTED
+}
+
+data class DownloadWorkerIssue(
+    val type: DownloadWorkerIssueType,
+    val detail: String
+)
+
 /**
  * Application-scoped download & installation coordinator (`F-21`) backing `UpdateDownloadWorker`.
  * Decouples user downloads from `UpdatesViewModel` scan locks, provides live `StateFlow` updates
@@ -139,7 +155,8 @@ class DownloadCoordinator(
     private val prefs: Prefs,
     private val apkMirrorResolver: ApkMirrorResolver,
     private val repoMappingManager: RepoMappingManager,
-    private val notificationManager: DownloadNotificationManager
+    private val notificationManager: DownloadNotificationManager,
+    private val workSchedulerOverride: ((ExistingWorkPolicy, OneTimeWorkRequest) -> Unit)? = null
 ) {
     companion object {
         private const val TAG = "DownloadCoordinator"
@@ -170,6 +187,9 @@ class DownloadCoordinator(
     private val _safFallbackEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val safFallbackEvents: SharedFlow<String> = _safFallbackEvents.asSharedFlow()
 
+    private val _workerIssueEvents = MutableSharedFlow<DownloadWorkerIssue>(extraBufferCapacity = 8)
+    val workerIssueEvents: SharedFlow<DownloadWorkerIssue> = _workerIssueEvents.asSharedFlow()
+
     @Volatile
     private var batchStartedAtMs = 0L
     private val saveOnlyTaskIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
@@ -177,6 +197,9 @@ class DownloadCoordinator(
     private val taskOrder = CopyOnWriteArrayList<Int>()
     private val knownUpdatesById = ConcurrentHashMap<Int, AppUpdate>()
     private val activeDownloadJobs = ConcurrentHashMap<Int, Job>()
+    private val dispatchedTaskIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+    private val drainMutex = Mutex()
+    private val isDraining = AtomicBoolean(false)
     private val foregroundPromoterRef = AtomicReference<((Notification) -> Unit)?>(null)
 
     @Volatile
@@ -226,7 +249,6 @@ class DownloadCoordinator(
                 _failedBatchUpdatesFlow.value = emptyList()
                 batchStartedAtMs = System.currentTimeMillis()
             }
-            val storageDir = DownloadStorageManager.getDownloadDir(appContext)
             for (update in updates) {
                 if (activeDownloadJobs[update.id]?.isActive == true || activeTasks[update.id]?.isInstalling == true) {
                     continue
@@ -236,11 +258,11 @@ class DownloadCoordinator(
                 } else {
                     saveOnlyTaskIds.remove(update.id)
                 }
+                dispatchedTaskIds.remove(update.id)
                 if (!taskOrder.contains(update.id)) {
                     taskOrder.add(update.id)
                 }
                 knownUpdatesById[update.id] = update
-                val isCachedReady = Downloader.hasReadyCachedApk(storageDir, update.id, update.versionCode)
                 activeTasks[update.id] = DownloadTaskState(
                     id = update.id,
                     packageName = update.packageName,
@@ -250,7 +272,7 @@ class DownloadCoordinator(
                     progress = 0L,
                     total = expectedInitialTotalBytes(update),
                     isInstalling = false,
-                    isQueued = !isCachedReady,
+                    isQueued = true,
                     isResolvingLink = false,
                     isSaveOnly = saveOnly
                 )
@@ -261,83 +283,196 @@ class DownloadCoordinator(
 
         if (newlyScheduled.isEmpty()) return
 
-        ensureWorkerScheduled(replaceExisting = false)
-        refreshNotification(force = true)
-
-        for (update in newlyScheduled) {
-            val job = scope.launch {
-                executeDownloadAndInstall(update)
-            }
-            activeDownloadJobs[update.id] = job
-            job.invokeOnCompletion {
-                activeDownloadJobs.remove(update.id, job)
+        // Perform fast metadata readiness check off the calling thread and outside enqueueLock.
+        scope.launch {
+            val storageDir = DownloadStorageManager.getDownloadDir(appContext)
+            for (update in newlyScheduled) {
+                if (Downloader.hasReadyCachedApkMetadata(storageDir, update.id, update.versionCode)) {
+                    mutateTask(update.id) { task ->
+                        if (task.isQueued && !task.isInstalling) task.copy(isQueued = false) else task
+                    }
+                }
             }
         }
+
+        ensureWorkerScheduled(replaceExisting = false)
+        refreshNotification(force = true)
     }
 
     fun cancelTask(id: Int) {
-        downloader.cancel("update_$id")
-        apkMirrorResolver.cancelResolution("update_$id")
         activeDownloadJobs.remove(id)?.cancel()
+        dispatchedTaskIds.remove(id)
         knownUpdatesById.remove(id)
         saveOnlyTaskIds.remove(id)
-
-        val stagingDir = DownloadStorageManager.getStagingDir(appContext, id)
-        if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
-            runCatching { stagingDir.deleteRecursively() }
-        }
-
-        installer.finish(id)
-        scope.launch {
-            installLog.emitStatus(AppInstallStatus(success = false, id = id, snack = false))
-        }
         removeTask(id)
         refreshNotification(force = true)
-    }
 
-    fun cancelAll() {
-        val ids = synchronized(enqueueLock) { taskOrder.toList() }
-        downloader.cancelAll()
-        for (id in ids) {
+        scope.launch {
+            downloader.cancel("update_$id")
             apkMirrorResolver.cancelResolution("update_$id")
-            activeDownloadJobs.remove(id)?.cancel()
             val stagingDir = DownloadStorageManager.getStagingDir(appContext, id)
             if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
                 runCatching { stagingDir.deleteRecursively() }
             }
             installer.finish(id)
-            scope.launch {
-                installLog.emitStatus(AppInstallStatus(success = false, id = id, snack = false))
-            }
+            installLog.emitStatus(AppInstallStatus(success = false, id = id, snack = false))
         }
-        synchronized(enqueueLock) {
+    }
+
+    fun cancelAll() {
+        val ids = synchronized(enqueueLock) {
+            val copy = taskOrder.toList()
+            for (id in copy) {
+                activeDownloadJobs.remove(id)?.cancel()
+            }
+            dispatchedTaskIds.clear()
             saveOnlyTaskIds.clear()
             activeTasks.clear()
             taskOrder.clear()
             knownUpdatesById.clear()
             publishActiveTasks()
+            copy
         }
-        notificationManager.cancel()
-        runCatching {
-            WorkManager.getInstance(appContext).cancelUniqueWork(UNIQUE_WORK_NAME)
+        scope.launch {
+            downloader.cancelAll()
+            for (id in ids) {
+                apkMirrorResolver.cancelResolution("update_$id")
+                val stagingDir = DownloadStorageManager.getStagingDir(appContext, id)
+                if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
+                    runCatching { stagingDir.deleteRecursively() }
+                }
+                installer.finish(id)
+                installLog.emitStatus(AppInstallStatus(success = false, id = id, snack = false))
+            }
+            runCatching { notificationManager.cancel() }
+            runCatching {
+                if (WorkManager.isInitialized()) {
+                    WorkManager.getInstance(appContext).cancelUniqueWork(UNIQUE_WORK_NAME)
+                }
+            }
         }
     }
 
     internal fun ensureWorkerScheduled(replaceExisting: Boolean) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .setConstraints(constraints)
+            .build()
+        val policy = if (replaceExisting) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+
+        val override = workSchedulerOverride
+        if (override != null) {
+            runCatching {
+                override(policy, request)
+            }.onFailure { error ->
+                handleWorkerEnqueueFailure(error)
+            }
+            return
+        }
+
+        if (!WorkManager.isInitialized()) {
+            // Uninitialized WorkManager in JVM unit tests: drain directly on coordinator IO scope.
+            if (!isDraining.get()) {
+                scope.launch { drainActiveQueue {} }
+            }
+            return
+        }
+
         runCatching {
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
-            val request = OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
-                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                .setConstraints(constraints)
-                .build()
-            val policy = if (replaceExisting) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
             WorkManager.getInstance(appContext).enqueueUniqueWork(UNIQUE_WORK_NAME, policy, request)
         }.onFailure { error ->
-            if (com.apkup.BuildConfig.DEBUG) {
-                Log.w(TAG, "WorkManager UIDT enqueue warning: ${error.javaClass.simpleName}")
+            handleWorkerEnqueueFailure(error)
+        }
+    }
+
+    private fun handleWorkerEnqueueFailure(error: Throwable) {
+        val detail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}".trim()
+        Log.e(TAG, "WorkManager enqueueUniqueWork failed: $detail")
+        AppJournal.record("DownloadWorker", "WorkManager enqueue failed: $detail")
+        _workerIssueEvents.tryEmit(
+            DownloadWorkerIssue(
+                type = DownloadWorkerIssueType.WORKER_ENQUEUE_FAILED,
+                detail = detail
+            )
+        )
+        if (!isDraining.get()) {
+            movePendingTasksToFailed(recordFailures = true)
+        }
+    }
+
+    internal fun reportWorkerExecutionIssue(
+        tag: String,
+        error: Throwable,
+        isForegroundBlocked: Boolean
+    ) {
+        val detail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}".trim()
+        AppJournal.record(tag, detail)
+        _workerIssueEvents.tryEmit(
+            DownloadWorkerIssue(
+                type = if (isForegroundBlocked) {
+                    DownloadWorkerIssueType.FOREGROUND_START_BLOCKED
+                } else {
+                    DownloadWorkerIssueType.FOREGROUND_UPDATE_FAILED
+                },
+                detail = detail
+            )
+        )
+    }
+
+    private fun movePendingTasksToFailed(recordFailures: Boolean): Pair<List<Int>, Int> {
+        val allIds: List<Int>
+        val failedUpdates = mutableListOf<AppUpdate>()
+        synchronized(enqueueLock) {
+            allIds = (taskOrder.toList() + knownUpdatesById.keys.toList()).distinct()
+            for (id in allIds) {
+                activeDownloadJobs.remove(id)?.cancel()
+                dispatchedTaskIds.remove(id)
+                val isSaveOnly = saveOnlyTaskIds.remove(id) || activeTasks[id]?.isSaveOnly == true
+                val update = knownUpdatesById.remove(id)
+                if (recordFailures && update != null && !isSaveOnly) {
+                    failedUpdates += update
+                }
+                activeTasks.remove(id)
+                taskOrder.remove(id)
             }
+            if (failedUpdates.isNotEmpty()) {
+                failedUpdates.forEach { failedBatchUpdates[it.id] = it }
+                _failedBatchUpdatesFlow.value = failedBatchUpdates.values.toList()
+            }
+            publishActiveTasks()
+        }
+        return allIds to failedUpdates.size
+    }
+
+    internal fun onWorkerCancelled() {
+        val (affectedIds, movedCount) = movePendingTasksToFailed(recordFailures = true)
+        AppJournal.record(
+            "DownloadWorker",
+            "Download worker cancelled (${affectedIds.size} active task(s), $movedCount moved to retry)"
+        )
+        if (affectedIds.isNotEmpty()) {
+            _workerIssueEvents.tryEmit(
+                DownloadWorkerIssue(
+                    type = DownloadWorkerIssueType.WORKER_INTERRUPTED,
+                    detail = "Cancelled with ${affectedIds.size} active task(s)"
+                )
+            )
+        }
+        scope.launch {
+            downloader.cancelAll()
+            for (id in affectedIds) {
+                apkMirrorResolver.cancelResolution("update_$id")
+                val stagingDir = DownloadStorageManager.getStagingDir(appContext, id)
+                if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
+                    runCatching { stagingDir.deleteRecursively() }
+                }
+                installer.finish(id)
+                installLog.emitStatus(AppInstallStatus(success = false, id = id, snack = false))
+            }
+            runCatching { notificationManager.cancel() }
         }
     }
 
@@ -369,15 +504,47 @@ class DownloadCoordinator(
         }
     }
 
-    internal suspend fun awaitActiveQueueDrain(onForegroundNotification: (Notification) -> Unit) {
-        foregroundPromoterRef.set(onForegroundNotification)
-        try {
-            refreshNotification(force = true)
-            _activeTasksFlow.first { it.isEmpty() }
-        } finally {
-            foregroundPromoterRef.compareAndSet(onForegroundNotification, null)
-            if (activeTasks.isEmpty()) {
-                notificationManager.cancel()
+    internal suspend fun drainActiveQueue(onForegroundNotification: (Notification) -> Unit) {
+        drainMutex.withLock {
+            isDraining.set(true)
+            foregroundPromoterRef.set(onForegroundNotification)
+            try {
+                coroutineScope {
+                    while (true) {
+                        val toLaunch = synchronized(enqueueLock) {
+                            taskOrder.mapNotNull { id ->
+                                val update = knownUpdatesById[id] ?: return@mapNotNull null
+                                if (dispatchedTaskIds.add(id)) update else null
+                            }
+                        }
+                        for (update in toLaunch) {
+                            val job = launch(Dispatchers.IO) {
+                                executeDownloadAndInstall(update)
+                            }
+                            activeDownloadJobs[update.id] = job
+                            job.invokeOnCompletion {
+                                activeDownloadJobs.remove(update.id, job)
+                            }
+                        }
+                        refreshNotification(force = true)
+
+                        val runningJobs = activeDownloadJobs.values.toList()
+                        if (runningJobs.isEmpty()) {
+                            if (activeTasks.isEmpty()) break
+                            _activeTasksFlow.first { tasks ->
+                                tasks.isEmpty() || tasks.keys.any { it !in dispatchedTaskIds }
+                            }
+                        } else {
+                            runningJobs.forEach { it.join() }
+                        }
+                    }
+                }
+            } finally {
+                isDraining.set(false)
+                foregroundPromoterRef.compareAndSet(onForegroundNotification, null)
+                if (activeTasks.isEmpty()) {
+                    notificationManager.cancel()
+                }
             }
         }
     }
@@ -1026,6 +1193,7 @@ class DownloadCoordinator(
 
     private fun removeTask(id: Int) {
         saveOnlyTaskIds.remove(id)
+        dispatchedTaskIds.remove(id)
         synchronized(enqueueLock) {
             activeTasks.remove(id)
             taskOrder.remove(id)

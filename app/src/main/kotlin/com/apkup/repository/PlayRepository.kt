@@ -18,6 +18,7 @@ import com.apkup.prefs.Prefs
 import com.apkup.prefs.StoredPlaySession
 import com.apkup.util.play.NativeDeviceInfoProvider
 import com.apkup.util.play.PlayHttpClient
+import com.apkup.util.play.PlayStatusContext
 import com.aurora.gplayapi.PlayClient
 import com.aurora.gplayapi.PlayException
 import com.aurora.gplayapi.device.DeviceProfile
@@ -27,6 +28,7 @@ import com.aurora.gplayapi.model.AppFile
 import com.aurora.gplayapi.session.AnonymousSession
 import com.aurora.gplayapi.session.DefaultPlaySessions
 import com.aurora.gplayapi.session.PlaySession
+import com.aurora.gplayapi.session.PlaySessions
 import com.google.gson.Gson
 import com.google.gson.JsonIOException
 import com.google.gson.JsonParseException
@@ -42,6 +44,8 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -49,7 +53,12 @@ class PlayRepository(
     private val context: Context,
     private val playHttpClient: PlayHttpClient,
     private val gson: Gson,
-    private val prefs: Prefs
+    private val prefs: Prefs,
+    private val playSessionsOverride: PlaySessions? = null,
+    private val invalidateSessionOverride: (() -> Unit)? = null,
+    private val clockMillis: () -> Long = { System.currentTimeMillis() },
+    private val activeLocaleProvider: () -> Locale = { resolveActivePlayStoreLocale() },
+    private val deviceProfileOverride: DeviceProfile? = null
 ) {
     companion object {
         internal const val SESSION_CHECK_INTERVAL_MS = 60 * 60 * 1_000L // 1 hour
@@ -72,24 +81,32 @@ class PlayRepository(
     }
 
     private val deviceProfile: DeviceProfile by lazy {
-        DeviceRegistry.parse("native", deviceProperties)
+        deviceProfileOverride ?: DeviceRegistry.parse("native", deviceProperties)
     }
 
-    private val playSessions by lazy {
+    private val defaultPlaySessions: DefaultPlaySessions by lazy {
         DefaultPlaySessions(
             playHttpClient,
             { deviceProfile },
-            { resolveActivePlayStoreLocale() }
+            activeLocaleProvider
         )
+    }
+
+    private val playSessions: PlaySessions by lazy {
+        playSessionsOverride ?: defaultPlaySessions
     }
 
     @Volatile
     private var lastKnownSession: PlaySession? = null
 
+    private val playClientSessions = object : PlaySessions {
+        override suspend fun session(): PlaySession = auth()
+    }
+
     private val playClient by lazy {
         PlayClient(
             playHttpClient,
-            playSessions
+            playClientSessions
         )
     }
 
@@ -132,7 +149,7 @@ class PlayRepository(
     }
 
     internal suspend fun auth(): PlaySession {
-        val activeLocale = resolveActivePlayStoreLocale()
+        val activeLocale = activeLocaleProvider()
         lastKnownSession?.let { cached ->
             if (cached.locale == activeLocale) {
                 return cached
@@ -140,17 +157,36 @@ class PlayRepository(
         }
 
         return sessionMutex.withLock {
+            lastKnownSession?.let { cached ->
+                if (cached.locale == activeLocale) {
+                    return@withLock cached
+                }
+            }
+
+            val now = clockMillis()
+            val stored = readStoredPlaySession()
+            if (stored.isReusableFor(activeLocale, now)) {
+                val hydrated = stored.toAnonymousSession(deviceProfile, activeLocale)
+                lastKnownSession = hydrated
+                return@withLock hydrated
+            }
+
             val minted = playSessions.session()
             lastKnownSession = minted
             if (minted is AnonymousSession) {
                 savePlaySession(minted)
-                prefs.lastPlayCheck.put(System.currentTimeMillis())
+                prefs.lastPlayCheck.put(clockMillis())
             }
             minted
         }
     }
 
-    internal fun authBlocking(): PlaySession = runBlocking { auth() }
+    internal fun authBlocking(statusContext: PlayStatusContext? = null): PlaySession =
+        if (statusContext != null) {
+            runBlocking(statusContext) { auth() }
+        } else {
+            runBlocking { auth() }
+        }
 
     internal suspend fun refreshAuth(
         force: Boolean = false,
@@ -162,34 +198,50 @@ class PlayRepository(
             return@withLock current
         }
 
-        playSessions.invalidateAnonymous()
+        if (invalidateSessionOverride != null) {
+            invalidateSessionOverride.invoke()
+        } else if (playSessionsOverride == null) {
+            defaultPlaySessions.invalidateAnonymous()
+        }
         lastKnownSession = null
         prefs.playAuthData.put(StoredPlaySession())
         val refreshed = playSessions.session()
         lastKnownSession = refreshed
         if (refreshed is AnonymousSession) {
             savePlaySession(refreshed)
-            prefs.lastPlayCheck.put(System.currentTimeMillis())
+            prefs.lastPlayCheck.put(clockMillis())
         }
         refreshed
     }
 
     internal fun refreshAuthBlocking(
         force: Boolean = false,
-        failedToken: String? = null
-    ): PlaySession = runBlocking { refreshAuth(force, failedToken) }
+        failedToken: String? = null,
+        statusContext: PlayStatusContext? = null
+    ): PlaySession = if (statusContext != null) {
+        runBlocking(statusContext) { refreshAuth(force, failedToken) }
+    } else {
+        runBlocking { refreshAuth(force, failedToken) }
+    }
 
     internal suspend fun refreshAuthIfNeeded(failedSession: PlaySession): PlaySession =
         refreshAuth(force = false, failedToken = failedSession.gsfId)
 
-    internal fun refreshAuthIfNeededBlocking(failedSession: PlaySession): PlaySession =
+    internal fun refreshAuthIfNeededBlocking(
+        failedSession: PlaySession,
+        statusContext: PlayStatusContext? = null
+    ): PlaySession = if (statusContext != null) {
+        runBlocking(statusContext) { refreshAuthIfNeeded(failedSession) }
+    } else {
         runBlocking { refreshAuthIfNeeded(failedSession) }
+    }
 
     suspend fun updates(
         apps: List<AppInstalled>,
         onBatchSuccess: suspend (List<String>) -> Unit = {}
     ): Flow<SourceUpdateResult<AppUpdate>> {
         var phase = "installed package preparation"
+        val flowStatusContext = PlayStatusContext()
         return flow<SourceUpdateResult<AppUpdate>> {
             val packageNames = apps.getPackageNames()
             if (packageNames.isEmpty()) {
@@ -211,13 +263,16 @@ class PlayRepository(
 
             phase = "authentication"
             val authStartedAt = SystemClock.elapsedRealtime()
-            val initialSession = auth()
+            withContext(flowStatusContext) {
+                auth()
+            }
             val authDuration = SystemClock.elapsedRealtime() - authStartedAt
             Log.i("PlayRepository", "Authentication stage completed in ${authDuration} ms.")
             phase = "bulk app-details lookup"
             val requestStartedAt = SystemClock.elapsedRealtime()
             val expectedBatchCount = (packageNames.size + PLAY_DETAILS_BATCH_SIZE - 1) / PLAY_DETAILS_BATCH_SIZE
             val failureSummaries = ConcurrentLinkedQueue<String>()
+            val failureStatusCodes = Collections.synchronizedMap(IdentityHashMap<Throwable, Int>())
             val consecutive429Count = java.util.concurrent.atomic.AtomicInteger(0)
             Log.i(
                 "PlayRepository",
@@ -229,39 +284,52 @@ class PlayRepository(
                 batchSize = PLAY_DETAILS_BATCH_SIZE,
                 concurrency = PLAY_DETAILS_REQUEST_CONCURRENCY,
                 request = { packageBatch ->
-                    requestWithUnauthorizedRetrySuspend(
-                        initialAuth = initialSession,
-                        responseCode = { playHttpClient.responseCodeForCurrentThread() },
-                        refreshAuth = { failedSession ->
-                            val code = playHttpClient.responseCodeForCurrentThread()
-                            if (code == 429) {
-                                kotlinx.coroutines.delay(1500L)
-                            }
-                            refreshAuthIfNeeded(failedSession)
-                        },
-                        request = {
-                            try {
-                                val appsResult = playClient.apps.details(packageBatch)
-                                consecutive429Count.set(0)
-                                appsResult
-                            } catch (e: Exception) {
-                                val code = playHttpClient.responseCodeForCurrentThread()
-                                if (e is PlayException.RateLimited || code == 429) {
-                                    val count = consecutive429Count.incrementAndGet()
-                                    if (count >= 2) {
-                                        activatePlayCooldown(DEFAULT_PLAY_COOLDOWN_MS)
+                    val batchStatusContext = PlayStatusContext()
+                    try {
+                        withContext(batchStatusContext) {
+                            requestWithUnauthorizedRetrySuspend(
+                                getAuth = { auth() },
+                                responseCode = { batchStatusContext.responseCode.get() },
+                                refreshAuth = { failedSession ->
+                                    val code = batchStatusContext.responseCode.get()
+                                    if (code == 429) {
+                                        kotlinx.coroutines.delay(1500L)
+                                    }
+                                    refreshAuthIfNeeded(failedSession)
+                                },
+                                request = {
+                                    try {
+                                        val appsResult = playClient.apps.details(packageBatch)
+                                        consecutive429Count.set(0)
+                                        appsResult
+                                    } catch (e: Exception) {
+                                        val code = batchStatusContext.responseCode.get()
+                                        if (e is PlayException.RateLimited || code == 429) {
+                                            val count = consecutive429Count.incrementAndGet()
+                                            if (count >= 2) {
+                                                activatePlayCooldown(DEFAULT_PLAY_COOLDOWN_MS)
+                                            }
+                                        }
+                                        throw e
                                     }
                                 }
-                                throw e
-                            }
+                            )
                         }
-                    )
+                    } catch (e: Exception) {
+                        failureStatusCodes[e] = batchStatusContext.responseCode.get()
+                        throw e
+                    }
                 },
                 stopSchedulingAfterFailure = { exception ->
                     exception is UnknownHostException || isPlayCooldownActive()
                 },
+                shouldBisectFailure = { exception ->
+                    val code = failureStatusCodes[exception] ?: 0
+                    shouldBisectPlayBatchFailure(exception, code, isPlayCooldownActive())
+                },
                 onFailure = { exception ->
-                    val failure = describePlayFailure(exception, playHttpClient.responseCodeForCurrentThread())
+                    val code = failureStatusCodes.remove(exception) ?: 0
+                    val failure = describePlayFailure(exception, code)
                     failureSummaries.add(failure)
                     Log.e(
                         "PlayRepository",
@@ -319,7 +387,7 @@ class PlayRepository(
             )
         }.catch {
             if (it is CancellationException) throw it
-            val failure = "$phase: ${describePlayFailure(it, playHttpClient.responseCodeForCurrentThread())}"
+            val failure = "$phase: ${describePlayFailure(it, flowStatusContext.responseCode.get())}"
             emit(
                 SourceUpdateResult(
                     emptyList(),
@@ -339,25 +407,30 @@ class PlayRepository(
         packageName: String,
         versionCode: Long,
         offerType: Int = 1
-    ): List<AppFile> = executeWithPlayDeliveryRetry(
-        maxAttempts = 2,
-        operationName = "delivery($packageName)",
-        clock = { SystemClock.elapsedRealtime() },
-        sleep = { Thread.sleep(it) },
-        getAuth = { authBlocking() },
-        refreshAuth = { failedSession -> refreshAuthIfNeededBlocking(failedSession) },
-        responseCode = { playHttpClient.responseCodeForCurrentThread() },
-        isCooldownActive = { isPlayCooldownActive() },
-        remainingCooldownMs = { getRemainingPlayCooldownMs() },
-        onCooldownEnforced = { duration -> activatePlayCooldown(duration) }
-    ) {
-        runBlocking {
-            playClient.delivery.resolve(
-                packageName = packageName,
-                versionCode = versionCode,
-                offerType = offerType
-            )
-        }.filter { it.type == AppFile.Type.BASE || it.type == AppFile.Type.SPLIT }
+    ): List<AppFile> {
+        val statusContext = PlayStatusContext()
+        return executeWithPlayDeliveryRetry(
+            maxAttempts = 2,
+            operationName = "delivery($packageName)",
+            clock = { SystemClock.elapsedRealtime() },
+            sleep = { Thread.sleep(it) },
+            getAuth = { authBlocking(statusContext) },
+            refreshAuth = { failedSession -> refreshAuthIfNeededBlocking(failedSession, statusContext) },
+            responseCode = { statusContext.responseCode.get() },
+            isCooldownActive = { isPlayCooldownActive() },
+            remainingCooldownMs = { getRemainingPlayCooldownMs() },
+            onCooldownEnforced = { duration -> activatePlayCooldown(duration) }
+        ) {
+            val files = runBlocking(statusContext) {
+                playClient.delivery.resolve(
+                    packageName = packageName,
+                    versionCode = versionCode,
+                    offerType = offerType
+                )
+            }.filter { it.type == AppFile.Type.BASE || it.type == AppFile.Type.SPLIT }
+            validatePlayDeliveryFiles(packageName, files)
+            files
+        }
     }
 
     internal fun getInstallFilesForPackageBlocking(
@@ -429,13 +502,70 @@ internal suspend fun <Auth, Result> requestWithUnauthorizedRetrySuspend(
     responseCode: () -> Int,
     refreshAuth: suspend (failedAuth: Auth) -> Auth,
     request: suspend (Auth) -> Result
-): Result = try {
-    request(initialAuth)
-} catch (cancellation: CancellationException) {
-    throw cancellation
-} catch (exception: Exception) {
-    if (!shouldRefreshPlayAuth(responseCode(), exception)) throw exception
-    request(refreshAuth(initialAuth))
+): Result = requestWithUnauthorizedRetrySuspend(
+    getAuth = { initialAuth },
+    responseCode = responseCode,
+    refreshAuth = refreshAuth,
+    request = request
+)
+
+internal suspend fun <Auth, Result> requestWithUnauthorizedRetrySuspend(
+    getAuth: suspend () -> Auth,
+    responseCode: () -> Int,
+    refreshAuth: suspend (failedAuth: Auth) -> Auth,
+    request: suspend (Auth) -> Result
+): Result {
+    val currentAuth = getAuth()
+    return try {
+        request(currentAuth)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (exception: Exception) {
+        if (!shouldRefreshPlayAuth(responseCode(), exception)) throw exception
+        request(refreshAuth(currentAuth))
+    }
+}
+
+internal class IncompletePlayDeliveryException(message: String) : IOException(message)
+
+internal fun validatePlayDeliveryFiles(packageName: String, files: List<AppFile>) {
+    if (files.isEmpty()) {
+        throw IncompletePlayDeliveryException("Google Play returned no install files for $packageName")
+    }
+    if (files.none { it.type == AppFile.Type.BASE }) {
+        throw IncompletePlayDeliveryException("Google Play delivery for $packageName is missing a BASE APK")
+    }
+    val hasInvalidUrl = files.any { file ->
+        val url = file.url.trim()
+        url.isEmpty() || !url.startsWith("https://", ignoreCase = true)
+    }
+    if (hasInvalidUrl) {
+        throw IncompletePlayDeliveryException("Google Play delivery for $packageName contains a missing or non-HTTPS download URL")
+    }
+}
+
+internal fun shouldBisectPlayBatchFailure(
+    exception: Throwable,
+    responseCode: Int,
+    cooldownActive: Boolean
+): Boolean {
+    if (cooldownActive) return false
+    if (exception is UnknownHostException || exception is SocketTimeoutException) return false
+    if (isPlayRateLimited(responseCode, exception) || shouldRefreshPlayAuth(responseCode, exception)) return false
+    if (exception is PlayException.Unauthorized || exception is PlayException.RateLimited) return false
+    if (exception.javaClass.simpleName.contains("ProtocolBuffer", ignoreCase = true)) return true
+    if (exception is PlayException.ServerError ||
+        exception is PlayException.NotFound ||
+        exception is PlayException.AppRemoved ||
+        exception is PlayException.AppNotSupported ||
+        exception is PlayException.NoFilesAvailable ||
+        exception is PlayException.AppNotPurchased ||
+        exception is PlayException.RequiresAccount
+    ) {
+        return true
+    }
+    if (exception is IOException) return false
+    return true
 }
 
 internal fun shouldRefreshPlayAuth(responseCode: Int, exception: Throwable? = null): Boolean =
@@ -498,11 +628,13 @@ internal fun <Auth, Result> executeWithPlayDeliveryRetry(
             val rateLimited = isPlayRateLimited(code, exception)
             val authExpired = shouldRefreshPlayAuth(code, exception)
 
-            if (attempt < maxAttempts && (rateLimited || authExpired)) {
+            if (attempt < maxAttempts && (rateLimited || authExpired || exception is IncompletePlayDeliveryException)) {
                 if (rateLimited) {
                     sleep(PlayRepository.DELIVERY_RETRY_BACKOFF_MS)
                 }
-                currentAuth = refreshAuth(currentAuth)
+                if (rateLimited || authExpired) {
+                    currentAuth = refreshAuth(currentAuth)
+                }
                 continue
             }
 

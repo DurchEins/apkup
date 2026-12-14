@@ -1,0 +1,805 @@
+package com.apkup
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.res.Resources
+import android.provider.Settings
+import com.apkup.data.selfupdate.SelfUpdateInfo
+import com.apkup.data.snack.SnackVisualType
+import com.apkup.data.snack.TextSnack
+import com.apkup.data.ui.AppInstallStatus
+import com.apkup.data.ui.AppInstalled
+import com.apkup.data.ui.AppUpdate
+import com.apkup.data.ui.GitHubSource
+import com.apkup.data.ui.InstallFailureReason
+import com.apkup.data.ui.Link
+import com.apkup.data.ui.resolveInstallFailureReason
+import com.apkup.prefs.InMemoryPrefsBackend
+import com.apkup.prefs.Prefs
+import com.apkup.repository.ApkMirrorRepository
+import com.apkup.repository.ApkMirrorResolver
+import com.apkup.repository.AppsRepository
+import com.apkup.repository.GitHubRepository
+import com.apkup.repository.GitLabRepository
+import com.apkup.repository.IzzyOnDroidRepository
+import com.apkup.repository.PlayRepository
+import com.apkup.repository.RepoMappingManager
+import com.apkup.repository.UpdatesRepository
+import com.apkup.service.ApkMirrorService
+import com.apkup.util.AppJournal
+import com.apkup.util.AutoUpdateAbortReason
+import com.apkup.util.AutoUpdateNotifier
+import com.apkup.util.Badger
+import com.apkup.util.DownloadNotificationManager
+import com.apkup.util.DownloadStorageManager
+import com.apkup.util.Downloader
+import com.apkup.util.InstallLog
+import com.apkup.util.InstallPart
+import com.apkup.util.PrivilegedPmErrorParser
+import com.apkup.util.RootCommandOutput
+import com.apkup.util.RootInstaller
+import com.apkup.util.RootShellExecutor
+import com.apkup.util.SessionInstaller
+import com.apkup.util.ShizukuBridge
+import com.apkup.util.ShizukuPmFailureException
+import com.apkup.util.SnackBar
+import com.apkup.util.Stringer
+import com.apkup.util.play.PlayHttpClient
+import com.apkup.viewmodel.MainViewModel
+import com.apkup.viewmodel.SettingsViewModel
+import com.apkup.viewmodel.UpdatesViewModel
+import com.apkup.worker.DownloadCoordinator
+import com.apkup.worker.DownloadWorkerIssue
+import com.apkup.worker.DownloadWorkerIssueType
+import com.apkup.worker.ShizukuAutoUpdateRunner
+import com.google.gson.Gson
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import okhttp3.Cache
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class Wave5InstallerHardeningTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. RootInstaller probe timeout, TTL cache, and SettingsViewModel invalidation
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `RootInstaller caches probe within TTL, uses short probe timeout, and invalidates explicitly`() {
+        var nowMs = 1_000L
+        var probeCount = 0
+        var lastProbeTimeout = -1L
+        var rootGranted = false
+
+        val executor = object : RootShellExecutor {
+            override fun runCommand(command: String): RootCommandOutput =
+                error("isRootAvailable must use runProbeCommand with short timeout")
+
+            override fun pipeToCommand(command: String, input: InputStream): RootCommandOutput =
+                RootCommandOutput(0, "Success")
+
+            override fun runProbeCommand(command: String, timeoutSeconds: Long): RootCommandOutput {
+                probeCount++
+                lastProbeTimeout = timeoutSeconds
+                return if (rootGranted) RootCommandOutput(0, "uid=0(root)") else RootCommandOutput(1, "denied")
+            }
+        }
+
+        val rootInstaller = RootInstaller(
+            shellExecutor = executor,
+            rootCacheTtlMs = 10_000L,
+            probeTimeoutSeconds = 4L,
+            clockMs = { nowMs }
+        )
+
+        assertFalse(rootInstaller.isRootAvailable())
+        assertEquals(1, probeCount)
+        assertTrue(lastProbeTimeout in 1L..5L)
+
+        // Cached within TTL even if root state changes underneath
+        rootGranted = true
+        nowMs += 5_000L
+        assertFalse(rootInstaller.isRootAvailable())
+        assertEquals(1, probeCount)
+
+        // Explicit invalidation forces a fresh probe
+        rootInstaller.invalidateRootAvailabilityCache()
+        assertTrue(rootInstaller.isRootAvailable())
+        assertEquals(2, probeCount)
+
+        // TTL expiration triggers re-probe
+        rootGranted = false
+        nowMs += 15_000L
+        assertFalse(rootInstaller.isRootAvailable())
+        assertEquals(3, probeCount)
+    }
+
+    @Test
+    fun `SettingsViewModel refreshRootStatus invalidates RootInstaller cache and updates state`() = runBlocking {
+        var nowMs = 10_000L
+        var suGranted = false
+        val executor = object : RootShellExecutor {
+            override fun runCommand(command: String): RootCommandOutput = RootCommandOutput(1, "denied")
+            override fun pipeToCommand(command: String, input: InputStream): RootCommandOutput = RootCommandOutput(1, "denied")
+            override fun runProbeCommand(command: String, timeoutSeconds: Long): RootCommandOutput =
+                if (suGranted) RootCommandOutput(0, "uid=0(root)") else RootCommandOutput(1, "denied")
+        }
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val rootInstaller = RootInstaller(
+            shellExecutor = executor,
+            rootCacheTtlMs = 60_000L,
+            clockMs = { nowMs }
+        )
+        val sessionInstaller = SessionInstaller(
+            context = null,
+            installLog = InstallLog(),
+            prefs = prefs,
+            rootInstallerOverride = rootInstaller
+        )
+        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller)
+
+        // Populate cache with false
+        assertFalse(sessionInstaller.testRootAvailability())
+
+        // User grants root in Magisk and taps re-check within TTL
+        suGranted = true
+        vm.refreshRootStatus()
+        val deadline = System.currentTimeMillis() + 3_000L
+        while (vm.rootAvailable().value != true && System.currentTimeMillis() < deadline) {
+            Thread.sleep(15)
+        }
+        assertEquals(true, vm.rootAvailable().value)
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. PrivilegedPmErrorParser, ShizukuPmFailureException, and Root fallback
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `PrivilegedPmErrorParser classifies downgrade, storage, compat, signature, and ignores binder noise`() {
+        assertEquals(
+            InstallFailureReason.VERSION_DOWNGRADE,
+            PrivilegedPmErrorParser.parse("Failure [INSTALL_FAILED_VERSION_DOWNGRADE]")?.reason
+        )
+        assertEquals(
+            InstallFailureReason.STORAGE_FULL,
+            PrivilegedPmErrorParser.parse("Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]")?.reason
+        )
+        assertEquals(
+            InstallFailureReason.COMPATIBILITY_ERROR,
+            PrivilegedPmErrorParser.parse("Failure [INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract native libraries]")?.reason
+        )
+        assertEquals(
+            InstallFailureReason.COMPATIBILITY_ERROR,
+            PrivilegedPmErrorParser.parse("Failure [INSTALL_FAILED_OLDER_SDK]")?.reason
+        )
+        assertEquals(
+            InstallFailureReason.SIGNATURE_MISMATCH,
+            PrivilegedPmErrorParser.parse("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]")?.reason
+        )
+        assertEquals(
+            InstallFailureReason.LOW_TARGET_SDK_BLOCKED,
+            PrivilegedPmErrorParser.parse("Failure [INSTALL_FAILED_DEPRECATED_SDK_VERSION]")?.reason
+        )
+        assertEquals(
+            InstallFailureReason.INTEGRITY_INVALID_ARCHIVE,
+            PrivilegedPmErrorParser.parse("Failure [INSTALL_PARSE_FAILED_NO_CERTIFICATES]")?.reason
+        )
+        assertNull(PrivilegedPmErrorParser.parse("Simulated binder death during pm install-write"))
+
+        assertEquals(
+            InstallFailureReason.VERSION_DOWNGRADE,
+            resolveInstallFailureReason(status = null, message = "INSTALL_FAILED_VERSION_DOWNGRADE")
+        )
+        assertEquals(
+            InstallFailureReason.COMPATIBILITY_ERROR,
+            resolveInstallFailureReason(status = null, message = "INSTALL_FAILED_NO_MATCHING_ABIS")
+        )
+    }
+
+    @Test
+    fun `RootInstaller classifies INSTALL_FAILED_VERSION_DOWNGRADE as VERSION_DOWNGRADE not SIGNATURE_MISMATCH`() {
+        assertFalse(RootInstaller.isSignatureMismatchMessage("Failure [INSTALL_FAILED_VERSION_DOWNGRADE]"))
+        val executor = object : RootShellExecutor {
+            override fun runCommand(command: String): RootCommandOutput = when {
+                command.startsWith("pm install-create") -> RootCommandOutput(0, "Success: created install session [91]")
+                command == "pm install-commit 91" -> RootCommandOutput(1, "Failure [INSTALL_FAILED_VERSION_DOWNGRADE]")
+                command == "pm install-abandon 91" -> RootCommandOutput(0, "Success")
+                else -> RootCommandOutput(1, "Unexpected")
+            }
+
+            override fun pipeToCommand(command: String, input: InputStream): RootCommandOutput =
+                RootCommandOutput(0, "Success")
+        }
+        val installer = RootInstaller(executor)
+        val result = installer.executeRootInstall(
+            packageName = "com.example.downgrade",
+            parts = listOf(InstallPart("base.apk", 4L) { ByteArrayInputStream("BASE".toByteArray()) })
+        )
+        assertFalse(result.success)
+        assertEquals(InstallFailureReason.VERSION_DOWNGRADE, result.failureReason)
+    }
+
+    @Test
+    fun `SessionInstaller does not fall back to PackageInstaller on ShizukuPmFailureException and emits root fallback snack`() = runBlocking {
+        // Case A: ShizukuPmFailureException (terminal pm error) -> NO fallback
+        run {
+            val prefs = Prefs(InMemoryPrefsBackend()).apply { useShizukuInstaller.put(true) }
+            val installLog = InstallLog()
+            var fallbackCalled = false
+            val notices = mutableListOf<Int>()
+            val bridge = object : ShizukuBridge {
+                override fun isPackageInstalled() = true
+                override fun pingBinder() = true
+                override fun isPermissionGranted() = true
+                override fun requestPermission(requestCode: Int) = Unit
+                override fun observeEvents(onPermissionResult: (Boolean) -> Unit, onBinderChanged: () -> Unit): () -> Unit = {}
+                override suspend fun awaitPermissionResult(timeoutMs: Long) = true
+                override fun executeShizukuInstall(id: Int, packageName: String, parts: List<InstallPart>, allowDowngrade: Boolean): Boolean {
+                    throw ShizukuPmFailureException(
+                        reason = InstallFailureReason.VERSION_DOWNGRADE,
+                        message = "Failure [INSTALL_FAILED_VERSION_DOWNGRADE]"
+                    )
+                }
+            }
+            val emitted = async(start = CoroutineStart.UNDISPATCHED) {
+                installLog.status().first()
+            }
+            val installer = SessionInstaller(
+                context = null,
+                installLog = installLog,
+                prefs = prefs,
+                shizukuBridgeOverride = bridge,
+                packageInstallerFallbackOverride = { _, _, _ -> fallbackCalled = true; true },
+                onFallbackNotice = { notices += it }
+            )
+
+            val ok = installer.installParts(11, "com.example.pmfail", listOf(InstallPart("base.apk", 3L) { ByteArrayInputStream("APK".toByteArray()) }))
+            assertFalse(ok)
+            assertFalse(fallbackCalled)
+            assertTrue(notices.isEmpty())
+            val status = emitted.await()
+            assertEquals(InstallFailureReason.VERSION_DOWNGRADE, status.failureReason)
+        }
+
+        // Case B: Shizuku generic IOException -> DOES fall back to PackageInstaller
+        run {
+            val prefs = Prefs(InMemoryPrefsBackend()).apply { useShizukuInstaller.put(true) }
+            val notices = mutableListOf<Int>()
+            var fallbackCalled = false
+            val bridge = object : ShizukuBridge {
+                override fun isPackageInstalled() = true
+                override fun pingBinder() = true
+                override fun isPermissionGranted() = true
+                override fun requestPermission(requestCode: Int) = Unit
+                override fun observeEvents(onPermissionResult: (Boolean) -> Unit, onBinderChanged: () -> Unit): () -> Unit = {}
+                override suspend fun awaitPermissionResult(timeoutMs: Long) = true
+                override fun executeShizukuInstall(id: Int, packageName: String, parts: List<InstallPart>, allowDowngrade: Boolean): Boolean {
+                    throw IOException("Shizuku binder disconnected")
+                }
+            }
+            val installer = SessionInstaller(
+                context = null,
+                installLog = InstallLog(),
+                prefs = prefs,
+                shizukuBridgeOverride = bridge,
+                packageInstallerFallbackOverride = { _, _, _ -> fallbackCalled = true; true },
+                onFallbackNotice = { notices += it }
+            )
+            assertTrue(installer.installParts(12, "com.example.binder", listOf(InstallPart("base.apk", 3L) { ByteArrayInputStream("APK".toByteArray()) })))
+            assertTrue(fallbackCalled)
+            assertEquals(listOf(R.string.shizuku_fallback_not_running), notices)
+        }
+
+        // Case C: Root enabled but su unavailable -> emits root fallback notice before PackageInstaller fallback
+        run {
+            val prefs = Prefs(InMemoryPrefsBackend()).apply { useRootInstaller.put(true) }
+            val notices = mutableListOf<Int>()
+            var fallbackCalled = false
+            val deniedRoot = RootInstaller(object : RootShellExecutor {
+                override fun runCommand(command: String) = RootCommandOutput(1, "su denied")
+                override fun pipeToCommand(command: String, input: InputStream) = RootCommandOutput(1, "su denied")
+                override fun runProbeCommand(command: String, timeoutSeconds: Long) = RootCommandOutput(1, "su denied")
+            })
+            val installer = SessionInstaller(
+                context = null,
+                installLog = InstallLog(),
+                prefs = prefs,
+                packageInstallerFallbackOverride = { _, _, _ -> fallbackCalled = true; true },
+                onFallbackNotice = { notices += it },
+                rootInstallerOverride = deniedRoot
+            )
+            assertTrue(installer.installParts(13, "com.example.noroot", listOf(InstallPart("base.apk", 3L) { ByteArrayInputStream("APK".toByteArray()) })))
+            assertTrue(fallbackCalled)
+            assertEquals(listOf(R.string.root_fallback_unavailable), notices)
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. DownloadCoordinator worker errors, cancellation, drainActiveQueue, Manifest
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `DownloadCoordinator logs enqueue failure to AppJournal, emits workerIssueEvents, and moves tasks on cancellation`() = runBlocking {
+        val journal = AppJournal(journalFile = null)
+        AppJournal.registerShared(journal)
+
+        val baseDir = tempFolder.newFolder("w5_coord_base")
+        val cacheDir = tempFolder.newFolder("w5_coord_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val okHttp = OkHttpClient.Builder().build()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val installLog = InstallLog()
+
+        // 1. Enqueue failure surfaces via AppJournal + workerIssueEvents + failedBatchUpdatesFlow
+        val failingCoord = DownloadCoordinator(
+            context = fakeContext,
+            downloader = Downloader(okHttp, okHttp),
+            installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs),
+            installLog = installLog,
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeContext),
+            prefs = prefs,
+            apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
+            repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
+            notificationManager = DownloadNotificationManager(fakeContext),
+            workSchedulerOverride = { _, _ -> throw IllegalStateException("Simulated WorkManager failure") }
+        )
+
+        val issueDeferred = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeout(3_000L) { failingCoord.workerIssueEvents.first() }
+        }
+        val sampleUpdate = AppUpdate(
+            id = 401,
+            name = "Worker Test App",
+            packageName = "com.example.workertest",
+            version = "2.0.0",
+            oldVersion = "1.0.0",
+            versionCode = 20L,
+            oldVersionCode = 10L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/app/releases/download/v2.0.0/app.apk")
+        )
+        failingCoord.enqueue(sampleUpdate)
+
+        val issue: DownloadWorkerIssue = issueDeferred.await()
+        assertEquals(DownloadWorkerIssueType.WORKER_ENQUEUE_FAILED, issue.type)
+        assertTrue(journal.entries().any { it.contains("DownloadWorker") && it.contains("Simulated WorkManager failure") })
+        assertEquals(listOf("com.example.workertest"), failingCoord.failedBatchUpdatesFlow.value.map { it.packageName })
+        assertTrue(failingCoord.activeTasksFlow.value.isEmpty())
+
+        // 2. Worker cancellation moves incomplete tasks to failedBatchUpdatesFlow and preserves .ready cache
+        val staging402 = DownloadStorageManager.getStagingDir(fakeContext, 402).apply { mkdirs() }
+        File(staging402, "base.apk").writeBytes("cached-apk".toByteArray())
+        Downloader.markStagingReady(staging402, 30L)
+        val unready403 = DownloadStorageManager.getStagingDir(fakeContext, 403).apply { mkdirs() }
+        File(unready403, "base.apk.part").writeBytes("partial".toByteArray())
+
+        val cancelCoord = DownloadCoordinator(
+            context = fakeContext,
+            downloader = Downloader(okHttp, okHttp),
+            installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs),
+            installLog = installLog,
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeContext),
+            prefs = prefs,
+            apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
+            repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
+            notificationManager = DownloadNotificationManager(fakeContext),
+            workSchedulerOverride = { _, _ -> /* Worker does not auto-drain yet */ }
+        )
+        cancelCoord.enqueueBatch(
+            listOf(
+                sampleUpdate.copy(id = 402, packageName = "com.example.cached", versionCode = 30L),
+                sampleUpdate.copy(id = 403, packageName = "com.example.partial", versionCode = 40L)
+            )
+        )
+        assertEquals(2, cancelCoord.activeTasksFlow.value.size)
+
+        val cancelIssueDeferred = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeout(3_000L) { cancelCoord.workerIssueEvents.first() }
+        }
+        cancelCoord.onWorkerCancelled()
+        val cancelIssue = cancelIssueDeferred.await()
+        assertEquals(DownloadWorkerIssueType.WORKER_INTERRUPTED, cancelIssue.type)
+        assertEquals(
+            setOf("com.example.cached", "com.example.partial"),
+            cancelCoord.failedBatchUpdatesFlow.value.map { it.packageName }.toSet()
+        )
+        assertTrue(cancelCoord.activeTasksFlow.value.isEmpty())
+        val deadline = System.currentTimeMillis() + 3_000L
+        while (unready403.exists() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20)
+        }
+        assertTrue("Verified .ready staging dir must be kept on worker cancel", staging402.exists())
+        assertFalse("Unready partial staging dir must be cleaned up", unready403.exists())
+    }
+
+    @Test
+    fun `AndroidManifest removes unused RUN_USER_INITIATED_JOBS permission`() {
+        val manifest = File("src/main/AndroidManifest.xml").takeIf { it.exists() }
+            ?: File("app/src/main/AndroidManifest.xml")
+        assertTrue(manifest.exists())
+        val text = manifest.readText()
+        assertFalse(text.contains("RUN_USER_INITIATED_JOBS"))
+        assertTrue(text.contains("FOREGROUND_SERVICE_DATA_SYNC"))
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. forceImmediate, typed abort notifications, and retryPackagesByName
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `ShizukuAutoUpdateRunner honors forceImmediate when autoInstallUpdates is false and aborts with typed reason`() = runBlocking {
+        val tempDir = tempFolder.newFolder("w5_autoupdate")
+        val okHttp = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("apk-bytes".toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                    .build()
+            }
+            .build()
+        val downloader = Downloader(okHttp, okHttp)
+        val apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L)
+
+        val update = AppUpdate(
+            name = "Force App",
+            packageName = "org.example.force",
+            version = "2.0.0",
+            oldVersion = "1.0.0",
+            versionCode = 20L,
+            oldVersionCode = 10L,
+            source = GitHubSource,
+            link = Link.Url("https://releases.example.org/force.apk"),
+            id = 555
+        )
+
+        // 1. forceImmediate = true installs even when autoInstallUpdates = false
+        run {
+            val prefs = Prefs(InMemoryPrefsBackend()).apply {
+                useShizukuInstaller.put(true)
+                autoInstallUpdates.put(false)
+            }
+            val bridge = FakeShizukuBridge(binderRunning = true, permissionGranted = true)
+            val notifier = RecordingNotifier()
+            val installer = SessionInstaller(context = null, installLog = InstallLog(), prefs = prefs, shizukuBridgeOverride = bridge)
+            val runner = ShizukuAutoUpdateRunner(tempDir, prefs, downloader, apkMirrorResolver, installer, notifier)
+
+            val summary = runner.execute(listOf(update), forceImmediate = true)
+            assertEquals(listOf("org.example.force"), summary.updatedPackages)
+            assertNull(notifier.abortedReason)
+        }
+
+        // 2. forceImmediate = true with missing Shizuku permission sends SHIZUKU_PERMISSION_MISSING abort (no Install All loop)
+        run {
+            val prefs = Prefs(InMemoryPrefsBackend()).apply {
+                useShizukuInstaller.put(true)
+                autoInstallUpdates.put(false)
+            }
+            val bridge = FakeShizukuBridge(binderRunning = true, permissionGranted = false)
+            val notifier = RecordingNotifier()
+            val installer = SessionInstaller(context = null, installLog = InstallLog(), prefs = prefs, shizukuBridgeOverride = bridge)
+            val runner = ShizukuAutoUpdateRunner(tempDir, prefs, downloader, apkMirrorResolver, installer, notifier)
+
+            val summary = runner.execute(listOf(update), forceImmediate = true)
+            assertTrue(summary.updatedPackages.isEmpty())
+            assertEquals(AutoUpdateAbortReason.SHIZUKU_PERMISSION_MISSING, notifier.abortedReason)
+            assertNull(notifier.standardCount)
+        }
+
+        // 3. forceImmediate = true with Root enabled but su missing sends ROOT_UNAVAILABLE
+        run {
+            val prefs = Prefs(InMemoryPrefsBackend()).apply {
+                useRootInstaller.put(true)
+                autoInstallUpdates.put(false)
+            }
+            val deniedRoot = RootInstaller(object : RootShellExecutor {
+                override fun runCommand(command: String) = RootCommandOutput(1, "denied")
+                override fun pipeToCommand(command: String, input: InputStream) = RootCommandOutput(1, "denied")
+                override fun runProbeCommand(command: String, timeoutSeconds: Long) = RootCommandOutput(1, "denied")
+            })
+            val notifier = RecordingNotifier()
+            val installer = SessionInstaller(context = null, installLog = InstallLog(), prefs = prefs, rootInstallerOverride = deniedRoot)
+            val runner = ShizukuAutoUpdateRunner(tempDir, prefs, downloader, apkMirrorResolver, installer, notifier)
+
+            val summary = runner.execute(listOf(update), forceImmediate = true)
+            assertTrue(summary.updatedPackages.isEmpty())
+            assertEquals(AutoUpdateAbortReason.ROOT_UNAVAILABLE, notifier.abortedReason)
+            assertNull(notifier.standardCount)
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Safe settings launcher & Self-Update permission preflight
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `SessionInstaller openInstallPermissionSettings falls back to App Details and returns false when all intents fail`() {
+        val launchedActions = mutableListOf<String>()
+        val fallbackContext = object : ContextWrapper(null) {
+            override fun getPackageName(): String = "com.apkup"
+        }
+        val opened = SessionInstaller.openInstallPermissionSettingsWithStarter(fallbackContext) { _, action, pkg ->
+            assertEquals("com.apkup", pkg)
+            launchedActions += action
+            if (action == Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES) {
+                throw ActivityNotFoundException("No unknown apps handler")
+            }
+        }
+        assertTrue(opened)
+        assertEquals(
+            listOf(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Settings.ACTION_APPLICATION_DETAILS_SETTINGS),
+            launchedActions
+        )
+
+        val brokenContext = object : ContextWrapper(null) {
+            override fun getPackageName(): String = "com.apkup"
+            override fun startActivity(intent: Intent?) {
+                throw ActivityNotFoundException("Settings disabled")
+            }
+        }
+        assertFalse(SessionInstaller.openInstallPermissionSettings(brokenContext))
+        assertFalse(SessionInstaller.openAppInfoSettings(brokenContext))
+    }
+
+    @Test
+    fun `MainViewModel startSelfUpdate aborts before download when install permission is missing`() = runBlocking {
+        val baseDir = tempFolder.newFolder("w5_self_base")
+        val cacheDir = tempFolder.newFolder("w5_self_cache")
+        val downloadCalls = AtomicInteger(0)
+        val okHttp = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                downloadCalls.incrementAndGet()
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("apk".toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                    .build()
+            }
+            .build()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val fakeCtx = createFakeContext(baseDir, cacheDir)
+        val installer = SessionInstaller(
+            context = fakeCtx,
+            installLog = InstallLog(),
+            prefs = prefs,
+            canRequestPackageInstallsOverride = { false }
+        )
+        val mainVm = MainViewModel(
+            prefs = prefs,
+            downloader = Downloader(okHttp, okHttp),
+            sessionInstaller = installer,
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeCtx)
+        )
+        val permissionPromptCount = AtomicInteger(0)
+        val info = SelfUpdateInfo(
+            versionName = "1.48.0",
+            tagName = "v1.48.0",
+            releaseNotes = "",
+            downloadUrl = "https://github.com/DurchEins/apkup/releases/download/v1.48.0/ApkUp.apk",
+            apkSize = 1024L
+        )
+
+        mainVm.startSelfUpdate(info, fakeCtx) {
+            permissionPromptCount.incrementAndGet()
+        }.join()
+
+        assertEquals(1, permissionPromptCount.get())
+        assertEquals(0, downloadCalls.get())
+    }
+
+    @Test
+    fun `UpdatesViewModel retryPackagesByName handles empty or non-matching packages cleanly`() = runBlocking {
+        val baseDir = tempFolder.newFolder("w5_vm_base")
+        val cacheDir = tempFolder.newFolder("w5_vm_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val httpClient = OkHttpClient.Builder().build()
+        val gson = Gson()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val downloader = Downloader(httpClient, httpClient)
+        val installLog = InstallLog()
+        val snackBar = SnackBar()
+        val stringer = Stringer(fakeContext)
+        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs)
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val resolver = ApkMirrorResolver(client = httpClient, minDelayMs = 0L)
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = downloader,
+            installer = installer,
+            installLog = installLog,
+            snackBar = snackBar,
+            stringer = stringer,
+            prefs = prefs,
+            apkMirrorResolver = resolver,
+            repoMappingManager = mappingManager,
+            notificationManager = DownloadNotificationManager(fakeContext)
+        )
+        val appsRepo = AppsRepository(context = fakeContext, prefs = prefs)
+        val apkMirrorService = Retrofit.Builder()
+            .client(httpClient)
+            .baseUrl("https://www.apkmirror.com")
+            .addConverterFactory(GsonConverterFactory.create(gson))
+            .build()
+            .create(ApkMirrorService::class.java)
+        val updatesRepo = UpdatesRepository(
+            appsRepository = appsRepo,
+            apkMirrorRepository = ApkMirrorRepository(apkMirrorService, fakeContext.packageManager, httpClient),
+            playRepository = PlayRepository(
+                fakeContext,
+                PlayHttpClient(Cache(tempFolder.newFolder("w5_play_cache"), 1024L * 1024L)),
+                gson,
+                prefs
+            ),
+            izzyOnDroidRepository = IzzyOnDroidRepository(fakeContext, httpClient, gson, prefs, mappingManager),
+            gitHubRepository = GitHubRepository(fakeContext, httpClient, gson, prefs, mappingManager),
+            gitLabRepository = GitLabRepository(fakeContext, httpClient, gson, prefs, mappingManager),
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+        val vm = UpdatesViewModel(
+            updatesRepository = updatesRepo,
+            installer = installer,
+            prefs = prefs,
+            badger = Badger(),
+            downloader = downloader,
+            snackBar = snackBar,
+            stringer = stringer,
+            installLog = installLog,
+            context = fakeContext,
+            apkMirrorResolver = resolver,
+            downloadCoordinator = coordinator
+        )
+
+        // Seed cached snapshot so restoreCacheImmediately returns non-empty updates without network
+        val cachedUpdate = AppUpdate(
+            id = 777,
+            name = "Other App",
+            packageName = "com.example.other",
+            version = "2.0.0",
+            oldVersion = "1.0.0",
+            versionCode = 20L,
+            oldVersionCode = 10L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/other/releases/download/v2.0.0/app.apk")
+        )
+        updatesRepo.saveSnapshotToCache(
+            com.apkup.data.ui.UpdateCheckResult(
+                updates = listOf(cachedUpdate),
+                successfulRequests = 1,
+                failedRequests = 0,
+                totalApps = 1
+            )
+        )
+        assertTrue(vm.restoreCacheImmediately())
+
+        vm.retryPackagesByName(listOf("com.example.missing"))
+        Thread.sleep(50)
+        assertTrue(coordinator.activeTasksFlow.value.isEmpty())
+    }
+
+    private fun createStubResources(): Resources {
+        @Suppress("DEPRECATION")
+        return object : Resources(null, null, null) {
+            override fun getString(id: Int): String = "stub"
+            override fun getString(id: Int, vararg formatArgs: Any?): String = "stub"
+        }
+    }
+
+    private fun createFakeContext(baseDir: File, cacheDir: File): Context {
+        val stubResources = createStubResources()
+        return object : ContextWrapper(null) {
+            override fun getApplicationContext(): Context = this
+            override fun getPackageName(): String = "com.apkup"
+            override fun getFilesDir(): File = baseDir
+            override fun getNoBackupFilesDir(): File = baseDir
+            override fun getCacheDir(): File = cacheDir
+            override fun getSystemService(name: String): Any? = null
+            override fun getResources(): Resources = stubResources
+        }
+    }
+
+    private class RecordingNotifier : AutoUpdateNotifier {
+        var standardCount: Int? = null
+        var abortedReason: AutoUpdateAbortReason? = null
+        var summaryManualPackages: List<String>? = null
+
+        override fun showUpdateNotification(num: Int) {
+            standardCount = num
+        }
+
+        override fun showAutoUpdateSummaryNotification(
+            updatedAppNames: List<String>,
+            manualRequiredAppNames: List<String>
+        ) = Unit
+
+        override fun showAutoUpdateSummaryNotification(
+            updatedAppNames: List<String>,
+            manualRequiredAppNames: List<String>,
+            manualRequiredPackageNames: List<String>
+        ) {
+            summaryManualPackages = manualRequiredPackageNames
+        }
+
+        override fun showAutoUpdateAbortedNotification(reason: AutoUpdateAbortReason) {
+            abortedReason = reason
+        }
+    }
+
+    private class FakeShizukuBridge(
+        private val binderRunning: Boolean,
+        private val permissionGranted: Boolean
+    ) : ShizukuBridge {
+        override fun isPackageInstalled() = true
+        override fun pingBinder() = binderRunning
+        override fun isPermissionGranted() = permissionGranted
+        override fun requestPermission(requestCode: Int) = Unit
+        override fun observeEvents(onPermissionResult: (Boolean) -> Unit, onBinderChanged: () -> Unit): () -> Unit = {}
+        override suspend fun awaitPermissionResult(timeoutMs: Long) = permissionGranted
+        override fun executeShizukuInstall(
+            id: Int,
+            packageName: String,
+            parts: List<InstallPart>,
+            allowDowngrade: Boolean
+        ): Boolean {
+            parts.forEach { it.openStream()?.use { stream -> stream.readBytes() } }
+            return true
+        }
+    }
+}

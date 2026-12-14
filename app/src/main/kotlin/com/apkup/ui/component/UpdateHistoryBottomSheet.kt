@@ -61,7 +61,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.core.net.toUri
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
@@ -122,16 +124,20 @@ fun UpdateHistoryBottomSheet(
         contract = ActivityResultContracts.CreateDocument("text/csv")
     ) { destUri ->
         if (destUri != null) {
-            val ok = runCatching {
-                context.contentResolver.openOutputStream(destUri)?.use { out ->
-                    out.write(com.apkup.util.formatUpdateHistoryCsv(entries).toByteArray(Charsets.UTF_8))
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(destUri)?.use { out ->
+                            out.write(com.apkup.util.formatUpdateHistoryCsv(entries).toByteArray(Charsets.UTF_8))
+                        } ?: error("Output stream unavailable")
+                    }.isSuccess
                 }
-            }.isSuccess
-            Toast.makeText(
-                context,
-                resources.getString(if (ok) R.string.apk_save_success else R.string.apk_save_error, destUri.lastPathSegment ?: "CSV"),
-                Toast.LENGTH_SHORT
-            ).show()
+                Toast.makeText(
+                    context,
+                    resources.getString(if (ok) R.string.apk_save_success else R.string.apk_save_error, destUri.lastPathSegment ?: "CSV"),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 
@@ -139,32 +145,43 @@ fun UpdateHistoryBottomSheet(
         contract = ActivityResultContracts.CreateDocument("text/markdown")
     ) { destUri ->
         if (destUri != null) {
-            val ok = runCatching {
-                context.contentResolver.openOutputStream(destUri)?.use { out ->
-                    out.write(com.apkup.util.formatUpdateHistoryMarkdown(entries).toByteArray(Charsets.UTF_8))
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(destUri)?.use { out ->
+                            out.write(com.apkup.util.formatUpdateHistoryMarkdown(entries).toByteArray(Charsets.UTF_8))
+                        } ?: error("Output stream unavailable")
+                    }.isSuccess
                 }
-            }.isSuccess
-            Toast.makeText(
-                context,
-                resources.getString(if (ok) R.string.apk_save_success else R.string.apk_save_error, destUri.lastPathSegment ?: "Markdown"),
-                Toast.LENGTH_SHORT
-            ).show()
+                Toast.makeText(
+                    context,
+                    resources.getString(if (ok) R.string.apk_save_success else R.string.apk_save_error, destUri.lastPathSegment ?: "Markdown"),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
     var searchQuery by remember { mutableStateOf("") }
     var filterMode by remember { mutableStateOf(UpdateHistoryFilterMode.ALL) }
     var selectedSourceName by remember { mutableStateOf<String?>(null) }
 
+    var backupMetaByPackage by remember {
+        mutableStateOf<Map<String, com.apkup.util.RollbackBackupMeta>>(emptyMap())
+    }
+    LaunchedEffect(rollbackManager, entries) {
+        backupMetaByPackage = rollbackManager.listAllBackupsByPackage()
+    }
+
     val availableSources = remember(entries) {
         entries.map { it.sourceName }.filter { it.isNotBlank() }.distinct()
     }
-    val filteredEntries = remember(entries, searchQuery, filterMode, selectedSourceName) {
+    val filteredEntries = remember(entries, searchQuery, filterMode, selectedSourceName, backupMetaByPackage) {
         filterUpdateHistoryEntries(
             entries = entries,
             query = searchQuery,
             filterMode = filterMode,
             selectedSourceName = selectedSourceName,
-            hasBackup = { pkg -> rollbackManager.getBackupMeta(pkg) != null },
+            hasBackup = { pkg -> backupMetaByPackage.containsKey(pkg) },
             resolveAppName = { entry ->
                 entry.appName.ifBlank { context.getAppName(entry.packageName).ifBlank { entry.packageName } }
             }
@@ -177,13 +194,15 @@ fun UpdateHistoryBottomSheet(
         val pkg = pendingExportPkg
         pendingExportPkg = null
         if (destUri != null && pkg != null) {
-            val ok = rollbackManager.exportBackupToUri(pkg, destUri)
-            val toastText = if (ok) {
-                resources.getString(R.string.apk_save_success, destUri.lastPathSegment ?: "APK")
-            } else {
-                resources.getString(R.string.apk_save_error)
+            scope.launch {
+                val ok = rollbackManager.exportBackupToUriAsync(pkg, destUri)
+                val toastText = if (ok) {
+                    resources.getString(R.string.apk_save_success, destUri.lastPathSegment ?: "APK")
+                } else {
+                    resources.getString(R.string.apk_save_error)
+                }
+                Toast.makeText(context, toastText, Toast.LENGTH_SHORT).show()
             }
-            Toast.makeText(context, toastText, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -498,9 +517,7 @@ fun UpdateHistoryBottomSheet(
                                 ?: updatesViewModel.getCustomRepoBinding(entry.packageName)
                             entry.effectivePreviousVersionUrl(binding)
                         }
-                        val backupMeta = remember(entry.packageName, entries.size) {
-                            rollbackManager.getBackupMeta(entry.packageName)
-                        }
+                        val backupMeta = backupMetaByPackage[entry.packageName]
                         UpdateHistoryCard(
                             entry = entry,
                             displayAppName = displayAppName,
@@ -541,7 +558,12 @@ fun UpdateHistoryBottomSheet(
     }
 
     selectedRollbackPair?.let { (appLabel, meta) ->
-        val isRootActive = updatesViewModel.isRootReady()
+        var isRootActive by remember(meta.packageName) { mutableStateOf(false) }
+        LaunchedEffect(meta.packageName) {
+            isRootActive = withContext(Dispatchers.IO) {
+                updatesViewModel.isRootReady()
+            }
+        }
         val currentVersionLabel = remember(entries, meta.packageName) {
             entries.firstOrNull { it.packageName == meta.packageName }?.newVersion.orEmpty()
         }
@@ -637,8 +659,12 @@ fun UpdateHistoryBottomSheet(
                     if (isRootActive) {
                         Button(
                             onClick = {
-                                val target = rollbackManager.getBackupTargetFileOrDir(meta.packageName) ?: return@Button
                                 scope.launch {
+                                    val target = rollbackManager.getBackupTargetFileOrDirAsync(meta.packageName)
+                                    if (target == null) {
+                                        rollbackStatusHint = resources.getString(R.string.rollback_failed_generic)
+                                        return@launch
+                                    }
                                     val res = updatesViewModel.executeRollback(meta.packageName, target, cleanReinstallWithRoot = false)
                                     if (res.success) {
                                         Toast.makeText(
@@ -658,8 +684,12 @@ fun UpdateHistoryBottomSheet(
                         }
                         OutlinedButton(
                             onClick = {
-                                val target = rollbackManager.getBackupTargetFileOrDir(meta.packageName) ?: return@OutlinedButton
                                 scope.launch {
+                                    val target = rollbackManager.getBackupTargetFileOrDirAsync(meta.packageName)
+                                    if (target == null) {
+                                        rollbackStatusHint = resources.getString(R.string.rollback_failed_generic)
+                                        return@launch
+                                    }
                                     val res = updatesViewModel.executeRollback(meta.packageName, target, cleanReinstallWithRoot = true)
                                     if (res.success) {
                                         Toast.makeText(
@@ -692,20 +722,39 @@ fun UpdateHistoryBottomSheet(
                         }
                         Button(
                             onClick = {
-                                val target = rollbackManager.getBackupTargetFileOrDir(meta.packageName) ?: return@Button
                                 scope.launch {
-                                    val res = updatesViewModel.executeRollback(meta.packageName, target, cleanReinstallWithRoot = false)
-                                    if (res.success) {
-                                        Toast.makeText(
-                                            context,
-                                            resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                        selectedRollbackPair = null
-                                    } else {
-                                        rollbackStatusHint = res.details.takeIf { it.isNotBlank() }
-                                            ?: resources.getString(R.string.rollback_failed_generic)
-                                    }
+                                    runNonRootRollbackWithPreflight(
+                                        canProceedWithInstall = {
+                                            withContext(Dispatchers.IO) {
+                                                updatesViewModel.canProceedWithInstall()
+                                            }
+                                        },
+                                        onMissingInstallPermission = {
+                                            updatesViewModel.triggerInstallPermissionPrompt()
+                                        },
+                                        resolveBackupTarget = {
+                                            rollbackManager.getBackupTargetFileOrDirAsync(meta.packageName)
+                                        },
+                                        executeRollback = { target ->
+                                            updatesViewModel.executeRollback(
+                                                meta.packageName,
+                                                target,
+                                                cleanReinstallWithRoot = false
+                                            )
+                                        },
+                                        onSuccess = {
+                                            Toast.makeText(
+                                                context,
+                                                resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                            selectedRollbackPair = null
+                                        },
+                                        onFailure = { details ->
+                                            rollbackStatusHint = details
+                                                ?: resources.getString(R.string.rollback_failed_generic)
+                                        }
+                                    )
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -1021,4 +1070,29 @@ private fun resolveHistorySourceDisplay(sourceName: String): Pair<String, Int?> 
     sourceName.equals(CustomFDroidSource.name, ignoreCase = true) ->
         stringResource(R.string.source_custom_fdroid) to R.drawable.ic_izzy
     else -> sourceName to null
+}
+
+internal suspend fun runNonRootRollbackWithPreflight(
+    canProceedWithInstall: suspend () -> Boolean,
+    onMissingInstallPermission: () -> Unit,
+    resolveBackupTarget: suspend () -> java.io.File?,
+    executeRollback: suspend (java.io.File) -> com.apkup.util.RollbackInstallResult,
+    onSuccess: () -> Unit,
+    onFailure: (String?) -> Unit
+) {
+    if (!canProceedWithInstall()) {
+        onMissingInstallPermission()
+        return
+    }
+    val target = resolveBackupTarget()
+    if (target == null) {
+        onFailure(null)
+        return
+    }
+    val res = executeRollback(target)
+    if (res.success) {
+        onSuccess()
+    } else {
+        onFailure(res.details.takeIf { it.isNotBlank() })
+    }
 }

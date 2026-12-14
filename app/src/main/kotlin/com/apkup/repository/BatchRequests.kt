@@ -52,7 +52,8 @@ internal suspend fun <Input, Output> requestConcurrentBatches(
 	onFailure: (Exception) -> Unit = {},
 	onBatchSuccess: suspend (List<Input>) -> Unit = {},
 	workerStaggerMs: Long = 0L,
-	dispatcher: CoroutineDispatcher = Dispatchers.IO
+	dispatcher: CoroutineDispatcher = Dispatchers.IO,
+	shouldBisectFailure: (Exception) -> Boolean = { false }
 ): BatchRequestResult<Output> = coroutineScope {
 	require(batchSize > 0) { "Batch size must be greater than zero" }
 	require(concurrency > 0) { "Concurrency must be greater than zero" }
@@ -70,30 +71,52 @@ internal suspend fun <Input, Output> requestConcurrentBatches(
 			val responses = mutableListOf<Output>()
 			var successfulRequests = 0
 			var failedRequests = 0
-			while (!stopScheduling.get()) {
-				val index = nextBatch.getAndIncrement()
-				if (index >= batches.size) break
+
+			suspend fun executeBatch(batch: List<Input>) {
+				if (batch.isEmpty() || stopScheduling.get()) return
 				val response = try {
 					try {
-						request(batches[index])
+						request(batch)
 					} catch (ioEx: java.io.IOException) {
-						if (ioEx is java.net.UnknownHostException || stopSchedulingAfterFailure(ioEx)) {
+						if (ioEx is java.net.UnknownHostException ||
+							stopSchedulingAfterFailure(ioEx) ||
+							(batch.size > 1 && shouldBisectFailure(ioEx))
+						) {
 							throw ioEx
 						}
 						delay(1500L)
-						request(batches[index])
+						request(batch)
 					}
 				} catch (cancellation: CancellationException) {
 					throw cancellation
 				} catch (exception: Exception) {
+					if (stopSchedulingAfterFailure(exception)) {
+						failedRequests++
+						onFailure(exception)
+						stopScheduling.set(true)
+						return
+					}
+					if (batch.size > 1 && shouldBisectFailure(exception)) {
+						val mid = batch.size / 2
+						executeBatch(batch.subList(0, mid).toList())
+						if (!stopScheduling.get()) {
+							executeBatch(batch.subList(mid, batch.size).toList())
+						}
+						return
+					}
 					failedRequests++
 					onFailure(exception)
-					if (stopSchedulingAfterFailure(exception)) stopScheduling.set(true)
-					continue
+					return
 				}
 				responses += response
 				successfulRequests++
-				onBatchSuccess(batches[index])
+				onBatchSuccess(batch)
+			}
+
+			while (!stopScheduling.get()) {
+				val index = nextBatch.getAndIncrement()
+				if (index >= batches.size) break
+				executeBatch(batches[index])
 			}
 			BatchRequestResult(responses, successfulRequests, failedRequests)
 		}

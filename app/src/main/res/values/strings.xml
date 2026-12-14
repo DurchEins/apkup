@@ -77,6 +77,8 @@
     <string name="settings_shizuku_installer">Use Shizuku for background installs</string>
     <string name="shizuku_fallback_not_running">Shizuku service unreachable – using standard installer.</string>
     <string name="shizuku_fallback_no_permission">Shizuku permission denied – using standard installer.</string>
+    <string name="root_fallback_unavailable">Root (su) unavailable – using standard installer.</string>
+    <string name="root_fallback_failed">Root install failed – using standard installer.</string>
     <string name="shizuku_setup_title">Set up Shizuku</string>
     <string name="shizuku_setup_explanation">Shizuku enables automatic background installations without root via Wireless Debugging.</string>
     <string name="shizuku_setup_reboot_notice">Important for non-root devices: Due to Android security restrictions, the Shizuku service must be briefly restarted via Wireless Debugging after each full device reboot.</string>
@@ -285,6 +287,9 @@
     <string name="permission_install_unknown_apps_message">To install updates directly, ApkUp requires the system permission \"Install unknown apps\".</string>
     <string name="permission_install_unknown_apps_button">Enable in settings</string>
     <string name="permission_install_unknown_apps_later">Later</string>
+    <string name="permission_install_restricted_settings_hint">Android 13+ note: If the toggle is greyed out, open App Info, tap the ⋮ menu in the top-right corner, and choose "Allow restricted settings".</string>
+    <string name="permission_open_app_info_button">Open App Info</string>
+    <string name="permission_open_settings_failed">Could not open system settings on this device.</string>
 
     <!-- Foreground Download & Install Worker -->
     <string name="notification_channel_downloads">Downloads &amp; Installations</string>
@@ -972,4 +977,22 @@
     <string name="link_repo_auto_detect_forge_error">%1$s unavailable — showing results from other sources.</string>
     <string name="link_repo_auto_detect_undo">Undo</string>
     <string name="link_repo_auto_detect_undone_snack">Repository link restored for %1$s</string>
+    <string name="install_failure_version_downgrade">%1$s could not be updated because an older version cannot replace a newer one.</string>
+    <string name="install_failure_storage_full">%1$s could not be installed because device storage is full.</string>
+    <string name="install_failure_compatibility">%1$s is not compatible with this device.</string>
+    <string name="install_failure_low_target_sdk">%1$s was blocked by Android due to an outdated target SDK.</string>
+    <string name="warning_shizuku_permission_title">Shizuku permission missing</string>
+    <string name="warning_shizuku_permission_subtitle">Tap to grant ApkUp access in Shizuku</string>
+    <string name="warning_root_title">Root (su) access unavailable</string>
+    <string name="warning_root_subtitle">Check your root manager or tap to re-verify su</string>
+    <string name="download_worker_foreground_blocked">Background download blocked by Android — keep ApkUp open or tap Retry.</string>
+    <string name="download_worker_enqueue_failed">Could not start download worker. Please try again.</string>
+    <string name="download_worker_interrupted">Background download was interrupted by the system. You can retry failed updates.</string>
+    <string name="notification_auto_update_aborted_title">Background update stopped</string>
+    <string name="notification_auto_update_paused_title">Background update paused</string>
+    <string name="notification_auto_update_abort_shizuku_not_running">Shizuku service is not running. Start Shizuku or update inside ApkUp.</string>
+    <string name="notification_auto_update_abort_shizuku_permission">Shizuku permission is missing. Open ApkUp to authorize Shizuku.</string>
+    <string name="notification_auto_update_abort_root_unavailable">Root (su) access is unavailable. Check your root manager or open ApkUp.</string>
+    <string name="notification_auto_update_abort_low_battery" formatted="false">Battery is below 15% and not charging. Connect a charger and try again.</string>
+    <string name="notification_auto_update_abort_low_storage">Free storage is below 500 MB. Free up space before installing updates.</string>
 </resources>

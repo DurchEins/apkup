@@ -403,7 +403,8 @@ private fun localizedFailureReasonLabel(reason: InstallFailureReason): String = 
     InstallFailureReason.INTEGRITY_INVALID_ARCHIVE -> stringResource(R.string.install_failure_reason_archive)
     InstallFailureReason.INTEGRITY_HASH_MISMATCH -> stringResource(R.string.install_failure_reason_hash)
     InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH -> stringResource(R.string.install_failure_reason_package)
-    InstallFailureReason.INTEGRITY_DOWNGRADE -> stringResource(R.string.install_failure_reason_downgrade)
+    InstallFailureReason.INTEGRITY_DOWNGRADE,
+    InstallFailureReason.VERSION_DOWNGRADE -> stringResource(R.string.install_failure_reason_downgrade)
     InstallFailureReason.COMPATIBILITY_ERROR -> stringResource(R.string.install_failure_reason_compat)
     InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> stringResource(R.string.install_failure_reason_low_target_sdk)
     InstallFailureReason.SAVE_APK_FAILED -> stringResource(R.string.install_failure_reason_save)

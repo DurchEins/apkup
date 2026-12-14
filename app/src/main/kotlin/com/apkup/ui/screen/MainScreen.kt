@@ -133,6 +133,7 @@ import com.apkup.ui.theme.THEME_ACCESSIBILITY
 import com.apkup.util.Badger
 import com.apkup.data.snack.SnackVisualType
 import com.apkup.data.snack.TextSnack
+import com.apkup.util.SessionInstaller
 import com.apkup.util.SnackBar
 import com.apkup.util.SolarScheduleCalculator
 import com.apkup.util.Themer
@@ -185,6 +186,9 @@ fun MainScreen(
                     themer.refreshSolarTheme()
                     updatesViewModel.setAppInForeground(true)
                     settingsViewModel.refreshShizukuStatus()
+                    if (settingsViewModel.rootEnabled().value) {
+                        settingsViewModel.refreshRootStatus()
+                    }
                     if (event == Lifecycle.Event.ON_RESUME && com.apkup.util.ExternalUpdateTracker.hasPending(prefs)) {
                         appsViewModel.refresh(load = false)
                     }
@@ -193,9 +197,12 @@ fun MainScreen(
                         val isBatteryIgnoring = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
                         val areNotificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
                         val hasInstallPermission = context.packageManager.canRequestPackageInstalls()
+                        val shizukuStatus = settingsViewModel.shizukuSetupStatus().value
                         val shizukuIssue = settingsViewModel.shizukuEnabled().value &&
-                            !settingsViewModel.shizukuSetupStatus().value.isBinderRunning
-                        val hasWarning = !isBatteryIgnoring || !areNotificationsEnabled || !hasInstallPermission || shizukuIssue
+                            (!shizukuStatus.isBinderRunning || !shizukuStatus.isPermissionGranted)
+                        val rootIssue = settingsViewModel.rootEnabled().value &&
+                            settingsViewModel.rootAvailable().value == false
+                        val hasWarning = !isBatteryIgnoring || !areNotificationsEnabled || !hasInstallPermission || shizukuIssue || rootIssue
                         badger.changeSettingsBadge(if (hasWarning) "!" else "")
                     }
                 }
@@ -406,18 +413,25 @@ fun MainScreen(
         }
 
         if (showPermissionDialog && !showOnboardingConsent) {
+            val openSettingsErrorText = stringResource(R.string.permission_open_settings_failed)
             InstallPermissionDialog(
                 onDismiss = { updatesViewModel.dismissInstallPermissionDialog() },
                 onOpenSettings = {
                     updatesViewModel.dismissInstallPermissionDialog()
-                    runCatching {
-                        val intent = Intent(
-                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:${context.packageName}")
-                        ).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(intent)
+                    if (!SessionInstaller.openInstallPermissionSettings(context)) {
+                        settingsViewModel.notifyTextSnack(
+                            openSettingsErrorText,
+                            SnackVisualType.ERROR
+                        )
+                    }
+                },
+                onOpenAppInfo = {
+                    updatesViewModel.dismissInstallPermissionDialog()
+                    if (!SessionInstaller.openAppInfoSettings(context)) {
+                        settingsViewModel.notifyTextSnack(
+                            openSettingsErrorText,
+                            SnackVisualType.ERROR
+                        )
                     }
                 }
             )
@@ -465,7 +479,13 @@ fun MainScreen(
         SelfUpdateDialog(
             state = selfUpdateState,
             onDismiss = { mainViewModel.dismissSelfUpdate() },
-            onConfirmUpdate = { info -> mainViewModel.startSelfUpdate(info, context) }
+            onConfirmUpdate = { info ->
+                mainViewModel.startSelfUpdate(
+                    info = info,
+                    context = context,
+                    onPermissionMissing = { updatesViewModel.triggerInstallPermissionPrompt() }
+                )
+            }
         )
 
         val pendingDeepLinkAction by mainViewModel.pendingDeepLinkAction.collectAsStateWithLifecycle()

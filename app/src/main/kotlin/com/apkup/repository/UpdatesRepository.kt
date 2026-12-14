@@ -234,18 +234,7 @@ class UpdatesRepository(
                         AppJournal.record("Updates", "$sourceName failure details: $failure")
                     }
                     val elapsedMs = SystemClock.elapsedRealtime() - sourceStartedAt
-                    if (result.failureSummary != null || (result.failedRequests > 0 && result.successfulRequests == 0)) {
-                        com.apkup.util.SourceHealthTracker.recordError(
-                            sourceName = sourceName,
-                            message = result.failureSummary ?: "Request failed (${result.failedRequests})"
-                        )
-                    } else {
-                        com.apkup.util.SourceHealthTracker.recordSuccess(
-                            sourceName = sourceName,
-                            foundUpdates = result.updates.size,
-                            durationMillis = elapsedMs
-                        )
-                    }
+                    recordSourceHealthOutcome(sourceName, result, elapsedMs)
                     if (BuildConfig.DEBUG) {
                         Log.d(
                             "UpdatesRepository",
@@ -492,6 +481,30 @@ internal fun enrichWithSourceAlternatives(
         } else {
             primary
         }
+    }
+}
+
+internal fun recordSourceHealthOutcome(
+    sourceName: String,
+    result: SourceUpdateResult<*>,
+    elapsedMs: Long,
+    nowMillis: Long = System.currentTimeMillis()
+) {
+    if (result.failureSummary != null || result.failedRequests > 0) {
+        val errorMessage = result.failureSummary?.takeIf { it.isNotBlank() }
+            ?: "${result.failedRequests} request(s) failed"
+        com.apkup.util.SourceHealthTracker.recordError(
+            sourceName = sourceName,
+            message = errorMessage,
+            nowMillis = nowMillis
+        )
+    } else {
+        com.apkup.util.SourceHealthTracker.recordSuccess(
+            sourceName = sourceName,
+            foundUpdates = result.updates.size,
+            durationMillis = elapsedMs,
+            nowMillis = nowMillis
+        )
     }
 }
 

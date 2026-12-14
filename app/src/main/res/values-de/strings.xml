@@ -76,6 +76,8 @@
     <string name="settings_shizuku_installer">Shizuku für Hintergrundinstallationen nutzen</string>
     <string name="shizuku_fallback_not_running">Shizuku-Dienst nicht erreichbar – Standard-Installer wird verwendet.</string>
     <string name="shizuku_fallback_no_permission">Shizuku-Berechtigung verweigert – Standard-Installer wird verwendet.</string>
+    <string name="root_fallback_unavailable">Root (su) nicht verfügbar – Standard-Installer wird verwendet.</string>
+    <string name="root_fallback_failed">Root-Installation fehlgeschlagen – Standard-Installer wird verwendet.</string>
     <string name="shizuku_setup_title">Shizuku einrichten</string>
     <string name="shizuku_setup_explanation">Shizuku ermöglicht automatische Hintergrundinstallationen ganz ohne Root über Drahtloses Debugging.</string>
     <string name="shizuku_setup_reboot_notice">Wichtig für Geräte ohne Root: Durch Android-Sicherheitsvorgaben muss der Shizuku-Dienst nach jedem vollständigen Neustart des Smartphones einmal kurz über das Drahtlose Debugging neu gestartet werden.</string>
@@ -278,6 +280,9 @@
     <string name="permission_install_unknown_apps_message">Um Updates direkt installieren zu können, benötigt ApkUp die Systemberechtigung „Unbekannte Apps installieren“.</string>
     <string name="permission_install_unknown_apps_button">In Einstellungen aktivieren</string>
     <string name="permission_install_unknown_apps_later">Später</string>
+    <string name="permission_install_restricted_settings_hint">Hinweis ab Android 13: Falls der Schalter ausgegraut ist, öffne die App-Info, tippe oben rechts auf das ⋮-Menü und wähle „Eingeschränkte Einstellungen zulassen“.</string>
+    <string name="permission_open_app_info_button">App-Info öffnen</string>
+    <string name="permission_open_settings_failed">Systemeinstellungen konnten auf diesem Gerät nicht geöffnet werden.</string>
 
     <!-- Foreground Download & Install Worker -->
     <string name="notification_channel_downloads">Downloads &amp; Installationen</string>
@@ -961,4 +966,22 @@
     <string name="link_repo_auto_detect_forge_error">%1$s nicht erreichbar — zeige Ergebnisse der übrigen Quellen.</string>
     <string name="link_repo_auto_detect_undo">Rückgängig</string>
     <string name="link_repo_auto_detect_undone_snack">Repository-Verknüpfung für %1$s wiederhergestellt</string>
+    <string name="install_failure_version_downgrade">%1$s konnte nicht aktualisiert werden, da eine ältere Version keine neuere ersetzen darf.</string>
+    <string name="install_failure_storage_full">%1$s konnte nicht installiert werden, da der Gerätespeicher voll ist.</string>
+    <string name="install_failure_compatibility">%1$s ist nicht mit diesem Gerät kompatibel.</string>
+    <string name="install_failure_low_target_sdk">%1$s wurde von Android wegen eines veralteten Target-SDK blockiert.</string>
+    <string name="warning_shizuku_permission_title">Shizuku-Berechtigung fehlt</string>
+    <string name="warning_shizuku_permission_subtitle">Tippen, um ApkUp den Shizuku-Zugriff zu erlauben</string>
+    <string name="warning_root_title">Root-Zugriff (su) nicht verfügbar</string>
+    <string name="warning_root_subtitle">Root-Manager prüfen oder tippen zum erneuten Test</string>
+    <string name="download_worker_foreground_blocked">Hintergrund-Download von Android blockiert – halte ApkUp geöffnet oder tippe auf Erneut versuchen.</string>
+    <string name="download_worker_enqueue_failed">Download-Worker konnte nicht gestartet werden. Bitte erneut versuchen.</string>
+    <string name="download_worker_interrupted">Hintergrund-Download wurde vom System unterbrochen. Du kannst fehlgeschlagene Updates erneut starten.</string>
+    <string name="notification_auto_update_aborted_title">Hintergrund-Update gestoppt</string>
+    <string name="notification_auto_update_paused_title">Hintergrund-Update pausiert</string>
+    <string name="notification_auto_update_abort_shizuku_not_running">Der Shizuku-Dienst läuft nicht. Starte Shizuku oder aktualisiere direkt in ApkUp.</string>
+    <string name="notification_auto_update_abort_shizuku_permission">Shizuku-Berechtigung fehlt. Öffne ApkUp, um Shizuku zu erlauben.</string>
+    <string name="notification_auto_update_abort_root_unavailable">Root-Zugriff (su) ist nicht verfügbar. Prüfe deinen Root-Manager oder öffne ApkUp.</string>
+    <string name="notification_auto_update_abort_low_battery" formatted="false">Akkustand unter 15 % und Gerät lädt nicht. Ladegerät anschließen und erneut versuchen.</string>
+    <string name="notification_auto_update_abort_low_storage">Weniger als 500 MB freier Speicher. Bitte erst Speicherplatz freigeben.</string>
 </resources>

@@ -16,7 +16,6 @@ import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.InstallOrigin
 import com.apkup.data.ui.Link
 import com.apkup.data.ui.SourceUpdateResult
-import com.apkup.data.ui.filterNewerCandidates
 import com.apkup.data.ui.getPackageNames
 import com.apkup.data.ui.canonicalizeAbi
 import com.apkup.data.ui.isCompatibleFormFactor
@@ -57,21 +56,12 @@ class ApkMirrorRepository(
     private val service: ApkMirrorService,
     @Suppress("UNUSED_PARAMETER") packageManager: PackageManager? = null,
     private val fallbackHttpClient: OkHttpClient? = null,
-    private val prefs: com.apkup.prefs.Prefs? = null
+    private val prefs: com.apkup.prefs.Prefs? = null,
+    private val deviceDpi: Int = defaultDeviceDpi(),
+    private val supportedAbis: List<String> = defaultSupportedAbis(),
+    private val arch: String = resolvePrimaryArch(supportedAbis),
+    private val api: Int = Build.VERSION.SDK_INT
 ) {
-
-    @Suppress("SENSELESS_COMPARISON")
-    private val arch = (Build.SUPPORTED_ABIS as Array<String>?).orEmpty().let { abis ->
-        when {
-            abis.contains("arm64-v8a") -> "arm64-v8a"
-            abis.contains("armeabi-v7a") -> "armeabi-v7a"
-            abis.contains("x86_64") -> "x86_64"
-            abis.contains("x86") -> "x86"
-            else -> "arm64-v8a"
-        }
-    }
-
-    private val api = Build.VERSION.SDK_INT
 
     suspend fun updates(
         apps: List<AppInstalled>,
@@ -101,7 +91,10 @@ class ApkMirrorRepository(
             request = { batch ->
                 val startedAt = SystemClock.elapsedRealtime()
                 try {
-                    val response = service.appExists(AppExistsRequest(batch, buildIgnoreList())).data
+                    @Suppress("USELESS_CAST")
+                    val response = (service.appExists(AppExistsRequest(batch, buildIgnoreList())).data as List<AppExistsResponseData?>?)
+                        .orEmpty()
+                        .filterNotNull()
                     if (BuildConfig.DEBUG) {
                         Log.d(
                             "ApkMirrorRepository",
@@ -250,39 +243,51 @@ class ApkMirrorRepository(
 
     internal fun parseUpdates(updates: List<AppExistsResponseData>, apps: List<AppInstalled>): List<AppUpdate> {
         val installedByPackage = apps.associateBy { it.packageName }
-        val installedVersions = apps.associate { it.packageName to it.versionCode }
-        val candidates = updates.asSequence()
-            .filter { it.exists == true }
-            .flatMap { data -> data.apks.asSequence().map { data to it } }
-        val newerCandidates = filterNewerCandidates(
-            candidates.toList(),
-            installedVersions,
-            packageName = { it.first.pname },
-            versionCode = { it.second.versionCode }
-        )
-        val results = newerCandidates
-            .asSequence()
-            .filter { (data, apk) -> matchesApkSignature(apk, installedByPackage[data.pname]) }
-            .filter { (data, apk) -> filterArch(data.pname, apk) }
-            .filter { (_, apk) -> filterMinApi(apk) }
-            .filter { (_, apk) -> isCompatibleFormFactor(apk.capabilities, isAndroidTv = false) }
-            .groupBy { it.first.pname }
-            .mapNotNull { (packageName, packageCandidates) ->
-                val installedApp = installedByPackage[packageName] ?: return@mapNotNull null
-                val preferredAbi = canonicalizeAbi(arch)
-                packageCandidates
-                    .filter { (data, apk) -> apk.toAppUpdate(installedApp, data.release).isMeaningfulVersionUpgrade() }
-                    .maxWithOrNull(
-                        compareBy<Pair<com.apkup.data.apkmirror.AppExistsResponseData, AppExistsResponseApk>> {
-                            it.second.versionCode
-                        }.thenBy { (_, apk) ->
-                            apk.arches.any { raw ->
-                                raw.split(',', '+', '/').any { canonicalizeAbi(it) == preferredAbi }
-                            }
-                        }
-                    )
-                    ?.let { (data, apk) -> apk.toAppUpdate(installedApp, data.release) }
+        val candidatesByPackage = LinkedHashMap<String, MutableList<Pair<AppExistsResponseApk, AppUpdate>>>()
+
+        for (rawData in updates) {
+            try {
+                if (rawData.exists != true) continue
+                val pname = rawData.pname?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+                val installedApp = installedByPackage[pname] ?: continue
+                val apks = rawData.apks
+                for (apk in apks) {
+                    try {
+                        val candidateVersionCode = apk.versionCode ?: continue
+                        if (candidateVersionCode <= installedApp.versionCode) continue
+                        if (!matchesApkSignature(apk, installedApp)) continue
+                        if (!filterArch(pname, apk)) continue
+                        if (!filterMinApi(apk)) continue
+                        val cleanCaps = apk.capabilities?.filterNotNull()
+                        if (!isCompatibleFormFactor(cleanCaps, isAndroidTv = false)) continue
+                        val update = apk.toAppUpdate(installedApp, rawData.release) ?: continue
+                        if (!update.isMeaningfulVersionUpgrade()) continue
+                        candidatesByPackage.getOrPut(pname) { ArrayList() }.add(apk to update)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (t: Throwable) {
+                        Log.w("ApkMirrorRepository", "Skipping malformed APKMirror APK entry for $pname: ${t.javaClass.simpleName}")
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w("ApkMirrorRepository", "Skipping malformed APKMirror package response: ${t.javaClass.simpleName}")
             }
+        }
+
+        val preferredAbi = canonicalizeAbi(arch)
+        val results = candidatesByPackage.values.mapNotNull { packageCandidates ->
+            packageCandidates.maxWithOrNull(
+                compareBy<Pair<AppExistsResponseApk, AppUpdate>> { (apk, _) ->
+                    scoreApkMirrorAbi(apk.arches, preferredAbi)
+                }.thenBy { (apk, _) ->
+                    scoreApkMirrorDpi(apk.dpis, deviceDpi)
+                }.thenBy { (apk, _) ->
+                    apk.versionCode ?: 0L
+                }
+            )?.second
+        }
         if (BuildConfig.DEBUG) {
             Log.d(
                 "ApkMirrorRepository",
@@ -295,16 +300,18 @@ class ApkMirrorRepository(
     private fun matchesApkSignature(apk: AppExistsResponseApk, installed: AppInstalled?): Boolean {
         if (installed == null) return false
         if (installed.isWatchedOnly || installed.versionCode < 0L) return true
-        if (!apk.signaturesSha256.isNullOrEmpty() && installed.signatureSha256.isNotBlank()) {
-            return matchesSignature(apk.signaturesSha256, installed.signatureSha256)
+        val sha256List = apk.signaturesSha256?.filterNotNull()?.filter { it.isNotBlank() }.orEmpty()
+        if (sha256List.isNotEmpty() && installed.signatureSha256.isNotBlank()) {
+            return matchesSignature(sha256List, installed.signatureSha256)
         }
-        return matchesSignature(apk.signaturesSha1, installed.signature)
+        val sha1List = apk.signaturesSha1?.filterNotNull()?.filter { it.isNotBlank() }.orEmpty()
+        return matchesSignature(sha1List, installed.signature)
     }
 
     private fun filterArch(packageName: String, app: AppExistsResponseApk) =
         supportsArchitecture(
-            appArchitectures = app.arches,
-            supportedAbis = Build.SUPPORTED_ABIS.toList(),
+            appArchitectures = app.arches.orEmpty().filterNotNull().filter { it.isNotBlank() },
+            supportedAbis = supportedAbis,
             deviceArchitecture = arch,
             requireAllBitnessForWebView = isSystemWebViewPackage(packageName)
         )
@@ -316,6 +323,65 @@ class ApkMirrorRepository(
 
     companion object {
         private val VERSION_SUFFIX_REGEX = Regex("""\s([0-9][0-9A-Za-z._+-]*)$""")
+
+        @Suppress("SENSELESS_COMPARISON")
+        private fun defaultSupportedAbis(): List<String> =
+            (Build.SUPPORTED_ABIS as Array<String>?).orEmpty().toList()
+
+        private fun defaultDeviceDpi(): Int =
+            runCatching { android.content.res.Resources.getSystem()?.displayMetrics?.densityDpi ?: 0 }
+                .getOrDefault(0)
+
+        private fun resolvePrimaryArch(abis: List<String>): String = when {
+            abis.any { canonicalizeAbi(it) == "arm64-v8a" } -> "arm64-v8a"
+            abis.any { canonicalizeAbi(it) == "armeabi-v7a" } -> "armeabi-v7a"
+            abis.any { canonicalizeAbi(it) == "x86_64" } -> "x86_64"
+            abis.any { canonicalizeAbi(it) == "x86" } -> "x86"
+            else -> abis.firstOrNull()?.let(::canonicalizeAbi)?.takeIf { it.isNotEmpty() } ?: "arm64-v8a"
+        }
+
+        internal fun scoreApkMirrorAbi(arches: List<String?>?, preferredAbi: String): Int {
+            val canonical = arches.orEmpty()
+                .filterNotNull()
+                .flatMap { it.split(',', '+', '/') }
+                .map(::canonicalizeAbi)
+                .filter { it.isNotEmpty() }
+            if (canonical.isEmpty()) return 2
+            if (preferredAbi in canonical) return 3
+            if ("universal" in canonical) return 2
+            return 1
+        }
+
+        internal fun scoreApkMirrorDpi(dpis: List<String?>?, deviceDpi: Int): Int {
+            val cleaned = dpis.orEmpty()
+                .mapNotNull { it?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty) }
+            if (cleaned.isEmpty()) return 1000
+            var best = 0
+            for (token in cleaned) {
+                val score = when {
+                    token == "nodpi" || token == "anydpi" -> 2000
+                    deviceDpi <= 0 -> 1500
+                    else -> {
+                        val numeric = token.removeSuffix("dpi").trim()
+                        val dashIndex = numeric.indexOf('-')
+                        if (dashIndex > 0) {
+                            val low = numeric.substring(0, dashIndex).trim().toIntOrNull()
+                            val high = numeric.substring(dashIndex + 1).trim().toIntOrNull()
+                            if (low != null && high != null && low <= high && deviceDpi in low..high) {
+                                if (low == deviceDpi && high == deviceDpi) 4000 else 3000 - (high - low).coerceIn(0, 999)
+                            } else {
+                                0
+                            }
+                        } else {
+                            val exact = numeric.toIntOrNull()
+                            if (exact != null && exact == deviceDpi) 4000 else 0
+                        }
+                    }
+                }
+                if (score > best) best = score
+            }
+            return best
+        }
 
         internal fun parseKeylessSearchHtml(
             html: String,

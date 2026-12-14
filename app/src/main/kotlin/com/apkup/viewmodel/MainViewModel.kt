@@ -121,9 +121,11 @@ class MainViewModel(
     fun checkAndMarkInstallPermissionPrompt(updatesViewModel: UpdatesViewModel) {
         if (!prefs.hasCompletedOnboarding.get() || prefs.hasSeenInstallPermissionPrompt.get()) return
         val inst = sessionInstaller ?: return
-        if (!inst.isSilentInstallerReady() && !inst.canRequestPackageInstalls()) {
-            updatesViewModel.triggerInstallPermissionPrompt()
-            prefs.hasSeenInstallPermissionPrompt.put(true)
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!inst.isSilentInstallerReadyAsync() && !inst.canRequestPackageInstalls()) {
+                updatesViewModel.triggerInstallPermissionPrompt()
+                prefs.hasSeenInstallPermissionPrompt.put(true)
+            }
         }
     }
 
@@ -180,9 +182,23 @@ class MainViewModel(
         }
     }
 
-    fun startSelfUpdate(info: SelfUpdateInfo, context: Context) = viewModelScope.launch(Dispatchers.IO) {
+    fun startSelfUpdate(
+        info: SelfUpdateInfo,
+        context: Context,
+        onPermissionMissing: (() -> Unit)? = null
+    ) = viewModelScope.launch(Dispatchers.IO) {
         val dl = downloader ?: return@launch
         val inst = sessionInstaller ?: return@launch
+        if (!inst.isSilentInstallerReadyAsync() && !inst.canRequestPackageInstalls()) {
+            _selfUpdateState.value = SelfUpdateState.Idle
+            if (onPermissionMissing != null) {
+                onPermissionMissing()
+            } else {
+                inst.checkPermission()
+            }
+            return@launch
+        }
+
         val appCtx = context.applicationContext ?: context
         val cacheDir = appCtx.cacheDir ?: File(System.getProperty("java.io.tmpdir") ?: ".", "apkup_cache")
         val stagingDir = File(cacheDir, "self_update_staging").apply {
@@ -217,15 +233,27 @@ class MainViewModel(
                     openStream = { targetFile.inputStream() }
                 )
             )
-            inst.installParts(selfUpdateInstallId, appCtx.packageName, parts)
+            val installed = inst.installParts(selfUpdateInstallId, appCtx.packageName, parts)
             _selfUpdateState.value = SelfUpdateState.Idle
+            if (!installed) {
+                val errMsg = stringer?.get(R.string.self_update_error)
+                    ?: runCatching { appCtx.getString(R.string.self_update_error) }.getOrNull()
+                    ?: "Self-update installation failed"
+                snackBar?.snackBar(
+                    viewModelScope,
+                    TextSnack(errMsg, visualType = SnackVisualType.ERROR)
+                )
+            }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.e("MainViewModel", "Failed to download/install self update", e)
             _selfUpdateState.value = SelfUpdateState.Idle
+            val errMsg = stringer?.get(R.string.self_update_error)
+                ?: runCatching { appCtx.getString(R.string.self_update_error) }.getOrNull()
+                ?: "Could not check or download ApkUp update."
             snackBar?.snackBar(
                 viewModelScope,
-                TextSnack(appCtx.getString(R.string.self_update_error), visualType = com.apkup.data.snack.SnackVisualType.ERROR)
+                TextSnack(errMsg, visualType = SnackVisualType.ERROR)
             )
         } finally {
             runCatching { stagingDir.deleteRecursively() }
@@ -302,7 +330,7 @@ class MainViewModel(
     private fun runInitialScan(
         appsViewModel: AppsViewModel,
         updatesViewModel: UpdatesViewModel
-    ) = viewModelScope.launch {
+    ) = viewModelScope.launch(Dispatchers.IO) {
         updatesViewModel.restoreCacheImmediately()
         val installedApps = appsViewModel.refreshAndGet(false)
         val hadCache = updatesViewModel.restoreCacheImmediately(installedApps)
@@ -315,7 +343,7 @@ class MainViewModel(
     fun refresh(
         appsViewModel: AppsViewModel,
         updatesViewModel: UpdatesViewModel
-    ) = viewModelScope.launch {
+    ) = viewModelScope.launch(Dispatchers.IO) {
         if (!prefs.hasCompletedOnboarding.get()) {
             _showOnboardingConsent.value = true
             return@launch
@@ -336,6 +364,17 @@ class MainViewModel(
         navController: NavController,
         context: Context? = null
     ) {
+        if (intent.action == UpdatesNotification.RETRY_FAILED_ACTION) {
+            val failedPackages = intent.getStringArrayListExtra(UpdatesNotification.EXTRA_FAILED_PACKAGES).orEmpty()
+            intent.action = null
+            intent.removeExtra(UpdatesNotification.EXTRA_FAILED_PACKAGES)
+            navigateTo(navController, Screen.Updates.route)
+            if (prefs.hasCompletedOnboarding.get()) {
+                updatesViewModel.retryPackagesByName(failedPackages)
+            }
+            return
+        }
+
         if (intent.action == UpdatesNotification.UpdateAction) {
             intent.action = null
             navigateTo(navController, Screen.Updates.route)

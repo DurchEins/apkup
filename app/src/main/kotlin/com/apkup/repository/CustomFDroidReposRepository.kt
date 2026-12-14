@@ -111,16 +111,25 @@ class CustomFDroidReposRepository(
             }
         }
 
+        val bestByPackage = LinkedHashMap<String, AppUpdate>()
+        for (candidate in aggregatedUpdates) {
+            val existing = bestByPackage[candidate.packageName]
+            if (existing == null || candidate.versionCode > existing.versionCode) {
+                bestByPackage[candidate.packageName] = candidate
+            }
+        }
+        val dedupedUpdates = bestByPackage.values.toList()
+
         onBatchSuccess(apps.map { it.packageName })
         Log.i(
             "CustomFDroidReposRepo",
-            "Checked ${activeRepos.size} custom F-Droid repo(s), found ${aggregatedUpdates.size} update(s) in ${SystemClock.elapsedRealtime() - startedAt} ms"
+            "Checked ${activeRepos.size} custom F-Droid repo(s), found ${dedupedUpdates.size} update(s) in ${SystemClock.elapsedRealtime() - startedAt} ms"
         )
 
         emit(
             SourceUpdateResult(
-                updates = aggregatedUpdates,
-                successfulRequests = if (aggregatedUpdates.isNotEmpty() || totalSuccessful > 0) totalSuccessful.coerceAtLeast(1) else 0,
+                updates = dedupedUpdates,
+                successfulRequests = if (dedupedUpdates.isNotEmpty() || totalSuccessful > 0) totalSuccessful.coerceAtLeast(1) else 0,
                 failedRequests = totalFailed,
                 failureSummary = errors.takeIf { it.isNotEmpty() }?.joinToString("; ")
             )

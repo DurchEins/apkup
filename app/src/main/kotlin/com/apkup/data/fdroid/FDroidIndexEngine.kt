@@ -4,11 +4,11 @@ import com.apkup.data.izzy.IzzyAppInfo
 import com.apkup.data.izzy.IzzyIndexResponse
 import com.apkup.data.izzy.IzzyPackageInfo
 import com.apkup.data.izzy.IzzyRepoInfo
+import com.apkup.data.izzy.sanitized
 import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import com.google.gson.reflect.TypeToken
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
 import com.google.gson.stream.JsonWriter
@@ -21,6 +21,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
+import java.security.DigestInputStream
+import java.security.DigestOutputStream
 import java.security.MessageDigest
 import java.security.cert.Certificate
 import java.util.Locale
@@ -41,6 +43,12 @@ object FDroidIndexEngine {
     data class VerifiedJarPayload<T>(
         val payload: T,
         val signerSha256Fingerprint: String
+    )
+
+    data class V2DiffPatchResult(
+        val index: IzzyIndexResponse,
+        val baseSha256: String,
+        val outputSha256: String
     )
 
     /**
@@ -256,13 +264,18 @@ object FDroidIndexEngine {
                                 if (reader.peek() == JsonToken.NULL) {
                                     reader.nextNull()
                                 } else {
-                                    repoMeta = gson.fromJson(reader, FDroidV2RepoMetadata::class.java)
+                                    val repoElem = JsonParser.parseReader(reader)
+                                    if (repoElem != null && !repoElem.isJsonNull) {
+                                        repoMeta = runCatching {
+                                            gson.fromJson(repoElem, FDroidV2RepoMetadata::class.java)
+                                        }.getOrNull()
+                                    }
                                 }
                             }
                             "packages" -> {
                                 if (reader.peek() == JsonToken.NULL) {
                                     reader.nextNull()
-                                } else {
+                                } else if (reader.peek() == JsonToken.BEGIN_OBJECT) {
                                     reader.beginObject()
                                     while (reader.hasNext()) {
                                         val pkgName = reader.nextName()
@@ -271,14 +284,20 @@ object FDroidIndexEngine {
                                         } else if (reader.peek() == JsonToken.NULL) {
                                             reader.nextNull()
                                         } else {
-                                            val entry: FDroidV2PackageEntry? =
-                                                gson.fromJson(reader, FDroidV2PackageEntry::class.java)
-                                            if (entry != null) {
-                                                matchedPackages[pkgName] = entry
+                                            val pkgElem = JsonParser.parseReader(reader)
+                                            if (pkgElem != null && pkgElem.isJsonObject) {
+                                                val entry = runCatching {
+                                                    gson.fromJson(pkgElem, FDroidV2PackageEntry::class.java)
+                                                }.getOrNull()
+                                                if (entry != null) {
+                                                    matchedPackages[pkgName] = entry
+                                                }
                                             }
                                         }
                                     }
                                     reader.endObject()
+                                } else {
+                                    reader.skipValue()
                                 }
                             }
                             else -> reader.skipValue()
@@ -288,7 +307,7 @@ object FDroidIndexEngine {
 
                     return FDroidV2Index(
                         repo = repoMeta,
-                        packages = matchedPackages
+                        _packages = matchedPackages
                     ).toIzzyIndexResponse(preferredLocale)
                 }
             }
@@ -303,7 +322,6 @@ object FDroidIndexEngine {
         installedPackages: Set<String>?,
         gson: Gson
     ): IzzyIndexResponse {
-        val pkgListType = object : TypeToken<List<IzzyPackageInfo>>() {}.type
         FileInputStream(file).buffered(32_768).use { fileIn ->
             InputStreamReader(fileIn, Charsets.UTF_8).use { isr ->
                 JsonReader(isr).use { reader ->
@@ -318,29 +336,47 @@ object FDroidIndexEngine {
                                 if (reader.peek() == JsonToken.NULL) {
                                     reader.nextNull()
                                 } else {
-                                    repoInfo = gson.fromJson(reader, IzzyRepoInfo::class.java)
+                                    val repoElem = JsonParser.parseReader(reader)
+                                    if (repoElem != null && repoElem.isJsonObject) {
+                                        repoInfo = runCatching {
+                                            gson.fromJson(repoElem, IzzyRepoInfo::class.java)?.sanitized()
+                                        }.getOrNull()
+                                    }
                                 }
                             }
                             "apps" -> {
                                 if (reader.peek() == JsonToken.NULL) {
                                     reader.nextNull()
-                                } else {
+                                } else if (reader.peek() == JsonToken.BEGIN_ARRAY) {
                                     reader.beginArray()
                                     while (reader.hasNext()) {
-                                        val app: IzzyAppInfo? = gson.fromJson(reader, IzzyAppInfo::class.java)
-                                        if (app != null && app.packageName.isNotBlank()) {
-                                            if (installedPackages == null || app.packageName in installedPackages) {
-                                                apps.add(app)
+                                        val appElem = JsonParser.parseReader(reader)
+                                        if (appElem != null && appElem.isJsonObject) {
+                                            val pkgPrim = appElem.asJsonObject.get("packageName")
+                                            val pkgName = if (pkgPrim != null && pkgPrim.isJsonPrimitive) {
+                                                runCatching { pkgPrim.asString.trim() }.getOrDefault("")
+                                            } else {
+                                                ""
+                                            }
+                                            if (pkgName.isNotBlank() && (installedPackages == null || pkgName in installedPackages)) {
+                                                val app = runCatching {
+                                                    gson.fromJson(appElem, IzzyAppInfo::class.java)?.sanitized()
+                                                }.getOrNull()
+                                                if (app != null && app.packageName.isNotBlank()) {
+                                                    apps.add(app)
+                                                }
                                             }
                                         }
                                     }
                                     reader.endArray()
+                                } else {
+                                    reader.skipValue()
                                 }
                             }
                             "packages" -> {
                                 if (reader.peek() == JsonToken.NULL) {
                                     reader.nextNull()
-                                } else {
+                                } else if (reader.peek() == JsonToken.BEGIN_OBJECT) {
                                     reader.beginObject()
                                     while (reader.hasNext()) {
                                         val pkgName = reader.nextName()
@@ -348,14 +384,28 @@ object FDroidIndexEngine {
                                             reader.skipValue()
                                         } else if (reader.peek() == JsonToken.NULL) {
                                             reader.nextNull()
-                                        } else {
-                                            val list: List<IzzyPackageInfo>? = gson.fromJson(reader, pkgListType)
-                                            if (!list.isNullOrEmpty()) {
+                                        } else if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                                            val list = ArrayList<IzzyPackageInfo>()
+                                            reader.beginArray()
+                                            while (reader.hasNext()) {
+                                                val pkgElem = JsonParser.parseReader(reader)
+                                                if (pkgElem != null && pkgElem.isJsonObject) {
+                                                    runCatching {
+                                                        gson.fromJson(pkgElem, IzzyPackageInfo::class.java)?.sanitized()
+                                                    }.getOrNull()?.let(list::add)
+                                                }
+                                            }
+                                            reader.endArray()
+                                            if (list.isNotEmpty()) {
                                                 packages[pkgName] = list
                                             }
+                                        } else {
+                                            reader.skipValue()
                                         }
                                     }
                                     reader.endObject()
+                                } else {
+                                    reader.skipValue()
                                 }
                             }
                             else -> reader.skipValue()
@@ -374,15 +424,19 @@ object FDroidIndexEngine {
     }
 
     /**
-     * Streams `index-v2.json` alongside an RFC 7396 JSON Merge Patch [diffFile] into [outputFile].
-     * Untouched entries in `packages` are copied token-by-token via [copyJsonValue] in O(1) memory.
+     * Streams `index-v2.json` alongside an RFC 7396 JSON Merge Patch [diffFile] into [outputFile],
+     * computing SHA-256 digests of both the base input file and the patched output file inline and
+     * extracting [installedPackages] in a single pass. Untouched entries in `packages` not matching
+     * [installedPackages] are copied token-by-token via [copyJsonValue] in O(1) memory.
      */
     fun streamApplyV2DiffPatch(
         baseIndexFile: File,
         diffFile: File,
         outputFile: File,
-        gson: Gson
-    ) {
+        gson: Gson,
+        installedPackages: Set<String>? = null,
+        preferredLocale: Locale = Locale.getDefault()
+    ): V2DiffPatchResult {
         val diffRootElement = FileInputStream(diffFile).buffered(16_384).use { fin ->
             InputStreamReader(fin, Charsets.UTF_8).use { reader ->
                 JsonParser.parseReader(reader)
@@ -394,11 +448,32 @@ object FDroidIndexEngine {
         val diffRoot = diffRootElement.asJsonObject
         outputFile.parentFile?.mkdirs()
 
-        FileInputStream(baseIndexFile).buffered(32_768).use { fin ->
-            InputStreamReader(fin, Charsets.UTF_8).use { isr ->
+        val baseDigest = MessageDigest.getInstance("SHA-256")
+        val outputDigest = MessageDigest.getInstance("SHA-256")
+        var repoMeta: FDroidV2RepoMetadata? = null
+        val matchedPackages = HashMap<String, FDroidV2PackageEntry>()
+
+        fun captureMatchedPackage(pkgName: String, elem: JsonElement) {
+            if ((installedPackages == null || pkgName in installedPackages) && elem.isJsonObject) {
+                runCatching {
+                    gson.fromJson(elem, FDroidV2PackageEntry::class.java)
+                }.getOrNull()?.let { matchedPackages[pkgName] = it }
+            }
+        }
+
+        fun captureRepoMetadata(elem: JsonElement) {
+            if (!elem.isJsonNull) {
+                repoMeta = runCatching {
+                    gson.fromJson(elem, FDroidV2RepoMetadata::class.java)
+                }.getOrNull()
+            }
+        }
+
+        DigestInputStream(FileInputStream(baseIndexFile).buffered(32_768), baseDigest).use { digestIn ->
+            InputStreamReader(digestIn, Charsets.UTF_8).use { isr ->
                 JsonReader(isr).use { reader ->
-                    FileOutputStream(outputFile).use { fout ->
-                        BufferedWriter(OutputStreamWriter(fout, Charsets.UTF_8), 32_768).use { bw ->
+                    DigestOutputStream(FileOutputStream(outputFile), outputDigest).use { digestOut ->
+                        BufferedWriter(OutputStreamWriter(digestOut, Charsets.UTF_8), 32_768).use { bw ->
                             JsonWriter(bw).use { writer ->
                                 val handledTopKeys = HashSet<String>()
                                 reader.beginObject()
@@ -408,15 +483,27 @@ object FDroidIndexEngine {
                                     handledTopKeys.add(key)
                                     val patchVal = diffRoot.get(key)
                                     when {
-                                        patchVal == null -> {
-                                            writer.name(key)
-                                            copyJsonValue(reader, writer)
-                                        }
-                                        patchVal.isJsonNull -> {
+                                        patchVal != null && patchVal.isJsonNull -> {
                                             reader.skipValue()
+                                            if (key == "repo") repoMeta = null
+                                            if (key == "packages") matchedPackages.clear()
                                         }
-                                        key == "packages" && patchVal.isJsonObject && reader.peek() == JsonToken.BEGIN_OBJECT -> {
-                                            val diffPackages = patchVal.asJsonObject
+                                        key == "repo" -> {
+                                            val baseVal = JsonParser.parseReader(reader)
+                                            val resolved = if (patchVal == null) {
+                                                baseVal
+                                            } else {
+                                                applyJsonMergePatch(baseVal, patchVal)
+                                            }
+                                            if (resolved != null) {
+                                                writer.name("repo")
+                                                writeJsonElement(resolved, writer)
+                                                captureRepoMetadata(resolved)
+                                            }
+                                        }
+                                        key == "packages" && reader.peek() == JsonToken.BEGIN_OBJECT &&
+                                            (patchVal == null || patchVal.isJsonObject) -> {
+                                            val diffPackages = patchVal?.asJsonObject
                                             val handledPackages = HashSet<String>()
                                             writer.name("packages")
                                             writer.beginObject()
@@ -424,11 +511,18 @@ object FDroidIndexEngine {
                                             while (reader.hasNext()) {
                                                 val pkgName = reader.nextName()
                                                 handledPackages.add(pkgName)
-                                                val pkgPatch = diffPackages.get(pkgName)
+                                                val pkgPatch = diffPackages?.get(pkgName)
                                                 when {
                                                     pkgPatch == null -> {
-                                                        writer.name(pkgName)
-                                                        copyJsonValue(reader, writer)
+                                                        if (installedPackages == null || pkgName in installedPackages) {
+                                                            val elem = JsonParser.parseReader(reader)
+                                                            writer.name(pkgName)
+                                                            writeJsonElement(elem, writer)
+                                                            captureMatchedPackage(pkgName, elem)
+                                                        } else {
+                                                            writer.name(pkgName)
+                                                            copyJsonValue(reader, writer)
+                                                        }
                                                     }
                                                     pkgPatch.isJsonNull -> {
                                                         reader.skipValue()
@@ -438,29 +532,42 @@ object FDroidIndexEngine {
                                                         val mergedPkg = applyJsonMergePatch(basePkg, pkgPatch)
                                                         if (mergedPkg != null) {
                                                             writer.name(pkgName)
-                                                            gson.toJson(mergedPkg, writer)
+                                                            writeJsonElement(mergedPkg, writer)
+                                                            captureMatchedPackage(pkgName, mergedPkg)
                                                         }
                                                     }
                                                 }
                                             }
                                             reader.endObject()
-                                            for ((pkgName, pkgPatch) in diffPackages.entrySet()) {
-                                                if (pkgName !in handledPackages && !pkgPatch.isJsonNull) {
-                                                    val cleanNew = applyJsonMergePatch(null, pkgPatch)
-                                                    if (cleanNew != null) {
-                                                        writer.name(pkgName)
-                                                        gson.toJson(cleanNew, writer)
+                                            if (diffPackages != null) {
+                                                for ((pkgName, pkgPatch) in diffPackages.entrySet()) {
+                                                    if (pkgName !in handledPackages && !pkgPatch.isJsonNull) {
+                                                        val cleanNew = applyJsonMergePatch(null, pkgPatch)
+                                                        if (cleanNew != null) {
+                                                            writer.name(pkgName)
+                                                            writeJsonElement(cleanNew, writer)
+                                                            captureMatchedPackage(pkgName, cleanNew)
+                                                        }
                                                     }
                                                 }
                                             }
                                             writer.endObject()
+                                        }
+                                        patchVal == null -> {
+                                            writer.name(key)
+                                            copyJsonValue(reader, writer)
                                         }
                                         else -> {
                                             val baseVal = JsonParser.parseReader(reader)
                                             val merged = applyJsonMergePatch(baseVal, patchVal)
                                             if (merged != null) {
                                                 writer.name(key)
-                                                gson.toJson(merged, writer)
+                                                writeJsonElement(merged, writer)
+                                                if (key == "packages" && merged.isJsonObject) {
+                                                    for ((pkgName, pkgElem) in merged.asJsonObject.entrySet()) {
+                                                        captureMatchedPackage(pkgName, pkgElem)
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -472,7 +579,14 @@ object FDroidIndexEngine {
                                         val cleanNew = applyJsonMergePatch(null, patchVal)
                                         if (cleanNew != null) {
                                             writer.name(key)
-                                            gson.toJson(cleanNew, writer)
+                                            writeJsonElement(cleanNew, writer)
+                                            if (key == "repo") {
+                                                captureRepoMetadata(cleanNew)
+                                            } else if (key == "packages" && cleanNew.isJsonObject) {
+                                                for ((pkgName, pkgElem) in cleanNew.asJsonObject.entrySet()) {
+                                                    captureMatchedPackage(pkgName, pkgElem)
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -481,7 +595,54 @@ object FDroidIndexEngine {
                             }
                         }
                     }
+
+                    // Drain any trailing bytes (e.g., whitespace/newline after root '}') so baseSha256 covers the full file
+                    val drainBuffer = ByteArray(8_192)
+                    while (digestIn.read(drainBuffer) != -1) {
+                        // DigestInputStream updates baseDigest automatically
+                    }
                 }
+            }
+        }
+
+        val baseSha256 = baseDigest.digest().joinToString("") { "%02x".format(it) }
+        val outputSha256 = outputDigest.digest().joinToString("") { "%02x".format(it) }
+        val indexResponse = FDroidV2Index(
+            repo = repoMeta,
+            _packages = matchedPackages
+        ).toIzzyIndexResponse(preferredLocale)
+        return V2DiffPatchResult(
+            index = indexResponse,
+            baseSha256 = baseSha256,
+            outputSha256 = outputSha256
+        )
+    }
+
+    private fun writeJsonElement(element: JsonElement, writer: JsonWriter) {
+        when {
+            element.isJsonNull -> writer.nullValue()
+            element.isJsonPrimitive -> {
+                val prim = element.asJsonPrimitive
+                when {
+                    prim.isBoolean -> writer.value(prim.asBoolean)
+                    prim.isNumber -> writer.jsonValue(prim.asString)
+                    else -> writer.value(prim.asString)
+                }
+            }
+            element.isJsonArray -> {
+                writer.beginArray()
+                for (item in element.asJsonArray) {
+                    writeJsonElement(item, writer)
+                }
+                writer.endArray()
+            }
+            element.isJsonObject -> {
+                writer.beginObject()
+                for ((k, v) in element.asJsonObject.entrySet()) {
+                    writer.name(k)
+                    writeJsonElement(v, writer)
+                }
+                writer.endObject()
             }
         }
     }

@@ -293,6 +293,9 @@ fun Settings(
 				viewModel.refreshIgnoredVersions()
 				viewModel.refreshIgnoredApps()
 				viewModel.refreshShizukuStatus()
+				if (viewModel.getUseRootInstaller()) {
+					viewModel.refreshRootStatus()
+				}
 				configRefreshKey++
 			}
 		}
@@ -834,7 +837,17 @@ fun Settings(
 
 		val badger = koinInject<Badger>()
 		val resources = LocalResources.current
-		val activeIssues = remember(resources, isBatteryIgnoring, areNotificationsEnabled, hasInstallPermission, shizukuEnabled, shizukuStatus.isBinderRunning) {
+		val activeIssues = remember(
+			resources,
+			isBatteryIgnoring,
+			areNotificationsEnabled,
+			hasInstallPermission,
+			shizukuEnabled,
+			shizukuStatus.isBinderRunning,
+			shizukuStatus.isPermissionGranted,
+			rootEnabled,
+			rootAvailable
+		) {
 			val list = mutableListOf<SetupWarningItem>()
 			if (!hasInstallPermission) {
 				list.add(
@@ -904,15 +917,34 @@ fun Settings(
 					)
 				)
 			}
-			if (shizukuEnabled && !shizukuStatus.isBinderRunning) {
+			if (shizukuEnabled && (!shizukuStatus.isBinderRunning || !shizukuStatus.isPermissionGranted)) {
+				val isBinderMissing = !shizukuStatus.isBinderRunning
 				list.add(
 					SetupWarningItem(
 						id = "shizuku",
-						title = resources.getString(R.string.warning_shizuku_title),
-						subtitle = resources.getString(R.string.warning_shizuku_subtitle),
+						title = resources.getString(
+							if (isBinderMissing) R.string.warning_shizuku_title
+							else R.string.warning_shizuku_permission_title
+						),
+						subtitle = resources.getString(
+							if (isBinderMissing) R.string.warning_shizuku_subtitle
+							else R.string.warning_shizuku_permission_subtitle
+						),
 						shortName = "Shizuku",
 						actionText = resources.getString(R.string.warning_action_check),
 						onClick = { viewModel.openShizukuSetupSheet() }
+					)
+				)
+			}
+			if (rootEnabled && rootAvailable == false) {
+				list.add(
+					SetupWarningItem(
+						id = "root",
+						title = resources.getString(R.string.warning_root_title),
+						subtitle = resources.getString(R.string.warning_root_subtitle),
+						shortName = "Root (su)",
+						actionText = resources.getString(R.string.warning_action_check),
+						onClick = { viewModel.refreshRootStatus() }
 					)
 				)
 			}
@@ -1681,8 +1713,9 @@ fun Settings(
 					}
 				}
 
-				// Conditional Shizuku Warning Card if enabled but not running
-				if (shizukuEnabled && !shizukuStatus.isBinderRunning) {
+				// Conditional Shizuku Warning Card if enabled but not running or missing permission
+				if (shizukuEnabled && (!shizukuStatus.isBinderRunning || !shizukuStatus.isPermissionGranted)) {
+					val isBinderMissing = !shizukuStatus.isBinderRunning
 					Surface(
 						onClick = { viewModel.openShizukuSetupSheet() },
 						modifier = Modifier
@@ -1705,13 +1738,58 @@ fun Settings(
 							)
 							Column(modifier = Modifier.weight(1f)) {
 								Text(
-									text = stringResource(R.string.shizuku_status_not_running),
+									text = stringResource(
+										if (isBinderMissing) R.string.shizuku_status_not_running
+										else R.string.shizuku_status_missing_permission
+									),
 									style = MaterialTheme.typography.titleSmall,
 									fontWeight = FontWeight.Bold,
 									color = MaterialTheme.colorScheme.onErrorContainer
 								)
 								Text(
-									text = stringResource(R.string.shizuku_step2_desc_missing),
+									text = stringResource(
+										if (isBinderMissing) R.string.shizuku_step2_desc_missing
+										else R.string.shizuku_step3_desc_missing
+									),
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+								)
+							}
+						}
+					}
+				}
+
+				// Conditional Root Warning Card if enabled but su access is unavailable
+				if (rootEnabled && rootAvailable == false) {
+					Surface(
+						onClick = { viewModel.refreshRootStatus() },
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(vertical = 4.dp),
+						shape = RoundedCornerShape(16.dp),
+						color = MaterialTheme.colorScheme.errorContainer,
+						border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+					) {
+						Row(
+							modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(10.dp)
+						) {
+							Icon(
+								imageVector = Icons.Default.Warning,
+								contentDescription = null,
+								tint = MaterialTheme.colorScheme.error,
+								modifier = Modifier.size(22.dp)
+							)
+							Column(modifier = Modifier.weight(1f)) {
+								Text(
+									text = stringResource(R.string.warning_root_title),
+									style = MaterialTheme.typography.titleSmall,
+									fontWeight = FontWeight.Bold,
+									color = MaterialTheme.colorScheme.onErrorContainer
+								)
+								Text(
+									text = stringResource(R.string.warning_root_subtitle),
 									style = MaterialTheme.typography.bodySmall,
 									color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
 								)

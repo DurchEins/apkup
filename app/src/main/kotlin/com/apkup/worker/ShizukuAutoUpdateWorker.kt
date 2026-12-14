@@ -34,6 +34,7 @@ import com.apkup.util.ApkSignatureCheckResult
 import com.apkup.util.ApkSignatureVerifier
 import com.apkup.util.ApkmExtractor
 import com.apkup.util.AppJournal
+import com.apkup.util.AutoUpdateAbortReason
 import com.apkup.util.AutoUpdateNotifier
 import com.apkup.util.DownloadStorageManager
 import com.apkup.util.Downloader
@@ -69,7 +70,10 @@ internal class ShizukuAutoUpdateRunner(
         private const val TAG = "ShizukuAutoUpdateRunner"
     }
 
-    suspend fun execute(updates: List<AppUpdate>): AutoUpdateExecutionSummary {
+    suspend fun execute(
+        updates: List<AppUpdate>,
+        forceImmediate: Boolean = false
+    ): AutoUpdateExecutionSummary {
         val installableUpdates = updates.filterNot {
             it.isWatchedApp() || prefs.isVersionMarkedIncompatible(it.packageName, it.versionCode)
         }
@@ -81,13 +85,22 @@ internal class ShizukuAutoUpdateRunner(
             )
         }
 
-        val autoInstallEnabled = (prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get()) &&
-            prefs.autoInstallUpdates.get()
-        if (!autoInstallEnabled || !installer.isSilentInstallerReady()) {
+        val installerConfigured = prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get()
+        val autoInstallAllowed = forceImmediate || prefs.autoInstallUpdates.get()
+        val silentReady = installer.isSilentInstallerReady()
+        if (!installerConfigured || !autoInstallAllowed || !silentReady) {
             runCatching {
-                Log.i(TAG, "Silent auto-update skipped (enabled=$autoInstallEnabled, silentInstallerReady=${installer.isSilentInstallerReady()}); showing standard notification")
+                Log.i(
+                    TAG,
+                    "Silent auto-update skipped (configured=$installerConfigured, allowed=$autoInstallAllowed, forceImmediate=$forceImmediate, silentInstallerReady=$silentReady)"
+                )
             }
-            notification.showUpdateNotification(installableUpdates.size)
+            if (forceImmediate && (!installerConfigured || !silentReady)) {
+                val abortReason = resolveInstallerAbortReason()
+                notification.showAutoUpdateAbortedNotification(abortReason)
+            } else {
+                notification.showUpdateNotification(installableUpdates.size)
+            }
             return AutoUpdateExecutionSummary(
                 updatedPackages = emptyList(),
                 manualRequiredPackages = installableUpdates.map { it.packageName },
@@ -276,7 +289,8 @@ internal class ShizukuAutoUpdateRunner(
 
         notification.showAutoUpdateSummaryNotification(
             updatedAppNames = updatedAppNames,
-            manualRequiredAppNames = manualRequiredAppNames
+            manualRequiredAppNames = manualRequiredAppNames,
+            manualRequiredPackageNames = manualRequiredPackages
         )
 
         return AutoUpdateExecutionSummary(
@@ -284,6 +298,25 @@ internal class ShizukuAutoUpdateRunner(
             manualRequiredPackages = manualRequiredPackages,
             shizukuWasReady = true
         )
+    }
+
+    private fun resolveInstallerAbortReason(): AutoUpdateAbortReason {
+        if (prefs.useShizukuInstaller.get()) {
+            val status = installer.getShizukuSetupStatus()
+            return if (!status.isBinderRunning) {
+                AutoUpdateAbortReason.SHIZUKU_NOT_RUNNING
+            } else if (!status.isPermissionGranted) {
+                AutoUpdateAbortReason.SHIZUKU_PERMISSION_MISSING
+            } else if (prefs.useRootInstaller.get()) {
+                AutoUpdateAbortReason.ROOT_UNAVAILABLE
+            } else {
+                AutoUpdateAbortReason.SHIZUKU_NOT_RUNNING
+            }
+        }
+        if (prefs.useRootInstaller.get()) {
+            return AutoUpdateAbortReason.ROOT_UNAVAILABLE
+        }
+        return AutoUpdateAbortReason.SHIZUKU_NOT_RUNNING
     }
 
     private fun pruneUpdatedAppsFromSnapshot(updatedPackages: Set<String>) {
@@ -488,6 +521,15 @@ class ShizukuAutoUpdateWorker(
                 "ShizukuAutoUpdateWorker",
                 "Pausing background auto-update due to safety guard (battery=${safetyStatus.batteryPercent}%, charging=${safetyStatus.isCharging}, freeBytes=${safetyStatus.freeStorageBytes})"
             )
+            if (forceImmediate) {
+                val reason = if (safetyStatus.isLowBattery && !safetyStatus.isCharging) {
+                    AutoUpdateAbortReason.LOW_BATTERY
+                } else {
+                    AutoUpdateAbortReason.LOW_STORAGE
+                }
+                notification.showAutoUpdateAbortedNotification(reason)
+                return Result.failure()
+            }
             return Result.retry()
         }
 
@@ -501,7 +543,7 @@ class ShizukuAutoUpdateWorker(
             repoMappingManager = repoMappingManager,
             context = applicationContext
         )
-        runner.execute(notifiableUpdates)
+        runner.execute(notifiableUpdates, forceImmediate = forceImmediate)
         com.apkup.widget.UpdatesWidgetProvider.notifyWidgetDataChanged(applicationContext, isChecking = false)
         return Result.success()
     }
