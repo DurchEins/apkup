@@ -855,8 +855,11 @@ private enum class ChangelogSectionType {
     FEATURES
 }
 
+private val INLINE_HTML_TAG_REGEX = Regex("""</?(?:sub|i|em)>""", RegexOption.IGNORE_CASE)
+
 internal fun cleanInlineMarkdown(text: String): String {
     return text
+        .replace(INLINE_HTML_TAG_REGEX, "")
         .replace("`", "")
         .replace("**", "")
         .replace(Regex("""(?<!\*)\*([^\*\n]+)\*(?!\*)"""), "$1")

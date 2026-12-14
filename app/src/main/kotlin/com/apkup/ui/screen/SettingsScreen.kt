@@ -367,26 +367,6 @@ fun Settings(
 	var includeLogcatInDiagnostics by rememberSaveable { mutableStateOf(false) }
 	var isSharingDiagnosticLog by remember { mutableStateOf(false) }
 
-	var easterEggActiveUntil by remember { mutableLongStateOf(0L) }
-	val isEasterEggActive = easterEggActiveUntil > System.currentTimeMillis()
-
-	LaunchedEffect(easterEggActiveUntil) {
-		if (easterEggActiveUntil > System.currentTimeMillis()) {
-			val remaining = easterEggActiveUntil - System.currentTimeMillis()
-			if (remaining > 0L) {
-				delay(remaining)
-			}
-			easterEggActiveUntil = 0L
-		}
-	}
-
-	val triggerEasterEgg: () -> Unit = remember(context, haptic) {
-		{
-			performHeartbeatHaptic(context, haptic)
-			easterEggActiveUntil = System.currentTimeMillis() + 6500L
-		}
-	}
-	val iconTapTimestamps = remember { mutableStateListOf<Long>() }
 	var exportSuccessWaveTick by remember { mutableIntStateOf(0) }
 
 	val exportBackupLauncher = rememberLauncherForActivityResult(
@@ -565,152 +545,39 @@ fun Settings(
 		}
 	}
 
-	pendingAppWatcherPreview?.let { awSummary ->
-		AlertDialog(
-			onDismissRequest = {
-				pendingAppWatcherPreview = null
-				if (returnToBackupHubSheet) {
-					returnToBackupHubSheet = false
-					showBackupImportSheet = true
-				}
-			},
-			title = {
-				Text(
-					text = stringResource(R.string.app_watcher_preview_title),
-					style = MaterialTheme.typography.titleLarge,
-					fontWeight = FontWeight.Bold
-				)
-			},
-			text = {
-				Text(
-					text = stringResource(
-						R.string.app_watcher_preview_summary,
-						awSummary.addedEntries.size,
-						awSummary.updatedSeenCount,
-						awSummary.skippedInstalledCount,
-						awSummary.alreadyWatchedCount
-					),
-					style = MaterialTheme.typography.bodyMedium
-				)
-			},
-			confirmButton = {
-				Button(
-					onClick = {
-						pendingAppWatcherPreview = null
-						returnToBackupHubSheet = false
-						viewModel.applyAppWatcherImport(awSummary)
-						configRefreshKey++
-						appsViewModel.refresh(false)
-						updatesViewModel.refresh(false)
-					}
-				) {
-					Text(text = stringResource(R.string.backup_diff_confirm))
-				}
-			},
-			dismissButton = {
-				TextButton(
-					onClick = {
-						pendingAppWatcherPreview = null
-						if (returnToBackupHubSheet) {
-							returnToBackupHubSheet = false
-							showBackupImportSheet = true
-						}
-					}
-				) {
-					Text(text = stringResource(R.string.action_cancel))
-				}
+	SettingsBackupPreviewDialogs(
+		pendingAppWatcherPreview = pendingAppWatcherPreview,
+		onDismissAppWatcher = {
+			pendingAppWatcherPreview = null
+			if (returnToBackupHubSheet) {
+				returnToBackupHubSheet = false
+				showBackupImportSheet = true
 			}
-		)
-	}
-
-	pendingBackupDiff?.let { (rawJson, diff) ->
-		androidx.compose.material3.AlertDialog(
-			onDismissRequest = {
-				pendingBackupDiff = null
-				if (returnToBackupHubSheet) {
-					returnToBackupHubSheet = false
-					showBackupImportSheet = true
-				}
-			},
-			title = {
-				Text(
-					text = stringResource(R.string.backup_diff_detected_apkup),
-					style = MaterialTheme.typography.titleLarge,
-					fontWeight = FontWeight.Bold
-				)
-			},
-			text = {
-				val targetRepos = if (backupMergeMode) diff.customReposMerged else diff.customReposBackup
-				val targetWatched = if (backupMergeMode) diff.watchedAppsMerged else diff.watchedAppsBackup
-				val targetIgnored = if (backupMergeMode) diff.ignoredAppsMerged else diff.ignoredAppsBackup
-				val targetSkipped = if (backupMergeMode) diff.skippedVersionsMerged else diff.skippedVersionsBackup
-				val targetFDroid = if (backupMergeMode) diff.customFDroidMerged else diff.customFDroidBackup
-				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-					Text(
-						text = stringResource(R.string.backup_diff_repos, diff.customReposCurrent, targetRepos),
-						style = MaterialTheme.typography.bodyMedium
-					)
-					Text(
-						text = stringResource(R.string.backup_diff_watchlist, diff.watchedAppsCurrent, targetWatched),
-						style = MaterialTheme.typography.bodyMedium
-					)
-					Text(
-						text = stringResource(R.string.backup_diff_ignored, diff.ignoredAppsCurrent, targetIgnored),
-						style = MaterialTheme.typography.bodyMedium
-					)
-					Text(
-						text = stringResource(R.string.backup_diff_skipped, diff.skippedVersionsCurrent, targetSkipped),
-						style = MaterialTheme.typography.bodyMedium
-					)
-					Text(
-						text = stringResource(R.string.backup_diff_fdroid, diff.customFDroidCurrent, targetFDroid),
-						style = MaterialTheme.typography.bodyMedium
-					)
-					SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-						SegmentedButton(
-							selected = backupMergeMode,
-							onClick = { backupMergeMode = true },
-							shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-						) {
-							Text(stringResource(R.string.backup_mode_merge), maxLines = 1, overflow = TextOverflow.Ellipsis)
-						}
-						SegmentedButton(
-							selected = !backupMergeMode,
-							onClick = { backupMergeMode = false },
-							shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-						) {
-							Text(stringResource(R.string.backup_mode_replace), maxLines = 1, overflow = TextOverflow.Ellipsis)
-						}
-					}
-				}
-			},
-			confirmButton = {
-				androidx.compose.material3.Button(
-					onClick = {
-						val merge = backupMergeMode
-						pendingBackupDiff = null
-						returnToBackupHubSheet = false
-						executeBackupImport(rawJson, merge)
-					}
-				) {
-					Text(text = stringResource(R.string.backup_diff_confirm))
-				}
-			},
-			dismissButton = {
-				androidx.compose.material3.TextButton(
-					onClick = {
-						pendingBackupDiff = null
-						if (returnToBackupHubSheet) {
-							returnToBackupHubSheet = false
-							showBackupImportSheet = true
-						}
-					}
-				) {
-					Text(text = stringResource(R.string.action_cancel))
-				}
+		},
+		onConfirmAppWatcher = { awSummary ->
+			pendingAppWatcherPreview = null
+			returnToBackupHubSheet = false
+			viewModel.applyAppWatcherImport(awSummary)
+			configRefreshKey++
+			appsViewModel.refresh(false)
+			updatesViewModel.refresh(false)
+		},
+		pendingBackupDiff = pendingBackupDiff,
+		backupMergeMode = backupMergeMode,
+		onBackupMergeModeChange = { backupMergeMode = it },
+		onDismissBackupDiff = {
+			pendingBackupDiff = null
+			if (returnToBackupHubSheet) {
+				returnToBackupHubSheet = false
+				showBackupImportSheet = true
 			}
-		)
-	}
+		},
+		onConfirmBackupDiff = { rawJson, merge ->
+			pendingBackupDiff = null
+			returnToBackupHubSheet = false
+			executeBackupImport(rawJson, merge)
+		}
+	)
 
 	var overscrollOffset by remember { mutableFloatStateOf(0f) }
 	var hasTriggeredOverscrollHaptic by remember { mutableStateOf(false) }
@@ -848,107 +715,21 @@ fun Settings(
 			rootEnabled,
 			rootAvailable
 		) {
-			val list = mutableListOf<SetupWarningItem>()
-			if (!hasInstallPermission) {
-				list.add(
-					SetupWarningItem(
-						id = "install",
-						title = resources.getString(R.string.warning_install_title),
-						subtitle = resources.getString(R.string.warning_install_subtitle),
-						shortName = resources.getString(R.string.settings_install_unknown_apps),
-						actionText = resources.getString(R.string.warning_action_allow),
-						onClick = {
-							runCatching {
-								val intent = Intent(
-									Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-									"package:${context.packageName}".toUri()
-								).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-								context.startActivity(intent)
-							}.onFailure {
-								runCatching {
-									val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-										data = "package:${context.packageName}".toUri()
-										addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-									}
-									context.startActivity(intent)
-								}
-							}
-						}
-					)
-				)
-			}
-			if (!areNotificationsEnabled) {
-				list.add(
-					SetupWarningItem(
-						id = "notifications",
-						title = resources.getString(R.string.warning_notifications_title),
-						subtitle = resources.getString(R.string.warning_notifications_subtitle),
-						shortName = resources.getString(R.string.settings_notifications),
-						actionText = resources.getString(R.string.warning_action_enable),
-						onClick = {
-							runCatching {
-								val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-									putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-									addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-								}
-								context.startActivity(intent)
-							}.onFailure {
-								runCatching {
-									val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-										data = "package:${context.packageName}".toUri()
-										addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-									}
-									context.startActivity(intent)
-								}
-							}
-						}
-					)
-				)
-			}
-			if (!isBatteryIgnoring) {
-				list.add(
-					SetupWarningItem(
-						id = "battery",
-						title = resources.getString(R.string.warning_battery_title),
-						subtitle = resources.getString(R.string.warning_battery_subtitle),
-						shortName = resources.getString(R.string.settings_battery_optimization),
-						actionText = resources.getString(R.string.warning_action_exempt),
-						onClick = openBatterySettings
-					)
-				)
-			}
-			if (shizukuEnabled && (!shizukuStatus.isBinderRunning || !shizukuStatus.isPermissionGranted)) {
-				val isBinderMissing = !shizukuStatus.isBinderRunning
-				list.add(
-					SetupWarningItem(
-						id = "shizuku",
-						title = resources.getString(
-							if (isBinderMissing) R.string.warning_shizuku_title
-							else R.string.warning_shizuku_permission_title
-						),
-						subtitle = resources.getString(
-							if (isBinderMissing) R.string.warning_shizuku_subtitle
-							else R.string.warning_shizuku_permission_subtitle
-						),
-						shortName = "Shizuku",
-						actionText = resources.getString(R.string.warning_action_check),
-						onClick = { viewModel.openShizukuSetupSheet() }
-					)
-				)
-			}
-			if (rootEnabled && rootAvailable == false) {
-				list.add(
-					SetupWarningItem(
-						id = "root",
-						title = resources.getString(R.string.warning_root_title),
-						subtitle = resources.getString(R.string.warning_root_subtitle),
-						shortName = "Root (su)",
-						actionText = resources.getString(R.string.warning_action_check),
-						onClick = { viewModel.refreshRootStatus() }
-					)
-				)
-			}
-			list
+			buildActiveSetupWarnings(
+				context = context,
+				resources = resources,
+				isBatteryIgnoring = isBatteryIgnoring,
+				areNotificationsEnabled = areNotificationsEnabled,
+				hasInstallPermission = hasInstallPermission,
+				shizukuEnabled = shizukuEnabled,
+				shizukuBinderRunning = shizukuStatus.isBinderRunning,
+				shizukuPermissionGranted = shizukuStatus.isPermissionGranted,
+				rootEnabled = rootEnabled,
+				rootAvailable = rootAvailable,
+				onOpenBatterySettings = openBatterySettings,
+				onOpenShizukuSetup = { viewModel.openShizukuSetupSheet() },
+				onRefreshRootStatus = { viewModel.refreshRootStatus() }
+			)
 		}
 
 		val allPermissionsGranted = isBatteryIgnoring && areNotificationsEnabled && hasInstallPermission
@@ -988,2064 +769,2812 @@ fun Settings(
 			// Temporäre Status-Warnkarte (nur sichtbar, wenn Einstellungen fehlen)
 			if (activeIssues.isNotEmpty()) {
 				item(key = "setup_active_warnings") {
-					val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-					Surface(
-						modifier = Modifier
-							.fillMaxWidth()
-							.clickable(onClick = scrollToPermissions),
-						shape = RoundedCornerShape(16.dp),
-						color = if (isDark) Color(0xFF331E05) else Color(0xFFFFF3E0),
-						border = BorderStroke(1.dp, if (isDark) Color(0xFFF59E0B).copy(alpha = 0.5f) else Color(0xFFFFB74D))
-					) {
-						Row(
-							modifier = Modifier
-								.fillMaxWidth()
-								.padding(horizontal = 14.dp, vertical = 12.dp),
-							verticalAlignment = Alignment.CenterVertically,
-							horizontalArrangement = Arrangement.spacedBy(12.dp)
-						) {
-							Box(
-								modifier = Modifier
-									.size(36.dp)
-									.clip(RoundedCornerShape(10.dp))
-									.background(if (isDark) Color(0xFF4A2B07) else Color(0xFFFFE0B2)),
-								contentAlignment = Alignment.Center
-							) {
-								Icon(
-									imageVector = Icons.Default.Warning,
-									contentDescription = null,
-									tint = if (isDark) Color(0xFFFBBF24) else Color(0xFFE65100),
-									modifier = Modifier.size(20.dp)
-								)
-							}
-							Column(modifier = Modifier.weight(1f)) {
-								Text(
-									text = if (activeIssues.size == 1) activeIssues.first().title
-									       else stringResource(R.string.setup_warnings_multiple_title, activeIssues.size),
-									style = MaterialTheme.typography.titleSmall,
-									fontWeight = FontWeight.Bold,
-									color = if (isDark) Color(0xFFFEF3C7) else Color(0xFFE65100)
-								)
-								Text(
-									text = if (activeIssues.size == 1) activeIssues.first().subtitle
-									       else activeIssues.joinToString(" • ") { it.shortName },
-									style = MaterialTheme.typography.bodySmall,
-									color = if (isDark) Color(0xFFD1D5DB) else Color(0xFF5D4037),
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis
-								)
-							}
-							FilledTonalButton(
-								onClick = {
-									if (activeIssues.size > 1) {
-										scrollToPermissions()
-									} else {
-										activeIssues.first().onClick()
-									}
-								},
-								colors = ButtonDefaults.filledTonalButtonColors(
-									containerColor = if (isDark) Color(0xFFF59E0B) else Color(0xFFE65100),
-									contentColor = if (isDark) Color(0xFF451A03) else Color.White
-								),
-								shape = CircleShape,
-								contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-								modifier = Modifier.heightIn(min = 32.dp)
-							) {
-								Text(
-									text = if (activeIssues.size == 1) activeIssues.first().actionText else stringResource(R.string.setup_warning_action_resolve),
-									style = MaterialTheme.typography.labelSmall,
-									fontWeight = FontWeight.Bold
-								)
-							}
-						}
-					}
+					SettingsActiveWarningsCard(
+						activeIssues = activeIssues,
+						onScrollToPermissions = scrollToPermissions
+					)
 				}
 			}
 
 			// Sektion 1: Erscheinungsbild & Layout
 			item(key = "section_appearance_$configRefreshKey") {
-				var currentThemeMode by remember(configRefreshKey) {
-					mutableIntStateOf(viewModel.getTheme())
-				}
-				var currentA11ySubMode by remember(configRefreshKey) {
-					mutableIntStateOf(viewModel.getA11yThemeSubMode())
-				}
-				var currentSunriseMinutes by remember(configRefreshKey) {
-					mutableIntStateOf(viewModel.getA11ySunriseMinutes())
-				}
-				var currentSunsetMinutes by remember(configRefreshKey) {
-					mutableIntStateOf(viewModel.getA11ySunsetMinutes())
-				}
-				var currentAccessibleUi by remember(configRefreshKey) {
-					mutableStateOf(viewModel.getA11yAccessibleUi())
-				}
-				SettingsSection(stringResource(R.string.settings_section_appearance)) {
-					SegmentedButtonSetting(
-						text = stringResource(R.string.theme_mode_section_title),
-						options = listOf(
-							stringResource(R.string.theme_system),
-							stringResource(R.string.theme_dark),
-							stringResource(R.string.theme_light),
-							stringResource(R.string.theme_a11y)
-						),
-						getValue = { currentThemeMode },
-						setValue = { selectedTheme ->
-							currentThemeMode = selectedTheme
-							viewModel.setTheme(selectedTheme)
-						},
-						icon = R.drawable.ic_theme
-					)
-					AnimatedVisibility(visible = currentThemeMode == THEME_ACCESSIBILITY) {
-						Column(
-							modifier = Modifier
-								.fillMaxWidth()
-								.padding(top = 4.dp, bottom = 4.dp),
-							verticalArrangement = Arrangement.spacedBy(8.dp)
-						) {
-							SegmentedButtonSetting(
-								text = stringResource(R.string.a11y_theme_mode_title),
-								options = listOf(
-									stringResource(R.string.a11y_submode_auto_sun),
-									stringResource(R.string.a11y_submode_light),
-									stringResource(R.string.a11y_submode_dark)
-								),
-								getValue = { currentA11ySubMode },
-								setValue = { subMode ->
-									currentA11ySubMode = subMode
-									viewModel.setA11yThemeSubMode(subMode)
-								},
-								icon = R.drawable.ic_theme
-							)
-							if (currentA11ySubMode == SolarScheduleCalculator.SUBMODE_AUTO_SUN) {
-								val window = remember(currentSunriseMinutes, currentSunsetMinutes) {
-									SolarScheduleCalculator.resolveEffectiveWindow(
-										customSunriseMinutes = currentSunriseMinutes,
-										customSunsetMinutes = currentSunsetMinutes
-									)
-								}
-								val sunriseText = SolarScheduleCalculator.formatMinutesHHmm(window.sunriseMinutes)
-								val sunsetText = SolarScheduleCalculator.formatMinutesHHmm(window.sunsetMinutes)
-								val highContrast = ApkUpTheme.isHighContrast
-								Surface(
-									shape = MaterialTheme.shapes.medium,
-									color = MaterialTheme.colorScheme.surfaceContainer,
-									border = BorderStroke(
-										if (highContrast) 1.5.dp else 1.dp,
-										if (highContrast) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-									),
-									modifier = Modifier.fillMaxWidth()
-								) {
-									Column(
-										modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-										verticalArrangement = Arrangement.spacedBy(8.dp)
-									) {
-										Text(
-											text = stringResource(
-												if (window.isCustom) R.string.a11y_sun_custom_info else R.string.a11y_sun_schedule_info,
-												sunriseText,
-												sunsetText
-											),
-											style = MaterialTheme.typography.bodySmall,
-											color = MaterialTheme.colorScheme.onSurface
-										)
-										Row(
-											modifier = Modifier.fillMaxWidth(),
-											horizontalArrangement = Arrangement.spacedBy(8.dp),
-											verticalAlignment = CenterVertically
-										) {
-											OutlinedButton(
-												onClick = {
-													val is24h = android.text.format.DateFormat.is24HourFormat(context)
-													val initSunriseHour = window.sunriseMinutes / 60
-													val initSunriseMin = window.sunriseMinutes % 60
-													android.app.TimePickerDialog(
-														context,
-														{ _, sunriseHour, sunriseMin ->
-															val chosenSunrise = sunriseHour * 60 + sunriseMin
-															val initSunsetHour = window.sunsetMinutes / 60
-															val initSunsetMin = window.sunsetMinutes % 60
-															android.app.TimePickerDialog(
-																context,
-																{ _, sunsetHour, sunsetMin ->
-																	val chosenSunset = sunsetHour * 60 + sunsetMin
-																	currentSunriseMinutes = chosenSunrise
-																	currentSunsetMinutes = chosenSunset
-																	viewModel.setA11ySunTimes(chosenSunrise, chosenSunset)
-																},
-																initSunsetHour,
-																initSunsetMin,
-																is24h
-															).show()
-														},
-														initSunriseHour,
-														initSunriseMin,
-														is24h
-													).show()
-												},
-												modifier = Modifier.heightIn(min = 48.dp)
-											) {
-												Text(
-													text = stringResource(R.string.a11y_sun_customize_btn),
-													style = MaterialTheme.typography.labelMedium
-												)
-											}
-											if (window.isCustom) {
-												TextButton(
-													onClick = {
-														currentSunriseMinutes = SolarScheduleCalculator.UNSET_MINUTES
-														currentSunsetMinutes = SolarScheduleCalculator.UNSET_MINUTES
-														viewModel.resetA11ySunSchedule()
-													},
-													modifier = Modifier.heightIn(min = 48.dp)
-												) {
-													Text(
-														text = stringResource(R.string.a11y_sun_reset_btn),
-														style = MaterialTheme.typography.labelMedium
-													)
-												}
-											}
-										}
-										if (currentAccessibleUi) {
-											val shiftTime: (Int, Int) -> Unit = { sunriseDelta, sunsetDelta ->
-												val newSunrise = (window.sunriseMinutes + sunriseDelta + 1440) % 1440
-												val newSunset = (window.sunsetMinutes + sunsetDelta + 1440) % 1440
-												currentSunriseMinutes = newSunrise
-												currentSunsetMinutes = newSunset
-												viewModel.setA11ySunTimes(newSunrise, newSunset)
-											}
-											Row(
-												modifier = Modifier.fillMaxWidth(),
-												horizontalArrangement = Arrangement.spacedBy(8.dp),
-												verticalAlignment = CenterVertically
-											) {
-												Text(
-													text = stringResource(R.string.a11y_sun_sunrise_label, sunriseText),
-													style = MaterialTheme.typography.labelMedium,
-													modifier = Modifier.weight(1f)
-												)
-												OutlinedButton(
-													onClick = { shiftTime(-15, 0) },
-													modifier = Modifier.heightIn(min = 48.dp)
-												) {
-													Text("-15 Min.")
-												}
-												OutlinedButton(
-													onClick = { shiftTime(15, 0) },
-													modifier = Modifier.heightIn(min = 48.dp)
-												) {
-													Text("+15 Min.")
-												}
-											}
-											Row(
-												modifier = Modifier.fillMaxWidth(),
-												horizontalArrangement = Arrangement.spacedBy(8.dp),
-												verticalAlignment = CenterVertically
-											) {
-												Text(
-													text = stringResource(R.string.a11y_sun_sunset_label, sunsetText),
-													style = MaterialTheme.typography.labelMedium,
-													modifier = Modifier.weight(1f)
-												)
-												OutlinedButton(
-													onClick = { shiftTime(0, -15) },
-													modifier = Modifier.heightIn(min = 48.dp)
-												) {
-													Text("-15 Min.")
-												}
-												OutlinedButton(
-													onClick = { shiftTime(0, 15) },
-													modifier = Modifier.heightIn(min = 48.dp)
-												) {
-													Text("+15 Min.")
-												}
-											}
-										}
-									}
-								}
-							}
-							SwitchSetting(
-								getValue = { currentAccessibleUi },
-								setValue = { enabled ->
-									currentAccessibleUi = enabled
-									viewModel.setA11yAccessibleUi(enabled)
-								},
-								text = stringResource(R.string.a11y_accessible_ui_title),
-								subtitle = stringResource(R.string.a11y_accessible_ui_subtitle),
-								icon = R.drawable.ic_theme
-							)
-						}
-					}
-					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isAccessibleUi) {
-						SwitchSetting(
-							getValue = { viewModel.getDynamicColor() },
-							setValue = { viewModel.setDynamicColor(it) },
-							text = stringResource(R.string.dynamic_color_title),
-							subtitle = if (currentThemeMode == THEME_ACCESSIBILITY) {
-								stringResource(R.string.dynamic_color_paused_a11y)
-							} else null,
-							icon = R.drawable.ic_theme
-						)
-					}
-					if (isAccessibleUi) {
-						Text(
-							text = stringResource(R.string.a11y_lists_active_note),
-							style = MaterialTheme.typography.bodySmall,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
-							modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
-						)
-					}
-					val systemLanguageLabel = stringResource(R.string.settings_language_system)
-					val activeLanguageTag = remember(configRefreshKey) {
-						viewModel.getAppLanguageTag(context)
-					}
-					val activeLanguageName = remember(activeLanguageTag, systemLanguageLabel) {
-						AppLocaleManager.displayNameForTag(activeLanguageTag, systemLanguageLabel)
-					}
-					NavigationSettingItem(
-						title = stringResource(R.string.settings_language_title),
-						subtitle = activeLanguageName,
-						icon = R.drawable.ic_language,
-						onClick = { showLanguageSheet = true }
-					)
-				}
+				SettingsAppearanceSection(
+					viewModel = viewModel,
+					configRefreshKey = configRefreshKey,
+					isAccessibleUi = isAccessibleUi,
+					onOpenLanguageSheet = { showLanguageSheet = true }
+				)
 			}
 
 		// Sektion 2: Update-Quellen
 		item(key = "section_sources_${configRefreshKey}_${fdroidRepos.hashCode()}") {
-			SettingsSection(stringResource(R.string.settings_section_sources)) {
-				val directApkMirrorEnabled = remember(configRefreshKey) { viewModel.getDirectApkMirrorDownloads() }
-				SwitchSetting(
-					getValue = { viewModel.getUseApkMirror() },
-					setValue = { enabled ->
-						viewModel.setUseApkMirror(enabled)
-						configRefreshKey++
-					},
-					text = stringResource(R.string.source_apkmirror),
-					icon = R.drawable.ic_apkmirror,
-					subtitle = if (viewModel.getUseApkMirror()) {
-						if (directApkMirrorEnabled) {
-							stringResource(R.string.settings_apkmirror_direct_active)
-						} else {
-							stringResource(R.string.settings_apkmirror_direct_inactive)
-						}
-					} else null,
-					onClick = { showApkMirrorSheet = true }
-				)
-				SwitchSetting(
-					{ viewModel.getUsePlay() },
-					{ viewModel.setUsePlay(it) },
-					stringResource(R.string.source_play),
-					R.drawable.ic_play
-				)
-				val enabledFDroidCount = fdroidRepos.count { it.enabled }
-				SplitSwitchSetting(
-					getValue = { viewModel.getUseIzzyOnDroid() },
-					setValue = { enabled ->
-						viewModel.setUseIzzyOnDroid(enabled)
-						configRefreshKey++
-					},
-					text = stringResource(R.string.source_fdroid_izzyondroid),
-					icon = R.drawable.ic_izzy,
-					subtitle = if (viewModel.getUseIzzyOnDroid()) {
-						stringResource(R.string.fdroid_repos_enabled_subtitle, enabledFDroidCount)
-					} else {
-						stringResource(R.string.fdroid_repos_tap_to_manage)
-					},
-					onClick = { showFDroidReposSheet = true }
-				)
-				val githubEntry = healthEntries[com.apkup.data.ui.GitHubSource.name]
-				val githubLiveSubtitle = buildForgeLiveSubtitle(
-					entry = githubEntry,
-					hasToken = githubTokenLive.isNotEmpty(),
-					tokenSetText = stringResource(R.string.github_token_status_set),
-					defaultNoTokenText = stringResource(R.string.settings_source_github_desc),
-					nowMillis = forgeLiveNowMillis
-				)
-				SwitchSetting(
-					getValue = { viewModel.getUseGitHub() },
-					setValue = {
-						viewModel.setUseGitHub(it)
-						configRefreshKey++
-					},
-					text = stringResource(R.string.source_github),
-					icon = R.drawable.ic_github,
-					subtitle = githubLiveSubtitle,
-					onClick = { showGitHubTokenDialog = true }
-				)
-				val gitlabEntry = healthEntries[com.apkup.data.ui.GitLabSource.name]
-				val gitlabLiveSubtitle = buildForgeLiveSubtitle(
-					entry = gitlabEntry,
-					hasToken = gitlabTokenLive.isNotEmpty(),
-					tokenSetText = stringResource(R.string.gitlab_token_status_set),
-					defaultNoTokenText = stringResource(R.string.settings_source_gitlab_desc),
-					nowMillis = forgeLiveNowMillis
-				)
-				SwitchSetting(
-					getValue = { viewModel.getUseGitLab() },
-					setValue = {
-						viewModel.setUseGitLab(it)
-						configRefreshKey++
-					},
-					text = stringResource(R.string.source_gitlab),
-					icon = R.drawable.ic_gitlab,
-					subtitle = gitlabLiveSubtitle,
-					onClick = { showGitLabTokenDialog = true }
-				)
-				val codebergEntry = healthEntries[com.apkup.data.ui.CodebergSource.name]
-				val codebergLiveSubtitle = buildForgeLiveSubtitle(
-					entry = codebergEntry,
-					hasToken = codebergTokenLive.isNotEmpty(),
-					tokenSetText = stringResource(R.string.codeberg_token_status_set),
-					defaultNoTokenText = stringResource(R.string.settings_source_codeberg_desc),
-					nowMillis = forgeLiveNowMillis
-				)
-				SwitchSetting(
-					getValue = { viewModel.getUseCodeberg() },
-					setValue = {
-						viewModel.setUseCodeberg(it)
-						configRefreshKey++
-					},
-					text = stringResource(R.string.source_codeberg),
-					icon = R.drawable.ic_codeberg,
-					subtitle = codebergLiveSubtitle,
-					onClick = { showCodebergTokenDialog = true }
-				)
-				var includePreReleases by remember(configRefreshKey) {
-					mutableStateOf(viewModel.getIncludePreReleasesGlobal())
-				}
-				val allowedChannels = remember(configRefreshKey) {
-					viewModel.getAllowedPreReleaseChannels()
-				}
-				val preReleaseSubtitle = if (!includePreReleases) {
-					stringResource(R.string.prerelease_summary_off)
-				} else if (allowedChannels.isEmpty()) {
-					stringResource(R.string.prerelease_summary_none)
-				} else {
-					listOfNotNull(
-						if (com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.BETA in allowedChannels) stringResource(R.string.prerelease_channel_beta) else null,
-						if (com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.RC in allowedChannels) "RC" else null,
-						if (com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.ALPHA in allowedChannels) stringResource(R.string.prerelease_channel_alpha) else null,
-						if (com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.NIGHTLY in allowedChannels) "Nightly" else null
-					).joinToString(", ")
-				}
-				SwitchSetting(
-					getValue = { includePreReleases },
-					setValue = { enabled ->
-						viewModel.setIncludePreReleasesGlobal(enabled)
-						includePreReleases = enabled
-						configRefreshKey++
-					},
-					text = stringResource(R.string.settings_include_prereleases_title),
-					icon = R.drawable.ic_refresh,
-					subtitle = preReleaseSubtitle,
-					onClick = { showPreReleaseSheet = true }
-				)
-				val priorityPreview = sourcePriorityOrder.take(3).map { com.apkup.ui.component.sourcePriorityLabel(it) }.joinToString(" → ") +
-					if (sourcePriorityOrder.size > 3) " → …" else ""
-				val healthNowMillis = System.currentTimeMillis()
-				val hasHealthError = healthEntries.values.any { it.hasRecentError }
-				val hasHealthLimit = healthEntries.values.any {
-					it.isCooldownActive(healthNowMillis) ||
-						(it.rateLimitRemaining == 0 && it.remainingRateLimitResetSeconds(healthNowMillis) > 0L)
-				}
-				val healthDotColor = when {
-					hasHealthError -> MaterialTheme.colorScheme.error
-					hasHealthLimit -> MaterialTheme.colorScheme.tertiary
-					else -> Color(0xFF4ADE80)
-				}
-				val healthStatusText = when {
-					hasHealthError -> stringResource(R.string.settings_source_health_pill_error)
-					hasHealthLimit -> stringResource(R.string.settings_source_health_pill_limit)
-					else -> stringResource(R.string.settings_source_health_pill_ready)
-				}
-				Surface(
-					modifier = Modifier
-						.fillMaxWidth()
-						.clip(RoundedCornerShape(14.dp))
-						.clickable { showSourcePriorityHealthSheet = true },
-					color = Color.Transparent
-				) {
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.heightIn(min = 48.dp)
-							.padding(horizontal = 4.dp, vertical = 6.dp),
-						verticalAlignment = Alignment.CenterVertically
-					) {
-						Box(
-							modifier = Modifier
-								.size(32.dp)
-								.clip(RoundedCornerShape(10.dp))
-								.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)),
-							contentAlignment = Alignment.Center
-						) {
-							Icon(
-								imageVector = Icons.Rounded.SwapVert,
-								contentDescription = null,
-								tint = MaterialTheme.colorScheme.primary,
-								modifier = Modifier.size(18.dp)
-							)
-						}
-						Spacer(modifier = Modifier.width(10.dp))
-						Column(
-							modifier = Modifier.weight(1f),
-							verticalArrangement = Arrangement.spacedBy(2.dp)
-						) {
-							Row(
-								modifier = Modifier.fillMaxWidth(),
-								verticalAlignment = Alignment.CenterVertically,
-								horizontalArrangement = Arrangement.SpaceBetween
-							) {
-								Text(
-									text = stringResource(R.string.settings_source_priority_status_title),
-									style = MaterialTheme.typography.bodyMedium,
-									fontWeight = FontWeight.Medium,
-									color = MaterialTheme.colorScheme.onSurface,
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis,
-									modifier = Modifier
-										.weight(1f)
-										.padding(end = 6.dp)
-								)
-								if (hasHealthError || hasHealthLimit) {
-									Surface(
-										shape = CircleShape,
-										color = healthDotColor.copy(alpha = 0.14f)
-									) {
-										Row(
-											modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-											verticalAlignment = Alignment.CenterVertically,
-											horizontalArrangement = Arrangement.spacedBy(5.dp)
-										) {
-											Box(
-												modifier = Modifier
-													.size(6.dp)
-													.clip(CircleShape)
-													.background(healthDotColor)
-											)
-											Text(
-												text = healthStatusText,
-												style = MaterialTheme.typography.labelSmall,
-												fontWeight = FontWeight.SemiBold,
-												color = healthDotColor,
-												maxLines = 1
-											)
-										}
-									}
-								}
-							}
-							Text(
-								text = priorityPreview,
-								style = MaterialTheme.typography.labelSmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant,
-								maxLines = 1,
-								overflow = TextOverflow.Ellipsis
-							)
-						}
-						Spacer(modifier = Modifier.width(6.dp))
-						Icon(
-							imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-							modifier = Modifier.size(20.dp)
-						)
-					}
-				}
-			}
+			SettingsSourcesSection(
+				viewModel = viewModel,
+				configRefreshKey = configRefreshKey,
+				onRefreshConfig = { configRefreshKey++ },
+				fdroidRepos = fdroidRepos,
+				sourcePriorityOrder = sourcePriorityOrder,
+				healthEntries = healthEntries,
+				githubTokenLive = githubTokenLive,
+				gitlabTokenLive = gitlabTokenLive,
+				codebergTokenLive = codebergTokenLive,
+				forgeLiveNowMillis = forgeLiveNowMillis,
+				onOpenApkMirrorSheet = { showApkMirrorSheet = true },
+				onOpenFDroidReposSheet = { showFDroidReposSheet = true },
+				onOpenGitHubTokenDialog = { showGitHubTokenDialog = true },
+				onOpenGitLabTokenDialog = { showGitLabTokenDialog = true },
+				onOpenCodebergTokenDialog = { showCodebergTokenDialog = true },
+				onOpenPreReleaseSheet = { showPreReleaseSheet = true },
+				onOpenSourcePriorityHealthSheet = { showSourcePriorityHealthSheet = true }
+			)
 		}
 
 		// Sektion 3+4 (Lösung 6): Automatisierung & Installation als 1 Master-Zeile + 2-Tab Sheet
 		item(key = "section_automation_install_${configRefreshKey}_${shizukuEnabled}_${rootEnabled}_$hasInstallPermission") {
-			val bgChecksEnabled = remember(configRefreshKey) { viewModel.getBackgroundChecksEnabled() }
-			val selectedIntervalHours = remember(configRefreshKey) { viewModel.getBackgroundCheckIntervalHours() }
-			val windowEnabled = remember(configRefreshKey) { viewModel.getAutoUpdateWindowEnabled() }
-			val windowMode = remember(configRefreshKey) { viewModel.getAutoUpdateWindowMode() }
-			val windowStartMins = remember(configRefreshKey) { viewModel.getAutoUpdateWindowStartMinutes() }
-			val windowEndMins = remember(configRefreshKey) { viewModel.getAutoUpdateWindowEndMinutes() }
-			val downloadWifiOnly = remember(configRefreshKey) { viewModel.getDownloadWifiOnly() }
-			val bgCheckWifiOnly = remember(configRefreshKey) { viewModel.getBackgroundCheckWifiOnly() }
-
-			val activePreset = remember(
-				bgChecksEnabled,
-				selectedIntervalHours,
-				windowEnabled,
-				windowMode,
-				windowStartMins,
-				windowEndMins,
-				downloadWifiOnly,
-				bgCheckWifiOnly,
-				shizukuEnabled,
-				shizukuStatus.isReady,
-				rootEnabled,
-				rootAvailable
-			) {
-				detectAutomationPreset(
-					bgChecksEnabled = bgChecksEnabled,
-					intervalHours = selectedIntervalHours,
-					windowEnabled = windowEnabled,
-					windowMode = windowMode,
-					windowStartMinutes = windowStartMins,
-					windowEndMinutes = windowEndMins,
-					downloadWifiOnly = downloadWifiOnly,
-					bgCheckWifiOnly = bgCheckWifiOnly,
-					useShizuku = shizukuEnabled,
-					shizukuReady = shizukuStatus.isReady,
-					useRoot = rootEnabled,
-					rootAvailable = rootAvailable
-				)
-			}
-
-			val intervalLabels = mapOf(
-				6 to R.string.settings_interval_6h,
-				12 to R.string.settings_interval_12h,
-				24 to R.string.settings_interval_24h,
-				48 to R.string.settings_interval_48h,
-				168 to R.string.settings_interval_7d
+			SettingsAutomationInstallSection(
+				viewModel = viewModel,
+				configRefreshKey = configRefreshKey,
+				shizukuEnabled = shizukuEnabled,
+				shizukuStatus = shizukuStatus,
+				rootEnabled = rootEnabled,
+				rootAvailable = rootAvailable,
+				onOpenAutomationSheet = { showAutomationSheet = true }
 			)
-			val intervalShort = if (bgChecksEnabled) {
-				intervalLabels[selectedIntervalHours]?.let { stringResource(it) } ?: "${selectedIntervalHours}h"
-			} else {
-				stringResource(R.string.settings_automation_preset_manual)
-			}
-			val networkShort = if (downloadWifiOnly) {
-				stringResource(R.string.settings_automation_summary_wifi_only)
-			} else {
-				stringResource(R.string.settings_automation_summary_all_networks)
-			}
-			val installShort = when (resolveCurrentInstallMethod(
-				useShizuku = shizukuEnabled,
-				shizukuReady = shizukuStatus.isReady,
-				useRoot = rootEnabled,
-				rootAvailable = rootAvailable
-			)) {
-				SilentInstallMethod.SHIZUKU -> "Shizuku"
-				SilentInstallMethod.ROOT -> "Root (su)"
-				SilentInstallMethod.STANDARD -> stringResource(R.string.settings_automation_install_standard)
-			}
-			val presetBadgeText = when (activePreset) {
-				AutomationPreset.MANUAL -> stringResource(R.string.settings_automation_preset_manual)
-				AutomationPreset.BALANCED -> stringResource(R.string.settings_automation_preset_balanced)
-				AutomationPreset.FULL_AUTO -> stringResource(R.string.settings_automation_preset_full_auto)
-				AutomationPreset.CUSTOM -> stringResource(R.string.settings_automation_preset_custom)
-			}
-
-			SettingsSection(stringResource(R.string.settings_section_automation_install)) {
-				Surface(
-					modifier = Modifier
-						.fillMaxWidth()
-						.clip(RoundedCornerShape(14.dp))
-						.clickable { showAutomationSheet = true },
-					color = Color.Transparent
-				) {
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.heightIn(min = 52.dp)
-							.padding(horizontal = 4.dp, vertical = 6.dp),
-						verticalAlignment = Alignment.CenterVertically
-					) {
-						Box(
-							modifier = Modifier
-								.size(34.dp)
-								.clip(RoundedCornerShape(10.dp))
-								.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)),
-							contentAlignment = Alignment.Center
-						) {
-							Icon(
-								painter = painterResource(R.drawable.ic_install),
-								contentDescription = null,
-								tint = MaterialTheme.colorScheme.primary,
-								modifier = Modifier.size(18.dp)
-							)
-						}
-						Spacer(modifier = Modifier.width(10.dp))
-						Column(
-							modifier = Modifier.weight(1f),
-							verticalArrangement = Arrangement.spacedBy(2.dp)
-						) {
-							Row(
-								modifier = Modifier.fillMaxWidth(),
-								verticalAlignment = Alignment.CenterVertically,
-								horizontalArrangement = Arrangement.SpaceBetween
-							) {
-								Text(
-									text = stringResource(R.string.settings_section_automation_install),
-									style = MaterialTheme.typography.bodyMedium,
-									fontWeight = FontWeight.Medium,
-									color = MaterialTheme.colorScheme.onSurface,
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis,
-									modifier = Modifier
-										.weight(1f)
-										.padding(end = 6.dp)
-								)
-								if (activePreset != AutomationPreset.CUSTOM) {
-									Surface(
-										shape = CircleShape,
-										color = MaterialTheme.colorScheme.primaryContainer
-									) {
-										Text(
-											text = presetBadgeText,
-											style = MaterialTheme.typography.labelSmall,
-											fontWeight = FontWeight.SemiBold,
-											color = MaterialTheme.colorScheme.onPrimaryContainer,
-											maxLines = 1,
-											modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-										)
-									}
-								}
-							}
-							Text(
-								text = "$intervalShort · $networkShort · $installShort",
-								style = MaterialTheme.typography.labelSmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant,
-								maxLines = 2,
-								overflow = TextOverflow.Ellipsis
-							)
-						}
-						Spacer(modifier = Modifier.width(6.dp))
-						Icon(
-							imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-							modifier = Modifier.size(20.dp)
-						)
-					}
-				}
-
-				// Conditional Shizuku Warning Card if enabled but not running or missing permission
-				if (shizukuEnabled && (!shizukuStatus.isBinderRunning || !shizukuStatus.isPermissionGranted)) {
-					val isBinderMissing = !shizukuStatus.isBinderRunning
-					Surface(
-						onClick = { viewModel.openShizukuSetupSheet() },
-						modifier = Modifier
-							.fillMaxWidth()
-							.padding(vertical = 4.dp),
-						shape = RoundedCornerShape(16.dp),
-						color = MaterialTheme.colorScheme.errorContainer,
-						border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
-					) {
-						Row(
-							modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-							verticalAlignment = Alignment.CenterVertically,
-							horizontalArrangement = Arrangement.spacedBy(10.dp)
-						) {
-							Icon(
-								imageVector = Icons.Default.Warning,
-								contentDescription = null,
-								tint = MaterialTheme.colorScheme.error,
-								modifier = Modifier.size(22.dp)
-							)
-							Column(modifier = Modifier.weight(1f)) {
-								Text(
-									text = stringResource(
-										if (isBinderMissing) R.string.shizuku_status_not_running
-										else R.string.shizuku_status_missing_permission
-									),
-									style = MaterialTheme.typography.titleSmall,
-									fontWeight = FontWeight.Bold,
-									color = MaterialTheme.colorScheme.onErrorContainer
-								)
-								Text(
-									text = stringResource(
-										if (isBinderMissing) R.string.shizuku_step2_desc_missing
-										else R.string.shizuku_step3_desc_missing
-									),
-									style = MaterialTheme.typography.bodySmall,
-									color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
-								)
-							}
-						}
-					}
-				}
-
-				// Conditional Root Warning Card if enabled but su access is unavailable
-				if (rootEnabled && rootAvailable == false) {
-					Surface(
-						onClick = { viewModel.refreshRootStatus() },
-						modifier = Modifier
-							.fillMaxWidth()
-							.padding(vertical = 4.dp),
-						shape = RoundedCornerShape(16.dp),
-						color = MaterialTheme.colorScheme.errorContainer,
-						border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
-					) {
-						Row(
-							modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-							verticalAlignment = Alignment.CenterVertically,
-							horizontalArrangement = Arrangement.spacedBy(10.dp)
-						) {
-							Icon(
-								imageVector = Icons.Default.Warning,
-								contentDescription = null,
-								tint = MaterialTheme.colorScheme.error,
-								modifier = Modifier.size(22.dp)
-							)
-							Column(modifier = Modifier.weight(1f)) {
-								Text(
-									text = stringResource(R.string.warning_root_title),
-									style = MaterialTheme.typography.titleSmall,
-									fontWeight = FontWeight.Bold,
-									color = MaterialTheme.colorScheme.onErrorContainer
-								)
-								Text(
-									text = stringResource(R.string.warning_root_subtitle),
-									style = MaterialTheme.typography.bodySmall,
-									color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
-								)
-							}
-						}
-					}
-				}
-			}
 		}
 
 		// Sektion 5: Erweiterte Einstellungen (App-Verwaltung, System & Datensicherung - einklappbar)
 		item(key = "section_advanced") {
-			Surface(
-				modifier = Modifier.fillMaxWidth(),
-				shape = RoundedCornerShape(20.dp),
-				color = MaterialTheme.colorScheme.surfaceContainerLow
-			) {
-				Column(
-					modifier = Modifier
-						.fillMaxWidth()
-						.padding(14.dp),
-					verticalArrangement = Arrangement.spacedBy(10.dp)
-				) {
-					val advancedStateDesc = stringResource(
-						if (isAdvancedExpanded) R.string.a11y_state_expanded else R.string.a11y_state_collapsed
-					)
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.heightIn(min = 48.dp)
-							.clip(RoundedCornerShape(12.dp))
-							.clickable(role = Role.Button) { isAdvancedExpanded = !isAdvancedExpanded }
-							.semantics(mergeDescendants = true) {
-								heading()
-								stateDescription = advancedStateDesc
-							}
-							.padding(vertical = 4.dp),
-						verticalAlignment = CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(10.dp)
-					) {
-						Box(
-							modifier = Modifier
-								.size(36.dp)
-								.clip(RoundedCornerShape(10.dp))
-								.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-							contentAlignment = Alignment.Center
-						) {
-							Icon(
-								painter = painterResource(R.drawable.ic_system),
-								contentDescription = null,
-								tint = MaterialTheme.colorScheme.primary,
-								modifier = Modifier.size(20.dp)
-							)
-						}
-						Column(modifier = Modifier.weight(1f)) {
-							Text(
-								text = stringResource(R.string.settings_advanced_section),
-								style = MaterialTheme.typography.titleSmall,
-								fontWeight = FontWeight.SemiBold,
-								color = MaterialTheme.colorScheme.onSurface
-							)
-							Text(
-								text = stringResource(R.string.settings_advanced_subtitle),
-								style = MaterialTheme.typography.bodySmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant
-							)
-						}
-						if (isAccessibleUi) {
-							Text(
-								text = stringResource(if (isAdvancedExpanded) R.string.a11y_action_collapse else R.string.a11y_action_expand),
-								style = MaterialTheme.typography.labelMedium,
-								fontWeight = FontWeight.Bold,
-								color = MaterialTheme.colorScheme.primary
-							)
-						}
-						val advancedChevronRotation by animateFloatAsState(
-							targetValue = if (isAdvancedExpanded) 180f else 0f,
-							animationSpec = if (ApkUpTheme.isReducedMotion) tween(60) else spring(stiffness = Spring.StiffnessMediumLow),
-							label = "advanced_chevron"
-						)
-						Icon(
-							imageVector = Icons.Default.KeyboardArrowDown,
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.onSurfaceVariant,
-							modifier = Modifier
-								.size(22.dp)
-								.graphicsLayer { rotationZ = advancedChevronRotation }
-						)
-					}
-
-					AnimatedVisibility(
-						visible = isAdvancedExpanded,
-						enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-						exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
-					) {
-						Column(
-							modifier = Modifier.fillMaxWidth(),
-							verticalArrangement = Arrangement.spacedBy(14.dp)
-						) {
-							// 1. App-Verwaltung
-							Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-								Text(
-									text = stringResource(R.string.settings_section_app_management),
-									style = MaterialTheme.typography.labelLarge,
-									fontWeight = FontWeight.Bold,
-									color = MaterialTheme.colorScheme.primary,
-									modifier = Modifier.semantics { heading() }
-								)
-								SwitchSetting(
-									getValue = { showSystemAppsLive },
-									setValue = { show ->
-										viewModel.onShowSystemAppsChanged(
-											show = show,
-											appsViewModel = appsViewModel,
-											updatesViewModel = updatesViewModel
-										)
-									},
-									text = stringResource(R.string.settings_show_system_apps),
-									icon = R.drawable.ic_system,
-									subtitle = stringResource(R.string.settings_show_system_apps_desc)
-								)
-								// S7: Ignorierte Apps & übersprungene Einzel-Updates vereint
-								val hasAnyIgnored = ignoredApps.isNotEmpty() || ignoredVersions.isNotEmpty()
-								NavigationSettingItem(
-									title = stringResource(R.string.settings_ignored_combined_title),
-									subtitle = if (!hasAnyIgnored) {
-										stringResource(R.string.hidden_apps_none)
-									} else {
-										stringResource(
-											R.string.settings_ignored_combined_subtitle,
-											ignoredApps.size,
-											ignoredVersions.size
-										)
-									},
-									icon = R.drawable.ic_visible_off,
-									badgeText = null,
-									onClick = { showIgnoredAppsAndVersionsSheet = true }
-								)
-							}
-
-							HorizontalDivider(
-								thickness = 1.dp,
-								color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-							)
-
-							val highlightAlpha by animateFloatAsState(
-								targetValue = if (highlightPermissions) 1f else 0f,
-								animationSpec = tween(durationMillis = 450),
-								label = "permissions_highlight"
-							)
-
-							// 2. System & Berechtigungen
-							Column(
-								modifier = Modifier
-									.fillMaxWidth()
-									.then(
-										if (highlightAlpha > 0f) {
-											Modifier
-												.clip(RoundedCornerShape(16.dp))
-												.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f * highlightAlpha))
-												.border(
-													width = (1.5 * highlightAlpha).dp,
-													color = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f * highlightAlpha),
-													shape = RoundedCornerShape(16.dp)
-												)
-										} else {
-											Modifier
-										}
-									)
-									.padding(
-										horizontal = (6 * highlightAlpha).dp,
-										vertical = 2.dp + (4 * highlightAlpha).dp
-									),
-								verticalArrangement = Arrangement.spacedBy(8.dp)
-							) {
-								val permissionsStateDesc = stringResource(
-									if (isPermissionsExpanded) R.string.a11y_state_expanded else R.string.a11y_state_collapsed
-								)
-								Row(
-									modifier = Modifier
-										.fillMaxWidth()
-										.clip(RoundedCornerShape(12.dp))
-										.clickable(role = Role.Button) { isPermissionsExpanded = !isPermissionsExpanded }
-										.semantics(mergeDescendants = true) {
-											heading()
-											stateDescription = permissionsStateDesc
-										}
-										.padding(horizontal = 4.dp, vertical = 6.dp),
-									verticalAlignment = CenterVertically,
-									horizontalArrangement = Arrangement.spacedBy(8.dp)
-								) {
-									Text(
-										text = stringResource(R.string.settings_section_system_permissions),
-										style = MaterialTheme.typography.labelLarge,
-										fontWeight = FontWeight.Bold,
-										color = MaterialTheme.colorScheme.primary,
-										modifier = Modifier.weight(1f)
-									)
-									if (allPermissionsGranted) {
-										val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-										Surface(
-											shape = CircleShape,
-											color = if (isDark) Color(0xFF1B3820) else Color(0xFFE8F5E9)
-										) {
-											Row(
-												modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-												verticalAlignment = CenterVertically,
-												horizontalArrangement = Arrangement.spacedBy(4.dp)
-											) {
-												Icon(
-													imageVector = Icons.Default.Check,
-													contentDescription = null,
-													tint = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32),
-													modifier = Modifier.size(13.dp)
-												)
-												Text(
-													text = stringResource(R.string.settings_permissions_all_granted),
-													style = MaterialTheme.typography.labelSmall,
-													fontWeight = FontWeight.SemiBold,
-													color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
-												)
-											}
-										}
-									}
-									val permissionsChevronRotation by animateFloatAsState(
-										targetValue = if (isPermissionsExpanded) 180f else 0f,
-										animationSpec = if (ApkUpTheme.isReducedMotion) tween(60) else spring(stiffness = Spring.StiffnessMediumLow),
-										label = "permissions_chevron"
-									)
-									Icon(
-										imageVector = Icons.Default.KeyboardArrowDown,
-										contentDescription = null,
-										tint = MaterialTheme.colorScheme.onSurfaceVariant,
-										modifier = Modifier
-											.size(20.dp)
-											.graphicsLayer { rotationZ = permissionsChevronRotation }
-									)
-								}
-								AnimatedVisibility(
-									visible = isPermissionsExpanded,
-									enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-									exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
-								) {
-									Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-										// 1. Akku-Optimierung
-										PermissionSettingItem(
-											title = stringResource(R.string.settings_battery_optimization),
-											subtitle = stringResource(
-												if (isBatteryIgnoring) R.string.settings_battery_optimization_exempted
-												else R.string.settings_battery_optimization_optimized
-											),
-											iconRes = R.drawable.ic_battery,
-											isGranted = isBatteryIgnoring,
-											statusText = stringResource(
-												if (isBatteryIgnoring) R.string.settings_status_exempted
-												else R.string.settings_status_optimized
-											),
-											onClick = openBatterySettings
-										)
-
-										// 2. Benachrichtigungen
-										PermissionSettingItem(
-											title = stringResource(R.string.settings_notifications),
-											subtitle = stringResource(
-												if (areNotificationsEnabled) R.string.settings_notifications_enabled
-												else R.string.settings_notifications_disabled
-											),
-											iconRes = R.drawable.ic_notifications,
-											isGranted = areNotificationsEnabled,
-											statusText = stringResource(
-												if (areNotificationsEnabled) R.string.settings_status_active
-												else R.string.settings_status_disabled
-											),
-											onClick = {
-												runCatching {
-													val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-														putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-														addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-													}
-													context.startActivity(intent)
-												}.onFailure {
-													runCatching {
-														val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-															data = "package:${context.packageName}".toUri()
-															addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-														}
-														context.startActivity(intent)
-													}
-												}
-											}
-										)
-
-										// 3. Unbekannte Apps installieren
-										PermissionSettingItem(
-											title = stringResource(R.string.settings_install_unknown_apps),
-											subtitle = stringResource(
-												if (hasInstallPermission) R.string.settings_install_unknown_apps_allowed
-												else R.string.settings_install_unknown_apps_denied
-											),
-											iconRes = R.drawable.ic_install,
-											isGranted = hasInstallPermission,
-											statusText = stringResource(
-												if (hasInstallPermission) R.string.settings_status_allowed
-												else R.string.settings_status_blocked
-											),
-											onClick = {
-												runCatching {
-													val intent = Intent(
-														Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-														"package:${context.packageName}".toUri()
-													).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-													context.startActivity(intent)
-												}.onFailure {
-													runCatching {
-														val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-															data = "package:${context.packageName}".toUri()
-															addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-														}
-														context.startActivity(intent)
-													}
-												}
-											}
-										)
-									}
-								}
-							}
-
-							HorizontalDivider(
-								thickness = 1.dp,
-								color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-							)
-
-							// 2b. Speicherort für manuell gespeicherte APKs
-							val hasCustomFolderWritePermission = remember(customDownloadFolderUri, configRefreshKey) {
-								customDownloadFolderUri.isBlank() ||
-									DownloadStorageManager.hasPersistedSafWritePermission(context, customDownloadFolderUri)
-							}
-							Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-								Text(
-									text = stringResource(R.string.settings_section_apk_download_folder),
-									style = MaterialTheme.typography.labelLarge,
-									fontWeight = FontWeight.Bold,
-									color = MaterialTheme.colorScheme.primary
-								)
-								Text(
-									text = DownloadStorageManager.resolveSafFolderDisplayName(customDownloadFolderUri),
-									style = MaterialTheme.typography.bodySmall,
-									fontWeight = FontWeight.Medium,
-									color = MaterialTheme.colorScheme.onSurface
-								)
-								if (customDownloadFolderUri.isNotBlank() && !hasCustomFolderWritePermission) {
-									Text(
-										text = stringResource(R.string.settings_apk_download_folder_permission_missing),
-										style = MaterialTheme.typography.bodySmall,
-										color = MaterialTheme.colorScheme.error
-									)
-								}
-								Text(
-									text = stringResource(R.string.settings_apk_download_folder_desc),
-									style = MaterialTheme.typography.bodySmall,
-									color = MaterialTheme.colorScheme.onSurfaceVariant
-								)
-								Row(
-									modifier = Modifier
-										.fillMaxWidth()
-										.padding(top = 4.dp),
-									horizontalArrangement = Arrangement.spacedBy(10.dp),
-									verticalAlignment = CenterVertically
-								) {
-									FilledTonalButton(
-										onClick = { pickDownloadFolderLauncher.launch(null) },
-										modifier = Modifier.weight(1f),
-										shape = CircleShape
-									) {
-										Icon(
-											painter = painterResource(R.drawable.ic_download),
-											contentDescription = null,
-											modifier = Modifier.size(16.dp)
-										)
-										Spacer(modifier = Modifier.width(6.dp))
-										Text(
-											text = stringResource(R.string.action_choose_folder),
-											maxLines = 1,
-											overflow = TextOverflow.Ellipsis
-										)
-									}
-									if (customDownloadFolderUri.isNotBlank()) {
-										OutlinedButton(
-											onClick = {
-												DownloadStorageManager.releasePersistedSafPermission(context, customDownloadFolderUri)
-												viewModel.setCustomDownloadFolderUri("")
-												configRefreshKey++
-											},
-											modifier = Modifier.weight(1f),
-											shape = CircleShape
-										) {
-											Text(
-												text = stringResource(R.string.action_reset_default_folder),
-												maxLines = 1,
-												overflow = TextOverflow.Ellipsis
-											)
-										}
-									}
-								}
-							}
-
-							HorizontalDivider(
-								color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-							)
-
-							// 3. Datensicherung & Export
-							val isReducedMotionExport = ApkUpTheme.isReducedMotion
-							val exportWaveProgress = remember { Animatable(1f) }
-							LaunchedEffect(exportSuccessWaveTick) {
-								if (exportSuccessWaveTick > 0 && !isReducedMotionExport) {
-									exportWaveProgress.snapTo(0f)
-									exportWaveProgress.animateTo(
-										targetValue = 1f,
-										animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing)
-									)
-								}
-							}
-							val exportWaveColor = MaterialTheme.colorScheme.primary
-							Column(
-								verticalArrangement = Arrangement.spacedBy(8.dp),
-								modifier = Modifier
-									.clip(RoundedCornerShape(14.dp))
-									.drawWithContent {
-										drawContent()
-										val p = exportWaveProgress.value
-										if (!isReducedMotionExport && p < 1f) {
-											val sweepX = size.width * (p * 1.4f - 0.2f)
-											val alpha = (1f - p).coerceIn(0f, 1f) * 0.24f
-											drawRect(
-												brush = Brush.linearGradient(
-													colors = listOf(
-														Color.Transparent,
-														exportWaveColor.copy(alpha = alpha),
-														Color.Transparent
-													),
-													start = Offset(sweepX - size.width * 0.2f, 0f),
-													end = Offset(sweepX + size.width * 0.2f, size.height)
-												)
-											)
-										}
-									}
-							) {
-								Text(
-									text = stringResource(R.string.settings_backup_hub_title),
-									style = MaterialTheme.typography.labelLarge,
-									fontWeight = FontWeight.Bold,
-									color = MaterialTheme.colorScheme.primary
-								)
-								Text(
-									text = stringResource(R.string.settings_backup_description),
-									style = MaterialTheme.typography.bodySmall,
-									color = MaterialTheme.colorScheme.onSurfaceVariant
-								)
-								Surface(
-									onClick = { showBackupImportSheet = true },
-									shape = RoundedCornerShape(14.dp),
-									color = MaterialTheme.colorScheme.surfaceContainerHigh,
-									modifier = Modifier
-										.fillMaxWidth()
-										.heightIn(min = 52.dp)
-								) {
-									Row(
-										modifier = Modifier
-											.fillMaxWidth()
-											.padding(horizontal = 14.dp, vertical = 12.dp),
-										verticalAlignment = CenterVertically,
-										horizontalArrangement = Arrangement.SpaceBetween
-									) {
-										Column(
-											modifier = Modifier
-												.weight(1f)
-												.padding(end = 10.dp),
-											verticalArrangement = Arrangement.spacedBy(2.dp)
-										) {
-											Text(
-												text = stringResource(R.string.settings_backup_hub_title),
-												style = MaterialTheme.typography.bodyMedium,
-												fontWeight = FontWeight.SemiBold,
-												color = MaterialTheme.colorScheme.onSurface
-											)
-											Text(
-												text = stringResource(R.string.settings_backup_hub_subtitle),
-												style = MaterialTheme.typography.labelSmall,
-												color = MaterialTheme.colorScheme.onSurfaceVariant,
-												maxLines = 2,
-												overflow = TextOverflow.Ellipsis
-											)
-										}
-										Icon(
-											imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-											contentDescription = null,
-											tint = MaterialTheme.colorScheme.onSurfaceVariant
-										)
-									}
-								}
-							}
-						}
-					}
-				}
-			}
+			SettingsAdvancedSection(
+				viewModel = viewModel,
+				appsViewModel = appsViewModel,
+				updatesViewModel = updatesViewModel,
+				configRefreshKey = configRefreshKey,
+				onRefreshConfig = { configRefreshKey++ },
+				isAdvancedExpanded = isAdvancedExpanded,
+				onToggleAdvancedExpanded = { isAdvancedExpanded = !isAdvancedExpanded },
+				isAccessibleUi = isAccessibleUi,
+				showSystemAppsLive = showSystemAppsLive,
+				ignoredApps = ignoredApps,
+				ignoredVersions = ignoredVersions,
+				highlightPermissions = highlightPermissions,
+				isPermissionsExpanded = isPermissionsExpanded,
+				onTogglePermissionsExpanded = { isPermissionsExpanded = !isPermissionsExpanded },
+				allPermissionsGranted = allPermissionsGranted,
+				isBatteryIgnoring = isBatteryIgnoring,
+				areNotificationsEnabled = areNotificationsEnabled,
+				hasInstallPermission = hasInstallPermission,
+				openBatterySettings = openBatterySettings,
+				customDownloadFolderUri = customDownloadFolderUri,
+				exportSuccessWaveTick = exportSuccessWaveTick,
+				onPickDownloadFolder = { pickDownloadFolderLauncher.launch(null) },
+				onOpenIgnoredSheet = { showIgnoredAppsAndVersionsSheet = true },
+				onOpenBackupHub = { showBackupImportSheet = true }
+			)
 		}
 		item(key = "section_about") {
-			Column(modifier = Modifier.fillMaxWidth()) {
-				SettingsSection(stringResource(R.string.about)) {
-					// 1. Unified Hero-Card
-					Surface(
-						modifier = Modifier.fillMaxWidth(),
-						shape = RoundedCornerShape(20.dp),
-						color = MaterialTheme.colorScheme.surfaceContainerHigh,
-						border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-					) {
-						Column(
-							modifier = Modifier
-								.fillMaxWidth()
-								.padding(top = 16.dp, bottom = 14.dp, start = 16.dp, end = 16.dp),
-							horizontalAlignment = CenterHorizontally,
-							verticalArrangement = Arrangement.spacedBy(4.dp)
-						) {
-							Box(
-								modifier = Modifier
-									.size(52.dp)
-									.clip(RoundedCornerShape(14.dp))
-									.clickable(
-										interactionSource = remember { MutableInteractionSource() },
-										indication = null
-									) {
-										val now = System.currentTimeMillis()
-										iconTapTimestamps.removeAll { now - it > 2500L }
-										iconTapTimestamps.add(now)
-										if (iconTapTimestamps.size >= 5) {
-											iconTapTimestamps.clear()
-											triggerEasterEgg()
-										}
-									},
-								contentAlignment = Alignment.Center
-							) {
-								Icon(
-									painter = painterResource(R.drawable.ic_launcher_background),
-									contentDescription = null,
-									tint = Color.Unspecified,
-									modifier = Modifier.fillMaxSize()
-								)
-								Icon(
-									painter = painterResource(R.drawable.ic_launcher_foreground),
-									contentDescription = stringResource(R.string.app_name),
-									tint = Color.Unspecified,
-									modifier = Modifier.fillMaxSize()
-								)
-							}
-							Spacer(modifier = Modifier.heightIn(min = 2.dp))
-							AboutHeaderVersionRow(
-								appName = stringResource(R.string.app_name),
-								versionName = BuildConfig.VERSION_NAME,
-								versionCode = BuildConfig.VERSION_CODE,
-								onCopyFeedback = { payload ->
-									snackBar.snackBar(
-										coroutineScope,
-										TextSnack(
-											resources.getString(R.string.version_copied_snack, payload),
-											visualType = com.apkup.data.snack.SnackVisualType.SUCCESS
-										)
-									)
-								}
-							)
-							AnimatedContent(
-								targetState = isEasterEggActive,
-								transitionSpec = {
-									(fadeIn(animationSpec = tween(400)) + scaleIn(initialScale = 0.85f, animationSpec = tween(400)))
-										.togetherWith(fadeOut(animationSpec = tween(300)) + scaleOut(targetScale = 0.85f, animationSpec = tween(300)))
-								},
-								label = "AboutEasterEggTransform"
-							) { active ->
-								if (active) {
-									val infiniteTransition = rememberInfiniteTransition(label = "HeartbeatPillPulse")
-									val pulseScale by infiniteTransition.animateFloat(
-										initialValue = 1.0f,
-										targetValue = 1.06f,
-										animationSpec = infiniteRepeatable(
-											animation = tween(650, easing = FastOutSlowInEasing),
-											repeatMode = RepeatMode.Reverse
-										),
-										label = "HeartbeatPillScale"
-									)
-									Surface(
-										shape = RoundedCornerShape(50),
-										color = MaterialTheme.colorScheme.primaryContainer,
-										modifier = Modifier
-											.scale(pulseScale)
-											.padding(vertical = 2.dp)
-									) {
-										Text(
-											text = "n² \u2764\uFE0F\u200D\uD83D\uDD25",
-											style = MaterialTheme.typography.labelLarge,
-											fontWeight = FontWeight.Bold,
-											color = MaterialTheme.colorScheme.onPrimaryContainer,
-											modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-										)
-									}
-								} else {
-									Box(
-										modifier = Modifier.pointerInput(triggerEasterEgg) {
-											awaitEachGesture {
-												awaitFirstDown(requireUnconsumed = false)
-												val passed = withTimeoutOrNull(2000L) {
-													waitForUpOrCancellation()
-												}
-												if (passed == null) {
-													triggerEasterEgg()
-													waitForUpOrCancellation()
-												}
-											}
-										},
-										contentAlignment = Alignment.Center
-									) {
-										Text(
-											text = stringResource(R.string.about_copyright),
-											style = MaterialTheme.typography.bodySmall,
-											fontWeight = FontWeight.Medium,
-											color = MaterialTheme.colorScheme.onSurface
-										)
-									}
-								}
-							}
-							Text(
-								text = stringResource(R.string.about_tribute),
-								style = MaterialTheme.typography.bodySmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant,
-								textAlign = TextAlign.Center,
-								modifier = Modifier.padding(horizontal = 4.dp)
-							)
-						}
-					}
+			SettingsAboutSection(
+				mainViewModel = mainViewModel,
+				pullProgress = pullProgress,
+				snackBar = snackBar,
+				openCustomTab = openCustomTab,
+				showSupportCommunitySheet = showSupportCommunitySheet,
+				onOpenSupportCommunitySheet = { showSupportCommunitySheet = true },
+				onDismissSupportCommunitySheet = { showSupportCommunitySheet = false },
+				onOpenChangelogSheet = { showChangelogSheet = true }
+			)
+		}
+	}
 
-					// 2. Kompaktes Bento-Grid (Update prüfen & Was ist neu nebeneinander als flache Row-Kacheln)
-					val selfUpdateState by mainViewModel.selfUpdateState.collectAsStateWithLifecycle()
-					val isCheckingSelfUpdate = selfUpdateState is SelfUpdateState.Checking
-					val isUpToDateSelfUpdate = selfUpdateState is SelfUpdateState.UpToDate
-					val isErrorSelfUpdate = selfUpdateState is SelfUpdateState.Error
-					val successGreen = Color(0xFF4CAF50)
-					val updateTileBorderColor by animateColorAsState(
-						targetValue = when {
-							isUpToDateSelfUpdate -> successGreen.copy(alpha = 0.65f)
-							isErrorSelfUpdate -> MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
-							isCheckingSelfUpdate -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-							else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-						},
-						animationSpec = tween(250),
-						label = "UpdateTileBorderColor"
+	SettingsOverlaySheets(
+		viewModel = viewModel,
+		appsViewModel = appsViewModel,
+		updatesViewModel = updatesViewModel,
+		mainViewModel = mainViewModel,
+		isAccessibleUi = isAccessibleUi,
+		configRefreshKey = configRefreshKey,
+		onRefreshConfig = { configRefreshKey++ },
+		ignoredApps = ignoredApps,
+		ignoredVersions = ignoredVersions,
+		shizukuEnabled = shizukuEnabled,
+		shizukuStatus = shizukuStatus,
+		showShizukuSheet = showShizukuSheet,
+		rootEnabled = rootEnabled,
+		rootAvailable = rootAvailable,
+		fdroidRepos = fdroidRepos,
+		sourcePriorityOrder = sourcePriorityOrder,
+		githubTokenLive = githubTokenLive,
+		gitlabTokenLive = gitlabTokenLive,
+		codebergTokenLive = codebergTokenLive,
+		rollbackStats = rollbackStats,
+		onRollbackStatsChange = { rollbackStats = it },
+		showIgnoredAppsAndVersionsSheet = showIgnoredAppsAndVersionsSheet,
+		onDismissIgnoredAppsAndVersionsSheet = { showIgnoredAppsAndVersionsSheet = false },
+		showRootSetupSheet = showRootSetupSheet,
+		onShowRootSetupSheetChange = { showRootSetupSheet = it },
+		showAutomationSheet = showAutomationSheet,
+		onShowAutomationSheetChange = { showAutomationSheet = it },
+		automationTabIndex = automationTabIndex,
+		onAutomationTabIndexChange = { automationTabIndex = it },
+		returnToAutomationSheet = returnToAutomationSheet,
+		onReturnToAutomationSheetChange = { returnToAutomationSheet = it },
+		showApkMirrorSheet = showApkMirrorSheet,
+		onDismissApkMirrorSheet = { showApkMirrorSheet = false },
+		showLanguageSheet = showLanguageSheet,
+		onShowLanguageSheetChange = { showLanguageSheet = it },
+		showFDroidReposSheet = showFDroidReposSheet,
+		onDismissFDroidReposSheet = { showFDroidReposSheet = false },
+		showSourcePriorityHealthSheet = showSourcePriorityHealthSheet,
+		onDismissSourcePriorityHealthSheet = { showSourcePriorityHealthSheet = false },
+		showPreReleaseSheet = showPreReleaseSheet,
+		onDismissPreReleaseSheet = { showPreReleaseSheet = false },
+		showUpdateWindowSheet = showUpdateWindowSheet,
+		onShowUpdateWindowSheetChange = { showUpdateWindowSheet = it },
+		showChangelogSheet = showChangelogSheet,
+		onDismissChangelogSheet = { showChangelogSheet = false },
+		onOpenSupportFromChangelog = {
+			showChangelogSheet = false
+			showSupportCommunitySheet = true
+		},
+		showGitHubTokenDialog = showGitHubTokenDialog,
+		onDismissGitHubTokenDialog = { showGitHubTokenDialog = false },
+		showGitLabTokenDialog = showGitLabTokenDialog,
+		onDismissGitLabTokenDialog = { showGitLabTokenDialog = false },
+		showCodebergTokenDialog = showCodebergTokenDialog,
+		onDismissCodebergTokenDialog = { showCodebergTokenDialog = false },
+		obtainiumImportPreview = obtainiumImportPreview,
+		onObtainiumImportPreviewChange = { obtainiumImportPreview = it },
+		showBackupImportSheet = showBackupImportSheet,
+		onShowBackupImportSheetChange = { showBackupImportSheet = it },
+		backupHubTabIndex = backupHubTabIndex,
+		onBackupHubTabIndexChange = { backupHubTabIndex = it },
+		returnToBackupHubSheet = returnToBackupHubSheet,
+		onReturnToBackupHubSheetChange = { returnToBackupHubSheet = it },
+		showStarredImportSheet = showStarredImportSheet,
+		onShowStarredImportSheetChange = { showStarredImportSheet = it },
+		includeLogcatInDiagnostics = includeLogcatInDiagnostics,
+		onIncludeLogcatChange = { includeLogcatInDiagnostics = it },
+		isSharingDiagnosticLog = isSharingDiagnosticLog,
+		onIsSharingDiagnosticLogChange = { isSharingDiagnosticLog = it },
+		onLaunchImportBackup = { importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+		onLaunchExportBackup = { exportBackupLauncher.launch("apkup-backup.json") },
+		onLaunchExportObtainium = { exportObtainiumLauncher.launch("apkup-obtainium-export.json") },
+		onLaunchExportDiagnosticLog = { exportDiagnosticLogLauncher.launch("apkup-diagnostic-log.txt") },
+		openCustomTab = openCustomTab
+	)
+}
+}
+
+private fun openAppNotificationSettings(context: Context) {
+	runCatching {
+		val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+			putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+			addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+		}
+		context.startActivity(intent)
+	}.onFailure {
+		runCatching {
+			val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+				data = "package:${context.packageName}".toUri()
+				addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+			}
+			context.startActivity(intent)
+		}
+	}
+}
+
+private fun openInstallUnknownAppsSettings(context: Context) {
+	runCatching {
+		val intent = Intent(
+			Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+			"package:${context.packageName}".toUri()
+		).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+		context.startActivity(intent)
+	}.onFailure {
+		runCatching {
+			val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+				data = "package:${context.packageName}".toUri()
+				addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+			}
+			context.startActivity(intent)
+		}
+	}
+}
+
+private fun buildActiveSetupWarnings(
+	context: Context,
+	resources: android.content.res.Resources,
+	isBatteryIgnoring: Boolean,
+	areNotificationsEnabled: Boolean,
+	hasInstallPermission: Boolean,
+	shizukuEnabled: Boolean,
+	shizukuBinderRunning: Boolean,
+	shizukuPermissionGranted: Boolean,
+	rootEnabled: Boolean,
+	rootAvailable: Boolean?,
+	onOpenBatterySettings: () -> Unit,
+	onOpenShizukuSetup: () -> Unit,
+	onRefreshRootStatus: () -> Unit
+): List<SetupWarningItem> {
+	val list = mutableListOf<SetupWarningItem>()
+	if (!hasInstallPermission) {
+		list.add(
+			SetupWarningItem(
+				id = "install",
+				title = resources.getString(R.string.warning_install_title),
+				subtitle = resources.getString(R.string.warning_install_subtitle),
+				shortName = resources.getString(R.string.settings_install_unknown_apps),
+				actionText = resources.getString(R.string.warning_action_allow),
+				onClick = { openInstallUnknownAppsSettings(context) }
+			)
+		)
+	}
+	if (!areNotificationsEnabled) {
+		list.add(
+			SetupWarningItem(
+				id = "notifications",
+				title = resources.getString(R.string.warning_notifications_title),
+				subtitle = resources.getString(R.string.warning_notifications_subtitle),
+				shortName = resources.getString(R.string.settings_notifications),
+				actionText = resources.getString(R.string.warning_action_enable),
+				onClick = { openAppNotificationSettings(context) }
+			)
+		)
+	}
+	if (!isBatteryIgnoring) {
+		list.add(
+			SetupWarningItem(
+				id = "battery",
+				title = resources.getString(R.string.warning_battery_title),
+				subtitle = resources.getString(R.string.warning_battery_subtitle),
+				shortName = resources.getString(R.string.settings_battery_optimization),
+				actionText = resources.getString(R.string.warning_action_exempt),
+				onClick = onOpenBatterySettings
+			)
+		)
+	}
+	if (shizukuEnabled && (!shizukuBinderRunning || !shizukuPermissionGranted)) {
+		val isBinderMissing = !shizukuBinderRunning
+		list.add(
+			SetupWarningItem(
+				id = "shizuku",
+				title = resources.getString(
+					if (isBinderMissing) R.string.warning_shizuku_title
+					else R.string.warning_shizuku_permission_title
+				),
+				subtitle = resources.getString(
+					if (isBinderMissing) R.string.warning_shizuku_subtitle
+					else R.string.warning_shizuku_permission_subtitle
+				),
+				shortName = "Shizuku",
+				actionText = resources.getString(R.string.warning_action_check),
+				onClick = onOpenShizukuSetup
+			)
+		)
+	}
+	if (rootEnabled && rootAvailable == false) {
+		list.add(
+			SetupWarningItem(
+				id = "root",
+				title = resources.getString(R.string.warning_root_title),
+				subtitle = resources.getString(R.string.warning_root_subtitle),
+				shortName = "Root (su)",
+				actionText = resources.getString(R.string.warning_action_check),
+				onClick = onRefreshRootStatus
+			)
+		)
+	}
+	return list
+}
+
+@Composable
+private fun SettingsBackupPreviewDialogs(
+	pendingAppWatcherPreview: com.apkup.util.AppWatcherImportSummary?,
+	onDismissAppWatcher: () -> Unit,
+	onConfirmAppWatcher: (com.apkup.util.AppWatcherImportSummary) -> Unit,
+	pendingBackupDiff: Pair<String, com.apkup.viewmodel.SettingsViewModel.BackupDiffPreview>?,
+	backupMergeMode: Boolean,
+	onBackupMergeModeChange: (Boolean) -> Unit,
+	onDismissBackupDiff: () -> Unit,
+	onConfirmBackupDiff: (String, Boolean) -> Unit
+) {
+	pendingAppWatcherPreview?.let { awSummary ->
+		AlertDialog(
+			onDismissRequest = onDismissAppWatcher,
+			title = {
+				Text(
+					text = stringResource(R.string.app_watcher_preview_title),
+					style = MaterialTheme.typography.titleLarge,
+					fontWeight = FontWeight.Bold
+				)
+			},
+			text = {
+				Text(
+					text = stringResource(
+						R.string.app_watcher_preview_summary,
+						awSummary.addedEntries.size,
+						awSummary.updatedSeenCount,
+						awSummary.skippedInstalledCount,
+						awSummary.alreadyWatchedCount
+					),
+					style = MaterialTheme.typography.bodyMedium
+				)
+			},
+			confirmButton = {
+				Button(onClick = { onConfirmAppWatcher(awSummary) }) {
+					Text(text = stringResource(R.string.backup_diff_confirm))
+				}
+			},
+			dismissButton = {
+				TextButton(onClick = onDismissAppWatcher) {
+					Text(text = stringResource(R.string.action_cancel))
+				}
+			}
+		)
+	}
+
+	pendingBackupDiff?.let { (rawJson, diff) ->
+		androidx.compose.material3.AlertDialog(
+			onDismissRequest = onDismissBackupDiff,
+			title = {
+				Text(
+					text = stringResource(R.string.backup_diff_detected_apkup),
+					style = MaterialTheme.typography.titleLarge,
+					fontWeight = FontWeight.Bold
+				)
+			},
+			text = {
+				val targetRepos = if (backupMergeMode) diff.customReposMerged else diff.customReposBackup
+				val targetWatched = if (backupMergeMode) diff.watchedAppsMerged else diff.watchedAppsBackup
+				val targetIgnored = if (backupMergeMode) diff.ignoredAppsMerged else diff.ignoredAppsBackup
+				val targetSkipped = if (backupMergeMode) diff.skippedVersionsMerged else diff.skippedVersionsBackup
+				val targetFDroid = if (backupMergeMode) diff.customFDroidMerged else diff.customFDroidBackup
+				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+					Text(
+						text = stringResource(R.string.backup_diff_repos, diff.customReposCurrent, targetRepos),
+						style = MaterialTheme.typography.bodyMedium
 					)
-					val updateIconBgColor by animateColorAsState(
-						targetValue = when {
-							isUpToDateSelfUpdate -> successGreen.copy(alpha = 0.20f)
-							isErrorSelfUpdate -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)
-							else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-						},
-						animationSpec = tween(250),
-						label = "UpdateIconBgColor"
+					Text(
+						text = stringResource(R.string.backup_diff_watchlist, diff.watchedAppsCurrent, targetWatched),
+						style = MaterialTheme.typography.bodyMedium
 					)
-					val updateTitleColor by animateColorAsState(
-						targetValue = when {
-							isUpToDateSelfUpdate -> successGreen
-							isErrorSelfUpdate -> MaterialTheme.colorScheme.error
-							else -> MaterialTheme.colorScheme.onSurface
-						},
-						animationSpec = tween(250),
-						label = "UpdateTitleColor"
+					Text(
+						text = stringResource(R.string.backup_diff_ignored, diff.ignoredAppsCurrent, targetIgnored),
+						style = MaterialTheme.typography.bodyMedium
 					)
-
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.height(IntrinsicSize.Min),
-						horizontalArrangement = Arrangement.spacedBy(8.dp)
-					) {
-						Surface(
-							onClick = {
-								if (!isCheckingSelfUpdate) {
-									mainViewModel.checkForSelfUpdate(manual = true, context = context)
-								}
-							},
-							modifier = Modifier
-								.weight(1f)
-								.fillMaxHeight(),
-							shape = RoundedCornerShape(14.dp),
-							color = MaterialTheme.colorScheme.surfaceContainerHigh,
-							border = BorderStroke(1.dp, updateTileBorderColor)
+					Text(
+						text = stringResource(R.string.backup_diff_skipped, diff.skippedVersionsCurrent, targetSkipped),
+						style = MaterialTheme.typography.bodyMedium
+					)
+					Text(
+						text = stringResource(R.string.backup_diff_fdroid, diff.customFDroidCurrent, targetFDroid),
+						style = MaterialTheme.typography.bodyMedium
+					)
+					SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+						SegmentedButton(
+							selected = backupMergeMode,
+							onClick = { onBackupMergeModeChange(true) },
+							shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
 						) {
-							Row(
-								modifier = Modifier
-									.fillMaxSize()
-									.padding(horizontal = 10.dp, vertical = 8.dp),
-								verticalAlignment = CenterVertically,
-								horizontalArrangement = Arrangement.spacedBy(8.dp)
-							) {
-								Box(
-									modifier = Modifier
-										.size(28.dp)
-										.clip(RoundedCornerShape(8.dp))
-										.background(updateIconBgColor),
-									contentAlignment = Alignment.Center
-								) {
-									AnimatedContent(
-										targetState = when {
-											isCheckingSelfUpdate -> 1
-											isUpToDateSelfUpdate -> 2
-											isErrorSelfUpdate -> 3
-											else -> 0
-										},
-										transitionSpec = {
-											(fadeIn(tween(220)) + scaleIn(initialScale = 0.7f, animationSpec = tween(220)))
-												.togetherWith(fadeOut(tween(180)) + scaleOut(targetScale = 0.7f, animationSpec = tween(180)))
-										},
-										label = "SelfUpdateBentoIcon"
-									) { iconState ->
-										when (iconState) {
-											1 -> {
-												val spinTransition = rememberInfiniteTransition(label = "SelfUpdateRefreshSpin")
-												val rotation by spinTransition.animateFloat(
-													initialValue = 0f,
-													targetValue = 360f,
-													animationSpec = infiniteRepeatable(
-														animation = tween(durationMillis = 850, easing = LinearEasing),
-														repeatMode = RepeatMode.Restart
-													),
-													label = "SelfUpdateRotationAngle"
-												)
-												Icon(
-													painter = painterResource(R.drawable.ic_refresh),
-													contentDescription = null,
-													tint = MaterialTheme.colorScheme.primary,
-													modifier = Modifier
-														.size(15.dp)
-														.graphicsLayer { rotationZ = rotation }
-												)
-											}
-											2 -> {
-												Icon(
-													imageVector = Icons.Default.Check,
-													contentDescription = null,
-													tint = successGreen,
-													modifier = Modifier.size(16.dp)
-												)
-											}
-											3 -> {
-												Icon(
-													imageVector = Icons.Default.Warning,
-													contentDescription = null,
-													tint = MaterialTheme.colorScheme.error,
-													modifier = Modifier.size(15.dp)
-												)
-											}
-											else -> {
-												Icon(
-													painter = painterResource(R.drawable.ic_refresh),
-													contentDescription = null,
-													tint = MaterialTheme.colorScheme.primary,
-													modifier = Modifier.size(15.dp)
-												)
-											}
-										}
-									}
-								}
-								Column(
-									modifier = Modifier.weight(1f),
-									verticalArrangement = Arrangement.spacedBy(1.dp)
-								) {
-									Text(
-										text = when {
-											isCheckingSelfUpdate -> stringResource(R.string.self_update_bento_checking_title)
-											isUpToDateSelfUpdate -> stringResource(R.string.self_update_bento_uptodate_title)
-											isErrorSelfUpdate -> stringResource(R.string.self_update_bento_error_title)
-											else -> stringResource(R.string.self_update_bento_title)
-										},
-										style = MaterialTheme.typography.labelMedium,
-										fontWeight = FontWeight.SemiBold,
-										color = updateTitleColor,
-										maxLines = 1,
-										overflow = TextOverflow.Ellipsis
-									)
-									Text(
-										text = when {
-											isCheckingSelfUpdate -> stringResource(R.string.self_update_bento_checking_subtitle)
-											isUpToDateSelfUpdate -> stringResource(R.string.self_update_bento_uptodate_subtitle)
-											isErrorSelfUpdate -> stringResource(R.string.self_update_bento_error_subtitle)
-											else -> stringResource(R.string.self_update_bento_subtitle)
-										},
-										style = MaterialTheme.typography.labelSmall,
-										color = MaterialTheme.colorScheme.onSurfaceVariant,
-										maxLines = 1,
-										overflow = TextOverflow.Ellipsis
-									)
-								}
-							}
+							Text(stringResource(R.string.backup_mode_merge), maxLines = 1, overflow = TextOverflow.Ellipsis)
 						}
-
-						Surface(
-							onClick = { showChangelogSheet = true },
-							modifier = Modifier
-								.weight(1f)
-								.fillMaxHeight(),
-							shape = RoundedCornerShape(14.dp),
-							color = MaterialTheme.colorScheme.surfaceContainerHigh,
-							border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+						SegmentedButton(
+							selected = !backupMergeMode,
+							onClick = { onBackupMergeModeChange(false) },
+							shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
 						) {
-							Row(
-								modifier = Modifier
-									.fillMaxSize()
-									.padding(horizontal = 10.dp, vertical = 8.dp),
-								verticalAlignment = CenterVertically,
-								horizontalArrangement = Arrangement.spacedBy(8.dp)
-							) {
-								Box(
-									modifier = Modifier
-										.size(28.dp)
-										.clip(RoundedCornerShape(8.dp))
-										.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
-									contentAlignment = Alignment.Center
-								) {
-									Icon(
-										painter = painterResource(R.drawable.ic_changelog),
-										contentDescription = null,
-										tint = MaterialTheme.colorScheme.primary,
-										modifier = Modifier.size(15.dp)
-									)
-								}
-								Column(
-									modifier = Modifier.weight(1f),
-									verticalArrangement = Arrangement.spacedBy(1.dp)
-								) {
-									Text(
-										text = stringResource(R.string.changelog_bento_title),
-										style = MaterialTheme.typography.labelMedium,
-										fontWeight = FontWeight.SemiBold,
-										color = MaterialTheme.colorScheme.onSurface,
-										maxLines = 1,
-										overflow = TextOverflow.Ellipsis
-									)
-									Text(
-										text = stringResource(R.string.changelog_bento_subtitle),
-										style = MaterialTheme.typography.labelSmall,
-										color = MaterialTheme.colorScheme.onSurfaceVariant,
-										maxLines = 1,
-										overflow = TextOverflow.Ellipsis
-									)
-								}
-							}
+							Text(stringResource(R.string.backup_mode_replace), maxLines = 1, overflow = TextOverflow.Ellipsis)
 						}
-					}
-
-					// 3a. Kompakte Opt-In-Zeile für ApkUp Beta-/Vorab-Updates (direkt unter Update prüfen / Was ist neu)
-					var includeSelfUpdatePreReleases by remember(configRefreshKey) {
-						mutableStateOf(viewModel.getIncludeSelfUpdatePreReleases())
-					}
-					var showSelfUpdateBetaInfoDialog by remember { mutableStateOf(false) }
-					Surface(
-						modifier = Modifier.fillMaxWidth(),
-						shape = RoundedCornerShape(14.dp),
-						color = MaterialTheme.colorScheme.surfaceContainerHigh,
-						border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-					) {
-						Row(
-							modifier = Modifier
-								.fillMaxWidth()
-								.clip(RoundedCornerShape(14.dp))
-								.toggleable(
-									value = includeSelfUpdatePreReleases,
-									role = Role.Switch,
-									onValueChange = { enabled ->
-										viewModel.setIncludeSelfUpdatePreReleases(enabled)
-										includeSelfUpdatePreReleases = enabled
-									}
-								)
-								.padding(horizontal = 10.dp, vertical = 7.dp),
-							verticalAlignment = CenterVertically,
-							horizontalArrangement = Arrangement.spacedBy(8.dp)
-						) {
-							Box(
-								modifier = Modifier
-									.size(28.dp)
-									.clip(RoundedCornerShape(8.dp))
-									.background(
-										if (includeSelfUpdatePreReleases) {
-											MaterialTheme.colorScheme.tertiaryContainer
-										} else {
-											MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-										}
-									),
-								contentAlignment = Alignment.Center
-							) {
-								Icon(
-									painter = painterResource(R.drawable.ic_refresh),
-									contentDescription = null,
-									tint = if (includeSelfUpdatePreReleases) {
-										MaterialTheme.colorScheme.onTertiaryContainer
-									} else {
-										MaterialTheme.colorScheme.primary
-									},
-									modifier = Modifier.size(15.dp)
-								)
-							}
-							Column(
-								modifier = Modifier.weight(1f),
-								verticalArrangement = Arrangement.spacedBy(1.dp)
-							) {
-								Text(
-									text = stringResource(R.string.self_update_prerelease_title),
-									style = MaterialTheme.typography.labelMedium,
-									fontWeight = FontWeight.SemiBold,
-									color = MaterialTheme.colorScheme.onSurface,
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis
-								)
-								Text(
-									text = stringResource(R.string.self_update_prerelease_subtitle_short),
-									style = MaterialTheme.typography.labelSmall,
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis
-								)
-							}
-							Box(
-								modifier = Modifier
-									.minimumInteractiveComponentSize()
-									.clip(CircleShape)
-									.clickable(role = Role.Button) { showSelfUpdateBetaInfoDialog = true },
-								contentAlignment = Alignment.Center
-							) {
-								Icon(
-									painter = painterResource(R.drawable.ic_info),
-									contentDescription = stringResource(R.string.self_update_prerelease_title),
-									tint = MaterialTheme.colorScheme.onSurfaceVariant,
-									modifier = Modifier.size(16.dp)
-								)
-							}
-							Switch(
-								checked = includeSelfUpdatePreReleases,
-								onCheckedChange = null,
-								thumbContent = {
-									Icon(
-										imageVector = if (includeSelfUpdatePreReleases) Icons.Default.Check else Icons.Default.Close,
-										contentDescription = null,
-										modifier = Modifier.size(SwitchDefaults.IconSize)
-									)
-								}
-							)
-						}
-					}
-
-					if (showSelfUpdateBetaInfoDialog) {
-						AlertDialog(
-							onDismissRequest = { showSelfUpdateBetaInfoDialog = false },
-							shape = RoundedCornerShape(24.dp),
-							containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-							title = {
-								Text(
-									text = stringResource(R.string.self_update_prerelease_title),
-									style = MaterialTheme.typography.titleMedium,
-									fontWeight = FontWeight.Bold
-								)
-							},
-							text = {
-								Text(
-									text = stringResource(R.string.self_update_prerelease_subtitle),
-									style = MaterialTheme.typography.bodyMedium,
-									color = MaterialTheme.colorScheme.onSurfaceVariant
-								)
-							},
-							confirmButton = {
-								TextButton(onClick = { showSelfUpdateBetaInfoDialog = false }) {
-									Text(stringResource(android.R.string.ok))
-								}
-							}
-						)
-					}
-
-					// 3b. Zweite Bento-Zeile (GitHub & Hilfe/Wiki nebeneinander unter der Beta-Karte)
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.height(IntrinsicSize.Min),
-						horizontalArrangement = Arrangement.spacedBy(8.dp)
-					) {
-						Surface(
-							onClick = { openCustomTab("https://github.com/DurchEins/apkup") },
-							modifier = Modifier
-								.weight(1f)
-								.fillMaxHeight(),
-							shape = RoundedCornerShape(14.dp),
-							color = MaterialTheme.colorScheme.surfaceContainerHigh,
-							border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-						) {
-							Row(
-								modifier = Modifier
-									.fillMaxSize()
-									.padding(horizontal = 10.dp, vertical = 8.dp),
-								verticalAlignment = CenterVertically,
-								horizontalArrangement = Arrangement.spacedBy(8.dp)
-							) {
-								Box(
-									modifier = Modifier
-										.size(28.dp)
-										.clip(RoundedCornerShape(8.dp))
-										.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
-									contentAlignment = Alignment.Center
-								) {
-									Icon(
-										painter = painterResource(R.drawable.ic_github),
-										contentDescription = null,
-										tint = MaterialTheme.colorScheme.primary,
-										modifier = Modifier.size(15.dp)
-									)
-								}
-								Column(
-									modifier = Modifier.weight(1f),
-									verticalArrangement = Arrangement.spacedBy(1.dp)
-								) {
-									Text(
-										text = stringResource(R.string.about_github_bento_short_title),
-										style = MaterialTheme.typography.labelMedium,
-										fontWeight = FontWeight.SemiBold,
-										color = MaterialTheme.colorScheme.onSurface,
-										maxLines = 1,
-										overflow = TextOverflow.Ellipsis
-									)
-									Text(
-										text = stringResource(R.string.about_github_bento_short_subtitle),
-										style = MaterialTheme.typography.labelSmall,
-										color = MaterialTheme.colorScheme.onSurfaceVariant,
-										maxLines = 1,
-										overflow = TextOverflow.Ellipsis
-									)
-								}
-								Icon(
-									painter = painterResource(R.drawable.ic_open_in_new),
-									contentDescription = null,
-									tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-									modifier = Modifier.size(13.dp)
-								)
-							}
-						}
-
-						Surface(
-							onClick = { openCustomTab("https://durcheins.github.io/apkup/wiki/") },
-							modifier = Modifier
-								.weight(1f)
-								.fillMaxHeight(),
-							shape = RoundedCornerShape(14.dp),
-							color = MaterialTheme.colorScheme.surfaceContainerHigh,
-							border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-						) {
-							Row(
-								modifier = Modifier
-									.fillMaxSize()
-									.padding(horizontal = 10.dp, vertical = 8.dp),
-								verticalAlignment = CenterVertically,
-								horizontalArrangement = Arrangement.spacedBy(8.dp)
-							) {
-								Box(
-									modifier = Modifier
-										.size(28.dp)
-										.clip(RoundedCornerShape(8.dp))
-										.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
-									contentAlignment = Alignment.Center
-								) {
-									Icon(
-										painter = painterResource(R.drawable.ic_info),
-										contentDescription = null,
-										tint = MaterialTheme.colorScheme.primary,
-										modifier = Modifier.size(15.dp)
-									)
-								}
-								Column(
-									modifier = Modifier.weight(1f),
-									verticalArrangement = Arrangement.spacedBy(1.dp)
-								) {
-									Text(
-										text = stringResource(R.string.about_wiki_bento_title),
-										style = MaterialTheme.typography.labelMedium,
-										fontWeight = FontWeight.SemiBold,
-										color = MaterialTheme.colorScheme.onSurface,
-										maxLines = 1,
-										overflow = TextOverflow.Ellipsis
-									)
-									Text(
-										text = stringResource(R.string.about_wiki_bento_subtitle),
-										style = MaterialTheme.typography.labelSmall,
-										color = MaterialTheme.colorScheme.onSurfaceVariant,
-										maxLines = 1,
-										overflow = TextOverflow.Ellipsis
-									)
-								}
-								Icon(
-									painter = painterResource(R.drawable.ic_open_in_new),
-									contentDescription = null,
-									tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-									modifier = Modifier.size(13.dp)
-								)
-							}
-						}
-					}
-
-					// 3c. Dezente Vollbreite-Support-Karte (Buy Me a Coffee, Coindrop, GitHub/GitLab Stars & Store-Reviews)
-					Surface(
-						onClick = { showSupportCommunitySheet = true },
-						modifier = Modifier.fillMaxWidth(),
-						shape = RoundedCornerShape(14.dp),
-						color = MaterialTheme.colorScheme.surfaceContainerHigh,
-						border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-					) {
-						Row(
-							modifier = Modifier
-								.fillMaxWidth()
-								.padding(horizontal = 12.dp, vertical = 10.dp),
-							verticalAlignment = CenterVertically,
-							horizontalArrangement = Arrangement.spacedBy(10.dp)
-						) {
-							Box(
-								modifier = Modifier
-									.size(28.dp)
-									.clip(RoundedCornerShape(8.dp))
-									.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
-								contentAlignment = Alignment.Center
-							) {
-								Icon(
-									imageVector = Icons.Rounded.Favorite,
-									contentDescription = null,
-									tint = MaterialTheme.colorScheme.primary,
-									modifier = Modifier.size(15.dp)
-								)
-							}
-							Column(
-								modifier = Modifier.weight(1f),
-								verticalArrangement = Arrangement.spacedBy(1.dp)
-							) {
-								Text(
-									text = stringResource(R.string.about_support_bento_title),
-									style = MaterialTheme.typography.labelMedium,
-									fontWeight = FontWeight.SemiBold,
-									color = MaterialTheme.colorScheme.onSurface,
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis
-								)
-								Text(
-									text = stringResource(R.string.about_support_bento_subtitle),
-									style = MaterialTheme.typography.labelSmall,
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis
-								)
-							}
-							Icon(
-								imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-								contentDescription = null,
-								tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-								modifier = Modifier.size(16.dp)
-							)
-						}
-					}
-
-					if (showSupportCommunitySheet) {
-						com.apkup.ui.component.SupportCommunityBottomSheet(
-							onDismiss = { showSupportCommunitySheet = false }
-						)
-					}
-
-					var showOpenSourceLicensesSheet by rememberSaveable { mutableStateOf(false) }
-
-					// 4. Dezenter antippbarer Footer-Link für Open-Source-Lizenzen & GPL-3.0-or-later
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.heightIn(min = 48.dp)
-							.clip(RoundedCornerShape(10.dp))
-							.clickable { showOpenSourceLicensesSheet = true }
-							.padding(horizontal = 8.dp, vertical = 6.dp),
-						verticalAlignment = CenterVertically,
-						horizontalArrangement = Arrangement.Center
-					) {
-						Icon(
-							painter = painterResource(R.drawable.ic_info),
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-							modifier = Modifier.size(13.dp)
-						)
-						Spacer(modifier = Modifier.width(6.dp))
-						Text(
-							text = stringResource(R.string.about_oss_footer_link),
-							style = MaterialTheme.typography.labelSmall,
-							color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-							textAlign = TextAlign.Center
-						)
-						Spacer(modifier = Modifier.width(4.dp))
-						Icon(
-							imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-							modifier = Modifier.size(14.dp)
-						)
-					}
-
-					if (showOpenSourceLicensesSheet) {
-						com.apkup.ui.component.OpenSourceLicensesBottomSheet(
-							onDismiss = { showOpenSourceLicensesSheet = false }
-						)
 					}
 				}
-
-				// Easter-Egg: Im Ruhezustand unsichtbar (0.dp, alpha = 0f), fährt erst per Overscroll-Pull direkt unter der "Über"-Karte aus
-				val revealHeight = (72.dp * pullProgress)
-				Box(
-					modifier = Modifier
-						.fillMaxWidth()
-						.height(revealHeight)
-						.graphicsLayer {
-							alpha = (pullProgress * 1.15f).coerceIn(0f, 1f)
-							scaleX = 0.85f + 0.15f * pullProgress
-							scaleY = 0.85f + 0.15f * pullProgress
-						},
-					contentAlignment = Alignment.Center
+			},
+			confirmButton = {
+				androidx.compose.material3.Button(
+					onClick = { onConfirmBackupDiff(rawJson, backupMergeMode) }
 				) {
-					if (pullProgress > 0.005f) {
+					Text(text = stringResource(R.string.backup_diff_confirm))
+				}
+			},
+			dismissButton = {
+				androidx.compose.material3.TextButton(onClick = onDismissBackupDiff) {
+					Text(text = stringResource(R.string.action_cancel))
+				}
+			}
+		)
+	}
+}
+
+@Composable
+private fun SettingsActiveWarningsCard(
+	activeIssues: List<SetupWarningItem>,
+	onScrollToPermissions: () -> Unit
+) {
+	val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+	Surface(
+		modifier = Modifier
+			.fillMaxWidth()
+			.clickable(onClick = onScrollToPermissions),
+		shape = RoundedCornerShape(16.dp),
+		color = if (isDark) Color(0xFF331E05) else Color(0xFFFFF3E0),
+		border = BorderStroke(1.dp, if (isDark) Color(0xFFF59E0B).copy(alpha = 0.5f) else Color(0xFFFFB74D))
+	) {
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(horizontal = 14.dp, vertical = 12.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(12.dp)
+		) {
+			Box(
+				modifier = Modifier
+					.size(36.dp)
+					.clip(RoundedCornerShape(10.dp))
+					.background(if (isDark) Color(0xFF4A2B07) else Color(0xFFFFE0B2)),
+				contentAlignment = Alignment.Center
+			) {
+				Icon(
+					imageVector = Icons.Default.Warning,
+					contentDescription = null,
+					tint = if (isDark) Color(0xFFFBBF24) else Color(0xFFE65100),
+					modifier = Modifier.size(20.dp)
+				)
+			}
+			Column(modifier = Modifier.weight(1f)) {
+				Text(
+					text = if (activeIssues.size == 1) activeIssues.first().title
+					       else stringResource(R.string.setup_warnings_multiple_title, activeIssues.size),
+					style = MaterialTheme.typography.titleSmall,
+					fontWeight = FontWeight.Bold,
+					color = if (isDark) Color(0xFFFEF3C7) else Color(0xFFE65100)
+				)
+				Text(
+					text = if (activeIssues.size == 1) activeIssues.first().subtitle
+					       else activeIssues.joinToString(" • ") { it.shortName },
+					style = MaterialTheme.typography.bodySmall,
+					color = if (isDark) Color(0xFFD1D5DB) else Color(0xFF5D4037),
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis
+				)
+			}
+			FilledTonalButton(
+				onClick = {
+					if (activeIssues.size > 1) {
+						onScrollToPermissions()
+					} else {
+						activeIssues.first().onClick()
+					}
+				},
+				colors = ButtonDefaults.filledTonalButtonColors(
+					containerColor = if (isDark) Color(0xFFF59E0B) else Color(0xFFE65100),
+					contentColor = if (isDark) Color(0xFF451A03) else Color.White
+				),
+				shape = CircleShape,
+				contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+				modifier = Modifier.heightIn(min = 32.dp)
+			) {
+				Text(
+					text = if (activeIssues.size == 1) activeIssues.first().actionText else stringResource(R.string.setup_warning_action_resolve),
+					style = MaterialTheme.typography.labelSmall,
+					fontWeight = FontWeight.Bold
+				)
+			}
+		}
+	}
+}
+
+@Composable
+private fun SettingsAppearanceSection(
+	viewModel: SettingsViewModel,
+	configRefreshKey: Int,
+	isAccessibleUi: Boolean,
+	onOpenLanguageSheet: () -> Unit
+) {
+	val context = LocalContext.current
+	var currentThemeMode by remember(configRefreshKey) {
+		mutableIntStateOf(viewModel.getTheme())
+	}
+	var currentA11ySubMode by remember(configRefreshKey) {
+		mutableIntStateOf(viewModel.getA11yThemeSubMode())
+	}
+	var currentSunriseMinutes by remember(configRefreshKey) {
+		mutableIntStateOf(viewModel.getA11ySunriseMinutes())
+	}
+	var currentSunsetMinutes by remember(configRefreshKey) {
+		mutableIntStateOf(viewModel.getA11ySunsetMinutes())
+	}
+	var currentAccessibleUi by remember(configRefreshKey) {
+		mutableStateOf(viewModel.getA11yAccessibleUi())
+	}
+	SettingsSection(stringResource(R.string.settings_section_appearance)) {
+		SegmentedButtonSetting(
+			text = stringResource(R.string.theme_mode_section_title),
+			options = listOf(
+				stringResource(R.string.theme_system),
+				stringResource(R.string.theme_dark),
+				stringResource(R.string.theme_light),
+				stringResource(R.string.theme_a11y)
+			),
+			getValue = { currentThemeMode },
+			setValue = { selectedTheme ->
+				currentThemeMode = selectedTheme
+				viewModel.setTheme(selectedTheme)
+			},
+			icon = R.drawable.ic_theme
+		)
+		AnimatedVisibility(visible = currentThemeMode == THEME_ACCESSIBILITY) {
+			Column(
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(top = 4.dp, bottom = 4.dp),
+				verticalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				SegmentedButtonSetting(
+					text = stringResource(R.string.a11y_theme_mode_title),
+					options = listOf(
+						stringResource(R.string.a11y_submode_auto_sun),
+						stringResource(R.string.a11y_submode_light),
+						stringResource(R.string.a11y_submode_dark)
+					),
+					getValue = { currentA11ySubMode },
+					setValue = { subMode ->
+						currentA11ySubMode = subMode
+						viewModel.setA11yThemeSubMode(subMode)
+					},
+					icon = R.drawable.ic_theme
+				)
+				if (currentA11ySubMode == SolarScheduleCalculator.SUBMODE_AUTO_SUN) {
+					val window = remember(currentSunriseMinutes, currentSunsetMinutes) {
+						SolarScheduleCalculator.resolveEffectiveWindow(
+							customSunriseMinutes = currentSunriseMinutes,
+							customSunsetMinutes = currentSunsetMinutes
+						)
+					}
+					val sunriseText = SolarScheduleCalculator.formatMinutesHHmm(window.sunriseMinutes)
+					val sunsetText = SolarScheduleCalculator.formatMinutesHHmm(window.sunsetMinutes)
+					val highContrast = ApkUpTheme.isHighContrast
+					Surface(
+						shape = MaterialTheme.shapes.medium,
+						color = MaterialTheme.colorScheme.surfaceContainer,
+						border = BorderStroke(
+							if (highContrast) 1.5.dp else 1.dp,
+							if (highContrast) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+						),
+						modifier = Modifier.fillMaxWidth()
+					) {
 						Column(
-							modifier = Modifier
-								.fillMaxWidth()
-								.padding(top = 12.dp),
-							horizontalAlignment = CenterHorizontally,
-							verticalArrangement = Arrangement.spacedBy(4.dp)
+							modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+							verticalArrangement = Arrangement.spacedBy(8.dp)
 						) {
 							Text(
-								text = "n² \u2764\uFE0F\u200D\uD83D\uDD25",
-								style = MaterialTheme.typography.labelMedium,
-								fontWeight = FontWeight.SemiBold,
+								text = stringResource(
+									if (window.isCustom) R.string.a11y_sun_custom_info else R.string.a11y_sun_schedule_info,
+									sunriseText,
+									sunsetText
+								),
+								style = MaterialTheme.typography.bodySmall,
 								color = MaterialTheme.colorScheme.onSurface
 							)
+							Row(
+								modifier = Modifier.fillMaxWidth(),
+								horizontalArrangement = Arrangement.spacedBy(8.dp),
+								verticalAlignment = CenterVertically
+							) {
+								OutlinedButton(
+									onClick = {
+										val is24h = android.text.format.DateFormat.is24HourFormat(context)
+										val initSunriseHour = window.sunriseMinutes / 60
+										val initSunriseMin = window.sunriseMinutes % 60
+										android.app.TimePickerDialog(
+											context,
+											{ _, sunriseHour, sunriseMin ->
+												val chosenSunrise = sunriseHour * 60 + sunriseMin
+												val initSunsetHour = window.sunsetMinutes / 60
+												val initSunsetMin = window.sunsetMinutes % 60
+												android.app.TimePickerDialog(
+													context,
+													{ _, sunsetHour, sunsetMin ->
+														val chosenSunset = sunsetHour * 60 + sunsetMin
+														currentSunriseMinutes = chosenSunrise
+														currentSunsetMinutes = chosenSunset
+														viewModel.setA11ySunTimes(chosenSunrise, chosenSunset)
+													},
+													initSunsetHour,
+													initSunsetMin,
+													is24h
+												).show()
+											},
+											initSunriseHour,
+											initSunriseMin,
+											is24h
+										).show()
+									},
+									modifier = Modifier.heightIn(min = 48.dp)
+								) {
+									Text(
+										text = stringResource(R.string.a11y_sun_customize_btn),
+										style = MaterialTheme.typography.labelMedium
+									)
+								}
+								if (window.isCustom) {
+									TextButton(
+										onClick = {
+											currentSunriseMinutes = SolarScheduleCalculator.UNSET_MINUTES
+											currentSunsetMinutes = SolarScheduleCalculator.UNSET_MINUTES
+											viewModel.resetA11ySunSchedule()
+										},
+										modifier = Modifier.heightIn(min = 48.dp)
+									) {
+										Text(
+											text = stringResource(R.string.a11y_sun_reset_btn),
+											style = MaterialTheme.typography.labelMedium
+										)
+									}
+								}
+							}
+							if (currentAccessibleUi) {
+								val shiftTime: (Int, Int) -> Unit = { sunriseDelta, sunsetDelta ->
+									val newSunrise = (window.sunriseMinutes + sunriseDelta + 1440) % 1440
+									val newSunset = (window.sunsetMinutes + sunsetDelta + 1440) % 1440
+									currentSunriseMinutes = newSunrise
+									currentSunsetMinutes = newSunset
+									viewModel.setA11ySunTimes(newSunrise, newSunset)
+								}
+								Row(
+									modifier = Modifier.fillMaxWidth(),
+									horizontalArrangement = Arrangement.spacedBy(8.dp),
+									verticalAlignment = CenterVertically
+								) {
+									Text(
+										text = stringResource(R.string.a11y_sun_sunrise_label, sunriseText),
+										style = MaterialTheme.typography.labelMedium,
+										modifier = Modifier.weight(1f)
+									)
+									OutlinedButton(
+										onClick = { shiftTime(-15, 0) },
+										modifier = Modifier.heightIn(min = 48.dp)
+									) {
+										Text("-15 Min.")
+									}
+									OutlinedButton(
+										onClick = { shiftTime(15, 0) },
+										modifier = Modifier.heightIn(min = 48.dp)
+									) {
+										Text("+15 Min.")
+									}
+								}
+								Row(
+									modifier = Modifier.fillMaxWidth(),
+									horizontalArrangement = Arrangement.spacedBy(8.dp),
+									verticalAlignment = CenterVertically
+								) {
+									Text(
+										text = stringResource(R.string.a11y_sun_sunset_label, sunsetText),
+										style = MaterialTheme.typography.labelMedium,
+										modifier = Modifier.weight(1f)
+									)
+									OutlinedButton(
+										onClick = { shiftTime(0, -15) },
+										modifier = Modifier.heightIn(min = 48.dp)
+									) {
+										Text("-15 Min.")
+									}
+									OutlinedButton(
+										onClick = { shiftTime(0, 15) },
+										modifier = Modifier.heightIn(min = 48.dp)
+									) {
+										Text("+15 Min.")
+									}
+								}
+							}
+						}
+					}
+				}
+				SwitchSetting(
+					getValue = { currentAccessibleUi },
+					setValue = { enabled ->
+						currentAccessibleUi = enabled
+						viewModel.setA11yAccessibleUi(enabled)
+					},
+					text = stringResource(R.string.a11y_accessible_ui_title),
+					subtitle = stringResource(R.string.a11y_accessible_ui_subtitle),
+					icon = R.drawable.ic_theme
+				)
+			}
+		}
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isAccessibleUi) {
+			SwitchSetting(
+				getValue = { viewModel.getDynamicColor() },
+				setValue = { viewModel.setDynamicColor(it) },
+				text = stringResource(R.string.dynamic_color_title),
+				subtitle = if (currentThemeMode == THEME_ACCESSIBILITY) {
+					stringResource(R.string.dynamic_color_paused_a11y)
+				} else null,
+				icon = R.drawable.ic_theme
+			)
+		}
+		if (isAccessibleUi) {
+			Text(
+				text = stringResource(R.string.a11y_lists_active_note),
+				style = MaterialTheme.typography.bodySmall,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
+			)
+		}
+		val systemLanguageLabel = stringResource(R.string.settings_language_system)
+		val activeLanguageTag = remember(configRefreshKey) {
+			viewModel.getAppLanguageTag(context)
+		}
+		val activeLanguageName = remember(activeLanguageTag, systemLanguageLabel) {
+			AppLocaleManager.displayNameForTag(activeLanguageTag, systemLanguageLabel)
+		}
+		NavigationSettingItem(
+			title = stringResource(R.string.settings_language_title),
+			subtitle = activeLanguageName,
+			icon = R.drawable.ic_language,
+			onClick = onOpenLanguageSheet
+		)
+	}
+}
+
+@Composable
+private fun SettingsSourcesSection(
+	viewModel: SettingsViewModel,
+	configRefreshKey: Int,
+	onRefreshConfig: () -> Unit,
+	fdroidRepos: List<FDroidRepoConfig>,
+	sourcePriorityOrder: List<String>,
+	healthEntries: Map<String, com.apkup.util.SourceHealthEntry>,
+	githubTokenLive: String,
+	gitlabTokenLive: String,
+	codebergTokenLive: String,
+	forgeLiveNowMillis: Long,
+	onOpenApkMirrorSheet: () -> Unit,
+	onOpenFDroidReposSheet: () -> Unit,
+	onOpenGitHubTokenDialog: () -> Unit,
+	onOpenGitLabTokenDialog: () -> Unit,
+	onOpenCodebergTokenDialog: () -> Unit,
+	onOpenPreReleaseSheet: () -> Unit,
+	onOpenSourcePriorityHealthSheet: () -> Unit
+) {
+	SettingsSection(stringResource(R.string.settings_section_sources)) {
+		val directApkMirrorEnabled = remember(configRefreshKey) { viewModel.getDirectApkMirrorDownloads() }
+		SwitchSetting(
+			getValue = { viewModel.getUseApkMirror() },
+			setValue = { enabled ->
+				viewModel.setUseApkMirror(enabled)
+				onRefreshConfig()
+			},
+			text = stringResource(R.string.source_apkmirror),
+			icon = R.drawable.ic_apkmirror,
+			subtitle = if (viewModel.getUseApkMirror()) {
+				if (directApkMirrorEnabled) {
+					stringResource(R.string.settings_apkmirror_direct_active)
+				} else {
+					stringResource(R.string.settings_apkmirror_direct_inactive)
+				}
+			} else null,
+			onClick = onOpenApkMirrorSheet
+		)
+		SwitchSetting(
+			{ viewModel.getUsePlay() },
+			{ viewModel.setUsePlay(it) },
+			stringResource(R.string.source_play),
+			R.drawable.ic_play
+		)
+		val enabledFDroidCount = fdroidRepos.count { it.enabled }
+		SplitSwitchSetting(
+			getValue = { viewModel.getUseIzzyOnDroid() },
+			setValue = { enabled ->
+				viewModel.setUseIzzyOnDroid(enabled)
+				onRefreshConfig()
+			},
+			text = stringResource(R.string.source_fdroid_izzyondroid),
+			icon = R.drawable.ic_izzy,
+			subtitle = if (viewModel.getUseIzzyOnDroid()) {
+				stringResource(R.string.fdroid_repos_enabled_subtitle, enabledFDroidCount)
+			} else {
+				stringResource(R.string.fdroid_repos_tap_to_manage)
+			},
+			onClick = onOpenFDroidReposSheet
+		)
+		val githubEntry = healthEntries[com.apkup.data.ui.GitHubSource.name]
+		val githubLiveSubtitle = buildForgeLiveSubtitle(
+			entry = githubEntry,
+			hasToken = githubTokenLive.isNotEmpty(),
+			tokenSetText = stringResource(R.string.github_token_status_set),
+			defaultNoTokenText = stringResource(R.string.settings_source_github_desc),
+			nowMillis = forgeLiveNowMillis
+		)
+		SwitchSetting(
+			getValue = { viewModel.getUseGitHub() },
+			setValue = {
+				viewModel.setUseGitHub(it)
+				onRefreshConfig()
+			},
+			text = stringResource(R.string.source_github),
+			icon = R.drawable.ic_github,
+			subtitle = githubLiveSubtitle,
+			onClick = onOpenGitHubTokenDialog
+		)
+		val gitlabEntry = healthEntries[com.apkup.data.ui.GitLabSource.name]
+		val gitlabLiveSubtitle = buildForgeLiveSubtitle(
+			entry = gitlabEntry,
+			hasToken = gitlabTokenLive.isNotEmpty(),
+			tokenSetText = stringResource(R.string.gitlab_token_status_set),
+			defaultNoTokenText = stringResource(R.string.settings_source_gitlab_desc),
+			nowMillis = forgeLiveNowMillis
+		)
+		SwitchSetting(
+			getValue = { viewModel.getUseGitLab() },
+			setValue = {
+				viewModel.setUseGitLab(it)
+				onRefreshConfig()
+			},
+			text = stringResource(R.string.source_gitlab),
+			icon = R.drawable.ic_gitlab,
+			subtitle = gitlabLiveSubtitle,
+			onClick = onOpenGitLabTokenDialog
+		)
+		val codebergEntry = healthEntries[com.apkup.data.ui.CodebergSource.name]
+		val codebergLiveSubtitle = buildForgeLiveSubtitle(
+			entry = codebergEntry,
+			hasToken = codebergTokenLive.isNotEmpty(),
+			tokenSetText = stringResource(R.string.codeberg_token_status_set),
+			defaultNoTokenText = stringResource(R.string.settings_source_codeberg_desc),
+			nowMillis = forgeLiveNowMillis
+		)
+		SwitchSetting(
+			getValue = { viewModel.getUseCodeberg() },
+			setValue = {
+				viewModel.setUseCodeberg(it)
+				onRefreshConfig()
+			},
+			text = stringResource(R.string.source_codeberg),
+			icon = R.drawable.ic_codeberg,
+			subtitle = codebergLiveSubtitle,
+			onClick = onOpenCodebergTokenDialog
+		)
+		var includePreReleases by remember(configRefreshKey) {
+			mutableStateOf(viewModel.getIncludePreReleasesGlobal())
+		}
+		val allowedChannels = remember(configRefreshKey) {
+			viewModel.getAllowedPreReleaseChannels()
+		}
+		val preReleaseSubtitle = if (!includePreReleases) {
+			stringResource(R.string.prerelease_summary_off)
+		} else if (allowedChannels.isEmpty()) {
+			stringResource(R.string.prerelease_summary_none)
+		} else {
+			listOfNotNull(
+				if (com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.BETA in allowedChannels) stringResource(R.string.prerelease_channel_beta) else null,
+				if (com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.RC in allowedChannels) "RC" else null,
+				if (com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.ALPHA in allowedChannels) stringResource(R.string.prerelease_channel_alpha) else null,
+				if (com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.NIGHTLY in allowedChannels) "Nightly" else null
+			).joinToString(", ")
+		}
+		SwitchSetting(
+			getValue = { includePreReleases },
+			setValue = { enabled ->
+				viewModel.setIncludePreReleasesGlobal(enabled)
+				includePreReleases = enabled
+				onRefreshConfig()
+			},
+			text = stringResource(R.string.settings_include_prereleases_title),
+			icon = R.drawable.ic_refresh,
+			subtitle = preReleaseSubtitle,
+			onClick = onOpenPreReleaseSheet
+		)
+		val priorityPreview = sourcePriorityOrder.take(3).map { com.apkup.ui.component.sourcePriorityLabel(it) }.joinToString(" → ") +
+			if (sourcePriorityOrder.size > 3) " → …" else ""
+		val healthNowMillis = System.currentTimeMillis()
+		val hasHealthError = healthEntries.values.any { it.hasRecentError }
+		val hasHealthLimit = healthEntries.values.any {
+			it.isCooldownActive(healthNowMillis) ||
+				(it.rateLimitRemaining == 0 && it.remainingRateLimitResetSeconds(healthNowMillis) > 0L)
+		}
+		val healthDotColor = when {
+			hasHealthError -> MaterialTheme.colorScheme.error
+			hasHealthLimit -> MaterialTheme.colorScheme.tertiary
+			else -> Color(0xFF4ADE80)
+		}
+		val healthStatusText = when {
+			hasHealthError -> stringResource(R.string.settings_source_health_pill_error)
+			hasHealthLimit -> stringResource(R.string.settings_source_health_pill_limit)
+			else -> stringResource(R.string.settings_source_health_pill_ready)
+		}
+		Surface(
+			modifier = Modifier
+				.fillMaxWidth()
+				.clip(RoundedCornerShape(14.dp))
+				.clickable(onClick = onOpenSourcePriorityHealthSheet),
+			color = Color.Transparent
+		) {
+			Row(
+				modifier = Modifier
+					.fillMaxWidth()
+					.heightIn(min = 48.dp)
+					.padding(horizontal = 4.dp, vertical = 6.dp),
+				verticalAlignment = Alignment.CenterVertically
+			) {
+				Box(
+					modifier = Modifier
+						.size(32.dp)
+						.clip(RoundedCornerShape(10.dp))
+						.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)),
+					contentAlignment = Alignment.Center
+				) {
+					Icon(
+						imageVector = Icons.Rounded.SwapVert,
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.primary,
+						modifier = Modifier.size(18.dp)
+					)
+				}
+				Spacer(modifier = Modifier.width(10.dp))
+				Column(
+					modifier = Modifier.weight(1f),
+					verticalArrangement = Arrangement.spacedBy(2.dp)
+				) {
+					Row(
+						modifier = Modifier.fillMaxWidth(),
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.SpaceBetween
+					) {
+						Text(
+							text = stringResource(R.string.settings_source_priority_status_title),
+							style = MaterialTheme.typography.bodyMedium,
+							fontWeight = FontWeight.Medium,
+							color = MaterialTheme.colorScheme.onSurface,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis,
+							modifier = Modifier
+								.weight(1f)
+								.padding(end = 6.dp)
+						)
+						if (hasHealthError || hasHealthLimit) {
 							Surface(
-								shape = RoundedCornerShape(50),
-								color = MaterialTheme.colorScheme.surfaceContainerHighest
+								shape = CircleShape,
+								color = healthDotColor.copy(alpha = 0.14f)
+							) {
+								Row(
+									modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+									verticalAlignment = Alignment.CenterVertically,
+									horizontalArrangement = Arrangement.spacedBy(5.dp)
+								) {
+									Box(
+										modifier = Modifier
+											.size(6.dp)
+											.clip(CircleShape)
+											.background(healthDotColor)
+									)
+									Text(
+										text = healthStatusText,
+										style = MaterialTheme.typography.labelSmall,
+										fontWeight = FontWeight.SemiBold,
+										color = healthDotColor,
+										maxLines = 1
+									)
+								}
+							}
+						}
+					}
+					Text(
+						text = priorityPreview,
+						style = MaterialTheme.typography.labelSmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+				Spacer(modifier = Modifier.width(6.dp))
+				Icon(
+					imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+					contentDescription = null,
+					tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+					modifier = Modifier.size(20.dp)
+				)
+			}
+		}
+	}
+}
+
+@Composable
+private fun SettingsAutomationInstallSection(
+	viewModel: SettingsViewModel,
+	configRefreshKey: Int,
+	shizukuEnabled: Boolean,
+	shizukuStatus: ShizukuSetupStatus,
+	rootEnabled: Boolean,
+	rootAvailable: Boolean?,
+	onOpenAutomationSheet: () -> Unit
+) {
+	val bgChecksEnabled = remember(configRefreshKey) { viewModel.getBackgroundChecksEnabled() }
+	val selectedIntervalHours = remember(configRefreshKey) { viewModel.getBackgroundCheckIntervalHours() }
+	val windowEnabled = remember(configRefreshKey) { viewModel.getAutoUpdateWindowEnabled() }
+	val windowMode = remember(configRefreshKey) { viewModel.getAutoUpdateWindowMode() }
+	val windowStartMins = remember(configRefreshKey) { viewModel.getAutoUpdateWindowStartMinutes() }
+	val windowEndMins = remember(configRefreshKey) { viewModel.getAutoUpdateWindowEndMinutes() }
+	val downloadWifiOnly = remember(configRefreshKey) { viewModel.getDownloadWifiOnly() }
+	val bgCheckWifiOnly = remember(configRefreshKey) { viewModel.getBackgroundCheckWifiOnly() }
+
+	val activePreset = remember(
+		bgChecksEnabled,
+		selectedIntervalHours,
+		windowEnabled,
+		windowMode,
+		windowStartMins,
+		windowEndMins,
+		downloadWifiOnly,
+		bgCheckWifiOnly,
+		shizukuEnabled,
+		shizukuStatus.isReady,
+		rootEnabled,
+		rootAvailable
+	) {
+		detectAutomationPreset(
+			bgChecksEnabled = bgChecksEnabled,
+			intervalHours = selectedIntervalHours,
+			windowEnabled = windowEnabled,
+			windowMode = windowMode,
+			windowStartMinutes = windowStartMins,
+			windowEndMinutes = windowEndMins,
+			downloadWifiOnly = downloadWifiOnly,
+			bgCheckWifiOnly = bgCheckWifiOnly,
+			useShizuku = shizukuEnabled,
+			shizukuReady = shizukuStatus.isReady,
+			useRoot = rootEnabled,
+			rootAvailable = rootAvailable
+		)
+	}
+
+	val intervalLabels = mapOf(
+		6 to R.string.settings_interval_6h,
+		12 to R.string.settings_interval_12h,
+		24 to R.string.settings_interval_24h,
+		48 to R.string.settings_interval_48h,
+		168 to R.string.settings_interval_7d
+	)
+	val intervalShort = if (bgChecksEnabled) {
+		intervalLabels[selectedIntervalHours]?.let { stringResource(it) } ?: "${selectedIntervalHours}h"
+	} else {
+		stringResource(R.string.settings_automation_preset_manual)
+	}
+	val networkShort = if (downloadWifiOnly) {
+		stringResource(R.string.settings_automation_summary_wifi_only)
+	} else {
+		stringResource(R.string.settings_automation_summary_all_networks)
+	}
+	val installShort = when (resolveCurrentInstallMethod(
+		useShizuku = shizukuEnabled,
+		shizukuReady = shizukuStatus.isReady,
+		useRoot = rootEnabled,
+		rootAvailable = rootAvailable
+	)) {
+		SilentInstallMethod.SHIZUKU -> "Shizuku"
+		SilentInstallMethod.ROOT -> "Root (su)"
+		SilentInstallMethod.STANDARD -> stringResource(R.string.settings_automation_install_standard)
+	}
+	val presetBadgeText = when (activePreset) {
+		AutomationPreset.MANUAL -> stringResource(R.string.settings_automation_preset_manual)
+		AutomationPreset.BALANCED -> stringResource(R.string.settings_automation_preset_balanced)
+		AutomationPreset.FULL_AUTO -> stringResource(R.string.settings_automation_preset_full_auto)
+		AutomationPreset.CUSTOM -> stringResource(R.string.settings_automation_preset_custom)
+	}
+
+	SettingsSection(stringResource(R.string.settings_section_automation_install)) {
+		Surface(
+			modifier = Modifier
+				.fillMaxWidth()
+				.clip(RoundedCornerShape(14.dp))
+				.clickable(onClick = onOpenAutomationSheet),
+			color = Color.Transparent
+		) {
+			Row(
+				modifier = Modifier
+					.fillMaxWidth()
+					.heightIn(min = 52.dp)
+					.padding(horizontal = 4.dp, vertical = 6.dp),
+				verticalAlignment = Alignment.CenterVertically
+			) {
+				Box(
+					modifier = Modifier
+						.size(34.dp)
+						.clip(RoundedCornerShape(10.dp))
+						.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)),
+					contentAlignment = Alignment.Center
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_install),
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.primary,
+						modifier = Modifier.size(18.dp)
+					)
+				}
+				Spacer(modifier = Modifier.width(10.dp))
+				Column(
+					modifier = Modifier.weight(1f),
+					verticalArrangement = Arrangement.spacedBy(2.dp)
+				) {
+					Row(
+						modifier = Modifier.fillMaxWidth(),
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.SpaceBetween
+					) {
+						Text(
+							text = stringResource(R.string.settings_section_automation_install),
+							style = MaterialTheme.typography.bodyMedium,
+							fontWeight = FontWeight.Medium,
+							color = MaterialTheme.colorScheme.onSurface,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis,
+							modifier = Modifier
+								.weight(1f)
+								.padding(end = 6.dp)
+						)
+						if (activePreset != AutomationPreset.CUSTOM) {
+							Surface(
+								shape = CircleShape,
+								color = MaterialTheme.colorScheme.primaryContainer
 							) {
 								Text(
-									text = "Version: Für immer • Since 2021",
+									text = presetBadgeText,
 									style = MaterialTheme.typography.labelSmall,
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
+									fontWeight = FontWeight.SemiBold,
+									color = MaterialTheme.colorScheme.onPrimaryContainer,
+									maxLines = 1,
 									modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
 								)
 							}
 						}
 					}
+					Text(
+						text = "$intervalShort · $networkShort · $installShort",
+						style = MaterialTheme.typography.labelSmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						maxLines = 2,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+				Spacer(modifier = Modifier.width(6.dp))
+				Icon(
+					imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+					contentDescription = null,
+					tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+					modifier = Modifier.size(20.dp)
+				)
+			}
+		}
+
+		if (shizukuEnabled && (!shizukuStatus.isBinderRunning || !shizukuStatus.isPermissionGranted)) {
+			val isBinderMissing = !shizukuStatus.isBinderRunning
+			Surface(
+				onClick = { viewModel.openShizukuSetupSheet() },
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(vertical = 4.dp),
+				shape = RoundedCornerShape(16.dp),
+				color = MaterialTheme.colorScheme.errorContainer,
+				border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+			) {
+				Row(
+					modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(10.dp)
+				) {
+					Icon(
+						imageVector = Icons.Default.Warning,
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.error,
+						modifier = Modifier.size(22.dp)
+					)
+					Column(modifier = Modifier.weight(1f)) {
+						Text(
+							text = stringResource(
+								if (isBinderMissing) R.string.shizuku_status_not_running
+								else R.string.shizuku_status_missing_permission
+							),
+							style = MaterialTheme.typography.titleSmall,
+							fontWeight = FontWeight.Bold,
+							color = MaterialTheme.colorScheme.onErrorContainer
+						)
+						Text(
+							text = stringResource(
+								if (isBinderMissing) R.string.shizuku_step2_desc_missing
+								else R.string.shizuku_step3_desc_missing
+							),
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+						)
+					}
+				}
+			}
+		}
+
+		if (rootEnabled && rootAvailable == false) {
+			Surface(
+				onClick = { viewModel.refreshRootStatus() },
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(vertical = 4.dp),
+				shape = RoundedCornerShape(16.dp),
+				color = MaterialTheme.colorScheme.errorContainer,
+				border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+			) {
+				Row(
+					modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(10.dp)
+				) {
+					Icon(
+						imageVector = Icons.Default.Warning,
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.error,
+						modifier = Modifier.size(22.dp)
+					)
+					Column(modifier = Modifier.weight(1f)) {
+						Text(
+							text = stringResource(R.string.warning_root_title),
+							style = MaterialTheme.typography.titleSmall,
+							fontWeight = FontWeight.Bold,
+							color = MaterialTheme.colorScheme.onErrorContainer
+						)
+						Text(
+							text = stringResource(R.string.warning_root_subtitle),
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+						)
+					}
 				}
 			}
 		}
 	}
+}
+
+@Composable
+private fun SettingsAdvancedSection(
+	viewModel: SettingsViewModel,
+	appsViewModel: AppsViewModel,
+	updatesViewModel: UpdatesViewModel,
+	configRefreshKey: Int,
+	onRefreshConfig: () -> Unit,
+	isAdvancedExpanded: Boolean,
+	onToggleAdvancedExpanded: () -> Unit,
+	isAccessibleUi: Boolean,
+	showSystemAppsLive: Boolean,
+	ignoredApps: List<String>,
+	ignoredVersions: List<IgnoredVersionEntry>,
+	highlightPermissions: Boolean,
+	isPermissionsExpanded: Boolean,
+	onTogglePermissionsExpanded: () -> Unit,
+	allPermissionsGranted: Boolean,
+	isBatteryIgnoring: Boolean,
+	areNotificationsEnabled: Boolean,
+	hasInstallPermission: Boolean,
+	openBatterySettings: () -> Unit,
+	customDownloadFolderUri: String,
+	exportSuccessWaveTick: Int,
+	onPickDownloadFolder: () -> Unit,
+	onOpenIgnoredSheet: () -> Unit,
+	onOpenBackupHub: () -> Unit
+) {
+	Surface(
+		modifier = Modifier.fillMaxWidth(),
+		shape = RoundedCornerShape(20.dp),
+		color = MaterialTheme.colorScheme.surfaceContainerLow
+	) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(14.dp),
+			verticalArrangement = Arrangement.spacedBy(10.dp)
+		) {
+			val advancedStateDesc = stringResource(
+				if (isAdvancedExpanded) R.string.a11y_state_expanded else R.string.a11y_state_collapsed
+			)
+			Row(
+				modifier = Modifier
+					.fillMaxWidth()
+					.heightIn(min = 48.dp)
+					.clip(RoundedCornerShape(12.dp))
+					.clickable(role = Role.Button, onClick = onToggleAdvancedExpanded)
+					.semantics(mergeDescendants = true) {
+						heading()
+						stateDescription = advancedStateDesc
+					}
+					.padding(vertical = 4.dp),
+				verticalAlignment = CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(10.dp)
+			) {
+				Box(
+					modifier = Modifier
+						.size(36.dp)
+						.clip(RoundedCornerShape(10.dp))
+						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+					contentAlignment = Alignment.Center
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_system),
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.primary,
+						modifier = Modifier.size(20.dp)
+					)
+				}
+				Column(modifier = Modifier.weight(1f)) {
+					Text(
+						text = stringResource(R.string.settings_advanced_section),
+						style = MaterialTheme.typography.titleSmall,
+						fontWeight = FontWeight.SemiBold,
+						color = MaterialTheme.colorScheme.onSurface
+					)
+					Text(
+						text = stringResource(R.string.settings_advanced_subtitle),
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant
+					)
+				}
+				if (isAccessibleUi) {
+					Text(
+						text = stringResource(if (isAdvancedExpanded) R.string.a11y_action_collapse else R.string.a11y_action_expand),
+						style = MaterialTheme.typography.labelMedium,
+						fontWeight = FontWeight.Bold,
+						color = MaterialTheme.colorScheme.primary
+					)
+				}
+				val advancedChevronRotation by animateFloatAsState(
+					targetValue = if (isAdvancedExpanded) 180f else 0f,
+					animationSpec = if (ApkUpTheme.isReducedMotion) tween(60) else spring(stiffness = Spring.StiffnessMediumLow),
+					label = "advanced_chevron"
+				)
+				Icon(
+					imageVector = Icons.Default.KeyboardArrowDown,
+					contentDescription = null,
+					tint = MaterialTheme.colorScheme.onSurfaceVariant,
+					modifier = Modifier
+						.size(22.dp)
+						.graphicsLayer { rotationZ = advancedChevronRotation }
+				)
+			}
+
+			AnimatedVisibility(
+				visible = isAdvancedExpanded,
+				enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+				exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+			) {
+				Column(
+					modifier = Modifier.fillMaxWidth(),
+					verticalArrangement = Arrangement.spacedBy(14.dp)
+				) {
+					Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+						Text(
+							text = stringResource(R.string.settings_section_app_management),
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.Bold,
+							color = MaterialTheme.colorScheme.primary,
+							modifier = Modifier.semantics { heading() }
+						)
+						SwitchSetting(
+							getValue = { showSystemAppsLive },
+							setValue = { show ->
+								viewModel.onShowSystemAppsChanged(
+									show = show,
+									appsViewModel = appsViewModel,
+									updatesViewModel = updatesViewModel
+								)
+							},
+							text = stringResource(R.string.settings_show_system_apps),
+							icon = R.drawable.ic_system,
+							subtitle = stringResource(R.string.settings_show_system_apps_desc)
+						)
+						val hasAnyIgnored = ignoredApps.isNotEmpty() || ignoredVersions.isNotEmpty()
+						NavigationSettingItem(
+							title = stringResource(R.string.settings_ignored_combined_title),
+							subtitle = if (!hasAnyIgnored) {
+								stringResource(R.string.hidden_apps_none)
+							} else {
+								stringResource(
+									R.string.settings_ignored_combined_subtitle,
+									ignoredApps.size,
+									ignoredVersions.size
+								)
+							},
+							icon = R.drawable.ic_visible_off,
+							badgeText = null,
+							onClick = onOpenIgnoredSheet
+						)
+					}
+
+					HorizontalDivider(
+						thickness = 1.dp,
+						color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+					)
+
+					SettingsAdvancedPermissionsBlock(
+						highlightPermissions = highlightPermissions,
+						isPermissionsExpanded = isPermissionsExpanded,
+						onTogglePermissionsExpanded = onTogglePermissionsExpanded,
+						allPermissionsGranted = allPermissionsGranted,
+						isBatteryIgnoring = isBatteryIgnoring,
+						areNotificationsEnabled = areNotificationsEnabled,
+						hasInstallPermission = hasInstallPermission,
+						openBatterySettings = openBatterySettings
+					)
+
+					HorizontalDivider(
+						thickness = 1.dp,
+						color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+					)
+
+					SettingsAdvancedStorageBlock(
+						viewModel = viewModel,
+						customDownloadFolderUri = customDownloadFolderUri,
+						configRefreshKey = configRefreshKey,
+						onRefreshConfig = onRefreshConfig,
+						onPickDownloadFolder = onPickDownloadFolder
+					)
+
+					HorizontalDivider(
+						color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+					)
+
+					SettingsAdvancedBackupBlock(
+						exportSuccessWaveTick = exportSuccessWaveTick,
+						onOpenBackupHub = onOpenBackupHub
+					)
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun SettingsAdvancedPermissionsBlock(
+	highlightPermissions: Boolean,
+	isPermissionsExpanded: Boolean,
+	onTogglePermissionsExpanded: () -> Unit,
+	allPermissionsGranted: Boolean,
+	isBatteryIgnoring: Boolean,
+	areNotificationsEnabled: Boolean,
+	hasInstallPermission: Boolean,
+	openBatterySettings: () -> Unit
+) {
+	val context = LocalContext.current
+	val highlightAlpha by animateFloatAsState(
+		targetValue = if (highlightPermissions) 1f else 0f,
+		animationSpec = tween(durationMillis = 450),
+		label = "permissions_highlight"
+	)
+	Column(
+		modifier = Modifier
+			.fillMaxWidth()
+			.then(
+				if (highlightAlpha > 0f) {
+					Modifier
+						.clip(RoundedCornerShape(16.dp))
+						.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f * highlightAlpha))
+						.border(
+							width = (1.5 * highlightAlpha).dp,
+							color = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f * highlightAlpha),
+							shape = RoundedCornerShape(16.dp)
+						)
+				} else {
+					Modifier
+				}
+			)
+			.padding(
+				horizontal = (6 * highlightAlpha).dp,
+				vertical = 2.dp + (4 * highlightAlpha).dp
+			),
+		verticalArrangement = Arrangement.spacedBy(8.dp)
+	) {
+		val permissionsStateDesc = stringResource(
+			if (isPermissionsExpanded) R.string.a11y_state_expanded else R.string.a11y_state_collapsed
+		)
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.clip(RoundedCornerShape(12.dp))
+				.clickable(role = Role.Button, onClick = onTogglePermissionsExpanded)
+				.semantics(mergeDescendants = true) {
+					heading()
+					stateDescription = permissionsStateDesc
+				}
+				.padding(horizontal = 4.dp, vertical = 6.dp),
+			verticalAlignment = CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(8.dp)
+		) {
+			Text(
+				text = stringResource(R.string.settings_section_system_permissions),
+				style = MaterialTheme.typography.labelLarge,
+				fontWeight = FontWeight.Bold,
+				color = MaterialTheme.colorScheme.primary,
+				modifier = Modifier.weight(1f)
+			)
+			if (allPermissionsGranted) {
+				val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+				Surface(
+					shape = CircleShape,
+					color = if (isDark) Color(0xFF1B3820) else Color(0xFFE8F5E9)
+				) {
+					Row(
+						modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+						verticalAlignment = CenterVertically,
+						horizontalArrangement = Arrangement.spacedBy(4.dp)
+					) {
+						Icon(
+							imageVector = Icons.Default.Check,
+							contentDescription = null,
+							tint = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32),
+							modifier = Modifier.size(13.dp)
+						)
+						Text(
+							text = stringResource(R.string.settings_permissions_all_granted),
+							style = MaterialTheme.typography.labelSmall,
+							fontWeight = FontWeight.SemiBold,
+							color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
+						)
+					}
+				}
+			}
+			val permissionsChevronRotation by animateFloatAsState(
+				targetValue = if (isPermissionsExpanded) 180f else 0f,
+				animationSpec = if (ApkUpTheme.isReducedMotion) tween(60) else spring(stiffness = Spring.StiffnessMediumLow),
+				label = "permissions_chevron"
+			)
+			Icon(
+				imageVector = Icons.Default.KeyboardArrowDown,
+				contentDescription = null,
+				tint = MaterialTheme.colorScheme.onSurfaceVariant,
+				modifier = Modifier
+					.size(20.dp)
+					.graphicsLayer { rotationZ = permissionsChevronRotation }
+			)
+		}
+		AnimatedVisibility(
+			visible = isPermissionsExpanded,
+			enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+			exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+		) {
+			Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+				PermissionSettingItem(
+					title = stringResource(R.string.settings_battery_optimization),
+					subtitle = stringResource(
+						if (isBatteryIgnoring) R.string.settings_battery_optimization_exempted
+						else R.string.settings_battery_optimization_optimized
+					),
+					iconRes = R.drawable.ic_battery,
+					isGranted = isBatteryIgnoring,
+					statusText = stringResource(
+						if (isBatteryIgnoring) R.string.settings_status_exempted
+						else R.string.settings_status_optimized
+					),
+					onClick = openBatterySettings
+				)
+				PermissionSettingItem(
+					title = stringResource(R.string.settings_notifications),
+					subtitle = stringResource(
+						if (areNotificationsEnabled) R.string.settings_notifications_enabled
+						else R.string.settings_notifications_disabled
+					),
+					iconRes = R.drawable.ic_notifications,
+					isGranted = areNotificationsEnabled,
+					statusText = stringResource(
+						if (areNotificationsEnabled) R.string.settings_status_active
+						else R.string.settings_status_disabled
+					),
+					onClick = { openAppNotificationSettings(context) }
+				)
+				PermissionSettingItem(
+					title = stringResource(R.string.settings_install_unknown_apps),
+					subtitle = stringResource(
+						if (hasInstallPermission) R.string.settings_install_unknown_apps_allowed
+						else R.string.settings_install_unknown_apps_denied
+					),
+					iconRes = R.drawable.ic_install,
+					isGranted = hasInstallPermission,
+					statusText = stringResource(
+						if (hasInstallPermission) R.string.settings_status_allowed
+						else R.string.settings_status_blocked
+					),
+					onClick = { openInstallUnknownAppsSettings(context) }
+				)
+			}
+		}
+	}
+}
+
+@Composable
+private fun SettingsAdvancedStorageBlock(
+	viewModel: SettingsViewModel,
+	customDownloadFolderUri: String,
+	configRefreshKey: Int,
+	onRefreshConfig: () -> Unit,
+	onPickDownloadFolder: () -> Unit
+) {
+	val context = LocalContext.current
+	val hasCustomFolderWritePermission = remember(customDownloadFolderUri, configRefreshKey) {
+		customDownloadFolderUri.isBlank() ||
+			DownloadStorageManager.hasPersistedSafWritePermission(context, customDownloadFolderUri)
+	}
+	Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+		Text(
+			text = stringResource(R.string.settings_section_apk_download_folder),
+			style = MaterialTheme.typography.labelLarge,
+			fontWeight = FontWeight.Bold,
+			color = MaterialTheme.colorScheme.primary
+		)
+		Text(
+			text = DownloadStorageManager.resolveSafFolderDisplayName(customDownloadFolderUri),
+			style = MaterialTheme.typography.bodySmall,
+			fontWeight = FontWeight.Medium,
+			color = MaterialTheme.colorScheme.onSurface
+		)
+		if (customDownloadFolderUri.isNotBlank() && !hasCustomFolderWritePermission) {
+			Text(
+				text = stringResource(R.string.settings_apk_download_folder_permission_missing),
+				style = MaterialTheme.typography.bodySmall,
+				color = MaterialTheme.colorScheme.error
+			)
+		}
+		Text(
+			text = stringResource(R.string.settings_apk_download_folder_desc),
+			style = MaterialTheme.typography.bodySmall,
+			color = MaterialTheme.colorScheme.onSurfaceVariant
+		)
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(top = 4.dp),
+			horizontalArrangement = Arrangement.spacedBy(10.dp),
+			verticalAlignment = CenterVertically
+		) {
+			FilledTonalButton(
+				onClick = onPickDownloadFolder,
+				modifier = Modifier.weight(1f),
+				shape = CircleShape
+			) {
+				Icon(
+					painter = painterResource(R.drawable.ic_download),
+					contentDescription = null,
+					modifier = Modifier.size(16.dp)
+				)
+				Spacer(modifier = Modifier.width(6.dp))
+				Text(
+					text = stringResource(R.string.action_choose_folder),
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis
+				)
+			}
+			if (customDownloadFolderUri.isNotBlank()) {
+				OutlinedButton(
+					onClick = {
+						DownloadStorageManager.releasePersistedSafPermission(context, customDownloadFolderUri)
+						viewModel.setCustomDownloadFolderUri("")
+						onRefreshConfig()
+					},
+					modifier = Modifier.weight(1f),
+					shape = CircleShape
+				) {
+					Text(
+						text = stringResource(R.string.action_reset_default_folder),
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun SettingsAdvancedBackupBlock(
+	exportSuccessWaveTick: Int,
+	onOpenBackupHub: () -> Unit
+) {
+	val isReducedMotionExport = ApkUpTheme.isReducedMotion
+	val exportWaveProgress = remember { Animatable(1f) }
+	LaunchedEffect(exportSuccessWaveTick) {
+		if (exportSuccessWaveTick > 0 && !isReducedMotionExport) {
+			exportWaveProgress.snapTo(0f)
+			exportWaveProgress.animateTo(
+				targetValue = 1f,
+				animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing)
+			)
+		}
+	}
+	val exportWaveColor = MaterialTheme.colorScheme.primary
+	Column(
+		verticalArrangement = Arrangement.spacedBy(8.dp),
+		modifier = Modifier
+			.clip(RoundedCornerShape(14.dp))
+			.drawWithContent {
+				drawContent()
+				val p = exportWaveProgress.value
+				if (!isReducedMotionExport && p < 1f) {
+					val sweepX = size.width * (p * 1.4f - 0.2f)
+					val alpha = (1f - p).coerceIn(0f, 1f) * 0.24f
+					drawRect(
+						brush = Brush.linearGradient(
+							colors = listOf(
+								Color.Transparent,
+								exportWaveColor.copy(alpha = alpha),
+								Color.Transparent
+							),
+							start = Offset(sweepX - size.width * 0.2f, 0f),
+							end = Offset(sweepX + size.width * 0.2f, size.height)
+						)
+					)
+				}
+			}
+	) {
+		Text(
+			text = stringResource(R.string.settings_backup_hub_title),
+			style = MaterialTheme.typography.labelLarge,
+			fontWeight = FontWeight.Bold,
+			color = MaterialTheme.colorScheme.primary
+		)
+		Text(
+			text = stringResource(R.string.settings_backup_description),
+			style = MaterialTheme.typography.bodySmall,
+			color = MaterialTheme.colorScheme.onSurfaceVariant
+		)
+		Surface(
+			onClick = onOpenBackupHub,
+			shape = RoundedCornerShape(14.dp),
+			color = MaterialTheme.colorScheme.surfaceContainerHigh,
+			modifier = Modifier
+				.fillMaxWidth()
+				.heightIn(min = 52.dp)
+		) {
+			Row(
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(horizontal = 14.dp, vertical = 12.dp),
+				verticalAlignment = CenterVertically,
+				horizontalArrangement = Arrangement.SpaceBetween
+			) {
+				Column(
+					modifier = Modifier
+						.weight(1f)
+						.padding(end = 10.dp),
+					verticalArrangement = Arrangement.spacedBy(2.dp)
+				) {
+					Text(
+						text = stringResource(R.string.settings_backup_hub_title),
+						style = MaterialTheme.typography.bodyMedium,
+						fontWeight = FontWeight.SemiBold,
+						color = MaterialTheme.colorScheme.onSurface
+					)
+					Text(
+						text = stringResource(R.string.settings_backup_hub_subtitle),
+						style = MaterialTheme.typography.labelSmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						maxLines = 2,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+				Icon(
+					imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+					contentDescription = null,
+					tint = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			}
+		}
+	}
+}
+
+@Composable
+private fun SettingsAboutSection(
+	mainViewModel: MainViewModel,
+	pullProgress: Float,
+	snackBar: SnackBar,
+	openCustomTab: (String) -> Unit,
+	showSupportCommunitySheet: Boolean,
+	onOpenSupportCommunitySheet: () -> Unit,
+	onDismissSupportCommunitySheet: () -> Unit,
+	onOpenChangelogSheet: () -> Unit
+) {
+	val viewModel: SettingsViewModel = koinViewModel()
+	var showOpenSourceLicensesSheet by rememberSaveable { mutableStateOf(false) }
+
+	Column(modifier = Modifier.fillMaxWidth()) {
+		SettingsSection(stringResource(R.string.about)) {
+			SettingsAboutHeroCard(snackBar = snackBar)
+			SettingsAboutUpdateBentoGrid(
+				mainViewModel = mainViewModel,
+				onOpenChangelogSheet = onOpenChangelogSheet
+			)
+			SettingsAboutBetaRow(viewModel = viewModel)
+			SettingsAboutLinksBentoRow(openCustomTab = openCustomTab)
+			SettingsAboutSupportAndFooter(
+				onOpenSupportCommunitySheet = onOpenSupportCommunitySheet,
+				onOpenLicensesSheet = { showOpenSourceLicensesSheet = true }
+			)
+			if (showSupportCommunitySheet) {
+				com.apkup.ui.component.SupportCommunityBottomSheet(
+					onDismiss = onDismissSupportCommunitySheet
+				)
+			}
+			if (showOpenSourceLicensesSheet) {
+				com.apkup.ui.component.OpenSourceLicensesBottomSheet(
+					onDismiss = { showOpenSourceLicensesSheet = false }
+				)
+			}
+		}
+		SettingsAboutOverscrollEasterEgg(pullProgress = pullProgress)
+	}
+}
+
+@Composable
+private fun SettingsAboutHeroCard(snackBar: SnackBar) {
+	val context = LocalContext.current
+	val haptic = LocalHapticFeedback.current
+	val coroutineScope = rememberCoroutineScope()
+	val resources = LocalResources.current
+	var easterEggActiveUntil by remember { mutableLongStateOf(0L) }
+	val isEasterEggActive = easterEggActiveUntil > System.currentTimeMillis()
+	LaunchedEffect(easterEggActiveUntil) {
+		if (easterEggActiveUntil > System.currentTimeMillis()) {
+			val remaining = easterEggActiveUntil - System.currentTimeMillis()
+			if (remaining > 0L) {
+				delay(remaining)
+			}
+			easterEggActiveUntil = 0L
+		}
+	}
+	val triggerEasterEgg: () -> Unit = remember(context, haptic) {
+		{
+			performHeartbeatHaptic(context, haptic)
+			easterEggActiveUntil = System.currentTimeMillis() + 6500L
+		}
+	}
+	val iconTapTimestamps = remember { mutableStateListOf<Long>() }
+
+	Surface(
+		modifier = Modifier.fillMaxWidth(),
+		shape = RoundedCornerShape(20.dp),
+		color = MaterialTheme.colorScheme.surfaceContainerHigh,
+		border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+	) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(top = 16.dp, bottom = 14.dp, start = 16.dp, end = 16.dp),
+			horizontalAlignment = CenterHorizontally,
+			verticalArrangement = Arrangement.spacedBy(4.dp)
+		) {
+			Box(
+				modifier = Modifier
+					.size(52.dp)
+					.clip(RoundedCornerShape(14.dp))
+					.clickable(
+						interactionSource = remember { MutableInteractionSource() },
+						indication = null
+					) {
+						val now = System.currentTimeMillis()
+						iconTapTimestamps.removeAll { now - it > 2500L }
+						iconTapTimestamps.add(now)
+						if (iconTapTimestamps.size >= 5) {
+							iconTapTimestamps.clear()
+							triggerEasterEgg()
+						}
+					},
+				contentAlignment = Alignment.Center
+			) {
+				Icon(
+					painter = painterResource(R.drawable.ic_launcher_background),
+					contentDescription = null,
+					tint = Color.Unspecified,
+					modifier = Modifier.fillMaxSize()
+				)
+				Icon(
+					painter = painterResource(R.drawable.ic_launcher_foreground),
+					contentDescription = stringResource(R.string.app_name),
+					tint = Color.Unspecified,
+					modifier = Modifier.fillMaxSize()
+				)
+			}
+			Spacer(modifier = Modifier.heightIn(min = 2.dp))
+			AboutHeaderVersionRow(
+				appName = stringResource(R.string.app_name),
+				versionName = BuildConfig.VERSION_NAME,
+				versionCode = BuildConfig.VERSION_CODE,
+				onCopyFeedback = { payload ->
+					snackBar.snackBar(
+						coroutineScope,
+						TextSnack(
+							resources.getString(R.string.version_copied_snack, payload),
+							visualType = com.apkup.data.snack.SnackVisualType.SUCCESS
+						)
+					)
+				}
+			)
+			AnimatedContent(
+				targetState = isEasterEggActive,
+				transitionSpec = {
+					(fadeIn(animationSpec = tween(400)) + scaleIn(initialScale = 0.85f, animationSpec = tween(400)))
+						.togetherWith(fadeOut(animationSpec = tween(300)) + scaleOut(targetScale = 0.85f, animationSpec = tween(300)))
+				},
+				label = "AboutEasterEggTransform"
+			) { active ->
+				if (active) {
+					val infiniteTransition = rememberInfiniteTransition(label = "HeartbeatPillPulse")
+					val pulseScale by infiniteTransition.animateFloat(
+						initialValue = 1.0f,
+						targetValue = 1.06f,
+						animationSpec = infiniteRepeatable(
+							animation = tween(650, easing = FastOutSlowInEasing),
+							repeatMode = RepeatMode.Reverse
+						),
+						label = "HeartbeatPillScale"
+					)
+					Surface(
+						shape = RoundedCornerShape(50),
+						color = MaterialTheme.colorScheme.primaryContainer,
+						modifier = Modifier
+							.scale(pulseScale)
+							.padding(vertical = 2.dp)
+					) {
+						Text(
+							text = "n² \u2764\uFE0F\u200D\uD83D\uDD25",
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.Bold,
+							color = MaterialTheme.colorScheme.onPrimaryContainer,
+							modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+						)
+					}
+				} else {
+					Box(
+						modifier = Modifier.pointerInput(triggerEasterEgg) {
+							awaitEachGesture {
+								awaitFirstDown(requireUnconsumed = false)
+								val passed = withTimeoutOrNull(2000L) {
+									waitForUpOrCancellation()
+								}
+								if (passed == null) {
+									triggerEasterEgg()
+									waitForUpOrCancellation()
+								}
+							}
+						},
+						contentAlignment = Alignment.Center
+					) {
+						Text(
+							text = stringResource(R.string.about_copyright),
+							style = MaterialTheme.typography.bodySmall,
+							fontWeight = FontWeight.Medium,
+							color = MaterialTheme.colorScheme.onSurface
+						)
+					}
+				}
+			}
+			Text(
+				text = stringResource(R.string.about_tribute),
+				style = MaterialTheme.typography.bodySmall,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				textAlign = TextAlign.Center,
+				modifier = Modifier.padding(horizontal = 4.dp)
+			)
+		}
+	}
+}
+
+@Composable
+private fun SettingsAboutUpdateBentoGrid(
+	mainViewModel: MainViewModel,
+	onOpenChangelogSheet: () -> Unit
+) {
+	val context = LocalContext.current
+	val selfUpdateState by mainViewModel.selfUpdateState.collectAsStateWithLifecycle()
+	val isCheckingSelfUpdate = selfUpdateState is SelfUpdateState.Checking
+	val isUpToDateSelfUpdate = selfUpdateState is SelfUpdateState.UpToDate
+	val isErrorSelfUpdate = selfUpdateState is SelfUpdateState.Error
+	val successGreen = Color(0xFF4CAF50)
+	val updateTileBorderColor by animateColorAsState(
+		targetValue = when {
+			isUpToDateSelfUpdate -> successGreen.copy(alpha = 0.65f)
+			isErrorSelfUpdate -> MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
+			isCheckingSelfUpdate -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+			else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+		},
+		animationSpec = tween(250),
+		label = "UpdateTileBorderColor"
+	)
+	val updateIconBgColor by animateColorAsState(
+		targetValue = when {
+			isUpToDateSelfUpdate -> successGreen.copy(alpha = 0.20f)
+			isErrorSelfUpdate -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)
+			else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+		},
+		animationSpec = tween(250),
+		label = "UpdateIconBgColor"
+	)
+	val updateTitleColor by animateColorAsState(
+		targetValue = when {
+			isUpToDateSelfUpdate -> successGreen
+			isErrorSelfUpdate -> MaterialTheme.colorScheme.error
+			else -> MaterialTheme.colorScheme.onSurface
+		},
+		animationSpec = tween(250),
+		label = "UpdateTitleColor"
+	)
+
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.height(IntrinsicSize.Min),
+		horizontalArrangement = Arrangement.spacedBy(8.dp)
+	) {
+		Surface(
+			onClick = {
+				if (!isCheckingSelfUpdate) {
+					mainViewModel.checkForSelfUpdate(manual = true, context = context)
+				}
+			},
+			modifier = Modifier
+				.weight(1f)
+				.fillMaxHeight(),
+			shape = RoundedCornerShape(14.dp),
+			color = MaterialTheme.colorScheme.surfaceContainerHigh,
+			border = BorderStroke(1.dp, updateTileBorderColor)
+		) {
+			Row(
+				modifier = Modifier
+					.fillMaxSize()
+					.padding(horizontal = 10.dp, vertical = 8.dp),
+				verticalAlignment = CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				Box(
+					modifier = Modifier
+						.size(28.dp)
+						.clip(RoundedCornerShape(8.dp))
+						.background(updateIconBgColor),
+					contentAlignment = Alignment.Center
+				) {
+					AnimatedContent(
+						targetState = when {
+							isCheckingSelfUpdate -> 1
+							isUpToDateSelfUpdate -> 2
+							isErrorSelfUpdate -> 3
+							else -> 0
+						},
+						transitionSpec = {
+							(fadeIn(tween(220)) + scaleIn(initialScale = 0.7f, animationSpec = tween(220)))
+								.togetherWith(fadeOut(tween(180)) + scaleOut(targetScale = 0.7f, animationSpec = tween(180)))
+						},
+						label = "SelfUpdateBentoIcon"
+					) { iconState ->
+						when (iconState) {
+							1 -> {
+								val spinTransition = rememberInfiniteTransition(label = "SelfUpdateRefreshSpin")
+								val rotation by spinTransition.animateFloat(
+									initialValue = 0f,
+									targetValue = 360f,
+									animationSpec = infiniteRepeatable(
+										animation = tween(durationMillis = 850, easing = LinearEasing),
+										repeatMode = RepeatMode.Restart
+									),
+									label = "SelfUpdateRotationAngle"
+								)
+								Icon(
+									painter = painterResource(R.drawable.ic_refresh),
+									contentDescription = null,
+									tint = MaterialTheme.colorScheme.primary,
+									modifier = Modifier
+										.size(15.dp)
+										.graphicsLayer { rotationZ = rotation }
+								)
+							}
+							2 -> {
+								Icon(
+									imageVector = Icons.Default.Check,
+									contentDescription = null,
+									tint = successGreen,
+									modifier = Modifier.size(16.dp)
+								)
+							}
+							3 -> {
+								Icon(
+									imageVector = Icons.Default.Warning,
+									contentDescription = null,
+									tint = MaterialTheme.colorScheme.error,
+									modifier = Modifier.size(15.dp)
+								)
+							}
+							else -> {
+								Icon(
+									painter = painterResource(R.drawable.ic_refresh),
+									contentDescription = null,
+									tint = MaterialTheme.colorScheme.primary,
+									modifier = Modifier.size(15.dp)
+								)
+							}
+						}
+					}
+				}
+				Column(
+					modifier = Modifier.weight(1f),
+					verticalArrangement = Arrangement.spacedBy(1.dp)
+				) {
+					Text(
+						text = when {
+							isCheckingSelfUpdate -> stringResource(R.string.self_update_bento_checking_title)
+							isUpToDateSelfUpdate -> stringResource(R.string.self_update_bento_uptodate_title)
+							isErrorSelfUpdate -> stringResource(R.string.self_update_bento_error_title)
+							else -> stringResource(R.string.self_update_bento_title)
+						},
+						style = MaterialTheme.typography.labelMedium,
+						fontWeight = FontWeight.SemiBold,
+						color = updateTitleColor,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+					Text(
+						text = when {
+							isCheckingSelfUpdate -> stringResource(R.string.self_update_bento_checking_subtitle)
+							isUpToDateSelfUpdate -> stringResource(R.string.self_update_bento_uptodate_subtitle)
+							isErrorSelfUpdate -> stringResource(R.string.self_update_bento_error_subtitle)
+							else -> stringResource(R.string.self_update_bento_subtitle)
+						},
+						style = MaterialTheme.typography.labelSmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+			}
+		}
+
+		Surface(
+			onClick = onOpenChangelogSheet,
+			modifier = Modifier
+				.weight(1f)
+				.fillMaxHeight(),
+			shape = RoundedCornerShape(14.dp),
+			color = MaterialTheme.colorScheme.surfaceContainerHigh,
+			border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+		) {
+			Row(
+				modifier = Modifier
+					.fillMaxSize()
+					.padding(horizontal = 10.dp, vertical = 8.dp),
+				verticalAlignment = CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				Box(
+					modifier = Modifier
+						.size(28.dp)
+						.clip(RoundedCornerShape(8.dp))
+						.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+					contentAlignment = Alignment.Center
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_changelog),
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.primary,
+						modifier = Modifier.size(15.dp)
+					)
+				}
+				Column(
+					modifier = Modifier.weight(1f),
+					verticalArrangement = Arrangement.spacedBy(1.dp)
+				) {
+					Text(
+						text = stringResource(R.string.changelog_bento_title),
+						style = MaterialTheme.typography.labelMedium,
+						fontWeight = FontWeight.SemiBold,
+						color = MaterialTheme.colorScheme.onSurface,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+					Text(
+						text = stringResource(R.string.changelog_bento_subtitle),
+						style = MaterialTheme.typography.labelSmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun SettingsAboutBetaRow(viewModel: SettingsViewModel) {
+	var includeSelfUpdatePreReleases by remember {
+		mutableStateOf(viewModel.getIncludeSelfUpdatePreReleases())
+	}
+	var showSelfUpdateBetaInfoDialog by remember { mutableStateOf(false) }
+	Surface(
+		modifier = Modifier.fillMaxWidth(),
+		shape = RoundedCornerShape(14.dp),
+		color = MaterialTheme.colorScheme.surfaceContainerHigh,
+		border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+	) {
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.clip(RoundedCornerShape(14.dp))
+				.toggleable(
+					value = includeSelfUpdatePreReleases,
+					role = Role.Switch,
+					onValueChange = { enabled ->
+						viewModel.setIncludeSelfUpdatePreReleases(enabled)
+						includeSelfUpdatePreReleases = enabled
+					}
+				)
+				.padding(horizontal = 10.dp, vertical = 7.dp),
+			verticalAlignment = CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(8.dp)
+		) {
+			Box(
+				modifier = Modifier
+					.size(28.dp)
+					.clip(RoundedCornerShape(8.dp))
+					.background(
+						if (includeSelfUpdatePreReleases) {
+							MaterialTheme.colorScheme.tertiaryContainer
+						} else {
+							MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+						}
+					),
+				contentAlignment = Alignment.Center
+			) {
+				Icon(
+					painter = painterResource(R.drawable.ic_refresh),
+					contentDescription = null,
+					tint = if (includeSelfUpdatePreReleases) {
+						MaterialTheme.colorScheme.onTertiaryContainer
+					} else {
+						MaterialTheme.colorScheme.primary
+					},
+					modifier = Modifier.size(15.dp)
+				)
+			}
+			Column(
+				modifier = Modifier.weight(1f),
+				verticalArrangement = Arrangement.spacedBy(1.dp)
+			) {
+				Text(
+					text = stringResource(R.string.self_update_prerelease_title),
+					style = MaterialTheme.typography.labelMedium,
+					fontWeight = FontWeight.SemiBold,
+					color = MaterialTheme.colorScheme.onSurface,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis
+				)
+				Text(
+					text = stringResource(R.string.self_update_prerelease_subtitle_short),
+					style = MaterialTheme.typography.labelSmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis
+				)
+			}
+			Box(
+				modifier = Modifier
+					.minimumInteractiveComponentSize()
+					.clip(CircleShape)
+					.clickable(role = Role.Button) { showSelfUpdateBetaInfoDialog = true },
+				contentAlignment = Alignment.Center
+			) {
+				Icon(
+					painter = painterResource(R.drawable.ic_info),
+					contentDescription = stringResource(R.string.self_update_prerelease_title),
+					tint = MaterialTheme.colorScheme.onSurfaceVariant,
+					modifier = Modifier.size(16.dp)
+				)
+			}
+			Switch(
+				checked = includeSelfUpdatePreReleases,
+				onCheckedChange = null,
+				thumbContent = {
+					Icon(
+						imageVector = if (includeSelfUpdatePreReleases) Icons.Default.Check else Icons.Default.Close,
+						contentDescription = null,
+						modifier = Modifier.size(SwitchDefaults.IconSize)
+					)
+				}
+			)
+		}
+	}
+
+	if (showSelfUpdateBetaInfoDialog) {
+		AlertDialog(
+			onDismissRequest = { showSelfUpdateBetaInfoDialog = false },
+			shape = RoundedCornerShape(24.dp),
+			containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+			title = {
+				Text(
+					text = stringResource(R.string.self_update_prerelease_title),
+					style = MaterialTheme.typography.titleMedium,
+					fontWeight = FontWeight.Bold
+				)
+			},
+			text = {
+				Text(
+					text = stringResource(R.string.self_update_prerelease_subtitle),
+					style = MaterialTheme.typography.bodyMedium,
+					color = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			},
+			confirmButton = {
+				TextButton(onClick = { showSelfUpdateBetaInfoDialog = false }) {
+					Text(stringResource(android.R.string.ok))
+				}
+			}
+		)
+	}
+}
+
+@Composable
+private fun SettingsAboutLinksBentoRow(openCustomTab: (String) -> Unit) {
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.height(IntrinsicSize.Min),
+		horizontalArrangement = Arrangement.spacedBy(8.dp)
+	) {
+		Surface(
+			onClick = { openCustomTab("https://github.com/DurchEins/apkup") },
+			modifier = Modifier
+				.weight(1f)
+				.fillMaxHeight(),
+			shape = RoundedCornerShape(14.dp),
+			color = MaterialTheme.colorScheme.surfaceContainerHigh,
+			border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+		) {
+			Row(
+				modifier = Modifier
+					.fillMaxSize()
+					.padding(horizontal = 10.dp, vertical = 8.dp),
+				verticalAlignment = CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				Box(
+					modifier = Modifier
+						.size(28.dp)
+						.clip(RoundedCornerShape(8.dp))
+						.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+					contentAlignment = Alignment.Center
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_github),
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.primary,
+						modifier = Modifier.size(15.dp)
+					)
+				}
+				Column(
+					modifier = Modifier.weight(1f),
+					verticalArrangement = Arrangement.spacedBy(1.dp)
+				) {
+					Text(
+						text = stringResource(R.string.about_github_bento_short_title),
+						style = MaterialTheme.typography.labelMedium,
+						fontWeight = FontWeight.SemiBold,
+						color = MaterialTheme.colorScheme.onSurface,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+					Text(
+						text = stringResource(R.string.about_github_bento_short_subtitle),
+						style = MaterialTheme.typography.labelSmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+				Icon(
+					painter = painterResource(R.drawable.ic_open_in_new),
+					contentDescription = null,
+					tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+					modifier = Modifier.size(13.dp)
+				)
+			}
+		}
+
+		Surface(
+			onClick = { openCustomTab("https://durcheins.github.io/apkup/wiki/") },
+			modifier = Modifier
+				.weight(1f)
+				.fillMaxHeight(),
+			shape = RoundedCornerShape(14.dp),
+			color = MaterialTheme.colorScheme.surfaceContainerHigh,
+			border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+		) {
+			Row(
+				modifier = Modifier
+					.fillMaxSize()
+					.padding(horizontal = 10.dp, vertical = 8.dp),
+				verticalAlignment = CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				Box(
+					modifier = Modifier
+						.size(28.dp)
+						.clip(RoundedCornerShape(8.dp))
+						.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+					contentAlignment = Alignment.Center
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_info),
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.primary,
+						modifier = Modifier.size(15.dp)
+					)
+				}
+				Column(
+					modifier = Modifier.weight(1f),
+					verticalArrangement = Arrangement.spacedBy(1.dp)
+				) {
+					Text(
+						text = stringResource(R.string.about_wiki_bento_title),
+						style = MaterialTheme.typography.labelMedium,
+						fontWeight = FontWeight.SemiBold,
+						color = MaterialTheme.colorScheme.onSurface,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+					Text(
+						text = stringResource(R.string.about_wiki_bento_subtitle),
+						style = MaterialTheme.typography.labelSmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+				Icon(
+					painter = painterResource(R.drawable.ic_open_in_new),
+					contentDescription = null,
+					tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+					modifier = Modifier.size(13.dp)
+				)
+			}
+		}
+	}
+}
+
+@Composable
+private fun SettingsAboutSupportAndFooter(
+	onOpenSupportCommunitySheet: () -> Unit,
+	onOpenLicensesSheet: () -> Unit
+) {
+	Surface(
+		onClick = onOpenSupportCommunitySheet,
+		modifier = Modifier.fillMaxWidth(),
+		shape = RoundedCornerShape(14.dp),
+		color = MaterialTheme.colorScheme.surfaceContainerHigh,
+		border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+	) {
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(horizontal = 12.dp, vertical = 10.dp),
+			verticalAlignment = CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(10.dp)
+		) {
+			Box(
+				modifier = Modifier
+					.size(28.dp)
+					.clip(RoundedCornerShape(8.dp))
+					.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+				contentAlignment = Alignment.Center
+			) {
+				Icon(
+					imageVector = Icons.Rounded.Favorite,
+					contentDescription = null,
+					tint = MaterialTheme.colorScheme.primary,
+					modifier = Modifier.size(15.dp)
+				)
+			}
+			Column(
+				modifier = Modifier.weight(1f),
+				verticalArrangement = Arrangement.spacedBy(1.dp)
+			) {
+				Text(
+					text = stringResource(R.string.about_support_bento_title),
+					style = MaterialTheme.typography.labelMedium,
+					fontWeight = FontWeight.SemiBold,
+					color = MaterialTheme.colorScheme.onSurface,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis
+				)
+				Text(
+					text = stringResource(R.string.about_support_bento_subtitle),
+					style = MaterialTheme.typography.labelSmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis
+				)
+			}
+			Icon(
+				imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+				contentDescription = null,
+				tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+				modifier = Modifier.size(16.dp)
+			)
+		}
+	}
+
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.heightIn(min = 48.dp)
+			.clip(RoundedCornerShape(10.dp))
+			.clickable(onClick = onOpenLicensesSheet)
+			.padding(horizontal = 8.dp, vertical = 6.dp),
+		verticalAlignment = CenterVertically,
+		horizontalArrangement = Arrangement.Center
+	) {
+		Icon(
+			painter = painterResource(R.drawable.ic_info),
+			contentDescription = null,
+			tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+			modifier = Modifier.size(13.dp)
+		)
+		Spacer(modifier = Modifier.width(6.dp))
+		Text(
+			text = stringResource(R.string.about_oss_footer_link),
+			style = MaterialTheme.typography.labelSmall,
+			color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+			textAlign = TextAlign.Center
+		)
+		Spacer(modifier = Modifier.width(4.dp))
+		Icon(
+			imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+			contentDescription = null,
+			tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+			modifier = Modifier.size(14.dp)
+		)
+	}
+}
+
+@Composable
+private fun SettingsAboutOverscrollEasterEgg(pullProgress: Float) {
+	val revealHeight = (72.dp * pullProgress)
+	Box(
+		modifier = Modifier
+			.fillMaxWidth()
+			.height(revealHeight)
+			.graphicsLayer {
+				alpha = (pullProgress * 1.15f).coerceIn(0f, 1f)
+				scaleX = 0.85f + 0.15f * pullProgress
+				scaleY = 0.85f + 0.15f * pullProgress
+			},
+		contentAlignment = Alignment.Center
+	) {
+		if (pullProgress > 0.005f) {
+			Column(
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(top = 12.dp),
+				horizontalAlignment = CenterHorizontally,
+				verticalArrangement = Arrangement.spacedBy(4.dp)
+			) {
+				Text(
+					text = "n² \u2764\uFE0F\u200D\uD83D\uDD25",
+					style = MaterialTheme.typography.labelMedium,
+					fontWeight = FontWeight.SemiBold,
+					color = MaterialTheme.colorScheme.onSurface
+				)
+				Surface(
+					shape = RoundedCornerShape(50),
+					color = MaterialTheme.colorScheme.surfaceContainerHighest
+				) {
+					Text(
+						text = "Version: Für immer • Since 2021",
+						style = MaterialTheme.typography.labelSmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+					)
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun SettingsOverlaySheets(
+	viewModel: SettingsViewModel,
+	appsViewModel: AppsViewModel,
+	updatesViewModel: UpdatesViewModel,
+	mainViewModel: MainViewModel,
+	isAccessibleUi: Boolean,
+	configRefreshKey: Int,
+	onRefreshConfig: () -> Unit,
+	ignoredApps: List<String>,
+	ignoredVersions: List<IgnoredVersionEntry>,
+	shizukuEnabled: Boolean,
+	shizukuStatus: ShizukuSetupStatus,
+	showShizukuSheet: Boolean,
+	rootEnabled: Boolean,
+	rootAvailable: Boolean?,
+	fdroidRepos: List<FDroidRepoConfig>,
+	sourcePriorityOrder: List<String>,
+	githubTokenLive: String,
+	gitlabTokenLive: String,
+	codebergTokenLive: String,
+	rollbackStats: Pair<Int, Long>,
+	onRollbackStatsChange: (Pair<Int, Long>) -> Unit,
+	showIgnoredAppsAndVersionsSheet: Boolean,
+	onDismissIgnoredAppsAndVersionsSheet: () -> Unit,
+	showRootSetupSheet: Boolean,
+	onShowRootSetupSheetChange: (Boolean) -> Unit,
+	showAutomationSheet: Boolean,
+	onShowAutomationSheetChange: (Boolean) -> Unit,
+	automationTabIndex: Int,
+	onAutomationTabIndexChange: (Int) -> Unit,
+	returnToAutomationSheet: Boolean,
+	onReturnToAutomationSheetChange: (Boolean) -> Unit,
+	showApkMirrorSheet: Boolean,
+	onDismissApkMirrorSheet: () -> Unit,
+	showLanguageSheet: Boolean,
+	onShowLanguageSheetChange: (Boolean) -> Unit,
+	showFDroidReposSheet: Boolean,
+	onDismissFDroidReposSheet: () -> Unit,
+	showSourcePriorityHealthSheet: Boolean,
+	onDismissSourcePriorityHealthSheet: () -> Unit,
+	showPreReleaseSheet: Boolean,
+	onDismissPreReleaseSheet: () -> Unit,
+	showUpdateWindowSheet: Boolean,
+	onShowUpdateWindowSheetChange: (Boolean) -> Unit,
+	showChangelogSheet: Boolean,
+	onDismissChangelogSheet: () -> Unit,
+	onOpenSupportFromChangelog: () -> Unit,
+	showGitHubTokenDialog: Boolean,
+	onDismissGitHubTokenDialog: () -> Unit,
+	showGitLabTokenDialog: Boolean,
+	onDismissGitLabTokenDialog: () -> Unit,
+	showCodebergTokenDialog: Boolean,
+	onDismissCodebergTokenDialog: () -> Unit,
+	obtainiumImportPreview: ObtainiumImportPreview?,
+	onObtainiumImportPreviewChange: (ObtainiumImportPreview?) -> Unit,
+	showBackupImportSheet: Boolean,
+	onShowBackupImportSheetChange: (Boolean) -> Unit,
+	backupHubTabIndex: Int,
+	onBackupHubTabIndexChange: (Int) -> Unit,
+	returnToBackupHubSheet: Boolean,
+	onReturnToBackupHubSheetChange: (Boolean) -> Unit,
+	showStarredImportSheet: Boolean,
+	onShowStarredImportSheetChange: (Boolean) -> Unit,
+	includeLogcatInDiagnostics: Boolean,
+	onIncludeLogcatChange: (Boolean) -> Unit,
+	isSharingDiagnosticLog: Boolean,
+	onIsSharingDiagnosticLogChange: (Boolean) -> Unit,
+	onLaunchImportBackup: () -> Unit,
+	onLaunchExportBackup: () -> Unit,
+	onLaunchExportObtainium: () -> Unit,
+	onLaunchExportDiagnosticLog: () -> Unit,
+	openCustomTab: (String) -> Unit
+) {
+	SettingsPrimaryOverlaySheets(
+		viewModel = viewModel,
+		appsViewModel = appsViewModel,
+		updatesViewModel = updatesViewModel,
+		mainViewModel = mainViewModel,
+		configRefreshKey = configRefreshKey,
+		onRefreshConfig = onRefreshConfig,
+		ignoredApps = ignoredApps,
+		ignoredVersions = ignoredVersions,
+		shizukuEnabled = shizukuEnabled,
+		shizukuStatus = shizukuStatus,
+		showShizukuSheet = showShizukuSheet,
+		rootEnabled = rootEnabled,
+		rootAvailable = rootAvailable,
+		fdroidRepos = fdroidRepos,
+		sourcePriorityOrder = sourcePriorityOrder,
+		showIgnoredAppsAndVersionsSheet = showIgnoredAppsAndVersionsSheet,
+		onDismissIgnoredAppsAndVersionsSheet = onDismissIgnoredAppsAndVersionsSheet,
+		showRootSetupSheet = showRootSetupSheet,
+		onShowRootSetupSheetChange = onShowRootSetupSheetChange,
+		showAutomationSheet = showAutomationSheet,
+		onShowAutomationSheetChange = onShowAutomationSheetChange,
+		automationTabIndex = automationTabIndex,
+		onAutomationTabIndexChange = onAutomationTabIndexChange,
+		returnToAutomationSheet = returnToAutomationSheet,
+		onReturnToAutomationSheetChange = onReturnToAutomationSheetChange,
+		showApkMirrorSheet = showApkMirrorSheet,
+		onDismissApkMirrorSheet = onDismissApkMirrorSheet,
+		showLanguageSheet = showLanguageSheet,
+		onShowLanguageSheetChange = onShowLanguageSheetChange,
+		showFDroidReposSheet = showFDroidReposSheet,
+		onDismissFDroidReposSheet = onDismissFDroidReposSheet,
+		showSourcePriorityHealthSheet = showSourcePriorityHealthSheet,
+		onDismissSourcePriorityHealthSheet = onDismissSourcePriorityHealthSheet,
+		showPreReleaseSheet = showPreReleaseSheet,
+		onDismissPreReleaseSheet = onDismissPreReleaseSheet,
+		showUpdateWindowSheet = showUpdateWindowSheet,
+		onShowUpdateWindowSheetChange = onShowUpdateWindowSheetChange,
+		showChangelogSheet = showChangelogSheet,
+		onDismissChangelogSheet = onDismissChangelogSheet,
+		onOpenSupportFromChangelog = onOpenSupportFromChangelog,
+		openCustomTab = openCustomTab
+	)
+
+	SettingsTokenAndImportOverlaySheets(
+		viewModel = viewModel,
+		appsViewModel = appsViewModel,
+		isAccessibleUi = isAccessibleUi,
+		configRefreshKey = configRefreshKey,
+		onRefreshConfig = onRefreshConfig,
+		githubTokenLive = githubTokenLive,
+		gitlabTokenLive = gitlabTokenLive,
+		codebergTokenLive = codebergTokenLive,
+		rollbackStats = rollbackStats,
+		onRollbackStatsChange = onRollbackStatsChange,
+		showGitHubTokenDialog = showGitHubTokenDialog,
+		onDismissGitHubTokenDialog = onDismissGitHubTokenDialog,
+		showGitLabTokenDialog = showGitLabTokenDialog,
+		onDismissGitLabTokenDialog = onDismissGitLabTokenDialog,
+		showCodebergTokenDialog = showCodebergTokenDialog,
+		onDismissCodebergTokenDialog = onDismissCodebergTokenDialog,
+		obtainiumImportPreview = obtainiumImportPreview,
+		onObtainiumImportPreviewChange = onObtainiumImportPreviewChange,
+		showBackupImportSheet = showBackupImportSheet,
+		onShowBackupImportSheetChange = onShowBackupImportSheetChange,
+		backupHubTabIndex = backupHubTabIndex,
+		onBackupHubTabIndexChange = onBackupHubTabIndexChange,
+		returnToBackupHubSheet = returnToBackupHubSheet,
+		onReturnToBackupHubSheetChange = onReturnToBackupHubSheetChange,
+		showStarredImportSheet = showStarredImportSheet,
+		onShowStarredImportSheetChange = onShowStarredImportSheetChange,
+		includeLogcatInDiagnostics = includeLogcatInDiagnostics,
+		onIncludeLogcatChange = onIncludeLogcatChange,
+		isSharingDiagnosticLog = isSharingDiagnosticLog,
+		onIsSharingDiagnosticLogChange = onIsSharingDiagnosticLogChange,
+		onLaunchImportBackup = onLaunchImportBackup,
+		onLaunchExportBackup = onLaunchExportBackup,
+		onLaunchExportObtainium = onLaunchExportObtainium,
+		onLaunchExportDiagnosticLog = onLaunchExportDiagnosticLog
+	)
+}
+
+@Composable
+private fun SettingsPrimaryOverlaySheets(
+	viewModel: SettingsViewModel,
+	appsViewModel: AppsViewModel,
+	updatesViewModel: UpdatesViewModel,
+	mainViewModel: MainViewModel,
+	configRefreshKey: Int,
+	onRefreshConfig: () -> Unit,
+	ignoredApps: List<String>,
+	ignoredVersions: List<IgnoredVersionEntry>,
+	shizukuEnabled: Boolean,
+	shizukuStatus: ShizukuSetupStatus,
+	showShizukuSheet: Boolean,
+	rootEnabled: Boolean,
+	rootAvailable: Boolean?,
+	fdroidRepos: List<FDroidRepoConfig>,
+	sourcePriorityOrder: List<String>,
+	showIgnoredAppsAndVersionsSheet: Boolean,
+	onDismissIgnoredAppsAndVersionsSheet: () -> Unit,
+	showRootSetupSheet: Boolean,
+	onShowRootSetupSheetChange: (Boolean) -> Unit,
+	showAutomationSheet: Boolean,
+	onShowAutomationSheetChange: (Boolean) -> Unit,
+	automationTabIndex: Int,
+	onAutomationTabIndexChange: (Int) -> Unit,
+	returnToAutomationSheet: Boolean,
+	onReturnToAutomationSheetChange: (Boolean) -> Unit,
+	showApkMirrorSheet: Boolean,
+	onDismissApkMirrorSheet: () -> Unit,
+	showLanguageSheet: Boolean,
+	onShowLanguageSheetChange: (Boolean) -> Unit,
+	showFDroidReposSheet: Boolean,
+	onDismissFDroidReposSheet: () -> Unit,
+	showSourcePriorityHealthSheet: Boolean,
+	onDismissSourcePriorityHealthSheet: () -> Unit,
+	showPreReleaseSheet: Boolean,
+	onDismissPreReleaseSheet: () -> Unit,
+	showUpdateWindowSheet: Boolean,
+	onShowUpdateWindowSheetChange: (Boolean) -> Unit,
+	showChangelogSheet: Boolean,
+	onDismissChangelogSheet: () -> Unit,
+	onOpenSupportFromChangelog: () -> Unit,
+	openCustomTab: (String) -> Unit
+) {
+	val context = LocalContext.current
 
 	if (showIgnoredAppsAndVersionsSheet) {
 		val installedApps = appsViewModel.state().collectAsStateWithLifecycle().value.apps()
@@ -3067,7 +3596,7 @@ fun Settings(
 				viewModel.clearAllIgnoredVersions()
 				updatesViewModel.syncIgnoredFromPrefs()
 			},
-			onDismiss = { showIgnoredAppsAndVersionsSheet = false }
+			onDismiss = onDismissIgnoredAppsAndVersionsSheet
 		)
 	}
 
@@ -3078,8 +3607,8 @@ fun Settings(
 		} else if (wasShizukuSheetVisible) {
 			wasShizukuSheetVisible = false
 			if (returnToAutomationSheet) {
-				returnToAutomationSheet = false
-				showAutomationSheet = true
+				onReturnToAutomationSheetChange(false)
+				onShowAutomationSheetChange(true)
 			}
 		}
 	}
@@ -3087,9 +3616,7 @@ fun Settings(
 	if (showShizukuSheet) {
 		ShizukuSetupBottomSheet(
 			status = shizukuStatus,
-			onDismiss = {
-				viewModel.dismissShizukuSetupSheet()
-			},
+			onDismiss = { viewModel.dismissShizukuSetupSheet() },
 			onOpenPlayStore = {
 				val marketIntent = Intent(
 					Intent.ACTION_VIEW,
@@ -3108,12 +3635,8 @@ fun Settings(
 						runCatching { context.startActivity(launchIntent) }
 					}
 			},
-			onRequestPermission = {
-				viewModel.requestShizukuPermissionFromSheet()
-			},
-			onRecheck = {
-				viewModel.refreshShizukuStatus()
-			}
+			onRequestPermission = { viewModel.requestShizukuPermissionFromSheet() },
+			onRecheck = { viewModel.refreshShizukuStatus() }
 		)
 	}
 
@@ -3121,18 +3644,16 @@ fun Settings(
 		RootSetupBottomSheet(
 			rootEnabled = rootEnabled,
 			rootAvailable = rootAvailable,
-			onRecheck = {
-				viewModel.refreshRootStatus()
-			},
+			onRecheck = { viewModel.refreshRootStatus() },
 			onToggleRoot = { enable ->
 				viewModel.setUseRootInstaller(enable)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onDismiss = {
-				showRootSetupSheet = false
+				onShowRootSetupSheetChange(false)
 				if (returnToAutomationSheet) {
-					returnToAutomationSheet = false
-					showAutomationSheet = true
+					onReturnToAutomationSheetChange(false)
+					onShowAutomationSheetChange(true)
 				}
 			}
 		)
@@ -3155,7 +3676,7 @@ fun Settings(
 
 		AutomationAndInstallBottomSheet(
 			selectedTabIndex = automationTabIndex,
-			onSelectTabIndex = { automationTabIndex = it },
+			onSelectTabIndex = onAutomationTabIndexChange,
 			bgChecksEnabled = bgChecksEnabled,
 			intervalHours = intervalHours,
 			windowEnabled = windowEnabled,
@@ -3179,7 +3700,7 @@ fun Settings(
 				) {
 					runCatching { bgLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
 				}
-				viewModel.applyAutomationPreset(preset) { configRefreshKey++ }
+				viewModel.applyAutomationPreset(preset) { onRefreshConfig() }
 			},
 			onToggleBackgroundChecks = { enabled ->
 				if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -3188,60 +3709,60 @@ fun Settings(
 					runCatching { bgLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
 				}
 				viewModel.setBackgroundChecksEnabled(enabled, bgLauncher)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onSelectIntervalHours = { hours ->
 				viewModel.setBackgroundCheckIntervalHours(hours)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onToggleWindowEnabled = { enabled ->
 				viewModel.setAutoUpdateWindowEnabled(enabled)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onOpenWindowConfig = {
-				returnToAutomationSheet = true
-				showAutomationSheet = false
-				showUpdateWindowSheet = true
+				onReturnToAutomationSheetChange(true)
+				onShowAutomationSheetChange(false)
+				onShowUpdateWindowSheetChange(true)
 			},
 			onDownloadWifiOnlyChanged = { enabled ->
 				viewModel.setDownloadWifiOnly(enabled)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onBgCheckWifiOnlyChanged = { enabled ->
 				viewModel.setBackgroundCheckWifiOnly(enabled)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onDownloadChargingOnlyChanged = { enabled ->
 				viewModel.setDownloadChargingOnly(enabled)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onSelectInstallMethod = { method ->
-				viewModel.selectInstallMethod(method) { configRefreshKey++ }
+				viewModel.selectInstallMethod(method) { onRefreshConfig() }
 			},
 			onOpenShizukuSetup = {
-				returnToAutomationSheet = true
-				showAutomationSheet = false
+				onReturnToAutomationSheetChange(true)
+				onShowAutomationSheetChange(false)
 				viewModel.openShizukuSetupSheet()
 			},
 			onOpenRootSetup = {
-				returnToAutomationSheet = true
-				showAutomationSheet = false
+				onReturnToAutomationSheetChange(true)
+				onShowAutomationSheetChange(false)
 				viewModel.refreshRootStatus()
-				showRootSetupSheet = true
+				onShowRootSetupSheetChange(true)
 			},
 			onAutoInstallChanged = { enabled ->
 				viewModel.setAutoInstallUpdates(enabled)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onAutoInstallWifiOnlyChanged = { enabled ->
 				viewModel.setAutoInstallWifiOnly(enabled)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onAutoInstallChargingOnlyChanged = { enabled ->
 				viewModel.setAutoInstallChargingOnly(enabled)
-				configRefreshKey++
+				onRefreshConfig()
 			},
-			onDismiss = { showAutomationSheet = false }
+			onDismiss = { onShowAutomationSheetChange(false) }
 		)
 	}
 
@@ -3250,9 +3771,9 @@ fun Settings(
 			directEnabled = viewModel.getDirectApkMirrorDownloads(),
 			onDirectChanged = {
 				viewModel.setDirectApkMirrorDownloads(it)
-				configRefreshKey++
+				onRefreshConfig()
 			},
-			onDismiss = { showApkMirrorSheet = false }
+			onDismiss = onDismissApkMirrorSheet
 		)
 	}
 
@@ -3263,11 +3784,11 @@ fun Settings(
 		AppLanguageBottomSheet(
 			selectedTag = currentLanguageTag,
 			onSelectTag = { chosenTag ->
-				showLanguageSheet = false
+				onShowLanguageSheetChange(false)
 				viewModel.setAppLanguageTag(context, chosenTag)
-				configRefreshKey++
+				onRefreshConfig()
 			},
-			onDismiss = { showLanguageSheet = false }
+			onDismiss = { onShowLanguageSheetChange(false) }
 		)
 	}
 
@@ -3281,25 +3802,25 @@ fun Settings(
 			installedPackages = installedPackages,
 			onToggleRepo = { repoId, enabled ->
 				viewModel.setFDroidRepoEnabled(repoId, enabled)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onAddCustomRepo = { rawUrl, explicitName, explicitFingerprint ->
 				val res = viewModel.addFDroidRepoConfig(rawUrl, explicitName, explicitFingerprint)
 				if (res.isSuccess) {
-					configRefreshKey++
+					onRefreshConfig()
 				}
 				res
 			},
 			onRemoveCustomRepo = { repoId ->
 				viewModel.removeFDroidRepoConfig(repoId)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onRenameCustomRepo = { repoId, newName ->
 				val ok = viewModel.renameCustomFDroidRepo(repoId, newName)
-				if (ok) configRefreshKey++
+				if (ok) onRefreshConfig()
 				ok
 			},
-			onDismiss = { showFDroidReposSheet = false }
+			onDismiss = onDismissFDroidReposSheet
 		)
 	}
 
@@ -3308,7 +3829,7 @@ fun Settings(
 			order = sourcePriorityOrder,
 			onMove = { index, delta -> viewModel.moveSourcePriority(index, delta) },
 			onReset = { viewModel.resetSourcePriorityOrder() },
-			onDismiss = { showSourcePriorityHealthSheet = false }
+			onDismiss = onDismissSourcePriorityHealthSheet
 		)
 	}
 
@@ -3318,13 +3839,13 @@ fun Settings(
 			selectedChannels = viewModel.getAllowedPreReleaseChannels(),
 			onToggleEnabled = { enabled ->
 				viewModel.setIncludePreReleasesGlobal(enabled)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onToggleChannel = { channel, active ->
 				viewModel.setPreReleaseChannelEnabled(channel, active)
-				configRefreshKey++
+				onRefreshConfig()
 			},
-			onDismiss = { showPreReleaseSheet = false }
+			onDismiss = onDismissPreReleaseSheet
 		)
 	}
 
@@ -3336,25 +3857,25 @@ fun Settings(
 			endMinutes = viewModel.getAutoUpdateWindowEndMinutes(),
 			onToggleEnabled = { enabled ->
 				viewModel.setAutoUpdateWindowEnabled(enabled)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onModeChanged = { newMode ->
 				viewModel.setAutoUpdateWindowMode(newMode)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onStartMinutesChanged = { mins ->
 				viewModel.setAutoUpdateWindowStartMinutes(mins)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onEndMinutesChanged = { mins ->
 				viewModel.setAutoUpdateWindowEndMinutes(mins)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onDismiss = {
-				showUpdateWindowSheet = false
+				onShowUpdateWindowSheetChange(false)
 				if (returnToAutomationSheet) {
-					returnToAutomationSheet = false
-					showAutomationSheet = true
+					onReturnToAutomationSheetChange(false)
+					onShowAutomationSheetChange(true)
 				}
 			}
 		)
@@ -3363,16 +3884,57 @@ fun Settings(
 	if (showChangelogSheet) {
 		ChangelogBottomSheet(
 			onDismiss = {
-				showChangelogSheet = false
+				onDismissChangelogSheet()
 				mainViewModel.dismissChangelogSheet(BuildConfig.VERSION_CODE.toLong())
 			},
 			onOpenSupport = {
-				showChangelogSheet = false
 				mainViewModel.dismissChangelogSheet(BuildConfig.VERSION_CODE.toLong())
-				showSupportCommunitySheet = true
+				onOpenSupportFromChangelog()
 			}
 		)
 	}
+}
+
+@Composable
+private fun SettingsTokenAndImportOverlaySheets(
+	viewModel: SettingsViewModel,
+	appsViewModel: AppsViewModel,
+	isAccessibleUi: Boolean,
+	configRefreshKey: Int,
+	onRefreshConfig: () -> Unit,
+	githubTokenLive: String,
+	gitlabTokenLive: String,
+	codebergTokenLive: String,
+	rollbackStats: Pair<Int, Long>,
+	onRollbackStatsChange: (Pair<Int, Long>) -> Unit,
+	showGitHubTokenDialog: Boolean,
+	onDismissGitHubTokenDialog: () -> Unit,
+	showGitLabTokenDialog: Boolean,
+	onDismissGitLabTokenDialog: () -> Unit,
+	showCodebergTokenDialog: Boolean,
+	onDismissCodebergTokenDialog: () -> Unit,
+	obtainiumImportPreview: ObtainiumImportPreview?,
+	onObtainiumImportPreviewChange: (ObtainiumImportPreview?) -> Unit,
+	showBackupImportSheet: Boolean,
+	onShowBackupImportSheetChange: (Boolean) -> Unit,
+	backupHubTabIndex: Int,
+	onBackupHubTabIndexChange: (Int) -> Unit,
+	returnToBackupHubSheet: Boolean,
+	onReturnToBackupHubSheetChange: (Boolean) -> Unit,
+	showStarredImportSheet: Boolean,
+	onShowStarredImportSheetChange: (Boolean) -> Unit,
+	includeLogcatInDiagnostics: Boolean,
+	onIncludeLogcatChange: (Boolean) -> Unit,
+	isSharingDiagnosticLog: Boolean,
+	onIsSharingDiagnosticLogChange: (Boolean) -> Unit,
+	onLaunchImportBackup: () -> Unit,
+	onLaunchExportBackup: () -> Unit,
+	onLaunchExportObtainium: () -> Unit,
+	onLaunchExportDiagnosticLog: () -> Unit
+) {
+	val context = LocalContext.current
+	val coroutineScope = rememberCoroutineScope()
+	val resources = LocalResources.current
 
 	if (showGitHubTokenDialog) {
 		val initialGitHubToken = viewModel.getGitHubToken()
@@ -3390,12 +3952,12 @@ fun Settings(
 			createTokenUrl = "https://github.com/settings/personal-access-tokens/new",
 			createTokenButtonText = stringResource(R.string.token_action_generate_github),
 			guideUrl = "https://github.com/DurchEins/apkup/wiki/Configuring-GitHub-&-GitLab-Tokens",
-			onDismiss = { showGitHubTokenDialog = false },
+			onDismiss = onDismissGitHubTokenDialog,
 			onVerifyToken = { raw -> viewModel.validateGitHubToken(raw) },
 			onVerifiedMessage = { msg -> viewModel.notifyTextSnack(msg, com.apkup.data.snack.SnackVisualType.SUCCESS) },
 			onSaveToken = { token ->
 				viewModel.setGitHubToken(token)
-				configRefreshKey++
+				onRefreshConfig()
 			}
 		)
 	}
@@ -3416,12 +3978,12 @@ fun Settings(
 			createTokenUrl = "https://gitlab.com/-/user_settings/personal_access_tokens?name=ApkUp&scopes=read_api",
 			createTokenButtonText = stringResource(R.string.token_action_generate_gitlab),
 			guideUrl = "https://github.com/DurchEins/apkup/wiki/Configuring-GitHub-&-GitLab-Tokens",
-			onDismiss = { showGitLabTokenDialog = false },
+			onDismiss = onDismissGitLabTokenDialog,
 			onVerifyToken = { raw -> viewModel.validateGitLabToken(raw) },
 			onVerifiedMessage = { msg -> viewModel.notifyTextSnack(msg, com.apkup.data.snack.SnackVisualType.SUCCESS) },
 			onSaveToken = { token ->
 				viewModel.setGitLabToken(token)
-				configRefreshKey++
+				onRefreshConfig()
 			}
 		)
 	}
@@ -3442,12 +4004,12 @@ fun Settings(
 			createTokenUrl = "https://codeberg.org/user/settings/applications",
 			createTokenButtonText = stringResource(R.string.token_action_generate_codeberg),
 			guideUrl = "https://github.com/DurchEins/apkup/wiki/Configuring-GitHub-&-GitLab-Tokens",
-			onDismiss = { showCodebergTokenDialog = false },
+			onDismiss = onDismissCodebergTokenDialog,
 			onVerifyToken = { raw -> viewModel.validateCodebergToken(raw) },
 			onVerifiedMessage = { msg -> viewModel.notifyTextSnack(msg, com.apkup.data.snack.SnackVisualType.SUCCESS) },
 			onSaveToken = { token ->
 				viewModel.setCodebergToken(token)
-				configRefreshKey++
+				onRefreshConfig()
 			}
 		)
 	}
@@ -3456,14 +4018,14 @@ fun Settings(
 		ObtainiumImportBottomSheet(
 			preview = preview,
 			onDismiss = {
-				obtainiumImportPreview = null
+				onObtainiumImportPreviewChange(null)
 				if (returnToBackupHubSheet) {
-					returnToBackupHubSheet = false
-					showBackupImportSheet = true
+					onReturnToBackupHubSheetChange(false)
+					onShowBackupImportSheetChange(true)
 				}
 			},
 			onConfirmImport = { importMappings, importFDroidRepos, selectedWatchedPackages ->
-				returnToBackupHubSheet = false
+				onReturnToBackupHubSheetChange(false)
 				viewModel.applyObtainiumImport(
 					preview = preview,
 					importInstalledMappings = importMappings,
@@ -3471,8 +4033,8 @@ fun Settings(
 					selectedWatchedPackages = selectedWatchedPackages
 				)
 				appsViewModel.refresh(false)
-				configRefreshKey++
-				obtainiumImportPreview = null
+				onRefreshConfig()
+				onObtainiumImportPreviewChange(null)
 			}
 		)
 	}
@@ -3484,27 +4046,27 @@ fun Settings(
 		ImportExportBackupBottomSheet(
 			isAccessibleUi = isAccessibleUi,
 			selectedTabIndex = backupHubTabIndex,
-			onSelectTabIndex = { backupHubTabIndex = it },
-			onDismiss = { showBackupImportSheet = false },
+			onSelectTabIndex = onBackupHubTabIndexChange,
+			onDismiss = { onShowBackupImportSheetChange(false) },
 			onAutoImportFile = {
-				returnToBackupHubSheet = true
-				showBackupImportSheet = false
-				importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+				onReturnToBackupHubSheetChange(true)
+				onShowBackupImportSheetChange(false)
+				onLaunchImportBackup()
 			},
 			onOpenStarredImport = {
-				returnToBackupHubSheet = true
-				showBackupImportSheet = false
-				showStarredImportSheet = true
+				onReturnToBackupHubSheetChange(true)
+				onShowBackupImportSheetChange(false)
+				onShowStarredImportSheetChange(true)
 			},
 			onExportBackup = {
-				returnToBackupHubSheet = true
-				showBackupImportSheet = false
-				exportBackupLauncher.launch("apkup-backup.json")
+				onReturnToBackupHubSheetChange(true)
+				onShowBackupImportSheetChange(false)
+				onLaunchExportBackup()
 			},
 			onExportObtainium = {
-				returnToBackupHubSheet = true
-				showBackupImportSheet = false
-				exportObtainiumLauncher.launch("apkup-obtainium-export.json")
+				onReturnToBackupHubSheetChange(true)
+				onShowBackupImportSheetChange(false)
+				onLaunchExportObtainium()
 			},
 			rollbackEnabled = rollbackBackupsEnabled,
 			rollbackBudgetMb = rollbackBudgetMb,
@@ -3513,35 +4075,33 @@ fun Settings(
 			rollbackBackupTotalBytes = rollbackStats.second,
 			onToggleRollbackEnabled = { enabled ->
 				viewModel.setEnableRollbackBackups(enabled)
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onRollbackBudgetSelected = { budgetMb ->
 				viewModel.setRollbackMaxBudgetMb(budgetMb) { count, bytes ->
-					rollbackStats = count to bytes
+					onRollbackStatsChange(count to bytes)
 				}
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onRollbackMaxAgeSelected = { maxAgeDays ->
 				viewModel.setRollbackMaxAgeDays(maxAgeDays) { count, bytes ->
-					rollbackStats = count to bytes
+					onRollbackStatsChange(count to bytes)
 				}
-				configRefreshKey++
+				onRefreshConfig()
 			},
 			onClearAllRollbackBackups = {
 				viewModel.clearAllRollbackBackups { count, bytes ->
-					rollbackStats = count to bytes
-					configRefreshKey++
+					onRollbackStatsChange(count to bytes)
+					onRefreshConfig()
 				}
 			},
 			includeLogcatInDiagnostics = includeLogcatInDiagnostics,
-			onToggleIncludeLogcat = { includeLogcatInDiagnostics = it },
+			onToggleIncludeLogcat = onIncludeLogcatChange,
 			isSharingDiagnosticLog = isSharingDiagnosticLog,
-			onSaveDiagnosticLog = {
-				exportDiagnosticLogLauncher.launch("apkup-diagnostic-log.txt")
-			},
+			onSaveDiagnosticLog = onLaunchExportDiagnosticLog,
 			onShareDiagnosticLog = {
 				if (!isSharingDiagnosticLog) {
-					isSharingDiagnosticLog = true
+					onIsSharingDiagnosticLogChange(true)
 					coroutineScope.launch {
 						val shareResult = withContext(Dispatchers.IO) {
 							runCatching {
@@ -3562,7 +4122,7 @@ fun Settings(
 								)
 							}
 						}
-						isSharingDiagnosticLog = false
+						onIsSharingDiagnosticLogChange(false)
 						shareResult.onSuccess { contentUri ->
 							runCatching {
 								val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -3611,10 +4171,10 @@ fun Settings(
 			hasCodebergToken = codebergTokenLive.isNotBlank(),
 			installedAppsList = installedAppsSorted,
 			onDismiss = {
-				showStarredImportSheet = false
+				onShowStarredImportSheetChange(false)
 				if (returnToBackupHubSheet) {
-					returnToBackupHubSheet = false
-					showBackupImportSheet = true
+					onReturnToBackupHubSheetChange(false)
+					onShowBackupImportSheetChange(true)
 				}
 			},
 			onFetch = { forge, username ->
@@ -3627,15 +4187,14 @@ fun Settings(
 				viewModel.probeStarredRepoApkAndPackage(forge, slug, File(context.cacheDir, "fdroid_cache"))
 			},
 			onConfirmImport = { targets ->
-				returnToBackupHubSheet = false
+				onReturnToBackupHubSheetChange(false)
 				viewModel.applyStarredReposImport(targets, installedAppsMap.keys)
 				appsViewModel.refresh(false)
-				configRefreshKey++
-				showStarredImportSheet = false
+				onRefreshConfig()
+				onShowStarredImportSheetChange(false)
 			}
 		)
 	}
-}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
