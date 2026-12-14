@@ -1,4 +1,4 @@
-# ApkUp — Complete Documentation & Knowledge Base (v1.50.2 / Build 268)
+# ApkUp — Complete Documentation & Knowledge Base (v1.51.0 / Build 269)
 
 > ApkUp is a free, ad-free, open-source (GPL-3.0) Android app updater for Android 10.0 – 17 (API 29+). It unifies Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub Releases, GitLab Releases, Codeberg Releases, and Direct APK URLs with automatic SHA-256 & signing-certificate verification, Obtainium JSON import, and optional silent background updates via Shizuku or Root (su).
 
@@ -45,11 +45,24 @@ Zero. ApkUp has no developer backend, no ads, no analytics SDKs, and no telemetr
 
 ---
 
-## Latest Release Notes (v1.50.2)
+## Latest Release Notes (v1.51.0)
 
 # What's New
 
 ## December 2026
+
+### December 14, 2026 | 1.51.0 (269) | Feature Update
+
+> [Banner] Auto-Detect Sources, Updates Menu & Split-APK Guard | Comfort & Stability
+
+- **Auto-Detect Source Discovery** Instead of hunting down repository links by hand, simply tap Auto-Detect inside Source Settings. ApkUp searches GitHub, GitLab, Codeberg, and F-Droid indexes on demand, shows clear trust hints like stars and matching packages, and fills in the fields only after you pick a match.
+- **Cleaner Updates Header and Restored App Menu** The top summary card now adapts cleanly across every language without awkward line breaks, removes duplicate labels, and places Install All consistently in the bottom-right corner. At the same time, every update card brings back the full app menu so you can open an app, open App Info, or adjust its source directly from Updates while tapping the card opens the details.
+- **Split-APK Verification and Jump to Error Fixed on Android 16 and 17** Large app bundles with language or feature splits from APKMirror — such as Google Play Store and Google Play Services — now install reliably instead of being rejected as invalid archives. Tapping Jump to Error also reliably scrolls to the failed item or opens the full failure details with retry options.
+- **Reliable Custom Download Folders** Choosing your own download folder now verifies persistent write permissions properly on Android 16, Android 17, and HyperOS. If Android ever revokes folder access and ApkUp falls back to the standard Downloads folder, you receive a clear notice instead of a silent fallback.
+- **Exact App Origins and Transparent Imports** Each app's original install source remains preserved across later updates so filters always add up accurately and apps stop disappearing into wrong buckets. When importing ObtainX backups or starred repositories, ApkUp now reports clearly which items were imported, matched as duplicates, or skipped and why.
+- **Faster Checks and Clearer Installer Recovery** Update checks across Google Play, F-Droid, and APKMirror run noticeably smoother, while rollbacks, download cancellations, and root checks no longer stall the screen. Downgrades are separated cleanly from signature conflicts, and auto-update notifications provide working retry actions plus clear guidance for Android 13 restricted settings.
+- **General Improvements** Updated Spanish and Swedish translations, stronger keyboard and screen-reader accessibility on the companion website, and ongoing stability and security refinements.
+- **Quick Side Note** Split APKs used to play hide-and-seek with Android's package checker — now ApkUp brings a flashlight, a proper seal check, and a direct shortcut to the error details.
 
 ### December 11, 2026 | 1.50.2 (268) | Patch & Fix
 
@@ -361,7 +374,7 @@ ApkUp is designed with a strict **Privacy by Design** philosophy:
 On first launch, ApkUp presents a **Choose Update Sources** consent dialog. No external network checks are performed until you choose which sources to enable, and you can toggle any source on or off at any time in Settings:
 
 - **F-Droid & IzzyOnDroid (Signed Repository Indexes):** Downloads signed repository index archives (`index-v1.jar` / `entry.json`) via HTTPS from `f-droid.org`, `apt.izzysoft.de`, or custom HTTPS F-Droid mirrors you add, and compares versions locally on your device. Your list of installed apps is **not** transmitted to F-Droid or IzzyOnDroid.
-- **GitHub, GitLab & Codeberg / Forgejo:** Queries public release endpoints (`api.github.com`, `gitlab.com`, `codeberg.org`, or user-configured self-hosted GitLab/Forgejo hosts) via HTTPS solely for installed or user-watched apps mapped to open-source repositories. Optional Personal Access Tokens are sent strictly to their respective host and never forwarded across cross-host redirects.
+- **GitHub, GitLab & Codeberg / Forgejo:** Queries public release endpoints (`api.github.com`, `gitlab.com`, `codeberg.org`, or user-configured self-hosted GitLab/Forgejo hosts) via HTTPS solely for installed or user-watched apps mapped to open-source repositories. Optional Personal Access Tokens are sent strictly to their respective host and never forwarded across cross-host redirects. The optional **Auto-Detect Source Discovery** feature only queries enabled Git forges and local F-Droid indexes when explicitly tapped by the user in Source Settings (zero automatic background lookups).
 - **APKMirror:** Queries `www.apkmirror.com` via HTTPS (API and/or public RSS/Atom feeds) to check version numbers and resolve APK download links for tracked packages.
 - **Google Play Store (Anonymous Compatibility Check):** When enabled, ApkUp generates anonymous Play Store sessions directly on-device (`DefaultPlaySessions` via `gplayapi`) without relying on an external Aurora Dispenser server, and queries `android.clients.google.com` via HTTPS using installed package IDs and a minimized device compatibility profile (CPU ABI, Android SDK version, screen density, and normalized language code) to retrieve compatible update metadata. No personal Google account is used.
 
@@ -428,9 +441,9 @@ We actively provide security patches for the following versions of ApkUp:
 
 | Version | Support Status | Scope |
 | :--- | :--- | :--- |
-| `1.50.x` (or newer) | ✅ **Full support** | Active bug fixes & security patches |
-| `1.49.x` | ⚠️ **Security fixes only** | Critical security patches until next minor release |
-| `< 1.49` | ❌ **Unsupported** | Please update to the latest release |
+| `1.51.x` (or newer) | ✅ **Full support** | Active bug fixes & security patches |
+| `1.50.x` | ⚠️ **Security fixes only** | Critical security patches until next minor release |
+| `< 1.50` | ❌ **Unsupported** | Please update to the latest release |
 
 ---
 
