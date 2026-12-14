@@ -7,7 +7,8 @@
     "copiedToast": "✓ Скопійовано до буфера обміну",
     "shareTitle": "ApkUp — Багатоджерельний оновлювач Android-застосунків",
     "shareText": "ApkUp: відкритий оновлювач Android-застосунків для Google Play, F-Droid, GitHub та інших — без реклами й готовий до Shizuku.",
-    "devModeTitle": "⚡ Режим розробника ApkUp"
+    "devModeTitle": "⚡ Режим розробника ApkUp",
+    "closeHudAria": "Закрити панель розробника"
   },
   "nav": {
     "homeAria": "Головна сторінка ApkUp",
@@ -396,7 +397,8 @@
     "closeAria": "Закрити QR-діалог",
     "whatsNewPrefix": "Що нового в",
     "fullChangelog": "Повний журнал змін →",
-    "hint": "Веде безпосередньо до найновішого підписаного APK з GitHub Release."
+    "hint": "Веде безпосередньо до найновішого підписаного APK з GitHub Release.",
+    "svgAria": "QR-код завантаження ApkUp"
   },
   "downloadsPage": {
     "title": "Завантаження, дзеркала й перевірка SHA-256 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Патч і виправлення",
     "searchPlaceholder": "Фільтрувати журнал змін…",
     "searchAria": "Фільтрувати журнал змін",
-    "releasesWord": "випусків"
+    "releasesWord": "випусків",
+    "emptyState": "Відповідних випусків не знайдено."
   },
   "comparePage": {
     "title": "Чому ApkUp? Порівняння й перевірка джерел — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Скопійовано ✓",
     "backUnknownBtn": "← Посібник невідомих застосунків",
     "generalWikiBtn": "Загальна Wiki →",
-    "quickJump": "24г рішення ↓"
+    "quickJump": "24г рішення ↓",
+    "breadcrumbAria": "Шлях навігації"
   },
   "wikiPage": {
     "title": "Wiki та посібники — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Ліцензування та повідомлення третіх сторін",
         "lead": "GPL-3.0-or-later, успадкований код APKUpdater, практичні приклади слабких copyleft-ліцензій і що дистриб'ютори мають надавати для залежностей."
       }
-    }
+    },
+    "tocNavAria": "Зміст вікі"
   },
   "accessibilityPage": {
     "title": "Заява про доступність — ApkUp",

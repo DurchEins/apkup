@@ -119,6 +119,9 @@ export function renderFullWikiHtml(md: string, slugPrefix: string): { html: stri
   let inQuote = false;
   let quoteBuf: string[] = [];
   let inFaqPart = false;
+  let lastHeading = slugPrefix;
+  let tableCount = 0;
+  let codeCount = 0;
 
   function fmt(raw: string): string {
     return formatInline(raw, slugPrefix);
@@ -141,7 +144,7 @@ export function renderFullWikiHtml(md: string, slugPrefix: string): { html: stri
     if (!tableRows.length) return;
     const header = tableRows[0];
     const body = tableRows.slice(1).filter((r) => !r.every((c) => /^[-:\s]+$/.test(c)));
-    let html = '<div class="wk-table-wrap" tabindex="0" role="region" aria-label="Reference table"><table class="wk-table"><thead><tr>';
+    let html = `<div class="wk-table-wrap" tabindex="0" role="region" aria-label="${escapeHtml(lastHeading)} — table ${++tableCount}"><table class="wk-table"><thead><tr>`;
     for (const h of header) html += `<th>${fmt(h)}</th>`;
     html += '</tr></thead><tbody>';
     for (const row of body) {
@@ -195,7 +198,7 @@ export function renderFullWikiHtml(md: string, slugPrefix: string): { html: stri
         inCode = false;
         if (!skipSection) {
           out.push(
-            `<div class="wk-codeblock"><button type="button" class="wk-copy-btn mono" data-copy-code>Copy</button><pre class="wk-pre mono" tabindex="0" role="region" aria-label="Code snippet"><code data-lang="${escapeHtml(codeLang)}">${escapeHtml(
+            `<div class="wk-codeblock"><button type="button" class="wk-copy-btn mono" data-copy-code>Copy</button><pre class="wk-pre mono" tabindex="0" role="region" aria-label="${escapeHtml(lastHeading)} — code ${++codeCount}"><code data-lang="${escapeHtml(codeLang)}">${escapeHtml(
               codeBuf.join('\n')
             )}</code></pre></div>`
           );
@@ -239,6 +242,7 @@ export function renderFullWikiHtml(md: string, slugPrefix: string): { html: stri
         continue;
       }
       skipSection = false;
+      lastHeading = clean || slugPrefix;
       inFaqPart = /frequently asked questions|faq/i.test(clean);
       const id = makeId(clean);
       headings.push({ id, text: clean, level: 2 });
@@ -259,6 +263,7 @@ export function renderFullWikiHtml(md: string, slugPrefix: string): { html: stri
     if (h3Match) {
       closeFaqItem();
       const clean = plainHeadingText(h3Match[1]);
+      lastHeading = clean || lastHeading;
       const id = makeId(clean);
       headings.push({ id, text: clean, level: 3 });
       if (inFaqPart) {

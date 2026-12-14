@@ -7,7 +7,8 @@
     "copiedToast": "✓ クリップボードにコピーしました",
     "shareTitle": "ApkUp — マルチソースAndroidアプリアップデーター",
     "shareText": "ApkUp: Google Play、F-Droid、GitHubなどに対応したオープンソースAndroidアップデーター（広告なし・Shizuku対応）。",
-    "devModeTitle": "⚡ ApkUp 開発者モード"
+    "devModeTitle": "⚡ ApkUp 開発者モード",
+    "closeHudAria": "開発者 HUD を閉じる"
   },
   "nav": {
     "homeAria": "ApkUp ホーム",
@@ -396,7 +397,8 @@
     "closeAria": "QRダイアログを閉じる",
     "whatsNewPrefix": "更新内容：",
     "fullChangelog": "すべての更新履歴 →",
-    "hint": "GitHub Releasesの最新署名済みAPKに直接リンクします。"
+    "hint": "GitHub Releasesの最新署名済みAPKに直接リンクします。",
+    "svgAria": "ApkUp ダウンロード QR コード"
   },
   "downloadsPage": {
     "title": "ダウンロード・ミラー・SHA-256検証 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "パッチ・修正",
     "searchPlaceholder": "変更履歴を検索…",
     "searchAria": "変更履歴を検索",
-    "releasesWord": "件のリリース"
+    "releasesWord": "件のリリース",
+    "emptyState": "一致するリリースが見つかりません。"
   },
   "comparePage": {
     "title": "ApkUpを選ぶ理由・比較とソースチェッカー — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "コピー済み ✓",
     "backUnknownBtn": "← 提供元不明アプリガイド",
     "generalWikiBtn": "総合Wiki →",
-    "quickJump": "24時間対策 ↓"
+    "quickJump": "24時間対策 ↓",
+    "breadcrumbAria": "パンくずリスト"
   },
   "wikiPage": {
     "title": "Wiki & ガイド — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "ライセンスとサードパーティ表記",
         "lead": "GPL-3.0-or-later の意味、APKUpdater 由来のコード、弱いコピーレフトの例、および APK 配布時の依存ライブラリ表記について。"
       }
-    }
+    },
+    "tocNavAria": "Wiki 目次"
   },
   "accessibilityPage": {
     "title": "アクセシビリティ方針 — ApkUp",

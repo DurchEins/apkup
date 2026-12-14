@@ -7,7 +7,8 @@
     "copiedToast": "✓ U kopjua në kujtesë",
     "shareTitle": "ApkUp — Përditësues Android me shumë burime",
     "shareText": "ApkUp: Përditësues aplikacionesh Android me burim të hapur për Google Play, F-Droid, GitHub e më shumë — pa reklama dhe gati për Shizuku.",
-    "devModeTitle": "⚡ Modaliteti i zhvilluesit ApkUp"
+    "devModeTitle": "⚡ Modaliteti i zhvilluesit ApkUp",
+    "closeHudAria": "Mbyll panelin e zhvilluesit"
   },
   "nav": {
     "homeAria": "Faqja kryesore ApkUp",
@@ -396,7 +397,8 @@
     "closeAria": "Mbyll dialogun QR",
     "whatsNewPrefix": "Çfarë ka të re në",
     "fullChangelog": "Regjistri i plotë i ndryshimeve →",
-    "hint": "Tregon drejtpërdrejt te APK-ja më e fundit e nënshkruar në GitHub Releases."
+    "hint": "Tregon drejtpërdrejt te APK-ja më e fundit e nënshkruar në GitHub Releases.",
+    "svgAria": "Kodi QR i shkarkimit të ApkUp"
   },
   "downloadsPage": {
     "title": "Shkarkimet, pasqyrat dhe verifikimi SHA-256 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Arnim dhe rregullim",
     "searchPlaceholder": "Filtro regjistrin e ndryshimeve…",
     "searchAria": "Filtro regjistrin e ndryshimeve",
-    "releasesWord": "lëshime"
+    "releasesWord": "lëshime",
+    "emptyState": "Nuk u gjet asnjë lëshim përkatës."
   },
   "comparePage": {
     "title": "Pse ApkUp? Krahasimi dhe Kontrolluesi i burimeve — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "U kopjua ✓",
     "backUnknownBtn": "← Udhëzuesi i aplikacioneve të panjohura",
     "generalWikiBtn": "Wiki i përgjithshëm →",
-    "quickJump": "Zgjidhja 24h ↓"
+    "quickJump": "Zgjidhja 24h ↓",
+    "breadcrumbAria": "Shtegu i navigimit"
   },
   "wikiPage": {
     "title": "Wiki dhe Udhëzues — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Licencimi dhe njoftimet e palëve të treta",
         "lead": "GPL-3.0-or-later, kodi i trashëguar nga APKUpdater, shembuj praktikë të licencave të dobëta copyleft dhe çfarë duhet të ofrojnë shpërndarësit për varësitë."
       }
-    }
+    },
+    "tocNavAria": "Tabela e përmbajtjes së Wiki-t"
   },
   "accessibilityPage": {
     "title": "Deklarata e qasshmërisë — ApkUp",

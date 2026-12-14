@@ -7,7 +7,8 @@
     "copiedToast": "✓ Ikkupjat fil-clipboard",
     "shareTitle": "ApkUp — Aġġornatur tal-Apps Android minn Bosta Sorsi",
     "shareText": "ApkUp: Aġġornatur open-source tal-apps Android għal Google Play, F-Droid, GitHub & aktar — mingħajr reklami & lest għal Shizuku.",
-    "devModeTitle": "⚡ Modalità tal-Iżviluppatur ta' ApkUp"
+    "devModeTitle": "⚡ Modalità tal-Iżviluppatur ta' ApkUp",
+    "closeHudAria": "Agħlaq il-pannell tal-iżviluppatur"
   },
   "nav": {
     "homeAria": "ApkUp Paġna Ewlenija",
@@ -396,7 +397,8 @@
     "closeAria": "Agħlaq id-djalogu QR",
     "whatsNewPrefix": "X’hemm ġdid f'",
     "fullChangelog": "Changelog sħiħ →",
-    "hint": "Jipponta direttament lejn l-aħħar APK iffirmat ta' GitHub Release."
+    "hint": "Jipponta direttament lejn l-aħħar APK iffirmat ta' GitHub Release.",
+    "svgAria": "Kodiċi QR tat-tniżżil ta’ ApkUp"
   },
   "downloadsPage": {
     "title": "Downloads, Mirrors & Verifika SHA-256 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Patch & Tiswija",
     "searchPlaceholder": "Iffiltra l-changelog…",
     "searchAria": "Iffiltra l-changelog",
-    "releasesWord": "rilaxxi"
+    "releasesWord": "rilaxxi",
+    "emptyState": "Ma nstabu l-ebda rilaxxi li jaqblu."
   },
   "comparePage": {
     "title": "Għaliex ApkUp? Tqabbil & Kontrollur tas-Sorsi — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Ikkupjat ✓",
     "backUnknownBtn": "← Gwida tal-Apps Mhux Magħrufa",
     "generalWikiBtn": "Wiki Ġenerali →",
-    "quickJump": "Soluzzjoni 24s ↓"
+    "quickJump": "Soluzzjoni 24s ↓",
+    "breadcrumbAria": "Mogħdija tan-navigazzjoni"
   },
   "wikiPage": {
     "title": "Wiki & Gwidi — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Liċenzji & Avviżi ta' Partijiet Terzi",
         "lead": "GPL-3.0-or-later, il-kodiċi wirt ta' APKUpdater, eżempji prattiċi ta' liċenzji copyleft dgħajfa u x'għandhom jipprovdu d-distributuri għad-dipendenzi."
       }
-    }
+    },
+    "tocNavAria": "Werrej tal-Wiki"
   },
   "accessibilityPage": {
     "title": "Dikjarazzjoni tal-Aċċessibilità — ApkUp",

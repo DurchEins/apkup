@@ -7,7 +7,8 @@
     "copiedToast": "✓ Gekopieerd naar klembord",
     "shareTitle": "ApkUp — Multi-bronnen Android-app-updater",
     "shareText": "ApkUp: Open-source Android-app-updater voor Google Play, F-Droid, GitHub & meer — reclamevrij & klaar voor Shizuku.",
-    "devModeTitle": "⚡ ApkUp-ontwikkelaarsmodus"
+    "devModeTitle": "⚡ ApkUp-ontwikkelaarsmodus",
+    "closeHudAria": "Ontwikkelaarspaneel sluiten"
   },
   "nav": {
     "homeAria": "ApkUp-startpagina",
@@ -396,7 +397,8 @@
     "closeAria": "QR-venster sluiten",
     "whatsNewPrefix": "Wat is nieuw in",
     "fullChangelog": "Volledig changelog →",
-    "hint": "Verwijst rechtstreeks naar de nieuwste ondertekende GitHub Release APK."
+    "hint": "Verwijst rechtstreeks naar de nieuwste ondertekende GitHub Release APK.",
+    "svgAria": "ApkUp-download QR-code"
   },
   "downloadsPage": {
     "title": "Downloads, Mirrors & SHA-256-verificatie — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Patch & fix",
     "searchPlaceholder": "Changelog filteren…",
     "searchAria": "Changelog filteren",
-    "releasesWord": "releases"
+    "releasesWord": "releases",
+    "emptyState": "Geen overeenkomende releases gevonden."
   },
   "comparePage": {
     "title": "Waarom ApkUp? Vergelijking & Broncontrole — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Gekopieerd ✓",
     "backUnknownBtn": "← Gids onbekende apps",
     "generalWikiBtn": "Algemene Wiki →",
-    "quickJump": "24u-oplossing ↓"
+    "quickJump": "24u-oplossing ↓",
+    "breadcrumbAria": "Kruimelpad"
   },
   "wikiPage": {
     "title": "Wiki & Handleidingen — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Licenties & Kennisgevingen van Derden",
         "lead": "GPL-3.0-or-later, de overgenomen APKUpdater-code, praktijkvoorbeelden van zwakke copyleft-licenties en wat distributeurs moeten meeleveren voor afhankelijkheden."
       }
-    }
+    },
+    "tocNavAria": "Wiki-inhoudsopgave"
   },
   "accessibilityPage": {
     "title": "Toegankelijkheidsverklaring — ApkUp",

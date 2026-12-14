@@ -87,7 +87,20 @@ const lockUrl = localePath(lang, 'sideloading/google-lock/');
 
   :global([data-theme='light']) .kao-signal-banner {
     background: linear-gradient(135deg, #991b1b 0%, #b45309 55%, #7c2d12 100%);
-    color: #fffbeb;
+    color: #ffffff;
+  }
+
+  :global([data-theme='light']) .kao-signal-banner .kao-signal-bar,
+  :global([data-theme='light']) .kao-signal-banner .kao-banner-text,
+  :global([data-theme='light']) .kao-signal-banner .kao-secondary-link {
+    color: #ffffff;
+  }
+
+  .kao-signal-banner :focus-visible,
+  :global([data-a11y='true']) .kao-signal-banner :focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #18120b;
   }
 
   .kao-signal-banner.is-normal {
@@ -181,13 +194,13 @@ const lockUrl = localePath(lang, 'sideloading/google-lock/');
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
+    min-width: 36px;
+    min-height: 36px;
     border-radius: 999px;
-    border: 1px solid rgba(254, 243, 199, 0.35);
-    background: rgba(0, 0, 0, 0.22);
-    color: #fffbeb;
-    font-size: 1.1rem;
+    border: 1px solid rgba(255, 251, 235, 0.65);
+    background: rgba(0, 0, 0, 0.28);
+    color: #ffffff;
+    font-size: 1.15rem;
     line-height: 1;
     padding: 0;
     transition: background-color 140ms ease-out;

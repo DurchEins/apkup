@@ -7,7 +7,8 @@
     "copiedToast": "✓ Copiat în clipboard",
     "shareTitle": "ApkUp — Actualizator Android multi-sursă",
     "shareText": "ApkUp: Actualizator de aplicații Android open-source pentru Google Play, F-Droid, GitHub și altele — fără reclame și compatibil cu Shizuku.",
-    "devModeTitle": "⚡ Mod dezvoltator ApkUp"
+    "devModeTitle": "⚡ Mod dezvoltator ApkUp",
+    "closeHudAria": "Închide panoul pentru dezvoltatori"
   },
   "nav": {
     "homeAria": "Pagina principală ApkUp",
@@ -396,7 +397,8 @@
     "closeAria": "Închide dialogul QR",
     "whatsNewPrefix": "Ce este nou în",
     "fullChangelog": "Jurnal complet de modificări →",
-    "hint": "Trimite direct către cel mai recent APK semnat din GitHub Releases."
+    "hint": "Trimite direct către cel mai recent APK semnat din GitHub Releases.",
+    "svgAria": "Cod QR de descărcare ApkUp"
   },
   "downloadsPage": {
     "title": "Descărcări, oglinzi și verificare SHA-256 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Corecții și remedieri",
     "searchPlaceholder": "Filtrează jurnalul…",
     "searchAria": "Filtrează jurnalul",
-    "releasesWord": "lansări"
+    "releasesWord": "lansări",
+    "emptyState": "Nu au fost găsite lansări corespunzătoare."
   },
   "comparePage": {
     "title": "De ce ApkUp? Comparație și verificator de surse — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Copiat ✓",
     "backUnknownBtn": "← Ghid aplicații necunoscute",
     "generalWikiBtn": "Wiki general →",
-    "quickJump": "Soluție 24h ↓"
+    "quickJump": "Soluție 24h ↓",
+    "breadcrumbAria": "Cale de navigare"
   },
   "wikiPage": {
     "title": "Wiki și Ghiduri — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Licențiere și notificări ale terților",
         "lead": "GPL-3.0-or-later, codul moștenit de la APKUpdater, exemple practice de licențe copyleft slabe și ce trebuie să ofere distribuitorii pentru dependențe."
       }
-    }
+    },
+    "tocNavAria": "Cuprinsul wiki"
   },
   "accessibilityPage": {
     "title": "Declarație de accesibilitate — ApkUp",

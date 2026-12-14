@@ -7,7 +7,8 @@
     "copiedToast": "✓ Afritað á klippiborð",
     "shareTitle": "ApkUp — Fjölveitu uppfærsluforrit fyrir Android",
     "shareText": "ApkUp: Opinn-kóða Android forritauppfærari fyrir Google Play, F-Droid, GitHub og fleira — auglýsingalaust og tilbúið fyrir Shizuku.",
-    "devModeTitle": "⚡ ApkUp þróunarhamur"
+    "devModeTitle": "⚡ ApkUp þróunarhamur",
+    "closeHudAria": "Loka þróunarglugga"
   },
   "nav": {
     "homeAria": "ApkUp heimasíða",
@@ -396,7 +397,8 @@
     "closeAria": "Loka QR-glugga",
     "whatsNewPrefix": "Hvað er nýtt í",
     "fullChangelog": "Öll breytingaskráin →",
-    "hint": "Vísar beint á nýjasta undirritaða APK-ið frá GitHub Releases."
+    "hint": "Vísar beint á nýjasta undirritaða APK-ið frá GitHub Releases.",
+    "svgAria": "QR-kóði til að sækja ApkUp"
   },
   "downloadsPage": {
     "title": "Niðurhal, speglar og SHA-256 staðfesting — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Bót og lagfæring",
     "searchPlaceholder": "Sía breytingaskrá…",
     "searchAria": "Sía breytingaskrá",
-    "releasesWord": "útgáfur"
+    "releasesWord": "útgáfur",
+    "emptyState": "Engar samsvarandi útgáfur fundust."
   },
   "comparePage": {
     "title": "Af hverju ApkUp? Samanburður og veituprófari — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Afritað ✓",
     "backUnknownBtn": "← Leiðbeiningar um óþekkt forrit",
     "generalWikiBtn": "Almennt Wiki →",
-    "quickJump": "24 klst. lausn ↓"
+    "quickJump": "24 klst. lausn ↓",
+    "breadcrumbAria": "Brauðmolaslóð"
   },
   "wikiPage": {
     "title": "Wiki og leiðbeiningar — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Leyfismál og tilkynningar þriðju aðila",
         "lead": "GPL-3.0-or-later, arfgengur APKUpdater kóði, hagnýt dæmi um veik copyleft-leyfi og hvað dreifingaraðilar þurfa að útvega vegna tengdra safna."
       }
-    }
+    },
+    "tocNavAria": "Efnisyfirlit wiki"
   },
   "accessibilityPage": {
     "title": "Aðgengisyfirlýsing — ApkUp",

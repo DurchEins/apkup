@@ -81,7 +81,7 @@ const summaryText =
 </dialog>
 
 <script is:inline src={`${base}assets/qrcode.js`}></script>
-<script is:inline define:vars={{ baseUrl: base, fallbackUrl: SITE.releasesUrl }}>
+<script is:inline define:vars={{ baseUrl: base, fallbackUrl: SITE.releasesUrl, qrSvgAria: t.qrModal.svgAria }}>
   (function () {
     var dialog = document.getElementById('qr-modal');
     var closeBtn = document.getElementById('qr-close-btn');
@@ -140,7 +140,9 @@ const summaryText =
         size +
         ' ' +
         size +
-        '" width="248" height="248" role="img" aria-label="ApkUp Download QR Code">' +
+        '" width="248" height="248" role="img" aria-label="' +
+        qrSvgAria.replace(/"/g, '&quot;') +
+        '">' +
         '<rect width="' +
         size +
         '" height="' +
@@ -327,7 +329,7 @@ const summaryText =
     width: 44px;
     height: 44px;
     border-radius: var(--radius-pill);
-    border: 1px solid var(--outline);
+    border: 1px solid var(--control-border);
     background: var(--surface);
     display: grid;
     place-items: center;

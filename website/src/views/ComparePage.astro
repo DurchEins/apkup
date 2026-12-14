@@ -79,10 +79,12 @@ const c = t.comparePage;
 
         <div class="compat-card">
           <div class="compat-actions">
-            <label class="btn btn-primary" for="obt-file-input">
-              {c.chooseFile}
-            </label>
-            <input type="file" id="obt-file-input" accept=".json,application/json" hidden />
+            <div class="compat-file-wrap">
+              <input type="file" id="obt-file-input" class="sr-only compat-file-input" accept=".json,application/json" />
+              <label class="btn btn-primary compat-file-label" for="obt-file-input">
+                {c.chooseFile}
+              </label>
+            </div>
             <button type="button" class="btn btn-secondary" id="obt-sample-btn">
               {c.loadSample}
             </button>
@@ -96,7 +98,8 @@ const c = t.comparePage;
             aria-label={c.textareaAria}
           ></textarea>
 
-          <div id="obt-report" class="compat-report" role="status" aria-live="polite"></div>
+          <div id="obt-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+          <div id="obt-report" class="compat-report"></div>
         </div>
       </div>
     </div>
@@ -110,6 +113,15 @@ const c = t.comparePage;
     var textarea = document.getElementById('obt-json-input');
     var sampleBtn = document.getElementById('obt-sample-btn');
     var report = document.getElementById('obt-report');
+    var statusEl = document.getElementById('obt-status');
+
+    function setObtStatus(msg) {
+      if (!statusEl) return;
+      statusEl.textContent = '';
+      requestAnimationFrame(function () {
+        statusEl.textContent = msg;
+      });
+    }
 
     if (textarea) {
       textarea.addEventListener('dragover', function (e) {
@@ -159,6 +171,7 @@ const c = t.comparePage;
       var text = (raw || '').trim();
       if (!text) {
         report.innerHTML = '';
+        setObtStatus('');
         return;
       }
       try {
@@ -166,10 +179,11 @@ const c = t.comparePage;
         var apps = Array.isArray(parsed) ? parsed : Array.isArray(parsed.apps) ? parsed.apps : [];
         if (!apps.length) {
           report.innerHTML = '<p class="compat-err">' + escapeHtml(reportMsg.empty) + '</p>';
+          setObtStatus(reportMsg.empty);
           return;
         }
         var rows = apps.map(function (a) {
-          var name = escapeHtml(a.name || a.id || 'Unknown App');
+          var name = escapeHtml(a.name || a.id || 'App');
           var rawUrl = String(a.url || '');
           var url = escapeHtml(rawUrl);
           var src = classifyUrl(rawUrl);
@@ -181,11 +195,14 @@ const c = t.comparePage;
             '</div>'
           );
         });
+        var summaryTxt = apps.length + ' ' + reportMsg.appsFound;
         report.innerHTML =
-          '<div class="compat-summary mono">' + apps.length + ' ' + escapeHtml(reportMsg.appsFound) + '</div>' +
+          '<div class="compat-summary mono">' + escapeHtml(summaryTxt) + '</div>' +
           '<div class="compat-rows">' + rows.join('') + '</div>';
+        setObtStatus(summaryTxt);
       } catch (e) {
         report.innerHTML = '<p class="compat-err">' + escapeHtml(reportMsg.invalidJson) + '</p>';
+        setObtStatus(reportMsg.invalidJson);
       }
     }
 
@@ -329,11 +346,29 @@ const c = t.comparePage;
     gap: 12px;
   }
 
+  .compat-file-wrap {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .compat-file-input:focus-visible + .compat-file-label {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  :global(html.kbd-nav) .compat-file-input:focus-visible + .compat-file-label {
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.22);
+  }
+
+  :global([data-a11y='true']) .compat-file-input:focus-visible + .compat-file-label {
+    box-shadow: 0 0 0 6px var(--accent-soft);
+  }
+
   .compat-textarea {
     width: 100%;
     padding: 14px;
     border-radius: var(--radius-md);
-    border: 1px solid var(--outline-strong);
+    border: 1px solid var(--control-border);
     background: var(--bg);
     color: var(--text);
     font-size: 0.85rem;
@@ -363,6 +398,14 @@ const c = t.comparePage;
     border-radius: var(--radius-md);
     background: var(--bg);
     border: 1px solid var(--outline);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .compat-row > div {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .compat-url {

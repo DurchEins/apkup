@@ -115,7 +115,18 @@ const canonical = 'https://durcheins.github.io/apkup/open/';
       (function () {
         var root = document.documentElement;
         var themeBtn = document.getElementById('theme-toggle');
+        function syncThemeBtn(mode) {
+          if (!themeBtn) return;
+          themeBtn.setAttribute('data-theme-state', mode);
+          var key = mode === 'a11y' ? 'data-label-a11y' : (mode === 'light' ? 'data-label-light' : 'data-label-dark');
+          var lbl = themeBtn.getAttribute(key);
+          if (lbl) {
+            themeBtn.setAttribute('aria-label', lbl);
+            themeBtn.setAttribute('title', lbl);
+          }
+        }
         if (themeBtn) {
+          syncThemeBtn(root.getAttribute('data-theme-mode') || 'dark');
           themeBtn.addEventListener('click', function () {
             var current = root.getAttribute('data-theme-mode') || 'dark';
             var next = current === 'dark' ? 'light' : (current === 'light' ? 'a11y' : 'dark');
@@ -123,6 +134,7 @@ const canonical = 'https://durcheins.github.io/apkup/open/';
             root.setAttribute('data-theme', next === 'light' ? 'light' : 'dark');
             if (next === 'a11y') root.setAttribute('data-a11y', 'true');
             else root.removeAttribute('data-a11y');
+            syncThemeBtn(next);
             try { localStorage.setItem('apkup-theme', next); } catch (e) {}
           });
         }
@@ -152,6 +164,7 @@ const canonical = 'https://durcheins.github.io/apkup/open/';
     display: flex;
     flex-direction: column;
     gap: 18px;
+    min-width: 0;
   }
 
   .open-header {
@@ -159,16 +172,22 @@ const canonical = 'https://durcheins.github.io/apkup/open/';
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .open-card {
     background: var(--surface-low);
     border: 1px solid var(--outline);
     border-radius: var(--radius-lg);
-    padding: 22px 24px;
+    padding: clamp(16px, 3vw, 24px);
     display: flex;
     flex-direction: column;
     gap: 12px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .open-card h2 {
@@ -212,16 +231,26 @@ const canonical = 'https://durcheins.github.io/apkup/open/';
 
   .open-list {
     margin: 0;
-    padding-left: 20px;
+    padding-inline-start: 20px;
     display: flex;
     flex-direction: column;
     gap: 8px;
     color: var(--text-muted);
     line-height: 1.5;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .open-list li {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .open-list code {
     color: var(--text);
     font-size: 0.84rem;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 </style>

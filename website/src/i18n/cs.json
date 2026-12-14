@@ -7,7 +7,8 @@
     "copiedToast": "✓ Zkopírováno do schránky",
     "shareTitle": "ApkUp — Vícezdrojový aktualizátor aplikací pro Android",
     "shareText": "ApkUp: Open-source aktualizátor aplikací pro Android pro Google Play, F-Droid, GitHub a další — bez reklam a připravený na Shizuku.",
-    "devModeTitle": "⚡ Vývojářský režim ApkUp"
+    "devModeTitle": "⚡ Vývojářský režim ApkUp",
+    "closeHudAria": "Zavřít panel pro vývojáře"
   },
   "nav": {
     "homeAria": "Domovská stránka ApkUp",
@@ -396,7 +397,8 @@
     "closeAria": "Zavřít QR dialog",
     "whatsNewPrefix": "Co je nového ve verzi",
     "fullChangelog": "Úplný seznam změn →",
-    "hint": "Odkazuje přímo na nejnovější podepsaný APK na GitHub Releases."
+    "hint": "Odkazuje přímo na nejnovější podepsaný APK na GitHub Releases.",
+    "svgAria": "QR kód ke stažení ApkUp"
   },
   "downloadsPage": {
     "title": "Stahování, zrcadla a ověření SHA-256 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Záplata a oprava",
     "searchPlaceholder": "Filtrovat seznam změn…",
     "searchAria": "Filtrovat seznam změn",
-    "releasesWord": "vydání"
+    "releasesWord": "vydání",
+    "emptyState": "Nebyla nalezena žádná odpovídající vydání."
   },
   "comparePage": {
     "title": "Proč ApkUp? Srovnání a kontrola zdrojů — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Zkopírováno ✓",
     "backUnknownBtn": "← Průvodce neznámými aplikacemi",
     "generalWikiBtn": "Obecná Wiki →",
-    "quickJump": "Řešení 24h ↓"
+    "quickJump": "Řešení 24h ↓",
+    "breadcrumbAria": "Drobečková navigace"
   },
   "wikiPage": {
     "title": "Wiki a průvodci — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Licencování a oznámení třetích stran",
         "lead": "GPL-3.0-or-later, zděděný kód APKUpdater, praktické příklady slabých copyleft licencí a co musí distributoři poskytovat pro závislosti."
       }
-    }
+    },
+    "tocNavAria": "Obsah wiki"
   },
   "accessibilityPage": {
     "title": "Prohlášení o přístupnosti — ApkUp",

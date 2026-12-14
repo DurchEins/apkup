@@ -7,7 +7,8 @@
     "copiedToast": "✓ Αντιγράφηκε στο πρόχειρο",
     "shareTitle": "ApkUp — Ενημερώσεις Εφαρμογών Android από Πολλές Πηγές",
     "shareText": "ApkUp: Πρόγραμμα ενημέρωσης εφαρμογών Android ανοιχτού κώδικα για Google Play, F-Droid, GitHub & άλλα — χωρίς διαφημίσεις & έτοιμο για Shizuku.",
-    "devModeTitle": "⚡ Λειτουργία Προγραμματιστή ApkUp"
+    "devModeTitle": "⚡ Λειτουργία Προγραμματιστή ApkUp",
+    "closeHudAria": "Κλείσιμο πίνακα προγραμματιστή"
   },
   "nav": {
     "homeAria": "Αρχική σελίδα ApkUp",
@@ -396,7 +397,8 @@
     "closeAria": "Κλείσιμο διαλόγου QR",
     "whatsNewPrefix": "Τι νέο υπάρχει στην έκδοση",
     "fullChangelog": "Πλήρες αρχείο αλλαγών →",
-    "hint": "Παραπέμπει απευθείας στο πιο πρόσφατο υπογεγραμμένο APK από GitHub Releases."
+    "hint": "Παραπέμπει απευθείας στο πιο πρόσφατο υπογεγραμμένο APK από GitHub Releases.",
+    "svgAria": "Κωδικός QR λήψης ApkUp"
   },
   "downloadsPage": {
     "title": "Λήψεις, Καθρέφτες & Επαλήθευση SHA-256 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Επιδιόρθωση & Διόρθωση",
     "searchPlaceholder": "Φιλτράρισμα αρχείου αλλαγών…",
     "searchAria": "Φιλτράρισμα αρχείου αλλαγών",
-    "releasesWord": "εκδόσεις"
+    "releasesWord": "εκδόσεις",
+    "emptyState": "Δεν βρέθηκαν αντίστοιχες εκδόσεις."
   },
   "comparePage": {
     "title": "Γιατί ApkUp; Σύγκριση & Έλεγχος Πηγών — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Αντιγράφηκε ✓",
     "backUnknownBtn": "← Οδηγός άγνωστων εφαρμογών",
     "generalWikiBtn": "Γενικό Wiki →",
-    "quickJump": "Λύση 24ω ↓"
+    "quickJump": "Λύση 24ω ↓",
+    "breadcrumbAria": "Διαδρομή πλοήγησης"
   },
   "wikiPage": {
     "title": "Wiki & Οδηγοί — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Άδειες & Σημειώσεις τρίτων",
         "lead": "GPL-3.0-or-later, ο κληρονομημένος κώδικας APKUpdater, πρακτικά παραδείγματα αδειών αδύναμου copyleft και τι πρέπει να παρέχουν οι διανομείς για τις εξαρτήσεις."
       }
-    }
+    },
+    "tocNavAria": "Πίνακας περιεχομένων Wiki"
   },
   "accessibilityPage": {
     "title": "Δήλωση προσβασιμότητας — ApkUp",

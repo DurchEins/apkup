@@ -7,7 +7,8 @@
     "copiedToast": "✓ Kopiert til utklippstavlen",
     "shareTitle": "ApkUp — Multi-kilde Android-appoppdaterer",
     "shareText": "ApkUp: Åpen kildekode Android-appoppdaterer for Google Play, F-Droid, GitHub & mer — reklamefri & klar for Shizuku.",
-    "devModeTitle": "⚡ ApkUp utviklermodus"
+    "devModeTitle": "⚡ ApkUp utviklermodus",
+    "closeHudAria": "Lukk utviklerpanel"
   },
   "nav": {
     "homeAria": "ApkUp hjem",
@@ -396,7 +397,8 @@
     "closeAria": "Lukk QR-dialog",
     "whatsNewPrefix": "Hva er nytt i",
     "fullChangelog": "Full endringslogg →",
-    "hint": "Peker direkte til den nyeste signerte GitHub Release APK-en."
+    "hint": "Peker direkte til den nyeste signerte GitHub Release APK-en.",
+    "svgAria": "QR-kode for nedlasting av ApkUp"
   },
   "downloadsPage": {
     "title": "Nedlastinger, Speil & SHA-256-verifisering — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Rettelse & feilfiks",
     "searchPlaceholder": "Filtrer endringslogg…",
     "searchAria": "Filtrer endringslogg",
-    "releasesWord": "utgivelser"
+    "releasesWord": "utgivelser",
+    "emptyState": "Ingen samsvarende utgivelser funnet."
   },
   "comparePage": {
     "title": "Hvorfor ApkUp? Sammenligning & Kildekontroll — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Kopiert ✓",
     "backUnknownBtn": "← Veiledning for ukjente apper",
     "generalWikiBtn": "Generell Wiki →",
-    "quickJump": "24t-fiks ↓"
+    "quickJump": "24t-fiks ↓",
+    "breadcrumbAria": "Brødsmulesti"
   },
   "wikiPage": {
     "title": "Wiki & Veiledninger — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Lisensiering & Tredjepartsmerknader",
         "lead": "GPL-3.0-or-later, den arvede APKUpdater-koden, praktiske eksempler på svake copyleft-lisenser og hva distributører må oppgi for avhengigheter."
       }
-    }
+    },
+    "tocNavAria": "Wiki-innholdsfortegnelse"
   },
   "accessibilityPage": {
     "title": "Tilgjengelighetserklæring — ApkUp",

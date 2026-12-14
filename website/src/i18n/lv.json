@@ -7,7 +7,8 @@
     "copiedToast": "✓ Nokopēts starpliktuvē",
     "shareTitle": "ApkUp — Daudzavotu Android lietotņu atjauninātājs",
     "shareText": "ApkUp: atvērtā pirmkoda Android lietotņu atjauninātājs priekš Google Play, F-Droid, GitHub u. c. — bez reklāmām un gatavs Shizuku.",
-    "devModeTitle": "⚡ ApkUp izstrādātāja režīms"
+    "devModeTitle": "⚡ ApkUp izstrādātāja režīms",
+    "closeHudAria": "Aizvērt izstrādātāja paneli"
   },
   "nav": {
     "homeAria": "ApkUp sākumlapa",
@@ -396,7 +397,8 @@
     "closeAria": "Aizvērt QR dialogu",
     "whatsNewPrefix": "Kas jauns versijā",
     "fullChangelog": "Pilns izmaiņu žurnāls →",
-    "hint": "Norāda tieši uz jaunāko parakstīto GitHub Release APK."
+    "hint": "Norāda tieši uz jaunāko parakstīto GitHub Release APK.",
+    "svgAria": "ApkUp lejupielādes QR kods"
   },
   "downloadsPage": {
     "title": "Lejupielādes, spoguļi un SHA-256 verifikācija — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Ielāps un labojums",
     "searchPlaceholder": "Filtrēt izmaiņu žurnālu…",
     "searchAria": "Filtrēt izmaiņu žurnālu",
-    "releasesWord": "laidieni"
+    "releasesWord": "laidieni",
+    "emptyState": "Atbilstoši laidieni netika atrasti."
   },
   "comparePage": {
     "title": "Kāpēc ApkUp? Salīdzinājums un avotu pārbaudītājs — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Nokopēts ✓",
     "backUnknownBtn": "← Nezināmu lietotņu ceļvedis",
     "generalWikiBtn": "Vispārējais Wiki →",
-    "quickJump": "24h risinājums ↓"
+    "quickJump": "24h risinājums ↓",
+    "breadcrumbAria": "Navigācijas ceļš"
   },
   "wikiPage": {
     "title": "Wiki un ceļveži — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Licencēšana un trešo pušu paziņojumi",
         "lead": "GPL-3.0-or-later, mantotais APKUpdater kods, praktiski vājo copyleft licenču piemēri un tas, kas izplatītājiem jānodrošina atkarībām."
       }
-    }
+    },
+    "tocNavAria": "Wiki satura rādītājs"
   },
   "accessibilityPage": {
     "title": "Pieejamības paziņojums — ApkUp",
