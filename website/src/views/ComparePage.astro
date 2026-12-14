@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import StatusCell from '../components/StatusCell.astro';
 import {
   DEFAULT_LOCALE,
   absoluteLocaleUrl,
@@ -58,10 +59,10 @@ const c = t.comparePage;
                   c.rows.map((row) => (
                     <tr>
                       <td>{row.cap}</td>
-                      <td class="is-apkup mono">{row.apkup}</td>
-                      <td class="mono">{row.obt}</td>
-                      <td class="mono">{row.aur}</td>
-                      <td class="mono">{row.fdr}</td>
+                      <td class="is-apkup mono"><StatusCell text={row.apkup} lang={lang} /></td>
+                      <td class="mono"><StatusCell text={row.obt} lang={lang} /></td>
+                      <td class="mono"><StatusCell text={row.aur} lang={lang} /></td>
+                      <td class="mono"><StatusCell text={row.fdr} lang={lang} /></td>
                     </tr>
                   ))
                 }

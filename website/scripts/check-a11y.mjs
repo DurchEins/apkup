@@ -178,6 +178,19 @@ function stripTags(str) {
   return str.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+const STATUS_GLYPH_RE = /[✓◐✕⚠]/;
+
+function stripAriaHiddenElements(fragment) {
+  let prev = '';
+  let current = fragment;
+  const ariaHiddenRe = /<([a-z][a-z0-9-]*)\b[^>]*\baria-hidden=(["'])true\2[^>]*>[\s\S]*?<\/\1>/gi;
+  while (current !== prev) {
+    prev = current;
+    current = current.replace(ariaHiddenRe, '');
+  }
+  return current;
+}
+
 function checkScopedThemeSelectors() {
   const astroFiles = walk(srcDir, '.astro');
   for (const file of astroFiles) {
@@ -330,6 +343,32 @@ function auditHtmlFiles() {
       const hasAria = /\baria-label="[^"]+"/i.test(attrs) || /\baria-labelledby="[^"]+"/i.test(attrs);
       if (!hasFor && !hasAria) {
         errors.push(`${rel}: Unlabelled <input ${attrs.slice(0, 80)}>`);
+      }
+    }
+
+    // Check that status glyphs (✓, ◐, ✕, ⚠) in <td> cells are hidden with aria-hidden="true"
+    // and accompanied by a localized .sr-only label on comparison tables.
+    const isComparisonPage =
+      /(?:^|\/)compare\/index\.html$/i.test(rel) ||
+      /(?:^|\/)sideloading\/google-lock\/index\.html$/i.test(rel);
+    const tdRegex = /<td\b[^>]*>([\s\S]*?)<\/td>/gi;
+    let tdm;
+    while ((tdm = tdRegex.exec(html)) !== null) {
+      const tdInner = tdm[1];
+      const visibleContent = stripAriaHiddenElements(tdInner);
+      if (STATUS_GLYPH_RE.test(visibleContent)) {
+        errors.push(
+          `${rel}: Unlabelled status glyph outside aria-hidden="true" in <td>: "${stripTags(tdInner).slice(0, 80)}"`
+        );
+      } else if (isComparisonPage && STATUS_GLYPH_RE.test(tdInner)) {
+        const srMatch = tdInner.match(
+          /<span\b[^>]*\bclass="[^"]*\bsr-only\b[^"]*"[^>]*>([\s\S]*?)<\/span>/i
+        );
+        if (!srMatch || !stripTags(srMatch[1])) {
+          errors.push(
+            `${rel}: Status glyph in <td> missing non-empty .sr-only label: "${stripTags(tdInner).slice(0, 80)}"`
+          );
+        }
       }
     }
   }
