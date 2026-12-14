@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.apkup.data.ui.InstallFailureReason
 import java.io.File
+import java.io.IOException
+import java.util.zip.ZipException
 import java.util.zip.ZipFile
 
 data class ApkCompatibilityResult(
@@ -19,7 +21,8 @@ data class ApkCompatibilityResult(
 ) {
     enum class FailureReason {
         MIN_SDK_TOO_HIGH,
-        NO_MATCHING_ABI
+        NO_MATCHING_ABI,
+        UNREADABLE_ARCHIVE
     }
 }
 
@@ -30,7 +33,14 @@ data class StandardInstallerTargetSdkBlock(
     val failureReason: InstallFailureReason = InstallFailureReason.LOW_TARGET_SDK_BLOCKED
 )
 
+internal data class ApkSdkMetadata(
+    val minSdkVersion: Int,
+    val targetSdkVersion: Int
+)
+
 object ApkCompatibilityChecker {
+
+    internal const val MAX_ZIP_ENTRIES = 65_536
 
     /**
      * Evaluates compatibility given extracted `minSdk`, `targetSdk`, and the set of native ABIs
@@ -43,7 +53,18 @@ object ApkCompatibilityChecker {
         deviceSdkInt: Int = Build.VERSION.SDK_INT,
         deviceSupportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
     ): ApkCompatibilityResult {
-        if (minSdkVersion > 0 && minSdkVersion > deviceSdkInt) {
+        if (minSdkVersion <= 0 || targetSdkVersion <= 0) {
+            return ApkCompatibilityResult(
+                isCompatible = false,
+                failureReason = ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE,
+                requiredMinSdk = minSdkVersion,
+                targetSdk = targetSdkVersion,
+                apkAbis = bundledAbis,
+                deviceAbis = deviceSupportedAbis
+            )
+        }
+
+        if (minSdkVersion > deviceSdkInt) {
             return ApkCompatibilityResult(
                 isCompatible = false,
                 failureReason = ApkCompatibilityResult.FailureReason.MIN_SDK_TOO_HIGH,
@@ -148,29 +169,7 @@ object ApkCompatibilityChecker {
         return pkgInfo?.applicationInfo?.targetSdkVersion ?: 0
     }
 
-    /**
-     * Inspects a single `.apk` file or a directory of split `.apk` files before installation.
-     */
-    fun checkStagedTarget(
-        context: Context,
-        target: File,
-        deviceSdkInt: Int = Build.VERSION.SDK_INT,
-        deviceSupportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
-    ): ApkCompatibilityResult {
-        val apkFiles = if (target.isDirectory) {
-            target.listFiles { f -> f.isFile && f.name.endsWith(".apk", ignoreCase = true) }?.toList().orEmpty()
-        } else if (target.isFile && target.name.endsWith(".apk", ignoreCase = true)) {
-            listOf(target)
-        } else {
-            emptyList()
-        }
-        if (apkFiles.isEmpty()) {
-            return ApkCompatibilityResult(isCompatible = false, deviceAbis = deviceSupportedAbis)
-        }
-
-        val baseApk = selectBaseApkFile(apkFiles)
-            ?: return ApkCompatibilityResult(isCompatible = false, deviceAbis = deviceSupportedAbis)
-
+    private fun readArchiveSdkMetadata(context: Context, baseApk: File): ApkSdkMetadata? {
         val pkgInfo: PackageInfo? = runCatching {
             val pm = context.packageManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -180,28 +179,97 @@ object ApkCompatibilityChecker {
                 pm.getPackageArchiveInfo(baseApk.absolutePath, 0)
             }
         }.getOrNull()
+        val appInfo = pkgInfo?.applicationInfo ?: return null
+        return ApkSdkMetadata(
+            minSdkVersion = appInfo.minSdkVersion,
+            targetSdkVersion = appInfo.targetSdkVersion
+        )
+    }
 
-        val appInfo = pkgInfo?.applicationInfo
-        val minSdk = appInfo?.minSdkVersion ?: 0
-        val targetSdk = appInfo?.targetSdkVersion ?: 0
+    /**
+     * Inspects a single `.apk` file or a directory of split `.apk` files before installation.
+     */
+    fun checkStagedTarget(
+        context: Context,
+        target: File,
+        deviceSdkInt: Int = Build.VERSION.SDK_INT,
+        deviceSupportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
+    ): ApkCompatibilityResult = checkStagedTarget(
+        target = target,
+        deviceSdkInt = deviceSdkInt,
+        deviceSupportedAbis = deviceSupportedAbis,
+        readSdkMetadata = { baseApk -> readArchiveSdkMetadata(context, baseApk) }
+    )
+
+    internal fun checkStagedTarget(
+        target: File,
+        deviceSdkInt: Int = Build.VERSION.SDK_INT,
+        deviceSupportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty(),
+        readSdkMetadata: (File) -> ApkSdkMetadata?
+    ): ApkCompatibilityResult {
+        val apkFiles = if (target.isDirectory) {
+            target.listFiles { f -> f.isFile && f.name.endsWith(".apk", ignoreCase = true) }?.toList().orEmpty()
+        } else if (target.isFile && target.name.endsWith(".apk", ignoreCase = true)) {
+            listOf(target)
+        } else {
+            emptyList()
+        }
+        if (apkFiles.isEmpty()) {
+            return ApkCompatibilityResult(
+                isCompatible = false,
+                failureReason = ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE,
+                deviceAbis = deviceSupportedAbis
+            )
+        }
+
+        val baseApk = selectBaseApkFile(apkFiles)
+            ?: return ApkCompatibilityResult(
+                isCompatible = false,
+                failureReason = ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE,
+                deviceAbis = deviceSupportedAbis
+            )
+
+        val sdkMetadata = readSdkMetadata(baseApk)
+            ?: return ApkCompatibilityResult(
+                isCompatible = false,
+                failureReason = ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE,
+                deviceAbis = deviceSupportedAbis
+            )
+
         val bundledAbis = extractBundledAbis(apkFiles)
+            ?: return ApkCompatibilityResult(
+                isCompatible = false,
+                failureReason = ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE,
+                requiredMinSdk = sdkMetadata.minSdkVersion,
+                targetSdk = sdkMetadata.targetSdkVersion,
+                deviceAbis = deviceSupportedAbis
+            )
 
         return evaluate(
-            minSdkVersion = minSdk,
-            targetSdkVersion = targetSdk,
+            minSdkVersion = sdkMetadata.minSdkVersion,
+            targetSdkVersion = sdkMetadata.targetSdkVersion,
             bundledAbis = bundledAbis,
             deviceSdkInt = deviceSdkInt,
             deviceSupportedAbis = deviceSupportedAbis
         )
     }
 
-    internal fun extractBundledAbis(apkFiles: List<File>): Set<String> {
+    internal fun extractBundledAbis(
+        apkFiles: List<File>,
+        maxEntriesPerApk: Int = MAX_ZIP_ENTRIES
+    ): Set<String>? {
         val abis = LinkedHashSet<String>()
         for (file in apkFiles) {
-            runCatching {
+            if (!file.isFile) return null
+            try {
                 ZipFile(file).use { zip ->
+                    var entryCount = 0
                     val entries = zip.entries()
                     while (entries.hasMoreElements()) {
+                        entryCount++
+                        if (entryCount > maxEntriesPerApk) {
+                            return null
+                        }
                         val name = entries.nextElement().name
                         if (name.startsWith("lib/") && name.endsWith(".so", ignoreCase = true)) {
                             val parts = name.split('/')
@@ -211,6 +279,12 @@ object ApkCompatibilityChecker {
                         }
                     }
                 }
+            } catch (_: ZipException) {
+                return null
+            } catch (_: IOException) {
+                return null
+            } catch (_: IllegalArgumentException) {
+                return null
             }
         }
         return abis

@@ -1079,6 +1079,7 @@ class UpdatesViewModel(
 	}
 
 	override fun sendInstallSnack(log: AppInstallStatus) {
+		if (log.isSelfUpdate) return
 		if (log.snack) {
 			val matchedUpdate = state.value.updates().firstNotNullOfOrNull { candidate ->
 				when {

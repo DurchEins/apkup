@@ -254,13 +254,13 @@ class DeepLinkParserTest {
         val rootWithQuerySlash = DeepLinkParser.parse(
             "fdroidrepo://repo.example.org?name=a/b/.."
         ) as DeepLinkAction.AddFDroidRepo
-        assertEquals("https://repo.example.org", rootWithQuerySlash.config.normalizedUrl)
+        assertEquals("https://repo.example.org/repo", rootWithQuerySlash.config.normalizedUrl)
         assertEquals("a/b/..", rootWithQuerySlash.config.name)
 
         val rootWithFragmentSlash = DeepLinkParser.parse(
             "fdroidrepos://repo.example.org?name=a/b/..#frag/.."
         ) as DeepLinkAction.AddFDroidRepo
-        assertEquals("https://repo.example.org", rootWithFragmentSlash.config.normalizedUrl)
+        assertEquals("https://repo.example.org/repo", rootWithFragmentSlash.config.normalizedUrl)
 
         // Normal dots in path segments/filenames remain allowed
         val dottedPathRepo = DeepLinkParser.parse(

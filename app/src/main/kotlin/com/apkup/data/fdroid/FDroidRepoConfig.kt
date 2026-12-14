@@ -104,6 +104,16 @@ data class FDroidRepoConfig(
             }
         }
 
+        private val INDEX_FILENAMES = setOf(
+            "index-v2.json",
+            "index-v1.jar",
+            "index-v1.json",
+            "entry.jar",
+            "entry.json",
+            "index.jar",
+            "index.xml"
+        )
+
         /**
          * Parses an F-Droid repository URL or share link such as:
          * `https://apt.izzysoft.de/fdroid/repo?fingerprint=3BF0D6...`
@@ -133,11 +143,10 @@ data class FDroidRepoConfig(
                 return Result.failure(IllegalArgumentException("Repository fingerprint must be a 64-character SHA-256 hex string"))
             }
 
-            val cleanPathSegments = parsed.pathSegments.filter { it.isNotEmpty() }
-            val cleanUrlBuilder = parsed.newBuilder()
-                .query(null)
-                .fragment(null)
-            val baseUrl = cleanUrlBuilder.build().toString().trimEnd('/')
+            val baseUrl = normalizeRepoBaseUrl(candidateUrl)
+                ?: return Result.failure(IllegalArgumentException("Invalid HTTPS repository URL"))
+            val normalizedParsed = baseUrl.toHttpUrlOrNull() ?: parsed
+            val cleanPathSegments = normalizedParsed.pathSegments.filter { it.isNotEmpty() }
 
             // Auto-fill known official fingerprint if user omitted ?fingerprint= on a known official repo URL
             val resolvedFp = chosenFp.ifEmpty {
@@ -152,7 +161,7 @@ data class FDroidRepoConfig(
             }
 
             val displayName = explicitName.trim().ifEmpty {
-                val hostLabel = parsed.host.removePrefix("www.")
+                val hostLabel = normalizedParsed.host.removePrefix("www.")
                 if (cleanPathSegments.isNotEmpty()) "$hostLabel (${cleanPathSegments.last()})" else hostLabel
             }
             val id = "custom_" + (baseUrl.lowercase(Locale.ROOT).hashCode().toUInt().toString(16))
@@ -174,7 +183,25 @@ data class FDroidRepoConfig(
             val candidate = rewriteFDroidSchemeToHttps(rawUrl.orEmpty())
             val parsed = candidate.toHttpUrlOrNull() ?: return null
             if (!parsed.scheme.equals("https", ignoreCase = true)) return null
-            return parsed.newBuilder().query(null).fragment(null).build().toString().trimEnd('/')
+            val segments = parsed.encodedPathSegments
+                .filter { it.isNotEmpty() }
+                .toMutableList()
+            if (segments.isNotEmpty() && segments.last().lowercase(Locale.ROOT) in INDEX_FILENAMES) {
+                segments.removeAt(segments.lastIndex)
+            }
+            val needsRepoSuffix = segments.isEmpty() ||
+                (segments.size == 1 && segments[0].equals("fdroid", ignoreCase = true))
+            if (needsRepoSuffix) {
+                segments.add("repo")
+            }
+            val builder = parsed.newBuilder()
+                .encodedPath("/")
+                .query(null)
+                .fragment(null)
+            for (segment in segments) {
+                builder.addEncodedPathSegment(segment)
+            }
+            return builder.build().toString().trimEnd('/')
         }
     }
 }
