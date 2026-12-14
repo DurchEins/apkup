@@ -582,8 +582,9 @@ class Prefs(
     }
 
     fun addCustomFDroidRepo(repo: FDroidRepoConfig): Boolean = synchronized(lock) {
+        val normalizedUrl = repo.normalizedUrl
         val current = readFDroidReposSafe()
-        val matchIdx = current.indexOfFirst { it.normalizedUrl.equals(repo.normalizedUrl, ignoreCase = true) }
+        val matchIdx = current.indexOfFirst { it.normalizedUrl.equals(normalizedUrl, ignoreCase = true) }
         if (matchIdx >= 0) {
             val existing = current[matchIdx]
             if (existing.isBuiltIn) {
@@ -596,6 +597,7 @@ class Prefs(
         }
         fdroidRepos.put(
             current + repo.copy(
+                url = normalizedUrl,
                 isBuiltIn = false,
                 enabled = true,
                 isTofuPinned = false

@@ -1,5 +1,7 @@
 package com.apkup.data.selfupdate
 
+import com.apkup.data.ui.InstallFailureReason
+
 data class GitHubRelease(
     val tag_name: String = "",
     val name: String = "",
@@ -54,4 +56,11 @@ sealed interface SelfUpdateState {
     data class Installing(val info: SelfUpdateInfo) : SelfUpdateState
     data class UpToDate(val currentVersion: String) : SelfUpdateState
     data class Error(val message: String) : SelfUpdateState
+    data class InstallFailed(
+        val info: SelfUpdateInfo,
+        val reason: InstallFailureReason,
+        val userMessage: String? = null,
+        val technicalDetail: String? = null,
+        val isDownloadFailure: Boolean = false
+    ) : SelfUpdateState
 }

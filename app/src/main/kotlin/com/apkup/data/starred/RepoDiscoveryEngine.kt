@@ -76,6 +76,21 @@ object RepoDiscoveryEngine {
     )
     private val GENERIC_PKG_PREFIXES = setOf("app", "build", "signed", "release", "debug", "universal")
     private val GENERIC_LOCAL_REPO_NAMES = setOf("app", "apps", "android", "mobile", "client", "manager")
+    private val REPO_SUBPATH_MARKERS = setOf(
+        "tree",
+        "blob",
+        "src",
+        "raw",
+        "commits",
+        "commit",
+        "releases",
+        "tags",
+        "issues",
+        "pulls",
+        "merge_requests",
+        "wiki",
+        "archive"
+    )
     private val ANDROID_HINT_KEYWORDS = setOf(
         "android",
         "apk",
@@ -104,8 +119,8 @@ object RepoDiscoveryEngine {
 
     fun rankDiscoveryMatches(matches: Collection<RepoDiscoveryMatch>): List<RepoDiscoveryMatch> =
         matches.sortedWith(
-            compareByDescending<RepoDiscoveryMatch> { it.highestTier.priorityScore }
-                .thenBy { it.matchKind.ordinal }
+            compareBy<RepoDiscoveryMatch> { it.matchKind.ordinal }
+                .thenByDescending { if (it.evidences.isEmpty()) 0 else it.highestTier.priorityScore }
                 .thenBy { it.item.isArchived }
                 .thenByDescending { it.item.starsCount }
                 .thenBy { it.item.fullSlug.lowercase(Locale.ROOT) }
@@ -338,18 +353,35 @@ object RepoDiscoveryEngine {
         val clean = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val url = clean.toHttpUrlOrNull() ?: return null
         val host = url.host.lowercase(Locale.ROOT).removePrefix("www.")
-        val segments = url.pathSegments.filter { it.isNotBlank() }
+        val segments = url.pathSegments
+            .filter { it.isNotBlank() }
+            .map { it.lowercase(Locale.ROOT) }
         if (segments.size < 2) return null
-        val normalizedSegments = segments.mapIndexed { index, seg ->
-            val low = seg.lowercase(Locale.ROOT)
-            if (index == segments.lastIndex) low.removeSuffix(".git") else low
-        }
-        val repoSlug = if (host == "github.com" || host == "codeberg.org") {
-            "${normalizedSegments[0]}/${normalizedSegments[1]}"
+
+        val effectiveSegments = if (host == "github.com" || host == "codeberg.org") {
+            segments.take(2)
         } else {
-            normalizedSegments.joinToString("/")
+            val dashIndex = segments.indexOf("-")
+            val gitCutoff = segments.withIndex()
+                .firstOrNull { (idx, seg) -> idx >= 1 && seg.endsWith(".git") }
+                ?.let { it.index + 1 }
+            val baseCutoff = if (dashIndex != -1) {
+                dashIndex
+            } else {
+                segments.withIndex()
+                    .firstOrNull { (idx, seg) -> idx >= 2 && seg in REPO_SUBPATH_MARKERS }
+                    ?.index
+                    ?: segments.size
+            }
+            val cutoffIndex = if (gitCutoff != null) minOf(baseCutoff, gitCutoff) else baseCutoff
+            segments.subList(0, cutoffIndex)
         }
-        return "$host/$repoSlug"
+        if (effectiveSegments.size < 2) return null
+
+        val repoSegment = effectiveSegments.last().removeSuffix(".git")
+        if (repoSegment.isEmpty()) return null
+        val normalizedSegments = effectiveSegments.dropLast(1) + repoSegment
+        return "$host/${normalizedSegments.joinToString("/")}"
     }
 
     fun streamIndexV2RepoMappings(
@@ -566,7 +598,8 @@ object RepoDiscoveryEngine {
             }
 
             val rankedEvidences = rankEvidences(evidences)
-            val highestTier = rankedEvidences.firstOrNull()?.tier ?: DiscoveryEvidenceTier.REPO_METADATA
+            val highestTier = rankedEvidences.firstOrNull()?.tier
+                ?: DiscoveryEvidenceTier.NAME_SIMILARITY_SUGGESTION_ONLY
             val matchKind = when {
                 installedPkg != null -> StarredMatchKind.MATCHED_INSTALLED
                 chosenPkg != null -> StarredMatchKind.MATCHED_WATCHLIST
