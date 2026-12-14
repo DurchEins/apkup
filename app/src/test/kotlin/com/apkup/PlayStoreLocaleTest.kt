@@ -115,6 +115,65 @@ class PlayStoreLocaleTest {
     }
 
     @Test
+    fun storedSessionValidationRejectsNonPositiveMintedAtAndClockRollback() {
+        val mintedAt = 1_000_000L
+        val valid = StoredPlaySession(
+            gsfId = "test-device",
+            deviceConfigToken = "test-config",
+            checkinConsistencyToken = "test-consistency",
+            localeTag = Locale.GERMANY.toLanguageTag(),
+            mintedAtMillis = mintedAt
+        )
+        assertTrue(valid.isReusableFor(Locale.GERMANY, nowMillis = mintedAt))
+        assertFalse(valid.isReusableFor(Locale.GERMANY, nowMillis = mintedAt - 1L))
+        assertFalse(valid.copy(mintedAtMillis = 0L).isReusableFor(Locale.GERMANY, nowMillis = mintedAt))
+        assertFalse(valid.copy(mintedAtMillis = -100L).isReusableFor(Locale.GERMANY, nowMillis = mintedAt))
+    }
+
+    @Test
+    fun buildAnonymousPropertiesNormalizesLanguageOnlyLocalesWithCountryFallback() {
+        val deProps = NativeDeviceInfoProvider.buildAnonymousProperties(
+            supportedAbis = listOf("arm64-v8a"),
+            sdkInt = 35,
+            releaseVersion = "15",
+            activeLocale = Locale.forLanguageTag("de")
+        )
+        assertEquals("de_DE,en_US", deProps.getProperty("Locales"))
+
+        val frProps = NativeDeviceInfoProvider.buildAnonymousProperties(
+            supportedAbis = listOf("arm64-v8a"),
+            sdkInt = 35,
+            releaseVersion = "15",
+            activeLocale = Locale.forLanguageTag("fr")
+        )
+        assertEquals("fr_FR,en_US", frProps.getProperty("Locales"))
+
+        val enProps = NativeDeviceInfoProvider.buildAnonymousProperties(
+            supportedAbis = listOf("arm64-v8a"),
+            sdkInt = 35,
+            releaseVersion = "15",
+            activeLocale = Locale.forLanguageTag("en")
+        )
+        assertEquals("en_US", enProps.getProperty("Locales"))
+
+        val rootProps = NativeDeviceInfoProvider.buildAnonymousProperties(
+            supportedAbis = listOf("arm64-v8a"),
+            sdkInt = 35,
+            releaseVersion = "15",
+            activeLocale = Locale.ROOT
+        )
+        assertEquals("en_US", rootProps.getProperty("Locales"))
+
+        val austriaProps = NativeDeviceInfoProvider.buildAnonymousProperties(
+            supportedAbis = listOf("arm64-v8a"),
+            sdkInt = 35,
+            releaseVersion = "15",
+            activeLocale = Locale.forLanguageTag("de-AT")
+        )
+        assertEquals("de_AT,en_US", austriaProps.getProperty("Locales"))
+    }
+
+    @Test
     fun corruptStoredSessionIsResetSoAuthenticationCanRefresh() {
         val gson = Gson()
         var storedJson = "{not-valid-json"
