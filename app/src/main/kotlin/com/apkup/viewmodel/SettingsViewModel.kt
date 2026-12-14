@@ -162,9 +162,7 @@ class SettingsViewModel(
 	private val shizukuSetupStatusFlow = MutableStateFlow(
 		sessionInstaller?.getShizukuSetupStatus() ?: ShizukuSetupStatus()
 	)
-	private val shizukuEnabledFlow = MutableStateFlow(
-		prefs.useShizukuInstaller.get() && shizukuSetupStatusFlow.value.isReady
-	)
+	private val shizukuEnabledFlow = MutableStateFlow(prefs.useShizukuInstaller.get())
 	private val rootEnabledFlow = MutableStateFlow(prefs.useRootInstaller.get())
 
 	val sourcePriorityOrderFlow: StateFlow<List<String>> = prefs.sourcePriorityOrderFlow
@@ -196,15 +194,6 @@ class SettingsViewModel(
 	val codebergTokenFlow: StateFlow<String> = prefs.codebergTokenFlow
 
 	init {
-		val initialMethod = when {
-			prefs.useShizukuInstaller.get() && shizukuSetupStatusFlow.value.isReady ->
-				SilentInstallMethod.SHIZUKU
-			prefs.useRootInstaller.get() ->
-				SilentInstallMethod.ROOT
-			else ->
-				SilentInstallMethod.STANDARD
-		}
-		applySilentInstallMethod(initialMethod)
 		unregisterShizukuListeners = sessionInstaller?.observeShizukuEvents(
 			onPermissionResult = { granted ->
 				val latest = sessionInstaller.getShizukuSetupStatus()
@@ -288,14 +277,6 @@ class SettingsViewModel(
 		viewModelScope.launch(Dispatchers.IO) {
 			val available = sessionInstaller?.testRootAvailability(forceRefresh = true) ?: false
 			rootAvailableFlow.value = available
-			if (!available && (prefs.useRootInstaller.get() || rootEnabledFlow.value)) {
-				val fallbackMethod = if (getUseShizukuInstaller()) {
-					SilentInstallMethod.SHIZUKU
-				} else {
-					SilentInstallMethod.STANDARD
-				}
-				applySilentInstallMethod(fallbackMethod)
-			}
 		}
 	}
 
@@ -314,13 +295,6 @@ class SettingsViewModel(
 			applySilentInstallMethod(SilentInstallMethod.SHIZUKU)
 			pendingEnableOnReady = false
 			showShizukuSetupSheetFlow.value = false
-		} else if (!status.isReady) {
-			val fallbackMethod = if (prefs.useRootInstaller.get()) {
-				SilentInstallMethod.ROOT
-			} else {
-				SilentInstallMethod.STANDARD
-			}
-			applySilentInstallMethod(fallbackMethod)
 		} else {
 			val currentMethod = when {
 				prefs.useShizukuInstaller.get() -> SilentInstallMethod.SHIZUKU
@@ -347,12 +321,6 @@ class SettingsViewModel(
 			return
 		}
 		if (!status.isReady) {
-			val fallbackMethod = if (getUseRootInstaller()) {
-				SilentInstallMethod.ROOT
-			} else {
-				SilentInstallMethod.STANDARD
-			}
-			applySilentInstallMethod(fallbackMethod)
 			pendingEnableOnReady = true
 			showShizukuSetupSheetFlow.value = true
 			return

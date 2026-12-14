@@ -208,6 +208,108 @@ class Wave5InstallerHardeningTest {
         assertEquals(true, vm.rootAvailable().value)
     }
 
+    @Test
+    fun `SettingsViewModel init and refreshShizukuStatus preserve useShizukuInstaller when Shizuku is not ready`() {
+        var binderRunning = false
+        var permissionGranted = false
+        val bridge = object : ShizukuBridge {
+            override fun isPackageInstalled() = true
+            override fun pingBinder() = binderRunning
+            override fun isPermissionGranted() = permissionGranted
+            override fun requestPermission(requestCode: Int) = Unit
+            override fun observeEvents(onPermissionResult: (Boolean) -> Unit, onBinderChanged: () -> Unit): () -> Unit = {}
+            override suspend fun awaitPermissionResult(timeoutMs: Long) = permissionGranted
+            override fun executeShizukuInstall(
+                id: Int,
+                packageName: String,
+                parts: List<InstallPart>,
+                allowDowngrade: Boolean
+            ): Boolean = true
+        }
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            useShizukuInstaller.put(true)
+        }
+        val sessionInstaller = SessionInstaller(
+            context = null,
+            installLog = InstallLog(),
+            prefs = prefs,
+            shizukuBridgeOverride = bridge
+        )
+
+        // App start (init) after reboot while Shizuku binder is stopped
+        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller)
+        assertTrue(prefs.useShizukuInstaller.get())
+        assertTrue(vm.shizukuEnabled().value)
+        assertFalse(vm.shizukuSetupStatus().value.isReady)
+
+        // Shizuku starts, then stops again; refreshShizukuStatus must keep preference enabled
+        binderRunning = true
+        permissionGranted = true
+        vm.refreshShizukuStatus()
+        assertTrue(vm.shizukuSetupStatus().value.isReady)
+        assertTrue(prefs.useShizukuInstaller.get())
+        assertTrue(vm.shizukuEnabled().value)
+
+        binderRunning = false
+        vm.refreshShizukuStatus()
+        assertFalse(vm.shizukuSetupStatus().value.isReady)
+        assertFalse(vm.shizukuSetupStatus().value.isBinderRunning)
+        assertTrue(prefs.useShizukuInstaller.get())
+        assertTrue(vm.shizukuEnabled().value)
+    }
+
+    @Test
+    fun `SettingsViewModel refreshRootStatus preserves useRootInstaller when root probe returns false`() = runBlocking {
+        val executor = object : RootShellExecutor {
+            override fun runCommand(command: String): RootCommandOutput = RootCommandOutput(1, "denied")
+            override fun pipeToCommand(command: String, input: InputStream): RootCommandOutput = RootCommandOutput(1, "denied")
+            override fun runProbeCommand(command: String, timeoutSeconds: Long): RootCommandOutput = RootCommandOutput(1, "timeout")
+        }
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            useRootInstaller.put(true)
+        }
+        val rootInstaller = RootInstaller(shellExecutor = executor)
+        val sessionInstaller = SessionInstaller(
+            context = null,
+            installLog = InstallLog(),
+            prefs = prefs,
+            rootInstallerOverride = rootInstaller
+        )
+        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller)
+
+        vm.refreshRootStatus()
+        val deadline = System.currentTimeMillis() + 3_000L
+        while (vm.rootAvailable().value != false && System.currentTimeMillis() < deadline) {
+            Thread.sleep(15)
+        }
+
+        assertEquals(false, vm.rootAvailable().value)
+        assertTrue(prefs.useRootInstaller.get())
+        assertTrue(vm.rootEnabled().value)
+    }
+
+    @Test
+    fun `SettingsViewModel setUseShizukuInstaller false disables preference when Shizuku is stopped without opening setup sheet`() {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            useShizukuInstaller.put(true)
+        }
+        val sessionInstaller = SessionInstaller(
+            context = null,
+            installLog = InstallLog(),
+            prefs = prefs,
+            shizukuBridgeOverride = FakeShizukuBridge(binderRunning = false, permissionGranted = false)
+        )
+        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller)
+        assertTrue(prefs.useShizukuInstaller.get())
+        assertTrue(vm.shizukuEnabled().value)
+
+        vm.setUseShizukuInstaller(false)
+
+        assertFalse(prefs.useShizukuInstaller.get())
+        assertFalse(vm.shizukuEnabled().value)
+        assertFalse(vm.showShizukuSetupSheet().value)
+    }
+
     // -------------------------------------------------------------------------
     // 2. PrivilegedPmErrorParser, ShizukuPmFailureException, and Root fallback
     // -------------------------------------------------------------------------
