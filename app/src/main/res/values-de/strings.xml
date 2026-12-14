@@ -193,6 +193,7 @@
     <string name="queue_sheet_title">Aktive Warteschlange</string>
     <string name="queue_cancel_all">Alle abbrechen</string>
     <string name="queue_status_waiting">Wartet in Warteschlange…</string>
+    <string name="queue_status_waiting_install">Wartet auf Installation…</string>
     <string name="queue_status_downloading">Wird heruntergeladen…</string>
     <string name="queue_status_installing">Wird installiert…</string>
     <string name="queue_status_resolving_apkmirror">Löse APKMirror-Link auf…</string>

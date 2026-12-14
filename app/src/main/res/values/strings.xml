@@ -200,6 +200,7 @@
     <string name="queue_sheet_title">Active Queue</string>
     <string name="queue_cancel_all">Cancel all</string>
     <string name="queue_status_waiting">Waiting in queue…</string>
+    <string name="queue_status_waiting_install">Waiting to install…</string>
     <string name="queue_status_downloading">Downloading…</string>
     <string name="queue_status_installing">Installing…</string>
     <string name="queue_status_resolving_apkmirror">Resolving APKMirror link…</string>

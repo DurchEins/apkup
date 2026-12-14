@@ -13,6 +13,7 @@ data class DownloadTaskState(
     val total: Long = 0L,
     val isInstalling: Boolean = false,
     val isQueued: Boolean = true,
+    val isWaitingForInstall: Boolean = false,
     val isResolvingLink: Boolean = false,
     val isSaveOnly: Boolean = false
 )

@@ -65,6 +65,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -97,6 +98,9 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -1472,6 +1476,499 @@ class Wave5InstallerHardeningTest {
                 zos.closeEntry()
             }
         }.toByteArray()
+
+    // -------------------------------------------------------------------------
+    // 6. Decoupled parallel download & strictly serial installation pipeline
+    // -------------------------------------------------------------------------
+
+    private fun buildMinimalValidApkBytes(): ByteArray {
+        val baos = ByteArrayOutputStream()
+        ZipOutputStream(baos).use { zos ->
+            zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
+            zos.write("manifest-stub".toByteArray())
+            zos.closeEntry()
+        }
+        return baos.toByteArray()
+    }
+
+    @Test
+    fun `DownloadCoordinator runs up to 3 parallel downloads with serial taskOrder installs and saveOnly bypass`() = runBlocking {
+        val baseDir = tempFolder.newFolder("w5_batch_base")
+        val cacheDir = tempFolder.newFolder("w5_batch_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val apkBytes = buildMinimalValidApkBytes()
+
+        val activeDownloads = AtomicInteger(0)
+        val maxConcurrentDownloads = AtomicInteger(0)
+        val okHttp = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val cur = activeDownloads.incrementAndGet()
+                maxConcurrentDownloads.accumulateAndGet(cur, ::maxOf)
+                try {
+                    Thread.sleep(90)
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(apkBytes.toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                        .build()
+                } finally {
+                    activeDownloads.decrementAndGet()
+                }
+            }
+            .build()
+
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val installLog = InstallLog()
+        val activeInstalls = AtomicInteger(0)
+        val maxConcurrentInstalls = AtomicInteger(0)
+        val installedOrder = CopyOnWriteArrayList<Int>()
+        val firstInstallStarted = CompletableDeferred<Unit>()
+        val releaseFirstInstall = CompletableDeferred<Unit>()
+        val sawWaitingState = AtomicBoolean(false)
+        val maxConcurrentInstallingStates = AtomicInteger(0)
+
+        lateinit var coordinator: DownloadCoordinator
+        val installer = SessionInstaller(
+            context = null,
+            installLog = installLog,
+            prefs = prefs,
+            packageInstallerFallbackOverride = { id, _, _ ->
+                val cur = activeInstalls.incrementAndGet()
+                maxConcurrentInstalls.accumulateAndGet(cur, ::maxOf)
+                try {
+                    installedOrder += id
+                    val tasksSnapshot = coordinator.activeTasksFlow.value.values
+                    val installingCount = tasksSnapshot.count { it.isInstalling && !it.isSaveOnly }
+                    maxConcurrentInstallingStates.accumulateAndGet(installingCount, ::maxOf)
+                    if (installedOrder.size == 1) {
+                        firstInstallStarted.complete(Unit)
+                        releaseFirstInstall.await()
+                    }
+                    if (coordinator.activeTasksFlow.value.values.any { it.isWaitingForInstall }) {
+                        sawWaitingState.set(true)
+                    }
+                    delay(20)
+                    true
+                } finally {
+                    activeInstalls.decrementAndGet()
+                }
+            }
+        )
+
+        coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = Downloader(okHttp, okHttp),
+            installer = installer,
+            installLog = installLog,
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeContext),
+            prefs = prefs,
+            apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
+            repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
+            notificationManager = DownloadNotificationManager(fakeContext),
+            compatibilityCheckerOverride = { target ->
+                com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
+                    target = target,
+                    deviceSdkInt = 35,
+                    deviceSupportedAbis = listOf("arm64-v8a"),
+                    readSdkMetadata = { com.apkup.util.ApkSdkMetadata(minSdkVersion = 24, targetSdkVersion = 35) }
+                )
+            }
+        )
+
+        val batch = (801..805).map { id ->
+            AppUpdate(
+                id = id,
+                name = "Batch App $id",
+                packageName = "com.example.batch.app$id",
+                version = "2.0.$id",
+                oldVersion = "1.0.0",
+                versionCode = 200L + id,
+                oldVersionCode = 100L,
+                source = GitHubSource,
+                link = Link.Url("https://github.com/example/app$id/releases/download/v2/app.apk")
+            )
+        }
+
+        coordinator.enqueueBatch(batch)
+
+        // Wait until first installation starts, then wait until remaining downloads finish and enter waiting state
+        withTimeout(5_000L) { firstInstallStarted.await() }
+        val waitDeadline = System.currentTimeMillis() + 5_000L
+        while (coordinator.activeTasksFlow.value.values.count { it.isWaitingForInstall } < 4 &&
+            System.currentTimeMillis() < waitDeadline
+        ) {
+            delay(20)
+        }
+        assertEquals(
+            "Exactly 1 app should be actively installing while remaining 4 wait",
+            1,
+            coordinator.activeTasksFlow.value.values.count { it.isInstalling }
+        )
+        assertEquals(
+            "Remaining 4 finished downloads should be in isWaitingForInstall state",
+            4,
+            coordinator.activeTasksFlow.value.values.count { it.isWaitingForInstall }
+        )
+
+        // Enqueue a saveOnly export while install #1 is still blocked: it must bypass the install lock!
+        val saveOnlyUpdate = AppUpdate(
+            id = 899,
+            name = "Save Only App",
+            packageName = "com.example.saveonly",
+            version = "1.0.0",
+            oldVersion = "0.9.0",
+            versionCode = 10L,
+            oldVersionCode = 9L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/saveonly/releases/download/v1/app.apk")
+        )
+        val saveOnlyFinished = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeout(5_000L) {
+                installLog.status().first { it.id == 899 }
+            }
+        }
+        coordinator.enqueue(saveOnlyUpdate, saveOnly = true)
+        val saveStatus = saveOnlyFinished.await()
+        assertEquals(899, saveStatus.id)
+        assertTrue("saveOnly status should be tagged isSaveOnly", saveStatus.isSaveOnly)
+        assertFalse("saveOnly task must not enter installer.installParts", installedOrder.contains(899))
+
+        // Release install #1 and wait for the rest of the batch to finish in taskOrder
+        releaseFirstInstall.complete(Unit)
+        val doneDeadline = System.currentTimeMillis() + 5_000L
+        while (coordinator.activeTasksFlow.value.isNotEmpty() && System.currentTimeMillis() < doneDeadline) {
+            delay(20)
+        }
+
+        assertTrue("All batch tasks should complete cleanly", coordinator.activeTasksFlow.value.isEmpty())
+        assertTrue("Parallel downloads should exceed 1 and never exceed 3 (actual=${maxConcurrentDownloads.get()})", maxConcurrentDownloads.get() in 2..3)
+        assertEquals("Never more than 1 concurrent installation", 1, maxConcurrentInstalls.get())
+        assertEquals("Never more than 1 task marked isInstalling simultaneously", 1, maxConcurrentInstallingStates.get())
+        assertTrue("Waiting-for-install state should have been observed", sawWaitingState.get())
+        assertEquals(5, installedOrder.size)
+        val remainingOrder = installedOrder.drop(1)
+        assertEquals("Waiting tasks must install strictly in taskOrder", remainingOrder.sorted(), remainingOrder)
+    }
+
+    @Test
+    fun `SessionInstaller starts timeout only after acquiring installMutex`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val installLog = InstallLog()
+        val firstAcquired = CompletableDeferred<Unit>()
+        val installer = SessionInstaller(
+            context = null,
+            installLog = installLog,
+            prefs = prefs,
+            packageInstallerTimeoutMs = 220L,
+            packageInstallerFallbackOverride = { id, _, _ ->
+                when (id) {
+                    1 -> {
+                        firstAcquired.complete(Unit)
+                        delay(160L)
+                        true
+                    }
+                    2 -> {
+                        // Waited ~160ms for lock, then runs 140ms (total > 220ms, own session < 220ms)
+                        delay(140L)
+                        true
+                    }
+                    else -> {
+                        // Exceeds own 220ms timeout after acquiring lock
+                        delay(360L)
+                        true
+                    }
+                }
+            }
+        )
+
+        val part = { listOf(InstallPart("base.apk", 3L) { ByteArrayInputStream("APK".toByteArray()) }) }
+        val job1 = async(Dispatchers.IO) { installer.installParts(1, "com.example.one", part()) }
+        withTimeout(2_000L) { firstAcquired.await() }
+        val job2 = async(Dispatchers.IO) { installer.installParts(2, "com.example.two", part()) }
+
+        assertTrue("First install should succeed within timeout", job1.await())
+        assertTrue("Queued second install must not burn timeout while waiting for installMutex", job2.await())
+
+        val timedOut = installer.installParts(3, "com.example.slow", part())
+        assertFalse("Install exceeding timeout after acquiring lock must fail", timedOut)
+    }
+
+    @Test
+    fun `SessionInstaller serializes installParts and installPartsSilently with single Shizuku permission prompt`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply { useShizukuInstaller.put(true) }
+        val installLog = InstallLog()
+        val granted = AtomicBoolean(false)
+        val permissionPrompts = AtomicInteger(0)
+        val activeShizuku = AtomicInteger(0)
+        val maxConcurrentShizuku = AtomicInteger(0)
+        val firstStarted = CompletableDeferred<Unit>()
+
+        val bridge = object : ShizukuBridge {
+            override fun isPackageInstalled() = true
+            override fun pingBinder() = true
+            override fun isPermissionGranted() = granted.get()
+            override fun requestPermission(requestCode: Int) = Unit
+            override fun observeEvents(onPermissionResult: (Boolean) -> Unit, onBinderChanged: () -> Unit): () -> Unit = {}
+            override suspend fun awaitPermissionResult(timeoutMs: Long): Boolean {
+                permissionPrompts.incrementAndGet()
+                firstStarted.complete(Unit)
+                delay(70L)
+                granted.set(true)
+                return true
+            }
+            override fun executeShizukuInstall(id: Int, packageName: String, parts: List<InstallPart>, allowDowngrade: Boolean): Boolean {
+                val cur = activeShizuku.incrementAndGet()
+                maxConcurrentShizuku.accumulateAndGet(cur, ::maxOf)
+                try {
+                    Thread.sleep(60L)
+                    return true
+                } finally {
+                    activeShizuku.decrementAndGet()
+                }
+            }
+        }
+
+        val installer = SessionInstaller(
+            context = null,
+            installLog = installLog,
+            prefs = prefs,
+            shizukuBridgeOverride = bridge
+        )
+        val part = { listOf(InstallPart("base.apk", 3L) { ByteArrayInputStream("APK".toByteArray()) }) }
+
+        val first = async(Dispatchers.IO) { installer.installParts(701, "com.example.s1", part()) }
+        withTimeout(2_000L) { firstStarted.await() }
+        val second = async(Dispatchers.IO) { installer.installParts(702, "com.example.s2", part()) }
+        val silent = async(Dispatchers.IO) { installer.installPartsSilently(703, "com.example.s3", part()) }
+
+        val results = awaitAll(first, second, silent)
+        assertEquals(listOf(true, true, true), results)
+        assertEquals("Shizuku permission must be requested at most once", 1, permissionPrompts.get())
+        assertEquals("Shizuku pm installs must never overlap across callers", 1, maxConcurrentShizuku.get())
+    }
+
+    @Test
+    fun `RootInstaller serializes executeRootInstall with rootInstallLock without blocking probes and unlocks on error`() {
+        val activeSuInstalls = AtomicInteger(0)
+        val maxConcurrentSuInstalls = AtomicInteger(0)
+        val firstInstallEntered = CountDownLatch(1)
+        val allowFirstInstallFinish = CountDownLatch(1)
+        val probeCompletedWhileLocked = AtomicBoolean(false)
+
+        val executor = object : RootShellExecutor {
+            override fun runProbeCommand(command: String, timeoutSeconds: Long): RootCommandOutput =
+                RootCommandOutput(0, "uid=0(root)")
+
+            override fun runCommand(command: String): RootCommandOutput {
+                if (command.startsWith("pm install-create")) {
+                    val cur = activeSuInstalls.incrementAndGet()
+                    maxConcurrentSuInstalls.accumulateAndGet(cur, ::maxOf)
+                    if (command.contains("-S 11")) {
+                        firstInstallEntered.countDown()
+                        allowFirstInstallFinish.await(3, TimeUnit.SECONDS)
+                        return RootCommandOutput(0, "Success: created install session [101]")
+                    }
+                    if (command.contains("-S 13")) {
+                        activeSuInstalls.decrementAndGet()
+                        throw IllegalStateException("Simulated su crash")
+                    }
+                    return RootCommandOutput(0, "Success: created install session [102]")
+                }
+                if (command.startsWith("pm install-commit")) {
+                    Thread.sleep(30L)
+                    activeSuInstalls.decrementAndGet()
+                    return RootCommandOutput(0, "Success")
+                }
+                return RootCommandOutput(0, "Success")
+            }
+
+            override fun pipeToCommand(command: String, input: InputStream): RootCommandOutput {
+                val _ = input.readBytes()
+                return RootCommandOutput(0, "Success")
+            }
+        }
+
+        val rootInstaller = RootInstaller(shellExecutor = executor)
+        val results = CopyOnWriteArrayList<Pair<String, Boolean>>()
+
+        val t1 = Thread {
+            val file = tempFolder.newFile("root_11.apk").apply { writeBytes(ByteArray(11) { 1 }) }
+            val res = rootInstaller.executeRootInstall(
+                packageName = "com.example.root.one",
+                parts = listOf(InstallPart("base.apk", file.length(), backingFile = file) { file.inputStream() })
+            )
+            results += "one" to res.success
+        }
+        val t2 = Thread {
+            val file = tempFolder.newFile("root_13.apk").apply { writeBytes(ByteArray(13) { 2 }) }
+            val res = rootInstaller.executeRootInstall(
+                packageName = "com.example.root.fail",
+                parts = listOf(InstallPart("base.apk", file.length(), backingFile = file) { file.inputStream() })
+            )
+            results += "fail" to res.success
+        }
+        val t3 = Thread {
+            val file = tempFolder.newFile("root_15.apk").apply { writeBytes(ByteArray(15) { 3 }) }
+            val res = rootInstaller.executeRootInstall(
+                packageName = "com.example.root.three",
+                parts = listOf(InstallPart("base.apk", file.length(), backingFile = file) { file.inputStream() })
+            )
+            results += "three" to res.success
+        }
+
+        t1.start()
+        assertTrue("First root install should enter shell executor", firstInstallEntered.await(3, TimeUnit.SECONDS))
+
+        // While rootInstallLock is held, isRootAvailable (rootProbeLock) must NOT block
+        val probeThread = Thread {
+            if (rootInstaller.isRootAvailable(forceRefresh = true)) {
+                probeCompletedWhileLocked.set(true)
+            }
+        }
+        probeThread.start()
+        probeThread.join(1_500L)
+        assertTrue("isRootAvailable must not block on rootInstallLock", probeCompletedWhileLocked.get())
+
+        t2.start()
+        t3.start()
+        Thread.sleep(60L)
+        allowFirstInstallFinish.countDown()
+
+        t1.join(5_000L)
+        t2.join(5_000L)
+        t3.join(5_000L)
+
+        assertEquals("su install commands must run strictly sequentially", 1, maxConcurrentSuInstalls.get())
+        val map = results.toMap()
+        assertEquals(true, map["one"])
+        assertEquals(false, map["fail"])
+        assertEquals(true, map["three"])
+    }
+
+    @Test
+    fun `InstallLog cancelCurrentInstall and DownloadCoordinator cancelTask isolate cancellation to target app`() = runBlocking {
+        // Part A: InstallLog targeted cancellation & resetAttempt isolation
+        val log = InstallLog()
+        val logStatuses = CopyOnWriteArrayList<AppInstallStatus>()
+        val collector = launch(Dispatchers.Unconfined) {
+            log.status().collect { logStatuses += it }
+        }
+        log.beginInstall(901)
+        log.resetAttempt(902)
+        assertEquals("resetAttempt during parallel download must not clobber currentInstallId", 901, log.currentInstallId)
+
+        assertTrue(log.cancelInstall(902, snack = false))
+        assertEquals("Cancelling non-active task 902 must leave currentInstallId at 901", 901, log.currentInstallId)
+
+        log.cancelCurrentInstall()
+        assertEquals("cancelCurrentInstall must clear currentInstallId", 0, log.currentInstallId)
+        assertTrue(log.emitStatus(AppInstallStatus(success = true, id = 903, snack = true)))
+        collector.cancel()
+        assertEquals(listOf(902 to false, 901 to false, 903 to true), logStatuses.map { it.id to it.success })
+
+        // Part B: DownloadCoordinator.cancelTask(id) removes only the cancelled waiting task
+        val baseDir = tempFolder.newFolder("w5_cancel_base")
+        val cacheDir = tempFolder.newFolder("w5_cancel_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val apkBytes = buildMinimalValidApkBytes()
+        // Pre-stage 911 in cache so it starts installing immediately while 912 and 913 download and queue behind it
+        val staging911 = DownloadStorageManager.getStagingDir(fakeContext, 911).apply { mkdirs() }
+        File(staging911, "base.apk").writeBytes(apkBytes)
+        Downloader.markStagingReady(staging911, 200L + 911)
+
+        val okHttp = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Thread.sleep(40)
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(apkBytes.toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                    .build()
+            }
+            .build()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val coordLog = InstallLog()
+        val firstInstallEntered = CompletableDeferred<Unit>()
+        val releaseFirstInstall = CompletableDeferred<Unit>()
+        val installedIds = CopyOnWriteArrayList<Int>()
+
+        val installer = SessionInstaller(
+            context = null,
+            installLog = coordLog,
+            prefs = prefs,
+            packageInstallerFallbackOverride = { id, _, _ ->
+                installedIds += id
+                if (id == 911) {
+                    firstInstallEntered.complete(Unit)
+                    releaseFirstInstall.await()
+                }
+                true
+            }
+        )
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = Downloader(okHttp, okHttp),
+            installer = installer,
+            installLog = coordLog,
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeContext),
+            prefs = prefs,
+            apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
+            repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
+            notificationManager = DownloadNotificationManager(fakeContext),
+            compatibilityCheckerOverride = { target ->
+                com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
+                    target = target,
+                    deviceSdkInt = 35,
+                    deviceSupportedAbis = listOf("arm64-v8a"),
+                    readSdkMetadata = { com.apkup.util.ApkSdkMetadata(minSdkVersion = 24, targetSdkVersion = 35) }
+                )
+            }
+        )
+
+        val batch = listOf(911, 912, 913).map { id ->
+            AppUpdate(
+                id = id,
+                name = "Cancel App $id",
+                packageName = "com.example.cancel.app$id",
+                version = "2.0.0",
+                oldVersion = "1.0.0",
+                versionCode = 200L + id,
+                oldVersionCode = 100L,
+                source = GitHubSource,
+                link = Link.Url("https://github.com/example/cancel$id/releases/download/v2/app.apk")
+            )
+        }
+        coordinator.enqueueBatch(batch)
+
+        withTimeout(5_000L) { firstInstallEntered.await() }
+        val waitDeadline = System.currentTimeMillis() + 3_000L
+        while (coordinator.activeTasksFlow.value.values.count { it.isWaitingForInstall } < 2 &&
+            System.currentTimeMillis() < waitDeadline
+        ) {
+            delay(20)
+        }
+
+        // Cancel waiting task 912 while 911 is actively installing
+        coordinator.cancelTask(912)
+        assertFalse("Cancelled task 912 must be removed immediately", coordinator.activeTasksFlow.value.containsKey(912))
+        assertTrue("Active install 911 must remain intact", coordinator.activeTasksFlow.value[911]?.isInstalling == true)
+        assertTrue("Waiting task 913 must remain intact", coordinator.activeTasksFlow.value[913]?.isWaitingForInstall == true)
+
+        releaseFirstInstall.complete(Unit)
+        val finishDeadline = System.currentTimeMillis() + 5_000L
+        while (coordinator.activeTasksFlow.value.isNotEmpty() && System.currentTimeMillis() < finishDeadline) {
+            delay(20)
+        }
+
+        assertTrue(coordinator.activeTasksFlow.value.isEmpty())
+        assertEquals("Only 911 and 913 must be installed; cancelled 912 must be skipped", listOf(911, 913), installedIds.toList())
+    }
 
     private fun createStubResources(): Resources {
         @Suppress("DEPRECATION")

@@ -1950,7 +1950,10 @@ internal fun UpdatesHeroBanner(
 		return
 	}
 	if (activeTasks.isNotEmpty()) {
-		val currentTask = activeTasks.firstOrNull { !it.isQueued || it.isInstalling } ?: activeTasks.first()
+		val currentTask = activeTasks.firstOrNull { it.isInstalling }
+			?: activeTasks.firstOrNull { !it.isQueued && !it.isWaitingForInstall }
+			?: activeTasks.firstOrNull { it.isWaitingForInstall }
+			?: activeTasks.first()
 		val currentAppName = currentTask.appName.ifBlank {
 			context.getAppName(currentTask.packageName).ifBlank { currentTask.packageName }
 		}
@@ -1959,6 +1962,7 @@ internal fun UpdatesHeroBanner(
 		val liveSubtitle = when {
 			currentTask.isInstalling && currentTask.isSaveOnly -> "$currentAppName • ${stringResource(R.string.queue_status_saving)}"
 			currentTask.isInstalling -> "$currentAppName • ${stringResource(R.string.queue_status_installing)}"
+			currentTask.isWaitingForInstall -> "$currentAppName • ${stringResource(R.string.queue_status_waiting_install)}"
 			currentTask.isResolvingLink && currentTask.progress == 0L ->
 				"$currentAppName • ${stringResource(R.string.queue_status_resolving_apkmirror)}"
 			currentTask.total > 0L && currentTask.progress > 0L -> {
@@ -2521,6 +2525,7 @@ private fun ActiveQueueBottomSheet(
 					val statusLabel = when {
 						task.isInstalling && task.isSaveOnly -> stringResource(R.string.queue_status_saving)
 						task.isInstalling -> stringResource(R.string.queue_status_installing)
+						task.isWaitingForInstall -> stringResource(R.string.queue_status_waiting_install)
 						task.isResolvingLink && task.progress == 0L -> stringResource(R.string.queue_status_resolving_apkmirror)
 						task.isQueued && task.progress == 0L -> stringResource(R.string.queue_status_waiting)
 						task.total > 0L && task.progress > 0L -> {
@@ -3159,7 +3164,7 @@ private fun LiveInstallStepperPill(
 ) {
 	val activeStage = when {
 		liveTask?.isInstalling == true -> 3
-		isCachedReady || (liveTask != null && liveTask.total > 0L && liveTask.progress >= liveTask.total) -> 2
+		liveTask?.isWaitingForInstall == true || isCachedReady || (liveTask != null && liveTask.total > 0L && liveTask.progress >= liveTask.total) -> 2
 		liveTask != null && !liveTask.isQueued && !liveTask.isResolvingLink -> 1
 		isInstalling && liveTask == null -> 3
 		isQueued -> 0
@@ -4113,6 +4118,7 @@ internal fun UpdateCard(
 				val cardProgressLabel = when {
 					liveTask?.isInstalling == true && isSaveOnlyTask -> stringResource(R.string.queue_status_saving)
 					liveTask?.isInstalling == true -> stringResource(R.string.queue_status_installing)
+					liveTask?.isWaitingForInstall == true -> stringResource(R.string.queue_status_waiting_install)
 					liveTask?.isResolvingLink == true && effProgress == 0L -> stringResource(R.string.queue_status_resolving_apkmirror)
 					effQueued && !effInstalling -> stringResource(R.string.queued_update)
 					effTotal > 0L && effProgress > 0L -> {
