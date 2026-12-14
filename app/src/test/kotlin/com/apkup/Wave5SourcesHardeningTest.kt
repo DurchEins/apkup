@@ -990,6 +990,346 @@ class Wave5SourcesHardeningTest {
         assertEquals(validSha, ApkIntegrityVerifier.computeFileSha256(File(cacheDir, "index-v1.json")))
     }
 
+    @Test
+    fun `V1 HTTP 503 preserves verified disk cache and falls back to cached index`() = runBlocking {
+        val workDir = tempFolder.newFolder("v1_503_work")
+        val certKp = generateSigningCert("v1503", workDir)
+        val cacheDir = tempFolder.newFolder("v1_503_cache")
+        val prefs = Prefs(InMemoryPrefsBackend())
+
+        val validV1Json = """
+            {
+              "repo": {"timestamp": 1700005000000, "name": "Mirror V1 Repo"},
+              "packages": {
+                "com.example.v1cache": [
+                  {
+                    "apkName": "v1cache_5.apk",
+                    "versionName": "5.0",
+                    "versionCode": 50,
+                    "hash": "${"a".repeat(64)}",
+                    "hashType": "sha256",
+                    "signer": "${"b".repeat(64)}"
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val validSha = sha256Hex(validV1Json.toByteArray(Charsets.UTF_8))
+        val validJar = buildSignedJar(certKp, "index-v1.json", validV1Json, workDir)
+
+        var serveOutage = false
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val path = req.url.encodedPath
+                when {
+                    path.endsWith("/entry.jar") -> textResponse(req, 404, "")
+                    path.endsWith("/index-v1.jar") -> {
+                        if (serveOutage) {
+                            textResponse(req, 503, "Service Unavailable")
+                        } else {
+                            byteResponse(req, 200, validJar, "\"v1-ok\"")
+                        }
+                    }
+                    else -> textResponse(req, 404, "")
+                }
+            }
+            .build()
+
+        val repo = IzzyOnDroidRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            cacheDirectory = cacheDir,
+            repoBaseUrl = "https://v1outage.example.org/fdroid/repo",
+            repoFingerprint = certKp.fingerprint
+        )
+
+        val installed = listOf(
+            AppInstalled(
+                name = "V1 Cache App",
+                packageName = "com.example.v1cache",
+                version = "1.0",
+                versionCode = 1L,
+                signatureSha256 = "b".repeat(64)
+            )
+        )
+
+        val initialResult = repo.updates(installed).first()
+        assertEquals(1, initialResult.updates.size)
+        assertEquals(50L, initialResult.updates.single().versionCode)
+        assertEquals(validSha, ApkIntegrityVerifier.computeFileSha256(File(cacheDir, "index-v1.json")))
+
+        // Mirror returns HTTP 503: verified index-v1.json must be preserved and served via disk cache fallback
+        repo.invalidateMemoryCache()
+        serveOutage = true
+        val fallbackResult = repo.updates(installed).first()
+        assertEquals(0, fallbackResult.failedRequests)
+        assertEquals(1, fallbackResult.updates.size)
+        assertEquals(50L, fallbackResult.updates.single().versionCode)
+        assertTrue(File(cacheDir, "index-v1.json").isFile)
+        assertEquals(validSha, ApkIntegrityVerifier.computeFileSha256(File(cacheDir, "index-v1.json")))
+    }
+
+    @Test
+    fun `V2 download failure defers timestamp persistence and allows slightly older V1 fallback`() = runBlocking {
+        val workDir = tempFolder.newFolder("v2_fail_v1_fallback")
+        val certKp = generateSigningCert("v2failv1", workDir)
+        val cacheDir = tempFolder.newFolder("v2_fail_v1_cache")
+        val prefs = Prefs(InMemoryPrefsBackend())
+
+        val v2DummySha = "c".repeat(64)
+        val entryJson = """
+            {
+              "timestamp": 1700005000000,
+              "version": 20002,
+              "index": {"name": "/index-v2.json", "sha256": "$v2DummySha", "size": 1234}
+            }
+        """.trimIndent()
+        val entryJar = buildSignedJar(certKp, "entry.json", entryJson, workDir)
+
+        val v1Json = """
+            {
+              "repo": {"timestamp": 1700004000000, "name": "Fallback V1 Repo"},
+              "packages": {
+                "com.example.v1fallback": [
+                  {
+                    "apkName": "v1fallback_42.apk",
+                    "versionName": "4.2",
+                    "versionCode": 42,
+                    "hash": "${"a".repeat(64)}",
+                    "hashType": "sha256",
+                    "signer": "${"b".repeat(64)}"
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val v1Jar = buildSignedJar(certKp, "index-v1.json", v1Json, workDir)
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val path = req.url.encodedPath
+                when {
+                    path.endsWith("/entry.jar") -> byteResponse(req, 200, entryJar, "\"entry-ok\"")
+                    path.endsWith("/index-v2.json") -> textResponse(req, 503, "Mirror temporarily unavailable")
+                    path.endsWith("/index-v1.jar") -> byteResponse(req, 200, v1Jar, "\"v1-ok\"")
+                    else -> textResponse(req, 404, "")
+                }
+            }
+            .build()
+
+        val repo = IzzyOnDroidRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            cacheDirectory = cacheDir,
+            repoBaseUrl = "https://v2fallback.example.org/fdroid/repo",
+            repoFingerprint = certKp.fingerprint
+        )
+        val repoId = repo.resolveActiveRepos().single().id
+
+        val installed = listOf(
+            AppInstalled(
+                name = "V1 Fallback App",
+                packageName = "com.example.v1fallback",
+                version = "1.0",
+                versionCode = 1L,
+                signatureSha256 = "b".repeat(64)
+            )
+        )
+
+        val result = repo.updates(installed).first()
+        assertEquals(0, result.failedRequests)
+        assertEquals(1, result.updates.size)
+        assertEquals(42L, result.updates.single().versionCode)
+        assertEquals(1700004000000L, prefs.getFDroidRepoTimestamp(repoId))
+    }
+
+    @Test
+    fun `V2 entry jar rollback still fails closed without V1 or disk cache fallback`() = runBlocking {
+        val workDir = tempFolder.newFolder("v2_entry_rollback")
+        val certKp = generateSigningCert("v2rb", workDir)
+        val cacheDir = tempFolder.newFolder("v2_entry_rb_cache")
+        val prefs = Prefs(InMemoryPrefsBackend())
+
+        val rollbackEntryJson = """
+            {
+              "timestamp": 1700003000000,
+              "version": 20002,
+              "index": {"name": "/index-v2.json", "sha256": "${"c".repeat(64)}", "size": 500}
+            }
+        """.trimIndent()
+        val rollbackEntryJar = buildSignedJar(certKp, "entry.json", rollbackEntryJson, workDir)
+
+        val v1Json = """
+            {
+              "repo": {"timestamp": 1700006000000, "name": "V1 Should Not Run"},
+              "packages": {
+                "com.example.rb": [
+                  {
+                    "apkName": "rb_2.apk",
+                    "versionName": "2.0",
+                    "versionCode": 20,
+                    "hash": "${"a".repeat(64)}",
+                    "hashType": "sha256",
+                    "signer": "${"b".repeat(64)}"
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val v1Sha = sha256Hex(v1Json.toByteArray(Charsets.UTF_8))
+        val v1Jar = buildSignedJar(certKp, "index-v1.json", v1Json, workDir)
+        File(cacheDir, "index-v1.json").writeText(v1Json)
+        File(cacheDir, "index.meta").writeText("\"v1-cached\"\n\n$v1Sha\nv1\n$v1Sha\n1700005000000")
+
+        val v1Calls = AtomicInteger(0)
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val path = req.url.encodedPath
+                when {
+                    path.endsWith("/entry.jar") -> byteResponse(req, 200, rollbackEntryJar, "\"entry-rb\"")
+                    path.endsWith("/index-v1.jar") -> {
+                        v1Calls.incrementAndGet()
+                        byteResponse(req, 200, v1Jar, "\"v1-ok\"")
+                    }
+                    else -> textResponse(req, 404, "")
+                }
+            }
+            .build()
+
+        val repo = IzzyOnDroidRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            cacheDirectory = cacheDir,
+            repoBaseUrl = "https://v2rollback.example.org/fdroid/repo",
+            repoFingerprint = certKp.fingerprint
+        )
+        val repoId = repo.resolveActiveRepos().single().id
+        prefs.recordFDroidRepoTimestamp(repoId, 1700005000000L)
+
+        val installed = listOf(
+            AppInstalled(
+                name = "Rollback App",
+                packageName = "com.example.rb",
+                version = "1.0",
+                versionCode = 1L,
+                signatureSha256 = "b".repeat(64)
+            )
+        )
+
+        val result = repo.updates(installed).first()
+        assertEquals(0, result.updates.size)
+        assertTrue(result.failedRequests >= 1)
+        assertEquals(0, v1Calls.get())
+        assertEquals(1700005000000L, prefs.getFDroidRepoTimestamp(repoId))
+    }
+
+    @Test
+    fun `Successful V2 fetch and local cache reuse persist verified timestamp after index verification`() = runBlocking {
+        val workDir = tempFolder.newFolder("v2_ts_persist")
+        val certKp = generateSigningCert("v2ts", workDir)
+        val cacheDir = tempFolder.newFolder("v2_ts_cache")
+        val prefs = Prefs(InMemoryPrefsBackend())
+
+        val validV2Json = """
+            {
+              "repo": {"timestamp": 1700005000000, "version": 20002, "name": {"en-US": "V2 Persist Repo"}},
+              "packages": {
+                "com.example.v2persist": {
+                  "metadata": {"name": {"en-US": "V2 Persist App"}},
+                  "versions": {
+                    "v3": {
+                      "file": {"name": "/v2persist_3.apk", "sha256": "${"a".repeat(64)}", "size": 999},
+                      "manifest": {"versionName": "3.0", "versionCode": 30, "signer": {"sha256": ["${"b".repeat(64)}"]}}
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        val validSha = sha256Hex(validV2Json.toByteArray(Charsets.UTF_8))
+
+        val entryJar1 = buildSignedJar(
+            certKp,
+            "entry.json",
+            """{"timestamp":1700005000000,"version":20002,"index":{"name":"/index-v2.json","sha256":"$validSha","size":${validV2Json.length}}}""",
+            workDir
+        )
+        val entryJar2 = buildSignedJar(
+            certKp,
+            "entry.json",
+            """{"timestamp":1700006000000,"version":20002,"index":{"name":"/index-v2.json","sha256":"$validSha","size":${validV2Json.length}}}""",
+            workDir
+        )
+
+        var serveSecondEntry = false
+        val indexV2Calls = AtomicInteger(0)
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val path = req.url.encodedPath
+                when {
+                    path.endsWith("/entry.jar") -> {
+                        if (serveSecondEntry) {
+                            byteResponse(req, 200, entryJar2, "\"etag-2\"")
+                        } else {
+                            byteResponse(req, 200, entryJar1, "\"etag-1\"")
+                        }
+                    }
+                    path.endsWith("/index-v2.json") -> {
+                        indexV2Calls.incrementAndGet()
+                        textResponse(req, 200, validV2Json)
+                    }
+                    else -> textResponse(req, 404, "")
+                }
+            }
+            .build()
+
+        val repo = IzzyOnDroidRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            cacheDirectory = cacheDir,
+            repoBaseUrl = "https://v2persist.example.org/fdroid/repo",
+            repoFingerprint = certKp.fingerprint
+        )
+        val repoId = repo.resolveActiveRepos().single().id
+
+        val installed = listOf(
+            AppInstalled(
+                name = "V2 Persist App",
+                packageName = "com.example.v2persist",
+                version = "1.0",
+                versionCode = 1L,
+                signatureSha256 = "b".repeat(64)
+            )
+        )
+
+        val firstResult = repo.updates(installed).first()
+        assertEquals(1, firstResult.updates.size)
+        assertEquals(30L, firstResult.updates.single().versionCode)
+        assertEquals(1, indexV2Calls.get())
+        assertEquals(1700005000000L, prefs.getFDroidRepoTimestamp(repoId))
+
+        // Second fetch: new entry.jar timestamp with matching index-v2.json SHA hits local cache reuse path
+        repo.invalidateMemoryCache()
+        serveSecondEntry = true
+        val secondResult = repo.updates(installed).first()
+        assertEquals(1, secondResult.updates.size)
+        assertEquals(30L, secondResult.updates.single().versionCode)
+        assertEquals(1, indexV2Calls.get())
+        assertEquals(1700006000000L, prefs.getFDroidRepoTimestamp(repoId))
+    }
+
     // =========================================================================
     // 5. F-Droid Package Selection, V2 Multi-Signer & Language Delimiters, Custom Repo Dedupe
     // =========================================================================
