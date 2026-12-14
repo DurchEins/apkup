@@ -10,6 +10,12 @@
     "devModeTitle": "⚡ Modo desarrollador de ApkUp",
     "closeHudAria": "Cerrar panel de desarrollo"
   },
+  "statusLabels": {
+    "supported": "Compatible",
+    "partial": "Parcialmente compatible",
+    "unsupported": "No compatible",
+    "warning": "Advertencia"
+  },
   "nav": {
     "homeAria": "Inicio de ApkUp",
     "primaryAria": "Navegación principal",

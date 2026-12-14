@@ -70,6 +70,7 @@ const supportedRows = loadSupportedVersions();
           <p>{s.supportedLead}</p>
           <DataTable
             caption={s.supportedTitle}
+            lang={lang}
             wrapClass="sec-table-wrap"
             tableClass="sec-table"
             columns={[
@@ -86,6 +87,7 @@ const supportedRows = loadSupportedVersions();
                   badge: {
                     text: row.supported ? s.statusSupported : s.statusEol,
                     class: `pill-badge ${row.supported ? 'pill-emerald' : 'pill-danger'}`,
+                    status: 'decorative',
                   },
                 },
               ],

@@ -178,6 +178,19 @@ function stripTags(str) {
   return str.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+const STATUS_GLYPH_RE = /[✓◐✕⚠]/;
+
+function stripAriaHiddenElements(fragment) {
+  let prev = '';
+  let current = fragment;
+  const ariaHiddenRe = /<([a-z][a-z0-9-]*)\b[^>]*\baria-hidden=(["'])true\2[^>]*>[\s\S]*?<\/\1>/gi;
+  while (current !== prev) {
+    prev = current;
+    current = current.replace(ariaHiddenRe, '');
+  }
+  return current;
+}
+
 function checkScopedThemeSelectors() {
   const astroFiles = walk(srcDir, '.astro');
   for (const file of astroFiles) {
@@ -277,12 +290,15 @@ function auditHtmlFiles() {
       errors.push(`${rel}: Positive tabindex found (disrupts keyboard order)`);
     }
 
-    // Disallow interactive controls nested inside <summary> or <button> or <a>
+    // Disallow interactive controls, headings, or div containers nested inside <summary>
     const summaryRegex = /<summary\b[^>]*>([\s\S]*?)<\/summary>/gi;
     let sm;
     while ((sm = summaryRegex.exec(html)) !== null) {
       if (/<(a|button)\b/i.test(sm[1])) {
         errors.push(`${rel}: Nested interactive <a|button> inside <summary>`);
+      }
+      if (/<(h[1-6]|div)\b/i.test(sm[1])) {
+        errors.push(`${rel}: Nested heading (<h1-h6>) or <div> inside <summary>`);
       }
     }
 
@@ -325,22 +341,73 @@ function auditHtmlFiles() {
       }
     }
 
-    // Check unlabelled visible text/url/search inputs
-    const labelForIds = new Set();
-    const labelRegex = /<label\b[^>]*\bfor="([^"]+)"/gi;
+    // Check unlabelled visible inputs/textareas and hidden (.sr-only) labels on visible fields
+    const labelInfoByFor = new Map();
+    const labelRegex = /<label\b([^>]*)>/gi;
     let lm;
-    while ((lm = labelRegex.exec(html)) !== null) labelForIds.add(lm[1]);
+    while ((lm = labelRegex.exec(html)) !== null) {
+      const lAttrs = lm[1];
+      const forMatch = lAttrs.match(/\bfor="([^"]+)"/i);
+      if (!forMatch) continue;
+      const classMatch = lAttrs.match(/\bclass="([^"]*)"/i);
+      const isSrOnly = Boolean(classMatch && /\bsr-only\b/.test(classMatch[1]));
+      const prev = labelInfoByFor.get(forMatch[1]);
+      labelInfoByFor.set(forMatch[1], {
+        hasVisible: (prev?.hasVisible || false) || !isSrOnly,
+        hasSrOnly: (prev?.hasSrOnly || false) || isSrOnly,
+      });
+    }
 
-    const inputRegex = /<input\b([^>]*)>/gi;
-    let ipm;
-    while ((ipm = inputRegex.exec(html)) !== null) {
-      const attrs = ipm[1];
-      if (/\btype="hidden"/i.test(attrs) || /\bhidden\b/i.test(attrs)) continue;
+    const fieldRegex = /<(input|textarea)\b([^>]*)>/gi;
+    let fm;
+    while ((fm = fieldRegex.exec(html)) !== null) {
+      const tag = fm[1].toLowerCase();
+      const attrs = fm[2];
+      if ((tag === 'input' && /\btype="hidden"/i.test(attrs)) || /\bhidden\b/i.test(attrs)) continue;
+      const controlClassMatch = attrs.match(/\bclass="([^"]*)"/i);
+      const isControlSrOnly = Boolean(controlClassMatch && /\bsr-only\b/.test(controlClassMatch[1]));
       const idMatch = attrs.match(/\bid="([^"]+)"/i);
-      const hasFor = idMatch && labelForIds.has(idMatch[1]);
+      const labelInfo = idMatch ? labelInfoByFor.get(idMatch[1]) : undefined;
+      const hasFor = Boolean(labelInfo);
       const hasAria = /\baria-label="[^"]+"/i.test(attrs) || /\baria-labelledby="[^"]+"/i.test(attrs);
       if (!hasFor && !hasAria) {
-        errors.push(`${rel}: Unlabelled <input ${attrs.slice(0, 80)}>`);
+        errors.push(`${rel}: Unlabelled <${tag} ${attrs.slice(0, 80)}>`);
+      }
+      if (!isControlSrOnly && labelInfo && !labelInfo.hasVisible && labelInfo.hasSrOnly) {
+        errors.push(
+          `${rel}: Visible <${tag} id="${idMatch[1]}"> only has a .sr-only <label> (violates WCAG 3.3.2 visible label requirement)`
+        );
+      }
+      if (tag === 'textarea' && !isControlSrOnly && !(labelInfo && labelInfo.hasVisible)) {
+        errors.push(
+          `${rel}: Visible <textarea ${attrs.slice(0, 80)}> missing visible <label for="..."> (violates WCAG 3.3.2)`
+        );
+      }
+    }
+
+    // Check that status glyphs (✓, ◐, ✕, ⚠) in <td> cells are hidden with aria-hidden="true"
+    // and accompanied by a localized .sr-only label on comparison tables.
+    const isComparisonPage =
+      /(?:^|\/)compare\/index\.html$/i.test(rel) ||
+      /(?:^|\/)sideloading\/google-lock\/index\.html$/i.test(rel);
+    const tdRegex = /<td\b[^>]*>([\s\S]*?)<\/td>/gi;
+    let tdm;
+    while ((tdm = tdRegex.exec(html)) !== null) {
+      const tdInner = tdm[1];
+      const visibleContent = stripAriaHiddenElements(tdInner);
+      if (STATUS_GLYPH_RE.test(visibleContent)) {
+        errors.push(
+          `${rel}: Unlabelled status glyph outside aria-hidden="true" in <td>: "${stripTags(tdInner).slice(0, 80)}"`
+        );
+      } else if (isComparisonPage && STATUS_GLYPH_RE.test(tdInner)) {
+        const srMatch = tdInner.match(
+          /<span\b[^>]*\bclass="[^"]*\bsr-only\b[^"]*"[^>]*>([\s\S]*?)<\/span>/i
+        );
+        if (!srMatch || !stripTags(srMatch[1])) {
+          errors.push(
+            `${rel}: Status glyph in <td> missing non-empty .sr-only label: "${stripTags(tdInner).slice(0, 80)}"`
+          );
+        }
       }
     }
 
