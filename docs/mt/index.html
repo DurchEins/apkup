@@ -139,7 +139,24 @@ const cleanSubPath = "";
     } catch (e) {}
     if (dismiss) {
       dismiss.addEventListener('click', function () {
-        banner.hidden = true;
+        var hideBanner = function () {
+          banner.hidden = true;
+        };
+        if (window.__apkupHideWithFocus) {
+          window.__apkupHideWithFocus(
+            banner,
+            hideBanner,
+            [
+              document.querySelector('.site-header .brand'),
+              document.querySelector('.site-header a, .site-header button'),
+              document.getElementById('main-content'),
+              document.querySelector('.skip-link'),
+            ],
+            { preventScroll: true }
+          );
+        } else {
+          hideBanner();
+        }
         try {
           sessionStorage.setItem('apkup-kao-dismissed', '1');
         } catch (e) {}
@@ -408,13 +425,27 @@ v1.51.0 (269)
       });
     }
   })();
-</script> <section id="features" class="section" data-astro-cid-xaantaqn> <div class="container" data-astro-cid-xaantaqn> <div class="section-header" data-astro-cid-xaantaqn> <h2 class="section-title" data-astro-cid-xaantaqn>Mibni għal aġġornamenti bla xkiel u fiduċja kriptografika</h2> <p class="section-subtitle" data-astro-cid-xaantaqn>Użu nadif ta&#39; Material 3 Expressive fuq il-wiċċ, sostnut minn kontrolli tas-sigurtà verifikabbli u kontroll għal utenti avvanzati taħt.</p> </div> <div class="bento-grid" data-astro-cid-xaantaqn> <article class="bento-card has-spotlight bento-highlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <circle cx="12" cy="12" r="9" data-astro-cid-xaantaqn></circle> <path d="M3.6 9h16.8M3.6 15h16.8" data-astro-cid-xaantaqn></path> <path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-amber mono" data-astro-cid-xaantaqn>7+ Sorsi</span> </div> <h3 data-astro-cid-xaantaqn>Sejbien minn Bosta Sorsi bi Prijorità &amp; Iffissar</h3> <p data-astro-cid-xaantaqn>Iċċekkja għal aġġornamenti fuq Google Play, APKMirror (.apkm + riżerva Cloudflare), F-Droid Index V2 b&#39;differenzi RFC 7396, IzzyOnDroid, GitHub, GitLab (inkluż sottogruppi mdaħħla) u Codeberg / Forgejo self-hosted. Irranġa l-prijorità billi tkaxkar u waħħal apps individwali mar-repożitorju preferut tiegħek.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon emerald" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-emerald mono" data-astro-cid-xaantaqn>Shizuku / su</span> </div> <h3 data-astro-cid-xaantaqn>Installazzjonijiet Siekta fl-Isfond</h3> <p data-astro-cid-xaantaqn>Installazzjonijiet fl-isfond mingħajr intervent permezz ta&#39; Shizuku (mingħajr Root) jew Root fakultattiv (su), protetti b&#39;regoli ta&#39; Wi-Fi biss, waqt l-iċċarġjar biss u twieqi ta&#39; ħin attivi.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" data-astro-cid-xaantaqn></path> <path d="m9 12 2 2 4-4" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>apksig v2/v3</span> </div> <h3 data-astro-cid-xaantaqn>Verifika b&#39;Difiża f&#39;Saffi</h3> <p data-astro-cid-xaantaqn>Jivverifika ċ-ċertifikati tal-firma tal-APK mal-app installata, jivvalida d-digests SHA-256, jiċċekkja l-kompatibilità minSdk / ABI, jimblokka d-downgrades u jikkripta t-tokens permezz ta&#39; Google Tink AES-256-GCM.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon neutral" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" data-astro-cid-xaantaqn></path> <polyline points="7 10 12 15 17 10" data-astro-cid-xaantaqn></polyline> <line x1="12" y1="15" x2="12" y2="3" data-astro-cid-xaantaqn></line> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>Awto-Importazzjoni &amp; Stilel</span> </div> <h3 data-astro-cid-xaantaqn>Importazzjoni ta&#39; Obtainium, ObtainX &amp; Stilel</h3> <p data-astro-cid-xaantaqn>Importa awtomatikament backups ta&#39; ApkUp flimkien ma&#39; fajls ta&#39; Obtainium, ObtainX u App Watcher b&#39;tektika waħda, esporta l-konfigurazzjonijiet lura lejn JSON, jew ibdel ir-repożitorji tiegħek bi stilla fuq GitHub, GitLab &amp; Codeberg f&#39;apps segwiti.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon neutral" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" data-astro-cid-xaantaqn></path> <path d="M3 3v5h5" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>Rollback + SAF</span> </div> <h3 data-astro-cid-xaantaqn>Backups tar-Rollback, Lista ta&#39; Stennija &amp; Issejvja APK</h3> <p data-astro-cid-xaantaqn>Segwi apps mhux installati, agħmel backup tal-APKs eżistenti (inkluż splits) qabel taġġorna, żomm downloads ivverifikati f&#39;cache intelliġenti ta&#39; 24s u esporta pakketti .apk jew .apks lejn kwalunkwe folder SAF.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <rect x="3" y="3" width="18" height="18" rx="5" data-astro-cid-xaantaqn></rect> <path d="M8 12h8M12 8v8" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>M3 Expressive</span> </div> <h3 data-astro-cid-xaantaqn>Material 3 Expressive, Kanali ta&#39; Pre-Rilaxx &amp; Awto-Aġġornatur</h3> <p data-astro-cid-xaantaqn>Temi Brand Amber &amp; Off-White, Dynamic Color fakultattiv (Material You), navigation rail adattiva għat-tablets, kanali konfigurabbli Beta/RC/Alpha/Nightly għal kull app u awto-aġġornatur ivverifikat b&#39;SHA256SUMS b&#39;għażla għal builds Beta.</p> </article> </div> </div> </section> <section id="showcase" class="section showcase-section" data-astro-cid-ox6zvuoi> <div class="container" data-astro-cid-ox6zvuoi> <div class="section-header" data-astro-cid-ox6zvuoi> <h2 class="section-title" data-astro-cid-ox6zvuoi>Iddisinjata għall-ergonomija tal-behem</h2> <p class="section-subtitle" data-astro-cid-ox6zvuoi>Esplora l-interfaċċja vera tal-app — aqleb bejn l-iskrins hawn taħt jew tektek il-previżjoni tat-telefon biex tkabbar.</p> </div> <div class="showcase-shell" data-astro-cid-ox6zvuoi> <div class="showcase-controls" data-astro-cid-ox6zvuoi> <div class="showcase-toolbar" data-astro-cid-ox6zvuoi> <div class="tab-list" role="tablist" aria-label="Screenshots tal-app" data-astro-cid-ox6zvuoi> <button type="button" role="tab" class="tab-btn is-active" id="tab-updates" aria-selected="true" aria-controls="panel-updates" tabindex="0" data-screen-tab="updates" data-astro-cid-ox6zvuoi> Aġġornamenti </button><button type="button" role="tab" class="tab-btn " id="tab-details" aria-selected="false" aria-controls="panel-details" tabindex="-1" data-screen-tab="details" data-astro-cid-ox6zvuoi> Dettalji tal-Aġġornament </button><button type="button" role="tab" class="tab-btn " id="tab-apps-list" aria-selected="false" aria-controls="panel-apps-list" tabindex="-1" data-screen-tab="apps-list" data-astro-cid-ox6zvuoi> Lista tal-Apps </button><button type="button" role="tab" class="tab-btn " id="tab-apps-grid" aria-selected="false" aria-controls="panel-apps-grid" tabindex="-1" data-screen-tab="apps-grid" data-astro-cid-ox6zvuoi> Gradilja tal-Apps </button><button type="button" role="tab" class="tab-btn " id="tab-app-actions" aria-selected="false" aria-controls="panel-app-actions" tabindex="-1" data-screen-tab="app-actions" data-astro-cid-ox6zvuoi> Azzjonijiet tal-App </button><button type="button" role="tab" class="tab-btn " id="tab-sources" aria-selected="false" aria-controls="panel-sources" tabindex="-1" data-screen-tab="sources" data-astro-cid-ox6zvuoi> Sorsi &amp; Tema </button><button type="button" role="tab" class="tab-btn " id="tab-schedule" aria-selected="false" aria-controls="panel-schedule" tabindex="-1" data-screen-tab="schedule" data-astro-cid-ox6zvuoi> Isfond &amp; Shizuku </button><button type="button" role="tab" class="tab-btn " id="tab-about" aria-selected="false" aria-controls="panel-about" tabindex="-1" data-screen-tab="about" data-astro-cid-ox6zvuoi> Backup &amp; Dwar </button><button type="button" role="tab" class="tab-btn " id="tab-whats-new" aria-selected="false" aria-controls="panel-whats-new" tabindex="-1" data-screen-tab="whats-new" data-astro-cid-ox6zvuoi> X’hemm Ġdid </button><button type="button" role="tab" class="tab-btn " id="tab-history" aria-selected="false" aria-controls="panel-history" tabindex="-1" data-screen-tab="history" data-astro-cid-ox6zvuoi> Storja tal-Aġġornamenti </button> </div> <button type="button" id="showcase-pause-btn" class="showcase-pause-btn" aria-pressed="false" aria-label="Waqqaf it-tibdil awtomatiku tal-iskrins" title="Waqqaf it-tibdil awtomatiku tal-iskrins" data-pause-label="Waqqaf it-tibdil awtomatiku tal-iskrins" data-play-label="Kompli t-tibdil awtomatiku tal-iskrins" data-astro-cid-ox6zvuoi> <svg class="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-astro-cid-ox6zvuoi> <rect x="6" y="5" width="4" height="14" rx="1" data-astro-cid-ox6zvuoi></rect> <rect x="14" y="5" width="4" height="14" rx="1" data-astro-cid-ox6zvuoi></rect> </svg> <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden data-astro-cid-ox6zvuoi> <path d="M8 5v14l11-7z" data-astro-cid-ox6zvuoi></path> </svg> </button> </div> <div class="showcase-panels" data-astro-cid-ox6zvuoi> <div id="panel-updates" role="tabpanel" aria-labelledby="tab-updates" class="tab-panel is-active" data-screen-panel="updates" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Tektika waħda biex taġġorna, jew għażla f&#39;daqqa billi żżomm magħfus</h3> <p data-astro-cid-ox6zvuoi>Ara d-differenzi tal-verżjoni, in-noti tar-rilaxx, il-badges tas-sorsi u l-progress ġenerali dirett ta&#39; WorkManager b&#39;ETA f&#39;dehra kalma ta&#39; Material 3 Expressive.</p> </div><div id="panel-details" role="tabpanel" aria-labelledby="tab-details" class="tab-panel " hidden data-screen-panel="details" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Trasparenza sħiħa qabel kull installazzjoni</h3> <p data-astro-cid-ox6zvuoi>Spezzjona l-changelogs tar-rilaxx, issejvja APKs individwali jew pakketti .apks, aqbeż verżjoni speċifika jew injora app b&#39;mod permanenti.</p> </div><div id="panel-apps-list" role="tabpanel" aria-labelledby="tab-apps-list" class="tab-panel " hidden data-screen-panel="apps-list" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Immaniġġja l-apps tal-utent &amp; tas-sistema installati</h3> <p data-astro-cid-ox6zvuoi>Separazzjoni nadifa bejn l-apps tal-Utent u tas-Sistema b&#39;tiftix immedjat, sezzjonijiet A–Z, segwitu tal-Lista ta&#39; Stennija u filtri tas-sorsi.</p> </div><div id="panel-apps-grid" role="tabpanel" aria-labelledby="tab-apps-grid" class="tab-panel " hidden data-screen-panel="apps-grid" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Aqleb bejn madum kompatt fi gradilja u lista dettaljata</h3> <p data-astro-cid-ox6zvuoi>Ibdel id-densità tal-wiri mill-ewwel u iffiltra skont GitHub/Sideload, Segwiti jew Aġġornati Reċentement.</p> </div><div id="panel-app-actions" role="tabpanel" aria-labelledby="tab-app-actions" class="tab-panel " hidden data-screen-panel="app-actions" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Rabtiet personalizzati, kanali ta&#39; pre-rilaxx &amp; iffissar tas-sors</h3> <p data-astro-cid-ox6zvuoi>Waħħal apps individwali ma&#39; sors preferut, ikkonfigura kanali Beta/RC/Alpha/Nightly jew orbot repożitorji personalizzati ta&#39; GitHub/GitLab/Codeberg.</p> </div><div id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" class="tab-panel " hidden data-screen-panel="sources" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Irranġa s-sorsi &amp; ippersonalizza Material 3 Expressive</h3> <p data-astro-cid-ox6zvuoi>Kaxkar u qiegħed il-prijorità tas-sorsi, ixgħel Dynamic Color (Material You) jew aqleb bejn it-temi Skura, Ċara Off-White u tas-Sistema.</p> </div><div id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule" class="tab-panel " hidden data-screen-panel="schedule" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Aġġornamenti siekta fakultattivi fl-isfond b&#39;Shizuku &amp; Root</h3> <p data-astro-cid-ox6zvuoi>Ikkonfigura regoli ta&#39; Wi-Fi biss u iċċarġjar, twieqi ta&#39; ħin attivi, backups awtomatiċi tar-rollback u installazzjonijiet b&#39;Shizuku jew Root (su).</p> </div><div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="tab-panel " hidden data-screen-panel="about" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Sinkronizzazzjoni Obtainium, awto-aġġornatur &amp; għażla Beta</h3> <p data-astro-cid-ox6zvuoi>Importa/esporta konfigurazzjonijiet JSON ta&#39; Obtainium, agħmel backup tas-settings kollha, esporta reġistri dijanjostiċi nodfa jew ingħaqad mar-rilaxxi beta ta&#39; ApkUp.</p> </div><div id="panel-whats-new" role="tabpanel" aria-labelledby="tab-whats-new" class="tab-panel " hidden data-screen-panel="whats-new" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Changelog fl-app miġbur skont ix-xahar</h3> <p data-astro-cid-ox6zvuoi>Noti tar-rilaxx nodfa miġbura skont xhur reali ta&#39; rilaxx b&#39;banners ta&#39; punti ewlenin u spjegazzjonijiet faċli għall-utent.</p> </div><div id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="tab-panel " hidden data-screen-panel="history" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Storja tal-aġġornamenti b&#39;backups tar-rollback</h3> <p data-astro-cid-ox6zvuoi>Kull aġġornament jiġi rreġistrat lokalment b&#39;links rapidi ta&#39; rollback biex tirrestawra verżjonijiet preċedenti jekk meħtieġ.</p> </div> </div> </div> <div class="showcase-device" data-astro-cid-ox6zvuoi> <button type="button" id="showcase-zoom-btn" class="device-zoom-btn" aria-label="Previżjoni tal-iskrin" data-astro-cid-ox6zvuoi> <span class="device-bezel" data-astro-cid-ox6zvuoi> <span class="screen-slot is-active" data-screen-media="updates" data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/01_updates.png" alt="Skrin tal-Aġġornamenti ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="details" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/02_details.png" alt="Skrin tad-Dettalji tal-Aġġornament ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="apps-list" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/03_apps_list.png" alt="Skrin tal-Lista tal-Apps ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="apps-grid" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/04_apps_grid.png" alt="Skrin tal-Gradilja tal-Apps ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="app-actions" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/05_app_details.png" alt="Skrin tal-Azzjonijiet tal-App ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="sources" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/06_settings_sources.png" alt="Skrin tas-Sorsi &amp; Tema ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="schedule" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/07_settings_schedule.png" alt="Skrin tal-Isfond &amp; Shizuku ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="about" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/08_settings_about.png" alt="Skrin tal-Backup &amp; Dwar ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="whats-new" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/09_whats_new.png" alt="Skrin ta' X'hemm Ġdid ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="history" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/10_history.png" alt="Skrin tal-Istorja tal-Aġġornamenti ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span> </span> </button> </div> </div> </div> </section> <dialog id="shot-lightbox" class="shot-lightbox" aria-label="Previżjoni tal-iskrin" data-astro-cid-ox6zvuoi> <button type="button" id="shot-lightbox-close" class="shot-lightbox-close" aria-label="Agħlaq il-previżjoni" data-astro-cid-ox6zvuoi><span aria-hidden="true" data-astro-cid-ox6zvuoi>✕</span></button> <img id="shot-lightbox-img" src="" alt="" data-astro-cid-ox6zvuoi> </dialog> <script>
+</script> <section id="features" class="section" data-astro-cid-xaantaqn> <div class="container" data-astro-cid-xaantaqn> <div class="section-header" data-astro-cid-xaantaqn> <h2 class="section-title" data-astro-cid-xaantaqn>Mibni għal aġġornamenti bla xkiel u fiduċja kriptografika</h2> <p class="section-subtitle" data-astro-cid-xaantaqn>Użu nadif ta&#39; Material 3 Expressive fuq il-wiċċ, sostnut minn kontrolli tas-sigurtà verifikabbli u kontroll għal utenti avvanzati taħt.</p> </div> <div class="bento-grid" data-astro-cid-xaantaqn> <article class="bento-card has-spotlight bento-highlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <circle cx="12" cy="12" r="9" data-astro-cid-xaantaqn></circle> <path d="M3.6 9h16.8M3.6 15h16.8" data-astro-cid-xaantaqn></path> <path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-amber mono" data-astro-cid-xaantaqn>7+ Sorsi</span> </div> <h3 data-astro-cid-xaantaqn>Sejbien minn Bosta Sorsi bi Prijorità &amp; Iffissar</h3> <p data-astro-cid-xaantaqn>Iċċekkja għal aġġornamenti fuq Google Play, APKMirror (.apkm + riżerva Cloudflare), F-Droid Index V2 b&#39;differenzi RFC 7396, IzzyOnDroid, GitHub, GitLab (inkluż sottogruppi mdaħħla) u Codeberg / Forgejo self-hosted. Irranġa l-prijorità billi tkaxkar u waħħal apps individwali mar-repożitorju preferut tiegħek.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon emerald" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-emerald mono" data-astro-cid-xaantaqn>Shizuku / su</span> </div> <h3 data-astro-cid-xaantaqn>Installazzjonijiet Siekta fl-Isfond</h3> <p data-astro-cid-xaantaqn>Installazzjonijiet fl-isfond mingħajr intervent permezz ta&#39; Shizuku (mingħajr Root) jew Root fakultattiv (su), protetti b&#39;regoli ta&#39; Wi-Fi biss, waqt l-iċċarġjar biss u twieqi ta&#39; ħin attivi.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" data-astro-cid-xaantaqn></path> <path d="m9 12 2 2 4-4" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>apksig v2/v3</span> </div> <h3 data-astro-cid-xaantaqn>Verifika b&#39;Difiża f&#39;Saffi</h3> <p data-astro-cid-xaantaqn>Jivverifika ċ-ċertifikati tal-firma tal-APK mal-app installata, jivvalida d-digests SHA-256, jiċċekkja l-kompatibilità minSdk / ABI, jimblokka d-downgrades u jikkripta t-tokens permezz ta&#39; Google Tink AES-256-GCM.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon neutral" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" data-astro-cid-xaantaqn></path> <polyline points="7 10 12 15 17 10" data-astro-cid-xaantaqn></polyline> <line x1="12" y1="15" x2="12" y2="3" data-astro-cid-xaantaqn></line> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>Awto-Importazzjoni &amp; Stilel</span> </div> <h3 data-astro-cid-xaantaqn>Importazzjoni ta&#39; Obtainium, ObtainX &amp; Stilel</h3> <p data-astro-cid-xaantaqn>Importa awtomatikament backups ta&#39; ApkUp flimkien ma&#39; fajls ta&#39; Obtainium, ObtainX u App Watcher b&#39;tektika waħda, esporta l-konfigurazzjonijiet lura lejn JSON, jew ibdel ir-repożitorji tiegħek bi stilla fuq GitHub, GitLab &amp; Codeberg f&#39;apps segwiti.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon neutral" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" data-astro-cid-xaantaqn></path> <path d="M3 3v5h5" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>Rollback + SAF</span> </div> <h3 data-astro-cid-xaantaqn>Backups tar-Rollback, Lista ta&#39; Stennija &amp; Issejvja APK</h3> <p data-astro-cid-xaantaqn>Segwi apps mhux installati, agħmel backup tal-APKs eżistenti (inkluż splits) qabel taġġorna, żomm downloads ivverifikati f&#39;cache intelliġenti ta&#39; 24s u esporta pakketti .apk jew .apks lejn kwalunkwe folder SAF.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <rect x="3" y="3" width="18" height="18" rx="5" data-astro-cid-xaantaqn></rect> <path d="M8 12h8M12 8v8" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>M3 Expressive</span> </div> <h3 data-astro-cid-xaantaqn>Material 3 Expressive, Kanali ta&#39; Pre-Rilaxx &amp; Awto-Aġġornatur</h3> <p data-astro-cid-xaantaqn>Temi Brand Amber &amp; Off-White, Dynamic Color fakultattiv (Material You), navigation rail adattiva għat-tablets, kanali konfigurabbli Beta/RC/Alpha/Nightly għal kull app u awto-aġġornatur ivverifikat b&#39;SHA256SUMS b&#39;għażla għal builds Beta.</p> </article> </div> </div> </section> <section id="showcase" class="section showcase-section" data-astro-cid-ox6zvuoi> <div class="container" data-astro-cid-ox6zvuoi> <div class="section-header" data-astro-cid-ox6zvuoi> <h2 class="section-title" data-astro-cid-ox6zvuoi>Iddisinjata għall-ergonomija tal-behem</h2> <p class="section-subtitle" data-astro-cid-ox6zvuoi>Esplora l-interfaċċja vera tal-app — aqleb bejn l-iskrins hawn taħt jew tektek il-previżjoni tat-telefon biex tkabbar.</p> </div> <div class="showcase-shell" data-astro-cid-ox6zvuoi> <div class="showcase-controls" data-astro-cid-ox6zvuoi> <div class="showcase-toolbar" data-astro-cid-ox6zvuoi> <div class="tab-list" role="tablist" aria-label="Screenshots tal-app" data-astro-cid-ox6zvuoi> <button type="button" role="tab" class="tab-btn is-active" id="tab-updates" aria-selected="true" aria-controls="panel-updates" tabindex="0" data-screen-tab="updates" data-astro-cid-ox6zvuoi> Aġġornamenti </button><button type="button" role="tab" class="tab-btn " id="tab-details" aria-selected="false" aria-controls="panel-details" tabindex="-1" data-screen-tab="details" data-astro-cid-ox6zvuoi> Dettalji tal-Aġġornament </button><button type="button" role="tab" class="tab-btn " id="tab-apps-list" aria-selected="false" aria-controls="panel-apps-list" tabindex="-1" data-screen-tab="apps-list" data-astro-cid-ox6zvuoi> Lista tal-Apps </button><button type="button" role="tab" class="tab-btn " id="tab-apps-grid" aria-selected="false" aria-controls="panel-apps-grid" tabindex="-1" data-screen-tab="apps-grid" data-astro-cid-ox6zvuoi> Gradilja tal-Apps </button><button type="button" role="tab" class="tab-btn " id="tab-app-actions" aria-selected="false" aria-controls="panel-app-actions" tabindex="-1" data-screen-tab="app-actions" data-astro-cid-ox6zvuoi> Azzjonijiet tal-App </button><button type="button" role="tab" class="tab-btn " id="tab-sources" aria-selected="false" aria-controls="panel-sources" tabindex="-1" data-screen-tab="sources" data-astro-cid-ox6zvuoi> Sorsi &amp; Tema </button><button type="button" role="tab" class="tab-btn " id="tab-schedule" aria-selected="false" aria-controls="panel-schedule" tabindex="-1" data-screen-tab="schedule" data-astro-cid-ox6zvuoi> Isfond &amp; Shizuku </button><button type="button" role="tab" class="tab-btn " id="tab-about" aria-selected="false" aria-controls="panel-about" tabindex="-1" data-screen-tab="about" data-astro-cid-ox6zvuoi> Backup &amp; Dwar </button><button type="button" role="tab" class="tab-btn " id="tab-whats-new" aria-selected="false" aria-controls="panel-whats-new" tabindex="-1" data-screen-tab="whats-new" data-astro-cid-ox6zvuoi> X’hemm Ġdid </button><button type="button" role="tab" class="tab-btn " id="tab-history" aria-selected="false" aria-controls="panel-history" tabindex="-1" data-screen-tab="history" data-astro-cid-ox6zvuoi> Storja tal-Aġġornamenti </button> </div> <button type="button" id="showcase-pause-btn" class="showcase-pause-btn" aria-pressed="false" aria-label="Waqqaf it-tibdil awtomatiku tal-iskrins" title="Waqqaf it-tibdil awtomatiku tal-iskrins" data-pause-label="Waqqaf it-tibdil awtomatiku tal-iskrins" data-play-label="Kompli t-tibdil awtomatiku tal-iskrins" data-astro-cid-ox6zvuoi> <svg class="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-astro-cid-ox6zvuoi> <rect x="6" y="5" width="4" height="14" rx="1" data-astro-cid-ox6zvuoi></rect> <rect x="14" y="5" width="4" height="14" rx="1" data-astro-cid-ox6zvuoi></rect> </svg> <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden data-astro-cid-ox6zvuoi> <path d="M8 5v14l11-7z" data-astro-cid-ox6zvuoi></path> </svg> </button> </div> <div class="showcase-panels" data-astro-cid-ox6zvuoi> <div id="panel-updates" role="tabpanel" aria-labelledby="tab-updates" class="tab-panel is-active" data-screen-panel="updates" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Tektika waħda biex taġġorna, jew għażla f&#39;daqqa billi żżomm magħfus</h3> <p data-astro-cid-ox6zvuoi>Ara d-differenzi tal-verżjoni, in-noti tar-rilaxx, il-badges tas-sorsi u l-progress ġenerali dirett ta&#39; WorkManager b&#39;ETA f&#39;dehra kalma ta&#39; Material 3 Expressive.</p> </div><div id="panel-details" role="tabpanel" aria-labelledby="tab-details" class="tab-panel " hidden data-screen-panel="details" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Trasparenza sħiħa qabel kull installazzjoni</h3> <p data-astro-cid-ox6zvuoi>Spezzjona l-changelogs tar-rilaxx, issejvja APKs individwali jew pakketti .apks, aqbeż verżjoni speċifika jew injora app b&#39;mod permanenti.</p> </div><div id="panel-apps-list" role="tabpanel" aria-labelledby="tab-apps-list" class="tab-panel " hidden data-screen-panel="apps-list" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Immaniġġja l-apps tal-utent &amp; tas-sistema installati</h3> <p data-astro-cid-ox6zvuoi>Separazzjoni nadifa bejn l-apps tal-Utent u tas-Sistema b&#39;tiftix immedjat, sezzjonijiet A–Z, segwitu tal-Lista ta&#39; Stennija u filtri tas-sorsi.</p> </div><div id="panel-apps-grid" role="tabpanel" aria-labelledby="tab-apps-grid" class="tab-panel " hidden data-screen-panel="apps-grid" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Aqleb bejn madum kompatt fi gradilja u lista dettaljata</h3> <p data-astro-cid-ox6zvuoi>Ibdel id-densità tal-wiri mill-ewwel u iffiltra skont GitHub/Sideload, Segwiti jew Aġġornati Reċentement.</p> </div><div id="panel-app-actions" role="tabpanel" aria-labelledby="tab-app-actions" class="tab-panel " hidden data-screen-panel="app-actions" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Rabtiet personalizzati, kanali ta&#39; pre-rilaxx &amp; iffissar tas-sors</h3> <p data-astro-cid-ox6zvuoi>Waħħal apps individwali ma&#39; sors preferut, ikkonfigura kanali Beta/RC/Alpha/Nightly jew orbot repożitorji personalizzati ta&#39; GitHub/GitLab/Codeberg.</p> </div><div id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" class="tab-panel " hidden data-screen-panel="sources" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Irranġa s-sorsi &amp; ippersonalizza Material 3 Expressive</h3> <p data-astro-cid-ox6zvuoi>Kaxkar u qiegħed il-prijorità tas-sorsi, ixgħel Dynamic Color (Material You) jew aqleb bejn it-temi Skura, Ċara Off-White u tas-Sistema.</p> </div><div id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule" class="tab-panel " hidden data-screen-panel="schedule" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Aġġornamenti siekta fakultattivi fl-isfond b&#39;Shizuku &amp; Root</h3> <p data-astro-cid-ox6zvuoi>Ikkonfigura regoli ta&#39; Wi-Fi biss u iċċarġjar, twieqi ta&#39; ħin attivi, backups awtomatiċi tar-rollback u installazzjonijiet b&#39;Shizuku jew Root (su).</p> </div><div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="tab-panel " hidden data-screen-panel="about" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Sinkronizzazzjoni Obtainium, awto-aġġornatur &amp; għażla Beta</h3> <p data-astro-cid-ox6zvuoi>Importa/esporta konfigurazzjonijiet JSON ta&#39; Obtainium, agħmel backup tas-settings kollha, esporta reġistri dijanjostiċi nodfa jew ingħaqad mar-rilaxxi beta ta&#39; ApkUp.</p> </div><div id="panel-whats-new" role="tabpanel" aria-labelledby="tab-whats-new" class="tab-panel " hidden data-screen-panel="whats-new" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Changelog fl-app miġbur skont ix-xahar</h3> <p data-astro-cid-ox6zvuoi>Noti tar-rilaxx nodfa miġbura skont xhur reali ta&#39; rilaxx b&#39;banners ta&#39; punti ewlenin u spjegazzjonijiet faċli għall-utent.</p> </div><div id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="tab-panel " hidden data-screen-panel="history" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Storja tal-aġġornamenti b&#39;backups tar-rollback</h3> <p data-astro-cid-ox6zvuoi>Kull aġġornament jiġi rreġistrat lokalment b&#39;links rapidi ta&#39; rollback biex tirrestawra verżjonijiet preċedenti jekk meħtieġ.</p> </div> </div> </div> <div class="showcase-device" data-astro-cid-ox6zvuoi> <button type="button" id="showcase-zoom-btn" class="device-zoom-btn" aria-label="Skrin tal-Aġġornamenti ta' ApkUp: Previżjoni tal-iskrin" data-lightbox-label="Previżjoni tal-iskrin" data-astro-cid-ox6zvuoi> <span class="device-bezel" data-astro-cid-ox6zvuoi> <span class="screen-slot is-active" data-screen-media="updates" data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/01_updates.png" alt="Skrin tal-Aġġornamenti ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="details" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/02_details.png" alt="Skrin tad-Dettalji tal-Aġġornament ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="apps-list" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/03_apps_list.png" alt="Skrin tal-Lista tal-Apps ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="apps-grid" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/04_apps_grid.png" alt="Skrin tal-Gradilja tal-Apps ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="app-actions" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/05_app_details.png" alt="Skrin tal-Azzjonijiet tal-App ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="sources" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/06_settings_sources.png" alt="Skrin tas-Sorsi &amp; Tema ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="schedule" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/07_settings_schedule.png" alt="Skrin tal-Isfond &amp; Shizuku ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="about" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/08_settings_about.png" alt="Skrin tal-Backup &amp; Dwar ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="whats-new" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/09_whats_new.png" alt="Skrin ta' X'hemm Ġdid ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="history" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/10_history.png" alt="Skrin tal-Istorja tal-Aġġornamenti ta' ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span> </span> </button> </div> </div> </div> </section> <dialog id="shot-lightbox" class="shot-lightbox" aria-label="Previżjoni tal-iskrin" data-astro-cid-ox6zvuoi> <button type="button" id="shot-lightbox-close" class="shot-lightbox-close" aria-label="Agħlaq il-previżjoni" data-astro-cid-ox6zvuoi><span aria-hidden="true" data-astro-cid-ox6zvuoi>✕</span></button> <img id="shot-lightbox-img" src="" alt="" data-astro-cid-ox6zvuoi> </dialog> <script>
   (function () {
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-screen-tab]'));
     var panels = Array.prototype.slice.call(document.querySelectorAll('[data-screen-panel]'));
     var media = Array.prototype.slice.call(document.querySelectorAll('[data-screen-media]'));
+    var zoomBtn = document.getElementById('showcase-zoom-btn');
 
     if (!tabs.length) return;
+
+    function syncZoomButtonLabel(activeSlot) {
+      if (!zoomBtn || !activeSlot) return;
+      var img = activeSlot.querySelector('img');
+      var imgAlt = img ? (img.getAttribute('alt') || '').trim() : '';
+      var lightboxLabel = (zoomBtn.getAttribute('data-lightbox-label') || '').trim();
+      var nextLabel = imgAlt && lightboxLabel
+        ? imgAlt + ': ' + lightboxLabel
+        : imgAlt || lightboxLabel;
+      if (nextLabel) {
+        zoomBtn.setAttribute('aria-label', nextLabel);
+      }
+    }
 
     function activate(id, focusTab) {
       tabs.forEach(function (tab) {
@@ -431,35 +462,16 @@ v1.51.0 (269)
         panel.hidden = !active;
       });
 
+      var activeMediaSlot = null;
       media.forEach(function (slot) {
         var active = slot.getAttribute('data-screen-media') === id;
         slot.classList.toggle('is-active', active);
         slot.hidden = !active;
+        if (active) activeMediaSlot = slot;
       });
+
+      syncZoomButtonLabel(activeMediaSlot);
     }
-
-    tabs.forEach(function (tab, index) {
-      tab.addEventListener('click', function () {
-        activate(tab.getAttribute('data-screen-tab'), false);
-      });
-
-      tab.addEventListener('keydown', function (e) {
-        var nextIndex = index;
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-          nextIndex = (index + 1) % tabs.length;
-        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-          nextIndex = (index - 1 + tabs.length) % tabs.length;
-        } else if (e.key === 'Home') {
-          nextIndex = 0;
-        } else if (e.key === 'End') {
-          nextIndex = tabs.length - 1;
-        } else {
-          return;
-        }
-        e.preventDefault();
-        activate(tabs[nextIndex].getAttribute('data-screen-tab'), true);
-      });
-    });
 
     var showcaseEl = document.getElementById('showcase');
     var pauseBtn = document.getElementById('showcase-pause-btn');
@@ -488,6 +500,38 @@ v1.51.0 (269)
       }
     }
 
+    function selectTab(index, focusTab) {
+      activate(tabs[index].getAttribute('data-screen-tab'), focusTab);
+      autoIdx = index;
+      if (!reducedMotion) {
+        userPaused = true;
+        syncPauseState();
+      }
+    }
+
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener('click', function () {
+        selectTab(index, false);
+      });
+
+      tab.addEventListener('keydown', function (e) {
+        var nextIndex = index;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          nextIndex = (index + 1) % tabs.length;
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          nextIndex = (index - 1 + tabs.length) % tabs.length;
+        } else if (e.key === 'Home') {
+          nextIndex = 0;
+        } else if (e.key === 'End') {
+          nextIndex = tabs.length - 1;
+        } else {
+          return;
+        }
+        e.preventDefault();
+        selectTab(nextIndex, true);
+      });
+    });
+
     if (reducedMotion && pauseBtn) {
       pauseBtn.hidden = true;
     }
@@ -513,13 +557,6 @@ v1.51.0 (269)
           syncPauseState();
         });
       }
-      tabs.forEach(function (t, i) {
-        t.addEventListener('click', function () {
-          autoIdx = i;
-          userPaused = true;
-          syncPauseState();
-        });
-      });
       syncPauseState();
       startAuto();
     } else {
@@ -529,7 +566,6 @@ v1.51.0 (269)
     var lightbox = document.getElementById('shot-lightbox');
     var lightboxImg = document.getElementById('shot-lightbox-img');
     var lightboxClose = document.getElementById('shot-lightbox-close');
-    var zoomBtn = document.getElementById('showcase-zoom-btn');
     if (zoomBtn && lightbox && lightboxImg) {
       zoomBtn.addEventListener('click', function () {
         var activeSlot = document.querySelector('[data-screen-media].is-active');
@@ -980,6 +1016,111 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/mt/";
           });
         };
 
+        function isFocusableElementVisible(el) {
+          if (!el || el.nodeType !== 1 || !el.isConnected) return false;
+          if (el === document.body || el === document.documentElement) return false;
+          if (el.disabled || el.hidden) return false;
+          if (el.closest && (el.closest('[hidden]') || el.closest('[aria-hidden="true"]'))) return false;
+          var style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+          if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
+          return typeof el.getClientRects === 'function' && el.getClientRects().length > 0;
+        }
+
+        function isNativelyFocusable(el) {
+          if (!el || el.nodeType !== 1 || el.disabled) return false;
+          var tag = el.tagName;
+          if (tag === 'A' || tag === 'AREA') return el.hasAttribute('href');
+          if (tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'SUMMARY' || tag === 'IFRAME') {
+            return true;
+          }
+          if (tag === 'INPUT') return (el.getAttribute('type') || '').toLowerCase() !== 'hidden';
+          if (tag === 'AUDIO' || tag === 'VIDEO') return el.hasAttribute('controls');
+          if (el.isContentEditable) return true;
+          return false;
+        }
+
+        function resolveFocusElement(candidate) {
+          var el = candidate;
+          if (typeof el === 'function') {
+            try { el = el(); } catch (e) { return null; }
+          } else if (typeof el === 'string') {
+            el = document.querySelector(el);
+          }
+          if (!el || el.nodeType !== 1) return null;
+          if (el.tagName === 'DETAILS') {
+            for (var i = 0; i < el.children.length; i++) {
+              if (el.children[i].tagName === 'SUMMARY') {
+                return el.children[i];
+              }
+            }
+          }
+          return el;
+        }
+
+        window.__apkupFocusTarget = function (target, options) {
+          var el = resolveFocusElement(target);
+          if (!isFocusableElementVisible(el)) return false;
+
+          var addedTempTabindex = false;
+          if (!isNativelyFocusable(el) && !el.hasAttribute('tabindex')) {
+            el.setAttribute('tabindex', '-1');
+            el.setAttribute('data-apkup-temp-tabindex', '1');
+            addedTempTabindex = true;
+            el.addEventListener('blur', function () {
+              if (el.getAttribute('data-apkup-temp-tabindex') === '1') {
+                el.removeAttribute('tabindex');
+                el.removeAttribute('data-apkup-temp-tabindex');
+              }
+            }, { once: true });
+          }
+
+          var focusOpts = options && options.preventScroll ? { preventScroll: true } : undefined;
+          try {
+            if (typeof el.focus === 'function') {
+              if (focusOpts) el.focus(focusOpts);
+              else el.focus();
+            }
+          } catch (e) {
+            try { el.focus(); } catch (err) {}
+          }
+
+          var focused = document.activeElement === el;
+          if (!focused && addedTempTabindex && el.getAttribute('data-apkup-temp-tabindex') === '1') {
+            el.removeAttribute('tabindex');
+            el.removeAttribute('data-apkup-temp-tabindex');
+          }
+          return focused;
+        };
+
+        window.__apkupHideWithFocus = function (container, hideFn, targets, options) {
+          var active = document.activeElement;
+          var focusInside = !!(
+            container &&
+            active &&
+            active !== document.body &&
+            (active === container || (typeof container.contains === 'function' && container.contains(active)))
+          );
+
+          if (focusInside) {
+            var candidates = Array.isArray(targets) ? targets.slice() : (targets ? [targets] : []);
+            candidates.push(document.getElementById('main-content'), document.querySelector('.skip-link'));
+            for (var i = 0; i < candidates.length; i++) {
+              var resolved = resolveFocusElement(candidates[i]);
+              if (!resolved) continue;
+              if (container && (resolved === container || (typeof container.contains === 'function' && container.contains(resolved)))) {
+                continue;
+              }
+              if (window.__apkupFocusTarget(resolved, options)) {
+                break;
+              }
+            }
+          }
+
+          if (typeof hideFn === 'function') {
+            hideFn();
+          }
+        };
+
         var headerEl = document.querySelector('.site-header');
         function syncHeaderHeight() {
           if (headerEl && headerEl.offsetHeight) {
@@ -1073,14 +1214,31 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/mt/";
         var devPerf = document.getElementById('dev-hud-perf');
         var konami = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
         var kPos = 0;
+        var devHudReturnFocus = null;
+        function hideDevHud() {
+          if (!devHud || devHud.hidden) return;
+          var returnTarget = devHudReturnFocus;
+          devHudReturnFocus = null;
+          window.__apkupHideWithFocus(
+            devHud,
+            function () { devHud.hidden = true; },
+            [returnTarget, document.getElementById('main-content'), document.querySelector('.skip-link')],
+            { preventScroll: true }
+          );
+        }
         function toggleDevHud() {
           if (!devHud) return;
-          devHud.hidden = !devHud.hidden;
-          if (!devHud.hidden && devPerf && window.performance) {
-            devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
+          if (devHud.hidden) {
+            devHudReturnFocus = document.activeElement;
+            devHud.hidden = false;
+            if (devPerf && window.performance) {
+              devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
+            }
+          } else {
+            hideDevHud();
           }
         }
-        if (devClose) devClose.addEventListener('click', function () { if (devHud) devHud.hidden = true; });
+        if (devClose) devClose.addEventListener('click', hideDevHud);
         document.addEventListener('keydown', function (e) {
           if (e.altKey && (e.key === 'd' || e.key === 'D')) {
             e.preventDefault();
@@ -1108,20 +1266,28 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/mt/";
               topBtn.removeAttribute('tabindex');
               topBtn.removeAttribute('aria-hidden');
             } else {
-              if (document.activeElement === topBtn) {
-                var skip = document.querySelector('.skip-link') || document.querySelector('.site-header .brand');
-                if (skip && typeof skip.focus === 'function') skip.focus({ preventScroll: true });
-                else topBtn.blur();
-              }
-              topBtn.setAttribute('tabindex', '-1');
-              topBtn.setAttribute('aria-hidden', 'true');
+              window.__apkupHideWithFocus(
+                topBtn,
+                function () {
+                  topBtn.setAttribute('tabindex', '-1');
+                  topBtn.setAttribute('aria-hidden', 'true');
+                },
+                [
+                  document.querySelector('.skip-link'),
+                  document.querySelector('.site-header .brand'),
+                  document.getElementById('main-content'),
+                ],
+                { preventScroll: true }
+              );
             }
           }
           window.addEventListener('scroll', syncTopBtn, { passive: true });
           syncTopBtn();
           topBtn.addEventListener('click', function () {
-            var skip = document.querySelector('.skip-link') || document.querySelector('.site-header .brand');
-            if (skip && typeof skip.focus === 'function') skip.focus({ preventScroll: true });
+            window.__apkupFocusTarget(
+              document.querySelector('.skip-link') || document.querySelector('.site-header .brand') || document.getElementById('main-content'),
+              { preventScroll: true }
+            );
             window.scrollTo({ top: 0, behavior: 'smooth' });
           });
         }
