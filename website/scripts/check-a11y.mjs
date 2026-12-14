@@ -312,6 +312,17 @@ function auditHtmlFiles() {
           );
         }
       }
+      if (/\bid="showcase-zoom-btn"/i.test(attrs)) {
+        const activeImgMatch =
+          bm[2].match(/<span\b[^>]*\bclass="[^"]*\bis-active\b[^"]*"[^>]*>[\s\S]*?<img\b[^>]*\balt="([^"]*)"/i) ||
+          bm[2].match(/<img\b[^>]*\balt="([^"]*)"/i);
+        const firstImgAlt = activeImgMatch ? activeImgMatch[1].trim() : '';
+        if (!firstImgAlt || !ariaLabelValue.includes(firstImgAlt)) {
+          errors.push(
+            `${rel}: #showcase-zoom-btn aria-label ("${ariaLabelValue}") must include the active screenshot alt text ("${firstImgAlt}")`
+          );
+        }
+      }
     }
 
     // Check unlabelled visible text/url/search inputs
