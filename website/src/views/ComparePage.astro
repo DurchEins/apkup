@@ -46,6 +46,7 @@ const c = t.comparePage;
         <div class="compare-table-card">
           <DataTable
             caption={c.h1}
+            lang={lang}
             wrapClass="compare-scroll"
             tableClass="compare-table"
             columns={[
@@ -58,10 +59,10 @@ const c = t.comparePage;
             rows={c.rows.map((row) => ({
               header: { text: row.cap },
               cells: [
-                { text: row.apkup, class: 'is-apkup mono' },
-                { text: row.obt, class: 'mono' },
-                { text: row.aur, class: 'mono' },
-                { text: row.fdr, class: 'mono' },
+                { text: row.apkup, class: 'is-apkup mono', status: true },
+                { text: row.obt, class: 'mono', status: true },
+                { text: row.aur, class: 'mono', status: true },
+                { text: row.fdr, class: 'mono', status: true },
               ],
             }))}
           />

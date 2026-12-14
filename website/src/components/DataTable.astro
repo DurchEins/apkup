@@ -1,4 +1,7 @@
 ---
+import StatusCell from './StatusCell.astro';
+import { DEFAULT_LOCALE, type Locale } from '../i18n';
+
 export interface DataTableColumn {
   label: string;
   class?: string;
@@ -8,12 +11,14 @@ export interface DataTableColumn {
 export interface DataTableBadge {
   text: string;
   class?: string;
+  status?: boolean | 'decorative';
 }
 
 export interface DataTableCell {
   text?: string;
   class?: string;
   badge?: DataTableBadge;
+  status?: boolean | 'decorative';
 }
 
 export interface DataTableRow {
@@ -28,6 +33,7 @@ interface Props {
   wrapClass?: string;
   tableClass?: string;
   tableId?: string;
+  lang?: Locale;
   columns: DataTableColumn[];
   rows: DataTableRow[];
 }
@@ -38,6 +44,7 @@ const {
   wrapClass,
   tableClass,
   tableId,
+  lang = DEFAULT_LOCALE,
   columns,
   rows,
 } = Astro.props;
@@ -63,7 +70,25 @@ const {
         <tr class={row.class}>
           <th scope="row" class={row.header.class}>
             {row.header.badge ? (
-              <span class={row.header.badge.class}>{row.header.badge.text}</span>
+              <span class={row.header.badge.class}>
+                {row.header.badge.status ? (
+                  <span>
+                    <StatusCell
+                      text={row.header.badge.text}
+                      lang={lang}
+                      decorativeOnly={row.header.badge.status === 'decorative'}
+                    />
+                  </span>
+                ) : (
+                  row.header.badge.text
+                )}
+              </span>
+            ) : row.header.status ? (
+              <StatusCell
+                text={row.header.text ?? ''}
+                lang={lang}
+                decorativeOnly={row.header.status === 'decorative'}
+              />
             ) : (
               row.header.text
             )}
@@ -71,7 +96,25 @@ const {
           {row.cells.map((cell) => (
             <td class={cell.class}>
               {cell.badge ? (
-                <span class={cell.badge.class}>{cell.badge.text}</span>
+                <span class={cell.badge.class}>
+                  {cell.badge.status ? (
+                    <span>
+                      <StatusCell
+                        text={cell.badge.text}
+                        lang={lang}
+                        decorativeOnly={cell.badge.status === 'decorative'}
+                      />
+                    </span>
+                  ) : (
+                    cell.badge.text
+                  )}
+                </span>
+              ) : cell.status ? (
+                <StatusCell
+                  text={cell.text ?? ''}
+                  lang={lang}
+                  decorativeOnly={cell.status === 'decorative'}
+                />
               ) : (
                 cell.text
               )}
