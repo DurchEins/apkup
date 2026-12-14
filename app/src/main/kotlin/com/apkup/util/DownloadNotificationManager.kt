@@ -88,7 +88,8 @@ class DownloadNotificationManager(private val context: Context) {
         batchTotal: Int = 1,
         isResolvingLink: Boolean = false,
         batchSummary: BatchProgressSummary? = null,
-        isSaveOnly: Boolean = false
+        isSaveOnly: Boolean = false,
+        isWaitingForInstall: Boolean = false
     ): Notification {
         val title = if (batchTotal > 1) {
             context.getString(R.string.notification_batch_title, appName, batchIndex, batchTotal)
@@ -106,6 +107,9 @@ class DownloadNotificationManager(private val context: Context) {
             }
             isInstalling -> {
                 Triple(context.getString(R.string.notification_installing_named, appName), 0, true)
+            }
+            isWaitingForInstall -> {
+                Triple(context.getString(R.string.queue_status_waiting_install), 100, false)
             }
             isResolvingLink && currentBytes == 0L -> {
                 Triple(context.getString(R.string.queue_status_resolving_apkmirror), 0, true)

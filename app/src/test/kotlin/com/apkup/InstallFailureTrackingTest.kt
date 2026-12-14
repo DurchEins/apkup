@@ -245,6 +245,77 @@ class InstallFailureTrackingTest {
             resolveWikiUrlForInstallFailure(failure(InstallFailureReason.GENERIC, detail = "INSTALL_FAILED_VERIFICATION_FAILURE Play Protect"))!!
                 .contains("Google-24h-Lock")
         )
+
+        val permissionFailure = failure(InstallFailureReason.INSTALL_PERMISSION_REQUIRED, retryCount = 4)
+        assertEquals(
+            "https://github.com/DurchEins/apkup/wiki/Installing-Unknown-Apps",
+            resolveWikiUrlForInstallFailure(permissionFailure)
+        )
+        assertFalse(shouldShowReportIssueButton(permissionFailure))
+        assertFalse(permissionFailure.isPermanentSecurityError)
+    }
+
+    @Test
+    fun `INSTALL_PERMISSION_REQUIRED status is tracked and cleared on subsequent success`() {
+        val update = sampleUpdate("org.example.perm", "Perm App", id = 88)
+        val updates = listOf(update)
+        val status = AppInstallStatus(
+            success = false,
+            id = 88,
+            snack = true,
+            failureReason = InstallFailureReason.INSTALL_PERMISSION_REQUIRED,
+            packageName = update.packageName,
+            userMessage = "Permission Required",
+            technicalDetail = "REQUEST_INSTALL_PACKAGES denied"
+        )
+        val tracked = applyInstallStatusToFailures(emptyMap(), status, updates)
+        assertEquals(1, tracked.size)
+        val item = tracked.getValue(update.packageName)
+        assertEquals(InstallFailureReason.INSTALL_PERMISSION_REQUIRED, item.reason)
+        assertFalse(item.isPermanentSecurityError)
+        assertEquals(
+            "https://github.com/DurchEins/apkup/wiki/Installing-Unknown-Apps",
+            resolveWikiUrlForInstallFailure(item)
+        )
+        assertFalse(shouldShowReportIssueButton(item.copy(retryCount = 3)))
+
+        val cleared = applyInstallStatusToFailures(
+            tracked,
+            AppInstallStatus(success = true, id = 88, packageName = update.packageName),
+            updates
+        )
+        assertTrue(cleared.isEmpty())
+    }
+
+    @Test
+    fun `isRetryableInBatch classifies permanent and aborted errors as false and transient errors as true`() {
+        fun failure(reason: InstallFailureReason) = UpdateFailure(
+            updateId = 1,
+            packageName = "org.example.app",
+            appName = "Example",
+            sourceName = "APKMirror",
+            reason = reason,
+            userMessage = null,
+            technicalDetail = null
+        )
+
+        // Permanent security errors -> never retryable in batch
+        assertFalse(failure(InstallFailureReason.SIGNATURE_MISMATCH).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.INTEGRITY_INVALID_ARCHIVE).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.INTEGRITY_HASH_MISMATCH).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.INTEGRITY_DOWNGRADE).isRetryableInBatch)
+
+        // Permanent compatibility / downgrade / low-SDK / aborted -> never retryable in batch
+        assertFalse(failure(InstallFailureReason.COMPATIBILITY_ERROR).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.ABORTED).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.VERSION_DOWNGRADE).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.LOW_TARGET_SDK_BLOCKED).isRetryableInBatch)
+
+        // Transient storage / export / generic network errors -> retryable in batch
+        assertTrue(failure(InstallFailureReason.STORAGE_FULL).isRetryableInBatch)
+        assertTrue(failure(InstallFailureReason.SAVE_APK_FAILED).isRetryableInBatch)
+        assertTrue(failure(InstallFailureReason.GENERIC).isRetryableInBatch)
     }
 
     @Test

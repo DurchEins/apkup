@@ -79,7 +79,7 @@ object BatchProgressCalculator {
             totalCount > 1 -> {
                 val weightedCompleted = completedCount.toDouble() + activeTasks.sumOf { task ->
                     when {
-                        task.isInstalling -> 0.92
+                        task.isInstalling || task.isWaitingForInstall -> 0.92
                         task.total > 0L -> (task.progress.toDouble() / task.total.toDouble()).coerceIn(0.0, 0.92)
                         task.progress > 0L -> 0.35
                         else -> 0.0

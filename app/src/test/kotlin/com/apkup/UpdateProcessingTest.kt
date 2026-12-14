@@ -785,6 +785,127 @@ class UpdateProcessingTest {
         }
     }
 
+    @Test
+    fun restoreCachedResultPromotesHighestPriorityStableAlternativeAndFiltersBlockedPreReleases() {
+        val prefs = com.apkup.prefs.Prefs(com.apkup.prefs.InMemoryPrefsBackend())
+        prefs.includePreReleasesGlobal.put(true)
+        val gson = com.google.gson.Gson()
+        val httpClient = okhttp3.OkHttpClient()
+        val tempCacheDir = java.nio.file.Files.createTempDirectory("apkup_cache_restore_test").toFile()
+        try {
+            val fakeContext = android.content.ContextWrapper(null)
+            val mappingManager = com.apkup.repository.RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            val apkMirrorService = object : com.apkup.service.ApkMirrorService {
+                override suspend fun appExists(
+                    request: com.apkup.data.apkmirror.AppExistsRequest
+                ): com.apkup.data.apkmirror.AppExistsResponse =
+                    com.apkup.data.apkmirror.AppExistsResponse(_data = emptyList(), status = 200)
+            }
+            val updatesRepo = com.apkup.repository.UpdatesRepository(
+                appsRepository = com.apkup.repository.AppsRepository(context = fakeContext, prefs = prefs),
+                apkMirrorRepository = com.apkup.repository.ApkMirrorRepository(apkMirrorService, null, httpClient, prefs),
+                playRepository = com.apkup.repository.PlayRepository(
+                    fakeContext,
+                    com.apkup.util.play.PlayHttpClient(okhttp3.Cache(tempCacheDir, 1024L * 1024L)),
+                    gson,
+                    prefs
+                ),
+                izzyOnDroidRepository = com.apkup.repository.IzzyOnDroidRepository(null, httpClient, gson, prefs, mappingManager),
+                gitHubRepository = com.apkup.repository.GitHubRepository(null, httpClient, gson, prefs, mappingManager),
+                gitLabRepository = com.apkup.repository.GitLabRepository(null, httpClient, gson, prefs, mappingManager),
+                prefs = prefs,
+                repoMappingManager = mappingManager
+            )
+
+            val installed = AppInstalled(
+                name = "Fallback App",
+                packageName = "com.example.fallback",
+                version = "2.0.0",
+                versionCode = 200L,
+                installerPackageName = "org.fdroid.fdroid"
+            )
+
+            val preReleaseAlt = AppUpdate(
+                name = "Fallback App",
+                packageName = "com.example.fallback",
+                version = "2.1.0-rc1",
+                oldVersion = "2.0.0",
+                versionCode = 211L,
+                oldVersionCode = 200L,
+                source = ApkMirrorSource,
+                link = Link.Url("https://www.apkmirror.com/apk/example/2-1-0-rc1/"),
+                installOrigin = InstallOrigin.FDROID
+            )
+            val stableLowerPriorityAlt = AppUpdate(
+                name = "Fallback App",
+                packageName = "com.example.fallback",
+                version = "2.0.4",
+                oldVersion = "2.0.0",
+                versionCode = 204L,
+                oldVersionCode = 200L,
+                source = ApkMirrorSource,
+                link = Link.Url("https://www.apkmirror.com/apk/example/2-0-4/"),
+                installOrigin = InstallOrigin.FDROID
+            )
+            val stableHigherPriorityAlt = AppUpdate(
+                name = "Fallback App",
+                packageName = "com.example.fallback",
+                version = "2.0.5",
+                oldVersion = "2.0.0",
+                versionCode = 205L,
+                oldVersionCode = 200L,
+                source = com.apkup.data.ui.FDroidSource,
+                link = Link.Url("https://f-droid.org/repo/com.example.fallback_205.apk"),
+                installOrigin = InstallOrigin.FDROID
+            )
+            val preReleasePrimary = AppUpdate(
+                name = "Fallback App",
+                packageName = "com.example.fallback",
+                version = "2.1.0-beta.1",
+                oldVersion = "2.0.0",
+                versionCode = 210L,
+                oldVersionCode = 200L,
+                source = com.apkup.data.ui.GitHubSource,
+                link = Link.Url("https://github.com/org/fallback/releases/download/v2.1.0-beta.1/app.apk"),
+                installOrigin = InstallOrigin.FDROID,
+                alternativeUpdates = listOf(preReleaseAlt, stableLowerPriorityAlt, stableHigherPriorityAlt)
+            )
+
+            updatesRepo.saveSnapshotToCache(
+                result = UpdateCheckResult(
+                    updates = listOf(preReleasePrimary),
+                    successfulRequests = 1,
+                    failedRequests = 0,
+                    isChecking = false,
+                    checkedApps = 1,
+                    totalApps = 1
+                ),
+                timestampMillis = 1_730_761_200_000L
+            )
+
+            // User disables pre-releases after snapshot was saved
+            prefs.includePreReleasesGlobal.put(false)
+
+            val restoredWithInstalled = updatesRepo.restoreCachedResult(listOf(installed))
+            org.junit.Assert.assertNotNull(restoredWithInstalled)
+            val promoted = restoredWithInstalled!!.second.updates.single()
+            assertEquals("2.0.5", promoted.version)
+            assertEquals(com.apkup.data.ui.FDroidSource, promoted.source)
+            assertEquals(2, promoted.alternativeUpdates.size)
+            assertTrue(promoted.alternativeUpdates.none { it.version.contains("beta") || it.version.contains("rc") })
+            assertEquals(listOf("2.0.5", "2.0.4"), promoted.alternativeUpdates.map { it.version })
+
+            // Also verify null-installedApps restore path promotes the stable alternative and drops pre-releases
+            val restoredWithoutInstalled = updatesRepo.restoreCachedResult(installedApps = null)
+            org.junit.Assert.assertNotNull(restoredWithoutInstalled)
+            val promotedNoInstalled = restoredWithoutInstalled!!.second.updates.single()
+            assertEquals("2.0.5", promotedNoInstalled.version)
+            assertTrue(promotedNoInstalled.alternativeUpdates.none { it.version.contains("beta") || it.version.contains("rc") })
+        } finally {
+            tempCacheDir.deleteRecursively()
+        }
+    }
+
     private data class VersionCandidate(
         val packageName: String,
         val versionCode: Long,

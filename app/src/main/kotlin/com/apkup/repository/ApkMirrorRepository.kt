@@ -63,6 +63,13 @@ class ApkMirrorRepository(
     private val api: Int = Build.VERSION.SDK_INT
 ) {
 
+    private val preReleasePolicy = PreReleasePolicy(prefs)
+
+    private data class ApkMirrorRequestBatch(
+        val packageNames: List<String>,
+        val exclude: List<String>
+    )
+
     suspend fun updates(
         apps: List<AppInstalled>,
         onBatchSuccess: suspend (List<String>) -> Unit = {}
@@ -73,32 +80,44 @@ class ApkMirrorRepository(
             return@flow
         }
 
+        val (preReleasePackages, stablePackages) = packageNames.partition { pkg ->
+            preReleasePolicy.shouldAllowPreReleases(pkg)
+        }
+        val requestBatches = buildList {
+            stablePackages.chunked(APKMIRROR_REQUEST_BATCH_SIZE).forEach { chunk ->
+                add(ApkMirrorRequestBatch(chunk, STABLE_EXCLUDE))
+            }
+            preReleasePackages.chunked(APKMIRROR_REQUEST_BATCH_SIZE).forEach { chunk ->
+                add(ApkMirrorRequestBatch(chunk, emptyList()))
+            }
+        }
+
         val failureSummaries = ConcurrentLinkedQueue<String>()
         val apiBlockedOrUnauthorized = AtomicBoolean(false)
-        val batchCount = (packageNames.size + APKMIRROR_REQUEST_BATCH_SIZE - 1) / APKMIRROR_REQUEST_BATCH_SIZE
         if (BuildConfig.DEBUG) {
             Log.d(
                 "ApkMirrorRepository",
-                "Checking ${packageNames.size} installed apps in $batchCount request batches " +
-                    "(up to $APKMIRROR_REQUEST_CONCURRENCY concurrent)"
+                "Checking ${packageNames.size} installed apps in ${requestBatches.size} request batches " +
+                    "(stable=${stablePackages.size}, prerelease=${preReleasePackages.size}, up to $APKMIRROR_REQUEST_CONCURRENCY concurrent)"
             )
         }
         val result = requestConcurrentBatches(
-            items = packageNames,
-            batchSize = APKMIRROR_REQUEST_BATCH_SIZE,
+            items = requestBatches,
+            batchSize = 1,
             concurrency = APKMIRROR_REQUEST_CONCURRENCY,
             workerStaggerMs = APKMIRROR_WORKER_STAGGER_MS,
-            request = { batch ->
+            request = { batchWrapper ->
+                val batch = batchWrapper.single()
                 val startedAt = SystemClock.elapsedRealtime()
                 try {
                     @Suppress("USELESS_CAST")
-                    val response = (service.appExists(AppExistsRequest(batch, buildIgnoreList())).data as List<AppExistsResponseData?>?)
+                    val response = (service.appExists(AppExistsRequest(batch.packageNames, batch.exclude)).data as List<AppExistsResponseData?>?)
                         .orEmpty()
                         .filterNotNull()
                     if (BuildConfig.DEBUG) {
                         Log.d(
                             "ApkMirrorRepository",
-                            "Batch with ${batch.size} package IDs succeeded in " +
+                            "Batch with ${batch.packageNames.size} package IDs succeeded in " +
                                 "${SystemClock.elapsedRealtime() - startedAt} ms; ${response.size} responses"
                         )
                     }
@@ -112,7 +131,7 @@ class ApkMirrorRepository(
                     if (BuildConfig.DEBUG) {
                         Log.d(
                             "ApkMirrorRepository",
-                            "Batch with ${batch.size} package IDs failed in " +
+                            "Batch with ${batch.packageNames.size} package IDs failed in " +
                                 "${SystemClock.elapsedRealtime() - startedAt} ms " +
                                 "(${describeApkMirrorFailure(exception)})"
                         )
@@ -129,7 +148,9 @@ class ApkMirrorRepository(
                 failureSummaries.add(failure)
                 Log.w("ApkMirrorRepository", "Update batch failed: $failure")
             },
-            onBatchSuccess = onBatchSuccess
+            onBatchSuccess = { completedBatches ->
+                onBatchSuccess(completedBatches.flatMap { it.packageNames })
+            }
         )
 
         if (result.successfulRequests == 0 && apiBlockedOrUnauthorized.get() && fallbackHttpClient != null) {
@@ -213,8 +234,13 @@ class ApkMirrorRepository(
                         throw IOException("HTTP ${response.code}")
                     }
                     val html = readBoundedUtf8(response.body.byteStream(), MAX_SEARCH_HTML_BYTES)
-                    val allowPre = prefs?.shouldAllowPreReleases(app.packageName) ?: false
-                    parseKeylessSearchHtml(html, app, allowPreReleases = allowPre)
+                    val allowPre = preReleasePolicy.shouldAllowPreReleases(app.packageName)
+                    parseKeylessSearchHtml(
+                        html = html,
+                        app = app,
+                        allowPreReleases = allowPre,
+                        preReleasePolicy = preReleasePolicy
+                    )
                 }
                 succeeded++
                 if (parsedUpdate != null && parsedUpdate.isMeaningfulVersionUpgrade()) {
@@ -261,6 +287,7 @@ class ApkMirrorRepository(
                         val cleanCaps = apk.capabilities?.filterNotNull()
                         if (!isCompatibleFormFactor(cleanCaps, isAndroidTv = false)) continue
                         val update = apk.toAppUpdate(installedApp, rawData.release) ?: continue
+                        if (!preReleasePolicy.isCandidateAllowed(pname, update.version)) continue
                         if (!update.isMeaningfulVersionUpgrade()) continue
                         candidatesByPackage.getOrPut(pname) { ArrayList() }.add(apk to update)
                     } catch (ce: CancellationException) {
@@ -318,10 +345,8 @@ class ApkMirrorRepository(
 
     private fun filterMinApi(apk: AppExistsResponseApk) = supportsMinApi(apk.minapi, api)
 
-    private fun buildIgnoreList() =
-        if (prefs?.hasAnyPreReleaseAllowed() == true) emptyList() else listOf("alpha", "beta")
-
     companion object {
+        private val STABLE_EXCLUDE = listOf("alpha", "beta")
         private val VERSION_SUFFIX_REGEX = Regex("""\s([0-9][0-9A-Za-z._+-]*)$""")
 
         internal fun stripTrailingParenthesizedSuffixes(title: String, maxGroups: Int = 6): String {
@@ -405,7 +430,8 @@ class ApkMirrorRepository(
         internal fun parseKeylessSearchHtml(
             html: String,
             app: AppInstalled,
-            allowPreReleases: Boolean = false
+            allowPreReleases: Boolean = false,
+            preReleasePolicy: PreReleasePolicy? = null
         ): AppUpdate? {
             if (html.isBlank()) return null
             val doc = Jsoup.parse(html, "https://www.apkmirror.com")
@@ -414,7 +440,6 @@ class ApkMirrorRepository(
                 val anchor = row.selectFirst("h5.appRowTitle a[href]") ?: continue
                 val title = anchor.attr("title").ifBlank { anchor.text() }.trim()
                 val lowerTitle = title.lowercase(Locale.ROOT)
-                if (!allowPreReleases && (lowerTitle.contains("alpha") || lowerTitle.contains("beta"))) continue
 
                 val href = anchor.absUrl("href").ifBlank {
                     val rel = anchor.attr("href").trim()
@@ -431,6 +456,17 @@ class ApkMirrorRepository(
 
                 val normalizedTitle = stripTrailingParenthesizedSuffixes(title)
                 val versionMatch = VERSION_SUFFIX_REGEX.find(normalizedTitle)?.groupValues?.getOrNull(1)?.trim() ?: continue
+                val preReleaseAllowed = if (preReleasePolicy != null) {
+                    preReleasePolicy.isCandidateAllowed(app.packageName, versionMatch) &&
+                        (!ReleaseAssetFilter.isPreReleaseVersion(title) ||
+                            preReleasePolicy.isCandidateAllowed(app.packageName, title))
+                } else {
+                    allowPreReleases || (
+                        !ReleaseAssetFilter.isPreReleaseVersion(versionMatch) &&
+                            !ReleaseAssetFilter.isPreReleaseVersion(title)
+                        )
+                }
+                if (!preReleaseAllowed) continue
                 if (!ReleaseAssetFilter.isNewer(app.version, versionMatch)) continue
 
                 return AppUpdate(
