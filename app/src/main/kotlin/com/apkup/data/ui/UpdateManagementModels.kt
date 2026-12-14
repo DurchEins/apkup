@@ -2,6 +2,7 @@ package com.apkup.data.ui
 
 import com.apkup.R
 import com.apkup.data.fdroid.FDroidRepoConfig
+import com.apkup.data.repomapping.ReleaseAssetFilter
 import com.apkup.data.repomapping.RepoBinding
 import com.aurora.gplayapi.model.AppFile
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -308,12 +309,13 @@ data class WatchedAppEntry(
         val cleanSeen = seenVersion.trim()
         val cleanCand = candidateVersion.trim()
         if (seenVersionCode <= 0L && cleanSeen.isEmpty()) return true
-        if (seenVersionCode > 0L && candidateVersionCode > 0L && candidateVersionCode != seenVersionCode) {
-            return candidateVersionCode > seenVersionCode
-        }
         if (cleanSeen.isNotEmpty() && cleanCand.isNotEmpty()) {
             if (cleanSeen.equals(cleanCand, ignoreCase = true)) return false
-            return com.apkup.data.repomapping.ReleaseAssetFilter.isNewer(cleanSeen, cleanCand)
+            val parsedSeen = ReleaseAssetFilter.parseSemVer(cleanSeen)
+            val parsedCand = ReleaseAssetFilter.parseSemVer(cleanCand)
+            if (parsedSeen.segments.isNotEmpty() && parsedCand.segments.isNotEmpty()) {
+                return ReleaseAssetFilter.isNewer(cleanSeen, cleanCand)
+            }
         }
         return candidateVersionCode > seenVersionCode
     }
