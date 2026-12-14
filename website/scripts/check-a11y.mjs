@@ -277,12 +277,15 @@ function auditHtmlFiles() {
       errors.push(`${rel}: Positive tabindex found (disrupts keyboard order)`);
     }
 
-    // Disallow interactive controls nested inside <summary> or <button> or <a>
+    // Disallow interactive controls, headings, or div containers nested inside <summary>
     const summaryRegex = /<summary\b[^>]*>([\s\S]*?)<\/summary>/gi;
     let sm;
     while ((sm = summaryRegex.exec(html)) !== null) {
       if (/<(a|button)\b/i.test(sm[1])) {
         errors.push(`${rel}: Nested interactive <a|button> inside <summary>`);
+      }
+      if (/<(h[1-6]|div)\b/i.test(sm[1])) {
+        errors.push(`${rel}: Nested heading (<h1-h6>) or <div> inside <summary>`);
       }
     }
 
