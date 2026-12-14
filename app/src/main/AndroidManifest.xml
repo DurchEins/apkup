@@ -18,6 +18,12 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
 
+    <permission
+        android:name="${applicationId}.permission.AUTOMATION"
+        android:protectionLevel="normal"
+        android:label="@string/permission_automation_label"
+        android:description="@string/permission_automation_desc" />
+
     <application
         android:name=".application.App"
         android:allowBackup="false"
@@ -122,6 +128,19 @@
                 <action android:name="android.app.appfunctions.AppFunctionService" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".automation.ApkUpAutomationReceiver"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="${applicationId}.permission.AUTOMATION">
+            <intent-filter>
+                <action android:name="com.apkup.action.CHECK_UPDATES" />
+                <action android:name="com.apkup.action.INSTALL_UPDATE" />
+                <action android:name="com.apkup.action.INSTALL_ALL_UPDATES" />
+                <action android:name="com.apkup.action.GET_STATUS" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".worker.DownloadCancelReceiver"

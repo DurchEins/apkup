@@ -1010,4 +1010,19 @@
     <string name="shortcut_apps_long">Installierte Apps öffnen</string>
     <string name="shortcut_watchlist_short">Merkliste</string>
     <string name="shortcut_watchlist_long">Gemerkte Apps öffnen</string>
+    <string name="permission_automation_label">ApkUp-Automatisierungssteuerung</string>
+    <string name="permission_automation_desc">Erlaubt Automatisierungs-Apps, Update-Prüfungen und geprüfte App-Updates in ApkUp anzustoßen, sobald dies in den Einstellungen aktiviert ist.</string>
+    <string name="settings_agent_automation_section">KI-Agenten &amp; Automatisierung</string>
+    <string name="settings_agent_automation_subtitle">Optionaler Zugriff für Assistenten (AppFunctions) sowie Automatisierungs-Tools wie Tasker, MacroDroid, Automate oder Home Assistant. Standardmäßig komplett deaktiviert.</string>
+    <string name="settings_agent_automation_master_title">Externe Assistenten &amp; Automatisierung erlauben</string>
+    <string name="settings_agent_automation_master_desc">Aktiviert den Assistenten-Dienst und den Automatisierungs-Empfänger von ApkUp auf diesem Gerät.</string>
+    <string name="settings_agent_automation_read_title">Status lesen &amp; Updates prüfen</string>
+    <string name="settings_agent_automation_read_desc">Erlaubt das Abfragen installierter App-Stände, offener Updates und letzter Update-Fehler sowie das Starten einer Update-Suche.</string>
+    <string name="settings_agent_automation_ask_title">ApkUp-Bereiche öffnen</string>
+    <string name="settings_agent_automation_ask_desc">Erlaubt Assistenten, eine direkte Verknüpfung zu Updates, Apps, Merkliste oder Setup vorzubereiten.</string>
+    <string name="settings_agent_automation_install_title">Updates per Befehl starten</string>
+    <string name="settings_agent_automation_install_desc">Erlaubt Assistenten oder Automatisierungs-Regeln, verfügbare App-Updates einzureihen.</string>
+    <string name="settings_agent_automation_security_note">Jedes per Assistent oder Regel angestoßene Update durchläuft weiterhin die vollständige Prüfsummen- und Signaturprüfung von ApkUp. Beim Import eines Backups werden diese Schalter immer aus Sicherheitsgründen zurückgesetzt.</string>
+    <string name="settings_agent_automation_permission_label">Automatisierungs-Berechtigung</string>
+    <string name="settings_agent_automation_permission_copied">Berechtigungsname kopiert: %1$s</string>
 </resources>

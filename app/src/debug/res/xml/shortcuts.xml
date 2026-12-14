@@ -2,7 +2,7 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="check_updates"
-        android:enabled="false"
+        android:enabled="true"
         android:icon="@drawable/ic_refresh"
         android:shortcutShortLabel="@string/shortcut_check_updates_short"
         android:shortcutLongLabel="@string/shortcut_check_updates_long">
@@ -14,7 +14,7 @@
     </shortcut>
     <shortcut
         android:shortcutId="open_updates"
-        android:enabled="false"
+        android:enabled="true"
         android:icon="@drawable/ic_download"
         android:shortcutShortLabel="@string/shortcut_updates_short"
         android:shortcutLongLabel="@string/shortcut_updates_long">
@@ -26,7 +26,7 @@
     </shortcut>
     <shortcut
         android:shortcutId="open_apps"
-        android:enabled="false"
+        android:enabled="true"
         android:icon="@drawable/ic_system"
         android:shortcutShortLabel="@string/shortcut_apps_short"
         android:shortcutLongLabel="@string/shortcut_apps_long">
@@ -38,7 +38,7 @@
     </shortcut>
     <shortcut
         android:shortcutId="open_watchlist"
-        android:enabled="false"
+        android:enabled="true"
         android:icon="@drawable/ic_watch_add"
         android:shortcutShortLabel="@string/shortcut_watchlist_short"
         android:shortcutLongLabel="@string/shortcut_watchlist_long">

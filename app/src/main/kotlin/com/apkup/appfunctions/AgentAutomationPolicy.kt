@@ -77,17 +77,27 @@ class AgentAutomationPolicy(
 }
 
 /**
- * Controls runtime enablement of [com.apkup.appfunctions.ApkUpAppFunctionService] so the
- * entry point stays inactive on devices until the user explicitly opts in.
+ * Controls runtime enablement of [com.apkup.appfunctions.ApkUpAppFunctionService] and
+ * [com.apkup.automation.ApkUpAutomationReceiver] so external entry points stay inactive
+ * on devices until the user explicitly opts in.
  */
 object AgentServiceComponentController {
     private const val GENERATED_SERVICE_CLASS = "com.apkup.appfunctions.ApkUpAppFunctionService"
+    private const val AUTOMATION_RECEIVER_CLASS = "com.apkup.automation.ApkUpAutomationReceiver"
 
     fun componentName(context: Context): ComponentName =
         ComponentName(context.applicationContext, GENERATED_SERVICE_CLASS)
 
+    fun automationReceiverComponentName(context: Context): ComponentName =
+        ComponentName(context.applicationContext, AUTOMATION_RECEIVER_CLASS)
+
     fun isServiceEnabled(context: Context): Boolean {
         val state = context.applicationContext.packageManager.getComponentEnabledSetting(componentName(context))
+        return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+    }
+
+    fun isAutomationReceiverEnabled(context: Context): Boolean {
+        val state = context.applicationContext.packageManager.getComponentEnabledSetting(automationReceiverComponentName(context))
         return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
     }
 
@@ -98,12 +108,14 @@ object AgentServiceComponentController {
         } else {
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         }
-        if (appContext.packageManager.getComponentEnabledSetting(componentName(appContext)) != desiredState) {
-            appContext.packageManager.setComponentEnabledSetting(
-                componentName(appContext),
-                desiredState,
-                PackageManager.DONT_KILL_APP
-            )
+        listOf(componentName(appContext), automationReceiverComponentName(appContext)).forEach { target ->
+            if (appContext.packageManager.getComponentEnabledSetting(target) != desiredState) {
+                appContext.packageManager.setComponentEnabledSetting(
+                    target,
+                    desiredState,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
         }
     }
 }
