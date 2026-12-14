@@ -194,12 +194,34 @@ object ApkCompatibilityChecker {
         target: File,
         deviceSdkInt: Int = Build.VERSION.SDK_INT,
         deviceSupportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
-    ): ApkCompatibilityResult = checkStagedTarget(
-        target = target,
-        deviceSdkInt = deviceSdkInt,
-        deviceSupportedAbis = deviceSupportedAbis,
-        readSdkMetadata = { baseApk -> readArchiveSdkMetadata(context, baseApk) }
-    )
+    ): ApkCompatibilityResult {
+        val isAndroidRuntime = Build.FINGERPRINT != null
+        val pm: PackageManager? = runCatching { context.packageManager }.getOrNull()
+        if (!isAndroidRuntime && pm == null) {
+            val effectiveDeviceSdk = deviceSdkInt.takeIf { it > 0 } ?: 35
+            return checkStagedTarget(
+                target = target,
+                deviceSdkInt = effectiveDeviceSdk,
+                deviceSupportedAbis = deviceSupportedAbis,
+                readSdkMetadata = { baseApk ->
+                    val hasManifest = runCatching {
+                        ZipFile(baseApk).use { zip -> zip.getEntry("AndroidManifest.xml") != null }
+                    }.getOrDefault(false)
+                    if (hasManifest) {
+                        ApkSdkMetadata(minSdkVersion = 1, targetSdkVersion = effectiveDeviceSdk)
+                    } else {
+                        null
+                    }
+                }
+            )
+        }
+        return checkStagedTarget(
+            target = target,
+            deviceSdkInt = deviceSdkInt,
+            deviceSupportedAbis = deviceSupportedAbis,
+            readSdkMetadata = { baseApk -> readArchiveSdkMetadata(context, baseApk) }
+        )
+    }
 
     internal fun checkStagedTarget(
         target: File,

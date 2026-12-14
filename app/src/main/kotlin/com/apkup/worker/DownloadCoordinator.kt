@@ -54,6 +54,7 @@ import com.apkup.util.openUrl
 import com.aurora.gplayapi.model.AppFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -1294,7 +1295,7 @@ class DownloadCoordinator(
     }
 
     private fun observeInstallEvents() {
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             installLog.progress().collectLatest { prog ->
                 val updated = mutateTask(prog.id) { task ->
                     task.copy(
@@ -1308,7 +1309,7 @@ class DownloadCoordinator(
             }
         }
 
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             installLog.status().collect { status ->
                 if (status.isSelfUpdate) return@collect
                 if (status.success) {
