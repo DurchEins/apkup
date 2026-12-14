@@ -6,6 +6,7 @@ import com.apkup.repository.RepoHostValidator
 import com.apkup.repository.RepoMappingManager
 import com.apkup.util.ApkIntegrityVerifier
 import com.google.gson.JsonParser
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.ByteArrayOutputStream
 import java.util.Locale
@@ -161,7 +162,7 @@ object DeepLinkParser {
                 )
             }
             "obtainium" -> {
-                val data = parsed.queryParameter("data").orEmpty()
+                val data = queryParameterIgnoreCase(parsed, "data").orEmpty()
                 parseObtainiumJsonPayload(data)
             }
             "add" -> {
@@ -191,19 +192,15 @@ object DeepLinkParser {
             "app", "apps" -> {
                 val afterHost = rest.drop(authorityToken.length)
                 val rawPayload = when {
-                    afterHost.startsWith("/") -> {
-                        val pathBody = afterHost.substring(1)
-                        if (pathBody.startsWith("?data=", ignoreCase = true)) {
-                            val fake = ("https://placeholder.invalid/$pathBody").toHttpUrlOrNull()
-                            fake?.queryParameter("data").orEmpty()
-                        } else {
-                            percentDecodeUtf8Strict(pathBody)
-                                ?: return DeepLinkAction.Invalid(DeepLinkRejectReason.INVALID_JSON)
-                        }
+                    afterHost.startsWith("?") || afterHost.startsWith("/?") -> {
+                        val queryPart = afterHost.substringAfter("?")
+                        val fake = ("https://placeholder.invalid/app?$queryPart").toHttpUrlOrNull()
+                        fake?.let { queryParameterIgnoreCase(it, "data") }.orEmpty()
                     }
-                    afterHost.startsWith("?") -> {
-                        val fake = ("https://placeholder.invalid/app$afterHost").toHttpUrlOrNull()
-                        fake?.queryParameter("data").orEmpty()
+                    afterHost.startsWith("/") -> {
+                        val pathBody = afterHost.substring(1).substringBefore('#')
+                        percentDecodeUtf8Strict(pathBody)
+                            ?: return DeepLinkAction.Invalid(DeepLinkRejectReason.INVALID_JSON)
                     }
                     else -> ""
                 }
@@ -456,18 +453,25 @@ object DeepLinkParser {
     private fun hasRawPathTraversal(url: String): Boolean {
         val afterScheme = url.substringAfter("://", missingDelimiterValue = "")
         val pathOnly = afterScheme
-            .substringAfter('/', missingDelimiterValue = "")
             .substringBefore('?')
             .substringBefore('#')
+            .substringAfter('/', missingDelimiterValue = "")
         if (pathOnly.contains('\\') || pathOnly.contains("%5c", ignoreCase = true)) {
             return true
         }
-        if (pathOnly.contains("%2e%2e", ignoreCase = true)) {
-            return true
-        }
         return pathOnly.split('/').any { seg ->
-            seg == "." || seg == ".."
+            val normalized = seg.replace("%2e", ".", ignoreCase = true)
+            normalized == "." || normalized == ".."
         }
+    }
+
+    private fun queryParameterIgnoreCase(url: HttpUrl, name: String): String? {
+        for (i in 0 until url.querySize) {
+            if (url.queryParameterName(i).equals(name, ignoreCase = true)) {
+                return url.queryParameterValue(i)
+            }
+        }
+        return null
     }
 
     private fun sanitizeDisplayName(raw: String): String {

@@ -81,6 +81,55 @@ class DeepLinkParserTest {
         val obtainXPreview = ObtainiumManager.buildImportPreview(appLinkAction.rawJson, setOf("dev.bikram.obtainx"))
         assertEquals(1, obtainXPreview.matchedInstalledBindings.size)
         assertTrue(obtainXPreview.matchedInstalledBindings.containsKey("dev.bikram.obtainx"))
+
+        // Obtainium query variants: extra parameters, case-insensitive DATA, with/without leading slash
+        val queryWithExtraParam = DeepLinkParser.parse(
+            "obtainium://app/?foo=1&data=$encodedSingle"
+        ) as DeepLinkAction.ImportObtainium
+        assertEquals("[$singleAppJson]", queryWithExtraParam.rawJson)
+
+        val queryUppercaseData = DeepLinkParser.parse(
+            "obtainium://app/?DATA=$encodedSingle"
+        ) as DeepLinkAction.ImportObtainium
+        assertEquals("[$singleAppJson]", queryUppercaseData.rawJson)
+
+        val queryNoSlashMixedCase = DeepLinkParser.parse(
+            "obtainium://app?foo=1&DaTa=$encodedSingle#section"
+        ) as DeepLinkAction.ImportObtainium
+        assertEquals("[$singleAppJson]", queryNoSlashMixedCase.rawJson)
+
+        val appsQueryExtraParam = DeepLinkParser.parse(
+            "obtainium://apps/?foo=1&DATA=$encodedArray"
+        ) as DeepLinkAction.ImportObtainium
+        assertEquals(arrayJson, appsQueryExtraParam.rawJson)
+
+        val httpsUppercaseData = DeepLinkParser.parse(
+            "https://durcheins.github.io/apkup/open/obtainium?foo=1&DATA=$encodedObtainX"
+        ) as DeepLinkAction.ImportObtainium
+        assertEquals(obtainXJson, httpsUppercaseData.rawJson)
+
+        // Obtainium path variants with fragments (non-empty and empty)
+        val pathWithFragment = DeepLinkParser.parse(
+            "obtainium://app/$encodedSingle#section"
+        ) as DeepLinkAction.ImportObtainium
+        assertEquals("[$singleAppJson]", pathWithFragment.rawJson)
+
+        val pathWithEmptyFragment = DeepLinkParser.parse(
+            "obtainium://app/$encodedSingle#"
+        ) as DeepLinkAction.ImportObtainium
+        assertEquals("[$singleAppJson]", pathWithEmptyFragment.rawJson)
+
+        val appsPathWithFragment = DeepLinkParser.parse(
+            "obtainium://apps/$encodedArray#top"
+        ) as DeepLinkAction.ImportObtainium
+        assertEquals(arrayJson, appsPathWithFragment.rawJson)
+
+        // Missing data parameter or broken payload still returns INVALID_JSON
+        val missingData = DeepLinkParser.parse("obtainium://app/?foo=1")
+        assertEquals(DeepLinkRejectReason.INVALID_JSON, (missingData as DeepLinkAction.Invalid).reason)
+
+        val brokenFragmentPayload = DeepLinkParser.parse("obtainium://app/%ZZ#section")
+        assertEquals(DeepLinkRejectReason.INVALID_JSON, (brokenFragmentPayload as DeepLinkAction.Invalid).reason)
     }
 
     @Test
@@ -180,14 +229,44 @@ class DeepLinkParserTest {
         val traversalInputs = listOf(
             "fdroidrepo://apt.izzysoft.de/fdroid/../etc/passwd",
             "fdroidrepos://repo.example.org/%2e%2e/secret",
+            "fdroidrepos://repo.example.org/%2E%2e/secret",
+            "fdroidrepo://repo.example.org/.%2e/secret",
+            "fdroidrepo://repo.example.org/.%2E/secret",
+            "fdroidrepo://repo.example.org/%2e./secret",
+            "fdroidrepo://repo.example.org/%2E./secret",
+            "fdroidrepo://repo.example.org/%2e/secret",
+            "fdroidrepo://repo.example.org/%2E/secret",
+            "https://durcheins.github.io/apkup/open/.%2e/other",
             "https://durcheins.github.io/apkup/open/repo?url=https%3A%2F%2Frepo.example.org%2F..%2Fadmin",
+            "https://durcheins.github.io/apkup/open/repo?url=https%3A%2F%2Frepo.example.org%2F.%252e%2Fadmin",
             "obtainium://add/https://github.com/owner/../admin",
-            "obtainium://add/https://github.com/owner\\repo"
+            "obtainium://add/https://github.com/owner/%2e./admin",
+            "obtainium://add/https://github.com/owner/.%2E/admin",
+            "obtainium://add/https://github.com/owner\\repo",
+            "obtainium://add/https://github.com/owner%5crepo"
         )
         for (input in traversalInputs) {
             val res = DeepLinkParser.parse(input)
             assertEquals("Expected PATH_TRAVERSAL for $input", DeepLinkRejectReason.PATH_TRAVERSAL, (res as DeepLinkAction.Invalid).reason)
         }
+
+        // Valid root URLs with slashes or dots in query/fragment must not trigger PATH_TRAVERSAL
+        val rootWithQuerySlash = DeepLinkParser.parse(
+            "fdroidrepo://repo.example.org?name=a/b/.."
+        ) as DeepLinkAction.AddFDroidRepo
+        assertEquals("https://repo.example.org", rootWithQuerySlash.config.normalizedUrl)
+        assertEquals("a/b/..", rootWithQuerySlash.config.name)
+
+        val rootWithFragmentSlash = DeepLinkParser.parse(
+            "fdroidrepos://repo.example.org?name=a/b/..#frag/.."
+        ) as DeepLinkAction.AddFDroidRepo
+        assertEquals("https://repo.example.org", rootWithFragmentSlash.config.normalizedUrl)
+
+        // Normal dots in path segments/filenames remain allowed
+        val dottedPathRepo = DeepLinkParser.parse(
+            "fdroidrepo://repo.example.org/v1.2.3/my..repo/index.apk"
+        ) as DeepLinkAction.AddFDroidRepo
+        assertEquals("https://repo.example.org/v1.2.3/my..repo/index.apk", dottedPathRepo.config.normalizedUrl)
     }
 
     @Test
