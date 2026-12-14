@@ -127,6 +127,7 @@ class UpdatesViewModel(
 
 	private data class TaskPhaseSnapshot(
 		val isQueued: Boolean,
+		val isWaitingForInstall: Boolean,
 		val isInstalling: Boolean,
 		val isResolvingLink: Boolean,
 		val isSaveOnly: Boolean
@@ -190,8 +191,8 @@ class UpdatesViewModel(
 								?: activeMap.values.firstOrNull { it.packageName == appUpdate.packageName }
 							if (task != null) {
 								val updated = appUpdate.copy(
-									isInstalling = task.isInstalling || !task.isQueued,
-									isQueued = task.isQueued,
+									isInstalling = task.isInstalling,
+									isQueued = task.isQueued || task.isWaitingForInstall,
 									progress = task.progress,
 									total = if (task.total > 0) task.total else appUpdate.total
 								)
@@ -215,6 +216,7 @@ class UpdatesViewModel(
 						val currentTaskPhases = activeMap.mapValues { (_, task) ->
 							TaskPhaseSnapshot(
 								isQueued = task.isQueued,
+								isWaitingForInstall = task.isWaitingForInstall,
 								isInstalling = task.isInstalling,
 								isResolvingLink = task.isResolvingLink,
 								isSaveOnly = task.isSaveOnly

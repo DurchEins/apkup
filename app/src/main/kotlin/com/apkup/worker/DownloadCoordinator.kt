@@ -52,7 +52,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +64,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -194,10 +197,23 @@ class DownloadCoordinator(
     private var batchStartedAtMs = 0L
     private val saveOnlyTaskIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
+    private data class PreparedInstallTask(
+        val update: AppUpdate,
+        val readyFiles: List<File>,
+        val expectedSha256: String?,
+        val stagingDir: File
+    )
+
     private val taskOrder = CopyOnWriteArrayList<Int>()
     private val knownUpdatesById = ConcurrentHashMap<Int, AppUpdate>()
     private val activeDownloadJobs = ConcurrentHashMap<Int, Job>()
     private val dispatchedTaskIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+    private val installStateLock = Any()
+    private val pendingInstalls = ConcurrentHashMap<Int, PreparedInstallTask>()
+    private val installQueueSignal = Channel<Unit>(Channel.CONFLATED)
+    private var activeInstallJob: Job? = null
+    private var activeInstallTaskId: Int? = null
+    private val installExecutionMutex = Mutex()
     private val drainMutex = Mutex()
     private val isDraining = AtomicBoolean(false)
     private val foregroundPromoterRef = AtomicReference<((Notification) -> Unit)?>(null)
@@ -250,7 +266,11 @@ class DownloadCoordinator(
                 batchStartedAtMs = System.currentTimeMillis()
             }
             for (update in updates) {
-                if (activeDownloadJobs[update.id]?.isActive == true || activeTasks[update.id]?.isInstalling == true) {
+                if (activeDownloadJobs[update.id]?.isActive == true ||
+                    activeTasks[update.id]?.isInstalling == true ||
+                    activeTasks[update.id]?.isWaitingForInstall == true ||
+                    pendingInstalls.containsKey(update.id)
+                ) {
                     continue
                 }
                 if (saveOnly) {
@@ -273,6 +293,7 @@ class DownloadCoordinator(
                     total = expectedInitialTotalBytes(update),
                     isInstalling = false,
                     isQueued = true,
+                    isWaitingForInstall = false,
                     isResolvingLink = false,
                     isSaveOnly = saveOnly
                 )
@@ -289,7 +310,11 @@ class DownloadCoordinator(
             for (update in newlyScheduled) {
                 if (Downloader.hasReadyCachedApkMetadata(storageDir, update.id, update.versionCode)) {
                     mutateTask(update.id) { task ->
-                        if (task.isQueued && !task.isInstalling) task.copy(isQueued = false) else task
+                        if (task.isQueued && !task.isInstalling && !task.isWaitingForInstall) {
+                            task.copy(isQueued = false)
+                        } else {
+                            task
+                        }
                     }
                 }
             }
@@ -301,10 +326,17 @@ class DownloadCoordinator(
 
     fun cancelTask(id: Int) {
         activeDownloadJobs.remove(id)?.cancel()
+        synchronized(installStateLock) {
+            pendingInstalls.remove(id)
+            if (activeInstallTaskId == id) {
+                activeInstallJob?.cancel()
+            }
+        }
         dispatchedTaskIds.remove(id)
         knownUpdatesById.remove(id)
         saveOnlyTaskIds.remove(id)
         removeTask(id)
+        installQueueSignal.trySend(Unit)
         refreshNotification(force = true)
 
         scope.launch {
@@ -315,7 +347,7 @@ class DownloadCoordinator(
                 runCatching { stagingDir.deleteRecursively() }
             }
             installer.finish(id)
-            installLog.emitStatus(AppInstallStatus(success = false, id = id, snack = false))
+            installLog.cancelInstall(id, snack = false)
         }
     }
 
@@ -325,6 +357,12 @@ class DownloadCoordinator(
             for (id in copy) {
                 activeDownloadJobs.remove(id)?.cancel()
             }
+            synchronized(installStateLock) {
+                pendingInstalls.clear()
+                activeInstallJob?.cancel()
+                activeInstallJob = null
+                activeInstallTaskId = null
+            }
             dispatchedTaskIds.clear()
             saveOnlyTaskIds.clear()
             activeTasks.clear()
@@ -333,6 +371,7 @@ class DownloadCoordinator(
             publishActiveTasks()
             copy
         }
+        installQueueSignal.trySend(Unit)
         scope.launch {
             downloader.cancelAll()
             for (id in ids) {
@@ -342,7 +381,7 @@ class DownloadCoordinator(
                     runCatching { stagingDir.deleteRecursively() }
                 }
                 installer.finish(id)
-                installLog.emitStatus(AppInstallStatus(success = false, id = id, snack = false))
+                installLog.cancelInstall(id, snack = false)
             }
             runCatching { notificationManager.cancel() }
             runCatching {
@@ -427,6 +466,12 @@ class DownloadCoordinator(
         val failedUpdates = mutableListOf<AppUpdate>()
         synchronized(enqueueLock) {
             allIds = (taskOrder.toList() + knownUpdatesById.keys.toList()).distinct()
+            synchronized(installStateLock) {
+                pendingInstalls.clear()
+                activeInstallJob?.cancel()
+                activeInstallJob = null
+                activeInstallTaskId = null
+            }
             for (id in allIds) {
                 activeDownloadJobs.remove(id)?.cancel()
                 dispatchedTaskIds.remove(id)
@@ -444,6 +489,7 @@ class DownloadCoordinator(
             }
             publishActiveTasks()
         }
+        installQueueSignal.trySend(Unit)
         return allIds to failedUpdates.size
     }
 
@@ -470,14 +516,14 @@ class DownloadCoordinator(
                     runCatching { stagingDir.deleteRecursively() }
                 }
                 installer.finish(id)
-                installLog.emitStatus(AppInstallStatus(success = false, id = id, snack = false))
+                installLog.cancelInstall(id, snack = false)
             }
             runCatching { notificationManager.cancel() }
         }
     }
 
     internal fun buildInitialForegroundNotification(): Notification {
-        val firstId = taskOrder.firstOrNull()
+        val firstId = selectNotificationTaskId()
         val task = firstId?.let { activeTasks[it] }
         val (batchIndex, batchTotal) = computeDynamicBatchPosition(firstId)
         return if (task != null) {
@@ -491,7 +537,8 @@ class DownloadCoordinator(
                 batchTotal = batchTotal,
                 isResolvingLink = task.isResolvingLink,
                 batchSummary = _batchProgressFlow.value,
-                isSaveOnly = task.isSaveOnly
+                isSaveOnly = task.isSaveOnly,
+                isWaitingForInstall = task.isWaitingForInstall
             )
         } else {
             notificationManager.buildNotification(
@@ -510,33 +557,53 @@ class DownloadCoordinator(
             foregroundPromoterRef.set(onForegroundNotification)
             try {
                 coroutineScope {
-                    while (true) {
-                        val toLaunch = synchronized(enqueueLock) {
-                            taskOrder.mapNotNull { id ->
-                                val update = knownUpdatesById[id] ?: return@mapNotNull null
-                                if (dispatchedTaskIds.add(id)) update else null
+                    val installLoopJob = launch(Dispatchers.IO) {
+                        runSerialInstallLoop()
+                    }
+                    try {
+                        while (true) {
+                            val toLaunch = synchronized(enqueueLock) {
+                                taskOrder.mapNotNull { id ->
+                                    val update = knownUpdatesById[id] ?: return@mapNotNull null
+                                    if (dispatchedTaskIds.add(id)) update else null
+                                }
                             }
-                        }
-                        for (update in toLaunch) {
-                            val job = launch(Dispatchers.IO) {
-                                executeDownloadAndInstall(update)
+                            for (update in toLaunch) {
+                                val job = launch(Dispatchers.IO) {
+                                    val prepared = executeDownloadAndVerify(update)
+                                    if (prepared != null) {
+                                        enqueuePreparedInstall(prepared)
+                                    }
+                                }
+                                activeDownloadJobs[update.id] = job
+                                job.invokeOnCompletion {
+                                    activeDownloadJobs.remove(update.id, job)
+                                }
                             }
-                            activeDownloadJobs[update.id] = job
-                            job.invokeOnCompletion {
-                                activeDownloadJobs.remove(update.id, job)
-                            }
-                        }
-                        refreshNotification(force = true)
+                            refreshNotification(force = true)
 
-                        val runningJobs = activeDownloadJobs.values.toList()
-                        if (runningJobs.isEmpty()) {
-                            if (activeTasks.isEmpty()) break
-                            _activeTasksFlow.first { tasks ->
-                                tasks.isEmpty() || tasks.keys.any { it !in dispatchedTaskIds }
+                            val runningJobs = activeDownloadJobs.values.toList()
+                            if (runningJobs.isEmpty()) {
+                                val (activeInstall, hasPending) = synchronized(installStateLock) {
+                                    activeInstallJob to pendingInstalls.isNotEmpty()
+                                }
+                                if (activeTasks.isEmpty() && !hasPending) {
+                                    activeInstall?.join()
+                                    val stillPending = synchronized(installStateLock) { pendingInstalls.isNotEmpty() }
+                                    if (activeTasks.isEmpty() && !stillPending) {
+                                        break
+                                    }
+                                } else {
+                                    _activeTasksFlow.first { tasks ->
+                                        tasks.isEmpty() || tasks.keys.any { it !in dispatchedTaskIds }
+                                    }
+                                }
+                            } else {
+                                runningJobs.forEach { it.join() }
                             }
-                        } else {
-                            runningJobs.forEach { it.join() }
                         }
+                    } finally {
+                        installLoopJob.cancel()
                     }
                 }
             } finally {
@@ -549,10 +616,77 @@ class DownloadCoordinator(
         }
     }
 
+    private fun enqueuePreparedInstall(prepared: PreparedInstallTask) {
+        val totalPayloadSize = prepared.readyFiles.sumOf { it.length() }
+        val enqueued = synchronized(installStateLock) {
+            if (!activeTasks.containsKey(prepared.update.id)) {
+                false
+            } else {
+                pendingInstalls[prepared.update.id] = prepared
+                true
+            }
+        }
+        if (!enqueued) return
+        mutateTask(prepared.update.id) {
+            it.copy(
+                isQueued = false,
+                isResolvingLink = false,
+                isWaitingForInstall = true,
+                isInstalling = false,
+                progress = totalPayloadSize,
+                total = if (totalPayloadSize > 0L) totalPayloadSize else it.total
+            )
+        }
+        refreshNotification(force = true)
+        installQueueSignal.trySend(Unit)
+    }
+
+    private fun pollNextPendingInstall(): PreparedInstallTask? = synchronized(installStateLock) {
+        val nextId = taskOrder.firstOrNull { id -> pendingInstalls.containsKey(id) }
+            ?: pendingInstalls.keys.firstOrNull()
+            ?: return@synchronized null
+        pendingInstalls.remove(nextId)
+    }
+
+    private suspend fun runSerialInstallLoop() = coroutineScope {
+        while (currentCoroutineContext().isActive) {
+            val next = pollNextPendingInstall()
+            if (next == null) {
+                installQueueSignal.receive()
+                continue
+            }
+            val childJob = launch(Dispatchers.IO) {
+                executeVerifiedInstall(next)
+            }
+            synchronized(installStateLock) {
+                activeInstallTaskId = next.update.id
+                activeInstallJob = childJob
+                if (!activeTasks.containsKey(next.update.id)) {
+                    childJob.cancel()
+                }
+            }
+            try {
+                childJob.join()
+            } finally {
+                synchronized(installStateLock) {
+                    if (activeInstallJob === childJob) {
+                        activeInstallJob = null
+                        activeInstallTaskId = null
+                    }
+                }
+            }
+        }
+    }
+
     internal suspend fun executeDownloadAndInstall(update: AppUpdate) {
+        val prepared = executeDownloadAndVerify(update) ?: return
+        executeVerifiedInstall(prepared)
+    }
+
+    private suspend fun executeDownloadAndVerify(update: AppUpdate): PreparedInstallTask? {
         val storageDir = DownloadStorageManager.getDownloadDir(appContext)
         val stagingDir = DownloadStorageManager.getStagingDir(appContext, update.id)
-        installLog.beginInstall(update.id)
+        installLog.resetAttempt(update.id)
 
         try {
             val (readyFiles, wasCached) = downloadSemaphore.withPermit {
@@ -688,7 +822,7 @@ class DownloadCoordinator(
                 knownUpdatesById.remove(update.id)
                 removeTask(update.id)
                 refreshNotification(force = true)
-                return
+                return null
             }
 
             val compat = com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
@@ -729,7 +863,7 @@ class DownloadCoordinator(
                     )
                 )
                 refreshNotification(force = true)
-                return
+                return null
             }
 
             val sigCheck = ApkSignatureVerifier.verifyApkFilesAgainstInstalled(
@@ -763,50 +897,14 @@ class DownloadCoordinator(
                     )
                 )
                 refreshNotification(force = true)
-                return
+                return null
             }
 
-            val totalPayloadSize = readyFiles.sumOf { it.length() }
-            mutateTask(update.id) {
-                it.copy(
-                    isQueued = false,
-                    isResolvingLink = false,
-                    isInstalling = true,
-                    progress = totalPayloadSize,
-                    total = totalPayloadSize
-                )
-            }
-            refreshNotification(force = true)
-
-            val parts = readyFiles.map { file ->
-                InstallPart(
-                    name = file.name,
-                    sizeBytes = file.length(),
-                    expectedSha256 = expectedSha256,
-                    backingFile = file,
-                    openStream = { file.inputStream() }
-                )
-            }
-
-            if (update.oldVersionCode >= 0L && prefs.enableRollbackBackups.get()) {
-                val maxBudgetBytes = com.apkup.util.RollbackBackupManager.budgetMbToBytes(
-                    prefs.rollbackMaxBudgetMb.get()
-                )
-                val maxAgeDays = com.apkup.util.RollbackBackupManager.normalizeMaxAgeDays(
-                    prefs.rollbackMaxAgeDays.get()
-                )
-                com.apkup.util.RollbackBackupManager(appContext)
-                    .backupInstalledPackageBeforeUpdate(
-                        packageName = update.packageName,
-                        maxTotalBytes = maxBudgetBytes,
-                        maxAgeDays = maxAgeDays
-                    )
-            }
-            prefs.recordOriginalInstallOriginIfAbsent(update.packageName, update.installOrigin)
-            val started = installer.installParts(update.id, update.packageName, parts)
-            AppJournal.record(
-                "Install",
-                "Submitted ${update.packageName} v${update.version} (${update.source.name}, started=$started)"
+            return PreparedInstallTask(
+                update = update,
+                readyFiles = readyFiles,
+                expectedSha256 = expectedSha256,
+                stagingDir = stagingDir
             )
         } catch (cancelled: CancellationException) {
             if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
@@ -828,6 +926,7 @@ class DownloadCoordinator(
             removeTask(update.id)
             installLog.emitStatus(AppInstallStatus(success = false, id = update.id, snack = false))
             refreshNotification(force = true)
+            return null
         } catch (resolutionErr: ApkMirrorDirectResolutionException) {
             AppJournal.record("ApkMirror", "Resolution failed (${resolutionErr.message ?: "error"}) for ${update.packageName}; browser fallback")
             if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
@@ -841,6 +940,7 @@ class DownloadCoordinator(
             removeTask(update.id)
             installLog.emitStatus(AppInstallStatus(success = false, id = update.id, snack = false))
             refreshNotification(force = true)
+            return null
         } catch (integrityErr: ApkIntegrityException) {
             if (com.apkup.BuildConfig.DEBUG) {
                 Log.e(TAG, "APK integrity check failed for ${update.packageName} (${integrityErr.reason}): ${integrityErr.message}")
@@ -896,6 +996,7 @@ class DownloadCoordinator(
                 )
             )
             refreshNotification(force = true)
+            return null
         } catch (error: Throwable) {
             if (com.apkup.BuildConfig.DEBUG) {
                 Log.e(TAG, "Download/install failed for ${update.packageName}: ${error.message}")
@@ -921,6 +1022,97 @@ class DownloadCoordinator(
                 )
             )
             refreshNotification(force = true)
+            return null
+        }
+    }
+
+    private suspend fun executeVerifiedInstall(prepared: PreparedInstallTask) = installExecutionMutex.withLock {
+        val update = prepared.update
+        val readyFiles = prepared.readyFiles
+        val stagingDir = prepared.stagingDir
+        try {
+            if (isDraining.get() && !activeTasks.containsKey(update.id)) {
+                return@withLock
+            }
+            val totalPayloadSize = readyFiles.sumOf { it.length() }
+            mutateTask(update.id) {
+                it.copy(
+                    isQueued = false,
+                    isResolvingLink = false,
+                    isWaitingForInstall = false,
+                    isInstalling = true,
+                    progress = totalPayloadSize,
+                    total = totalPayloadSize
+                )
+            }
+            refreshNotification(force = true)
+
+            val parts = readyFiles.map { file ->
+                InstallPart(
+                    name = file.name,
+                    sizeBytes = file.length(),
+                    expectedSha256 = prepared.expectedSha256,
+                    backingFile = file,
+                    openStream = { file.inputStream() }
+                )
+            }
+
+            if (update.oldVersionCode >= 0L && prefs.enableRollbackBackups.get()) {
+                val maxBudgetBytes = com.apkup.util.RollbackBackupManager.budgetMbToBytes(
+                    prefs.rollbackMaxBudgetMb.get()
+                )
+                val maxAgeDays = com.apkup.util.RollbackBackupManager.normalizeMaxAgeDays(
+                    prefs.rollbackMaxAgeDays.get()
+                )
+                com.apkup.util.RollbackBackupManager(appContext)
+                    .backupInstalledPackageBeforeUpdate(
+                        packageName = update.packageName,
+                        maxTotalBytes = maxBudgetBytes,
+                        maxAgeDays = maxAgeDays
+                    )
+            }
+            prefs.recordOriginalInstallOriginIfAbsent(update.packageName, update.installOrigin)
+            val started = installer.installParts(update.id, update.packageName, parts)
+            AppJournal.record(
+                "Install",
+                "Submitted ${update.packageName} v${update.version} (${update.source.name}, started=$started)"
+            )
+        } catch (cancelled: CancellationException) {
+            if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
+                runCatching { stagingDir.deleteRecursively() }
+            }
+            removeTask(update.id)
+            refreshNotification(force = true)
+            throw cancelled
+        } catch (error: Throwable) {
+            if (com.apkup.BuildConfig.DEBUG) {
+                Log.e(TAG, "Install failed for ${update.packageName}: ${error.message}")
+            }
+            AppJournal.record("Install", "Failed for ${update.packageName} (${update.source.name}): ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
+            if (error is SecurityException || !File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
+                runCatching { stagingDir.deleteRecursively() }
+            }
+            recordFailedBatchUpdate(update)
+            knownUpdatesById.remove(update.id)
+            removeTask(update.id)
+            installLog.emitStatus(
+                AppInstallStatus(
+                    success = false,
+                    id = update.id,
+                    snack = true,
+                    failureReason = InstallFailureReason.GENERIC,
+                    packageName = update.packageName,
+                    appName = update.name,
+                    sourceName = update.source.name,
+                    userMessage = error.localizedMessage ?: error.message,
+                    technicalDetail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+                )
+            )
+            refreshNotification(force = true)
+        } finally {
+            mutateTask(update.id) { task ->
+                if (task.isInstalling) task.copy(isInstalling = false) else task
+            }
         }
     }
 
@@ -1092,6 +1284,7 @@ class DownloadCoordinator(
                                 completedTask.copy(
                                     isInstalling = false,
                                     isQueued = false,
+                                    isWaitingForInstall = false,
                                     isResolvingLink = false
                                 )
                             )
@@ -1204,11 +1397,21 @@ class DownloadCoordinator(
         }
     }
 
-    private fun refreshNotification(force: Boolean) {
-        val currentActiveId = taskOrder.firstOrNull { id ->
+    private fun selectNotificationTaskId(): Int? =
+        taskOrder.firstOrNull { id ->
             val task = activeTasks[id]
-            task != null && !task.isQueued
-        } ?: taskOrder.firstOrNull()
+            task != null && task.isInstalling && !task.isSaveOnly
+        }
+            ?: taskOrder.firstOrNull { id -> activeTasks[id]?.isInstalling == true }
+            ?: taskOrder.firstOrNull { id ->
+                val task = activeTasks[id]
+                task != null && !task.isQueued && !task.isWaitingForInstall
+            }
+            ?: taskOrder.firstOrNull { id -> activeTasks[id]?.isWaitingForInstall == true }
+            ?: taskOrder.firstOrNull()
+
+    private fun refreshNotification(force: Boolean) {
+        val currentActiveId = selectNotificationTaskId()
 
         if (currentActiveId == null) {
             runCatching { notificationManager.cancel() }
@@ -1245,7 +1448,8 @@ class DownloadCoordinator(
                 batchTotal = batchTotal,
                 isResolvingLink = activeTask.isResolvingLink,
                 batchSummary = batchSummary,
-                isSaveOnly = activeTask.isSaveOnly
+                isSaveOnly = activeTask.isSaveOnly,
+                isWaitingForInstall = activeTask.isWaitingForInstall
             )
             val promoter = foregroundPromoterRef.get()
             if (promoter != null) {
