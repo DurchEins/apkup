@@ -244,6 +244,8 @@ class DownloadCoordinatorFailureStoreTest {
             notificationManager = DownloadNotificationManager(fakeContext),
             workSchedulerOverride = { _, _ -> /* Keep tasks in knownUpdatesById without draining */ }
         )
+        awaitCondition { installLog.statusSubscriberCount() > 0 }
+        assertTrue(installLog.statusSubscriberCount() > 0)
 
         val storageUpdate = sampleUpdate(601, "com.example.storage", "Storage App")
         val sigUpdate = sampleUpdate(602, "com.example.sig", "Sig App")
@@ -360,6 +362,8 @@ class DownloadCoordinatorFailureStoreTest {
             notificationManager = DownloadNotificationManager(fakeContext),
             workSchedulerOverride = { _, _ -> /* Prevent automatic draining so we can inspect activeTasksFlow */ }
         )
+        awaitCondition { installLog.statusSubscriberCount() > 0 }
+        assertTrue(installLog.statusSubscriberCount() > 0)
 
         val appsRepo = AppsRepository(context = fakeContext, prefs = prefs)
         val apkMirrorService = Retrofit.Builder()
@@ -526,6 +530,8 @@ class DownloadCoordinatorFailureStoreTest {
             notificationManager = DownloadNotificationManager(fakeContext),
             workSchedulerOverride = { _, _ -> }
         )
+        awaitCondition { installLog.statusSubscriberCount() > 0 }
+        assertTrue(installLog.statusSubscriberCount() > 0)
 
         val regularUpdate = sampleUpdate(801, "com.example.regular", "Regular App")
         coordinator.enqueueBatch(listOf(regularUpdate))
@@ -559,12 +565,15 @@ class DownloadCoordinatorFailureStoreTest {
         assertEquals(setOf("com.example.regular"), coordinator.failedUpdatesFlow.value.keys)
 
         // Emit a self-update success with colliding id/packageName — must NOT clear regular failure
-        installLog.emitStatus(
-            AppInstallStatus(
-                success = true,
-                id = 801,
-                packageName = regularUpdate.packageName,
-                isSelfUpdate = true
+        installLog.resetAttempt(801)
+        assertTrue(
+            installLog.emitStatus(
+                AppInstallStatus(
+                    success = true,
+                    id = 801,
+                    packageName = regularUpdate.packageName,
+                    isSelfUpdate = true
+                )
             )
         )
         // Emit another regular failure to ensure the collector processed the self-update event

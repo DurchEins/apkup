@@ -22,6 +22,7 @@ class InstallLog {
         }
 
     fun status() = status.asSharedFlow()
+    fun statusSubscriberCount(): Int = status.subscriptionCount.value
     fun progress() = progress.asSharedFlow()
 
     fun resetAttempt(id: Int) {
