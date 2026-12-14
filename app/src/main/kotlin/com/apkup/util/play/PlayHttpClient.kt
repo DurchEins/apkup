@@ -9,6 +9,7 @@ import com.aurora.gplayapi.net.HttpResponse
 import com.aurora.gplayapi.net.PlayRequest
 import com.aurora.gplayapi.net.RequestBody as PlayRequestBody
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,9 +28,23 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+
+/**
+ * Coroutine-scoped HTTP status tracker so concurrent Google Play batches executing across
+ * `Dispatchers.IO` threads never overwrite or lose each other's HTTP response codes.
+ */
+class PlayStatusContext(
+    val responseCode: AtomicInteger = AtomicInteger(0)
+) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<PlayStatusContext>
+}
 
 class PlayHttpClient(
-    cache: Cache
+    cache: Cache,
+    private val okHttpClientOverride: OkHttpClient? = null
 ) : HttpEngine {
 
     companion object {
@@ -39,10 +54,9 @@ class PlayHttpClient(
     }
 
     private val _responseCode = MutableStateFlow(100)
-    private val threadResponseCode = ThreadLocal<Int>()
     val responseCode: StateFlow<Int> get() = _responseCode.asStateFlow()
 
-    private val okHttpClient = OkHttpClient().newBuilder()
+    private val okHttpClient = okHttpClientOverride ?: OkHttpClient().newBuilder()
         .connectTimeout(25, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .writeTimeout(25, TimeUnit.SECONDS)
@@ -54,29 +68,33 @@ class PlayHttpClient(
         .build()
 
     @Throws(IOException::class)
-    override suspend fun execute(request: PlayRequest): HttpResponse = withContext(Dispatchers.IO) {
-        val url = buildUrl(request.url, request.query)
-        val okRequestBody = when (val body = request.body) {
-            null -> if (request.method == HttpMethod.POST) "".toRequestBody(null) else null
-            is PlayRequestBody.Bytes -> body.bytes.toRequestBody(body.contentType.toMediaType())
-            is PlayRequestBody.Form -> FormBody.Builder().apply {
-                body.fields.forEach { (key, value) -> add(key, value) }
-            }.build()
+    override suspend fun execute(request: PlayRequest): HttpResponse {
+        val statusContext = currentCoroutineContext()[PlayStatusContext]
+        return withContext(Dispatchers.IO) {
+            statusContext?.responseCode?.set(0)
+            val url = buildUrl(request.url, request.query)
+            val okRequestBody = when (val body = request.body) {
+                null -> if (request.method == HttpMethod.POST) "".toRequestBody(null) else null
+                is PlayRequestBody.Bytes -> body.bytes.toRequestBody(body.contentType.toMediaType())
+                is PlayRequestBody.Form -> FormBody.Builder().apply {
+                    body.fields.forEach { (key, value) -> add(key, value) }
+                }.build()
+            }
+            val okMethod = when (request.method) {
+                HttpMethod.GET -> GET
+                HttpMethod.POST -> POST
+            }
+            val okRequest = Request.Builder()
+                .url(url)
+                .headers(request.headers.toHeaders())
+                .method(okMethod, okRequestBody)
+                .build()
+            processRequest(okRequest, statusContext)
         }
-        val okMethod = when (request.method) {
-            HttpMethod.GET -> GET
-            HttpMethod.POST -> POST
-        }
-        val okRequest = Request.Builder()
-            .url(url)
-            .headers(request.headers.toHeaders())
-            .method(okMethod, okRequestBody)
-            .build()
-        processRequest(okRequest)
     }
 
-    private fun processRequest(request: Request): HttpResponse {
-        threadResponseCode.set(0)
+    private fun processRequest(request: Request, statusContext: PlayStatusContext?): HttpResponse {
+        statusContext?.responseCode?.set(0)
         _responseCode.value = 0
 
         if (!request.url.isHttps) {
@@ -86,7 +104,7 @@ class PlayHttpClient(
         val call = okHttpClient.newCall(request)
         val startedAt = SystemClock.elapsedRealtime()
         return try {
-            buildHttpResponse(call.execute()).also { response ->
+            buildHttpResponse(call.execute(), statusContext).also { response ->
                 if (BuildConfig.DEBUG) {
                     Log.d(
                         "PlayHttpClient",
@@ -113,7 +131,7 @@ class PlayHttpClient(
         return urlBuilder.build()
     }
 
-    private fun buildHttpResponse(response: Response): HttpResponse = response.use {
+    private fun buildHttpResponse(response: Response, statusContext: PlayStatusContext?): HttpResponse = response.use {
         val contentLength = it.body.contentLength()
         if (contentLength > MAX_PLAY_RESPONSE_BYTES) {
             throw IOException("Play response exceeds maximum allowed size ($contentLength bytes)")
@@ -130,7 +148,7 @@ class PlayHttpClient(
             headers = headerMap,
             message = it.message
         ).also {
-            threadResponseCode.set(response.code)
+            statusContext?.responseCode?.set(response.code)
             _responseCode.value = response.code
         }
     }
@@ -153,5 +171,6 @@ class PlayHttpClient(
         return out.toByteArray()
     }
 
-    fun responseCodeForCurrentThread(): Int = threadResponseCode.get() ?: _responseCode.value
+    suspend fun currentResponseCode(): Int =
+        currentCoroutineContext()[PlayStatusContext]?.responseCode?.get() ?: _responseCode.value
 }

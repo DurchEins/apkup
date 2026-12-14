@@ -573,9 +573,34 @@ object StarredReposManager {
         rawToken: String = "",
         fdroidCacheDir: File? = null,
         maxCount: Int = 25
+    ): Map<String, ApkProbeResult> = probeCandidatesBatchInternal(
+        okHttpClient = okHttpClient,
+        forge = forge,
+        candidates = candidates,
+        rawToken = rawToken,
+        fdroidCacheDir = fdroidCacheDir,
+        maxCount = maxCount
+    )
+
+    internal suspend fun probeCandidatesBatchInternal(
+        okHttpClient: OkHttpClient,
+        forge: StarredForge,
+        candidates: List<StarredImportCandidate>,
+        rawToken: String = "",
+        fdroidCacheDir: File? = null,
+        maxCount: Int = 25,
+        indexBuilder: (File?) -> Map<String, List<String>> = ::buildFDroidRepoToPackageIndex
     ): Map<String, ApkProbeResult> = coroutineScope {
         val gate = Semaphore(4)
         val targets = candidates.take(maxCount.coerceIn(1, 30))
+        val hasUnmappedTargets = fdroidCacheDir != null && targets.any { it.matchedPackageName == null }
+        val fdroidRepoIndex = if (hasUnmappedTargets) {
+            withContext(Dispatchers.IO) {
+                indexBuilder(fdroidCacheDir)
+            }
+        } else {
+            emptyMap()
+        }
         targets.map { candidate ->
             async {
                 gate.withPermit {
@@ -585,11 +610,13 @@ object StarredReposManager {
                         fullSlug = candidate.item.fullSlug,
                         rawToken = rawToken,
                         detectPackageId = false,
-                        fdroidCacheDir = fdroidCacheDir
+                        fdroidCacheDir = null
                     )
-                    // Also check zero-cost local F-Droid/Izzy cache during batch probing without spending API calls.
+                    // Resolve local F-Droid/Izzy cache hits via O(1) lookup against the single-pass batch index.
                     val cachedPkg = if (candidate.matchedPackageName == null && releaseResult.detectedPackageId == null) {
-                        lookupPackageIdInFDroidCache(forge, candidate.item.fullSlug, fdroidCacheDir)
+                        buildFDroidRepoKey(forge, candidate.item.fullSlug)?.let { key ->
+                            fdroidRepoIndex[key]?.firstOrNull()
+                        }
                     } else null
                     val finalPkg = releaseResult.detectedPackageId ?: cachedPkg
                     val finalTier = releaseResult.evidenceTier
@@ -826,6 +853,12 @@ object StarredReposManager {
 
     internal fun extractGradleModulePaths(settingsText: String): List<String> =
         RepoDiscoveryEngine.extractGradleModulePaths(settingsText)
+
+    internal fun buildFDroidRepoKey(forge: StarredForge, fullSlug: String): String? {
+        val cleanSlug = fullSlug.trim().trim('/').lowercase(Locale.ROOT).removeSuffix(".git")
+        if (cleanSlug.isEmpty()) return null
+        return RepoDiscoveryEngine.canonicalFDroidRepoKey(forge, cleanSlug)
+    }
 
     internal fun buildFDroidRepoToPackageIndex(fdroidCacheDir: File?): Map<String, List<String>> =
         RepoDiscoveryEngine.buildFDroidRepoToPackageIndex(fdroidCacheDir)

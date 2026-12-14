@@ -6,8 +6,59 @@ import com.apkup.BuildConfig
 import com.apkup.data.ui.InstallFailureReason
 import java.io.File
 import java.io.InputStream
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+
+internal data class ParsedPmError(
+    val reason: InstallFailureReason,
+    val errorCode: String? = null
+)
+
+/**
+ * Compact parser for Android `pm` shell error codes (`INSTALL_FAILED_*`, `INSTALL_PARSE_FAILED_*`)
+ * returned by Shizuku or Root (`su`) installations.
+ */
+internal object PrivilegedPmErrorParser {
+    private val BRACKET_CODE_REGEX = Regex("""\[(INSTALL_FAILED_[A-Z0-9_]+|INSTALL_PARSE_FAILED_[A-Z0-9_]+)]""")
+    private val BARE_CODE_REGEX = Regex("""\b(INSTALL_FAILED_[A-Z0-9_]+|INSTALL_PARSE_FAILED_[A-Z0-9_]+)\b""")
+
+    fun parse(output: String?): ParsedPmError? {
+        val raw = output?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        val code = BRACKET_CODE_REGEX.find(raw)?.groupValues?.getOrNull(1)
+            ?: BARE_CODE_REGEX.find(raw)?.groupValues?.getOrNull(1)
+        val upper = (code ?: raw).uppercase(Locale.ROOT)
+        val reason = when {
+            upper.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") ||
+                upper.contains("INSTALL_FAILED_SHARED_USER_INCOMPATIBLE") ||
+                raw.contains("signatures do not match", ignoreCase = true) ->
+                InstallFailureReason.SIGNATURE_MISMATCH
+            upper.contains("INSTALL_FAILED_VERSION_DOWNGRADE") ->
+                InstallFailureReason.VERSION_DOWNGRADE
+            upper.contains("INSTALL_FAILED_INSUFFICIENT_STORAGE") ||
+                raw.contains("insufficient storage", ignoreCase = true) ->
+                InstallFailureReason.STORAGE_FULL
+            upper.contains("INSTALL_FAILED_DEPRECATED_SDK_VERSION") ->
+                InstallFailureReason.LOW_TARGET_SDK_BLOCKED
+            upper.contains("INSTALL_FAILED_OLDER_SDK") ||
+                upper.contains("INSTALL_FAILED_NEWER_SDK") ||
+                upper.contains("INSTALL_FAILED_CPU_ABI_INCOMPATIBLE") ||
+                upper.contains("INSTALL_FAILED_NO_MATCHING_ABIS") ||
+                upper.contains("INSTALL_FAILED_ABIS_MISMATCH") ->
+                InstallFailureReason.COMPATIBILITY_ERROR
+            upper.contains("INSTALL_PARSE_FAILED") ->
+                InstallFailureReason.INTEGRITY_INVALID_ARCHIVE
+            upper.contains("INSTALL_FAILED_ABORTED") ||
+                upper.contains("INSTALL_FAILED_USER_RESTRICTED") ->
+                InstallFailureReason.ABORTED
+            code != null || raw.contains("Failure [", ignoreCase = true) ->
+                InstallFailureReason.GENERIC
+            else -> null
+        } ?: return null
+        return ParsedPmError(reason = reason, errorCode = code)
+    }
+}
 
 data class RootCommandOutput(
     val exitCode: Int,
@@ -23,12 +74,17 @@ data class RootInstallResult(
 interface RootShellExecutor {
     fun runCommand(command: String): RootCommandOutput
     fun pipeToCommand(command: String, input: InputStream): RootCommandOutput
+    fun runProbeCommand(command: String, timeoutSeconds: Long = 4L): RootCommandOutput =
+        runCommand(command)
 }
 
 class ProcessRootShellExecutor(
-    private val timeoutSeconds: Long = 120L
+    private val timeoutSeconds: Long = 120L,
+    private val probeTimeoutSeconds: Long = DEFAULT_PROBE_TIMEOUT_SECONDS
 ) : RootShellExecutor {
     companion object {
+        const val DEFAULT_PROBE_TIMEOUT_SECONDS = 4L
+        private const val MAX_PROBE_TIMEOUT_SECONDS = 5L
         private const val MAX_OUTPUT_CHARS = 65_536
 
         internal fun executeProcess(
@@ -103,6 +159,19 @@ class ProcessRootShellExecutor(
         )
     }
 
+    override fun runProbeCommand(command: String, timeoutSeconds: Long): RootCommandOutput {
+        val boundedTimeout = minOf(timeoutSeconds, probeTimeoutSeconds).coerceIn(1L, MAX_PROBE_TIMEOUT_SECONDS)
+        val process = ProcessBuilder("su", "-c", command)
+            .redirectErrorStream(true)
+            .start()
+        return executeProcess(
+            process = process,
+            input = null,
+            timeoutSeconds = boundedTimeout,
+            timeoutMessage = "Timed out probing su availability (${boundedTimeout}s)"
+        )
+    }
+
     override fun pipeToCommand(command: String, input: InputStream): RootCommandOutput {
         val process = ProcessBuilder("su", "-c", command)
             .redirectErrorStream(true)
@@ -129,10 +198,14 @@ class RootInstaller(
             expectedPackageName = pkg,
             stagedFiles = staged
         )
-    }
+    },
+    private val rootCacheTtlMs: Long = DEFAULT_ROOT_CACHE_TTL_MS,
+    private val probeTimeoutSeconds: Long = ProcessRootShellExecutor.DEFAULT_PROBE_TIMEOUT_SECONDS,
+    private val clockMs: () -> Long = System::currentTimeMillis
 ) {
     companion object {
         private const val TAG = "RootInstaller"
+        const val DEFAULT_ROOT_CACHE_TTL_MS = 30_000L
         private val SESSION_ID_REGEX = Regex("""\[(\d+)]""")
 
         internal fun parseSessionId(output: String): Int? =
@@ -140,18 +213,59 @@ class RootInstaller(
 
         internal fun isSignatureMismatchMessage(output: String): Boolean =
             output.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE", ignoreCase = true) ||
-                output.contains("INSTALL_FAILED_VERSION_DOWNGRADE", ignoreCase = true) ||
                 output.contains("INSTALL_FAILED_SHARED_USER_INCOMPATIBLE", ignoreCase = true) ||
                 output.contains("signatures do not match", ignoreCase = true)
+
+        internal fun classifyPmFailureReason(output: String): InstallFailureReason? =
+            PrivilegedPmErrorParser.parse(output)?.reason
+                ?: if (isSignatureMismatchMessage(output)) InstallFailureReason.SIGNATURE_MISMATCH else null
 
         internal fun sanitizePartName(raw: String, index: Int): String =
             ApkIntegrityVerifier.sanitizePartFileName(raw, index)
     }
 
-    fun isRootAvailable(): Boolean = runCatching {
-        val res = shellExecutor.runCommand("id")
-        res.exitCode == 0 && res.output.contains("uid=0")
-    }.getOrDefault(false)
+    private val rootProbeLock = Any()
+
+    @Volatile
+    private var cachedRootAvailable: Boolean? = null
+
+    @Volatile
+    private var cachedRootCheckedAtMs: Long = 0L
+
+    fun invalidateRootAvailabilityCache() {
+        synchronized(rootProbeLock) {
+            cachedRootAvailable = null
+            cachedRootCheckedAtMs = 0L
+        }
+    }
+
+    @JvmOverloads
+    fun isRootAvailable(forceRefresh: Boolean = false): Boolean {
+        val boundedTimeout = probeTimeoutSeconds.coerceIn(1L, 5L)
+        if (!forceRefresh && rootCacheTtlMs > 0L) {
+            val cached = cachedRootAvailable
+            val age = clockMs() - cachedRootCheckedAtMs
+            if (cached != null && age in 0L until rootCacheTtlMs) {
+                return cached
+            }
+        }
+        return synchronized(rootProbeLock) {
+            if (!forceRefresh && rootCacheTtlMs > 0L) {
+                val cached = cachedRootAvailable
+                val age = clockMs() - cachedRootCheckedAtMs
+                if (cached != null && age in 0L until rootCacheTtlMs) {
+                    return@synchronized cached
+                }
+            }
+            val result = runCatching {
+                val res = shellExecutor.runProbeCommand("id", boundedTimeout)
+                res.exitCode == 0 && res.output.contains("uid=0")
+            }.getOrDefault(false)
+            cachedRootAvailable = result
+            cachedRootCheckedAtMs = clockMs()
+            result
+        }
+    }
 
     fun executeRootInstall(
         packageName: String,
@@ -243,9 +357,7 @@ class RootInstaller(
 
             val sessionId = if (createOut.exitCode == 0) parseSessionId(createOut.output) else null
             if (sessionId == null) {
-                val reason = if (isSignatureMismatchMessage(createOut.output)) {
-                    InstallFailureReason.SIGNATURE_MISMATCH
-                } else null
+                val reason = classifyPmFailureReason(createOut.output)
                 return RootInstallResult(
                     success = false,
                     failureReason = reason,
@@ -262,9 +374,7 @@ class RootInstaller(
                         shellExecutor.pipeToCommand(writeCmd, input)
                     }
                     if (writeOut.exitCode != 0 && !writeOut.output.contains("Success", ignoreCase = true)) {
-                        val reason = if (isSignatureMismatchMessage(writeOut.output)) {
-                            InstallFailureReason.SIGNATURE_MISMATCH
-                        } else null
+                        val reason = classifyPmFailureReason(writeOut.output)
                         return RootInstallResult(
                             success = false,
                             failureReason = reason,
@@ -279,9 +389,7 @@ class RootInstaller(
                     committed = true
                     return RootInstallResult(success = true, details = commitOut.output)
                 }
-                val reason = if (isSignatureMismatchMessage(commitOut.output)) {
-                    InstallFailureReason.SIGNATURE_MISMATCH
-                } else null
+                val reason = classifyPmFailureReason(commitOut.output)
                 return RootInstallResult(
                     success = false,
                     failureReason = reason,

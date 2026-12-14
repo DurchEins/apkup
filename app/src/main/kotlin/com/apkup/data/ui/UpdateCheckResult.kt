@@ -35,8 +35,52 @@ internal fun <T> filterNewerCandidates(
     installedVersion != null && versionCode(candidate) > installedVersion
 }
 
-internal fun supportsMinApi(minApi: String, deviceApi: Int): Boolean =
-    runCatching { minApi.trim().toInt() <= deviceApi }.getOrDefault(false)
+internal fun supportsMinApi(minApi: String?, deviceApi: Int): Boolean {
+    val parsedApi = parseMinApiLevel(minApi) ?: return false
+    return parsedApi <= deviceApi
+}
+
+internal fun parseMinApiLevel(rawMinApi: String?): Int? {
+    if (rawMinApi.isNullOrBlank()) return 0
+    val cleaned = rawMinApi.trim().removeSuffix("+").trim()
+    if (cleaned.isEmpty()) return null
+    cleaned.toIntOrNull()?.let { return it }
+
+    if (cleaned.startsWith("api", ignoreCase = true)) {
+        val rest = cleaned.substring(3).trim().removePrefix(":").trim()
+        return rest.toIntOrNull()
+    }
+
+    if (cleaned.startsWith("android", ignoreCase = true)) {
+        val ver = cleaned.substring(7).trim().lowercase(Locale.ROOT)
+        return when (ver) {
+            "16" -> 36
+            "15" -> 35
+            "14" -> 34
+            "13" -> 33
+            "12l", "12.1" -> 32
+            "12" -> 31
+            "11" -> 30
+            "10" -> 29
+            "9", "9.0" -> 28
+            "8.1" -> 27
+            "8", "8.0" -> 26
+            "7.1", "7.1.1", "7.1.2" -> 25
+            "7", "7.0" -> 24
+            "6", "6.0" -> 23
+            "5.1" -> 22
+            "5", "5.0" -> 21
+            "4.4", "4.4w" -> 19
+            "4.3" -> 18
+            "4.2" -> 17
+            "4.1" -> 16
+            "4.0", "4.0.3", "4.0.4" -> 15
+            else -> ver.toIntOrNull()?.takeIf { it >= 16 }?.let { it + 20 }
+        }
+    }
+
+    return null
+}
 
 internal fun canonicalizeAbi(raw: String): String {
     val normalized = raw.trim().lowercase(Locale.ROOT)

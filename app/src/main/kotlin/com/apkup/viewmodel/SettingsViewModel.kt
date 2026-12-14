@@ -232,6 +232,7 @@ class SettingsViewModel(
 	fun getUseRootInstaller(): Boolean = rootEnabledFlow.value
 
 	fun setUseRootInstaller(enabled: Boolean) {
+		sessionInstaller?.invalidateRootCache()
 		if (!enabled) {
 			prefs.useRootInstaller.put(false)
 			rootEnabledFlow.value = false
@@ -241,7 +242,7 @@ class SettingsViewModel(
 			return
 		}
 		viewModelScope.launch(Dispatchers.IO) {
-			val available = sessionInstaller?.testRootAvailability() ?: false
+			val available = sessionInstaller?.testRootAvailability(forceRefresh = true) ?: false
 			rootAvailableFlow.value = available
 			if (available) {
 				prefs.useRootInstaller.put(true)
@@ -256,8 +257,9 @@ class SettingsViewModel(
 	}
 
 	fun refreshRootStatus() {
+		sessionInstaller?.invalidateRootCache()
 		viewModelScope.launch(Dispatchers.IO) {
-			val available = sessionInstaller?.testRootAvailability() ?: false
+			val available = sessionInstaller?.testRootAvailability(forceRefresh = true) ?: false
 			rootAvailableFlow.value = available
 			if (!available && prefs.useRootInstaller.get()) {
 				prefs.useRootInstaller.put(false)
@@ -349,8 +351,9 @@ class SettingsViewModel(
 				}
 			}
 			com.apkup.data.ui.SilentInstallMethod.ROOT -> {
+				sessionInstaller?.invalidateRootCache()
 				viewModelScope.launch(Dispatchers.IO) {
-					val available = sessionInstaller?.testRootAvailability() ?: false
+					val available = sessionInstaller?.testRootAvailability(forceRefresh = true) ?: false
 					rootAvailableFlow.value = available
 					if (available) {
 						prefs.useRootInstaller.put(true)

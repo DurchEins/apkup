@@ -10,6 +10,7 @@ enum class InstallFailureReason {
 	INTEGRITY_HASH_MISMATCH,
 	INTEGRITY_PACKAGE_MISMATCH,
 	INTEGRITY_DOWNGRADE,
+	VERSION_DOWNGRADE,
 	COMPATIBILITY_ERROR,
 	LOW_TARGET_SDK_BLOCKED,
 	SAVE_APK_FAILED,
@@ -78,8 +79,13 @@ internal fun resolveInstallFailureReason(
 			msg.contains("INSTALL_FAILED_SHARED_USER_INCOMPATIBLE", ignoreCase = true) ||
 			msg.contains("signatures do not match", ignoreCase = true) ||
 			status == PackageInstaller.STATUS_FAILURE_CONFLICT -> InstallFailureReason.SIGNATURE_MISMATCH
+		msg.contains("INSTALL_FAILED_VERSION_DOWNGRADE", ignoreCase = true) -> InstallFailureReason.VERSION_DOWNGRADE
 		msg.contains("INSTALL_FAILED_DEPRECATED_SDK_VERSION", ignoreCase = true) ||
 			msg.contains("deprecated target sdk", ignoreCase = true) -> InstallFailureReason.LOW_TARGET_SDK_BLOCKED
+		msg.contains("INSTALL_FAILED_OLDER_SDK", ignoreCase = true) ||
+			msg.contains("INSTALL_FAILED_NEWER_SDK", ignoreCase = true) ||
+			msg.contains("INSTALL_FAILED_CPU_ABI_INCOMPATIBLE", ignoreCase = true) ||
+			msg.contains("INSTALL_FAILED_NO_MATCHING_ABIS", ignoreCase = true) -> InstallFailureReason.COMPATIBILITY_ERROR
 		status == PackageInstaller.STATUS_FAILURE_ABORTED -> InstallFailureReason.ABORTED
 		status == PackageInstaller.STATUS_FAILURE_STORAGE -> InstallFailureReason.STORAGE_FULL
 		else -> InstallFailureReason.GENERIC
@@ -185,7 +191,8 @@ internal fun resolveJumpToErrorAction(
 internal fun resolveWikiUrlForInstallFailure(failure: UpdateFailure): String? {
 	return when (failure.reason) {
 		InstallFailureReason.ABORTED,
-		InstallFailureReason.STORAGE_FULL -> null
+		InstallFailureReason.STORAGE_FULL,
+		InstallFailureReason.VERSION_DOWNGRADE -> null
 		InstallFailureReason.LOW_TARGET_SDK_BLOCKED ->
 			"https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation"
 		InstallFailureReason.SIGNATURE_MISMATCH ->
@@ -227,6 +234,7 @@ internal fun shouldShowReportIssueButton(failure: UpdateFailure): Boolean =
 		failure.reason != InstallFailureReason.ABORTED &&
 		failure.reason != InstallFailureReason.STORAGE_FULL &&
 		failure.reason != InstallFailureReason.SIGNATURE_MISMATCH &&
+		failure.reason != InstallFailureReason.VERSION_DOWNGRADE &&
 		failure.reason != InstallFailureReason.LOW_TARGET_SDK_BLOCKED
 
 internal fun buildGitHubIssueUrlForInstallFailure(

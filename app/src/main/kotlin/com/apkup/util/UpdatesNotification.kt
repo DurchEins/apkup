@@ -58,12 +58,28 @@ internal fun formatAutoUpdateSummary(
     }
 }
 
+enum class AutoUpdateAbortReason {
+    SHIZUKU_NOT_RUNNING,
+    SHIZUKU_PERMISSION_MISSING,
+    ROOT_UNAVAILABLE,
+    LOW_BATTERY,
+    LOW_STORAGE
+}
+
 interface AutoUpdateNotifier {
     fun showUpdateNotification(num: Int)
     fun showAutoUpdateSummaryNotification(
         updatedAppNames: List<String>,
         manualRequiredAppNames: List<String>
     )
+    fun showAutoUpdateSummaryNotification(
+        updatedAppNames: List<String>,
+        manualRequiredAppNames: List<String>,
+        manualRequiredPackageNames: List<String>
+    ) {
+        showAutoUpdateSummaryNotification(updatedAppNames, manualRequiredAppNames)
+    }
+    fun showAutoUpdateAbortedNotification(reason: AutoUpdateAbortReason) {}
 }
 
 open class UpdatesNotification(private val context: Context) : AutoUpdateNotifier {
@@ -71,6 +87,7 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
     companion object {
         const val UpdateAction = "com.apkup.action.OPEN_UPDATES"
         const val RETRY_FAILED_ACTION = "com.apkup.action.RETRY_FAILED_UPDATES"
+        const val EXTRA_FAILED_PACKAGES = "com.apkup.extra.FAILED_PACKAGES"
         const val UPDATE_CHANNEL_ID = "update_notification_channel"
         const val CHECK_PROGRESS_NOTIFICATION_ID = 43
         private const val CHECK_PROGRESS_CHANNEL_ID = "update_check_progress_channel"
@@ -186,6 +203,11 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
 
     @SuppressLint("MissingPermission")
     override fun showUpdateNotification(num: Int) {
+        showUpdateNotification(num = num, silentInstallerReadyOverride = null)
+    }
+
+    @SuppressLint("MissingPermission")
+    fun showUpdateNotification(num: Int, silentInstallerReadyOverride: Boolean? = null) {
         if (!areNotificationsEnabled()) return
         createNotificationChannel()
 
@@ -210,9 +232,12 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
             )
             .setAutoCancel(true)
 
-        val prefs = runCatching { org.koin.java.KoinJavaComponent.getKoin().getOrNull<com.apkup.prefs.Prefs>() }.getOrNull()
-        val canSilentInstall = prefs != null && (prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get())
-        if (canSilentInstall && num > 0) {
+        val koin = runCatching { org.koin.java.KoinJavaComponent.getKoin() }.getOrNull()
+        val prefs = runCatching { koin?.getOrNull<com.apkup.prefs.Prefs>() }.getOrNull()
+        val sessionInstaller = runCatching { koin?.getOrNull<SessionInstaller>() }.getOrNull()
+        val installerConfigured = prefs != null && (prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get())
+        val installerReady = silentInstallerReadyOverride ?: (sessionInstaller?.isSilentInstallerReady() ?: false)
+        if (installerConfigured && installerReady && num > 0) {
             val installIntent = Intent(context, com.apkup.worker.NotificationInstallAllReceiver::class.java).apply {
                 setPackage(context.packageName)
             }
@@ -233,9 +258,51 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
     }
 
     @SuppressLint("MissingPermission")
+    override fun showAutoUpdateAbortedNotification(reason: AutoUpdateAbortReason) {
+        if (!areNotificationsEnabled()) return
+        createNotificationChannel()
+
+        val (titleRes, descRes) = when (reason) {
+            AutoUpdateAbortReason.SHIZUKU_NOT_RUNNING ->
+                R.string.notification_auto_update_aborted_title to R.string.notification_auto_update_abort_shizuku_not_running
+            AutoUpdateAbortReason.SHIZUKU_PERMISSION_MISSING ->
+                R.string.notification_auto_update_aborted_title to R.string.notification_auto_update_abort_shizuku_permission
+            AutoUpdateAbortReason.ROOT_UNAVAILABLE ->
+                R.string.notification_auto_update_aborted_title to R.string.notification_auto_update_abort_root_unavailable
+            AutoUpdateAbortReason.LOW_BATTERY ->
+                R.string.notification_auto_update_paused_title to R.string.notification_auto_update_abort_low_battery
+            AutoUpdateAbortReason.LOW_STORAGE ->
+                R.string.notification_auto_update_paused_title to R.string.notification_auto_update_abort_low_storage
+        }
+        val desc = context.getString(descRes)
+        val builder = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_install)
+            .setContentTitle(context.getString(titleRes))
+            .setContentText(desc)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(desc))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(openUpdatesPendingIntent(requestCode = 7))
+            .setAutoCancel(true)
+        NotificationManagerCompat.from(context).notify(updateId, builder.build())
+    }
+
+    @SuppressLint("MissingPermission")
     override fun showAutoUpdateSummaryNotification(
         updatedAppNames: List<String>,
         manualRequiredAppNames: List<String>
+    ) {
+        showAutoUpdateSummaryNotification(
+            updatedAppNames = updatedAppNames,
+            manualRequiredAppNames = manualRequiredAppNames,
+            manualRequiredPackageNames = emptyList()
+        )
+    }
+
+    @SuppressLint("MissingPermission")
+    override fun showAutoUpdateSummaryNotification(
+        updatedAppNames: List<String>,
+        manualRequiredAppNames: List<String>,
+        manualRequiredPackageNames: List<String>
     ) {
         val updated = updatedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val manual = manualRequiredAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -298,10 +365,17 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
             .setAutoCancel(true)
 
         if (manual.isNotEmpty()) {
+            val failedPackages = manualRequiredPackageNames
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
             val retryIntent = Intent(context, MainActivity::class.java).apply {
                 setPackage(context.packageName)
                 flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 action = RETRY_FAILED_ACTION
+                if (failedPackages.isNotEmpty()) {
+                    putStringArrayListExtra(EXTRA_FAILED_PACKAGES, ArrayList(failedPackages))
+                }
             }
             val retryPendingIntent = PendingIntent.getActivity(
                 context,

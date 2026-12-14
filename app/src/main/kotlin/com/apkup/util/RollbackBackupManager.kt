@@ -7,6 +7,9 @@ import android.os.Build
 import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.File
 import java.util.zip.ZipEntry
@@ -24,7 +27,8 @@ data class RollbackBackupMeta(
 )
 
 class RollbackBackupManager(
-    private val context: Context
+    private val context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     companion object {
         private const val TAG = "RollbackBackupManager"
@@ -156,6 +160,30 @@ class RollbackBackupManager(
         }.onFailure { err ->
             Log.w(TAG, "Could not create rollback backup for $cleanPkg: ${err.message}")
         }.getOrNull()
+    }
+
+    suspend fun getBackupMetaAsync(packageName: String): RollbackBackupMeta? = withContext(ioDispatcher) {
+        getBackupMeta(packageName)
+    }
+
+    suspend fun getBackupTargetFileOrDirAsync(packageName: String): File? = withContext(ioDispatcher) {
+        getBackupTargetFileOrDir(packageName)
+    }
+
+    suspend fun listAllBackupsAsync(): List<RollbackBackupMeta> = withContext(ioDispatcher) {
+        listAllBackups()
+    }
+
+    suspend fun listAllBackupsByPackage(): Map<String, RollbackBackupMeta> = withContext(ioDispatcher) {
+        listAllBackups().associateBy { it.packageName }
+    }
+
+    suspend fun getBackupStatsAsync(): Pair<Int, Long> = withContext(ioDispatcher) {
+        getBackupStats()
+    }
+
+    suspend fun exportBackupToUriAsync(packageName: String, destinationUri: Uri): Boolean = withContext(ioDispatcher) {
+        exportBackupToUri(packageName, destinationUri)
     }
 
     fun getBackupMeta(packageName: String): RollbackBackupMeta? = synchronized(lock) {

@@ -10,6 +10,7 @@ import com.apkup.data.ui.UpdateInstallMode
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.ApkMirrorResolver
+import com.apkup.util.AutoUpdateAbortReason
 import com.apkup.util.AutoUpdateNotifier
 import com.apkup.util.Downloader
 import com.apkup.util.InstallLog
@@ -260,6 +261,8 @@ class ShizukuAutoUpdateTest {
         var lastStandardUpdateCount: Int? = null
         var lastSummaryUpdated: List<String>? = null
         var lastSummaryManual: List<String>? = null
+        var lastSummaryManualPackages: List<String>? = null
+        var lastAbortedReason: AutoUpdateAbortReason? = null
 
         override fun showUpdateNotification(num: Int) {
             lastStandardUpdateCount = num
@@ -271,6 +274,20 @@ class ShizukuAutoUpdateTest {
         ) {
             lastSummaryUpdated = updatedAppNames
             lastSummaryManual = manualRequiredAppNames
+        }
+
+        override fun showAutoUpdateSummaryNotification(
+            updatedAppNames: List<String>,
+            manualRequiredAppNames: List<String>,
+            manualRequiredPackageNames: List<String>
+        ) {
+            lastSummaryUpdated = updatedAppNames
+            lastSummaryManual = manualRequiredAppNames
+            lastSummaryManualPackages = manualRequiredPackageNames
+        }
+
+        override fun showAutoUpdateAbortedNotification(reason: AutoUpdateAbortReason) {
+            lastAbortedReason = reason
         }
     }
 
