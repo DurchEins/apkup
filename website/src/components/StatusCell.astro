@@ -1,0 +1,46 @@
+---
+import { DEFAULT_LOCALE, getTranslations, type Locale } from '../i18n';
+
+interface Props {
+  text: string;
+  lang?: Locale;
+  decorativeOnly?: boolean;
+}
+
+const STATUS_PREFIX_MAP = {
+  '✓': 'supported',
+  '◐': 'partial',
+  '✕': 'unsupported',
+  '⚠': 'warning',
+} as const;
+
+type StatusGlyph = keyof typeof STATUS_PREFIX_MAP;
+
+const { text, lang = DEFAULT_LOCALE, decorativeOnly = false } = Astro.props;
+const raw = typeof text === 'string' ? text : '';
+const match = raw.match(/^\s*([✓◐✕⚠])\uFE0F?(?:\s+([\s\S]*)|([\s\S]*))$/);
+
+let parsed: { symbol: StatusGlyph; label: string; rest: string } | null = null;
+if (match) {
+  const symbol = match[1] as StatusGlyph;
+  const key = STATUS_PREFIX_MAP[symbol];
+  const t = getTranslations(lang);
+  const rest = (match[2] ?? match[3] ?? '').trim();
+  parsed = {
+    symbol,
+    label: t.statusLabels[key],
+    rest,
+  };
+}
+---
+{
+  parsed ? (
+    <>
+      {!decorativeOnly && (
+        <span class="sr-only">{parsed.rest ? `${parsed.label}: ` : parsed.label}</span>
+      )}<span aria-hidden="true">{parsed.symbol}</span>{parsed.rest ? ` ${parsed.rest}` : ''}
+    </>
+  ) : (
+    raw
+  )
+}

@@ -693,7 +693,7 @@ class SourceAutoDiscoveryTest {
                                 .body(json.toResponseBody("application/json".toMediaType()))
                                 .build()
                         }
-                        req.url.host == "gitlab.com" && req.url.encodedPath.endsWith("/releases/permalink/latest") -> {
+                        req.url.host == "gitlab.com" && req.url.encodedPath.endsWith("/releases") -> {
                             probedPaths += req.url.encodedPath
                             val relJson = """
                                 {

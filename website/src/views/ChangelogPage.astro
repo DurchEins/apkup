@@ -134,17 +134,24 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
       <div class="cl-months" id="cl-months">
         {
           months.map((group, idx) => (
-            <details class="cl-month" open={idx === 0}>
-              <summary class="cl-month-head">
-                <h2 lang={clLang}>{group.month}</h2>
-                <div class="cl-month-right">
-                  <span class="pill-badge pill-neutral mono">{group.releases.length} {cl.releasesWord}</span>
-                  <svg class="cl-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
-                </div>
-              </summary>
-              <div class="cl-releases" lang={clLang}>
+            <section class="cl-month">
+              <h2 class="cl-month-heading">
+                <button
+                  type="button"
+                  class="cl-month-head"
+                  aria-expanded="true"
+                  aria-controls={`cl-month-panel-${idx}`}
+                >
+                  <span lang={clLang}>{group.month}</span>
+                  <span class="cl-month-right">
+                    <span class="pill-badge pill-neutral mono">{group.releases.length} {cl.releasesWord}</span>
+                    <svg class="cl-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </span>
+                </button>
+              </h2>
+              <div id={`cl-month-panel-${idx}`} class="cl-releases" lang={clLang}>
                 {group.releases.map((rel) => (
                   <article class="cl-card" data-cl-type={rel.isFeature ? 'feature' : 'patch'}>
                     <div class="cl-card-head">
@@ -177,7 +184,7 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
                   </article>
                 ))}
               </div>
-            </details>
+            </section>
           ))
         }
       </div>
@@ -196,6 +203,24 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
     var emptyEl = document.getElementById('cl-empty-state');
     var activeFilter = 'all';
 
+    function setMonthOpen(monthEl, isOpen) {
+      var btn = monthEl.querySelector('.cl-month-head');
+      var panel = monthEl.querySelector('.cl-releases');
+      if (btn) btn.setAttribute('aria-expanded', String(Boolean(isOpen)));
+      if (panel) panel.hidden = !isOpen;
+    }
+
+    months.forEach(function (m, idx) {
+      setMonthOpen(m, idx === 0);
+      var headBtn = m.querySelector('.cl-month-head');
+      if (headBtn) {
+        headBtn.addEventListener('click', function () {
+          var isOpen = headBtn.getAttribute('aria-expanded') === 'true';
+          setMonthOpen(m, !isOpen);
+        });
+      }
+    });
+
     function applyClFilter(announce) {
       var q = searchIn ? searchIn.value.trim().toLowerCase() : '';
       var totalVisible = 0;
@@ -209,7 +234,7 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
       months.forEach(function (m) {
         var visible = m.querySelectorAll('.cl-card:not([hidden])').length;
         m.hidden = visible === 0;
-        if ((activeFilter !== 'all' || q) && visible > 0) m.open = true;
+        if ((activeFilter !== 'all' || q) && visible > 0) setMonthOpen(m, true);
       });
       if (emptyEl) emptyEl.hidden = totalVisible > 0;
       if (announce && statusEl) {
@@ -328,25 +353,26 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
     max-width: 100%;
   }
 
+  .cl-month-heading {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 800;
+  }
+
   .cl-month-head {
-    list-style: none;
+    width: 100%;
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: start;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px 12px;
-    padding-block: 14px;
+    padding: 14px 0;
     cursor: pointer;
-  }
-
-  .cl-month-head::-webkit-details-marker {
-    display: none;
-  }
-
-  .cl-month-head h2 {
-    margin: 0;
-    font-size: 1.35rem;
-    font-weight: 800;
   }
 
   .cl-month-right {
@@ -360,7 +386,7 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
     transition: transform 150ms ease-out, color 150ms ease-out;
   }
 
-  .cl-month[open] .cl-chev {
+  .cl-month-head[aria-expanded='true'] .cl-chev {
     transform: rotate(180deg);
     color: var(--accent);
   }

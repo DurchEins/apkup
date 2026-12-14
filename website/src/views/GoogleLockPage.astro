@@ -336,6 +336,7 @@ const lockSchema = {
 
         <DataTable
           caption={gl.compareHeading}
+          lang={lang}
           wrapClass="kao-table-wrap"
           tableClass="kao-table"
           tableId="kao-compare-table"
@@ -348,8 +349,8 @@ const lockSchema = {
             class: i < 2 ? 'kao-row-warn' : 'kao-row-safe',
             header: { text: r.scenario },
             cells: [
-              { text: r.locked, class: i < 2 ? 'kao-td-bad' : 'kao-td-good' },
-              { text: r.safe, class: 'kao-td-good' },
+              { text: r.locked, class: i < 2 ? 'kao-td-bad' : 'kao-td-good', status: true },
+              { text: r.safe, class: 'kao-td-good', status: true },
             ],
           }))}
         />

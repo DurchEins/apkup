@@ -178,6 +178,19 @@ function stripTags(str) {
   return str.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+const STATUS_GLYPH_RE = /[✓◐✕⚠]/;
+
+function stripAriaHiddenElements(fragment) {
+  let prev = '';
+  let current = fragment;
+  const ariaHiddenRe = /<([a-z][a-z0-9-]*)\b[^>]*\baria-hidden=(["'])true\2[^>]*>[\s\S]*?<\/\1>/gi;
+  while (current !== prev) {
+    prev = current;
+    current = current.replace(ariaHiddenRe, '');
+  }
+  return current;
+}
+
 function checkScopedThemeSelectors() {
   const astroFiles = walk(srcDir, '.astro');
   for (const file of astroFiles) {
@@ -277,12 +290,15 @@ function auditHtmlFiles() {
       errors.push(`${rel}: Positive tabindex found (disrupts keyboard order)`);
     }
 
-    // Disallow interactive controls nested inside <summary> or <button> or <a>
+    // Disallow interactive controls, headings, or div containers nested inside <summary>
     const summaryRegex = /<summary\b[^>]*>([\s\S]*?)<\/summary>/gi;
     let sm;
     while ((sm = summaryRegex.exec(html)) !== null) {
       if (/<(a|button)\b/i.test(sm[1])) {
         errors.push(`${rel}: Nested interactive <a|button> inside <summary>`);
+      }
+      if (/<(h[1-6]|div)\b/i.test(sm[1])) {
+        errors.push(`${rel}: Nested heading (<h1-h6>) or <div> inside <summary>`);
       }
     }
 
@@ -309,6 +325,17 @@ function auditHtmlFiles() {
         if (!ariaLabelValue || /^copy$/i.test(ariaLabelValue)) {
           errors.push(
             `${rel}: Copy-code <button> missing contextual aria-label: <button ${attrs.slice(0, 80)}>`
+          );
+        }
+      }
+      if (/\bid="showcase-zoom-btn"/i.test(attrs)) {
+        const activeImgMatch =
+          bm[2].match(/<span\b[^>]*\bclass="[^"]*\bis-active\b[^"]*"[^>]*>[\s\S]*?<img\b[^>]*\balt="([^"]*)"/i) ||
+          bm[2].match(/<img\b[^>]*\balt="([^"]*)"/i);
+        const firstImgAlt = activeImgMatch ? activeImgMatch[1].trim() : '';
+        if (!firstImgAlt || !ariaLabelValue.includes(firstImgAlt)) {
+          errors.push(
+            `${rel}: #showcase-zoom-btn aria-label ("${ariaLabelValue}") must include the active screenshot alt text ("${firstImgAlt}")`
           );
         }
       }
@@ -355,6 +382,32 @@ function auditHtmlFiles() {
         errors.push(
           `${rel}: Visible <textarea ${attrs.slice(0, 80)}> missing visible <label for="..."> (violates WCAG 3.3.2)`
         );
+      }
+    }
+
+    // Check that status glyphs (✓, ◐, ✕, ⚠) in <td> cells are hidden with aria-hidden="true"
+    // and accompanied by a localized .sr-only label on comparison tables.
+    const isComparisonPage =
+      /(?:^|\/)compare\/index\.html$/i.test(rel) ||
+      /(?:^|\/)sideloading\/google-lock\/index\.html$/i.test(rel);
+    const tdRegex = /<td\b[^>]*>([\s\S]*?)<\/td>/gi;
+    let tdm;
+    while ((tdm = tdRegex.exec(html)) !== null) {
+      const tdInner = tdm[1];
+      const visibleContent = stripAriaHiddenElements(tdInner);
+      if (STATUS_GLYPH_RE.test(visibleContent)) {
+        errors.push(
+          `${rel}: Unlabelled status glyph outside aria-hidden="true" in <td>: "${stripTags(tdInner).slice(0, 80)}"`
+        );
+      } else if (isComparisonPage && STATUS_GLYPH_RE.test(tdInner)) {
+        const srMatch = tdInner.match(
+          /<span\b[^>]*\bclass="[^"]*\bsr-only\b[^"]*"[^>]*>([\s\S]*?)<\/span>/i
+        );
+        if (!srMatch || !stripTags(srMatch[1])) {
+          errors.push(
+            `${rel}: Status glyph in <td> missing non-empty .sr-only label: "${stripTags(tdInner).slice(0, 80)}"`
+          );
+        }
       }
     }
 

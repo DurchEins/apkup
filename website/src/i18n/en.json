@@ -10,6 +10,12 @@
     "devModeTitle": "⚡ ApkUp Developer Mode",
     "closeHudAria": "Close Developer HUD"
   },
+  "statusLabels": {
+    "supported": "Supported",
+    "partial": "Partially supported",
+    "unsupported": "Not supported",
+    "warning": "Warning"
+  },
   "nav": {
     "homeAria": "ApkUp Home",
     "primaryAria": "Primary navigation",

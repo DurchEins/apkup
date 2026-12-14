@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
@@ -82,6 +83,7 @@ class MainViewModel(
 
     private val _selfUpdateState = MutableStateFlow<SelfUpdateState>(SelfUpdateState.Idle)
     val selfUpdateState: StateFlow<SelfUpdateState> = _selfUpdateState.asStateFlow()
+    private val selfUpdateCheckMutex = Mutex()
 
     private val _pendingDeepLinkAction = MutableStateFlow<DeepLinkAction?>(null)
     val pendingDeepLinkAction: StateFlow<DeepLinkAction?> = _pendingDeepLinkAction.asStateFlow()
@@ -147,45 +149,55 @@ class MainViewModel(
     fun checkForSelfUpdate(manual: Boolean = false, context: Context? = null) = viewModelScope.launch(Dispatchers.IO) {
         val repo = selfUpdateRepository ?: return@launch
         if (manual && _selfUpdateState.value is SelfUpdateState.Checking) return@launch
-        val startMs = System.currentTimeMillis()
         if (manual) {
-            _selfUpdateState.value = SelfUpdateState.Checking
-        }
-        val result = repo.checkForUpdate(
-            includePreReleases = prefs.includeSelfUpdatePreReleases.get()
-        )
-        if (manual) {
-            val elapsed = System.currentTimeMillis() - startMs
-            if (elapsed < 650L) {
-                delay(650L - elapsed)
-            }
-        }
-        if (result.isSuccess) {
-            val info = result.getOrNull()
-            if (info != null) {
-                _selfUpdateState.value = SelfUpdateState.Available(info)
-            } else if (manual) {
-                _selfUpdateState.value = SelfUpdateState.UpToDate(BuildConfig.VERSION_NAME)
-                delay(2500L)
-                if (_selfUpdateState.value is SelfUpdateState.UpToDate) {
-                    _selfUpdateState.value = SelfUpdateState.Idle
-                }
-            } else {
-                _selfUpdateState.value = SelfUpdateState.Idle
-            }
+            selfUpdateCheckMutex.lock()
         } else {
-            val error = result.exceptionOrNull()
-            Log.e("MainViewModel", "Self update check failed", error)
+            if (!selfUpdateCheckMutex.tryLock()) return@launch
+        }
+        try {
+            if (manual && _selfUpdateState.value is SelfUpdateState.Checking) return@launch
+            val startMs = System.currentTimeMillis()
             if (manual) {
-                val errMsg = context?.getString(R.string.self_update_error) ?: (error?.message ?: "Error")
-                _selfUpdateState.value = SelfUpdateState.Error(errMsg)
-                delay(2500L)
-                if (_selfUpdateState.value is SelfUpdateState.Error) {
+                _selfUpdateState.value = SelfUpdateState.Checking
+            }
+            val result = repo.checkForUpdate(
+                includePreReleases = prefs.includeSelfUpdatePreReleases.get()
+            )
+            if (manual) {
+                val elapsed = System.currentTimeMillis() - startMs
+                if (elapsed < 650L) {
+                    delay(650L - elapsed)
+                }
+            }
+            if (result.isSuccess) {
+                val info = result.getOrNull()
+                if (info != null) {
+                    _selfUpdateState.value = SelfUpdateState.Available(info)
+                } else if (manual) {
+                    _selfUpdateState.value = SelfUpdateState.UpToDate(BuildConfig.VERSION_NAME)
+                    delay(2500L)
+                    if (_selfUpdateState.value is SelfUpdateState.UpToDate) {
+                        _selfUpdateState.value = SelfUpdateState.Idle
+                    }
+                } else {
                     _selfUpdateState.value = SelfUpdateState.Idle
                 }
             } else {
-                _selfUpdateState.value = SelfUpdateState.Idle
+                val error = result.exceptionOrNull()
+                Log.e("MainViewModel", "Self update check failed", error)
+                if (manual) {
+                    val errMsg = context?.getString(R.string.self_update_error) ?: (error?.message ?: "Error")
+                    _selfUpdateState.value = SelfUpdateState.Error(errMsg)
+                    delay(2500L)
+                    if (_selfUpdateState.value is SelfUpdateState.Error) {
+                        _selfUpdateState.value = SelfUpdateState.Idle
+                    }
+                } else {
+                    _selfUpdateState.value = SelfUpdateState.Idle
+                }
             }
+        } finally {
+            selfUpdateCheckMutex.unlock()
         }
     }
 

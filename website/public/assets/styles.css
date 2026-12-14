@@ -3305,25 +3305,26 @@ p {
     max-width: 100%;
   }
 
+  .cl-month-heading {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 800;
+  }
+
   .cl-month-head {
-    list-style: none;
+    width: 100%;
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: start;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px 12px;
-    padding-block: 14px;
+    padding: 14px 0;
     cursor: pointer;
-  }
-
-  .cl-month-head::-webkit-details-marker {
-    display: none;
-  }
-
-  .cl-month-head h2 {
-    margin: 0;
-    font-size: 1.35rem;
-    font-weight: 800;
   }
 
   .cl-month-right {
@@ -3337,7 +3338,7 @@ p {
     transition: transform 150ms ease-out, color 150ms ease-out;
   }
 
-  .cl-month[open] .cl-chev {
+  .cl-month-head[aria-expanded='true'] .cl-chev {
     transform: rotate(180deg);
     color: var(--accent);
   }

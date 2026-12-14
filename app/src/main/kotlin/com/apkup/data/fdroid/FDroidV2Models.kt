@@ -73,7 +73,8 @@ data class FDroidV2PackageMetadata(
 data class FDroidV2VersionEntry(
     val added: Long = 0L,
     val file: FDroidV2FileRef? = null,
-    val manifest: FDroidV2Manifest? = null
+    val manifest: FDroidV2Manifest? = null,
+    val releaseChannels: List<String>? = null
 )
 
 data class FDroidV2FileRef(
@@ -205,6 +206,10 @@ fun FDroidV2Index.toIzzyIndexResponse(preferredLocale: Locale = Locale.getDefaul
             val nativeCode = manifest.nativecode
                 ?.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
                 ?.takeIf { it.isNotEmpty() }
+            @Suppress("USELESS_CAST")
+            val releaseChannels = (ver.releaseChannels as List<String?>?)
+                ?.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+                ?.takeIf { it.isNotEmpty() }
 
             IzzyPackageInfo(
                 versionName = versionName,
@@ -219,7 +224,8 @@ fun FDroidV2Index.toIzzyIndexResponse(preferredLocale: Locale = Locale.getDefaul
                 nativecode = nativeCode,
                 added = ver.added,
                 sig = "",
-                maxSdkVersion = manifest.usesSdk?.maxSdkVersion ?: 0
+                maxSdkVersion = manifest.usesSdk?.maxSdkVersion ?: 0,
+                releaseChannels = releaseChannels
             )
         }
         if (pkgVersions.isNotEmpty()) {

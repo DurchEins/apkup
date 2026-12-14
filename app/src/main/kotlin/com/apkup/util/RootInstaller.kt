@@ -9,6 +9,7 @@ import java.io.InputStream
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
 
 internal data class ParsedPmError(
     val reason: InstallFailureReason,
@@ -225,6 +226,7 @@ class RootInstaller(
     }
 
     private val rootProbeLock = Any()
+    private val rootInstallLock = ReentrantLock()
 
     @Volatile
     private var cachedRootAvailable: Boolean? = null
@@ -281,6 +283,7 @@ class RootInstaller(
             return RootInstallResult(false, details = "No APK parts supplied for $packageName")
         }
 
+        rootInstallLock.lock()
         var tempVerifyDir: File? = null
         try {
             val resolvedParts = mutableListOf<Triple<String, File, String?>>()
@@ -405,6 +408,7 @@ class RootInstaller(
             }
         } finally {
             tempVerifyDir?.let { runCatching { it.deleteRecursively() } }
+            rootInstallLock.unlock()
         }
     }
 
@@ -425,6 +429,7 @@ class RootInstaller(
             return RootInstallResult(false, details = "No APK parts supplied for $packageName")
         }
 
+        rootInstallLock.lock()
         var tempVerifyDir: File? = null
         try {
             val verifiedParts = mutableListOf<InstallPart>()
@@ -494,6 +499,7 @@ class RootInstaller(
             )
         } finally {
             tempVerifyDir?.let { runCatching { it.deleteRecursively() } }
+            rootInstallLock.unlock()
         }
     }
 }
