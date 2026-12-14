@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import DataTable from '../components/DataTable.astro';
 import {
   DEFAULT_LOCALE,
   absoluteLocaleUrl,
@@ -333,28 +334,25 @@ const lockSchema = {
           <h2 id="kao-compare-heading">{gl.compareHeading}</h2>
         </div>
 
-        <div class="kao-table-wrap" tabindex="0" role="region" aria-label={gl.compareHeading}>
-          <table class="kao-table" id="kao-compare-table">
-            <thead>
-              <tr>
-                <th>{gl.compareThScenario}</th>
-                <th>{gl.compareThLocked}</th>
-                <th class="kao-col-safe-th" id="kao-col-safe-th">
-                  {gl.compareThSafe}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {gl.compareRows.map((r, i) => (
-                <tr class={i < 2 ? 'kao-row-warn' : 'kao-row-safe'}>
-                  <td><strong>{r.scenario}</strong></td>
-                  <td class={i < 2 ? 'kao-td-bad' : 'kao-td-good'}>{r.locked}</td>
-                  <td class="kao-td-good">{r.safe}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          caption={gl.compareHeading}
+          wrapClass="kao-table-wrap"
+          tableClass="kao-table"
+          tableId="kao-compare-table"
+          columns={[
+            { label: gl.compareThScenario },
+            { label: gl.compareThLocked },
+            { label: gl.compareThSafe, class: 'kao-col-safe-th', id: 'kao-col-safe-th' },
+          ]}
+          rows={gl.compareRows.map((r, i) => ({
+            class: i < 2 ? 'kao-row-warn' : 'kao-row-safe',
+            header: { text: r.scenario },
+            cells: [
+              { text: r.locked, class: i < 2 ? 'kao-td-bad' : 'kao-td-good' },
+              { text: r.safe, class: 'kao-td-good' },
+            ],
+          }))}
+        />
       </section>
 
       <section class="sl-card" aria-labelledby="kao-adb-heading">
@@ -1017,12 +1015,17 @@ const lockSchema = {
     border-bottom: 1px solid var(--outline);
   }
 
-  .kao-table th {
+  .kao-table thead th {
     color: var(--text-muted);
     font-weight: 700;
     font-size: 0.82rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
+  }
+
+  .kao-table tbody th[scope='row'] {
+    color: var(--text);
+    font-weight: 700;
   }
 
   .kao-td-bad {
