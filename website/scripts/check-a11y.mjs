@@ -128,6 +128,56 @@ function checkScopedThemeSelectors() {
   }
 }
 
+function checkInfiniteAnimations() {
+  const cssFiles = walk(srcDir, '.css');
+  const astroFiles = walk(srcDir, '.astro');
+
+  function scanCssChunk(filePath, cssText, lineOffset) {
+    const rawLines = cssText.split(/\r?\n/);
+    // Replace CSS comments with whitespace while preserving line breaks so indices and line numbers stay aligned.
+    const stripped = cssText.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+    const re = /\banimation(?:-iteration-count)?\s*:[^;{}]*\binfinite\b/gi;
+    let m;
+    while ((m = re.exec(stripped)) !== null) {
+      const beforeMatch = stripped.slice(0, m.index);
+      const startLineIdx = beforeMatch.split('\n').length - 1;
+      const endLineIdx = startLineIdx + m[0].split('\n').length - 1;
+
+      let allowed = false;
+      for (let i = Math.max(0, startLineIdx - 1); i <= Math.min(rawLines.length - 1, endLineIdx); i++) {
+        if (/\/\*\s*a11y-allow-infinite\b/i.test(rawLines[i])) {
+          allowed = true;
+          break;
+        }
+      }
+
+      if (!allowed) {
+        const lineNum = lineOffset + startLineIdx + 1;
+        const snippet = m[0].replace(/\s+/g, ' ').trim();
+        errors.push(
+          `${relative(websiteDir, filePath)}:${lineNum}: Uncontrolled infinite CSS animation violates WCAG 2.2.2 (Pause, Stop, Hide): "${snippet}". Limit duration to <= 5s or add a pause control and mark with /* a11y-allow-infinite: <reason> */.`
+        );
+      }
+    }
+  }
+
+  for (const file of cssFiles) {
+    const content = readFileSync(file, 'utf8');
+    scanCssChunk(file, content, 0);
+  }
+
+  for (const file of astroFiles) {
+    const content = readFileSync(file, 'utf8');
+    const styleRegex = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
+    let sm;
+    while ((sm = styleRegex.exec(content)) !== null) {
+      const styleStartIdx = sm.index + sm[0].indexOf('>') + 1;
+      const lineOffset = content.slice(0, styleStartIdx).split(/\r?\n/).length - 1;
+      scanCssChunk(file, sm[1], lineOffset);
+    }
+  }
+}
+
 function auditHtmlFiles() {
   const htmlFiles = walk(docsDir, '.html');
   if (htmlFiles.length < 90) {
@@ -220,6 +270,7 @@ function auditHtmlFiles() {
 
 auditTokens();
 checkScopedThemeSelectors();
+checkInfiniteAnimations();
 const htmlCount = auditHtmlFiles();
 
 if (errors.length > 0) {
