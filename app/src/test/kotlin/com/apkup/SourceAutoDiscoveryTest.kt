@@ -8,6 +8,9 @@ import com.apkup.data.starred.AutoDetectForgeWarningKind
 import com.apkup.data.starred.DiscoveryEvidenceTier
 import com.apkup.data.starred.SourceAutoDiscoveryManager
 import com.apkup.data.starred.StarredForge
+import com.apkup.data.ui.CodebergSource
+import com.apkup.data.ui.GitHubSource
+import com.apkup.data.ui.GitLabSource
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.CodebergRepository
@@ -568,5 +571,378 @@ class SourceAutoDiscoveryTest {
         assertEquals(newBinding, repoMappingManager.getCustomBindings()[pkg])
         collected.last().onAction?.invoke()
         assertEquals(previousBinding, repoMappingManager.getCustomBindings()[pkg])
+    }
+
+    @Test
+    fun `null JSON arrays in GitHub items and Codeberg data return empty without crash or warning`() = runBlocking {
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val body = when (req.url.host) {
+                    "api.github.com" -> """{"total_count": 0, "items": null}"""
+                    "gitlab.com" -> "[]"
+                    "codeberg.org" -> """{"ok": true, "data": null}"""
+                    else -> error("Unexpected host: ${req.url.host}")
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val manager = SourceAutoDiscoveryManager(
+            okHttpClient = client,
+            prefs = Prefs(InMemoryPrefsBackend())
+        )
+
+        val result = manager.discoverSources("com.example.nullarrays", "NullArrays")
+        assertTrue(result.candidates.isEmpty())
+        assertTrue("Expected no warnings for null array payloads, got: ${result.warnings}", result.warnings.isEmpty())
+    }
+
+    @Test
+    fun `HTML responses and malformed or truncated JSON produce NETWORK_OR_HTTP_ERROR warnings`() = runBlocking {
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val (contentType, body) = when (req.url.host) {
+                    "api.github.com" -> "text/html" to "<!DOCTYPE html><html><body>502 Bad Gateway</body></html>"
+                    "gitlab.com" -> "application/json" to """[{"path_with_namespace":"truncated"""
+                    "codeberg.org" -> "application/json" to """{"ok": true, "data": ["""
+                    else -> error("Unexpected host: ${req.url.host}")
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody(contentType.toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val manager = SourceAutoDiscoveryManager(
+            okHttpClient = client,
+            prefs = Prefs(InMemoryPrefsBackend())
+        )
+
+        val result = manager.discoverSources("com.example.brokenjson", "BrokenJson")
+        assertTrue(result.candidates.isEmpty())
+        assertEquals(3, result.warnings.size)
+        for (forge in listOf(StarredForge.GITHUB, StarredForge.GITLAB, StarredForge.CODEBERG)) {
+            val warning = result.warnings.firstOrNull { it.forge == forge }
+            assertNotNull("Missing warning for $forge", warning)
+            assertEquals(AutoDetectForgeWarningKind.NETWORK_OR_HTTP_ERROR, warning?.kind)
+        }
+    }
+
+    @Test
+    fun `GitLab search omits simple=true and honors archived and forked_from_project in Stage 2 and 1-tap save`() = runBlocking {
+        val tempDir = Files.createTempDirectory("autodetect_gitlab_flags").toFile()
+        try {
+            var capturedSimpleParam: String? = "UNSET"
+            val probedPaths = mutableListOf<String>()
+            val client = OkHttpClient.Builder()
+                .addInterceptor(Interceptor { chain ->
+                    val req = chain.request()
+                    when {
+                        req.url.host == "gitlab.com" && req.url.encodedPath == "/api/v4/projects" -> {
+                            capturedSimpleParam = req.url.queryParameter("simple")
+                            val json = """
+                                [
+                                  {
+                                    "path_with_namespace": "official/archived-app",
+                                    "name": "archived-app",
+                                    "description": "Android app com.example.glapp",
+                                    "web_url": "https://gitlab.com/official/archived-app",
+                                    "star_count": 900,
+                                    "archived": true,
+                                    "topics": ["android"]
+                                  },
+                                  {
+                                    "path_with_namespace": "user/forked-app",
+                                    "name": "forked-app",
+                                    "description": "Android app com.example.glapp",
+                                    "web_url": "https://gitlab.com/user/forked-app",
+                                    "star_count": 500,
+                                    "archived": false,
+                                    "forked_from_project": {"id": 42, "path_with_namespace": "official/glapp"},
+                                    "topics": ["android"]
+                                  },
+                                  {
+                                    "path_with_namespace": "official/glapp",
+                                    "name": "glapp",
+                                    "description": "Android app com.example.glapp",
+                                    "web_url": "https://gitlab.com/official/glapp",
+                                    "star_count": 300,
+                                    "archived": false,
+                                    "forked_from_project": null,
+                                    "topics": ["android"]
+                                  }
+                                ]
+                            """.trimIndent()
+                            Response.Builder()
+                                .request(req)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(200)
+                                .message("OK")
+                                .body(json.toResponseBody("application/json".toMediaType()))
+                                .build()
+                        }
+                        req.url.host == "gitlab.com" && req.url.encodedPath.endsWith("/releases/permalink/latest") -> {
+                            probedPaths += req.url.encodedPath
+                            val relJson = """
+                                {
+                                  "tag_name": "v1.2.3",
+                                  "name": "v1.2.3",
+                                  "assets": {
+                                    "links": [
+                                      {
+                                        "name": "com.example.glapp-v1.2.3.apk",
+                                        "url": "https://gitlab.com/official/glapp/-/releases/v1.2.3/downloads/com.example.glapp-v1.2.3.apk"
+                                      }
+                                    ]
+                                  }
+                                }
+                            """.trimIndent()
+                            Response.Builder()
+                                .request(req)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(200)
+                                .message("OK")
+                                .body(relJson.toResponseBody("application/json".toMediaType()))
+                                .build()
+                        }
+                        req.url.host == "api.github.com" -> Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body("""{"items":[]}""".toResponseBody("application/json".toMediaType()))
+                            .build()
+                        req.url.host == "codeberg.org" -> Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body("""{"data":[]}""".toResponseBody("application/json".toMediaType()))
+                            .build()
+                        else -> error("Unexpected request: ${req.url}")
+                    }
+                })
+                .build()
+
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val gson = Gson()
+            val repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            val gitLabRepo = GitLabRepository(null, client, gson, prefs, repoMappingManager, tempDir)
+            val manager = SourceAutoDiscoveryManager(
+                okHttpClient = client,
+                prefs = prefs,
+                gitLabRepository = gitLabRepo
+            )
+
+            val result = manager.discoverSources("com.example.glapp", "GLApp")
+            assertNull("GitLab search request must not include simple=true", capturedSimpleParam)
+            assertTrue(result.warnings.isEmpty())
+
+            val archived = result.candidates.first { it.binding.repo == "official/archived-app" }
+            val forked = result.candidates.first { it.binding.repo == "user/forked-app" }
+            val official = result.candidates.first { it.binding.repo == "official/glapp" }
+
+            assertTrue(archived.isArchived)
+            assertFalse(archived.hasApkRelease)
+            assertFalse(SourceAutoDiscoveryManager.isSafeOneTapSave(archived))
+            assertFalse(
+                "Archived GitLab repo must not be probed in Stage 2",
+                probedPaths.any { it.contains("archived-app") }
+            )
+
+            assertTrue(forked.isFork)
+            assertFalse(SourceAutoDiscoveryManager.isSafeOneTapSave(forked))
+
+            assertFalse(official.isFork)
+            assertFalse(official.isArchived)
+            assertTrue(official.hasApkRelease)
+            assertEquals(DiscoveryEvidenceTier.EXACT_PACKAGE_ID, official.evidenceTier)
+            assertTrue(SourceAutoDiscoveryManager.isSafeOneTapSave(official))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `results with warnings are not cached and Search API rate limits do not overwrite Core REST quotas`() = runBlocking {
+        // Seed Core REST quota for GitHub before running discovery
+        SourceHealthTracker.recordRateLimit(
+            sourceName = GitHubSource.name,
+            remaining = 4950,
+            total = 5000,
+            resetAtMillis = 2_000_000L
+        )
+
+        val requestCount = AtomicInteger(0)
+        var shouldFailGitHub = true
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                requestCount.incrementAndGet()
+                when (req.url.host) {
+                    "api.github.com" -> if (shouldFailGitHub) {
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(429)
+                            .message("Too Many Requests")
+                            .header("x-ratelimit-remaining", "0")
+                            .header("x-ratelimit-limit", "30")
+                            .header("x-ratelimit-reset", "1900000000")
+                            .body("{}".toResponseBody("application/json".toMediaType()))
+                            .build()
+                    } else {
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .header("x-ratelimit-remaining", "29")
+                            .header("x-ratelimit-limit", "30")
+                            .body("""{"items":[]}""".toResponseBody("application/json".toMediaType()))
+                            .build()
+                    }
+                    "gitlab.com" -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body("[]".toResponseBody("application/json".toMediaType()))
+                        .build()
+                    "codeberg.org" -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body("""{"data":[]}""".toResponseBody("application/json".toMediaType()))
+                        .build()
+                    else -> error("Unexpected host: ${req.url.host}")
+                }
+            })
+            .build()
+
+        var nowMillis = 1_000_000L
+        val manager = SourceAutoDiscoveryManager(
+            okHttpClient = client,
+            prefs = Prefs(InMemoryPrefsBackend()),
+            clockMillis = { nowMillis }
+        )
+
+        val first = manager.discoverSources("com.example.transient", "Transient")
+        assertFalse(first.fromCache)
+        assertEquals(1, first.warnings.size)
+        assertEquals(AutoDetectForgeWarningKind.RATE_LIMITED, first.warnings.first().kind)
+        assertEquals(3, requestCount.get())
+
+        // Core GitHub quota must remain completely untouched (4950/5000, no cooldown)
+        val coreGitHub = SourceHealthTracker.entriesFlow.value[GitHubSource.name]
+        assertNotNull(coreGitHub)
+        assertEquals(4950, coreGitHub?.rateLimitRemaining)
+        assertEquals(5000, coreGitHub?.rateLimitTotal)
+        assertEquals(0L, coreGitHub?.cooldownUntilMillis)
+
+        // Search quota/cooldown is recorded under the dedicated Search source name
+        val searchGitHub = SourceHealthTracker.entriesFlow.value[manager.forgeSearchSourceName(StarredForge.GITHUB)]
+        assertNotNull(searchGitHub)
+        assertEquals(0, searchGitHub?.rateLimitRemaining)
+        assertEquals(30, searchGitHub?.rateLimitTotal)
+        assertTrue((searchGitHub?.cooldownUntilMillis ?: 0L) > 0L)
+
+        // Next attempt within TTL retries immediately because the warned result was not cached
+        shouldFailGitHub = false
+        nowMillis += 5_000L
+        val second = manager.discoverSources("com.example.transient", "Transient")
+        assertFalse(second.fromCache)
+        assertTrue(second.warnings.isEmpty())
+        assertEquals(6, requestCount.get())
+
+        // Subsequent attempt after clean success IS served from cache
+        nowMillis += 5_000L
+        val third = manager.discoverSources("com.example.transient", "Transient")
+        assertTrue(third.fromCache)
+        assertEquals(6, requestCount.get())
+    }
+
+    @Test
+    fun `HTTP 403 without rate-limit headers is treated as generic error without setting cooldown`() = runBlocking {
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                when (req.url.host) {
+                    "api.github.com" -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(403)
+                        .message("Forbidden")
+                        .body("""{"message":"Resource not accessible by integration"}""".toResponseBody("application/json".toMediaType()))
+                        .build()
+                    "gitlab.com" -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(403)
+                        .message("Forbidden")
+                        .header("RateLimit-Remaining", "15")
+                        .body("""{"message":"Forbidden"}""".toResponseBody("application/json".toMediaType()))
+                        .build()
+                    "codeberg.org" -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(403)
+                        .message("Forbidden")
+                        .header("Retry-After", "120")
+                        .body("""{"message":"Rate limited"}""".toResponseBody("application/json".toMediaType()))
+                        .build()
+                    else -> error("Unexpected host: ${req.url.host}")
+                }
+            })
+            .build()
+
+        val manager = SourceAutoDiscoveryManager(
+            okHttpClient = client,
+            prefs = Prefs(InMemoryPrefsBackend())
+        )
+
+        val result = manager.discoverSources("com.example.forbidden", "Forbidden")
+        assertEquals(3, result.warnings.size)
+        assertEquals(
+            AutoDetectForgeWarningKind.NETWORK_OR_HTTP_ERROR,
+            result.warnings.first { it.forge == StarredForge.GITHUB }.kind
+        )
+        assertEquals(
+            AutoDetectForgeWarningKind.NETWORK_OR_HTTP_ERROR,
+            result.warnings.first { it.forge == StarredForge.GITLAB }.kind
+        )
+        assertEquals(
+            AutoDetectForgeWarningKind.RATE_LIMITED,
+            result.warnings.first { it.forge == StarredForge.CODEBERG }.kind
+        )
+
+        // No cooldown on any main Core source
+        assertNull(SourceHealthTracker.entriesFlow.value[GitHubSource.name])
+        assertNull(SourceHealthTracker.entriesFlow.value[GitLabSource.name])
+        assertNull(SourceHealthTracker.entriesFlow.value[CodebergSource.name])
+
+        // No cooldown on GitHub/GitLab search sources for non-rate-limit 403s
+        assertNull(SourceHealthTracker.entriesFlow.value[manager.forgeSearchSourceName(StarredForge.GITHUB)])
+        assertEquals(
+            0L,
+            SourceHealthTracker.entriesFlow.value[manager.forgeSearchSourceName(StarredForge.GITLAB)]?.cooldownUntilMillis ?: 0L
+        )
+        // Codeberg 403 with Retry-After DOES set cooldown on its dedicated search source
+        assertTrue(
+            (SourceHealthTracker.entriesFlow.value[manager.forgeSearchSourceName(StarredForge.CODEBERG)]?.cooldownUntilMillis ?: 0L) > 0L
+        )
     }
 }
