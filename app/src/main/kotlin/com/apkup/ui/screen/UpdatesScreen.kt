@@ -683,6 +683,7 @@ fun UpdatesScreenSuccess(
 	var jumpTargetPackage by remember { mutableStateOf<String?>(null) }
 	var highlightedFailurePackage by remember { mutableStateOf<String?>(null) }
 	var showFailureSheet by remember { mutableStateOf(false) }
+	var focusedFailureKey by remember { mutableStateOf<String?>(null) }
 	LaunchedEffect(installLog) {
 		installLog.status().collect { status ->
 			failedUpdates = applyInstallStatusToFailures(
@@ -698,11 +699,32 @@ fun UpdatesScreenSuccess(
 			}
 		}
 	}
+	LaunchedEffect(viewModel) {
+		viewModel.openFailureDetailsEvents.collect { request ->
+			val targetFailure = failedUpdates.values.firstOrNull { failure ->
+				(request.packageName.isNotBlank() && failure.packageName == request.packageName) ||
+					(request.updateId != 0 && failure.updateId == request.updateId)
+			}
+			if (targetFailure != null) {
+				focusedFailureKey = targetFailure.stableKey
+				if (targetFailure.packageName.isNotBlank()) {
+					jumpTargetPackage = targetFailure.packageName
+					highlightedFailurePackage = targetFailure.packageName
+					jumpToErrorTick++
+				}
+				showFailureSheet = true
+			} else if (failedUpdates.isNotEmpty()) {
+				focusedFailureKey = null
+				showFailureSheet = true
+			}
+		}
+	}
 	LaunchedEffect(isChecking) {
 		if (isChecking) {
 			failedUpdates = emptyMap()
 			retryingFailureKeys = emptySet()
 			highlightedFailurePackage = null
+			focusedFailureKey = null
 			showFailureSheet = false
 		}
 	}
@@ -1410,21 +1432,29 @@ fun UpdatesScreenSuccess(
 	}
 
 	if (showFailureSheet && failedUpdates.isNotEmpty()) {
-		val orderedFailures = remember(failedUpdates) {
-			failedUpdates.values.sortedByDescending { it.timestampMs }
+		val orderedFailures = remember(failedUpdates, focusedFailureKey) {
+			failedUpdates.values.sortedWith(
+				compareByDescending<UpdateFailure> { it.stableKey == focusedFailureKey }
+					.thenByDescending { it.timestampMs }
+			)
 		}
 		InstallFailureDetailsSheet(
 			failures = orderedFailures,
 			displayedUpdates = displayedUpdates,
 			allUpdates = updates,
-			onDismiss = { showFailureSheet = false },
+			onDismiss = {
+				showFailureSheet = false
+				focusedFailureKey = null
+			},
 			onDismissFailure = { failure ->
 				failedUpdates = failedUpdates - failure.stableKey
+				if (focusedFailureKey == failure.stableKey) focusedFailureKey = null
 				if (failedUpdates.isEmpty()) showFailureSheet = false
 			},
 			onDismissAll = {
 				failedUpdates = emptyMap()
 				highlightedFailurePackage = null
+				focusedFailureKey = null
 				showFailureSheet = false
 			},
 			onShowInList = { targetUpdate ->

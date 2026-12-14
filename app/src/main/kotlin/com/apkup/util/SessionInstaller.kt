@@ -95,7 +95,9 @@ class SessionInstaller internal constructor(
     private val deviceSdkIntOverride: Int? = null,
     private val targetSdkResolverOverride: ((List<InstallPart>) -> Int?)? = null,
     private val canRequestPackageInstallsOverride: (() -> Boolean)? = null,
-    private val permissionNotificationPosterOverride: ((Int, String) -> Boolean)? = null
+    private val permissionNotificationPosterOverride: ((Int, String) -> Boolean)? = null,
+    private val packageInstallerTimeoutMs: Long = 120_000L,
+    private val packageInstallerRunnerOverride: (suspend (Int, String, List<InstallPart>) -> Boolean)? = null
 ) {
     constructor(
         context: Context,
@@ -586,9 +588,14 @@ class SessionInstaller internal constructor(
                 )
                 return result
             }
-            val result = withTimeoutOrNull(120_000L) {
-                withContext(Dispatchers.IO) {
-                    installWithPackageInstaller(id, packageName, verifiedParts, isSelfUpdate = isSelfUpdate)
+            val result = withTimeoutOrNull(packageInstallerTimeoutMs) {
+                val runner = packageInstallerRunnerOverride
+                if (runner != null) {
+                    runner(id, packageName, verifiedParts)
+                } else {
+                    withContext(Dispatchers.IO) {
+                        installWithPackageInstaller(id, packageName, verifiedParts, isSelfUpdate = isSelfUpdate)
+                    }
                 }
             } ?: run {
                 finish(id)
@@ -597,6 +604,7 @@ class SessionInstaller internal constructor(
                         success = false,
                         id = id,
                         snack = true,
+                        failureReason = InstallFailureReason.INSTALL_TIMEOUT,
                         packageName = packageName,
                         technicalDetail = "PackageInstaller session timed out after 120s",
                         isSelfUpdate = isSelfUpdate
@@ -1460,48 +1468,21 @@ class SessionInstaller internal constructor(
                         PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                             installLog.currentInstallId = id
                             val confirmIntent = intent.getIntentExtra()
-                            if (confirmIntent == null) {
-                                Log.e("InstallerReceiver", "STATUS_PENDING_USER_ACTION received with null confirmIntent")
-                                completeOnce(success = false, abandonIfFailed = true)
-                                return
-                            }
-
-                            // Verify confirmIntent resolves strictly to a system Activity (HIGH-03 defense against FLAG_MUTABLE hijack)
-                            val systemResolved = runCatching {
-                                context.packageManager.resolveActivity(confirmIntent, PackageManager.MATCH_SYSTEM_ONLY)
-                            }.getOrNull()
-                            if (systemResolved == null) {
-                                Log.e("InstallerReceiver", "Blocked non-system EXTRA_INTENT in PackageInstaller callback!")
-                                completeOnce(success = false, abandonIfFailed = true)
-                                return
-                            }
-
-                            confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
-                            if (AppLifecycleTracker.isAppInForeground) {
-                                val balBundle = buildBackgroundActivityLaunchOptions()
-                                scope.launch(Dispatchers.Main) {
-                                    runCatching {
-                                        val launchCtx = context.applicationContext ?: context
-                                        if (balBundle != null) {
-                                            launchCtx.startActivity(confirmIntent, balBundle)
-                                        } else {
-                                            launchCtx.startActivity(confirmIntent)
-                                        }
-                                    }.onFailure { error ->
-                                        Log.w("InstallerReceiver", "Direct foreground launch failed ($error); trying notification")
-                                        if (!postConfirmationNotification(context, id, packageName, confirmIntent, sessionToken)) {
-                                            completeOnce(success = false, abandonIfFailed = true)
-                                        }
-                                    }
+                            handlePendingUserAction(
+                                context = context,
+                                id = id,
+                                packageName = packageName,
+                                confirmIntent = confirmIntent,
+                                sessionToken = sessionToken,
+                                onFailure = { reason, detail ->
+                                    completeOnce(
+                                        success = false,
+                                        abandonIfFailed = true,
+                                        failureReason = reason,
+                                        technicalDetail = detail
+                                    )
                                 }
-                            } else {
-                                scope.launch(Dispatchers.Main) {
-                                    if (!postConfirmationNotification(context, id, packageName, confirmIntent, sessionToken)) {
-                                        completeOnce(success = false, abandonIfFailed = true)
-                                    }
-                                }
-                            }
+                            )
                         }
                         PackageInstaller.STATUS_SUCCESS -> {
                             completeOnce(success = true)
@@ -1602,6 +1583,85 @@ class SessionInstaller internal constructor(
                     }
                 } ?: activeSessions.remove(id)
                 throw error
+            }
+        }
+    }
+
+    internal fun handlePendingUserAction(
+        context: Context,
+        id: Int,
+        packageName: String,
+        confirmIntent: Intent?,
+        sessionToken: String,
+        isAppInForeground: Boolean = AppLifecycleTracker.isAppInForeground,
+        resolveSystemActivity: (Intent) -> Boolean = { intent ->
+            runCatching {
+                context.packageManager.resolveActivity(intent, PackageManager.MATCH_SYSTEM_ONLY)
+            }.getOrNull() != null
+        },
+        launchForegroundActivity: (Intent) -> Unit = { intent ->
+            val balBundle = buildBackgroundActivityLaunchOptions()
+            val launchCtx = context.applicationContext ?: context
+            if (balBundle != null) {
+                launchCtx.startActivity(intent, balBundle)
+            } else {
+                launchCtx.startActivity(intent)
+            }
+        },
+        postNotification: (Intent) -> Boolean = { intent ->
+            postConfirmationNotification(context, id, packageName, intent, sessionToken)
+        },
+        onFailure: (InstallFailureReason, String) -> Unit
+    ) {
+        if (confirmIntent == null) {
+            runCatching { Log.e("InstallerReceiver", "STATUS_PENDING_USER_ACTION received with null confirmIntent") }
+            onFailure(
+                InstallFailureReason.CONFIRMATION_FAILED,
+                "STATUS_PENDING_USER_ACTION received without EXTRA_INTENT"
+            )
+            return
+        }
+
+        // Verify confirmIntent resolves strictly to a system Activity (HIGH-03 defense against FLAG_MUTABLE hijack)
+        if (!resolveSystemActivity(confirmIntent)) {
+            runCatching { Log.e("InstallerReceiver", "Blocked non-system EXTRA_INTENT in PackageInstaller callback!") }
+            onFailure(
+                InstallFailureReason.CONFIRMATION_FAILED,
+                "Blocked non-system confirmation intent (MATCH_SYSTEM_ONLY check failed)"
+            )
+            return
+        }
+
+        confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        if (isAppInForeground) {
+            scope.launch(Dispatchers.Main) {
+                runCatching {
+                    launchForegroundActivity(confirmIntent)
+                }.onFailure { error ->
+                    runCatching { Log.w("InstallerReceiver", "Direct foreground launch failed ($error); trying notification") }
+                    if (!postNotification(confirmIntent)) {
+                        val detail = buildString {
+                            append("Confirmation prompt launch failed (")
+                            append(error.javaClass.simpleName)
+                            if (!error.message.isNullOrBlank()) {
+                                append(": ")
+                                append(error.message)
+                            }
+                            append(") and fallback notification could not be posted")
+                        }
+                        onFailure(InstallFailureReason.CONFIRMATION_FAILED, detail)
+                    }
+                }
+            }
+        } else {
+            scope.launch(Dispatchers.Main) {
+                if (!postNotification(confirmIntent)) {
+                    onFailure(
+                        InstallFailureReason.CONFIRMATION_FAILED,
+                        "Background installation confirmation notification could not be posted"
+                    )
+                }
             }
         }
     }
