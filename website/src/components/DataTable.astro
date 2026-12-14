@@ -1,0 +1,127 @@
+---
+import StatusCell from './StatusCell.astro';
+import { DEFAULT_LOCALE, type Locale } from '../i18n';
+
+export interface DataTableColumn {
+  label: string;
+  class?: string;
+  id?: string;
+}
+
+export interface DataTableBadge {
+  text: string;
+  class?: string;
+  status?: boolean | 'decorative';
+}
+
+export interface DataTableCell {
+  text?: string;
+  class?: string;
+  badge?: DataTableBadge;
+  status?: boolean | 'decorative';
+}
+
+export interface DataTableRow {
+  header: DataTableCell;
+  cells: DataTableCell[];
+  class?: string;
+}
+
+interface Props {
+  caption: string;
+  ariaLabel?: string;
+  wrapClass?: string;
+  tableClass?: string;
+  tableId?: string;
+  lang?: Locale;
+  columns: DataTableColumn[];
+  rows: DataTableRow[];
+}
+
+const {
+  caption,
+  ariaLabel,
+  wrapClass,
+  tableClass,
+  tableId,
+  lang = DEFAULT_LOCALE,
+  columns,
+  rows,
+} = Astro.props;
+---
+
+<div
+  class={wrapClass}
+  tabindex="0"
+  role="region"
+  aria-label={ariaLabel || caption}
+>
+  <table class={tableClass} id={tableId}>
+    <caption class="sr-only">{caption}</caption>
+    <thead>
+      <tr>
+        {columns.map((col) => (
+          <th scope="col" class={col.class} id={col.id}>{col.label}</th>
+        ))}
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((row) => (
+        <tr class={row.class}>
+          <th scope="row" class={row.header.class}>
+            {row.header.badge ? (
+              <span class={row.header.badge.class}>
+                {row.header.badge.status ? (
+                  <span>
+                    <StatusCell
+                      text={row.header.badge.text}
+                      lang={lang}
+                      decorativeOnly={row.header.badge.status === 'decorative'}
+                    />
+                  </span>
+                ) : (
+                  row.header.badge.text
+                )}
+              </span>
+            ) : row.header.status ? (
+              <StatusCell
+                text={row.header.text ?? ''}
+                lang={lang}
+                decorativeOnly={row.header.status === 'decorative'}
+              />
+            ) : (
+              row.header.text
+            )}
+          </th>
+          {row.cells.map((cell) => (
+            <td class={cell.class}>
+              {cell.badge ? (
+                <span class={cell.badge.class}>
+                  {cell.badge.status ? (
+                    <span>
+                      <StatusCell
+                        text={cell.badge.text}
+                        lang={lang}
+                        decorativeOnly={cell.badge.status === 'decorative'}
+                      />
+                    </span>
+                  ) : (
+                    cell.badge.text
+                  )}
+                </span>
+              ) : cell.status ? (
+                <StatusCell
+                  text={cell.text ?? ''}
+                  lang={lang}
+                  decorativeOnly={cell.status === 'decorative'}
+                />
+              ) : (
+                cell.text
+              )}
+            </td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>

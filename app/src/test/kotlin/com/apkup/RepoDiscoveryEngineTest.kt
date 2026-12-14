@@ -218,4 +218,101 @@ class RepoDiscoveryEngineTest {
             compatCandidates.first { it.item.fullSlug == "Swordfish90/Lemuroid" }.evidenceTier
         )
     }
+
+    @Test
+    fun `normalizeSourceRepoKey truncates GitLab subpaths, self-hosted markers, and git segments before subpaths`() {
+        assertEquals(
+            "gitlab.com/fdroid/fdroidclient",
+            RepoDiscoveryEngine.normalizeSourceRepoKey("https://gitlab.com/fdroid/fdroidclient/-/tree/master")
+        )
+        assertEquals(
+            "gitlab.com/group/subgroup/my-app",
+            RepoDiscoveryEngine.normalizeSourceRepoKey("https://gitlab.com/group/subgroup/my-app/-/blob/main/README.md")
+        )
+        assertEquals(
+            "gitlab.com/group/my-app",
+            RepoDiscoveryEngine.normalizeSourceRepoKey("https://gitlab.com/group/my-app.git/-/tree/master")
+        )
+        assertEquals(
+            "github.com/teamnewpipe/newpipe",
+            RepoDiscoveryEngine.normalizeSourceRepoKey("https://github.com/TeamNewPipe/NewPipe.git/tree/dev")
+        )
+        assertEquals(
+            "codeberg.org/owner/app",
+            RepoDiscoveryEngine.normalizeSourceRepoKey("https://codeberg.org/Owner/App.git/src/branch/main")
+        )
+        assertEquals(
+            "git.example.org/org/custom-app",
+            RepoDiscoveryEngine.normalizeSourceRepoKey("https://git.example.org/org/custom-app/src/branch/main")
+        )
+        assertEquals(
+            "gitlab.selfhosted.org/team/subteam/app",
+            RepoDiscoveryEngine.normalizeSourceRepoKey("https://gitlab.selfhosted.org/team/subteam/app/releases/latest")
+        )
+        assertEquals(
+            "git.example.org/org/repo",
+            RepoDiscoveryEngine.normalizeSourceRepoKey("https://git.example.org/org/repo.git/custom/subpath")
+        )
+        assertNull(RepoDiscoveryEngine.normalizeSourceRepoKey("https://gitlab.com/onlyowner/-/tree/master"))
+    }
+
+    @Test
+    fun `rankDiscoveryMatches always ranks locally matched installed apps ahead of UNMAPPED_OTHER repos`() {
+        val repos = listOf(
+            StarredRepoItem(
+                forge = StarredForge.GITHUB,
+                fullSlug = "hugeorg/popular-non-android-repo",
+                name = "popular-non-android-repo",
+                language = "Rust",
+                description = "A CLI tool with many stars",
+                starsCount = 50_000
+            ),
+            StarredRepoItem(
+                forge = StarredForge.GITHUB,
+                fullSlug = "bikram-agarwal/ObtainX",
+                name = "ObtainX",
+                language = "",
+                description = "",
+                starsCount = 10
+            ),
+            StarredRepoItem(
+                forge = StarredForge.CODEBERG,
+                fullSlug = "someorg/android-helper",
+                name = "android-helper",
+                language = "Kotlin",
+                topics = listOf("android"),
+                starsCount = 200
+            )
+        )
+
+        val discovered = RepoDiscoveryEngine.discoverStarredRepoMatches(
+            repos = repos,
+            knownBindings = emptyMap(),
+            customBindings = emptyMap(),
+            installedAppsByPkg = mapOf("dev.bikram.obtainx" to "ObtainX"),
+            fdroidRepoToPkgs = emptyMap()
+        )
+
+        val unmappedOther = discovered.first { it.item.fullSlug == "hugeorg/popular-non-android-repo" }
+        assertEquals(StarredMatchKind.UNMAPPED_OTHER, unmappedOther.matchKind)
+        assertTrue(unmappedOther.evidences.isEmpty())
+        assertFalse(
+            "UNMAPPED_OTHER without evidence must not receive REPO_METADATA fallback",
+            unmappedOther.highestTier == DiscoveryEvidenceTier.REPO_METADATA
+        )
+
+        val localInstalled = discovered.first { it.item.fullSlug == "bikram-agarwal/ObtainX" }
+        assertEquals(StarredMatchKind.MATCHED_INSTALLED, localInstalled.matchKind)
+        assertEquals(DiscoveryEvidenceTier.NAME_SIMILARITY_SUGGESTION_ONLY, localInstalled.highestTier)
+
+        val ranked = RepoDiscoveryEngine.rankDiscoveryMatches(discovered)
+        assertEquals(
+            listOf(
+                "bikram-agarwal/ObtainX",
+                "someorg/android-helper",
+                "hugeorg/popular-non-android-repo"
+            ),
+            ranked.map { it.item.fullSlug }
+        )
+    }
 }

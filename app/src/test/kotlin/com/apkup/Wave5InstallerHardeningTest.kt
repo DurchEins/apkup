@@ -6,7 +6,11 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.Resources
 import android.provider.Settings
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import com.apkup.data.selfupdate.SelfUpdateInfo
+import com.apkup.data.selfupdate.SelfUpdateState
 import com.apkup.data.snack.SnackVisualType
 import com.apkup.data.snack.TextSnack
 import com.apkup.data.ui.AppInstallStatus
@@ -28,6 +32,7 @@ import com.apkup.repository.PlayRepository
 import com.apkup.repository.RepoMappingManager
 import com.apkup.repository.UpdatesRepository
 import com.apkup.service.ApkMirrorService
+import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.AppJournal
 import com.apkup.util.AutoUpdateAbortReason
 import com.apkup.util.AutoUpdateNotifier
@@ -55,10 +60,12 @@ import com.apkup.worker.DownloadWorkerIssue
 import com.apkup.worker.DownloadWorkerIssueType
 import com.apkup.worker.ShizukuAutoUpdateRunner
 import com.google.gson.Gson
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -89,6 +96,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -465,6 +473,424 @@ class Wave5InstallerHardeningTest {
     }
 
     @Test
+    fun `DownloadCoordinator ensureWorkerScheduled configures APPEND_OR_REPLACE and NetworkType NOT_REQUIRED`() {
+        val baseDir = tempFolder.newFolder("w5_sched_base")
+        val cacheDir = tempFolder.newFolder("w5_sched_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val okHttp = OkHttpClient.Builder().build()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val installLog = InstallLog()
+
+        val scheduledCalls = mutableListOf<Pair<ExistingWorkPolicy, OneTimeWorkRequest>>()
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = Downloader(okHttp, okHttp),
+            installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs),
+            installLog = installLog,
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeContext),
+            prefs = prefs,
+            apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
+            repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
+            notificationManager = DownloadNotificationManager(fakeContext),
+            workSchedulerOverride = { policy, request ->
+                scheduledCalls += policy to request
+            }
+        )
+
+        val update = AppUpdate(
+            id = 410,
+            name = "Policy Test App",
+            packageName = "com.example.policy",
+            version = "2.0.0",
+            oldVersion = "1.0.0",
+            versionCode = 20L,
+            oldVersionCode = 10L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/policy/releases/download/v2.0.0/app.apk")
+        )
+        coordinator.enqueue(update)
+
+        assertEquals(1, scheduledCalls.size)
+        val (policy, request) = scheduledCalls.single()
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, policy)
+        assertEquals(NetworkType.NOT_REQUIRED, request.workSpec.constraints.requiredNetworkType)
+
+        coordinator.ensureWorkerScheduled(replaceExisting = true)
+        assertEquals(2, scheduledCalls.size)
+        assertEquals(ExistingWorkPolicy.REPLACE, scheduledCalls[1].first)
+        assertEquals(NetworkType.NOT_REQUIRED, scheduledCalls[1].second.workSpec.constraints.requiredNetworkType)
+    }
+
+    @Test
+    fun `DownloadCoordinator atomic drainActiveQueue handoff never leaves concurrently enqueued follow-up update stuck`() = runBlocking {
+        val baseDir = tempFolder.newFolder("w5_race_base")
+        val cacheDir = tempFolder.newFolder("w5_race_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val validApkBytes = createMinimalValidApkZipBytes()
+        val okHttp = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(validApkBytes.toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                    .build()
+            }
+            .build()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val installLog = InstallLog()
+        val installedIds = CopyOnWriteArrayList<Int>()
+        val installer = SessionInstaller(
+            context = null,
+            installLog = installLog,
+            prefs = prefs,
+            packageInstallerFallbackOverride = { id, _, _ ->
+                installedIds += id
+                installLog.emitStatus(AppInstallStatus(success = true, id = id, snack = false))
+                true
+            }
+        )
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = Downloader(okHttp, okHttp),
+            installer = installer,
+            installLog = installLog,
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeContext),
+            prefs = prefs,
+            apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
+            repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
+            notificationManager = DownloadNotificationManager(fakeContext),
+            isNetworkAvailableOverride = { true }
+        )
+
+        val iterations = 15
+        val expectedIds = mutableSetOf<Int>()
+        for (i in 0 until iterations) {
+            val firstId = 4200 + i * 2
+            val followUpId = firstId + 1
+            expectedIds += firstId
+            expectedIds += followUpId
+
+            val firstUpdate = AppUpdate(
+                id = firstId,
+                name = "First $i",
+                packageName = "com.example.race.first$i",
+                version = "2.0.0",
+                oldVersion = "1.0.0",
+                versionCode = 20L,
+                oldVersionCode = 10L,
+                source = GitHubSource,
+                link = Link.Url("https://github.com/example/race/releases/download/v2.0.0/first_$i.apk")
+            )
+            val followUpUpdate = firstUpdate.copy(
+                id = followUpId,
+                name = "FollowUp $i",
+                packageName = "com.example.race.followup$i",
+                link = Link.Url("https://github.com/example/race/releases/download/v2.0.0/followup_$i.apk")
+            )
+
+            // Pre-stage both so first completes rapidly right as followUp is enqueued concurrently.
+            listOf(firstUpdate, followUpUpdate).forEach { upd ->
+                val staging = DownloadStorageManager.getStagingDir(fakeContext, upd.id).apply { mkdirs() }
+                File(staging, "base.apk").writeBytes(validApkBytes)
+                Downloader.markStagingReady(staging, upd.versionCode)
+            }
+
+            coordinator.enqueue(firstUpdate)
+            // Enqueue followUp concurrently right around drainActiveQueue exit window.
+            val enqueuer = launch(Dispatchers.Default) {
+                while (!installedIds.contains(firstId)) {
+                    delay(1)
+                }
+                coordinator.enqueue(followUpUpdate)
+            }
+            enqueuer.join()
+
+            withTimeout(5_000L) {
+                while (!installedIds.contains(followUpId) || coordinator.activeTasksFlow.value.isNotEmpty()) {
+                    delay(10)
+                }
+            }
+        }
+
+        assertEquals(expectedIds, installedIds.toSet())
+        assertTrue("activeTasksFlow must be empty after draining all follow-up updates", coordinator.activeTasksFlow.value.isEmpty())
+        assertFalse(coordinator.hasActiveTasks())
+    }
+
+    @Test
+    fun `DownloadCoordinator installs verified cached APK offline with intact SHA-256 and zero network calls`() = runBlocking {
+        val baseDir = tempFolder.newFolder("w5_offline_cached_base")
+        val cacheDir = tempFolder.newFolder("w5_offline_cached_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val networkCalls = AtomicInteger(0)
+        val okHttp = OkHttpClient.Builder()
+            .addInterceptor { _ ->
+                networkCalls.incrementAndGet()
+                throw AssertionError("Network must not be accessed for verified cached APK offline")
+            }
+            .build()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val installLog = InstallLog()
+        val installedPackages = CopyOnWriteArrayList<String>()
+        val installer = SessionInstaller(
+            context = null,
+            installLog = installLog,
+            prefs = prefs,
+            packageInstallerFallbackOverride = { id, pkg, parts ->
+                assertEquals(1, parts.size)
+                installedPackages += pkg
+                installLog.emitStatus(AppInstallStatus(success = true, id = id, snack = false))
+                true
+            }
+        )
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = Downloader(okHttp, okHttp),
+            installer = installer,
+            installLog = installLog,
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeContext),
+            prefs = prefs,
+            apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
+            repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
+            notificationManager = DownloadNotificationManager(fakeContext),
+            isNetworkAvailableOverride = { false }
+        )
+
+        val updateId = 430
+        val versionCode = 55L
+        val stagingDir = DownloadStorageManager.getStagingDir(fakeContext, updateId).apply { mkdirs() }
+        val apkFile = File(stagingDir, "base.apk").apply { writeBytes(createMinimalValidApkZipBytes()) }
+        val expectedSha256 = ApkIntegrityVerifier.computeFileSha256(apkFile)
+        Downloader.markStagingReady(stagingDir, versionCode)
+        assertTrue(File(stagingDir, Downloader.READY_MARKER_FILE).exists())
+
+        val cachedUpdate = AppUpdate(
+            id = updateId,
+            name = "Offline Cached App",
+            packageName = "com.example.offline.cached",
+            version = "3.0.0",
+            oldVersion = "2.0.0",
+            versionCode = versionCode,
+            oldVersionCode = 50L,
+            source = GitHubSource,
+            link = Link.Url(
+                link = "https://github.com/example/offline/releases/download/v3.0.0/app.apk",
+                expectedSha256 = expectedSha256
+            )
+        )
+
+        coordinator.enqueue(cachedUpdate)
+        withTimeout(5_000L) {
+            while (coordinator.activeTasksFlow.value.isNotEmpty() || installedPackages.isEmpty()) {
+                delay(15)
+            }
+        }
+
+        assertEquals(0, networkCalls.get())
+        assertEquals(listOf("com.example.offline.cached"), installedPackages.toList())
+        assertTrue(coordinator.failedBatchUpdatesFlow.value.isEmpty())
+        assertTrue(coordinator.activeTasksFlow.value.isEmpty())
+    }
+
+    @Test
+    fun `DownloadCoordinator moves uncached offline update to failedBatchUpdatesFlow and empties activeTasksFlow`() = runBlocking {
+        val baseDir = tempFolder.newFolder("w5_offline_uncached_base")
+        val cacheDir = tempFolder.newFolder("w5_offline_uncached_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val networkCalls = AtomicInteger(0)
+        val okHttp = OkHttpClient.Builder()
+            .addInterceptor { _ ->
+                networkCalls.incrementAndGet()
+                throw AssertionError("Network must not be accessed when offline")
+            }
+            .build()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val installLog = InstallLog()
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = Downloader(okHttp, okHttp),
+            installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs),
+            installLog = installLog,
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeContext),
+            prefs = prefs,
+            apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
+            repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
+            notificationManager = DownloadNotificationManager(fakeContext),
+            isNetworkAvailableOverride = { false }
+        )
+
+        val statusDeferred = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeout(5_000L) { installLog.status().first { it.id == 431 } }
+        }
+        val uncachedUpdate = AppUpdate(
+            id = 431,
+            name = "Offline Uncached App",
+            packageName = "com.example.offline.uncached",
+            version = "2.0.0",
+            oldVersion = "1.0.0",
+            versionCode = 20L,
+            oldVersionCode = 10L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/uncached/releases/download/v2.0.0/app.apk")
+        )
+
+        coordinator.enqueue(uncachedUpdate)
+        val status = statusDeferred.await()
+        withTimeout(5_000L) {
+            while (coordinator.activeTasksFlow.value.isNotEmpty()) {
+                delay(15)
+            }
+        }
+
+        assertEquals(0, networkCalls.get())
+        assertFalse(status.success)
+        assertTrue(!status.userMessage.isNullOrBlank())
+        assertEquals(
+            listOf("com.example.offline.uncached"),
+            coordinator.failedBatchUpdatesFlow.value.map { it.packageName }
+        )
+        assertTrue(coordinator.activeTasksFlow.value.isEmpty())
+    }
+
+    @Test
+    fun `UpdatesViewModel sets isInstalling only after executeDownloadAndInstall starts the task`() = runBlocking {
+        val baseDir = tempFolder.newFolder("w5_vm_queued_base")
+        val cacheDir = tempFolder.newFolder("w5_vm_queued_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val httpClient = OkHttpClient.Builder().build()
+        val gson = Gson()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val downloader = Downloader(httpClient, httpClient)
+        val installLog = InstallLog()
+        val snackBar = SnackBar()
+        val stringer = Stringer(fakeContext)
+        val installStarted = CompletableDeferred<Unit>()
+        val releaseInstall = CompletableDeferred<Unit>()
+        val installer = SessionInstaller(
+            context = null,
+            installLog = installLog,
+            prefs = prefs,
+            packageInstallerFallbackOverride = { id, _, _ ->
+                installStarted.complete(Unit)
+                runBlocking { releaseInstall.await() }
+                installLog.emitStatus(AppInstallStatus(success = true, id = id, snack = false))
+                true
+            }
+        )
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val resolver = ApkMirrorResolver(client = httpClient, minDelayMs = 0L)
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = downloader,
+            installer = installer,
+            installLog = installLog,
+            snackBar = snackBar,
+            stringer = stringer,
+            prefs = prefs,
+            apkMirrorResolver = resolver,
+            repoMappingManager = mappingManager,
+            notificationManager = DownloadNotificationManager(fakeContext),
+            workSchedulerOverride = { _, _ -> /* Keep task queued until executeDownloadAndInstall is invoked */ },
+            isNetworkAvailableOverride = { false }
+        )
+        val appsRepo = AppsRepository(context = fakeContext, prefs = prefs)
+        val apkMirrorService = Retrofit.Builder()
+            .client(httpClient)
+            .baseUrl("https://www.apkmirror.com")
+            .addConverterFactory(GsonConverterFactory.create(gson))
+            .build()
+            .create(ApkMirrorService::class.java)
+        val updatesRepo = UpdatesRepository(
+            appsRepository = appsRepo,
+            apkMirrorRepository = ApkMirrorRepository(apkMirrorService, fakeContext.packageManager, httpClient),
+            playRepository = PlayRepository(
+                fakeContext,
+                PlayHttpClient(Cache(tempFolder.newFolder("w5_vm_queued_play_cache"), 1024L * 1024L)),
+                gson,
+                prefs
+            ),
+            izzyOnDroidRepository = IzzyOnDroidRepository(fakeContext, httpClient, gson, prefs, mappingManager),
+            gitHubRepository = GitHubRepository(fakeContext, httpClient, gson, prefs, mappingManager),
+            gitLabRepository = GitLabRepository(fakeContext, httpClient, gson, prefs, mappingManager),
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+        val vm = UpdatesViewModel(
+            updatesRepository = updatesRepo,
+            installer = installer,
+            prefs = prefs,
+            badger = Badger(),
+            downloader = downloader,
+            snackBar = snackBar,
+            stringer = stringer,
+            installLog = installLog,
+            context = fakeContext,
+            apkMirrorResolver = resolver,
+            downloadCoordinator = coordinator
+        )
+
+        val rawUpdate = AppUpdate(
+            id = 432,
+            name = "Queued Cached App",
+            packageName = "com.example.queued.cached",
+            version = "4.0.0",
+            oldVersion = "3.0.0",
+            versionCode = 70L,
+            oldVersionCode = 60L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/queued/releases/download/v4.0.0/app.apk")
+        )
+        updatesRepo.saveSnapshotToCache(
+            com.apkup.data.ui.UpdateCheckResult(
+                updates = listOf(rawUpdate),
+                successfulRequests = 1,
+                failedRequests = 0,
+                totalApps = 1
+            )
+        )
+        assertTrue(vm.restoreCacheImmediately())
+        val cachedUpdate = vm.state().value.updates().first { it.packageName == "com.example.queued.cached" }
+        val stagingDir = DownloadStorageManager.getStagingDir(fakeContext, cachedUpdate.id).apply { mkdirs() }
+        File(stagingDir, "base.apk").writeBytes(createMinimalValidApkZipBytes())
+        Downloader.markStagingReady(stagingDir, cachedUpdate.versionCode)
+
+        // Enqueue while worker is held: even with a valid .ready cache, isQueued must stay true and isInstalling false.
+        coordinator.enqueue(cachedUpdate)
+        withTimeout(3_000L) {
+            while (!vm.state().value.updates().first { it.packageName == cachedUpdate.packageName }.isQueued) {
+                delay(10)
+            }
+        }
+        delay(100)
+        val queuedUiItem = vm.state().value.updates().first { it.packageName == cachedUpdate.packageName }
+        assertTrue("Task must remain queued until executeDownloadAndInstall starts", queuedUiItem.isQueued)
+        assertFalse("UpdatesViewModel must not show isInstalling = true while task is still queued", queuedUiItem.isInstalling)
+
+        // Start executeDownloadAndInstall: now UpdatesViewModel must transition to isInstalling = true, isQueued = false.
+        val execJob = launch(Dispatchers.IO) {
+            coordinator.executeDownloadAndInstall(cachedUpdate)
+        }
+        withTimeout(5_000L) { installStarted.await() }
+        withTimeout(3_000L) {
+            while (!vm.state().value.updates().first { it.packageName == cachedUpdate.packageName }.isInstalling) {
+                delay(10)
+            }
+        }
+        val activeUiItem = vm.state().value.updates().first { it.packageName == cachedUpdate.packageName }
+        assertTrue("UpdatesViewModel must set isInstalling = true once executeDownloadAndInstall starts", activeUiItem.isInstalling)
+        assertFalse(activeUiItem.isQueued)
+
+        releaseInstall.complete(Unit)
+        execJob.join()
+    }
+
+    @Test
     fun `AndroidManifest removes unused RUN_USER_INITIATED_JOBS permission`() {
         val manifest = File("src/main/AndroidManifest.xml").takeIf { it.exists() }
             ?: File("app/src/main/AndroidManifest.xml")
@@ -645,6 +1071,208 @@ class Wave5InstallerHardeningTest {
     }
 
     @Test
+    fun `MainViewModel startSelfUpdate transitions to InstallFailed for SIGNATURE_MISMATCH, STORAGE_FULL, ABORTED, and download failure`() = runBlocking {
+        val sampleInfo = SelfUpdateInfo(
+            versionName = "1.52.0",
+            tagName = "v1.52.0",
+            releaseNotes = "",
+            downloadUrl = "https://github.com/DurchEins/apkup/releases/download/v1.52.0/ApkUp.apk",
+            apkSize = 16L
+        )
+
+        fun okDownloadClient(succeed: Boolean = true): OkHttpClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                if (!succeed) {
+                    throw IOException("Simulated network timeout")
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("apk-payload-data".toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        // 1. SIGNATURE_MISMATCH via ShizukuPmFailureException
+        run {
+            val fakeCtx = createFakeContext(tempFolder.newFolder("su_sig_b"), tempFolder.newFolder("su_sig_c"))
+            val prefs = Prefs(InMemoryPrefsBackend()).apply { useShizukuInstaller.put(true) }
+            val installLog = InstallLog()
+            val emittedStatus = async(start = CoroutineStart.UNDISPATCHED) { installLog.status().first() }
+            val shizukuBridge = object : ShizukuBridge {
+                override fun isPackageInstalled() = true
+                override fun pingBinder() = true
+                override fun isPermissionGranted() = true
+                override fun requestPermission(requestCode: Int) = Unit
+                override fun observeEvents(onPermissionResult: (Boolean) -> Unit, onBinderChanged: () -> Unit): () -> Unit = {}
+                override suspend fun awaitPermissionResult(timeoutMs: Long) = true
+                override fun executeShizukuInstall(id: Int, packageName: String, parts: List<InstallPart>, allowDowngrade: Boolean): Boolean {
+                    throw ShizukuPmFailureException(
+                        reason = InstallFailureReason.SIGNATURE_MISMATCH,
+                        message = "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]"
+                    )
+                }
+            }
+            val installer = SessionInstaller(
+                context = null,
+                installLog = installLog,
+                prefs = prefs,
+                shizukuBridgeOverride = shizukuBridge,
+                canRequestPackageInstallsOverride = { true }
+            )
+            val okHttp = okDownloadClient(true)
+            val mainVm = MainViewModel(
+                prefs = prefs,
+                downloader = Downloader(okHttp, okHttp),
+                sessionInstaller = installer,
+                snackBar = SnackBar(),
+                stringer = Stringer(fakeCtx),
+                installLog = installLog
+            )
+
+            mainVm.startSelfUpdate(sampleInfo, fakeCtx).join()
+
+            val state = mainVm.selfUpdateState.value
+            assertTrue("Expected InstallFailed, got $state", state is SelfUpdateState.InstallFailed)
+            state as SelfUpdateState.InstallFailed
+            assertEquals(InstallFailureReason.SIGNATURE_MISMATCH, state.reason)
+            assertFalse(state.isDownloadFailure)
+            assertEquals("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]", state.technicalDetail)
+            assertTrue(emittedStatus.await().isSelfUpdate)
+
+            // Support prompt must be blocked while InstallFailed dialog is visible
+            prefs.hasCompletedOnboarding.put(true)
+            prefs.successfulUpdatesCount.put(10)
+            mainVm.checkSupportPrompt(nowMillis = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000)
+            assertFalse(mainVm.showSupportPrompt.value)
+        }
+
+        // 2. STORAGE_FULL via ShizukuPmFailureException
+        run {
+            val fakeCtx = createFakeContext(tempFolder.newFolder("su_sto_b"), tempFolder.newFolder("su_sto_c"))
+            val prefs = Prefs(InMemoryPrefsBackend()).apply { useShizukuInstaller.put(true) }
+            val installLog = InstallLog()
+            val shizukuBridge = object : ShizukuBridge {
+                override fun isPackageInstalled() = true
+                override fun pingBinder() = true
+                override fun isPermissionGranted() = true
+                override fun requestPermission(requestCode: Int) = Unit
+                override fun observeEvents(onPermissionResult: (Boolean) -> Unit, onBinderChanged: () -> Unit): () -> Unit = {}
+                override suspend fun awaitPermissionResult(timeoutMs: Long) = true
+                override fun executeShizukuInstall(id: Int, packageName: String, parts: List<InstallPart>, allowDowngrade: Boolean): Boolean {
+                    throw ShizukuPmFailureException(
+                        reason = InstallFailureReason.STORAGE_FULL,
+                        message = "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]"
+                    )
+                }
+            }
+            val installer = SessionInstaller(
+                context = null,
+                installLog = installLog,
+                prefs = prefs,
+                shizukuBridgeOverride = shizukuBridge,
+                canRequestPackageInstallsOverride = { true }
+            )
+            val okHttp = okDownloadClient(true)
+            val mainVm = MainViewModel(
+                prefs = prefs,
+                downloader = Downloader(okHttp, okHttp),
+                sessionInstaller = installer,
+                snackBar = SnackBar(),
+                stringer = Stringer(fakeCtx),
+                installLog = installLog
+            )
+
+            mainVm.startSelfUpdate(sampleInfo, fakeCtx).join()
+
+            val state = mainVm.selfUpdateState.value
+            assertTrue("Expected InstallFailed, got $state", state is SelfUpdateState.InstallFailed)
+            state as SelfUpdateState.InstallFailed
+            assertEquals(InstallFailureReason.STORAGE_FULL, state.reason)
+            assertFalse(state.isDownloadFailure)
+            assertEquals("Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]", state.technicalDetail)
+        }
+
+        // 3. ABORTED emitted via InstallLog during PackageInstaller fallback
+        run {
+            val fakeCtx = createFakeContext(tempFolder.newFolder("su_ab_b"), tempFolder.newFolder("su_ab_c"))
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val installLog = InstallLog()
+            val installer = SessionInstaller(
+                context = null,
+                installLog = installLog,
+                prefs = prefs,
+                canRequestPackageInstallsOverride = { true },
+                packageInstallerFallbackOverride = { id, pkg, _ ->
+                    installLog.emitStatus(
+                        AppInstallStatus(
+                            success = false,
+                            id = id,
+                            snack = true,
+                            failureReason = InstallFailureReason.ABORTED,
+                            packageName = pkg,
+                            technicalDetail = "User cancelled self-update",
+                            isSelfUpdate = true
+                        )
+                    )
+                    false
+                }
+            )
+            val okHttp = okDownloadClient(true)
+            val mainVm = MainViewModel(
+                prefs = prefs,
+                downloader = Downloader(okHttp, okHttp),
+                sessionInstaller = installer,
+                snackBar = SnackBar(),
+                stringer = Stringer(fakeCtx),
+                installLog = installLog
+            )
+
+            mainVm.startSelfUpdate(sampleInfo, fakeCtx).join()
+
+            val state = mainVm.selfUpdateState.value
+            assertTrue("Expected InstallFailed, got $state", state is SelfUpdateState.InstallFailed)
+            state as SelfUpdateState.InstallFailed
+            assertEquals(InstallFailureReason.ABORTED, state.reason)
+            assertFalse(state.isDownloadFailure)
+            assertEquals("User cancelled self-update", state.technicalDetail)
+        }
+
+        // 4. Download failure (network IOException before install phase)
+        run {
+            val fakeCtx = createFakeContext(tempFolder.newFolder("su_dl_b"), tempFolder.newFolder("su_dl_c"))
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val installLog = InstallLog()
+            val installer = SessionInstaller(
+                context = null,
+                installLog = installLog,
+                prefs = prefs,
+                canRequestPackageInstallsOverride = { true }
+            )
+            val okHttp = okDownloadClient(false)
+            val mainVm = MainViewModel(
+                prefs = prefs,
+                downloader = Downloader(okHttp, okHttp),
+                sessionInstaller = installer,
+                snackBar = SnackBar(),
+                stringer = Stringer(fakeCtx),
+                installLog = installLog
+            )
+
+            mainVm.startSelfUpdate(sampleInfo, fakeCtx).join()
+
+            val state = mainVm.selfUpdateState.value
+            assertTrue("Expected InstallFailed, got $state", state is SelfUpdateState.InstallFailed)
+            state as SelfUpdateState.InstallFailed
+            assertEquals(InstallFailureReason.GENERIC, state.reason)
+            assertTrue(state.isDownloadFailure)
+            assertNotNull(state.technicalDetail)
+        }
+    }
+
+    @Test
     fun `UpdatesViewModel retryPackagesByName handles empty or non-matching packages cleanly`() = runBlocking {
         val baseDir = tempFolder.newFolder("w5_vm_base")
         val cacheDir = tempFolder.newFolder("w5_vm_cache")
@@ -733,6 +1361,15 @@ class Wave5InstallerHardeningTest {
         Thread.sleep(50)
         assertTrue(coordinator.activeTasksFlow.value.isEmpty())
     }
+
+    private fun createMinimalValidApkZipBytes(): ByteArray =
+        ByteArrayOutputStream().apply {
+            ZipOutputStream(this).use { zos ->
+                zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
+                zos.write("manifest-placeholder".toByteArray())
+                zos.closeEntry()
+            }
+        }.toByteArray()
 
     private fun createStubResources(): Resources {
         @Suppress("DEPRECATION")

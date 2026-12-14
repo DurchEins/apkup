@@ -7,6 +7,7 @@ import com.apkup.data.ui.AppInstalled
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.CodebergRepository
+import com.apkup.repository.GitLabRepository
 import com.apkup.repository.RepoMappingManager
 import com.google.gson.Gson
 import kotlinx.coroutines.flow.first
@@ -285,5 +286,262 @@ class CodebergRepositoryTest {
 
         val updatedPackages = result.updates.map { it.packageName }.toSet()
         assertEquals(setOf("org.cb.public.cdn", "org.cb.lan.exact"), updatedPackages)
+    }
+
+    @Test
+    fun parseRepoUrlPrioritizesExplicitGitLabAndGitHubHostsOverCodebergHintAndPreservesSubgroups() {
+        val gitlabSubgroup = RepoMappingManager.parseRepoUrlStatic(
+            input = "https://gitlab.com/group/sub/app",
+            allowLanHosts = true,
+            hintSource = "codeberg"
+        )
+        assertNotNull(gitlabSubgroup)
+        assertEquals("gitlab", gitlabSubgroup!!.type)
+        assertEquals("gitlab.com", gitlabSubgroup.resolvedHost)
+        assertEquals("group/sub/app", gitlabSubgroup.repo)
+        assertNull(gitlabSubgroup.port)
+
+        val kdeGitLab = RepoMappingManager.parseRepoUrlStatic(
+            input = "https://invent.kde.org/network/neochat/-/releases",
+            allowLanHosts = true,
+            hintSource = "codeberg"
+        )
+        assertNotNull(kdeGitLab)
+        assertEquals("gitlab", kdeGitLab!!.type)
+        assertEquals("invent.kde.org", kdeGitLab.resolvedHost)
+        assertEquals("network/neochat", kdeGitLab.repo)
+
+        val customGitLabDashPath = RepoMappingManager.parseRepoUrlStatic(
+            input = "https://git.example.org/org/sub/client/-/releases",
+            allowLanHosts = false,
+            hintSource = "codeberg"
+        )
+        assertNotNull(customGitLabDashPath)
+        assertEquals("gitlab", customGitLabDashPath!!.type)
+        assertEquals("git.example.org", customGitLabDashPath.resolvedHost)
+        assertEquals("org/sub/client", customGitLabDashPath.repo)
+
+        val forgejo = RepoMappingManager.parseRepoUrlStatic(
+            input = "https://forgejo.example.org/team/app",
+            allowLanHosts = false,
+            hintSource = "codeberg"
+        )
+        assertNotNull(forgejo)
+        assertEquals("codeberg", forgejo!!.type)
+        assertEquals("forgejo.example.org", forgejo.resolvedHost)
+        assertEquals("team/app", forgejo.repo)
+
+        val githubWithCodebergHint = RepoMappingManager.parseRepoUrlStatic(
+            input = "https://github.com/TeamNewPipe/NewPipe",
+            allowLanHosts = false,
+            hintSource = "codeberg"
+        )
+        assertNotNull(githubWithCodebergHint)
+        assertEquals("github", githubWithCodebergHint!!.type)
+        assertEquals("TeamNewPipe/NewPipe", githubWithCodebergHint.repo)
+
+        // Plain owner/repo slug still honors hintSource
+        val plainCodebergSlug = RepoMappingManager.parseRepoUrlStatic(
+            input = "team/app",
+            allowLanHosts = false,
+            hintSource = "codeberg"
+        )
+        assertNotNull(plainCodebergSlug)
+        assertEquals("codeberg", plainCodebergSlug!!.type)
+        assertEquals("team/app", plainCodebergSlug.repo)
+    }
+
+    @Test
+    fun parseRepoUrlPreservesAllowedLanPortAndRejectsPortWhenLanDisallowed() {
+        val rejected = RepoMappingManager.parseRepoUrlStatic(
+            input = "https://git.home.lan:8443/team/app",
+            allowLanHosts = false,
+            hintSource = "codeberg"
+        )
+        assertNull(rejected)
+
+        val lanCodeberg = RepoMappingManager.parseRepoUrlStatic(
+            input = "https://git.home.lan:8443/team/app",
+            allowLanHosts = true,
+            hintSource = "codeberg"
+        )
+        assertNotNull(lanCodeberg)
+        assertEquals("codeberg", lanCodeberg!!.type)
+        assertEquals("git.home.lan", lanCodeberg.host)
+        assertEquals("git.home.lan", lanCodeberg.resolvedHost)
+        assertEquals(8443, lanCodeberg.port)
+        assertEquals("https://git.home.lan:8443/team/app", lanCodeberg.webUrl)
+        assertEquals("codeberg:git.home.lan:8443/team/app", lanCodeberg.canonicalKey())
+
+        // Port 443 is normalized to null
+        val lanDefaultPort = RepoMappingManager.parseRepoUrlStatic(
+            input = "https://git.home.lan:443/team/app",
+            allowLanHosts = true,
+            hintSource = "gitlab"
+        )
+        assertNotNull(lanDefaultPort)
+        assertNull(lanDefaultPort!!.port)
+        assertEquals("https://git.home.lan/team/app", lanDefaultPort.webUrl)
+        assertEquals("gitlab:git.home.lan/team/app", lanDefaultPort.canonicalKey())
+
+        // Gson backwards compatibility when port field is absent in legacy JSON
+        val legacyJson = """{"type":"codeberg","repo":"org/app","host":"codeberg.org"}"""
+        val deserialized = Gson().fromJson(legacyJson, RepoBinding::class.java)
+        assertNull(deserialized.port)
+        assertEquals("https://codeberg.org/org/app", deserialized.webUrl)
+    }
+
+    @Test
+    fun codebergAndGitLabRepositoriesUseConfiguredCustomLanPortAndValidateAssetPorts() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val manager = RepoMappingManager(context = null, prefs = prefs, gson = Gson())
+        manager.setCustomBinding(
+            "org.lan.codeberg.app",
+            RepoBinding(type = "codeberg", repo = "team/app", host = "git.home.lan", port = 8443)
+        )
+        manager.setCustomBinding(
+            "org.lan.codeberg.wrongport",
+            RepoBinding(type = "codeberg", repo = "team/wrong", host = "git.home.lan", port = 8443)
+        )
+        manager.setCustomBinding(
+            "org.lan.gitlab.app",
+            RepoBinding(type = "gitlab", repo = "group/sub/app", host = "git.home.lan", port = 8443)
+        )
+
+        val requestedUrls = mutableListOf<String>()
+        val codebergClient = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                requestedUrls.add(req.url.toString())
+                val dlUrl = if (req.url.encodedPath.contains("/wrong/")) {
+                    "https://git.home.lan:9443/attachments/wrong.apk"
+                } else {
+                    "https://git.home.lan:8443/attachments/app-2.0.0.apk"
+                }
+                val body = """
+                    [
+                      {
+                        "tag_name": "v2.0.0",
+                        "draft": false,
+                        "prerelease": false,
+                        "assets": [
+                          {
+                            "name": "app-2.0.0.apk",
+                            "size": 2048,
+                            "browser_download_url": "$dlUrl"
+                          }
+                        ]
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val codebergRepo = CodebergRepository(
+            okHttpClient = codebergClient,
+            gson = Gson(),
+            prefs = prefs,
+            repoMappingManager = manager
+        )
+        val cbResult = codebergRepo.updates(
+            listOf(
+                AppInstalled(name = "LanCB", packageName = "org.lan.codeberg.app", version = "1.0.0", versionCode = 1L),
+                AppInstalled(name = "LanCBWrong", packageName = "org.lan.codeberg.wrongport", version = "1.0.0", versionCode = 1L)
+            )
+        ).first()
+
+        assertTrue(
+            "Codeberg API request must target port 8443",
+            requestedUrls.any { it == "https://git.home.lan:8443/api/v1/repos/team/app/releases?limit=5" }
+        )
+        assertEquals(1, cbResult.updates.size)
+        assertEquals("org.lan.codeberg.app", cbResult.updates.single().packageName)
+
+        var capturedGitLabUrl = ""
+        val gitlabClient = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                capturedGitLabUrl = req.url.toString()
+                val body = """
+                    {
+                      "tag_name": "v3.0.0",
+                      "name": "3.0.0",
+                      "description": "LAN release",
+                      "released_at": "2026-12-01T00:00:00Z",
+                      "assets": {
+                        "count": 1,
+                        "links": [
+                          {
+                            "id": 1,
+                            "name": "app-3.0.0.apk",
+                            "url": "https://git.home.lan:8443/group/sub/app/uploads/app-3.0.0.apk",
+                            "direct_asset_url": "https://git.home.lan:8443/group/sub/app/uploads/app-3.0.0.apk"
+                          }
+                        ]
+                      }
+                    }
+                """.trimIndent()
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val gitlabRepo = GitLabRepository(
+            okHttpClient = gitlabClient,
+            gson = Gson(),
+            prefs = prefs,
+            repoMappingManager = manager
+        )
+        val glResult = gitlabRepo.updates(
+            listOf(
+                AppInstalled(name = "LanGL", packageName = "org.lan.gitlab.app", version = "1.0.0", versionCode = 1L)
+            )
+        ).first()
+
+        assertEquals(
+            "https://git.home.lan:8443/api/v4/projects/group%2Fsub%2Fapp/releases/permalink/latest",
+            capturedGitLabUrl
+        )
+        assertEquals(1, glResult.updates.size)
+        assertEquals("org.lan.gitlab.app", glResult.updates.single().packageName)
+
+        // Direct asset URL validation checks for configured port vs mismatched port
+        assertEquals(
+            "https://git.home.lan:8443/uploads/app.apk",
+            gitlabRepo.resolveSafeGitLabAssetUrl(
+                rawUrl = "/uploads/app.apk",
+                expectedHost = "git.home.lan",
+                allowLanHost = true,
+                expectedPort = 8443
+            )
+        )
+        assertNull(
+            gitlabRepo.resolveSafeGitLabAssetUrl(
+                rawUrl = "https://git.home.lan:9443/uploads/app.apk",
+                expectedHost = "git.home.lan",
+                allowLanHost = true,
+                expectedPort = 8443
+            )
+        )
+        assertNull(
+            gitlabRepo.resolveSafeGitLabAssetUrl(
+                rawUrl = "https://gitlab.com:8443/uploads/app.apk",
+                expectedHost = "gitlab.com",
+                allowLanHost = false,
+                expectedPort = null
+            )
+        )
     }
 }

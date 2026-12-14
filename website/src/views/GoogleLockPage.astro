@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
-import StatusCell from '../components/StatusCell.astro';
+import DataTable from '../components/DataTable.astro';
 import {
   DEFAULT_LOCALE,
   absoluteLocaleUrl,
@@ -334,28 +334,26 @@ const lockSchema = {
           <h2 id="kao-compare-heading">{gl.compareHeading}</h2>
         </div>
 
-        <div class="kao-table-wrap" tabindex="0" role="region" aria-label={gl.compareHeading}>
-          <table class="kao-table" id="kao-compare-table">
-            <thead>
-              <tr>
-                <th>{gl.compareThScenario}</th>
-                <th>{gl.compareThLocked}</th>
-                <th class="kao-col-safe-th" id="kao-col-safe-th">
-                  {gl.compareThSafe}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {gl.compareRows.map((r, i) => (
-                <tr class={i < 2 ? 'kao-row-warn' : 'kao-row-safe'}>
-                  <td><strong>{r.scenario}</strong></td>
-                  <td class={i < 2 ? 'kao-td-bad' : 'kao-td-good'}><StatusCell text={r.locked} lang={lang} /></td>
-                  <td class="kao-td-good"><StatusCell text={r.safe} lang={lang} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          caption={gl.compareHeading}
+          lang={lang}
+          wrapClass="kao-table-wrap"
+          tableClass="kao-table"
+          tableId="kao-compare-table"
+          columns={[
+            { label: gl.compareThScenario },
+            { label: gl.compareThLocked },
+            { label: gl.compareThSafe, class: 'kao-col-safe-th', id: 'kao-col-safe-th' },
+          ]}
+          rows={gl.compareRows.map((r, i) => ({
+            class: i < 2 ? 'kao-row-warn' : 'kao-row-safe',
+            header: { text: r.scenario },
+            cells: [
+              { text: r.locked, class: i < 2 ? 'kao-td-bad' : 'kao-td-good', status: true },
+              { text: r.safe, class: 'kao-td-good', status: true },
+            ],
+          }))}
+        />
       </section>
 
       <section class="sl-card" aria-labelledby="kao-adb-heading">
@@ -497,7 +495,21 @@ const lockSchema = {
         });
         if (countEl) countEl.textContent = doneCount + ' / 4';
         if (fillEl) fillEl.style.width = (doneCount * 25) + '%';
-        if (resetBtn) resetBtn.hidden = doneCount < 4;
+        if (resetBtn) {
+          if (doneCount < 4) {
+            if (window.__apkupHideWithFocus) {
+              window.__apkupHideWithFocus(
+                resetBtn,
+                function () { resetBtn.hidden = true; },
+                [document.getElementById('kao-step1-badge'), document.getElementById('sl-lock-steps')]
+              );
+            } else {
+              resetBtn.hidden = true;
+            }
+          } else {
+            resetBtn.hidden = false;
+          }
+        }
         try { localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(stepState)); } catch (e) {}
       }
 
@@ -589,8 +601,30 @@ const lockSchema = {
       var heroVisible = true;
       var stepsVisible = false;
       function syncVisibility() {
-        jumpBtn.hidden = heroVisible || stepsVisible;
+        var shouldHide = heroVisible || stepsVisible;
+        if (shouldHide) {
+          if (window.__apkupHideWithFocus) {
+            window.__apkupHideWithFocus(
+              jumpBtn,
+              function () { jumpBtn.hidden = true; },
+              [stepsHeading, document.getElementById('kao-step1-badge')],
+              { preventScroll: true }
+            );
+          } else {
+            jumpBtn.hidden = true;
+          }
+        } else {
+          jumpBtn.hidden = false;
+        }
       }
+
+      jumpBtn.addEventListener('click', function () {
+        if (window.__apkupFocusTarget) {
+          if (!window.__apkupFocusTarget(stepsHeading, { preventScroll: true })) {
+            window.__apkupFocusTarget(document.getElementById('kao-step1-badge'), { preventScroll: true });
+          }
+        }
+      });
 
       new IntersectionObserver(function (entries) {
         heroVisible = entries[0].isIntersecting;
@@ -1018,12 +1052,17 @@ const lockSchema = {
     border-bottom: 1px solid var(--outline);
   }
 
-  .kao-table th {
+  .kao-table thead th {
     color: var(--text-muted);
     font-weight: 700;
     font-size: 0.82rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
+  }
+
+  .kao-table tbody th[scope='row'] {
+    color: var(--text);
+    font-weight: 700;
   }
 
   .kao-td-bad {

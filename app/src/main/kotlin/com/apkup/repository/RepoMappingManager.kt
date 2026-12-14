@@ -561,10 +561,15 @@ class RepoMappingManager(
                     return null
                 }
                 val uri = runCatching { URI.create(raw) }.getOrNull() ?: return null
-                if (uri.userInfo != null || uri.port != -1) {
-                    // Disallow embedded credentials; allow custom port only when manual LAN host is explicitly opted in
-                    if (uri.userInfo != null || !allowLanHosts) return null
+                if (uri.userInfo != null) {
+                    // Disallow embedded credentials
+                    return null
                 }
+                if (uri.port != -1) {
+                    // Allow custom port only when manual LAN host is explicitly opted in and port is valid
+                    if (!allowLanHosts || uri.port !in 1..65535) return null
+                }
+                val customPort = uri.port.takeIf { allowLanHosts && it in 1..65535 && it != 443 }
                 val rawHost = uri.host?.lowercase(Locale.ROOT).orEmpty()
                 if (!RepoHostValidator.isAllowedRepoHost(rawHost, allowLanHosts)) {
                     return null
@@ -577,61 +582,75 @@ class RepoMappingManager(
                 val segments = path.split("/").filter { it.isNotBlank() }
                 if (segments.size < 2) return null
 
+                fun buildCodebergBinding(): RepoBinding? {
+                    val owner = segments[0]
+                    val repo = segments[1].removeSuffix(".git")
+                    if (!RepoHostValidator.isValidRepoSlugSegments(listOf(owner, repo))) return null
+                    val normalizedHost = if (rawHost == "www.codeberg.org") "codeberg.org" else rawHost
+                    return RepoBinding(
+                        type = "codeberg",
+                        repo = "$owner/$repo",
+                        host = normalizedHost,
+                        port = customPort
+                    )
+                }
+
+                fun buildGitLabBinding(): RepoBinding? {
+                    val dashIndex = segments.indexOf("-")
+                    val effectiveSegments = if (dashIndex != -1) {
+                        segments.subList(0, dashIndex)
+                    } else {
+                        val releaseIndex = segments.indexOfFirst { it.equals("releases", ignoreCase = true) }
+                        if (releaseIndex > 1) segments.subList(0, releaseIndex) else segments
+                    }
+                    if (effectiveSegments.size < 2) return null
+                    val cleanedSegments = effectiveSegments.mapIndexed { idx, seg ->
+                        if (idx == effectiveSegments.lastIndex) seg.removeSuffix(".git") else seg
+                    }
+                    if (!RepoHostValidator.isValidRepoSlugSegments(cleanedSegments)) return null
+                    val cleanRepo = cleanedSegments.joinToString("/")
+                    val normalizedHost = if (rawHost == "www.gitlab.com") "gitlab.com" else rawHost
+                    return RepoBinding(
+                        type = "gitlab",
+                        repo = cleanRepo,
+                        host = normalizedHost,
+                        port = customPort
+                    )
+                }
+
+                // Stage 1: Evaluate unambiguous host and path signals BEFORE hintSource
+                val isExplicitGitHub = rawHost == "github.com" || rawHost == "www.github.com"
+                val isExplicitCodeberg = rawHost == "codeberg.org" ||
+                    rawHost == "www.codeberg.org" ||
+                    rawHost.endsWith(".codeberg.org") ||
+                    rawHost.contains("forgejo") ||
+                    rawHost.contains("gitea")
+                val isExplicitGitLab = rawHost in RepoHostValidator.KNOWN_PUBLIC_GITLAB_HOSTS ||
+                    rawHost.startsWith("gitlab.") ||
+                    rawHost.contains(".gitlab.") ||
+                    segments.contains("-")
+
+                if (isExplicitGitHub) {
+                    val owner = segments[0]
+                    val repo = segments[1].removeSuffix(".git")
+                    if (!RepoHostValidator.isValidRepoSlugSegments(listOf(owner, repo))) return null
+                    return RepoBinding(type = "github", repo = "$owner/$repo")
+                }
+                if (isExplicitCodeberg) {
+                    return buildCodebergBinding()
+                }
+                if (isExplicitGitLab) {
+                    return buildGitLabBinding()
+                }
+
+                // Stage 2: Fallback to hintSource / allowLanHosts only for generic self-hosted domains
                 val normalizedHint = hintSource?.trim()?.lowercase(Locale.ROOT).orEmpty()
-
                 return when {
-                    rawHost == "github.com" || rawHost == "www.github.com" -> {
-                        val owner = segments[0]
-                        val repo = segments[1].removeSuffix(".git")
-                        if (!RepoHostValidator.isValidRepoSlugSegments(listOf(owner, repo))) return null
-                        RepoBinding(type = "github", repo = "$owner/$repo")
-                    }
-
-                    rawHost == "codeberg.org" ||
-                        rawHost == "www.codeberg.org" ||
-                        rawHost.endsWith(".codeberg.org") ||
-                        rawHost.contains("forgejo") ||
-                        rawHost.contains("gitea") ||
-                        normalizedHint.contains("codeberg") ||
+                    normalizedHint.contains("codeberg") ||
                         normalizedHint.contains("forgejo") ||
-                        normalizedHint.contains("gitea") -> {
-                        val owner = segments[0]
-                        val repo = segments[1].removeSuffix(".git")
-                        if (!RepoHostValidator.isValidRepoSlugSegments(listOf(owner, repo))) return null
-                        val normalizedHost = if (rawHost == "www.codeberg.org") "codeberg.org" else rawHost
-                        RepoBinding(
-                            type = "codeberg",
-                            repo = "$owner/$repo",
-                            host = normalizedHost
-                        )
-                    }
+                        normalizedHint.contains("gitea") -> buildCodebergBinding()
 
-                    rawHost in RepoHostValidator.KNOWN_PUBLIC_GITLAB_HOSTS ||
-                        rawHost.startsWith("gitlab.") ||
-                        rawHost.contains(".gitlab.") ||
-                        segments.contains("-") ||
-                        normalizedHint.contains("gitlab") ||
-                        allowLanHosts -> {
-                        val dashIndex = segments.indexOf("-")
-                        val effectiveSegments = if (dashIndex != -1) {
-                            segments.subList(0, dashIndex)
-                        } else {
-                            val releaseIndex = segments.indexOfFirst { it.equals("releases", ignoreCase = true) }
-                            if (releaseIndex > 1) segments.subList(0, releaseIndex) else segments
-                        }
-                        if (effectiveSegments.size < 2) return null
-                        val cleanedSegments = effectiveSegments.mapIndexed { idx, seg ->
-                            if (idx == effectiveSegments.lastIndex) seg.removeSuffix(".git") else seg
-                        }
-                        if (!RepoHostValidator.isValidRepoSlugSegments(cleanedSegments)) return null
-                        val cleanRepo = cleanedSegments.joinToString("/")
-                        val normalizedHost = if (rawHost == "www.gitlab.com") "gitlab.com" else rawHost
-                        RepoBinding(
-                            type = "gitlab",
-                            repo = cleanRepo,
-                            host = normalizedHost
-                        )
-                    }
+                    normalizedHint.contains("gitlab") || allowLanHosts -> buildGitLabBinding()
 
                     else -> {
                         // Do NOT hijack unknown third-party domains to GitHub (F-03 / HIGH-03)!

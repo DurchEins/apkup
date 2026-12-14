@@ -371,6 +371,82 @@ function auditHtmlFiles() {
         }
       }
     }
+
+    // Check data tables for WCAG 1.3.1 semantics (<caption>, scope="col", <th scope="row">)
+    // and WCAG 2.1.1 keyboard-focusable scroll containers (tabindex="0", role="region", aria-label)
+    const tableRegex = /<table\b([^>]*)>([\s\S]*?)<\/table>/gi;
+    let tm;
+    let tableIndex = 0;
+    while ((tm = tableRegex.exec(html)) !== null) {
+      tableIndex++;
+      const tableAttrs = tm[1];
+      const tableInner = tm[2];
+      const tableLabel = `<table${tableAttrs.slice(0, 60)}>`;
+
+      const captionMatch = tableInner.match(/<caption\b[^>]*>([\s\S]*?)<\/caption>/i);
+      if (!captionMatch || stripTags(captionMatch[1]).length === 0) {
+        errors.push(`${rel}: Table #${tableIndex} (${tableLabel}) missing non-empty <caption> (WCAG 1.3.1)`);
+      }
+
+      const theadMatch = tableInner.match(/<thead\b[^>]*>([\s\S]*?)<\/thead>/i);
+      if (!theadMatch) {
+        errors.push(`${rel}: Table #${tableIndex} (${tableLabel}) missing <thead> (WCAG 1.3.1)`);
+      } else {
+        const theadThRegex = /<th\b([^>]*)>/gi;
+        let thm;
+        let theadThCount = 0;
+        while ((thm = theadThRegex.exec(theadMatch[1])) !== null) {
+          theadThCount++;
+          if (!/\bscope=["']col["']/i.test(thm[1])) {
+            errors.push(`${rel}: Table #${tableIndex} <thead> <th> #${theadThCount} missing scope="col" (WCAG 1.3.1)`);
+          }
+        }
+        if (theadThCount === 0) {
+          errors.push(`${rel}: Table #${tableIndex} <thead> has no <th scope="col"> headers (WCAG 1.3.1)`);
+        }
+      }
+
+      const tbodyMatch = tableInner.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i);
+      if (tbodyMatch) {
+        const rowRegex = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+        let rm;
+        let rowIndex = 0;
+        while ((rm = rowRegex.exec(tbodyMatch[1])) !== null) {
+          rowIndex++;
+          const firstCellMatch = rm[1].match(/<(th|td)\b([^>]*)>/i);
+          if (!firstCellMatch) continue;
+          const tag = firstCellMatch[1].toLowerCase();
+          const cellAttrs = firstCellMatch[2];
+          if (tag !== 'th' || !/\bscope=["']row["']/i.test(cellAttrs)) {
+            errors.push(
+              `${rel}: Table #${tableIndex} <tbody> row #${rowIndex} first cell must be <th scope="row"> (found <${tag}>) (WCAG 1.3.1)`
+            );
+          }
+        }
+      }
+
+      // Check immediate scroll wrapper <div> preceding <table>
+      const beforeTable = html.slice(Math.max(0, tm.index - 400), tm.index);
+      const wrapMatch = beforeTable.match(/<div\b([^>]*)>\s*$/i);
+      if (!wrapMatch) {
+        errors.push(`${rel}: Table #${tableIndex} (${tableLabel}) missing scroll wrapper <div> (WCAG 2.1.1)`);
+      } else {
+        const wrapAttrs = wrapMatch[1];
+        if (!/\btabindex=["']0["']/i.test(wrapAttrs)) {
+          errors.push(`${rel}: Table #${tableIndex} scroll wrapper missing tabindex="0" (WCAG 2.1.1)`);
+        }
+        if (!/\brole=["']region["']/i.test(wrapAttrs)) {
+          errors.push(`${rel}: Table #${tableIndex} scroll wrapper missing role="region" (WCAG 2.1.1)`);
+        }
+        const wrapAriaLabel = wrapAttrs.match(/\baria-label=["']([^"']*)["']/i);
+        const hasWrapLabel =
+          (wrapAriaLabel && wrapAriaLabel[1].trim().length > 0) ||
+          /\baria-labelledby=["'][^"']+["']/i.test(wrapAttrs);
+        if (!hasWrapLabel) {
+          errors.push(`${rel}: Table #${tableIndex} scroll wrapper missing non-empty aria-label (WCAG 2.1.1)`);
+        }
+      }
+    }
   }
 
   return htmlFiles.length;

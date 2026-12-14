@@ -3646,8 +3646,9 @@ private fun SettingsPrimaryOverlaySheets(
 			rootAvailable = rootAvailable,
 			onRecheck = { viewModel.refreshRootStatus() },
 			onToggleRoot = { enable ->
-				viewModel.setUseRootInstaller(enable)
-				onRefreshConfig()
+				viewModel.selectInstallMethod(
+					if (enable) SilentInstallMethod.ROOT else SilentInstallMethod.STANDARD
+				) { onRefreshConfig() }
 			},
 			onDismiss = {
 				onShowRootSetupSheetChange(false)
