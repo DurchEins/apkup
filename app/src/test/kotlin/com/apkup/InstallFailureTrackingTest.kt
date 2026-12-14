@@ -245,6 +245,46 @@ class InstallFailureTrackingTest {
             resolveWikiUrlForInstallFailure(failure(InstallFailureReason.GENERIC, detail = "INSTALL_FAILED_VERIFICATION_FAILURE Play Protect"))!!
                 .contains("Google-24h-Lock")
         )
+
+        val permissionFailure = failure(InstallFailureReason.INSTALL_PERMISSION_REQUIRED, retryCount = 4)
+        assertEquals(
+            "https://github.com/DurchEins/apkup/wiki/Installing-Unknown-Apps",
+            resolveWikiUrlForInstallFailure(permissionFailure)
+        )
+        assertFalse(shouldShowReportIssueButton(permissionFailure))
+        assertFalse(permissionFailure.isPermanentSecurityError)
+    }
+
+    @Test
+    fun `INSTALL_PERMISSION_REQUIRED status is tracked and cleared on subsequent success`() {
+        val update = sampleUpdate("org.example.perm", "Perm App", id = 88)
+        val updates = listOf(update)
+        val status = AppInstallStatus(
+            success = false,
+            id = 88,
+            snack = true,
+            failureReason = InstallFailureReason.INSTALL_PERMISSION_REQUIRED,
+            packageName = update.packageName,
+            userMessage = "Permission Required",
+            technicalDetail = "REQUEST_INSTALL_PACKAGES denied"
+        )
+        val tracked = applyInstallStatusToFailures(emptyMap(), status, updates)
+        assertEquals(1, tracked.size)
+        val item = tracked.getValue(update.packageName)
+        assertEquals(InstallFailureReason.INSTALL_PERMISSION_REQUIRED, item.reason)
+        assertFalse(item.isPermanentSecurityError)
+        assertEquals(
+            "https://github.com/DurchEins/apkup/wiki/Installing-Unknown-Apps",
+            resolveWikiUrlForInstallFailure(item)
+        )
+        assertFalse(shouldShowReportIssueButton(item.copy(retryCount = 3)))
+
+        val cleared = applyInstallStatusToFailures(
+            tracked,
+            AppInstallStatus(success = true, id = 88, packageName = update.packageName),
+            updates
+        )
+        assertTrue(cleared.isEmpty())
     }
 
     @Test

@@ -94,7 +94,8 @@ class SessionInstaller internal constructor(
     private val rootInstallerOverride: RootInstaller? = null,
     private val deviceSdkIntOverride: Int? = null,
     private val targetSdkResolverOverride: ((List<InstallPart>) -> Int?)? = null,
-    private val canRequestPackageInstallsOverride: (() -> Boolean)? = null
+    private val canRequestPackageInstallsOverride: (() -> Boolean)? = null,
+    private val permissionNotificationPosterOverride: ((Int, String) -> Boolean)? = null
 ) {
     constructor(
         context: Context,
@@ -120,6 +121,7 @@ class SessionInstaller internal constructor(
         const val INSTALL_ACTION = "com.apkup.action.PACKAGE_INSTALL_STATUS"
         const val INSTALL_CANCEL_ACTION = "com.apkup.action.PACKAGE_INSTALL_CANCEL"
         const val NOTIFICATION_ID_CONFIRM_BASE = 8000
+        const val NOTIFICATION_ID_INSTALL_PERMISSION = 7999
         const val CONFIRM_NOTIFICATION_CHANNEL_ID = "apkup_install_confirm_channel"
         const val SHIZUKU_PERMISSION_REQUEST_CODE = 9401
         const val SHIZUKU_PACKAGE_NAME = "moe.shizuku.privileged.api"
@@ -147,6 +149,43 @@ class SessionInstaller internal constructor(
             return runCatching {
                 starter(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgName)
             }.isSuccess
+        }
+
+        internal fun resolveInstallPermissionSettingsAction(
+            context: Context,
+            canResolveAction: (Context, String, String) -> Boolean = { ctx, action, pkgName ->
+                val intent = Intent(action).apply {
+                    runCatching { "package:$pkgName".toUri() }.getOrNull()?.let { data = it }
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { ctx.packageManager?.resolveActivity(intent, 0) != null }.getOrDefault(false)
+            }
+        ): Pair<String, String> {
+            var resolved: Pair<String, String>? = null
+            openInstallPermissionSettingsWithStarter(context) { ctx, action, pkgName ->
+                if (action == ACTION_MANAGE_UNKNOWN_APP_SOURCES && !canResolveAction(ctx, action, pkgName)) {
+                    throw android.content.ActivityNotFoundException("No activity found for $action")
+                }
+                resolved = action to pkgName
+            }
+            val fallbackPkg = runCatching { context.packageName }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: BuildConfig.APPLICATION_ID
+            return resolved ?: (Settings.ACTION_APPLICATION_DETAILS_SETTINGS to fallbackPkg)
+        }
+
+        internal fun buildInstallPermissionSettingsIntent(
+            context: Context,
+            canResolveAction: ((Context, String, String) -> Boolean)? = null
+        ): Intent {
+            val (action, pkgName) = if (canResolveAction != null) {
+                resolveInstallPermissionSettingsAction(context, canResolveAction)
+            } else {
+                resolveInstallPermissionSettingsAction(context)
+            }
+            return Intent(action).apply {
+                runCatching { "package:$pkgName".toUri() }.getOrNull()?.let { data = it }
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
         }
 
         fun openAppInfoSettings(context: Context): Boolean {
@@ -1274,7 +1313,6 @@ class SessionInstaller internal constructor(
         parts: List<InstallPart>,
         isSelfUpdate: Boolean = false
     ): Boolean {
-        val ctx = requireNotNull(context) { "Android Context required for PackageInstaller" }
         if (blockIfLowTargetSdkForStandardInstaller(
                 id = id,
                 packageName = packageName,
@@ -1286,7 +1324,7 @@ class SessionInstaller internal constructor(
             return false
         }
         if (!canRequestPackageInstalls()) {
-            Log.w("SessionInstaller", "Cannot request package installs; prompting permission.")
+            Log.w("SessionInstaller", "Cannot request package installs; reporting INSTALL_PERMISSION_REQUIRED.")
             val permDetail = runCatching {
                 stringer?.get(R.string.permission_install_unknown_apps_title)
             }.getOrNull() ?: "Install unknown apps permission required"
@@ -1294,16 +1332,25 @@ class SessionInstaller internal constructor(
                 AppInstallStatus(
                     success = false,
                     id = id,
-                    snack = false,
+                    snack = true,
+                    failureReason = InstallFailureReason.INSTALL_PERMISSION_REQUIRED,
                     packageName = packageName,
                     userMessage = permDetail,
                     technicalDetail = "REQUEST_INSTALL_PACKAGES denied",
                     isSelfUpdate = isSelfUpdate
                 )
             )
-            checkPermission()
+            if (!AppLifecycleTracker.isAppInForeground) {
+                val posted = permissionNotificationPosterOverride?.invoke(id, packageName)
+                    ?: context?.let { postInstallPermissionNotification(it, id, packageName) }
+                    ?: false
+                if (!posted) {
+                    Log.w("SessionInstaller", "Install permission notification not posted for $packageName (notifications disabled or unavailable).")
+                }
+            }
             return false
         }
+        val ctx = requireNotNull(context) { "Android Context required for PackageInstaller" }
         val packageInstaller: PackageInstaller = ctx.packageManager.packageInstaller
         val knownTotalSize = parts.filter { it.sizeBytes > 0L }.sumOf { it.sizeBytes }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -1632,6 +1679,69 @@ class SessionInstaller internal constructor(
             .build()
 
         notificationManager.notify(NOTIFICATION_ID_CONFIRM_BASE + id, notification)
+        return true
+    }
+
+    /**
+     * Posts a single, deduplicated BAL-safe notification when the standard installer fallback
+     * needs `REQUEST_INSTALL_PACKAGES` while ApkUp is in the background.
+     * Returns `false` immediately if notifications are disabled.
+     */
+    internal fun postInstallPermissionNotification(
+        context: Context,
+        id: Int,
+        packageName: String,
+        notificationsEnabledOverride: (() -> Boolean)? = null
+    ): Boolean {
+        val notificationsEnabled = notificationsEnabledOverride?.invoke()
+            ?: runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(false)
+        if (!notificationsEnabled) {
+            Log.w("SessionInstaller", "Notifications disabled while app is in background; skipping install permission notification for $packageName ($id).")
+            return false
+        }
+
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return false
+        val channel = NotificationChannel(
+            CONFIRM_NOTIFICATION_CHANNEL_ID,
+            context.getString(R.string.notification_install_channel_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = context.getString(R.string.notification_install_channel_desc)
+        }
+        notificationManager.createNotificationChannel(channel)
+
+        val settingsIntent = buildInstallPermissionSettingsIntent(context)
+        val balOptions = buildBackgroundActivityLaunchOptions()
+        val pendingIntent = if (balOptions != null) {
+            PendingIntent.getActivity(
+                context,
+                NOTIFICATION_ID_INSTALL_PERMISSION,
+                settingsIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                balOptions
+            )
+        } else {
+            PendingIntent.getActivity(
+                context,
+                NOTIFICATION_ID_INSTALL_PERMISSION,
+                settingsIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        val notification = NotificationCompat.Builder(context, CONFIRM_NOTIFICATION_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_install)
+            .setContentTitle(context.getString(R.string.notification_install_permission_title))
+            .setContentText(context.getString(R.string.notification_install_permission_text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        notificationManager.notify(NOTIFICATION_ID_INSTALL_PERMISSION, notification)
         return true
     }
 

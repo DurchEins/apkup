@@ -307,6 +307,8 @@
     <string name="notification_install_channel_desc">Prompts to confirm app installations when ApkUp is running in the background.</string>
     <string name="notification_install_confirm_title">Install ready: %1$s</string>
     <string name="notification_install_confirm_text">Tap to complete installation</string>
+    <string name="notification_install_permission_title">Install permission required</string>
+    <string name="notification_install_permission_text">Tap to allow ApkUp to install unknown apps</string>
 
     <!-- Background Update Check Progress Notification -->
     <string name="notification_check_channel_name">Update Check</string>
@@ -941,6 +943,7 @@
     <string name="install_failure_reason_downgrade">Version downgrade blocked</string>
     <string name="install_failure_reason_compat">Incompatible with this device</string>
     <string name="install_failure_reason_low_target_sdk">Blocked by Android (outdated targetSdk)</string>
+    <string name="install_failure_reason_permission">Install unknown apps permission required</string>
     <string name="install_failure_reason_save">APK export failed</string>
     <string name="install_failure_reason_aborted">Installation cancelled</string>
     <string name="install_failure_reason_storage">Insufficient storage space</string>
@@ -981,6 +984,7 @@
     <string name="install_failure_storage_full">%1$s could not be installed because device storage is full.</string>
     <string name="install_failure_compatibility">%1$s is not compatible with this device.</string>
     <string name="install_failure_low_target_sdk">%1$s was blocked by Android due to an outdated target SDK.</string>
+    <string name="install_failure_permission_required">%1$s could not be installed because \"Install unknown apps\" permission is not enabled.</string>
     <string name="warning_shizuku_permission_title">Shizuku permission missing</string>
     <string name="warning_shizuku_permission_subtitle">Tap to grant ApkUp access in Shizuku</string>
     <string name="warning_root_title">Root (su) access unavailable</string>

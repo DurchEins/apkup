@@ -13,6 +13,7 @@ enum class InstallFailureReason {
 	VERSION_DOWNGRADE,
 	COMPATIBILITY_ERROR,
 	LOW_TARGET_SDK_BLOCKED,
+	INSTALL_PERMISSION_REQUIRED,
 	SAVE_APK_FAILED,
 	ABORTED,
 	STORAGE_FULL,
@@ -197,6 +198,8 @@ internal fun resolveWikiUrlForInstallFailure(failure: UpdateFailure): String? {
 		InstallFailureReason.VERSION_DOWNGRADE -> null
 		InstallFailureReason.LOW_TARGET_SDK_BLOCKED ->
 			"https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation"
+		InstallFailureReason.INSTALL_PERMISSION_REQUIRED ->
+			"https://github.com/DurchEins/apkup/wiki/Installing-Unknown-Apps"
 		InstallFailureReason.SIGNATURE_MISMATCH ->
 			"https://github.com/DurchEins/apkup/wiki/Troubleshooting-Source-Errors#signature-conflicts"
 		InstallFailureReason.INTEGRITY_INVALID_ARCHIVE,
@@ -237,7 +240,8 @@ internal fun shouldShowReportIssueButton(failure: UpdateFailure): Boolean =
 		failure.reason != InstallFailureReason.STORAGE_FULL &&
 		failure.reason != InstallFailureReason.SIGNATURE_MISMATCH &&
 		failure.reason != InstallFailureReason.VERSION_DOWNGRADE &&
-		failure.reason != InstallFailureReason.LOW_TARGET_SDK_BLOCKED
+		failure.reason != InstallFailureReason.LOW_TARGET_SDK_BLOCKED &&
+		failure.reason != InstallFailureReason.INSTALL_PERMISSION_REQUIRED
 
 internal fun buildGitHubIssueUrlForInstallFailure(
 	failure: UpdateFailure,
