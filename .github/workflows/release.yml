@@ -191,7 +191,7 @@ jobs:
           ---
 
           ### 💬 Feedback, Bugs & Ideas
-          Found a bug, have an idea, or encountered an issue? Please don't hesitate to open an **[Issue](https://github.com/DurchEins/apkup/issues)** on GitHub or share your feedback so we can make ApkUp even better!
+          Found a bug, have an idea, or want to chat with the community? Open an **[Issue](https://github.com/DurchEins/apkup/issues)** on GitHub or join our official subreddit **[r/ApkUp](https://www.reddit.com/r/ApkUp/)** — feedback and discussions are always welcome!
 
           ---
 
@@ -227,6 +227,9 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Download Release Assets Artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -260,6 +263,7 @@ jobs:
           prerelease: ${{ inputs.prerelease }}
 
       - name: Mirror Release to GitLab (Optional)
+        continue-on-error: true
         env:
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
           INPUT_TAG: ${{ inputs.tag_name }}
