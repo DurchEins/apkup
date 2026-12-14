@@ -689,6 +689,50 @@ class SecurityHardeningAuditTest {
         assertEquals("https://www.apkmirror.com/apk/signal-foundation/signal/signal-7-21-2-release/", (parsed.link as Link.Url).link)
     }
 
+    @Test
+    fun `ApkMirrorRepository parseKeylessSearchHtml handles trailing parenthesized suffixes`() {
+        val signalInstalled = AppInstalled(
+            name = "Signal",
+            packageName = "org.thoughtcrime.securesms",
+            version = "7.20.0",
+            versionCode = 7200L,
+            installerPackageName = "com.apkmirror.helper.prod"
+        )
+        val signalHtml = """
+            <html><body>
+              <div class="appRow">
+                <h5 class="appRowTitle">
+                  <a title="Signal 7.21.2 (Android 10+)" href="/apk/signal-foundation/signal/signal-7-21-2-release/">Signal 7.21.2 (Android 10+)</a>
+                </h5>
+              </div>
+            </body></html>
+        """.trimIndent()
+        val parsedSignal = ApkMirrorRepository.parseKeylessSearchHtml(signalHtml, signalInstalled)
+        assertNotNull(parsedSignal)
+        assertEquals("7.21.2", parsedSignal!!.version)
+
+        val chromeInstalled = AppInstalled(
+            name = "Chrome",
+            packageName = "com.android.chrome",
+            version = "130.0.6723.100",
+            versionCode = 6723100L,
+            installerPackageName = "com.apkmirror.helper.prod"
+        )
+        val chromeHtml = """
+            <html><body>
+              <div class="appRow">
+                <h5 class="appRowTitle">
+                  <a title="Chrome 131.0.6778.135 (arm64-v8a) (Android 8.0+)" href="/apk/google-inc/chrome/chrome-131-0-6778-135-release/">Chrome 131.0.6778.135 (arm64-v8a) (Android 8.0+)</a>
+                </h5>
+              </div>
+            </body></html>
+        """.trimIndent()
+        val parsedChrome = ApkMirrorRepository.parseKeylessSearchHtml(chromeHtml, chromeInstalled)
+        assertNotNull(parsedChrome)
+        assertEquals("131.0.6778.135", parsedChrome!!.version)
+        assertEquals("https://www.apkmirror.com/apk/google-inc/chrome/chrome-131-0-6778-135-release/", (parsedChrome.link as Link.Url).link)
+    }
+
     // =========================================================================
     // 9. SOURCE PRIORITY TIE-BREAKING & PLAY LOCALE NORMALIZATION (F-14, F-15)
     // =========================================================================

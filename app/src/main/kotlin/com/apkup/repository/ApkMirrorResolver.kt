@@ -2,6 +2,11 @@ package com.apkup.repository
 
 import android.os.Build
 import android.util.Log
+import com.apkup.data.ui.canonicalizeAbi
+import com.apkup.data.ui.isSystemWebViewPackage
+import com.apkup.data.ui.parseMinApiLevel
+import com.apkup.data.ui.supportsArchitecture
+import com.apkup.data.ui.supportsMinApi
 import com.apkup.util.AppJournal
 import com.apkup.util.WebKitCookieJar
 import kotlinx.coroutines.CancellationException
@@ -15,6 +20,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -46,15 +53,64 @@ class ApkMirrorResolver(
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val delayFn: suspend (Long) -> Unit = { delay(it) },
     private val cloudflareBypass: ApkMirrorCloudflareBypass? = null,
-    private val cloudflareCooldownMs: Long = DEFAULT_CLOUDFLARE_COOLDOWN_MS
+    private val cloudflareCooldownMs: Long = DEFAULT_CLOUDFLARE_COOLDOWN_MS,
+    private val supportedAbis: List<String> = defaultSupportedAbis(),
+    private val deviceArchitecture: String = resolvePrimaryArch(supportedAbis),
+    private val deviceApi: Int = Build.VERSION.SDK_INT
 ) {
     companion object {
         private const val TAG = "ApkMirrorResolver"
         const val DEFAULT_CLOUDFLARE_COOLDOWN_MS = 10 * 60 * 1000L
         const val BASE_URL = "https://www.apkmirror.com"
         const val MAX_HTML_BYTES = 2 * 1024 * 1024 // 2 MB cap against OOM-DoS (HIGH-08)
+        private const val STEP3_ERROR_SNIPPET_BYTES = 64 * 1024
         const val BROWSER_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
+        private val KNOWN_CANONICAL_ABIS = setOf(
+            "universal",
+            "arm64-v8a",
+            "armeabi-v7a",
+            "armeabi",
+            "x86_64",
+            "x86"
+        )
+
+        private val STRICT_CF_TITLE_REGEX = Regex(
+            """<title>\s*(?:Just a moment\.\.\.|Attention Required!\s*\|\s*Cloudflare)\s*</title>""",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val STRICT_CF_CONTAINER_MARKERS = listOf(
+            "id=\"challenge-running\"",
+            "id='challenge-running'",
+            "id=\"challenge-platform\"",
+            "id='challenge-platform'",
+            "id=\"challenge-form\"",
+            "id='challenge-form'",
+            "id=\"cf-wrapper\"",
+            "id='cf-wrapper'",
+            "cf-browser-verification",
+            "cf-please-wait",
+            "/cdn-cgi/challenge-platform/"
+        )
+
+        private val VARIANT_HREF_VALUE_REGEX = Regex(
+            """^(?:https?://[^/]+)?(/apk/[^"']+-(?:android-apk-download|bundle-download)/)$""",
+            RegexOption.IGNORE_CASE
+        )
+
+        @Suppress("SENSELESS_COMPARISON")
+        private fun defaultSupportedAbis(): List<String> =
+            (Build.SUPPORTED_ABIS as Array<String>?).orEmpty().toList()
+
+        private fun resolvePrimaryArch(abis: List<String>): String = when {
+            abis.any { canonicalizeAbi(it) == "arm64-v8a" } -> "arm64-v8a"
+            abis.any { canonicalizeAbi(it) == "armeabi-v7a" } -> "armeabi-v7a"
+            abis.any { canonicalizeAbi(it) == "x86_64" } -> "x86_64"
+            abis.any { canonicalizeAbi(it) == "x86" } -> "x86"
+            else -> abis.firstOrNull()?.let(::canonicalizeAbi)?.takeIf { it.isNotEmpty() } ?: "arm64-v8a"
+        }
 
         private val DOWNLOAD_BUTTON_CLASS_FIRST_REGEX = Regex(
             """<a\s+[^>]*class=["'][^"']*\bdownloadButton\b[^"']*["'][^>]*href=["']([^"']+)["']""",
@@ -126,11 +182,125 @@ class ApkMirrorResolver(
                 ?: DOWNLOAD_BUTTON_HREF_FIRST_REGEX.find(html)
                 ?: DOWNLOAD_PATH_FALLBACK_REGEX.find(html)
                 ?: DOWNLOAD_QUERY_FALLBACK_REGEX.find(html)
-            return match?.groupValues?.get(1)?.replace("&amp;", "&")
+            return match?.groupValues?.get(1)?.let { Parser.unescapeEntities(it, true) }
         }
 
-        fun extractVariantPageHref(html: String): String? {
-            val matches = VARIANT_DOWNLOAD_PAGE_REGEX.findAll(html).map { it.groupValues[1] }.toList()
+        private data class VariantRowCandidate(
+            val href: String,
+            val isStandaloneApk: Boolean,
+            val archText: String?,
+            val minApiText: String?,
+            val index: Int
+        ) {
+            val hasMetadata: Boolean get() = archText != null || minApiText != null
+        }
+
+        private fun isMinApiCell(text: String): Boolean {
+            if (text.isBlank()) return false
+            val lower = text.trim().lowercase(Locale.ROOT)
+            if (!lower.startsWith("android") && !lower.startsWith("api")) return false
+            return parseMinApiLevel(text) != null
+        }
+
+        private fun isKnownAbiCell(text: String): Boolean {
+            if (text.isBlank()) return false
+            val tokens = text.split(',', '+', '/')
+                .map(::canonicalizeAbi)
+                .filter { it.isNotEmpty() }
+            return tokens.isNotEmpty() && tokens.any { it in KNOWN_CANONICAL_ABIS }
+        }
+
+        private fun scoreVariantAbi(archText: String?, preferredAbi: String): Int {
+            if (archText.isNullOrBlank()) return 2
+            val canonical = archText.split(',', '+', '/')
+                .map(::canonicalizeAbi)
+                .filter { it.isNotEmpty() }
+            if (canonical.isEmpty()) return 2
+            if (preferredAbi in canonical) return 3
+            if ("universal" in canonical) return 2
+            return 1
+        }
+
+        fun extractVariantPageHref(
+            html: String,
+            supportedAbis: List<String> = defaultSupportedAbis(),
+            deviceArchitecture: String = resolvePrimaryArch(supportedAbis),
+            deviceApi: Int = Build.VERSION.SDK_INT,
+            packageName: String? = null
+        ): String? {
+            val doc = Jsoup.parse(html)
+            val rows = doc.select("div.table-row, tr")
+            val candidates = mutableListOf<VariantRowCandidate>()
+            for ((rowIndex, row) in rows.withIndex()) {
+                val variantAnchor = row.select("a[href]").firstOrNull { anchor ->
+                    val rawHref = Parser.unescapeEntities(anchor.attr("href").trim(), true)
+                    VARIANT_HREF_VALUE_REGEX.matches(rawHref)
+                } ?: continue
+
+                val unescapedHref = Parser.unescapeEntities(variantAnchor.attr("href").trim(), true)
+                val normalizedHref = VARIANT_HREF_VALUE_REGEX.matchEntire(unescapedHref)
+                    ?.groupValues?.get(1) ?: unescapedHref
+                val isStandalone = normalizedHref.contains("android-apk-download", ignoreCase = true)
+
+                val cells = row.select("div.table-cell, td")
+                var archText: String? = null
+                var minApiText: String? = null
+                var fallbackArchCandidate: String? = null
+
+                for ((cellIdx, cell) in cells.withIndex()) {
+                    if (cell.select("a[href]").any { it === variantAnchor }) continue
+                    val text = cell.text().trim()
+                    if (text.isEmpty()) continue
+                    when {
+                        minApiText == null && isMinApiCell(text) -> minApiText = text
+                        archText == null && isKnownAbiCell(text) -> archText = text
+                        cellIdx == 1 && fallbackArchCandidate == null &&
+                            !text.contains("dpi", ignoreCase = true) -> {
+                            fallbackArchCandidate = text
+                        }
+                    }
+                }
+                if (archText == null && fallbackArchCandidate != null) {
+                    archText = fallbackArchCandidate
+                }
+
+                candidates.add(
+                    VariantRowCandidate(
+                        href = normalizedHref,
+                        isStandaloneApk = isStandalone,
+                        archText = archText,
+                        minApiText = minApiText,
+                        index = rowIndex
+                    )
+                )
+            }
+
+            if (candidates.any { it.hasMetadata }) {
+                val requireAllBitnessForWebView = packageName?.let(::isSystemWebViewPackage) == true
+                val preferredAbi = canonicalizeAbi(deviceArchitecture)
+                val compatible = candidates.filter { candidate ->
+                    val archOk = candidate.archText == null || supportsArchitecture(
+                        appArchitectures = listOf(candidate.archText),
+                        supportedAbis = supportedAbis,
+                        deviceArchitecture = deviceArchitecture,
+                        requireAllBitnessForWebView = requireAllBitnessForWebView
+                    )
+                    val apiOk = candidate.minApiText == null ||
+                        deviceApi <= 0 ||
+                        supportsMinApi(candidate.minApiText, deviceApi)
+                    archOk && apiOk
+                }
+                if (compatible.isEmpty()) return null
+                return compatible.maxWithOrNull(
+                    compareBy<VariantRowCandidate> { it.isStandaloneApk }
+                        .thenBy { scoreVariantAbi(it.archText, preferredAbi) }
+                        .thenBy { -it.index }
+                )?.href
+            }
+
+            val matches = VARIANT_DOWNLOAD_PAGE_REGEX.findAll(html)
+                .map { Parser.unescapeEntities(it.groupValues[1], true) }
+                .toList()
             if (matches.isEmpty()) return null
             // Prefer standalone APK variant over bundle when both are offered on a release page
             return matches.firstOrNull { it.contains("android-apk-download", ignoreCase = true) }
@@ -140,7 +310,7 @@ class ApkMirrorResolver(
         fun extractDownloadPhpHref(html: String): String? {
             val match = DOWNLOAD_PHP_ANCHOR_REGEX.find(html)
                 ?: DOWNLOAD_PHP_HREF_REGEX.find(html)
-            return match?.groupValues?.get(1)?.replace("&amp;", "&")
+            return match?.groupValues?.get(1)?.let { Parser.unescapeEntities(it, true) }
         }
 
         fun canonicalizeUrl(href: String, baseUrl: String): String {
@@ -158,6 +328,40 @@ class ApkMirrorResolver(
             }
         }
 
+        private fun hasApkMirrorDownloadElements(bodySnippet: String): Boolean =
+            DOWNLOAD_BUTTON_CLASS_FIRST_REGEX.containsMatchIn(bodySnippet) ||
+                DOWNLOAD_BUTTON_HREF_FIRST_REGEX.containsMatchIn(bodySnippet) ||
+                DOWNLOAD_PATH_FALLBACK_REGEX.containsMatchIn(bodySnippet) ||
+                DOWNLOAD_QUERY_FALLBACK_REGEX.containsMatchIn(bodySnippet) ||
+                DOWNLOAD_PHP_ANCHOR_REGEX.containsMatchIn(bodySnippet) ||
+                DOWNLOAD_PHP_HREF_REGEX.containsMatchIn(bodySnippet) ||
+                VARIANT_DOWNLOAD_PAGE_REGEX.containsMatchIn(bodySnippet)
+
+        private fun hasStrictHttp200CloudflareChallenge(bodySnippet: String): Boolean {
+            if (hasApkMirrorDownloadElements(bodySnippet)) return false
+            if (!STRICT_CF_TITLE_REGEX.containsMatchIn(bodySnippet)) return false
+            return STRICT_CF_CONTAINER_MARKERS.any { bodySnippet.contains(it, ignoreCase = true) }
+        }
+
+        private fun isNonBinaryDownloadContentType(contentType: String): Boolean =
+            contentType.startsWith("text/") ||
+                contentType == "application/json" ||
+                contentType.endsWith("+json") ||
+                contentType == "application/xhtml+xml" ||
+                contentType == "application/xml" ||
+                contentType.endsWith("+xml") ||
+                contentType == "application/javascript" ||
+                contentType == "application/ecmascript"
+
+        private fun hasApkContentDisposition(disposition: String?): Boolean {
+            val filename = disposition?.let {
+                CONTENT_DISPOSITION_FILENAME_REGEX.find(it)?.groupValues?.get(1)?.trim('"', '\'')
+            }?.substringBefore('?')?.trim() ?: return false
+            return filename.endsWith(".apk", ignoreCase = true) ||
+                filename.endsWith(".apkm", ignoreCase = true) ||
+                filename.endsWith(".apks", ignoreCase = true)
+        }
+
         fun isCloudflareChallenge(response: Response, bodySnippet: String?): Boolean {
             val code = response.code
             val server = response.header("Server").orEmpty()
@@ -166,28 +370,32 @@ class ApkMirrorResolver(
                 mitigated.contains("challenge", ignoreCase = true) ||
                 response.header("cf-ray") != null
 
-            if (code in listOf(403, 429, 503) && hasCfHeaders) {
-                return true
-            }
             if (mitigated.contains("challenge", ignoreCase = true)) {
                 return true
             }
-            if (!bodySnippet.isNullOrBlank()) {
-                val markers = listOf(
-                    "cf-browser-verification",
-                    "Just a moment...",
-                    "challenge-platform",
-                    "turnstile",
-                    "cf-please-wait",
-                    "Attention Required! | Cloudflare",
-                    "challenge-form"
-                )
-                if (markers.any { bodySnippet.contains(it, ignoreCase = true) }) {
-                    return true
-                }
+            if (code in listOf(403, 429, 503) && hasCfHeaders) {
+                return true
             }
             if (code in listOf(403, 429)) {
                 return true
+            }
+            if (!bodySnippet.isNullOrBlank()) {
+                if (code == 503) {
+                    val markers = listOf(
+                        "cf-browser-verification",
+                        "Just a moment...",
+                        "challenge-platform",
+                        "turnstile",
+                        "cf-please-wait",
+                        "Attention Required! | Cloudflare",
+                        "challenge-form"
+                    )
+                    if (markers.any { bodySnippet.contains(it, ignoreCase = true) }) {
+                        return true
+                    }
+                } else if (hasStrictHttp200CloudflareChallenge(bodySnippet)) {
+                    return true
+                }
             }
             return false
         }
@@ -319,7 +527,7 @@ class ApkMirrorResolver(
             currentCoroutineContext().ensureActive()
             try {
                 // Step 1: Request variant (or release) URL
-                var step1Result = executeStep1(variantUrl, callTag)
+                var step1Result = executeStep1(variantUrl, callTag, packageName = packageName)
                 currentCoroutineContext().ensureActive()
                 if (step1Result is Step1Result.Cloudflare && cloudflareBypass != null) {
                     val solved = cloudflareBypass.solve(variantUrl)
@@ -337,7 +545,7 @@ class ApkMirrorResolver(
                             }
                         }
                         if (step1Result !is Step1Result.Success) {
-                            step1Result = executeStep1(variantUrl, callTag)
+                            step1Result = executeStep1(variantUrl, callTag, packageName = packageName)
                         }
                     }
                 }
@@ -466,7 +674,8 @@ class ApkMirrorResolver(
     private suspend fun executeStep1(
         variantUrl: String,
         callTag: String? = null,
-        allowReleaseHop: Boolean = true
+        allowReleaseHop: Boolean = true,
+        packageName: String? = null
     ): Step1Result {
         if (!isTrustedApkMirrorUrl(variantUrl)) {
             return Step1Result.Failure(SecurityException("Untrusted variant URL: $variantUrl"))
@@ -503,7 +712,17 @@ class ApkMirrorResolver(
                 }
 
                 // Keyless fallback support: if variantUrl was a release overview page, hop once to its variant page
-                val variantHref = if (allowReleaseHop) extractVariantPageHref(body) else null
+                val variantHref = if (allowReleaseHop) {
+                    extractVariantPageHref(
+                        html = body,
+                        supportedAbis = supportedAbis,
+                        deviceArchitecture = deviceArchitecture,
+                        deviceApi = deviceApi,
+                        packageName = packageName
+                    )
+                } else {
+                    null
+                }
                 hopVariantUrl = variantHref?.let { canonicalizeUrl(it, variantUrl) }
                 if (hopVariantUrl == null) {
                     return Step1Result.Failure(IOException("Failed to locate download button on variant page"))
@@ -517,7 +736,7 @@ class ApkMirrorResolver(
         currentCoroutineContext().ensureActive()
         val resolvedHopUrl = hopVariantUrl
             ?: return Step1Result.Failure(IOException("Failed to locate download button on variant page"))
-        return executeStep1(resolvedHopUrl, callTag, allowReleaseHop = false)
+        return executeStep1(resolvedHopUrl, callTag, allowReleaseHop = false, packageName = packageName)
     }
 
     private fun executeStep2(intermediateUrl: String, referer: String, callTag: String? = null): Step2Result {
@@ -593,7 +812,32 @@ class ApkMirrorResolver(
                     response.code in listOf(301, 302, 303, 307, 308) && !location.isNullOrBlank() -> {
                         canonicalizeUrl(location, downloadPhpUrl)
                     }
-                    response.isSuccessful -> downloadPhpUrl
+                    response.isSuccessful -> {
+                        val contentType = response.header("Content-Type")
+                            ?.substringBefore(';')
+                            ?.trim()
+                            ?.lowercase(Locale.ROOT)
+                            .orEmpty()
+                        val contentDisposition = response.header("Content-Disposition")
+                        val rejectedReason = when {
+                            contentType.isBlank() && !hasApkContentDisposition(contentDisposition) ->
+                                "download.php returned HTTP ${response.code} without Content-Type or APK Content-Disposition"
+                            contentType.isNotBlank() && isNonBinaryDownloadContentType(contentType) ->
+                                "download.php returned non-binary Content-Type: $contentType"
+                            else -> null
+                        }
+                        if (rejectedReason != null) {
+                            val snippet = readBoundedString(response.body.byteStream(), STEP3_ERROR_SNIPPET_BYTES)
+                            if (isCloudflareChallenge(response, snippet)) {
+                                return ApkMirrorResolutionResult.CloudflareBlocked(fallbackUrl)
+                            }
+                            return ApkMirrorResolutionResult.Failed(
+                                IOException(rejectedReason),
+                                fallbackUrl
+                            )
+                        }
+                        downloadPhpUrl
+                    }
                     else -> {
                         return ApkMirrorResolutionResult.Failed(
                             IOException("download.php returned unexpected HTTP ${response.code}"),
