@@ -120,7 +120,9 @@ class CustomFDroidReposRepository(
         }
         val dedupedUpdates = bestByPackage.values.toList()
 
-        onBatchSuccess(apps.map { it.packageName })
+        if (totalSuccessful > 0 || dedupedUpdates.isNotEmpty() || totalFailed == 0) {
+            onBatchSuccess(apps.map { it.packageName })
+        }
         Log.i(
             "CustomFDroidReposRepo",
             "Checked ${activeRepos.size} custom F-Droid repo(s), found ${dedupedUpdates.size} update(s) in ${SystemClock.elapsedRealtime() - startedAt} ms"
