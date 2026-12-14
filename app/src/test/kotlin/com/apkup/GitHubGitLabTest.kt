@@ -8,13 +8,19 @@ import com.apkup.data.repomapping.GitLabReleaseDto
 import com.apkup.data.repomapping.ReleaseAssetFilter
 import com.apkup.data.repomapping.RepoBinding
 import com.apkup.data.ui.AppInstalled
+import com.apkup.data.ui.GitHubSource
+import com.apkup.data.ui.Link
+import com.apkup.data.ui.PreReleaseOverride
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.GitHubRepository
 import com.apkup.repository.GitLabRepository
 import com.apkup.repository.KnownRepoEntry
 import com.apkup.repository.RepoMappingManager
+import com.apkup.repository.recordSourceHealthOutcome
+import com.apkup.util.SourceHealthTracker
 import com.google.gson.Gson
+import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -23,6 +29,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -30,6 +37,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 
 class GitHubGitLabTest {
 
@@ -469,5 +478,773 @@ class GitHubGitLabTest {
         val result = repo.updates(apps).first()
         val updatedPackages = result.updates.map { it.packageName }.toSet()
         assertEquals(setOf("org.gl.cdn", "org.gl.lan.same"), updatedPackages)
+    }
+
+    @Test
+    fun testGitHubPreReleaseChannelFilterSkipsBlockedNightlyAndSelectsAllowedBetaFromCachedList() = runBlocking {
+        SourceHealthTracker.clear()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.includePreReleasesGlobal.put(true)
+        prefs.preReleaseChannels.put(listOf(ReleaseAssetFilter.PreReleaseChannel.BETA))
+        prefs.setAppPreReleaseOverride("com.example.nightly", PreReleaseOverride.ALLOW)
+
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding("com.example.beta", RepoBinding(type = "github", repo = "org/shared-app"))
+        mappingManager.setCustomBinding("com.example.nightly", RepoBinding(type = "github", repo = "org/shared-app"))
+
+        val requestedUrls = mutableListOf<String>()
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                requestedUrls.add(req.url.toString())
+                val body = """
+                    [
+                      {
+                        "tag_name": "v2.1.0-draft.1",
+                        "name": "v2.1.0-draft.1",
+                        "draft": true,
+                        "prerelease": true,
+                        "published_at": "2026-12-10T10:00:00Z",
+                        "assets": [
+                          { "name": "app-universal.apk", "browser_download_url": "https://github.com/org/shared-app/releases/download/v2.1.0-draft.1/app-universal.apk", "size": 1000 }
+                        ]
+                      },
+                      {
+                        "tag_name": "v2.0.0-nightly.1",
+                        "name": "v2.0.0-nightly.1",
+                        "draft": false,
+                        "prerelease": true,
+                        "published_at": "2026-12-09T10:00:00Z",
+                        "assets": [
+                          { "name": "app-universal.apk", "browser_download_url": "https://github.com/org/shared-app/releases/download/v2.0.0-nightly.1/app-universal.apk", "size": 1200 }
+                        ]
+                      },
+                      {
+                        "tag_name": "v2.0.0-beta.2",
+                        "name": "v2.0.0-beta.2",
+                        "draft": false,
+                        "prerelease": true,
+                        "published_at": "2026-12-08T10:00:00Z",
+                        "assets": [
+                          { "name": "app-universal.apk", "browser_download_url": "https://github.com/org/shared-app/releases/download/v2.0.0-beta.2/app-universal.apk", "size": 1400 }
+                        ]
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header("ETag", "\"etag-pre-list\"")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val repo = GitHubRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        val apps = listOf(
+            AppInstalled(name = "BetaUser", packageName = "com.example.beta", version = "1.0.0", versionCode = 10L),
+            AppInstalled(name = "NightlyUser", packageName = "com.example.nightly", version = "1.0.0", versionCode = 10L)
+        )
+
+        val result = repo.updates(apps).first()
+        assertEquals(0, result.failedRequests)
+        assertTrue(
+            "Expected per_page=20 on pre-release endpoint, got $requestedUrls",
+            requestedUrls.any { it.contains("/repos/org/shared-app/releases?per_page=20") }
+        )
+        val betaUpdate = result.updates.firstOrNull { it.packageName == "com.example.beta" }
+        assertNotNull("Beta user should receive beta release from position 2", betaUpdate)
+        assertEquals("2.0.0-beta.2", betaUpdate?.version)
+
+        val nightlyUpdate = result.updates.firstOrNull { it.packageName == "com.example.nightly" }
+        assertNotNull("Override ALLOW user should receive nightly release", nightlyUpdate)
+        assertEquals("2.0.0-nightly.1", nightlyUpdate?.version)
+    }
+
+    @Test
+    fun testGitHubPreReleaseAssetFilterFallsBackToOlderMatchingRelease() = runBlocking {
+        SourceHealthTracker.clear()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.setAppPreReleaseOverride("com.example.k9", PreReleaseOverride.ALLOW)
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding(
+            "com.example.k9",
+            RepoBinding(type = "github", repo = "org/mail-suite", assetFilter = "k9mail")
+        )
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val body = """
+                    [
+                      {
+                        "tag_name": "v9.0.0-beta.1",
+                        "name": "Thunderbird 9.0.0-beta.1",
+                        "draft": false,
+                        "prerelease": true,
+                        "published_at": "2026-12-10T10:00:00Z",
+                        "assets": [
+                          { "name": "thunderbird-9.0.0-beta.1-universal.apk", "browser_download_url": "https://github.com/org/mail-suite/releases/download/v9.0.0-beta.1/thunderbird-9.0.0-beta.1-universal.apk", "size": 5000 }
+                        ]
+                      },
+                      {
+                        "tag_name": "v8.5.0-beta.2",
+                        "name": "K-9 Mail 8.5.0-beta.2",
+                        "draft": false,
+                        "prerelease": true,
+                        "published_at": "2026-12-09T10:00:00Z",
+                        "assets": [
+                          { "name": "k9mail-8.5.0-beta.2-universal.apk", "browser_download_url": "https://github.com/org/mail-suite/releases/download/v8.5.0-beta.2/k9mail-8.5.0-beta.2-universal.apk", "size": 4500 }
+                        ]
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val repo = GitHubRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        val apps = listOf(
+            AppInstalled(name = "K-9 Mail", packageName = "com.example.k9", version = "8.0.0", versionCode = 80L)
+        )
+
+        val result = repo.updates(apps).first()
+        assertEquals(0, result.failedRequests)
+        assertEquals(1, result.updates.size)
+        assertEquals("8.5.0-beta.2", result.updates.first().version)
+        val link = result.updates.first().link as Link.Url
+        assertTrue(link.link.contains("k9mail-8.5.0-beta.2-universal.apk"))
+    }
+
+    @Test
+    fun testGitHubRateLimit403And429WithCachedEntryTriggersAtomFallbackAndPreservesHealthError() = runBlocking {
+        for (statusCode in listOf(403, 429)) {
+            SourceHealthTracker.clear()
+            val cacheDir = Files.createTempDirectory("gh_rate_limit_$statusCode").toFile()
+            try {
+                // Pre-seed stale ETag cache (> WARM_CACHE_WINDOW_MS old)
+                val staleTimestamp = System.currentTimeMillis() - 120_000L
+                val seedJson = """
+                    {
+                      "org/app": {
+                        "etag": "\"etag-stale\"",
+                        "timestamp": $staleTimestamp,
+                        "release": {
+                          "tag_name": "v1.0.0",
+                          "name": "v1.0.0",
+                          "draft": false,
+                          "prerelease": false,
+                          "assets": [
+                            { "name": "app-1.0.0.apk", "browser_download_url": "https://github.com/org/app/releases/download/v1.0.0/app-1.0.0.apk", "size": 1024 }
+                          ]
+                        }
+                      }
+                    }
+                """.trimIndent()
+                File(cacheDir, "github_etag_cache.json").writeText(seedJson, Charsets.UTF_8)
+
+                val prefs = Prefs(InMemoryPrefsBackend())
+                val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+                mappingManager.setCustomBinding("com.example.app", RepoBinding(type = "github", repo = "org/app"))
+
+                // Case 1: API returns 403/429, Atom fallback succeeds with v2.0.0
+                var atomRequests = 0
+                val atomSuccessClient = OkHttpClient.Builder()
+                    .addInterceptor { chain ->
+                        val req = chain.request()
+                        val url = req.url.toString()
+                        when {
+                            url.startsWith("https://api.github.com/") -> Response.Builder()
+                                .request(req)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(statusCode)
+                                .message("Rate Limited")
+                                .header("x-ratelimit-remaining", "0")
+                                .header("x-ratelimit-limit", "60")
+                                .header("x-ratelimit-reset", ((System.currentTimeMillis() / 1000L) + 300L).toString())
+                                .body("{\"message\":\"API rate limit exceeded\"}".toResponseBody("application/json".toMediaType()))
+                                .build()
+                            url.endsWith("/releases.atom") -> {
+                                atomRequests++
+                                val atomXml = """
+                                    <?xml version="1.0" encoding="UTF-8"?>
+                                    <feed xmlns="http://www.w3.org/2005/Atom">
+                                      <entry>
+                                        <id>tag:github.com,2008:Repository/1/v2.0.0</id>
+                                        <link rel="alternate" href="https://github.com/org/app/releases/tag/v2.0.0"/>
+                                        <title>v2.0.0</title>
+                                        <updated>2026-12-10T10:00:00Z</updated>
+                                      </entry>
+                                    </feed>
+                                """.trimIndent()
+                                Response.Builder()
+                                    .request(req)
+                                    .protocol(Protocol.HTTP_1_1)
+                                    .code(200)
+                                    .message("OK")
+                                    .body(atomXml.toResponseBody("application/atom+xml".toMediaType()))
+                                    .build()
+                            }
+                            url.contains("/releases/expanded_assets/v2.0.0") -> {
+                                val html = """
+                                    <html><body>
+                                      <a href="/org/app/releases/download/v2.0.0/app-2.0.0-universal.apk">app-2.0.0-universal.apk</a>
+                                    </body></html>
+                                """.trimIndent()
+                                Response.Builder()
+                                    .request(req)
+                                    .protocol(Protocol.HTTP_1_1)
+                                    .code(200)
+                                    .message("OK")
+                                    .body(html.toResponseBody("text/html".toMediaType()))
+                                    .build()
+                            }
+                            else -> Response.Builder()
+                                .request(req)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(404)
+                                .message("Not Found")
+                                .body("".toResponseBody("text/plain".toMediaType()))
+                                .build()
+                        }
+                    }
+                    .build()
+
+                val repoWithAtom = GitHubRepository(
+                    context = null,
+                    okHttpClient = atomSuccessClient,
+                    gson = gson,
+                    prefs = prefs,
+                    repoMappingManager = mappingManager,
+                    cacheDirectory = cacheDir
+                )
+                val app = AppInstalled(name = "App", packageName = "com.example.app", version = "1.0.0", versionCode = 10L)
+                val atomResult = repoWithAtom.updates(listOf(app)).first()
+                assertEquals("Atom fallback should be triggered on HTTP $statusCode", 1, atomRequests)
+                assertEquals(0, atomResult.failedRequests)
+                assertEquals(1, atomResult.updates.size)
+                assertEquals("2.0.0", atomResult.updates.first().version)
+
+                // Case 2: API returns 403/429 and Atom fallback also fails -> failedRequests > 0 & hasRecentError == true
+                SourceHealthTracker.clear()
+                var failAtomRequests = 0
+                val atomFailClient = OkHttpClient.Builder()
+                    .addInterceptor { chain ->
+                        val req = chain.request()
+                        val url = req.url.toString()
+                        if (url.endsWith("/releases.atom")) failAtomRequests++
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(statusCode)
+                            .message("Rate Limited")
+                            .header("x-ratelimit-remaining", "0")
+                            .header("x-ratelimit-limit", "60")
+                            .header("x-ratelimit-reset", ((System.currentTimeMillis() / 1000L) + 300L).toString())
+                            .body("{\"message\":\"API rate limit exceeded\"}".toResponseBody("application/json".toMediaType()))
+                            .build()
+                    }
+                    .build()
+
+                val repoWithFailedAtom = GitHubRepository(
+                    context = null,
+                    okHttpClient = atomFailClient,
+                    gson = gson,
+                    prefs = prefs,
+                    repoMappingManager = mappingManager,
+                    cacheDirectory = cacheDir
+                )
+                // Direct fetchLatestRelease must throw IOException instead of returning stale cache
+                var threwRateLimit = false
+                try {
+                    repoWithFailedAtom.fetchLatestRelease("org/app")
+                } catch (e: IOException) {
+                    threwRateLimit = e.message?.contains("rate limit", ignoreCase = true) == true
+                }
+                assertTrue("fetchLatestRelease must throw rate-limit IOException on HTTP $statusCode", threwRateLimit)
+
+                val failResult = repoWithFailedAtom.updates(listOf(app)).first()
+                assertEquals(1, failAtomRequests)
+                assertTrue("failedRequests must be > 0 when Atom fallback fails", failResult.failedRequests > 0)
+                recordSourceHealthOutcome(GitHubSource.name, failResult, elapsedMs = 50L)
+                val health = SourceHealthTracker.snapshot().firstOrNull { it.sourceName == GitHubSource.name }
+                assertNotNull(health)
+                assertTrue("SourceHealthTracker.hasRecentError must remain true", health!!.hasRecentError)
+            } finally {
+                cacheDir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun testGitHubGraphQlSeparatesNoStableReleaseFromNotFoundSoMixedPreReleaseOverrideWorks() = runBlocking {
+        SourceHealthTracker.clear()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.githubToken.put("ghp_test_token_mixed")
+        prefs.setAppPreReleaseOverride("com.example.pre", PreReleaseOverride.ALLOW)
+
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding("com.example.stable", RepoBinding(type = "github", repo = "org/shared-pre-only"))
+        mappingManager.setCustomBinding("com.example.pre", RepoBinding(type = "github", repo = "org/shared-pre-only"))
+
+        var graphQlRequests = 0
+        var restLatestRequests = 0
+        var restPreListRequests = 0
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val url = req.url.toString()
+                when {
+                    url == "https://api.github.com/graphql" -> {
+                        graphQlRequests++
+                        val body = """
+                            {
+                              "data": {
+                                "r0": {
+                                  "latestRelease": null
+                                }
+                              }
+                            }
+                        """.trimIndent()
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(body.toResponseBody("application/json".toMediaType()))
+                            .build()
+                    }
+                    url.contains("/releases/latest") -> {
+                        restLatestRequests++
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(404)
+                            .message("Not Found")
+                            .body("{}".toResponseBody("application/json".toMediaType()))
+                            .build()
+                    }
+                    url.contains("/releases?per_page=20") -> {
+                        restPreListRequests++
+                        val body = """
+                            [
+                              {
+                                "tag_name": "v2.0.0-beta.1",
+                                "name": "v2.0.0-beta.1",
+                                "draft": false,
+                                "prerelease": true,
+                                "published_at": "2026-12-10T10:00:00Z",
+                                "assets": [
+                                  { "name": "shared-universal.apk", "browser_download_url": "https://github.com/org/shared-pre-only/releases/download/v2.0.0-beta.1/shared-universal.apk", "size": 3000 }
+                                ]
+                              }
+                            ]
+                        """.trimIndent()
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(body.toResponseBody("application/json".toMediaType()))
+                            .build()
+                    }
+                    else -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(404)
+                        .message("Not Found")
+                        .body("{}".toResponseBody("application/json".toMediaType()))
+                        .build()
+                }
+            }
+            .build()
+
+        val repo = GitHubRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        val apps = listOf(
+            AppInstalled(name = "StableApp", packageName = "com.example.stable", version = "1.0.0", versionCode = 10L),
+            AppInstalled(name = "PreApp", packageName = "com.example.pre", version = "1.0.0", versionCode = 10L)
+        )
+
+        val result = repo.updates(apps).first()
+        assertEquals(1, graphQlRequests)
+        assertEquals("Stable app should be skipped via noStableReleaseSlugs", 0, restLatestRequests)
+        assertEquals("Pre-release override app must still fetch pre-release list", 1, restPreListRequests)
+        assertEquals(0, result.failedRequests)
+        assertEquals(1, result.updates.size)
+        assertEquals("com.example.pre", result.updates.first().packageName)
+        assertEquals("2.0.0-beta.1", result.updates.first().version)
+    }
+
+    @Test
+    fun testGitHubGraphQlExtractsDigestPreservesEtagAndFallsBackOnDigestSchemaError() = runBlocking {
+        SourceHealthTracker.clear()
+        val cacheDir = Files.createTempDirectory("gh_graphql_digest_etag").toFile()
+        try {
+            val expectedHex = "a".repeat(64)
+            val staleTimestamp = System.currentTimeMillis() - 120_000L
+            // Pre-seed cache: app-same keeps v2.0.0 (ETag must be preserved), app-new moves from v1.0.0 -> v2.0.0 (ETag must clear)
+            val seedJson = """
+                {
+                  "org/app-same": {
+                    "etag": "\"etag-keep-me\"",
+                    "timestamp": $staleTimestamp,
+                    "release": {
+                      "tag_name": "v2.0.0",
+                      "name": "v2.0.0",
+                      "draft": false,
+                      "prerelease": false,
+                      "assets": []
+                    }
+                  },
+                  "org/app-new": {
+                    "etag": "\"etag-old-tag\"",
+                    "timestamp": $staleTimestamp,
+                    "release": {
+                      "tag_name": "v1.0.0",
+                      "name": "v1.0.0",
+                      "draft": false,
+                      "prerelease": false,
+                      "assets": []
+                    }
+                  }
+                }
+            """.trimIndent()
+            File(cacheDir, "github_etag_cache.json").writeText(seedJson, Charsets.UTF_8)
+
+            val prefs = Prefs(InMemoryPrefsBackend())
+            prefs.githubToken.put("ghp_test_token_digest")
+            val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            mappingManager.setCustomBinding("com.example.same", RepoBinding(type = "github", repo = "org/app-same"))
+            mappingManager.setCustomBinding("com.example.new", RepoBinding(type = "github", repo = "org/app-new"))
+
+            var capturedQuery = ""
+            val client = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    val req = chain.request()
+                    val buf = Buffer()
+                    req.body?.writeTo(buf)
+                    capturedQuery = buf.readUtf8()
+                    val body = """
+                        {
+                          "data": {
+                            "r0": {
+                              "latestRelease": {
+                                "tagName": "v2.0.0",
+                                "name": "v2.0.0",
+                                "description": "Same tag with digest",
+                                "isDraft": false,
+                                "isPrerelease": false,
+                                "publishedAt": "2026-12-10T10:00:00Z",
+                                "releaseAssets": {
+                                  "nodes": [
+                                    {
+                                      "name": "app-same-universal.apk",
+                                      "downloadUrl": "https://github.com/org/app-same/releases/download/v2.0.0/app-same-universal.apk",
+                                      "size": 2048,
+                                      "digest": "sha256:$expectedHex"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "r1": {
+                              "latestRelease": {
+                                "tagName": "v2.0.0",
+                                "name": "v2.0.0",
+                                "description": "New tag",
+                                "isDraft": false,
+                                "isPrerelease": false,
+                                "publishedAt": "2026-12-10T11:00:00Z",
+                                "releaseAssets": {
+                                  "nodes": [
+                                    {
+                                      "name": "app-new-universal.apk",
+                                      "downloadUrl": "https://github.com/org/app-new/releases/download/v2.0.0/app-new-universal.apk",
+                                      "size": 4096,
+                                      "digest": "sha256:$expectedHex"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                    """.trimIndent()
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(body.toResponseBody("application/json".toMediaType()))
+                        .build()
+                }
+                .build()
+
+            val repo = GitHubRepository(
+                context = null,
+                okHttpClient = client,
+                gson = gson,
+                prefs = prefs,
+                repoMappingManager = mappingManager,
+                cacheDirectory = cacheDir
+            )
+
+            val apps = listOf(
+                AppInstalled(name = "Same", packageName = "com.example.same", version = "1.0.0", versionCode = 10L),
+                AppInstalled(name = "New", packageName = "com.example.new", version = "1.0.0", versionCode = 10L)
+            )
+
+            val result = repo.updates(apps).first()
+            assertTrue("GraphQL query must select digest field", capturedQuery.contains("digest"))
+            assertEquals(0, result.failedRequests)
+            assertEquals(2, result.updates.size)
+            val sameLink = result.updates.first { it.packageName == "com.example.same" }.link as Link.Url
+            assertEquals(expectedHex, sameLink.expectedSha256)
+
+            // Verify persisted cache preserved ETag for matching tag_name and cleared ETag for changed tag_name
+            val persisted = JsonParser.parseString(File(cacheDir, "github_etag_cache.json").readText(Charsets.UTF_8)).asJsonObject
+            assertEquals("\"etag-keep-me\"", persisted.getAsJsonObject("org/app-same").get("etag").asString)
+            val newTagEtag = persisted.getAsJsonObject("org/app-new").get("etag")
+            assertTrue("ETag should be null/absent when tag_name changed", newTagEtag == null || newTagEtag.isJsonNull)
+
+            // Schema error for 'digest' falls back to REST cleanly
+            var restFallbackCalls = 0
+            val schemaErrorClient = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    val req = chain.request()
+                    if (req.url.toString() == "https://api.github.com/graphql") {
+                        val errBody = """
+                            {
+                              "errors": [
+                                {
+                                  "extensions": { "code": "undefinedField", "typeName": "ReleaseAsset", "fieldName": "digest" },
+                                  "message": "Field 'digest' doesn't exist on type 'ReleaseAsset'"
+                                }
+                              ]
+                            }
+                        """.trimIndent()
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(errBody.toResponseBody("application/json".toMediaType()))
+                            .build()
+                    } else {
+                        restFallbackCalls++
+                        val restBody = """
+                            {
+                              "tag_name": "v2.5.0",
+                              "name": "v2.5.0",
+                              "draft": false,
+                              "prerelease": false,
+                              "assets": [
+                                { "name": "app-same-universal.apk", "browser_download_url": "https://github.com/org/app-same/releases/download/v2.5.0/app-same-universal.apk", "size": 2048 }
+                              ]
+                            }
+                        """.trimIndent()
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(restBody.toResponseBody("application/json".toMediaType()))
+                            .build()
+                    }
+                }
+                .build()
+
+            val fallbackRepo = GitHubRepository(
+                context = null,
+                okHttpClient = schemaErrorClient,
+                gson = gson,
+                prefs = prefs,
+                repoMappingManager = mappingManager
+            )
+            val fallbackResult = fallbackRepo.updates(
+                listOf(AppInstalled(name = "Same", packageName = "com.example.same", version = "1.0.0", versionCode = 10L))
+            ).first()
+            assertEquals(1, restFallbackCalls)
+            assertEquals(0, fallbackResult.failedRequests)
+            assertEquals("2.5.0", fallbackResult.updates.first().version)
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testGitHubGraphQlRateLimitAbortsRemainingChunksAndRecordsCooldown() = runBlocking {
+        for (mode in listOf("HTTP_403", "HTTP_429", "GRAPHQL_RATE_LIMITED")) {
+            SourceHealthTracker.clear()
+            val prefs = Prefs(InMemoryPrefsBackend())
+            prefs.githubToken.put("ghp_test_token_ratelimit")
+            val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+
+            // 25 repos -> would require 2 GraphQL chunks (GRAPHQL_BATCH_SIZE = 20)
+            val apps = (1..25).map { idx ->
+                val pkg = "com.example.batch$idx"
+                mappingManager.setCustomBinding(pkg, RepoBinding(type = "github", repo = "org/repo-$idx"))
+                AppInstalled(name = "Batch$idx", packageName = pkg, version = "1.0.0", versionCode = 10L)
+            }
+
+            var graphQlCalls = 0
+            val resetEpochSeconds = (System.currentTimeMillis() / 1000L) + 600L
+            val client = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    val req = chain.request()
+                    if (req.url.toString() == "https://api.github.com/graphql") {
+                        graphQlCalls++
+                        when (mode) {
+                            "HTTP_403", "HTTP_429" -> Response.Builder()
+                                .request(req)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(if (mode == "HTTP_403") 403 else 429)
+                                .message("Rate Limited")
+                                .header("x-ratelimit-remaining", "0")
+                                .header("x-ratelimit-limit", "5000")
+                                .header("x-ratelimit-reset", resetEpochSeconds.toString())
+                                .body("{\"message\":\"API rate limit exceeded\"}".toResponseBody("application/json".toMediaType()))
+                                .build()
+                            else -> {
+                                val body = """
+                                    {
+                                      "errors": [
+                                        { "type": "RATE_LIMITED", "message": "API rate limit already exceeded for user ID." }
+                                      ]
+                                    }
+                                """.trimIndent()
+                                Response.Builder()
+                                    .request(req)
+                                    .protocol(Protocol.HTTP_1_1)
+                                    .code(200)
+                                    .message("OK")
+                                    .header("x-ratelimit-remaining", "0")
+                                    .header("x-ratelimit-limit", "5000")
+                                    .header("x-ratelimit-reset", resetEpochSeconds.toString())
+                                    .body(body.toResponseBody("application/json".toMediaType()))
+                                    .build()
+                            }
+                        }
+                    } else {
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(404)
+                            .message("Not Found")
+                            .body("{}".toResponseBody("application/json".toMediaType()))
+                            .build()
+                    }
+                }
+                .build()
+
+            val repo = GitHubRepository(
+                context = null,
+                okHttpClient = client,
+                gson = gson,
+                prefs = prefs,
+                repoMappingManager = mappingManager
+            )
+
+            repo.updates(apps).first()
+            assertEquals("Second GraphQL chunk must be aborted after $mode", 1, graphQlCalls)
+            val health = SourceHealthTracker.snapshot().firstOrNull { it.sourceName == GitHubSource.name }
+            assertNotNull(health)
+            assertTrue("SourceHealthTracker should have recent error for $mode", health!!.hasRecentError)
+            assertTrue("SourceHealthTracker should record active cooldown for $mode", health.isCooldownActive())
+        }
+    }
+
+    @Test
+    fun testGitHubPersistentCacheLoadsLegacyFormatWithoutReleasesListSafely() = runBlocking {
+        SourceHealthTracker.clear()
+        val cacheDir = Files.createTempDirectory("gh_legacy_cache").toFile()
+        try {
+            val freshTimestamp = System.currentTimeMillis()
+            val legacyJson = """
+                {
+                  "org/legacy-app#pre": {
+                    "etag": "\"etag-legacy\"",
+                    "timestamp": $freshTimestamp,
+                    "release": {
+                      "tag_name": "v3.0.0-beta.1",
+                      "name": "v3.0.0-beta.1",
+                      "draft": false,
+                      "prerelease": true,
+                      "assets": [
+                        { "name": "legacy-universal.apk", "browser_download_url": "https://github.com/org/legacy-app/releases/download/v3.0.0-beta.1/legacy-universal.apk", "size": 2048 }
+                      ]
+                    }
+                  }
+                }
+            """.trimIndent()
+            File(cacheDir, "github_etag_cache.json").writeText(legacyJson, Charsets.UTF_8)
+
+            val prefs = Prefs(InMemoryPrefsBackend())
+            prefs.setAppPreReleaseOverride("com.example.legacy", PreReleaseOverride.ALLOW)
+            val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            mappingManager.setCustomBinding("com.example.legacy", RepoBinding(type = "github", repo = "org/legacy-app"))
+
+            var networkCalls = 0
+            val client = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    networkCalls++
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(500)
+                        .message("Should not be called")
+                        .body("".toResponseBody("text/plain".toMediaType()))
+                        .build()
+                }
+                .build()
+
+            val repo = GitHubRepository(
+                context = null,
+                okHttpClient = client,
+                gson = gson,
+                prefs = prefs,
+                repoMappingManager = mappingManager,
+                cacheDirectory = cacheDir
+            )
+
+            val apps = listOf(
+                AppInstalled(name = "Legacy", packageName = "com.example.legacy", version = "2.0.0", versionCode = 20L)
+            )
+            val result = repo.updates(apps).first()
+            assertEquals(0, networkCalls)
+            assertEquals(0, result.failedRequests)
+            assertEquals(1, result.updates.size)
+            assertEquals("3.0.0-beta.1", result.updates.first().version)
+        } finally {
+            cacheDir.deleteRecursively()
+        }
     }
 }
