@@ -1,0 +1,4 @@
+Neu in ApkUp v1.51.0:
+✨ Auto-Quellensuche (GitHub, GitLab, Codeberg, F-Droid) & App-Menü zurück auf Update-Karten
+🛠️ Split-APK-Prüfung, Zum-Fehler-Springen & eigene Speicherordner auf Android 16/17 behoben
+⚡ Kompakter Updates-Kopf ohne Umbrüche, exakte Herkunftsfilter, transparente ObtainX-Importe & spürbar schnellere Update-Checks

@@ -16,9 +16,9 @@ We actively provide security patches for the following versions of ApkUp:
 
 | Version | Support Status | Scope |
 | :--- | :--- | :--- |
-| `1.50.x` (or newer) | ✅ **Full support** | Active bug fixes & security patches |
-| `1.49.x` | ⚠️ **Security fixes only** | Critical security patches until next minor release |
-| `< 1.49` | ❌ **Unsupported** | Please update to the latest release |
+| `1.51.x` (or newer) | ✅ **Full support** | Active bug fixes & security patches |
+| `1.50.x` | ⚠️ **Security fixes only** | Critical security patches until next minor release |
+| `< 1.50` | ❌ **Unsupported** | Please update to the latest release |
 
 ---
 

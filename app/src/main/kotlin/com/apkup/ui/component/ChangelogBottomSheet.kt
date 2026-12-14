@@ -649,9 +649,9 @@ private fun ChangelogFeatureBannerCard(banner: ChangelogBanner) {
     }
 }
 
-private val CHANGELOG_LINK_REGEX = Regex("""\[([^\]]+)\]\(([^)]+)\)""")
+internal val CHANGELOG_LINK_REGEX = Regex("""\[([^\]]+)\]\(([^)]+)\)""")
 
-private fun isSideNoteChangelogEntry(title: String): Boolean {
+internal fun isSideNoteChangelogEntry(title: String): Boolean {
     val normalized = title.trim().lowercase(Locale.ROOT)
     return normalized == "kleine randnotiz" || normalized == "quick side note"
 }

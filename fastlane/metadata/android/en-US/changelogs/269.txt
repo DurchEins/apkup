@@ -1,0 +1,4 @@
+New in ApkUp v1.51.0:
+✨ Auto-Detect source search (GitHub, GitLab, Codeberg, F-Droid) & full app menu back on update cards
+🛠️ Split-APK verification, Jump to Error & custom save folders fixed on Android 16/17
+⚡ Compact Updates header without wrapping, accurate app origin filters, transparent ObtainX imports & faster update checks

@@ -7,8 +7,8 @@ export interface LangPair {
   de: string;
 }
 
-const DEFAULT_FALLBACK_VERSION = '1.50.2';
-const DEFAULT_FALLBACK_BUILD = '268';
+const DEFAULT_FALLBACK_VERSION = '1.51.0';
+const DEFAULT_FALLBACK_BUILD = '269';
 
 function readRepoVersionProps(): { version: string; build: string } {
   try {
