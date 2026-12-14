@@ -2,7 +2,7 @@
 agp = "9.5.3"
 apksig = "9.5.3"
 kotlinCompose = "2.5.0"
-protobuf = "4.36.2"
+protobuf = "4.37.0"
 
 composeBom = "2026.12.00"
 activityCompose = "1.13.0"
@@ -19,7 +19,7 @@ gson = "2.15.0"
 jsoup = "1.24.1"
 okhttp = "5.5.1"
 retrofit = "3.0.0"
-coil = "3.6.3"
+coil = "3.7.0"
 koin = "4.2.2"
 shizuku = "13.1.5"
 

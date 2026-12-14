@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import com.apkup.data.ui.InstallFailureReason
 import java.io.File
 import java.util.zip.ZipFile
 
@@ -21,6 +22,13 @@ data class ApkCompatibilityResult(
         NO_MATCHING_ABI
     }
 }
+
+data class StandardInstallerTargetSdkBlock(
+    val targetSdk: Int,
+    val minimumTargetSdk: Int,
+    val deviceSdkInt: Int,
+    val failureReason: InstallFailureReason = InstallFailureReason.LOW_TARGET_SDK_BLOCKED
+)
 
 object ApkCompatibilityChecker {
 
@@ -75,13 +83,69 @@ object ApkCompatibilityChecker {
         )
     }
 
+    /**
+     * Returns the minimum `targetSdk` allowed by the standard Android `PackageInstaller` on
+     * [deviceSdkInt], or `null` when the OS does not enforce a minimum `targetSdk` block.
+     */
+    fun minimumStandardTargetSdkForDevice(deviceSdkInt: Int): Int? = when {
+        deviceSdkInt >= 35 -> Build.VERSION_CODES.N // Android 15+ enforces targetSdk >= 24
+        deviceSdkInt == Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> Build.VERSION_CODES.M // Android 14 enforces targetSdk >= 23
+        else -> null
+    }
+
+    /**
+     * Evaluates whether standard (non-privileged) `PackageInstaller` will reject an APK due to an
+     * outdated `targetSdk` on Android 14+ (`INSTALL_FAILED_DEPRECATED_SDK_VERSION`).
+     *
+     * Returns `null` when allowed or when a privileged installer (Shizuku / Root) handles the
+     * `--bypass-low-target-sdk-block` flag.
+     */
+    fun evaluateStandardInstallerTargetSdkBlock(
+        targetSdk: Int,
+        deviceSdkInt: Int = Build.VERSION.SDK_INT,
+        usingPrivilegedBypassInstaller: Boolean = false
+    ): StandardInstallerTargetSdkBlock? {
+        if (usingPrivilegedBypassInstaller || targetSdk <= 0) return null
+        val minimumTargetSdk = minimumStandardTargetSdkForDevice(deviceSdkInt) ?: return null
+        if (targetSdk >= minimumTargetSdk) return null
+        return StandardInstallerTargetSdkBlock(
+            targetSdk = targetSdk,
+            minimumTargetSdk = minimumTargetSdk,
+            deviceSdkInt = deviceSdkInt,
+            failureReason = InstallFailureReason.LOW_TARGET_SDK_BLOCKED
+        )
+    }
+
     fun isLowTargetSdkBlockedByOs(targetSdkVersion: Int, deviceSdkInt: Int): Boolean {
-        if (targetSdkVersion <= 0) return false
-        return when {
-            deviceSdkInt >= 35 -> targetSdkVersion < 24 // Android 15+ blocks targetSdk < 24 by default
-            deviceSdkInt >= 34 -> targetSdkVersion < 23 // Android 14 blocks targetSdk < 23 by default
-            else -> false
-        }
+        return evaluateStandardInstallerTargetSdkBlock(
+            targetSdk = targetSdkVersion,
+            deviceSdkInt = deviceSdkInt,
+            usingPrivilegedBypassInstaller = false
+        ) != null
+    }
+
+    internal fun selectBaseApkFile(apkFiles: List<File>): File? {
+        if (apkFiles.isEmpty()) return null
+        return apkFiles.firstOrNull { it.name.equals("base.apk", ignoreCase = true) }
+            ?: apkFiles.firstOrNull { file ->
+                runCatching { BinaryAndroidManifestParser.parseFromApkFile(file).isBase }.getOrDefault(false)
+            }
+            ?: apkFiles.maxByOrNull { it.length() }
+            ?: apkFiles.first()
+    }
+
+    internal fun extractBaseTargetSdk(context: Context, apkFiles: List<File>): Int {
+        val baseApk = selectBaseApkFile(apkFiles) ?: return 0
+        val pkgInfo: PackageInfo? = runCatching {
+            val pm = context.packageManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(baseApk.absolutePath, PackageManager.PackageInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(baseApk.absolutePath, 0)
+            }
+        }.getOrNull()
+        return pkgInfo?.applicationInfo?.targetSdkVersion ?: 0
     }
 
     /**
@@ -104,9 +168,8 @@ object ApkCompatibilityChecker {
             return ApkCompatibilityResult(isCompatible = false, deviceAbis = deviceSupportedAbis)
         }
 
-        val baseApk = apkFiles.firstOrNull { it.name.equals("base.apk", ignoreCase = true) }
-            ?: apkFiles.maxByOrNull { it.length() }
-            ?: apkFiles.first()
+        val baseApk = selectBaseApkFile(apkFiles)
+            ?: return ApkCompatibilityResult(isCompatible = false, deviceAbis = deviceSupportedAbis)
 
         val pkgInfo: PackageInfo? = runCatching {
             val pm = context.packageManager

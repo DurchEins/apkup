@@ -7,7 +7,8 @@
     "copiedToast": "✓ Copiato negli appunti",
     "shareTitle": "ApkUp — Aggiornatore Android multisorgente",
     "shareText": "ApkUp: aggiornatore Android open source per Google Play, F-Droid, GitHub e altro — senza pubblicità e con Shizuku.",
-    "devModeTitle": "⚡ Modalità sviluppatore ApkUp"
+    "devModeTitle": "⚡ Modalità sviluppatore ApkUp",
+    "closeHudAria": "Chiudi pannello sviluppatore"
   },
   "nav": {
     "homeAria": "Home ApkUp",
@@ -396,7 +397,8 @@
     "closeAria": "Chiudi finestra QR",
     "whatsNewPrefix": "Novità nella",
     "fullChangelog": "Changelog completo →",
-    "hint": "Punta direttamente all'ultimo APK firmato su GitHub Releases."
+    "hint": "Punta direttamente all'ultimo APK firmato su GitHub Releases.",
+    "svgAria": "Codice QR di download ApkUp"
   },
   "downloadsPage": {
     "title": "Download, Mirror e Verifica SHA-256 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Patch e correzioni",
     "searchPlaceholder": "Filtra changelog…",
     "searchAria": "Filtra changelog",
-    "releasesWord": "release"
+    "releasesWord": "release",
+    "emptyState": "Nessuna release corrispondente trovata."
   },
   "comparePage": {
     "title": "Perché ApkUp? Confronto e Verifica — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Copiato ✓",
     "backUnknownBtn": "← Guida app sconosciute",
     "generalWikiBtn": "Wiki generale →",
-    "quickJump": "Soluzione 24h ↓"
+    "quickJump": "Soluzione 24h ↓",
+    "breadcrumbAria": "Percorso di navigazione"
   },
   "wikiPage": {
     "title": "Wiki & Guide — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Licenze e note di terze parti",
         "lead": "Cosa significa GPL-3.0-or-later, il codice ereditato da APKUpdater, esempi di copyleft debole e gli obblighi per le librerie incluse."
       }
-    }
+    },
+    "tocNavAria": "Indice del wiki"
   },
   "accessibilityPage": {
     "title": "Dichiarazione di accessibilità — ApkUp",

@@ -7,7 +7,8 @@
     "copiedToast": "✓ Vágólapra másolva",
     "shareTitle": "ApkUp — Többforrásos Android alkalmazásfrissítő",
     "shareText": "ApkUp: Nyílt forráskódú Android alkalmazásfrissítő a Google Play, F-Droid, GitHub és további forrásokhoz — reklámmentes és Shizuku-kompatibilis.",
-    "devModeTitle": "⚡ ApkUp Fejlesztői mód"
+    "devModeTitle": "⚡ ApkUp Fejlesztői mód",
+    "closeHudAria": "Fejlesztői panel bezárása"
   },
   "nav": {
     "homeAria": "ApkUp kezdőlap",
@@ -396,7 +397,8 @@
     "closeAria": "QR-párbeszédpanel bezárása",
     "whatsNewPrefix": "Újdonságok ebben:",
     "fullChangelog": "Teljes változásnapló →",
-    "hint": "Közvetlenül a legutóbbi aláírt GitHub Release APK-ra mutat."
+    "hint": "Közvetlenül a legutóbbi aláírt GitHub Release APK-ra mutat.",
+    "svgAria": "ApkUp letöltési QR-kód"
   },
   "downloadsPage": {
     "title": "Letöltések, tükrök és SHA-256 ellenőrzés — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Javítás és hibajavítás",
     "searchPlaceholder": "Változásnapló szűrése…",
     "searchAria": "Változásnapló szűrése",
-    "releasesWord": "kiadás"
+    "releasesWord": "kiadás",
+    "emptyState": "Nem található egyező kiadás."
   },
   "comparePage": {
     "title": "Miért az ApkUp? Összehasonlítás és forrásellenőrző — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Másolva ✓",
     "backUnknownBtn": "← Ismeretlen alkalmazások útmutató",
     "generalWikiBtn": "Általános Wiki →",
-    "quickJump": "24 órás javítás ↓"
+    "quickJump": "24 órás javítás ↓",
+    "breadcrumbAria": "Navigációs útvonal"
   },
   "wikiPage": {
     "title": "Wiki és útmutatók — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Licencelés és harmadik féltől származó közlemények",
         "lead": "GPL-3.0-or-later, az örökölt APKUpdater kód, a gyenge copyleft licencek gyakorlati példái, és hogy a terjesztőknek mit kell biztosítaniuk a függőségekhez."
       }
-    }
+    },
+    "tocNavAria": "Wiki tartalomjegyzék"
   },
   "accessibilityPage": {
     "title": "Akadálymentességi nyilatkozat — ApkUp",

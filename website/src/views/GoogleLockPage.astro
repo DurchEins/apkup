@@ -40,7 +40,7 @@ const lockSchema = {
   <div class="kao-scroll-progress" id="kao-scroll-progress" aria-hidden="true"></div>
   <main id="main-content" class="section">
     <div class="container subpage-wrap">
-      <nav class="sl-breadcrumb" aria-label="Breadcrumb">
+      <nav class="sl-breadcrumb" aria-label={gl.breadcrumbAria}>
         <a href={localePath(lang, 'sideloading/')} class="mono">
           {gl.backLink}
         </a>
@@ -220,7 +220,6 @@ const lockSchema = {
               id="kao-step1-badge"
               data-step-toggle="0"
               aria-label={`01 — ${gl.steps[0].title}`}
-              title="Tap 7×!"
             >
               <span class="sl-num-text" aria-hidden="true">01</span>
               <svg class="sl-num-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
@@ -574,6 +573,7 @@ const lockSchema = {
       copyBtn.addEventListener('click', function () {
         if (navigator.clipboard) navigator.clipboard.writeText(ADB_INSTALL_COMMAND);
         copyBtn.classList.add('is-copied');
+        if (window.__apkupAnnounce) window.__apkupAnnounce(copiedToast);
         clearTimeout(resetTimer);
         resetTimer = setTimeout(function () { copyBtn.classList.remove('is-copied'); }, 1800);
       });
@@ -635,6 +635,7 @@ const lockSchema = {
         navigator.clipboard.writeText(url);
         var previousText = shareBtn.textContent;
         shareBtn.textContent = copiedToast;
+        if (window.__apkupAnnounce) window.__apkupAnnounce(copiedToast);
         clearTimeout(resetTimer);
         resetTimer = setTimeout(function () { shareBtn.textContent = previousText; }, 1800);
       });
@@ -690,6 +691,7 @@ const lockSchema = {
         if (tapCount < 7) return;
         tapCount = 0;
         toast.hidden = false;
+        if (window.__apkupAnnounce) window.__apkupAnnounce(toast.textContent);
         clearTimeout(hideTimer);
         hideTimer = setTimeout(function () { toast.hidden = true; }, 2600);
       });
@@ -808,6 +810,8 @@ const lockSchema = {
     padding: clamp(24px, 4vw, 38px);
     margin-bottom: 24px;
     box-shadow: 0 18px 44px rgba(220, 38, 38, 0.16);
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .kao-hero-top {
@@ -1063,7 +1067,7 @@ const lockSchema = {
     .kao-facts-grid,
     .kao-danger-list,
     .sl-two-col {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
@@ -1221,7 +1225,7 @@ const lockSchema = {
   }
 
   :global([data-theme='light']) #kao-steps-list li.is-done .sl-num {
-    color: #15803d;
+    color: #166534;
   }
 
   #kao-steps-list li.is-done .sl-num-text {
@@ -1253,7 +1257,7 @@ const lockSchema = {
   .kao-trap-tab {
     padding: 5px 12px;
     border-radius: 999px;
-    border: 1px solid var(--outline);
+    border: 1px solid var(--control-border);
     background: var(--bg);
     color: var(--text-muted);
     font-size: 0.78rem;
@@ -1293,7 +1297,7 @@ const lockSchema = {
   }
 
   :global([data-theme='light']) .kao-trap-result.is-good {
-    color: #15803d;
+    color: #166534;
   }
 
   /* 8. Table Row Status Highlight */
@@ -1346,7 +1350,7 @@ const lockSchema = {
     gap: 6px;
     padding: 6px 11px;
     border-radius: 999px;
-    border: 1px solid var(--outline);
+    border: 1px solid var(--control-border);
     background: var(--surface);
     color: var(--text);
     font-size: 0.76rem;
@@ -1378,7 +1382,7 @@ const lockSchema = {
 
   :global([data-theme='light']) .kao-icon-done,
   :global([data-theme='light']) .kao-copy-btn.is-copied {
-    color: #047857;
+    color: #065f46;
     border-color: rgba(4, 120, 87, 0.5);
   }
 
@@ -1484,7 +1488,7 @@ const lockSchema = {
   .kao-q-btn {
     padding: 6px 12px;
     border-radius: 999px;
-    border: 1px solid var(--outline);
+    border: 1px solid var(--control-border);
     background: var(--bg);
     color: var(--text-muted);
     font-size: 0.8rem;
@@ -1525,7 +1529,7 @@ const lockSchema = {
   }
 
   :global([data-theme='light']) .kao-checker-result.is-safe {
-    color: #15803d;
+    color: #166534;
   }
 
   /* 9b. Reset Micro-Button */
@@ -1538,7 +1542,7 @@ const lockSchema = {
   .kao-reset-btn {
     padding: 2px 8px;
     border-radius: 999px;
-    border: 1px solid var(--outline);
+    border: 1px solid var(--control-border);
     background: var(--bg);
     color: var(--text-muted);
     font-size: 0.72rem;
@@ -1606,7 +1610,7 @@ const lockSchema = {
   }
 
   :global([data-theme='light']) .kao-dev-toast {
-    color: #15803d;
+    color: #166534;
   }
 
   /* 1b. Subtle .ics Calendar Reminder Link */
@@ -1665,7 +1669,7 @@ const lockSchema = {
 
   @media (max-width: 720px) {
     .kao-checker-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 

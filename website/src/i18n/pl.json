@@ -7,7 +7,8 @@
     "copiedToast": "✓ Skopiowano do schowka",
     "shareTitle": "ApkUp — Wieloźródłowy aktualizator aplikacji na Androida",
     "shareText": "ApkUp: Otwartoźródłowy aktualizator aplikacji na Androida dla Google Play, F-Droid, GitHub i innych źródeł — bez reklam i gotowy na Shizuku.",
-    "devModeTitle": "⚡ Tryb deweloperski ApkUp"
+    "devModeTitle": "⚡ Tryb deweloperski ApkUp",
+    "closeHudAria": "Zamknij panel deweloperski"
   },
   "nav": {
     "homeAria": "Strona główna ApkUp",
@@ -396,7 +397,8 @@
     "closeAria": "Zamknij okno QR",
     "whatsNewPrefix": "Co nowego w",
     "fullChangelog": "Pełny dziennik zmian →",
-    "hint": "Prowadzi bezpośrednio do najnowszego podpisanego pliku APK z GitHub Releases."
+    "hint": "Prowadzi bezpośrednio do najnowszego podpisanego pliku APK z GitHub Releases.",
+    "svgAria": "Kod QR pobierania ApkUp"
   },
   "downloadsPage": {
     "title": "Pobieranie, Mirrory i Weryfikacja SHA-256 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Poprawka",
     "searchPlaceholder": "Filtruj dziennik zmian…",
     "searchAria": "Filtruj dziennik zmian",
-    "releasesWord": "wydań"
+    "releasesWord": "wydań",
+    "emptyState": "Nie znaleziono pasujących wydań."
   },
   "comparePage": {
     "title": "Dlaczego ApkUp? Porównanie i Tester źródeł — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Skopiowano ✓",
     "backUnknownBtn": "← Poradnik nieznanych aplikacji",
     "generalWikiBtn": "Ogólne Wiki →",
-    "quickJump": "Obejście 24h ↓"
+    "quickJump": "Obejście 24h ↓",
+    "breadcrumbAria": "Ścieżka nawigacji"
   },
   "wikiPage": {
     "title": "Wiki i Poradniki — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Licencje i Informacje o oprogramowaniu zewnętrznym",
         "lead": "GPL-3.0-or-later, odziedziczony kod APKUpdater, praktyczne przykłady słabych licencji copyleft oraz co dystrybutorzy muszą dołączyć dla zależności."
       }
-    }
+    },
+    "tocNavAria": "Spis treści wiki"
   },
   "accessibilityPage": {
     "title": "Deklaracja dostępności — ApkUp",

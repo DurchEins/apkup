@@ -69,11 +69,226 @@ object RepoHostValidator {
     )
 
     private val SAFE_SLUG_SEGMENT_REGEX = Regex("^[A-Za-z0-9_.-]+$")
-    private val IPV4_REGEX = Regex("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$")
+    private val HEX_LABEL_REGEX = Regex("^0x[0-9a-f]+$")
+    private val ALWAYS_BLOCKED_HOSTNAMES = setOf(
+        "localhost",
+        "localhost.localdomain",
+        "ip6-localhost",
+        "ip6-loopback",
+        "metadata.google.internal",
+        "metadata.goog"
+    )
+    private val LOCAL_TLDS = setOf("local", "lan", "internal", "home", "arpa", "corp", "intranet")
 
     fun isNonForgeStoreDomain(host: String): Boolean {
         val h = host.trim().lowercase(Locale.ROOT)
         return h in NON_FORGE_DOMAINS || NON_FORGE_DOMAINS.any { h.endsWith(".$it") }
+    }
+
+    internal fun normalizeHost(rawHost: String?): String {
+        val trimmed = rawHost?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (trimmed.isEmpty()) return ""
+        return if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+            val inner = trimmed.substring(1, trimmed.length - 1)
+            // Only IPv6 literals may be bracket-enclosed per RFC 3986
+            if (inner.contains(':')) inner else trimmed
+        } else {
+            trimmed
+        }
+    }
+
+    internal fun isAlwaysBlockedHostname(normalizedHost: String): Boolean =
+        normalizedHost in ALWAYS_BLOCKED_HOSTNAMES ||
+            normalizedHost.endsWith(".localhost") ||
+            normalizedHost.endsWith(".localhost.localdomain")
+
+    internal fun isLanHostOrLocalDomain(rawHost: String?): Boolean {
+        val normalized = normalizeHost(rawHost)
+        if (normalized.isEmpty()) return false
+        return isAllowedRepoHost(normalized, allowLanHosts = true) &&
+            !isAllowedRepoHost(normalized, allowLanHosts = false)
+    }
+
+    /**
+     * Validates a resolved [java.net.InetAddress] against SSRF rules without performing DNS lookups.
+     */
+    fun isAllowedResolvedAddress(address: java.net.InetAddress, allowLanHosts: Boolean): Boolean =
+        isAllowedIpBytes(address.address, allowLanHosts)
+
+    /**
+     * Parses a canonical dotted-quad IPv4 literal (rejecting octal leading zeros and non-canonical forms).
+     */
+    internal fun parseCanonicalIpv4Bytes(host: String): ByteArray? {
+        val parts = host.split('.')
+        if (parts.size != 4) return null
+        val out = ByteArray(4)
+        for (i in 0 until 4) {
+            val part = parts[i]
+            if (part.isEmpty() || part.length > 3 || !part.all { it in '0'..'9' }) return null
+            if (part.length > 1 && part[0] == '0') return null
+            val value = part.toIntOrNull() ?: return null
+            if (value !in 0..255) return null
+            out[i] = value.toByte()
+        }
+        return out
+    }
+
+    /**
+     * Parses a canonical IPv6 literal (with optional `::` compression and embedded IPv4 suffix) into 16 bytes
+     * without triggering any DNS lookup.
+     */
+    internal fun parseCanonicalIpv6Bytes(host: String): ByteArray? {
+        if (!host.contains(':')) return null
+        val doubleColonParts = host.split("::")
+        if (doubleColonParts.size > 2) return null
+        val hasCompression = doubleColonParts.size == 2
+
+        val leftTokens = if (doubleColonParts[0].isEmpty()) {
+            emptyList()
+        } else {
+            doubleColonParts[0].split(':')
+        }
+        val rightTokens = if (hasCompression && doubleColonParts[1].isNotEmpty()) {
+            doubleColonParts[1].split(':')
+        } else {
+            emptyList()
+        }
+
+        val leftHextets = mutableListOf<Int>()
+        val rightHextets = mutableListOf<Int>()
+        var embeddedV4: ByteArray? = null
+
+        fun parseHexHextet(token: String): Int? {
+            if (token.isEmpty() || token.length > 4 || !token.all { it in '0'..'9' || it in 'a'..'f' }) {
+                return null
+            }
+            return token.toIntOrNull(16)
+        }
+
+        for (idx in leftTokens.indices) {
+            val token = leftTokens[idx]
+            if (token.contains('.')) {
+                if (hasCompression || idx != leftTokens.lastIndex) return null
+                embeddedV4 = parseCanonicalIpv4Bytes(token) ?: return null
+            } else {
+                leftHextets += parseHexHextet(token) ?: return null
+            }
+        }
+
+        for (idx in rightTokens.indices) {
+            val token = rightTokens[idx]
+            if (token.contains('.')) {
+                if (idx != rightTokens.lastIndex) return null
+                embeddedV4 = parseCanonicalIpv4Bytes(token) ?: return null
+            } else {
+                rightHextets += parseHexHextet(token) ?: return null
+            }
+        }
+
+        val totalHextets = leftHextets.size + rightHextets.size + if (embeddedV4 != null) 2 else 0
+        if (hasCompression) {
+            if (totalHextets >= 8) return null
+        } else {
+            if (totalHextets != 8) return null
+        }
+
+        val bytes = ByteArray(16)
+        var pos = 0
+        for (h in leftHextets) {
+            bytes[pos++] = ((h ushr 8) and 0xFF).toByte()
+            bytes[pos++] = (h and 0xFF).toByte()
+        }
+        val zeroHextets = 8 - totalHextets
+        pos += zeroHextets * 2
+        for (h in rightHextets) {
+            bytes[pos++] = ((h ushr 8) and 0xFF).toByte()
+            bytes[pos++] = (h and 0xFF).toByte()
+        }
+        if (embeddedV4 != null) {
+            System.arraycopy(embeddedV4, 0, bytes, pos, 4)
+        }
+        return bytes
+    }
+
+    internal fun isAllowedIpBytes(bytes: ByteArray, allowLanHosts: Boolean): Boolean {
+        if (bytes.size == 4) {
+            val a = bytes[0].toInt() and 0xFF
+            val b = bytes[1].toInt() and 0xFF
+            // Always blocked: 0.0.0.0/8, 127.0.0.0/8 (loopback), 169.254.0.0/16 (link-local / cloud metadata),
+            // 100.64.0.0/10 (CGNAT), 224.0.0.0+ (multicast/reserved)
+            if (a == 0 || a == 127 || a >= 224) return false
+            if (a == 169 && b == 254) return false
+            if (a == 100 && b in 64..127) return false
+
+            val isRfc1918 = a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168)
+            if (isRfc1918) return allowLanHosts
+            return true
+        }
+        if (bytes.size == 16) {
+            val isUnspecified = bytes.all { it == 0.toByte() }
+            if (isUnspecified) return false
+
+            val isLoopback = (0 until 15).all { bytes[it] == 0.toByte() } && bytes[15] == 1.toByte()
+            if (isLoopback) return false
+
+            val b0 = bytes[0].toInt() and 0xFF
+            val b1 = bytes[1].toInt() and 0xFF
+            val b2 = bytes[2].toInt() and 0xFF
+            val b3 = bytes[3].toInt() and 0xFF
+
+            // Link-local fe80::/10
+            if (b0 == 0xFE && (b1 and 0xC0) == 0x80) return false
+            // Multicast ff00::/8
+            if (b0 == 0xFF) return false
+
+            // IPv4-mapped ::ffff:0:0/96
+            val isV4Mapped = (0 until 10).all { bytes[it] == 0.toByte() } &&
+                bytes[10] == 0xFF.toByte() && bytes[11] == 0xFF.toByte()
+            if (isV4Mapped) {
+                return isAllowedIpBytes(bytes.copyOfRange(12, 16), allowLanHosts)
+            }
+
+            // Deprecated IPv4-compatible ::0.0.0.0/96 (excludes :: and ::1 handled above)
+            val isV4Compatible = (0 until 12).all { bytes[it] == 0.toByte() }
+            if (isV4Compatible) {
+                return isAllowedIpBytes(bytes.copyOfRange(12, 16), allowLanHosts)
+            }
+
+            // IPv4-translated ::ffff:0:0:0/96 (RFC 2765)
+            val isV4Translated = (0 until 8).all { bytes[it] == 0.toByte() } &&
+                bytes[8] == 0xFF.toByte() && bytes[9] == 0xFF.toByte() &&
+                bytes[10] == 0.toByte() && bytes[11] == 0.toByte()
+            if (isV4Translated) {
+                return isAllowedIpBytes(bytes.copyOfRange(12, 16), allowLanHosts)
+            }
+
+            // NAT64 well-known prefix 64:ff9b::/96
+            val isNat64 = b0 == 0x00 && b1 == 0x64 && b2 == 0xFF && b3 == 0x9B &&
+                (4 until 12).all { bytes[it] == 0.toByte() }
+            if (isNat64) {
+                return isAllowedIpBytes(bytes.copyOfRange(12, 16), allowLanHosts)
+            }
+
+            // 6to4 prefix 2002::/16 (bytes 2..5 contain embedded IPv4)
+            if (b0 == 0x20 && b1 == 0x02) {
+                return isAllowedIpBytes(bytes.copyOfRange(2, 6), allowLanHosts)
+            }
+
+            // AWS EC2 IPv6 metadata endpoint fd00:ec2::254 is always blocked even when allowLanHosts == true
+            val isAwsV6Metadata = b0 == 0xFD && b1 == 0x00 && b2 == 0x0E && b3 == 0xC2 &&
+                (4 until 14).all { bytes[it] == 0.toByte() } &&
+                (bytes[14].toInt() and 0xFF) == 0x02 && (bytes[15].toInt() and 0xFF) == 0x54
+            if (isAwsV6Metadata) return false
+
+            // IPv6 Unique Local Address fc00::/7
+            if ((b0 and 0xFE) == 0xFC) return allowLanHosts
+
+            // Deprecated IPv6 site-local fec0::/10
+            if (b0 == 0xFE && (b1 and 0xC0) == 0xC0) return allowLanHosts
+
+            return true
+        }
+        return false
     }
 
     /**
@@ -85,58 +300,27 @@ object RepoHostValidator {
      *   hosts are ONLY allowed when `allowLanHosts == true` (manual user entry in `LinkRepoDialog` over HTTPS).
      */
     fun isAllowedRepoHost(rawHost: String?, allowLanHosts: Boolean): Boolean {
-        val host = rawHost?.trim()?.lowercase(Locale.ROOT)?.removePrefix("[")?.removeSuffix("]").orEmpty()
+        val host = normalizeHost(rawHost)
         if (host.isEmpty() || host.length > 253) return false
-        if (host.any { it.isWhitespace() || it in "/\\?#@%" }) return false
+        if (host.any { it.isWhitespace() || it.code < 0x20 || it in "/\\?#@%[]" }) return false
 
-        if (host == "localhost" || host.endsWith(".localhost") || host == "ip6-localhost") {
+        if (isAlwaysBlockedHostname(host)) {
             return false
         }
 
-        // IPv6 literal checks (must contain at least two colons and only valid IPv6 hex/colon/dot chars)
+        // Canonical IPv6 literal checks without DNS lookup
         if (host.contains(':')) {
-            if (host.count { it == ':' } < 2 || !host.all { it in '0'..'9' || it in 'a'..'f' || it == ':' || it == '.' }) {
-                return false
-            }
-            if (host == "::1" || host == "::" || host.startsWith("0:0:0:0:0:0:0:1") || host.startsWith("0:0:0:0:0:0:0:0")) {
-                return false
-            }
-            if (host.startsWith("fe8") || host.startsWith("fe9") || host.startsWith("fea") || host.startsWith("feb")) {
-                return false // IPv6 link-local
-            }
-            if (host.startsWith("ff")) return false // IPv6 multicast
-            if (host.startsWith("fc") || host.startsWith("fd")) {
-                return allowLanHosts // IPv6 Unique Local Address (LAN)
-            }
-            if (host.startsWith("::ffff:")) {
-                val mappedV4 = host.removePrefix("::ffff:")
-                return isAllowedRepoHost(mappedV4, allowLanHosts)
-            }
-            return true
+            val ipv6Bytes = parseCanonicalIpv6Bytes(host) ?: return false
+            return isAllowedIpBytes(ipv6Bytes, allowLanHosts)
         }
 
-        // IPv4 literal checks
-        val v4Match = IPV4_REGEX.matchEntire(host)
-        if (v4Match != null) {
-            val octets = v4Match.groupValues.drop(1).map { it.toIntOrNull() ?: return false }
-            if (octets.any { it !in 0..255 }) return false
-            val a = octets[0]
-            val b = octets[1]
-            // Always blocked: 0.0.0.0/8, 127.0.0.0/8 (loopback), 169.254.0.0/16 (link-local / cloud metadata),
-            // 100.64.0.0/10 (CGNAT), 224.0.0.0+ (multicast/reserved)
-            if (a == 0 || a == 127 || a >= 224) return false
-            if (a == 169 && b == 254) return false
-            if (a == 100 && b in 64..127) return false
-
-            // RFC1918 private LAN ranges
-            val isRfc1918 = a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168)
-            if (isRfc1918) {
-                return allowLanHosts
-            }
-            return true
+        // Canonical IPv4 literal checks without DNS lookup
+        val ipv4Bytes = parseCanonicalIpv4Bytes(host)
+        if (ipv4Bytes != null) {
+            return isAllowedIpBytes(ipv4Bytes, allowLanHosts)
         }
 
-        // Reject hex/octal integer IP obfuscations (e.g. 0x7f000001 or 2130706433)
+        // Reject hex/octal/decimal integer IP obfuscations (e.g. 0x7f000001, 017700000001, 2130706433)
         if (host.all { it.isDigit() } || host.startsWith("0x")) {
             return false
         }
@@ -151,7 +335,12 @@ object RepoHostValidator {
         }
 
         val tld = labels.last()
-        val isLocalDomain = labels.size < 2 || tld in setOf("local", "lan", "internal", "home", "arpa", "corp", "intranet")
+        // Reject obfuscated multi-part IPv4 tricks (e.g. 0177.0.0.1, 0x7f.0.0.1, 127.1, 0x7f.0x1)
+        if (tld.all { it.isDigit() } || HEX_LABEL_REGEX.matches(tld)) {
+            return false
+        }
+
+        val isLocalDomain = labels.size < 2 || tld in LOCAL_TLDS
         if (isLocalDomain) {
             return allowLanHosts
         }

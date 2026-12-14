@@ -79,6 +79,11 @@ class UpdatesRepository(
         val useCustomFDroid = prefs.useCustomFDroidRepos.get() && prefs.readCustomFDroidReposSafe().any { it.enabled }
         val useGitSources = prefs.useGitHub.get() || prefs.useGitLab.get() || prefs.useCodeberg.get()
         val izzyHarvestReady = if (hasEnabledFDroidRepo && useGitSources) CompletableDeferred<Unit>() else null
+        val awaitHarvestReady: (suspend () -> Unit)? = if (izzyHarvestReady != null) {
+            { withTimeoutOrNull(harvestBarrierTimeoutMs) { izzyHarvestReady.await() } }
+        } else {
+            null
+        }
 
         val sourceChecks = mutableListOf<Pair<String, suspend (suspend (List<String>) -> Unit) -> SourceUpdateResult<AppUpdate>>>()
         if (prefs.useApkMirror.get()) {
@@ -111,26 +116,29 @@ class UpdatesRepository(
         }
         if (prefs.useGitHub.get()) {
             sourceChecks.add("GitHub" to { onBatchSuccess ->
-                if (izzyHarvestReady != null) {
-                    withTimeoutOrNull(harvestBarrierTimeoutMs) { izzyHarvestReady.await() }
-                }
-                gitHubRepository.updates(appsToCheck, onBatchSuccess).first()
+                gitHubRepository.updates(
+                    apps = appsToCheck,
+                    onBatchSuccess = onBatchSuccess,
+                    awaitHarvestReady = awaitHarvestReady
+                ).first()
             })
         }
         if (prefs.useGitLab.get()) {
             sourceChecks.add("GitLab" to { onBatchSuccess ->
-                if (izzyHarvestReady != null) {
-                    withTimeoutOrNull(harvestBarrierTimeoutMs) { izzyHarvestReady.await() }
-                }
-                gitLabRepository.updates(appsToCheck, onBatchSuccess).first()
+                gitLabRepository.updates(
+                    apps = appsToCheck,
+                    onBatchSuccess = onBatchSuccess,
+                    awaitHarvestReady = awaitHarvestReady
+                ).first()
             })
         }
         if (prefs.useCodeberg.get() && codebergRepository != null) {
             sourceChecks.add("Codeberg" to { onBatchSuccess ->
-                if (izzyHarvestReady != null) {
-                    withTimeoutOrNull(harvestBarrierTimeoutMs) { izzyHarvestReady.await() }
-                }
-                codebergRepository.updates(appsToCheck, onBatchSuccess).first()
+                codebergRepository.updates(
+                    apps = appsToCheck,
+                    onBatchSuccess = onBatchSuccess,
+                    awaitHarvestReady = awaitHarvestReady
+                ).first()
             })
         }
 

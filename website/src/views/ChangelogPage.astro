@@ -110,13 +110,13 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
       </div>
 
       <div class="cl-filter-bar" role="group" aria-label={cl.filterAria}>
-        <button type="button" class="cl-filter-chip is-active" data-cl-filter="all" aria-pressed="true">
+        <button type="button" class="cl-filter-chip is-active" data-cl-filter="all" aria-pressed="true" aria-controls="cl-months">
           {cl.filterAll}
         </button>
-        <button type="button" class="cl-filter-chip" data-cl-filter="feature" aria-pressed="false">
+        <button type="button" class="cl-filter-chip" data-cl-filter="feature" aria-pressed="false" aria-controls="cl-months">
           {cl.filterFeature}
         </button>
-        <button type="button" class="cl-filter-chip" data-cl-filter="patch" aria-pressed="false">
+        <button type="button" class="cl-filter-chip" data-cl-filter="patch" aria-pressed="false" aria-controls="cl-months">
           {cl.filterPatch}
         </button>
         <input
@@ -128,12 +128,15 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
         />
       </div>
 
-      <div class="cl-months" lang={clLang}>
+      <p id="cl-filter-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+      <p id="cl-empty-state" class="cl-empty-state" hidden>{cl.emptyState}</p>
+
+      <div class="cl-months" id="cl-months">
         {
           months.map((group, idx) => (
             <details class="cl-month" open={idx === 0}>
               <summary class="cl-month-head">
-                <h2>{group.month}</h2>
+                <h2 lang={clLang}>{group.month}</h2>
                 <div class="cl-month-right">
                   <span class="pill-badge pill-neutral mono">{group.releases.length} {cl.releasesWord}</span>
                   <svg class="cl-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -141,7 +144,7 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
                   </svg>
                 </div>
               </summary>
-              <div class="cl-releases">
+              <div class="cl-releases" lang={clLang}>
                 {group.releases.map((rel) => (
                   <article class="cl-card" data-cl-type={rel.isFeature ? 'feature' : 'patch'}>
                     <div class="cl-card-head">
@@ -183,26 +186,39 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
   <Footer lang={lang} subPath="changelog/" />
 </BaseLayout>
 
-<script is:inline>
+<script is:inline define:vars={{ clReleasesWord: cl.releasesWord, clEmptyMsg: cl.emptyState }}>
   (function () {
     var btns = document.querySelectorAll('[data-cl-filter]');
     var cards = document.querySelectorAll('.cl-card[data-cl-type]');
     var months = document.querySelectorAll('.cl-month');
     var searchIn = document.getElementById('cl-search-input');
+    var statusEl = document.getElementById('cl-filter-status');
+    var emptyEl = document.getElementById('cl-empty-state');
     var activeFilter = 'all';
 
-    function applyClFilter() {
+    function applyClFilter(announce) {
       var q = searchIn ? searchIn.value.trim().toLowerCase() : '';
+      var totalVisible = 0;
       cards.forEach(function (c) {
         var typeOk = activeFilter === 'all' || c.getAttribute('data-cl-type') === activeFilter;
         var textOk = !q || (c.textContent || '').toLowerCase().indexOf(q) !== -1;
-        c.hidden = !(typeOk && textOk);
+        var show = typeOk && textOk;
+        c.hidden = !show;
+        if (show) totalVisible++;
       });
       months.forEach(function (m) {
         var visible = m.querySelectorAll('.cl-card:not([hidden])').length;
         m.hidden = visible === 0;
         if ((activeFilter !== 'all' || q) && visible > 0) m.open = true;
       });
+      if (emptyEl) emptyEl.hidden = totalVisible > 0;
+      if (announce && statusEl) {
+        var msg = totalVisible === 0 ? clEmptyMsg : (totalVisible + ' ' + clReleasesWord);
+        statusEl.textContent = '';
+        requestAnimationFrame(function () {
+          statusEl.textContent = msg;
+        });
+      }
     }
 
     btns.forEach(function (btn) {
@@ -213,10 +229,19 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
           b.classList.toggle('is-active', isMatch);
           b.setAttribute('aria-pressed', String(isMatch));
         });
-        applyClFilter();
+        applyClFilter(true);
       });
     });
-    if (searchIn) searchIn.addEventListener('input', applyClFilter);
+    if (searchIn) {
+      var clTimer = null;
+      searchIn.addEventListener('input', function () {
+        applyClFilter(false);
+        clearTimeout(clTimer);
+        clTimer = setTimeout(function () {
+          applyClFilter(true);
+        }, 250);
+      });
+    }
   })();
 </script>
 
@@ -242,7 +267,7 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
     min-height: 44px;
     padding: 6px 14px;
     border-radius: var(--radius-pill);
-    border: 1px solid var(--outline);
+    border: 1px solid var(--control-border);
     background: var(--surface-low);
     color: var(--text-muted);
     font-size: 0.84rem;
@@ -258,14 +283,26 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
 
   .cl-search-input {
     margin-inline-start: auto;
+    flex: 1 1 180px;
+    min-width: 0;
     min-height: 44px;
     max-width: 100%;
     padding: 6px 14px;
     border-radius: var(--radius-pill);
-    border: 1px solid var(--outline);
+    border: 1px solid var(--control-border);
     background: var(--surface-low);
     color: var(--text);
     font-size: 0.84rem;
+  }
+
+  .cl-empty-state {
+    margin: 0 0 18px;
+    padding: 14px 18px;
+    border-radius: var(--radius-md);
+    background: var(--surface-low);
+    border: 1px solid var(--outline);
+    color: var(--text-muted);
+    font-weight: 600;
   }
 
   .cl-search-input:focus {
@@ -286,7 +323,9 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
     background: var(--surface-low);
     border: 1px solid var(--outline);
     border-radius: var(--radius-lg);
-    padding: 8px 22px 18px;
+    padding: 8px clamp(14px, 3vw, 22px) 18px;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .cl-month-head {
@@ -294,6 +333,8 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
     padding-block: 14px;
     cursor: pointer;
   }
@@ -335,7 +376,10 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
     background: var(--bg);
     border: 1px solid var(--outline);
     border-radius: var(--radius-md);
-    padding: 20px;
+    padding: clamp(14px, 3vw, 20px);
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .cl-card-head {
@@ -345,6 +389,10 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
     flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 12px;
+  }
+
+  .cl-card-head > div {
+    min-width: 0;
   }
 
   .cl-date {
@@ -397,6 +445,9 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .cl-banner-tag {
@@ -413,6 +464,15 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
     gap: 8px;
     color: var(--text-muted);
     line-height: 1.55;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .cl-list li {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .cl-list strong {

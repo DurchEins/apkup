@@ -7,7 +7,8 @@
     "copiedToast": "✓ In Zwischenablage kopiert",
     "shareTitle": "ApkUp — Multi-Quellen Android-App-Updater",
     "shareText": "ApkUp: Open-Source Android App-Updater für Google Play, F-Droid, GitHub & mehr – werbefrei & mit Shizuku.",
-    "devModeTitle": "⚡ ApkUp Entwicklermodus"
+    "devModeTitle": "⚡ ApkUp Entwicklermodus",
+    "closeHudAria": "Entwickler-HUD schließen"
   },
   "nav": {
     "homeAria": "ApkUp Startseite",
@@ -213,7 +214,7 @@
       },
       "playstore": {
         "tag": "Anonymes Delta",
-        "desc": "Anonyme Sitzungs-Tokens über Aurora Dispenser mit minimiertem Geräteprofil – ganz ohne Google-Konto."
+        "desc": "Direkte anonyme Play-Store-Sitzungen auf dem Gerät (ohne externen Dispenser-Server) mit minimiertem Geräteprofil – ganz ohne Google-Konto."
       },
       "selfupdater": {
         "tag": "SHA256SUMS + Beta",
@@ -250,7 +251,7 @@
         },
         "playstore": {
           "source": "Google Play Store",
-          "msg": "Anonym unterstützt – prüft kompatible Updates über Aurora Dispenser ganz ohne Google-Konto."
+          "msg": "Anonym unterstützt – prüft kompatible Updates direkt auf dem Gerät ohne Google-Konto oder externen Dispenser-Server."
         },
         "custom": {
           "source": "Eigener Host",
@@ -371,7 +372,7 @@
       },
       {
         "q": "Benötigt die Google-Play-Store-Prüfung mein Google-Konto?",
-        "a": "Nein. ApkUp nutzt anonyme Sitzungs-Tokens des Community-Aurora-Dispensers zusammen mit einem minimierten Geräteprofil (CPU-ABI, Android-SDK, Displaydichte und Sprache) – ganz ohne persönliches Google-Konto."
+        "a": "Nein. ApkUp erzeugt anonyme Play-Store-Sitzungen direkt auf dem Gerät (kein externer Dispenser-Server sieht deine Anfragen) zusammen mit einem datensparsamen Geräteprofil (CPU-ABI, Android-SDK, Displaydichte und Sprache), um kompatible Updates ganz ohne persönliche Anmeldung abzurufen."
       },
       {
         "q": "Wie schützt mich ApkUp vor manipulierten oder inkompatiblen APKs?",
@@ -396,7 +397,8 @@
     "closeAria": "QR-Dialog schließen",
     "whatsNewPrefix": "Was ist neu in",
     "fullChangelog": "Zum Changelog →",
-    "hint": "Verweist automatisch auf das aktuellste signierte GitHub-Release-APK."
+    "hint": "Verweist automatisch auf das aktuellste signierte GitHub-Release-APK.",
+    "svgAria": "ApkUp Download-QR-Code"
   },
   "downloadsPage": {
     "title": "Downloads, Mirrors & SHA-256-Prüfung — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Patch & Bugfix",
     "searchPlaceholder": "Changelog filtern…",
     "searchAria": "Changelog filtern",
-    "releasesWord": "Releases"
+    "releasesWord": "Releases",
+    "emptyState": "Keine passenden Releases gefunden."
   },
   "comparePage": {
     "title": "Warum ApkUp? Vergleich & Quellen-Check — ApkUp",
@@ -625,7 +628,7 @@
     "s2Items": [
       "Beim Erststart erscheint der Dialog zur Quellenauswahl – vorher finden null externe Netzwerkabfragen statt.",
       "F-Droid- & IzzyOnDroid-Indizes werden lokal auf dem Gerät abgeglichen, ohne deine App-Liste zu senden.",
-      "Google-Play-Prüfungen nutzen anonyme Aurora-Dispenser-Tokens mit minimiertem Geräteprofil – ohne Google-Konto."
+      "Google-Play-Prüfungen erzeugen anonyme Sitzungen direkt auf dem Gerät ohne externen Dispenser-Server und mit minimiertem Kompatibilitätsprofil – ganz ohne persönliches Google-Konto."
     ],
     "s3Title": "3. Verschlüsselter lokaler Speicher & Open Source",
     "s3Body": "Alle Einstellungen, Verknüpfungen und optionalen Tokens werden per Google Tink (AES-256-GCM) im Android Keystore verschlüsselt. Cloud-Backups und Klartext-HTTP sind deaktiviert.",
@@ -853,7 +856,8 @@
     "copied": "Kopiert ✓",
     "backUnknownBtn": "← Unbekannte-Apps-Guide",
     "generalWikiBtn": "Allgemeines Wiki →",
-    "quickJump": "Zur 24h-Sperre ↓"
+    "quickJump": "Zur 24h-Sperre ↓",
+    "breadcrumbAria": "Brotkrümelnavigation"
   },
   "wikiPage": {
     "title": "Wiki & Anleitungen — ApkUp",
@@ -969,7 +973,7 @@
           },
           {
             "col1": "Google Play Store",
-            "col2": "Anonymes Aurora-Dispenser-Token (kein Google-Konto)",
+            "col2": "Direkte anonyme Sitzung auf dem Gerät (kein Google-Login, kein Dispenser-Server)",
             "col3": "Minimiertes Geräteprofil (ABI, SDK, Dichte, Sprache) & HTTP-429-Schutz"
           }
         ]
@@ -1150,7 +1154,7 @@
           },
           {
             "col1": "Google Play HTTP 429",
-            "col2": "Kurzzeitiges Rate-Limit des anonymen Aurora-Dispensers",
+            "col2": "Kurzzeitiges anonymes Play-Store-Rate-Limit",
             "col3": "ApkUp wartet automatisch kurz ab und erneuert das anonyme Sitzungs-Token selbstständig"
           },
           {
@@ -1277,7 +1281,8 @@
         "title": "Lizenzen & Hinweise zu Drittanbieter-Software",
         "lead": "Was GPL-3.0-or-later bedeutet, welche Rechte aus dem übernommenen APKUpdater-Code gelten, wie schwache Copyleft-Lizenzen wirken und welche Hinweise zu Bibliotheken nötig sind."
       }
-    }
+    },
+    "tocNavAria": "Wiki-Inhaltsverzeichnis"
   },
   "accessibilityPage": {
     "title": "Barrierefreiheitserklärung — ApkUp",

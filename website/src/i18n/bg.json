@@ -7,7 +7,8 @@
     "copiedToast": "✓ Копирано в клипборда",
     "shareTitle": "ApkUp — Мултиизточников Android обновявач на приложения",
     "shareText": "ApkUp: Android обновявач на приложения с отворен код за Google Play, F-Droid, GitHub и др. — без реклами и с поддръжка на Shizuku.",
-    "devModeTitle": "⚡ ApkUp режим за разработчици"
+    "devModeTitle": "⚡ ApkUp режим за разработчици",
+    "closeHudAria": "Затваряне на панела за разработчици"
   },
   "nav": {
     "homeAria": "Начална страница на ApkUp",
@@ -396,7 +397,8 @@
     "closeAria": "Затвори QR диалога",
     "whatsNewPrefix": "Какво е новото в",
     "fullChangelog": "Пълен списък с промени →",
-    "hint": "Води директно към най-новия подписан APK в GitHub Releases."
+    "hint": "Води директно към най-новия подписан APK в GitHub Releases.",
+    "svgAria": "QR код за изтегляне на ApkUp"
   },
   "downloadsPage": {
     "title": "Изтегляния, огледала и SHA-256 проверка — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Кръпка и поправка",
     "searchPlaceholder": "Филтриране на промените…",
     "searchAria": "Филтриране на промените",
-    "releasesWord": "издания"
+    "releasesWord": "издания",
+    "emptyState": "Няма намерени съвпадащи издания."
   },
   "comparePage": {
     "title": "Защо ApkUp? Сравнение и проверка на източници — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Копирано ✓",
     "backUnknownBtn": "← Ръководство за неизвестни приложения",
     "generalWikiBtn": "Общо Wiki →",
-    "quickJump": "Към 24ч блокировка ↓"
+    "quickJump": "Към 24ч блокировка ↓",
+    "breadcrumbAria": "Навигационна пътека"
   },
   "wikiPage": {
     "title": "Wiki и ръководства — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Лицензиране и бележки на трети страни",
         "lead": "GPL-3.0-or-later, наследеният код от APKUpdater, практически примери за слаби copyleft лицензи и какво трябва да предоставят разпространителите за зависимостите."
       }
-    }
+    },
+    "tocNavAria": "Съдържание на уикито"
   },
   "accessibilityPage": {
     "title": "Декларация за достъпност — ApkUp",

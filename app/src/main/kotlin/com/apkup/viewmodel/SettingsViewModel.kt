@@ -9,6 +9,7 @@ import com.apkup.R
 import com.apkup.data.fdroid.FDroidRepoConfig
 import com.apkup.data.obtainium.ObtainiumImportPreview
 import com.apkup.data.obtainium.ObtainiumManager
+import com.apkup.data.obtainium.ObtainiumWatchedSourceType
 import com.apkup.data.repomapping.ReleaseAssetFilter
 import com.apkup.data.repomapping.RepoBinding
 import com.apkup.data.snack.TextSnack
@@ -24,6 +25,7 @@ import com.apkup.data.ui.IgnoredVersionEntry
 import com.apkup.data.ui.ShizukuSetupStatus
 import com.apkup.data.ui.SourcePriorityKeys
 import com.apkup.data.ui.WatchedAppEntry
+import com.apkup.data.ui.isPersistableStoreOrigin
 import com.apkup.prefs.Prefs
 import com.apkup.repository.RepoHostValidator
 import com.apkup.repository.RepoMappingManager
@@ -1413,7 +1415,7 @@ class SettingsViewModel(
 			}
 			config.originalInstallOrigins?.let { rawOrigins ->
 				val validOrigins = com.apkup.data.ui.InstallOrigin.entries
-					.filter { it != com.apkup.data.ui.InstallOrigin.SIDELOAD }
+					.filter { it.isPersistableStoreOrigin() }
 					.mapTo(HashSet()) { it.name }
 				val safeOrigins = rawOrigins.entries.mapNotNull { (pkg, originName) ->
 					val cleanPkg = (pkg as String?)?.trim().orEmpty()
@@ -1665,7 +1667,15 @@ class SettingsViewModel(
 			importedMappingsCount += preview.matchedInstalledBindings.size
 		}
 
-		val selectedWatched = preview.uninstalledCandidateApps.filter { it.packageName in selectedWatchedPackages }
+		val installedPkgsInPreview = buildSet {
+			addAll(preview.matchedInstalledBindings.keys)
+			preview.matchedFDroidInstalledApps.forEach { add(it.packageName) }
+			preview.matchedIzzyInstalledApps.forEach { add(it.packageName) }
+		}
+		val selectedWatched = preview.uninstalledCandidateApps
+			.filter { it.packageName in selectedWatchedPackages && it.packageName !in installedPkgsInPreview }
+		var enableFDroidForWatched = preview.enableOfficialFDroid
+		var enableIzzyForWatched = preview.enableIzzyOnDroid
 		for (candidate in selectedWatched) {
 			prefs.addWatchedApp(
 				WatchedAppEntry(
@@ -1674,7 +1684,12 @@ class SettingsViewModel(
 					addedAtMillis = System.currentTimeMillis()
 				)
 			)
-			newBindings[candidate.packageName] = candidate.binding
+			candidate.binding?.let { newBindings[candidate.packageName] = it }
+			when (candidate.sourceType) {
+				ObtainiumWatchedSourceType.FDROID_OFFICIAL -> enableFDroidForWatched = true
+				ObtainiumWatchedSourceType.IZZYONDROID -> enableIzzyForWatched = true
+				ObtainiumWatchedSourceType.GIT_FORGE -> Unit
+			}
 			importedWatchedCount++
 		}
 
@@ -1712,13 +1727,13 @@ class SettingsViewModel(
 			}
 		}
 
-		if (preview.enableOfficialFDroid) {
+		if (enableFDroidForWatched) {
 			if (!prefs.useIzzyOnDroid.get()) {
 				prefs.useIzzyOnDroid.put(true)
 			}
 			prefs.setFDroidRepoEnabled(com.apkup.data.fdroid.FDroidRepoConfig.ID_FDROID_OFFICIAL, true)
 		}
-		if (preview.enableIzzyOnDroid) {
+		if (enableIzzyForWatched) {
 			if (!prefs.useIzzyOnDroid.get()) {
 				prefs.useIzzyOnDroid.put(true)
 			}
@@ -1729,7 +1744,9 @@ class SettingsViewModel(
 			if (importInstalledMappings) {
 				addAll(preview.matchedInstalledBindings.keys)
 			}
-			addAll(selectedWatchedPackages)
+			addAll(preview.matchedFDroidInstalledApps.map { it.packageName })
+			addAll(preview.matchedIzzyInstalledApps.map { it.packageName })
+			addAll(selectedWatched.map { it.packageName })
 		}
 		preview.preReleasePackages
 			.filter { it in importedPreReleasePkgs }
@@ -1737,7 +1754,7 @@ class SettingsViewModel(
 				prefs.setAppPreReleaseOverride(pkg, com.apkup.data.ui.PreReleaseOverride.ALLOW)
 			}
 
-		val enabledStoreCount = (if (preview.enableOfficialFDroid) 1 else 0) + (if (preview.enableIzzyOnDroid) 1 else 0)
+		val enabledStoreCount = (if (enableFDroidForWatched) 1 else 0) + (if (enableIzzyForWatched) 1 else 0)
 		val totalReposImported = importedReposCount + enabledStoreCount
 		val summaryMsg = stringer?.get(
 			R.string.obtainium_import_success_summary,
@@ -1763,6 +1780,22 @@ class SettingsViewModel(
 			if (success) com.apkup.data.snack.SnackVisualType.SUCCESS else com.apkup.data.snack.SnackVisualType.ERROR
 		)
 	}
+
+	fun buildObtainiumDiagnosticReportJson(
+		preview: ObtainiumImportPreview,
+		rawErrorLogs: List<String> = emptyList()
+	): String = ObtainiumManager.buildImportDiagnosticReportJson(
+		preview = preview,
+		rawErrorLogs = rawErrorLogs
+	)
+
+	fun buildStarredDiagnosticReportJson(
+		fetchResults: List<StarredFetchResult>,
+		rawErrorLogs: List<String> = emptyList()
+	): String = StarredReposManager.buildStarredDiagnosticReportJson(
+		fetchResults = fetchResults,
+		rawErrorLogs = rawErrorLogs
+	)
 
 	private fun readForgeToken(forge: StarredForge): String = when (forge) {
 		StarredForge.GITHUB -> prefs.githubToken.get()

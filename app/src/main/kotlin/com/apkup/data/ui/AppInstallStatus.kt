@@ -1,6 +1,8 @@
 package com.apkup.data.ui
 
 import android.content.pm.PackageInstaller
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 
 enum class InstallFailureReason {
 	SIGNATURE_MISMATCH,
@@ -9,6 +11,7 @@ enum class InstallFailureReason {
 	INTEGRITY_PACKAGE_MISMATCH,
 	INTEGRITY_DOWNGRADE,
 	COMPATIBILITY_ERROR,
+	LOW_TARGET_SDK_BLOCKED,
 	SAVE_APK_FAILED,
 	ABORTED,
 	STORAGE_FULL,
@@ -38,7 +41,8 @@ data class UpdateFailure(
 	val userMessage: String?,
 	val technicalDetail: String?,
 	val isSaveOnly: Boolean = false,
-	val timestampMs: Long = System.currentTimeMillis()
+	val timestampMs: Long = System.currentTimeMillis(),
+	val retryCount: Int = 0
 ) {
 	val stableKey: String
 		get() = packageName.trim().ifBlank { "id:$updateId" }
@@ -74,6 +78,8 @@ internal fun resolveInstallFailureReason(
 			msg.contains("INSTALL_FAILED_SHARED_USER_INCOMPATIBLE", ignoreCase = true) ||
 			msg.contains("signatures do not match", ignoreCase = true) ||
 			status == PackageInstaller.STATUS_FAILURE_CONFLICT -> InstallFailureReason.SIGNATURE_MISMATCH
+		msg.contains("INSTALL_FAILED_DEPRECATED_SDK_VERSION", ignoreCase = true) ||
+			msg.contains("deprecated target sdk", ignoreCase = true) -> InstallFailureReason.LOW_TARGET_SDK_BLOCKED
 		status == PackageInstaller.STATUS_FAILURE_ABORTED -> InstallFailureReason.ABORTED
 		status == PackageInstaller.STATUS_FAILURE_STORAGE -> InstallFailureReason.STORAGE_FULL
 		else -> InstallFailureReason.GENERIC
@@ -83,7 +89,8 @@ internal fun resolveInstallFailureReason(
 internal fun applyInstallStatusToFailures(
 	current: Map<String, UpdateFailure>,
 	status: AppInstallStatus,
-	updates: List<AppUpdate>
+	updates: List<AppUpdate>,
+	retryingKeys: Set<String> = emptySet()
 ): Map<String, UpdateFailure> {
 	if (status.success) {
 		if (current.isEmpty()) return current
@@ -106,8 +113,18 @@ internal fun applyInstallStatusToFailures(
 	val resolvedPackage = status.packageName.ifBlank { matchedUpdate?.packageName.orEmpty() }
 	val resolvedName = status.appName.ifBlank { matchedUpdate?.name.orEmpty() }
 	val resolvedSource = status.sourceName.ifBlank { matchedUpdate?.source?.name.orEmpty() }
+	val resolvedUpdateId = status.id.takeIf { it != 0 } ?: (matchedUpdate?.id ?: 0)
+	val candidateKey = resolvedPackage.trim().ifBlank { "id:$resolvedUpdateId" }
+	val previousFailure = current[candidateKey]
+		?: if (resolvedUpdateId != 0) current["id:$resolvedUpdateId"] else null
+	val previousRetryCount = previousFailure?.retryCount ?: 0
+	val nextRetryCount = if (candidateKey in retryingKeys || (resolvedUpdateId != 0 && "id:$resolvedUpdateId" in retryingKeys)) {
+		previousRetryCount + 1
+	} else {
+		previousRetryCount
+	}
 	val failure = UpdateFailure(
-		updateId = status.id.takeIf { it != 0 } ?: (matchedUpdate?.id ?: 0),
+		updateId = resolvedUpdateId,
 		packageName = resolvedPackage,
 		appName = resolvedName,
 		sourceName = resolvedSource,
@@ -115,7 +132,8 @@ internal fun applyInstallStatusToFailures(
 		userMessage = status.userMessage?.takeIf { it.isNotBlank() },
 		technicalDetail = status.technicalDetail?.takeIf { it.isNotBlank() },
 		isSaveOnly = status.isSaveOnly,
-		timestampMs = status.timestampMs
+		timestampMs = status.timestampMs,
+		retryCount = nextRetryCount
 	)
 	val next = current.toMutableMap()
 	// Remove any legacy id-only entry for the same update if packageName is now known
@@ -162,4 +180,96 @@ internal fun resolveJumpToErrorAction(
 		}
 	}
 	return JumpToErrorAction.OpenFailureSheet(ordered)
+}
+
+internal fun resolveWikiUrlForInstallFailure(failure: UpdateFailure): String? {
+	return when (failure.reason) {
+		InstallFailureReason.ABORTED,
+		InstallFailureReason.STORAGE_FULL -> null
+		InstallFailureReason.LOW_TARGET_SDK_BLOCKED ->
+			"https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation"
+		InstallFailureReason.SIGNATURE_MISMATCH ->
+			"https://github.com/DurchEins/apkup/wiki/Troubleshooting-Source-Errors#signature-conflicts"
+		InstallFailureReason.INTEGRITY_INVALID_ARCHIVE,
+		InstallFailureReason.INTEGRITY_HASH_MISMATCH,
+		InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH,
+		InstallFailureReason.INTEGRITY_DOWNGRADE -> {
+			if (failure.sourceName.contains("apkmirror", ignoreCase = true)) {
+				"https://github.com/DurchEins/apkup/wiki/Update-Sources,-Repository-Linking-&-Signature-Protection#23-direct-apkmirror-resolution--hardened-apkm-split-extraction"
+			} else {
+				"https://github.com/DurchEins/apkup/wiki/Troubleshooting-Source-Errors#diagnostic-checklist"
+			}
+		}
+		InstallFailureReason.COMPATIBILITY_ERROR,
+		InstallFailureReason.SAVE_APK_FAILED,
+		InstallFailureReason.GENERIC -> {
+			val combined = "${failure.userMessage.orEmpty()} ${failure.technicalDetail.orEmpty()}".lowercase()
+			when {
+				combined.contains("shizuku") ->
+					"https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation"
+				combined.contains("play protect") ||
+					combined.contains("24h") ||
+					combined.contains("verification_failure") ->
+					"https://github.com/DurchEins/apkup/wiki/Google-24h-Lock-&-Keep-Android-Open"
+				combined.contains("unknown apps") ||
+					combined.contains("unbekannte apps") ||
+					combined.contains("request_install_packages") ->
+					"https://github.com/DurchEins/apkup/wiki/Installing-Unknown-Apps"
+				else ->
+					"https://github.com/DurchEins/apkup/wiki/Troubleshooting-Source-Errors#diagnostic-checklist"
+			}
+		}
+	}
+}
+
+internal fun shouldShowReportIssueButton(failure: UpdateFailure): Boolean =
+	failure.retryCount >= 2 &&
+		failure.reason != InstallFailureReason.ABORTED &&
+		failure.reason != InstallFailureReason.STORAGE_FULL &&
+		failure.reason != InstallFailureReason.SIGNATURE_MISMATCH &&
+		failure.reason != InstallFailureReason.LOW_TARGET_SDK_BLOCKED
+
+internal fun buildGitHubIssueUrlForInstallFailure(
+	failure: UpdateFailure,
+	appVersion: String,
+	androidRelease: String,
+	sdkInt: Int
+): String {
+	val appLabel = failure.appName.ifBlank { failure.packageName.ifBlank { "Update #${failure.updateId}" } }
+	val title = "[Bug] Install failure (${failure.reason.name}) for $appLabel"
+	val safeDetail = failure.technicalDetail.orEmpty().trim().take(400)
+	val safeMsg = failure.userMessage.orEmpty().trim().take(250)
+	val body = buildString {
+		appendLine("### Failure Summary")
+		appendLine("- **App:** $appLabel")
+		if (failure.packageName.isNotBlank()) appendLine("- **Package:** ${failure.packageName}")
+		if (failure.sourceName.isNotBlank()) appendLine("- **Source:** ${failure.sourceName}")
+		appendLine("- **Reason:** ${failure.reason.name}")
+		appendLine("- **Retries:** ${failure.retryCount}")
+		if (appVersion.isNotBlank()) appendLine("- **ApkUp Version:** $appVersion")
+		if (androidRelease.isNotBlank() || sdkInt > 0) {
+			appendLine("- **Android:** $androidRelease (API $sdkInt)")
+		}
+		if (safeMsg.isNotEmpty()) {
+			appendLine()
+			appendLine("### Message")
+			appendLine(safeMsg)
+		}
+		if (safeDetail.isNotEmpty()) {
+			appendLine()
+			appendLine("### Technical Detail")
+			appendLine("```")
+			appendLine(safeDetail)
+			appendLine("```")
+		}
+	}.trim()
+
+	fun encodeParam(value: String): String =
+		URLEncoder.encode(value, StandardCharsets.UTF_8.name()).replace("+", "%20")
+
+	return "https://github.com/DurchEins/apkup/issues/new" +
+		"?template=bug_report.yml" +
+		"&labels=bug" +
+		"&title=${encodeParam(title)}" +
+		"&body=${encodeParam(body)}"
 }

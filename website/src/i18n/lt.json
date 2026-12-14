@@ -7,7 +7,8 @@
     "copiedToast": "✓ Nukopijuota į iškarpinę",
     "shareTitle": "ApkUp — Kelių šaltinių Android programų atnaujinimo įrankis",
     "shareText": "ApkUp: atvirojo kodo Android programų atnaujinimo įrankis Google Play, F-Droid, GitHub ir kt. — be reklamų ir paruoštas Shizuku.",
-    "devModeTitle": "⚡ ApkUp kūrėjo režimas"
+    "devModeTitle": "⚡ ApkUp kūrėjo režimas",
+    "closeHudAria": "Uždaryti kūrėjo skydelį"
   },
   "nav": {
     "homeAria": "ApkUp pradžia",
@@ -396,7 +397,8 @@
     "closeAria": "Uždaryti QR dialogo langą",
     "whatsNewPrefix": "Kas naujo versijoje",
     "fullChangelog": "Visas pakeitimų sąrašas →",
-    "hint": "Nukreipia tiesiogiai į naujausią pasirašytą GitHub Release APK."
+    "hint": "Nukreipia tiesiogiai į naujausią pasirašytą GitHub Release APK.",
+    "svgAria": "ApkUp atsisiuntimo QR kodas"
   },
   "downloadsPage": {
     "title": "Atsisiuntimai, veidrodžiai ir SHA-256 patikra — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Pataisa ir taisymas",
     "searchPlaceholder": "Filtruoti pakeitimų žurnalą…",
     "searchAria": "Filtruoti pakeitimų žurnalą",
-    "releasesWord": "leidimai"
+    "releasesWord": "leidimai",
+    "emptyState": "Atitinkančių leidimų nerasta."
   },
   "comparePage": {
     "title": "Kodėl ApkUp? Palyginimas ir šaltinių tikrintuvas — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Nukopijuota ✓",
     "backUnknownBtn": "← Nežinomų programų vadovas",
     "generalWikiBtn": "Bendrasis Wiki →",
-    "quickJump": "24 val. sprendimas ↓"
+    "quickJump": "24 val. sprendimas ↓",
+    "breadcrumbAria": "Naršymo kelias"
   },
   "wikiPage": {
     "title": "Wiki ir vadovai — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Licencijavimas ir trečiųjų šalių pranešimai",
         "lead": "GPL-3.0-or-later, paveldėtas APKUpdater kodas, praktiniai silpno copyleft licencijų pavyzdžiai ir ką platintojai turi pateikti dėl priklausomybių."
       }
-    }
+    },
+    "tocNavAria": "Wiki turinys"
   },
   "accessibilityPage": {
     "title": "Prieinamumo pareiškimas — ApkUp",

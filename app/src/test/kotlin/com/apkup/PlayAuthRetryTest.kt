@@ -2,14 +2,15 @@ package com.apkup
 
 import com.apkup.repository.executeWithPlayDeliveryRetry
 import com.apkup.repository.isPlayRateLimited
-import com.apkup.repository.requestTokenDispenserWithRetry
 import com.apkup.repository.requestWithUnauthorizedRetry
+import com.apkup.repository.requestWithUnauthorizedRetrySuspend
 import com.apkup.repository.shouldRefreshPlayAuth
 import com.apkup.prefs.StoredPlaySession
+import com.aurora.gplayapi.PlayException
 import com.aurora.gplayapi.device.DeviceRegistry
 import com.aurora.gplayapi.model.AppFile
-import com.aurora.gplayapi.net.HttpResponse
 import com.aurora.gplayapi.session.AnonymousSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -108,38 +109,70 @@ class PlayAuthRetryTest {
     }
 
     @Test
-    fun tokenDispenserRetriesOnHttp502WithExponentialBackoffAndSucceeds() {
-        val backoffDelays = mutableListOf<Long>()
-        var attempts = 0
+    fun suspendUnauthorizedAndRateLimitedRequestsRefreshAuthWithFailedSessionAndRetryOnce() = runBlocking {
+        var responseCode = 429
+        var refreshCount = 0
+        var requestCount = 0
+        var observedFailedAuth: String? = null
 
-        val session = requestTokenDispenserWithRetry(
-            maxAttempts = 3,
-            initialDelayMs = 400L,
-            sleep = { backoffDelays += it },
-            request = {
-                attempts++
-                if (attempts < 3) {
-                    HttpResponse(
-                        code = 502,
-                        body = ByteArray(0),
-                        headers = emptyMap(),
-                        message = "Bad Gateway"
-                    )
-                } else {
-                    HttpResponse(
-                        code = 200,
-                        body = "ok-session".toByteArray(),
-                        headers = emptyMap(),
-                        message = "OK"
-                    )
-                }
+        val result = requestWithUnauthorizedRetrySuspend(
+            initialAuth = "stale-session",
+            responseCode = { responseCode },
+            refreshAuth = { failedAuth ->
+                refreshCount++
+                observedFailedAuth = failedAuth
+                "fresh-session"
             },
-            parse = { String(it) }
+            request = { auth ->
+                requestCount++
+                if (auth == "stale-session") throw PlayException.RateLimited(429, "HTTP 429")
+                responseCode = 200
+                "ok-session"
+            }
         )
 
-        assertEquals("ok-session", session)
-        assertEquals(3, attempts)
-        assertEquals(listOf(400L, 800L), backoffDelays)
+        assertEquals("ok-session", result)
+        assertEquals("stale-session", observedFailedAuth)
+        assertEquals(1, refreshCount)
+        assertEquals(2, requestCount)
+    }
+
+    @Test
+    fun suspendNonAuthFailureAndCancellationDoNotRefreshAuth() = runBlocking {
+        var refreshCount = 0
+        val serverFailure = IOException("bad gateway")
+
+        val thrownIo = assertThrows(IOException::class.java) {
+            runBlocking {
+                requestWithUnauthorizedRetrySuspend(
+                    initialAuth = "current",
+                    responseCode = { 502 },
+                    refreshAuth = {
+                        refreshCount++
+                        "fresh"
+                    },
+                    request = { throw serverFailure }
+                )
+            }
+        }
+        assertEquals(serverFailure, thrownIo)
+        assertEquals(0, refreshCount)
+
+        val cancelled = assertThrows(CancellationException::class.java) {
+            runBlocking {
+                requestWithUnauthorizedRetrySuspend(
+                    initialAuth = "current",
+                    responseCode = { 401 },
+                    refreshAuth = {
+                        refreshCount++
+                        "fresh"
+                    },
+                    request = { throw CancellationException("cancelled") }
+                )
+            }
+        }
+        assertEquals("cancelled", cancelled.message)
+        assertEquals(0, refreshCount)
     }
 
     @Test

@@ -8,6 +8,7 @@ import SourcesAndSilent from '../components/SourcesAndSilent.astro';
 import DownloadsAndSupport from '../components/DownloadsAndSupport.astro';
 import PermissionsSection from '../components/PermissionsSection.astro';
 import FaqAndFooter from '../components/FaqAndFooter.astro';
+import Footer from '../components/Footer.astro';
 import QrModal from '../components/QrModal.astro';
 import { SITE } from '../data/content';
 import {
@@ -101,6 +102,7 @@ const homeSchemas = [
     <PermissionsSection lang={lang} />
     <FaqAndFooter lang={lang} />
   </main>
+  <Footer lang={lang} subPath="" />
   <QrModal lang={lang} />
 
   <script is:inline>

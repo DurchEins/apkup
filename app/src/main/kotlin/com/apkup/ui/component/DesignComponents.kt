@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -75,6 +76,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -85,6 +87,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.apkup.R
 import com.apkup.ui.theme.ApkUpTheme
@@ -531,6 +534,8 @@ fun ApkUpSplitActionButton(
 	menuContentDescription: String? = null
 ) {
 	var expanded by remember { mutableStateOf(false) }
+	val isLargeFont = LocalConfiguration.current.fontScale >= 1.3f
+	val minButtonHeight = if (isLargeFont || ApkUpTheme.isAccessibleUi) 48.dp else 40.dp
 	val leadingShape = RoundedCornerShape(
 		topStart = 24.dp,
 		bottomStart = 24.dp,
@@ -558,7 +563,9 @@ fun ApkUpSplitActionButton(
 					contentColor = MaterialTheme.colorScheme.onPrimary
 				),
 				contentPadding = PaddingValues(start = 14.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-				modifier = Modifier.height(40.dp)
+				modifier = Modifier
+					.weight(1f, fill = false)
+					.heightIn(min = minButtonHeight)
 			) {
 				Icon(
 					painter = painterResource(iconRes),
@@ -570,7 +577,8 @@ fun ApkUpSplitActionButton(
 					text = label,
 					style = MaterialTheme.typography.labelMedium,
 					fontWeight = FontWeight.Bold,
-					maxLines = 1
+					maxLines = if (isLargeFont) 2 else 1,
+					overflow = TextOverflow.Ellipsis
 				)
 			}
 
@@ -585,7 +593,7 @@ fun ApkUpSplitActionButton(
 				contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
 				modifier = Modifier
 					.minimumInteractiveComponentSize()
-					.height(40.dp)
+					.heightIn(min = minButtonHeight)
 					.then(
 						if (menuContentDescription != null) {
 							Modifier.semantics { contentDescription = menuContentDescription }

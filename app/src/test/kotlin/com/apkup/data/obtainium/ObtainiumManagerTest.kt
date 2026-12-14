@@ -216,7 +216,7 @@ class ObtainiumManagerTest {
         assertTrue(preview.matchedInstalledBindings.containsKey("org.schabi.newpipe"))
         assertEquals(1, preview.uninstalledCandidateApps.size)
         assertEquals("nodomain.freeyourgadget.gadgetbridge", preview.uninstalledCandidateApps.first().packageName)
-        assertTrue(preview.uninstalledCandidateApps.first().binding.isCodeberg)
+        assertTrue(preview.uninstalledCandidateApps.first().binding?.isCodeberg == true)
         assertEquals(1, preview.detectedFDroidRepos.size)
         assertEquals("https://repo.example.org/android/fdroid/repo", preview.detectedFDroidRepos.first().baseUrl)
         assertEquals(validFp64, preview.detectedFDroidRepos.first().fingerprint)

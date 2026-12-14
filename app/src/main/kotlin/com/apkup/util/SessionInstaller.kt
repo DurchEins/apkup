@@ -89,7 +89,9 @@ class SessionInstaller internal constructor(
     private val shizukuBridgeOverride: ShizukuBridge? = null,
     private val packageInstallerFallbackOverride: (suspend (Int, String, List<InstallPart>) -> Boolean)? = null,
     private val onFallbackNotice: ((Int) -> Unit)? = null,
-    private val rootInstallerOverride: RootInstaller? = null
+    private val rootInstallerOverride: RootInstaller? = null,
+    private val deviceSdkIntOverride: Int? = null,
+    private val targetSdkResolverOverride: ((List<InstallPart>) -> Int?)? = null
 ) {
     constructor(
         context: Context,
@@ -106,7 +108,9 @@ class SessionInstaller internal constructor(
         shizukuBridgeOverride = null,
         packageInstallerFallbackOverride = null,
         onFallbackNotice = null,
-        rootInstallerOverride = null
+        rootInstallerOverride = null,
+        deviceSdkIntOverride = null,
+        targetSdkResolverOverride = null
     )
 
     companion object {
@@ -432,6 +436,10 @@ class SessionInstaller internal constructor(
 
             pendingShizukuFallbackRes?.let { notifyShizukuFallback(it) }
 
+            if (blockIfLowTargetSdkForStandardInstaller(id, packageName, verifiedParts, showSnack = true)) {
+                return false
+            }
+
             val fallbackOverride = packageInstallerFallbackOverride
             if (fallbackOverride != null) {
                 val result = fallbackOverride(id, packageName, verifiedParts)
@@ -584,6 +592,66 @@ class SessionInstaller internal constructor(
             Log.w("SessionInstaller", "Root installation failed for $packageName: ${rootResult.details}")
         }
         return null
+    }
+
+    private fun resolveBaseTargetSdk(parts: List<InstallPart>): Int? {
+        targetSdkResolverOverride?.invoke(parts)?.let { return it }
+        val ctx = context ?: return null
+        val apkFiles = parts.mapNotNull { it.backingFile }.filter { it.isFile && it.length() > 0L }
+        if (apkFiles.isEmpty()) return null
+        return ApkCompatibilityChecker.extractBaseTargetSdk(ctx, apkFiles).takeIf { it > 0 }
+    }
+
+    private fun evaluateStandardInstallerTargetSdkBlockForParts(
+        parts: List<InstallPart>
+    ): StandardInstallerTargetSdkBlock? {
+        val targetSdk = resolveBaseTargetSdk(parts) ?: return null
+        val deviceSdkInt = deviceSdkIntOverride ?: Build.VERSION.SDK_INT
+        return ApkCompatibilityChecker.evaluateStandardInstallerTargetSdkBlock(
+            targetSdk = targetSdk,
+            deviceSdkInt = deviceSdkInt,
+            usingPrivilegedBypassInstaller = false
+        )
+    }
+
+    private fun buildLowTargetSdkTechnicalDetail(block: StandardInstallerTargetSdkBlock): String =
+        "Standard PackageInstaller blocked low targetSdk=${block.targetSdk} on API ${block.deviceSdkInt} " +
+            "(minimum required: ${block.minimumTargetSdk}, INSTALL_FAILED_DEPRECATED_SDK_VERSION). " +
+            "Use Shizuku or Root (--bypass-low-target-sdk-block)."
+
+    private fun blockIfLowTargetSdkForStandardInstaller(
+        id: Int,
+        packageName: String,
+        parts: List<InstallPart>,
+        showSnack: Boolean
+    ): Boolean {
+        val block = evaluateStandardInstallerTargetSdkBlockForParts(parts) ?: return false
+        val detail = buildLowTargetSdkTechnicalDetail(block)
+        try {
+            Log.w("SessionInstaller", detail)
+        } catch (_: Throwable) {
+        }
+        val localizedMsg = runCatching {
+            stringer?.get(R.string.install_error_low_target_sdk, block.targetSdk, block.minimumTargetSdk)
+        }.getOrNull()
+        val userMsg = localizedMsg
+            ?: "Android blocks standard installation for apps targeting API ${block.targetSdk} " +
+                "(requires API ${block.minimumTargetSdk}+ on this Android version). " +
+                "Enable Shizuku or Root in Settings to bypass this restriction."
+        val activeSnackBar = snackBar?.takeIf { showSnack }
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = false,
+                id = id,
+                snack = showSnack && activeSnackBar == null,
+                failureReason = InstallFailureReason.LOW_TARGET_SDK_BLOCKED,
+                packageName = packageName,
+                userMessage = userMsg,
+                technicalDetail = detail
+            )
+        )
+        activeSnackBar?.snackBar(scope, TextSnack(userMsg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
+        return true
     }
 
     private fun notifyShizukuFallback(messageRes: Int) {
@@ -1005,6 +1073,9 @@ class SessionInstaller internal constructor(
         parts: List<InstallPart>
     ): Boolean {
         val ctx = requireNotNull(context) { "Android Context required for PackageInstaller" }
+        if (blockIfLowTargetSdkForStandardInstaller(id, packageName, parts, showSnack = true)) {
+            return false
+        }
         if (!canRequestPackageInstalls()) {
             Log.w("SessionInstaller", "Cannot request package installs; prompting permission.")
             checkPermission()
@@ -1464,6 +1535,15 @@ class SessionInstaller internal constructor(
             if (shizukuRes.getOrDefault(false)) {
                 return@withContext RollbackInstallResult(success = true, usedRoot = false)
             }
+        }
+
+        evaluateStandardInstallerTargetSdkBlockForParts(parts)?.let { block ->
+            val detail = buildLowTargetSdkTechnicalDetail(block)
+            return@withContext RollbackInstallResult(
+                success = false,
+                usedRoot = false,
+                details = listOfNotNull(shizukuErr?.takeIf { it.isNotBlank() }, detail).joinToString(" | ")
+            )
         }
 
         val ok = kotlinx.coroutines.withTimeoutOrNull(120_000L) {

@@ -55,6 +55,8 @@
     <string name="origin_apkmirror">APKMirror</string>
     <string name="origin_revanced">ReVanced / Gepatcht</string>
     <string name="origin_sideload">Manuell / Sideload</string>
+    <string name="origin_restored">Wiederhergestellt</string>
+    <string name="origin_unknown">Unbekannt</string>
     <string name="origin_system">System</string>
     <string name="signature_conflict_warning">Möglicher Signaturkonflikt: Installiert über %1$s. Ein Update über %2$s kann fehlschlagen, falls abweichende Signaturschlüssel verwendet werden.</string>
 
@@ -425,7 +427,7 @@
     <string name="update_sources_multiple_count_singular">+%1$d Quelle</string>
     <string name="update_sources_multiple_count_plural">+%1$d Quellen</string>
     <string name="apps_filter_sideload">Andere</string>
-    <string name="origin_oem_store">Hersteller / Restore</string>
+    <string name="origin_oem_store">Hersteller-Store</string>
     <string name="apps_filter_group_git">Git</string>
     <string name="apps_filter_sub_fdroid_official">F-Droid (Offiziell)</string>
     <string name="apps_filter_sub_fdroid_custom">Eigene Repos</string>
@@ -608,6 +610,7 @@
     <string name="settings_update_window_until">Bis %1$s</string>
     <string name="install_error_incompatible_sdk">Inkompatible APK: erfordert mindestens Android-API %1$d.</string>
     <string name="install_error_incompatible_abi">Inkompatible Prozessor-Architektur (%1$s).</string>
+    <string name="install_error_low_target_sdk">Android blockiert die Standard-Installation für Apps mit targetSdk %1$d (erfordert mindestens API %2$d auf dieser Android-Version). Aktiviere Shizuku oder Root in den Einstellungen, um diese Sperre zu umgehen.</string>
     <string name="watched_mark_seen_action">Gesehen</string>
     <string name="watched_mark_seen_snack">v%1$s als gesehen markiert</string>
     <string name="settings_import_app_watcher_title">Aus App Watcher importieren</string>
@@ -919,12 +922,15 @@
     <string name="install_failure_reason_package">Paket-ID stimmt nicht überein</string>
     <string name="install_failure_reason_downgrade">Versions-Downgrade blockiert</string>
     <string name="install_failure_reason_compat">Nicht mit diesem Gerät kompatibel</string>
+    <string name="install_failure_reason_low_target_sdk">Von Android blockiert (veraltete targetSdk)</string>
     <string name="install_failure_reason_save">APK-Export fehlgeschlagen</string>
     <string name="install_failure_reason_aborted">Installation abgebrochen</string>
     <string name="install_failure_reason_storage">Nicht genügend Speicherplatz</string>
     <string name="install_failure_reason_generic">Download- oder Installationsfehler</string>
     <string name="install_failure_technical_label">Technische Details</string>
     <string name="install_failure_copy_action">Details kopieren</string>
+    <string name="install_failure_wiki_action">Hilfe im Wiki</string>
+    <string name="install_failure_report_issue_action">Auf GitHub melden</string>
     <string name="install_failure_copied_snack">Fehlerdetails kopiert</string>
     <string name="install_failure_show_card">In Liste zeigen</string>
     <string name="install_failure_retry">Erneut versuchen</string>
@@ -932,4 +938,25 @@
     <string name="install_failure_dismiss">Verwerfen</string>
     <string name="install_failure_dismiss_all">Alle verwerfen</string>
     <string name="install_failure_source_prefix">Quelle: %1$s</string>
+    <string name="updates_card_more_actions_cd">Weitere Aktionen für %1$s</string>
+    <string name="updates_card_uninstall_busy_hint">Während der Installation gesperrt</string>
+    <string name="link_repo_auto_detect_btn">Quellen automatisch suchen</string>
+    <string name="link_repo_auto_detect_searching">Suche auf Forges…</string>
+    <string name="link_repo_auto_detect_cancel">Suche abbrechen</string>
+    <string name="link_repo_auto_detect_privacy_hint">Prüft zuerst offline den F-Droid-Index und fragt dann GitHub, GitLab &amp; Codeberg mit der Paket-ID ab.</string>
+    <string name="link_repo_auto_detect_empty">Keine passenden Repositories in den geprüften Quellen gefunden.</string>
+    <string name="link_repo_auto_detect_manual_divider">Oder manuell eingeben</string>
+    <string name="link_repo_auto_detect_apply">Übernehmen</string>
+    <string name="link_repo_auto_detect_save_now">Direkt speichern</string>
+    <string name="link_repo_auto_detect_prefilled_hint">Felder vorausgefüllt — bitte Prüfergebnis unten ansehen und dann auf Speichern tippen.</string>
+    <string name="link_repo_auto_detect_badge_fdroid">F-Droid-Treffer</string>
+    <string name="link_repo_auto_detect_badge_exact">Exakter Treffer</string>
+    <string name="link_repo_auto_detect_badge_apk">APK-Release</string>
+    <string name="link_repo_auto_detect_badge_fork">Fork</string>
+    <string name="link_repo_auto_detect_badge_archived">Archiviert</string>
+    <string name="link_repo_auto_detect_badge_similarity">Namensähnlichkeit</string>
+    <string name="link_repo_auto_detect_rate_limited">%1$s: Rate-Limit erreicht — andere Ergebnisse bleiben nutzbar.</string>
+    <string name="link_repo_auto_detect_forge_error">%1$s nicht erreichbar — zeige Ergebnisse der übrigen Quellen.</string>
+    <string name="link_repo_auto_detect_undo">Rückgängig</string>
+    <string name="link_repo_auto_detect_undone_snack">Repository-Verknüpfung für %1$s wiederhergestellt</string>
 </resources>

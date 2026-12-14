@@ -164,21 +164,52 @@ const homeHref = localePath(lang, '');
 
     if (!btn || !panel) return;
 
+    var headerEl = document.querySelector('.site-header');
+    var bgTargets = [];
+    function getBgTargets() {
+      var list = [];
+      ['kao-local-banner', 'main-content', 'back-to-top-btn', 'kao-quick-jump', 'dev-mode-hud'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) list.push(el);
+      });
+      var footer = document.querySelector('.site-footer');
+      if (footer) list.push(footer);
+      return list;
+    }
+
+    function setBackgroundInert(isInert) {
+      if (isInert) bgTargets = getBgTargets();
+      bgTargets.forEach(function (el) {
+        if (isInert) {
+          el.setAttribute('inert', '');
+          el.setAttribute('aria-hidden', 'true');
+        } else {
+          el.removeAttribute('inert');
+          el.removeAttribute('aria-hidden');
+        }
+      });
+    }
+
     function closeMenu(focusBtn) {
+      if (panel.hidden) return;
       panel.hidden = true;
       btn.setAttribute('aria-expanded', 'false');
+      setBackgroundInert(false);
       if (focusBtn) btn.focus();
+    }
+
+    function openMenu() {
+      panel.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      setBackgroundInert(true);
+      var firstLink = panel.querySelector('a');
+      if (firstLink) firstLink.focus();
     }
 
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
-      var nextOpen = panel.hidden;
-      panel.hidden = !nextOpen;
-      btn.setAttribute('aria-expanded', String(nextOpen));
-      if (nextOpen) {
-        var firstLink = panel.querySelector('a');
-        if (firstLink) firstLink.focus();
-      }
+      if (panel.hidden) openMenu();
+      else closeMenu(false);
     });
 
     panel.querySelectorAll('a').forEach(function (a) {
@@ -186,7 +217,31 @@ const homeHref = localePath(lang, '');
     });
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !panel.hidden) closeMenu(true);
+      if (panel.hidden) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeMenu(true);
+        return;
+      }
+      if (e.key === 'Tab') {
+        var links = Array.prototype.slice.call(panel.querySelectorAll('a')).filter(function (el) {
+          return el.offsetParent !== null;
+        });
+        var focusables = [btn].concat(links);
+        if (!focusables.length) return;
+        var idx = focusables.indexOf(document.activeElement);
+        if (e.shiftKey) {
+          if (idx <= 0) {
+            e.preventDefault();
+            focusables[focusables.length - 1].focus();
+          }
+        } else {
+          if (idx === focusables.length - 1) {
+            e.preventDefault();
+            focusables[0].focus();
+          }
+        }
+      }
     });
 
     document.addEventListener('click', function (e) {
@@ -194,6 +249,12 @@ const homeHref = localePath(lang, '');
         closeMenu(false);
       }
     });
+
+    window.addEventListener('resize', function () {
+      if (!panel.hidden && window.innerWidth > 1080) {
+        closeMenu(false);
+      }
+    }, { passive: true });
 
     // Easter Egg: 5 rapid clicks on ApkUp logo -> amber sparks + toast
     var brand = document.querySelector('.site-header .brand');
@@ -242,7 +303,7 @@ const homeHref = localePath(lang, '');
     position: sticky;
     inset-block-start: 0;
     z-index: 100;
-    height: var(--header-height);
+    min-height: var(--header-height);
     background: var(--nav-bg);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
@@ -250,11 +311,13 @@ const homeHref = localePath(lang, '');
   }
 
   .nav-inner {
-    height: 100%;
+    min-height: var(--header-height);
+    padding-block: 8px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 10px 16px;
   }
 
   .brand {
@@ -284,6 +347,10 @@ const homeHref = localePath(lang, '');
   .nav-links {
     display: flex;
     align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    flex: 1 1 auto;
+    min-width: 0;
     gap: 4px;
   }
 
@@ -295,7 +362,8 @@ const homeHref = localePath(lang, '');
     font-weight: 600;
     font-size: 0.92rem;
     color: var(--text-muted);
-    white-space: nowrap;
+    white-space: normal;
+    text-align: center;
     transition: background-color 150ms ease-out, color 150ms ease-out;
   }
 
@@ -325,8 +393,10 @@ const homeHref = localePath(lang, '');
   .nav-actions {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     flex-shrink: 0;
+    max-width: 100%;
   }
 
   .icon-pill {
@@ -334,11 +404,11 @@ const homeHref = localePath(lang, '');
     align-items: center;
     justify-content: center;
     min-width: 44px;
-    height: 44px;
+    min-height: 44px;
     padding-inline: 12px;
     border-radius: var(--radius-pill);
     background: var(--surface);
-    border: 1px solid var(--outline);
+    border: 1px solid var(--control-border);
     font-size: 0.85rem;
     font-weight: 700;
     transition: background-color 150ms ease-out, transform 150ms ease-out;
@@ -446,6 +516,9 @@ const homeHref = localePath(lang, '');
     position: absolute;
     inset-block-start: 100%;
     inset-inline: 0;
+    max-height: calc(100dvh - var(--header-height));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--surface-low);
     border-block-end: 1px solid var(--outline-strong);
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);

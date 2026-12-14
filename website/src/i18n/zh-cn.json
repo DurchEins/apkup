@@ -7,7 +7,8 @@
     "copiedToast": "✓ 已复制到剪贴板",
     "shareTitle": "ApkUp — 多源 Android 应用更新器",
     "shareText": "ApkUp：支持 Google Play、F-Droid、GitHub 等多源的开源 Android 应用更新器 —— 无广告、支持 Shizuku。",
-    "devModeTitle": "⚡ ApkUp 开发者模式"
+    "devModeTitle": "⚡ ApkUp 开发者模式",
+    "closeHudAria": "关闭开发者面板"
   },
   "nav": {
     "homeAria": "ApkUp 首页",
@@ -396,7 +397,8 @@
     "closeAria": "关闭二维码窗口",
     "whatsNewPrefix": "更新内容：",
     "fullChangelog": "完整更新日志 →",
-    "hint": "直接指向 GitHub Releases 上最新的已签名 APK。"
+    "hint": "直接指向 GitHub Releases 上最新的已签名 APK。",
+    "svgAria": "ApkUp 下载二维码"
   },
   "downloadsPage": {
     "title": "下载、镜像与 SHA-256 校验 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "补丁与修复",
     "searchPlaceholder": "筛选更新日志…",
     "searchAria": "筛选更新日志",
-    "releasesWord": "个版本"
+    "releasesWord": "个版本",
+    "emptyState": "未找到匹配的发布版本。"
   },
   "comparePage": {
     "title": "为何选择 ApkUp？功能对比与源检查器 — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "已复制 ✓",
     "backUnknownBtn": "← 未知应用安装指南",
     "generalWikiBtn": "综合 Wiki →",
-    "quickJump": "24小时解锁 ↓"
+    "quickJump": "24小时解锁 ↓",
+    "breadcrumbAria": "面包屑导航"
   },
   "wikiPage": {
     "title": "Wiki 与指南 — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "许可证与第三方声明",
         "lead": "说明 GPL-3.0-or-later 的含义、继承自 APKUpdater 的代码、弱 Copyleft 示例以及分发 APK 所需的依赖声明。"
       }
-    }
+    },
+    "tocNavAria": "Wiki 目录"
   },
   "accessibilityPage": {
     "title": "无障碍声明 — ApkUp",

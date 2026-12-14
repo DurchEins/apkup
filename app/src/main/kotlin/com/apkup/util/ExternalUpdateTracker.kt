@@ -5,6 +5,7 @@ import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.InstallOrigin
 import com.apkup.data.ui.UpdateHistoryEntry
 import com.apkup.data.ui.UpdateInstallMode
+import com.apkup.data.ui.isPersistableStoreOrigin
 import com.apkup.prefs.Prefs
 import java.util.concurrent.ConcurrentHashMap
 
@@ -39,7 +40,7 @@ object ExternalUpdateTracker {
     ) {
         val pkg = update.packageName.trim()
         if (pkg.isBlank()) return
-        if (prefs != null && update.installOrigin != InstallOrigin.SIDELOAD) {
+        if (prefs != null && update.installOrigin.isPersistableStoreOrigin()) {
             prefs.recordOriginalInstallOriginIfAbsent(pkg, update.installOrigin)
         }
         val entry = PendingExternalUpdate(
@@ -99,15 +100,22 @@ object ExternalUpdateTracker {
             val versionIncreased = app.versionCode > pending.oldVersionCode ||
                 (pending.oldVersion.isNotBlank() && app.version.isNotBlank() && app.version != pending.oldVersion)
             val timestampIncreased = pending.oldLastUpdateTime > 0L && app.lastUpdateTime > pending.oldLastUpdateTime
+            val matchesTarget = when {
+                pending.targetVersionCode > 0L && app.versionCode > 0L ->
+                    app.versionCode == pending.targetVersionCode
+                pending.targetVersion.isNotBlank() && app.version.isNotBlank() ->
+                    app.version.trim().equals(pending.targetVersion.trim(), ignoreCase = true)
+                else -> true
+            }
 
-            if (versionIncreased || timestampIncreased) {
+            if (matchesTarget && (versionIncreased || timestampIncreased)) {
                 iterator.remove()
                 dirty = true
                 val pendingOrigin = runCatching {
                     val raw = (pending.installOriginName as String?).orEmpty()
                     if (raw.isNotBlank()) InstallOrigin.valueOf(raw) else null
                 }.getOrNull()
-                if (pendingOrigin != null && pendingOrigin != InstallOrigin.SIDELOAD) {
+                if (pendingOrigin != null && pendingOrigin.isPersistableStoreOrigin()) {
                     prefs.recordOriginalInstallOriginIfAbsent(pkg, pendingOrigin)
                 }
                 prefs.recordUpdateHistory(

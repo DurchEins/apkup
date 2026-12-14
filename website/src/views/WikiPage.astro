@@ -127,7 +127,8 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
           placeholder={w.searchPlaceholder}
           aria-label={w.searchAria}
         />
-        <span class="wiki-search-count mono" id="wiki-search-count" aria-live="polite" hidden></span>
+        <span id="wiki-search-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
+        <span class="wiki-search-count mono" id="wiki-search-count" hidden></span>
         <div class="wiki-search-nav" id="wiki-search-nav" hidden>
           <button type="button" id="wiki-search-prev" aria-label={w.prevMatchAria} title={w.prevMatchAria}>▲</button>
           <button type="button" id="wiki-search-next" aria-label={w.nextMatchAria} title={w.nextMatchAria}>▼</button>
@@ -135,7 +136,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
       </div>
 
       <div class="wiki-layout">
-        <aside class="wiki-sidebar" aria-label="Wiki chapters">
+        <div class="wiki-sidebar">
           <button
             type="button"
             class="wiki-mobile-toc-btn"
@@ -148,7 +149,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
               <path d="m6 9 6 6 6-6" />
             </svg>
           </button>
-          <nav id="wiki-nav-card" class="wiki-nav-card" aria-label="Wiki table of contents">
+          <nav id="wiki-nav-card" class="wiki-nav-card" aria-label={w.tocNavAria}>
             {
               GENERAL_CHAPTERS.map((ch, idx) => (
                 <WikiNavGroup ch={ch} open={idx === 0} active={idx === 0} />
@@ -180,7 +181,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
               )
             }
           </nav>
-        </aside>
+        </div>
 
         <div class="wiki-content" id="wiki-content-top">
           {
@@ -300,7 +301,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
   <Footer lang={lang} subPath="wiki/" />
 </BaseLayout>
 
-<script is:inline define:vars={{ wikiSynonyms: WIKI_SYNONYMS }}>
+<script is:inline define:vars={{ wikiSynonyms: WIKI_SYNONYMS, copiedLabel: t.downloadsPage.copied }}>
   (function () {
     var tabLinks = Array.prototype.slice.call(document.querySelectorAll('[data-wiki-tab]'));
     var navGroups = Array.prototype.slice.call(document.querySelectorAll('[data-wiki-group]'));
@@ -308,6 +309,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     var articles = Array.prototype.slice.call(document.querySelectorAll('[data-wiki-article]'));
     var searchInput = document.getElementById('wiki-search-input');
     var searchCount = document.getElementById('wiki-search-count');
+    var searchLive = document.getElementById('wiki-search-live');
 
     function setActiveNav(slug, autoExpand) {
       tabLinks.forEach(function (link) {
@@ -327,9 +329,21 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     var sidebarEl = document.querySelector('.wiki-sidebar');
 
     if (mobileTocBtn && sidebarEl) {
+      function closeMobileToc(focusBtn) {
+        if (!sidebarEl.classList.contains('is-mobile-open')) return;
+        sidebarEl.classList.remove('is-mobile-open');
+        mobileTocBtn.setAttribute('aria-expanded', 'false');
+        if (focusBtn) mobileTocBtn.focus();
+      }
       mobileTocBtn.addEventListener('click', function () {
         var open = sidebarEl.classList.toggle('is-mobile-open');
         mobileTocBtn.setAttribute('aria-expanded', String(open));
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && sidebarEl.classList.contains('is-mobile-open')) {
+          e.preventDefault();
+          closeMobileToc(true);
+        }
       });
     }
 
@@ -382,6 +396,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
         navigator.clipboard.writeText(pre.textContent || '').then(function () {
           btn.textContent = '✓';
           btn.classList.add('is-copied');
+          if (window.__apkupAnnounce) window.__apkupAnnounce(copiedLabel);
           setTimeout(function () {
             btn.textContent = 'Copy';
             btn.classList.remove('is-copied');
@@ -630,6 +645,9 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
       if (searchCount) {
         searchCount.textContent = currentHit + 1 + ' / ' + hits.length;
       }
+      if (searchLive) {
+        searchLive.textContent = currentHit + 1 + ' / ' + hits.length;
+      }
     }
 
     function runWikiSearch(jumpFirst) {
@@ -639,6 +657,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
       if (!q || q.length < 2) {
         if (searchCount) searchCount.hidden = true;
         if (searchNav) searchNav.hidden = true;
+        if (searchLive) searchLive.textContent = '';
         return;
       }
       var tokens = q.split(/\s+/).filter(Boolean);
@@ -657,9 +676,11 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
           currentHit = 0;
           hits[0].classList.add('is-current');
           if (searchCount) searchCount.textContent = '1 / ' + hits.length;
+          if (searchLive) searchLive.textContent = '1 / ' + hits.length;
         }
-      } else if (searchCount) {
-        searchCount.textContent = '0 / 0';
+      } else {
+        if (searchCount) searchCount.textContent = '0 / 0';
+        if (searchLive) searchLive.textContent = '0 / 0';
       }
     }
 
@@ -724,9 +745,13 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     padding: 10px 16px;
     border-radius: var(--radius-pill);
     background: var(--surface-low);
-    border: 1px solid var(--outline-strong);
+    border: 1px solid var(--control-border);
     color: var(--text-muted);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  }
+
+  .wiki-search-bar:has(input:focus-visible) {
+    border-color: var(--accent);
   }
 
   .wiki-search-bar input {
@@ -736,8 +761,13 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     color: var(--text);
     font: inherit;
     font-size: 1rem;
-    outline: none;
     min-width: 0;
+  }
+
+  .wiki-search-bar input:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
   }
 
   .wiki-search-count {
@@ -761,7 +791,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     width: 28px;
     height: 28px;
     border-radius: 999px;
-    border: 1px solid var(--outline-strong);
+    border: 1px solid var(--control-border);
     background: var(--surface);
     color: var(--text);
     font-size: 0.7rem;
@@ -792,7 +822,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
 
   mark.wk-hit.is-current {
     background: #f97316;
-    color: #ffffff;
+    color: #18120b;
     font-weight: 700;
     border-radius: 5px;
     padding: 1px 5px;
@@ -842,7 +872,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     background: rgba(249, 115, 22, 0.16);
     border-left: 3px solid #f97316;
     padding-left: 9px;
-    color: #ffffff;
+    color: var(--text);
     font-weight: 700;
     border-radius: 6px;
   }
@@ -851,7 +881,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     padding: 1px 7px;
     border-radius: 999px;
     background: var(--accent-soft);
-    color: var(--accent);
+    color: var(--accent-soft-ink);
     font-size: 0.7rem;
     font-weight: 700;
     flex-shrink: 0;
@@ -944,7 +974,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     padding: 8px 10px;
     margin-top: 6px;
     border-radius: 12px;
-    border: 1px solid var(--outline);
+    border: 1px solid var(--control-border);
     background: var(--surface);
     color: var(--text);
     font-weight: 700;
@@ -1033,7 +1063,12 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
 
   .wk-h2,
   .wk-h3,
-  .wk-faq {
+  .wk-faq,
+  .wiki-content a,
+  .wiki-content button,
+  .wiki-content summary,
+  .wiki-content [tabindex]:not([tabindex='-1']) {
+    scroll-margin-top: calc(var(--header-height) + 84px);
     scroll-margin-block-start: calc(var(--header-height) + 84px);
   }
 
@@ -1170,9 +1205,9 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     inset-inline-end: 8px;
     padding: 4px 10px;
     border-radius: var(--radius-pill);
-    border: 1px solid var(--outline-strong);
+    border: 1px solid var(--control-border);
     background: var(--surface);
-    color: var(--text-muted);
+    color: var(--text);
     font-size: 0.72rem;
     font-weight: 700;
   }
@@ -1317,6 +1352,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 12px;
   }
 
@@ -1498,7 +1534,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     padding: 10px 16px;
     border-radius: var(--radius-lg);
     background: var(--surface-low);
-    border: 1px solid var(--outline-strong);
+    border: 1px solid var(--control-border);
     color: var(--text);
     font-weight: 700;
     font-size: 0.92rem;

@@ -7,7 +7,8 @@
     "copiedToast": "✓ Kopeeritud lõikelauale",
     "shareTitle": "ApkUp — Mitme allikaga Androidi rakenduste värskendaja",
     "shareText": "ApkUp: avatud lähtekoodiga Androidi rakenduste värskendaja Google Play, F-Droidi, GitHubi ja muu jaoks — reklaamivaba & Shizuku-valmis.",
-    "devModeTitle": "⚡ ApkUp arendajarežiim"
+    "devModeTitle": "⚡ ApkUp arendajarežiim",
+    "closeHudAria": "Sulge arendajapaneel"
   },
   "nav": {
     "homeAria": "ApkUp avaleht",
@@ -396,7 +397,8 @@
     "closeAria": "Sulge QR-dialoog",
     "whatsNewPrefix": "Mis on uut versioonis",
     "fullChangelog": "Täielik muudatuste logi →",
-    "hint": "Viitab otse uusimale allkirjastatud GitHub Release APK-le."
+    "hint": "Viitab otse uusimale allkirjastatud GitHub Release APK-le.",
+    "svgAria": "ApkUp allalaadimise QR-kood"
   },
   "downloadsPage": {
     "title": "Allalaadimised, peeglid & SHA-256 kontroll — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Paik & parandus",
     "searchPlaceholder": "Filtreeri muudatuste logi…",
     "searchAria": "Filtreeri muudatuste logi",
-    "releasesWord": "väljalaset"
+    "releasesWord": "väljalaset",
+    "emptyState": "Sobivaid väljalaskeid ei leitud."
   },
   "comparePage": {
     "title": "Miks ApkUp? Võrdlus & Allikate kontrollija — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Kopeeritud ✓",
     "backUnknownBtn": "← Tundmatute rakenduste juhend",
     "generalWikiBtn": "Üldine Wiki →",
-    "quickJump": "24t lahendus ↓"
+    "quickJump": "24t lahendus ↓",
+    "breadcrumbAria": "Navigeerimisrada"
   },
   "wikiPage": {
     "title": "Wiki & Juhendid — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Litsentsid & Kolmandate osapoolte teated",
         "lead": "GPL-3.0-or-later, päritud APKUpdateri kood, praktilised näited nõrgast copyleft-litsentsist ja mida levitajad peavad sõltuvuste kohta esitama."
       }
-    }
+    },
+    "tocNavAria": "Viki sisukord"
   },
   "accessibilityPage": {
     "title": "Hõlbustatavuse avaldus — ApkUp",

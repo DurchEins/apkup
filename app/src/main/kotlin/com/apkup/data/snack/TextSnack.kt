@@ -16,5 +16,6 @@ class TextSnack(
     override val actionLabel: String? = null,
     override val duration: SnackbarDuration = SnackbarDuration.Short,
     override val withDismissAction: Boolean = true,
-    val visualType: SnackVisualType = SnackVisualType.INFO
+    val visualType: SnackVisualType = SnackVisualType.INFO,
+    val onAction: (() -> Unit)? = null
 ): SnackbarVisuals

@@ -104,11 +104,11 @@ const trustValues = ['100%', '7+', 'v2 / v3', 'AES-256'];
         <span class="android-detected-pill mono" id="android-detected-pill" hidden>
           {t.hero.androidDetected}
         </span>
-        <div class="sideload-pop-wrap">
-          <a href={localePath(lang, 'sideloading/')} class="sideload-trigger">
+        <div class="sideload-pop-wrap" id="sideload-pop-wrap">
+          <a href={localePath(lang, 'sideloading/')} class="sideload-trigger" id="sideload-trigger" aria-describedby="sideload-popover">
             {t.hero.sideloadTrigger}
           </a>
-          <div class="sideload-popover">
+          <div class="sideload-popover" id="sideload-popover" role="region" aria-label={t.hero.popoverTitle}>
             <strong>{t.hero.popoverTitle}</strong>
             <ol class="sideload-pop-list">
               <li>{t.hero.popoverStep1}</li>
@@ -194,6 +194,51 @@ const trustValues = ['100%', '7+', 'v2 / v3', 'AES-256'];
       }, { threshold: 0.4 });
 
       els.forEach(function (el) { io.observe(el); });
+    }
+
+    var popWrap = document.getElementById('sideload-pop-wrap');
+    var popTrigger = document.getElementById('sideload-trigger');
+    var popEl = document.getElementById('sideload-popover');
+    if (popWrap && popTrigger && popEl) {
+      var popCloseTimer = null;
+      var popDismissed = false;
+      function setPopOpen(open) {
+        clearTimeout(popCloseTimer);
+        popWrap.classList.toggle('is-open', open);
+      }
+      popWrap.addEventListener('mouseenter', function () {
+        if (!popDismissed) setPopOpen(true);
+      });
+      popWrap.addEventListener('mouseleave', function () {
+        popDismissed = false;
+        popCloseTimer = setTimeout(function () {
+          if (!popWrap.contains(document.activeElement)) setPopOpen(false);
+        }, 180);
+      });
+      popEl.addEventListener('mouseenter', function () {
+        clearTimeout(popCloseTimer);
+      });
+      popWrap.addEventListener('focusin', function () {
+        if (!popDismissed) setPopOpen(true);
+      });
+      popWrap.addEventListener('focusout', function (e) {
+        popCloseTimer = setTimeout(function () {
+          if (!popWrap.contains(document.activeElement) && !popWrap.matches(':hover')) {
+            popDismissed = false;
+            setPopOpen(false);
+          }
+        }, 60);
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && popWrap.classList.contains('is-open')) {
+          e.preventDefault();
+          popDismissed = true;
+          setPopOpen(false);
+          if (popEl.contains(document.activeElement)) {
+            popTrigger.focus();
+          }
+        }
+      });
     }
 
     var frame = document.querySelector('.hero-visual .phone-frame');
@@ -330,7 +375,7 @@ const trustValues = ['100%', '7+', 'v2 / v3', 'AES-256'];
     top: calc(100% + 8px);
     left: 0;
     z-index: 45;
-    width: min(410px, 90vw);
+    width: min(410px, calc(100vw - 32px));
     padding: 16px 18px;
     border-radius: var(--radius-md);
     background: var(--surface-high);
@@ -340,9 +385,10 @@ const trustValues = ['100%', '7+', 'v2 / v3', 'AES-256'];
     flex-direction: column;
     gap: 10px;
     opacity: 0;
+    visibility: hidden;
     transform: translateY(6px);
     pointer-events: none;
-    transition: opacity 160ms ease-out, transform 160ms ease-out;
+    transition: opacity 160ms ease-out, transform 160ms ease-out, visibility 0s linear 160ms;
   }
 
   .sideload-popover::before {
@@ -354,18 +400,12 @@ const trustValues = ['100%', '7+', 'v2 / v3', 'AES-256'];
     height: 14px;
   }
 
-  .sideload-pop-wrap:focus-within .sideload-popover {
+  .sideload-pop-wrap.is-open .sideload-popover {
     opacity: 1;
+    visibility: visible;
     transform: translateY(0);
     pointer-events: auto;
-  }
-
-  @media (hover: hover) {
-    .sideload-pop-wrap:hover .sideload-popover {
-      opacity: 1;
-      transform: translateY(0);
-      pointer-events: auto;
-    }
+    transition-delay: 0s;
   }
 
   .sideload-popover > strong {

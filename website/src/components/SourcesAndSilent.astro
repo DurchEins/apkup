@@ -69,10 +69,10 @@ const wikiSourcesHref = localePath(lang, 'wiki/#doc-sources');
         <h3>{t.sources.silent.title}</h3>
         <p>{t.sources.silent.desc}</p>
         <div class="silent-mode-toggle" role="group" aria-label={t.sources.silent.modeAria}>
-          <button type="button" class="mode-pill is-active" data-silent-mode="shizuku" aria-pressed="true">
+          <button type="button" class="mode-pill is-active" data-silent-mode="shizuku" aria-pressed="true" aria-controls="silent-panel-shizuku">
             {t.sources.silent.shizukuBtn}
           </button>
-          <button type="button" class="mode-pill" data-silent-mode="root" aria-pressed="false">
+          <button type="button" class="mode-pill" data-silent-mode="root" aria-pressed="false" aria-controls="silent-panel-root">
             {t.sources.silent.rootBtn}
           </button>
         </div>
@@ -89,7 +89,7 @@ const wikiSourcesHref = localePath(lang, 'wiki/#doc-sources');
         </a>
       </div>
 
-      <ol class="silent-steps" data-mode-panel="shizuku">
+      <ol class="silent-steps" id="silent-panel-shizuku" data-mode-panel="shizuku">
         {t.sources.silent.shizukuSteps.map((step, i) => (
           <li>
             <span class="step-num mono" aria-hidden="true">0{i + 1}</span>
@@ -101,7 +101,7 @@ const wikiSourcesHref = localePath(lang, 'wiki/#doc-sources');
         ))}
       </ol>
 
-      <ol class="silent-steps" data-mode-panel="root" hidden>
+      <ol class="silent-steps" id="silent-panel-root" data-mode-panel="root" hidden>
         {t.sources.silent.rootSteps.map((step, i) => (
           <li>
             <span class="step-num mono" aria-hidden="true">0{i + 1}</span>
@@ -137,6 +137,7 @@ const wikiSourcesHref = localePath(lang, 'wiki/#doc-sources');
           wikiBtn.setAttribute('href', wikiBtn.getAttribute(isRoot ? 'data-root-href' : 'data-shizuku-href') || '');
           wikiBtn.textContent = wikiBtn.getAttribute(isRoot ? 'data-root-label' : 'data-shizuku-label') || '';
         }
+        if (window.__apkupAnnounce) window.__apkupAnnounce((btn.textContent || '').trim());
       });
     });
   })();
@@ -188,6 +189,7 @@ const wikiSourcesHref = localePath(lang, 'wiki/#doc-sources');
       span.appendChild(a);
       result.appendChild(strong);
       result.appendChild(span);
+      if (window.__apkupAnnounce) window.__apkupAnnounce(info.source + ' — ' + info.msg);
     }
 
     input.addEventListener('input', function () {
@@ -360,7 +362,7 @@ const wikiSourcesHref = localePath(lang, 'wiki/#doc-sources');
     height: 38px;
     padding: 6px 12px;
     border-radius: 10px;
-    border: 1px solid var(--outline-strong);
+    border: 1px solid var(--control-border);
     background: var(--bg);
     color: var(--text);
     font-size: 0.84rem;
@@ -395,7 +397,7 @@ const wikiSourcesHref = localePath(lang, 'wiki/#doc-sources');
   .preset-chip {
     padding: 4px 10px;
     border-radius: var(--radius-pill);
-    border: 1px solid var(--outline);
+    border: 1px solid var(--control-border);
     background: var(--surface);
     color: var(--text-muted);
     font-size: 0.74rem;
@@ -404,10 +406,11 @@ const wikiSourcesHref = localePath(lang, 'wiki/#doc-sources');
 
   .silent-mode-toggle {
     display: inline-flex;
+    flex-wrap: wrap;
     padding: 4px;
     border-radius: var(--radius-pill);
     background: var(--bg);
-    border: 1px solid var(--outline);
+    border: 1px solid var(--control-border);
     gap: 4px;
     margin-block: 10px 14px;
   }

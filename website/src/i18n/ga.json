@@ -7,7 +7,8 @@
     "copiedToast": "✓ Cóipeáladh chuig an ngearrthaisce",
     "shareTitle": "ApkUp — Nuashonraitheoir Aipeanna Android Ilfhoinse",
     "shareText": "ApkUp: Nuashonraitheoir aipeanna Android foinse oscailte do Google Play, F-Droid, GitHub & tuilleadh — gan fógraí & réidh le Shizuku.",
-    "devModeTitle": "⚡ Mód Forbróra ApkUp"
+    "devModeTitle": "⚡ Mód Forbróra ApkUp",
+    "closeHudAria": "Dún painéal forbróra"
   },
   "nav": {
     "homeAria": "Baile ApkUp",
@@ -396,7 +397,8 @@
     "closeAria": "Dún dialóg QR",
     "whatsNewPrefix": "Cad atá nua i",
     "fullChangelog": "Loga athruithe iomlán →",
-    "hint": "Díríonn go díreach chuig an APK GitHub Release sínithe is déanaí."
+    "hint": "Díríonn go díreach chuig an APK GitHub Release sínithe is déanaí.",
+    "svgAria": "Cód QR íoslódála ApkUp"
   },
   "downloadsPage": {
     "title": "Íoslódálacha, Scátháin & Fíorú SHA-256 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Paiste & Deisiúchán",
     "searchPlaceholder": "Scag loga athruithe…",
     "searchAria": "Scag loga athruithe",
-    "releasesWord": "eisiúint"
+    "releasesWord": "eisiúint",
+    "emptyState": "Níor aimsíodh aon eisiúintí comhoiriúnacha."
   },
   "comparePage": {
     "title": "Cén fáth ApkUp? Comparáid & Seiceálaí Foinsí — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Cóipeáladh ✓",
     "backUnknownBtn": "← Treoir Aipeanna Anaithnide",
     "generalWikiBtn": "Wiki Ginearálta →",
-    "quickJump": "Deisiú 24u ↓"
+    "quickJump": "Deisiú 24u ↓",
+    "breadcrumbAria": "Conair nascleanúna"
   },
   "wikiPage": {
     "title": "Wiki & Treoracha — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Ceadúnú & Fógraí Tríú Páirtí",
         "lead": "GPL-3.0-or-later, an cód oidhreachta APKUpdater, samplaí praiticiúla de cheadúnais copyleft laga, agus cad is gá do dháileoirí a sholáthar do spleáchais."
       }
-    }
+    },
+    "tocNavAria": "Clár ábhair an vicí"
   },
   "accessibilityPage": {
     "title": "Ráiteas Inrochtaineachta — ApkUp",

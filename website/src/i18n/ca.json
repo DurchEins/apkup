@@ -7,7 +7,8 @@
     "copiedToast": "✓ Copiat al porta-retalls",
     "shareTitle": "ApkUp — Actualitzador d'aplicacions Android multifont",
     "shareText": "ApkUp: actualitzador d'aplicacions Android de codi obert per a Google Play, F-Droid, GitHub i més — sense anuncis i preparat per a Shizuku.",
-    "devModeTitle": "⚡ Mode de desenvolupador d'ApkUp"
+    "devModeTitle": "⚡ Mode de desenvolupador d'ApkUp",
+    "closeHudAria": "Tanca el panell de desenvolupament"
   },
   "nav": {
     "homeAria": "Inici d'ApkUp",
@@ -396,7 +397,8 @@
     "closeAria": "Tanca el diàleg QR",
     "whatsNewPrefix": "Novetats a",
     "fullChangelog": "Registre complet de canvis →",
-    "hint": "Apunta directament a l'últim APK signat de GitHub Releases."
+    "hint": "Apunta directament a l'últim APK signat de GitHub Releases.",
+    "svgAria": "Codi QR de descàrrega d’ApkUp"
   },
   "downloadsPage": {
     "title": "Descàrregues, miralls i verificació SHA-256 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Pedaç i correcció",
     "searchPlaceholder": "Filtra el registre de canvis…",
     "searchAria": "Filtra el registre de canvis",
-    "releasesWord": "llançaments"
+    "releasesWord": "llançaments",
+    "emptyState": "No s’ha trobat cap llançament coincident."
   },
   "comparePage": {
     "title": "Per què ApkUp? Comparativa i comprovador de fonts — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Copiat ✓",
     "backUnknownBtn": "← Guia d'aplicacions desconegudes",
     "generalWikiBtn": "Wiki general →",
-    "quickJump": "Solució 24h ↓"
+    "quickJump": "Solució 24h ↓",
+    "breadcrumbAria": "Ruta de navegació"
   },
   "wikiPage": {
     "title": "Wiki i guies — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Llicències i avisos de tercers",
         "lead": "GPL-3.0-or-later, el codi heretat d'APKUpdater, exemples pràctics de llicències copyleft febles i què han de proporcionar els distribuïdors per a les dependències."
       }
-    }
+    },
+    "tocNavAria": "Índex de la wiki"
   },
   "accessibilityPage": {
     "title": "Declaració d'accessibilitat — ApkUp",

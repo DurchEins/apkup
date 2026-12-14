@@ -404,7 +404,9 @@ internal fun installOriginSortOrder(origin: InstallOrigin): Int = when (origin) 
     InstallOrigin.REVANCED -> 3
     InstallOrigin.SIDELOAD -> 4
     InstallOrigin.OEM_STORE -> 5
-    InstallOrigin.SYSTEM -> 6
+    InstallOrigin.RESTORED -> 6
+    InstallOrigin.UNKNOWN -> 7
+    InstallOrigin.SYSTEM -> 8
 }
 
 internal fun sourceSubFilterSortOrder(sub: AppSourceSubFilter): Int = when (sub) {
@@ -457,7 +459,10 @@ private fun InstallOrigin.toDefaultSubFilter(app: AppInstalled): AppSourceSubFil
     }
     InstallOrigin.REVANCED -> AppSourceSubFilter.REVANCED
     InstallOrigin.OEM_STORE -> AppSourceSubFilter.OEM_STORE
-    InstallOrigin.SIDELOAD, InstallOrigin.SYSTEM -> AppSourceSubFilter.MANUAL_SIDELOAD
+    InstallOrigin.RESTORED,
+    InstallOrigin.SIDELOAD,
+    InstallOrigin.SYSTEM,
+    InstallOrigin.UNKNOWN -> AppSourceSubFilter.MANUAL_SIDELOAD
 }
 
 internal fun shouldShowUpdatedViaPill(
@@ -532,7 +537,10 @@ internal fun resolveAppSourceSubFilter(
             }
             return app.installOrigin.toDefaultSubFilter(app)
         }
-        InstallOrigin.SIDELOAD, InstallOrigin.SYSTEM -> Unit
+        InstallOrigin.RESTORED,
+        InstallOrigin.SIDELOAD,
+        InstallOrigin.SYSTEM,
+        InstallOrigin.UNKNOWN -> Unit
     }
 
     // 3. Last update source actually installed via ApkUp (Standard, Shizuku, Root, or Browser-Fallback)
@@ -541,7 +549,7 @@ internal fun resolveAppSourceSubFilter(
     }
 
     // 4. For genuine sideloaded apps, recognize curated built-in Git bindings (#43),
-    // while never leaking Play Store / F-Droid / APKMirror / OEM apps (#42).
+    // while never leaking Play Store / F-Droid / APKMirror / OEM / Restored / Unknown apps (#42).
     if (app.installOrigin == InstallOrigin.SIDELOAD && builtInBinding != null) {
         return when {
             builtInBinding.isGitHub -> AppSourceSubFilter.GITHUB
@@ -553,6 +561,57 @@ internal fun resolveAppSourceSubFilter(
 
     // 5. Fallback
     return AppSourceSubFilter.MANUAL_SIDELOAD
+}
+
+internal data class AppSourceFilterDistribution(
+    val counts: Map<AppSourceSubFilter, Int>,
+    val byPackage: Map<String, AppSourceSubFilter>
+)
+
+internal fun resolveAppSourceSubFilterForApp(
+    app: AppInstalled,
+    customBindings: Map<String, com.apkup.data.repomapping.RepoBinding> = emptyMap(),
+    builtInBindings: Map<String, com.apkup.data.repomapping.RepoBinding> = emptyMap(),
+    pinnedSources: Map<String, String> = emptyMap(),
+    lastInstalledUpdateSources: Map<String, String> = emptyMap(),
+    manualSourceOverrides: Map<String, String> = emptyMap()
+): AppSourceSubFilter {
+    val manualSub = manualSourceOverrides[app.packageName]?.let { raw ->
+        AppSourceSubFilter.entries.firstOrNull { it.name == raw }
+    }
+    return resolveAppSourceSubFilter(
+        app = app,
+        customBinding = customBindings[app.packageName],
+        builtInBinding = builtInBindings[app.packageName],
+        pinnedSourceKey = pinnedSources[app.packageName],
+        lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
+        manualOverrideSubFilter = manualSub
+    )
+}
+
+internal fun computeAppSourceSubFilterDistribution(
+    apps: List<AppInstalled>,
+    customBindings: Map<String, com.apkup.data.repomapping.RepoBinding> = emptyMap(),
+    builtInBindings: Map<String, com.apkup.data.repomapping.RepoBinding> = emptyMap(),
+    pinnedSources: Map<String, String> = emptyMap(),
+    lastInstalledUpdateSources: Map<String, String> = emptyMap(),
+    manualSourceOverrides: Map<String, String> = emptyMap()
+): AppSourceFilterDistribution {
+    val counts = mutableMapOf<AppSourceSubFilter, Int>()
+    val byPkg = HashMap<String, AppSourceSubFilter>(apps.size)
+    for (app in apps) {
+        val sub = resolveAppSourceSubFilterForApp(
+            app = app,
+            customBindings = customBindings,
+            builtInBindings = builtInBindings,
+            pinnedSources = pinnedSources,
+            lastInstalledUpdateSources = lastInstalledUpdateSources,
+            manualSourceOverrides = manualSourceOverrides
+        )
+        byPkg[app.packageName] = sub
+        counts[sub] = (counts[sub] ?: 0) + 1
+    }
+    return AppSourceFilterDistribution(counts = counts, byPackage = byPkg)
 }
 
 internal fun filterInstalledApps(
@@ -612,16 +671,13 @@ internal fun filterInstalledApps(
         val matchesSource = if (filterState.selectedSources.isEmpty()) {
             true
         } else {
-            val manualSub = manualSourceOverrides[app.packageName]?.let { raw ->
-                AppSourceSubFilter.entries.firstOrNull { it.name == raw }
-            }
-            val resolved = resolveAppSourceSubFilter(
+            val resolved = resolveAppSourceSubFilterForApp(
                 app = app,
-                customBinding = customBindings[app.packageName],
-                builtInBinding = builtInBindings[app.packageName],
-                pinnedSourceKey = pinnedSources[app.packageName],
-                lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
-                manualOverrideSubFilter = manualSub
+                customBindings = customBindings,
+                builtInBindings = builtInBindings,
+                pinnedSources = pinnedSources,
+                lastInstalledUpdateSources = lastInstalledUpdateSources,
+                manualSourceOverrides = manualSourceOverrides
             )
             resolved in filterState.selectedSources
         }
@@ -684,16 +740,13 @@ internal fun filterAndSortInstalledApps(
         )
         AppsSortOrder.SOURCE -> {
             val resolvedByPkg = filtered.associate { app ->
-                val manualSub = manualSourceOverrides[app.packageName]?.let { raw ->
-                    AppSourceSubFilter.entries.firstOrNull { it.name == raw }
-                }
-                app.packageName to resolveAppSourceSubFilter(
+                app.packageName to resolveAppSourceSubFilterForApp(
                     app = app,
-                    customBinding = customBindings[app.packageName],
-                    builtInBinding = builtInBindings[app.packageName],
-                    pinnedSourceKey = pinnedSources[app.packageName],
-                    lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
-                    manualOverrideSubFilter = manualSub
+                    customBindings = customBindings,
+                    builtInBindings = builtInBindings,
+                    pinnedSources = pinnedSources,
+                    lastInstalledUpdateSources = lastInstalledUpdateSources,
+                    manualSourceOverrides = manualSourceOverrides
                 )
             }
             filtered.sortedWith(

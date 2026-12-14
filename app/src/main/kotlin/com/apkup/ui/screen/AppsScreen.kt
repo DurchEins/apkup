@@ -2288,7 +2288,7 @@ private fun AppActionsBottomSheet(
 						}
 					)
 				} else if (!app.isWatchedOnly) {
-					val isPlayStore = app.installOrigin == InstallOrigin.PLAY_STORE
+					val isPlayStore = canOpenAppInPlayStore(app, resolvedSourceSubFilter)
 					AppSheetActionRow(
 						title = stringResource(R.string.apps_context_store),
 						enabled = isPlayStore,
@@ -2488,6 +2488,14 @@ private fun launchAppOrSettings(context: Context, packageName: String) {
 	}
 }
 
+internal fun canOpenAppInPlayStore(
+	app: AppInstalled,
+	resolvedSourceSubFilter: AppSourceSubFilter?
+): Boolean = !app.isWatchedOnly && (
+	resolvedSourceSubFilter == AppSourceSubFilter.PLAY_STORE ||
+		app.installOrigin == InstallOrigin.PLAY_STORE
+	)
+
 internal fun resolveEffectiveSourceDisplay(
 	subFilter: AppSourceSubFilter?,
 	origin: InstallOrigin,
@@ -2503,7 +2511,11 @@ internal fun resolveEffectiveSourceDisplay(
 	AppSourceSubFilter.CODEBERG -> R.drawable.ic_codeberg to "Codeberg"
 	AppSourceSubFilter.REVANCED -> R.drawable.ic_system to "ReVanced"
 	AppSourceSubFilter.OEM_STORE -> R.drawable.ic_system to "OEM"
-	AppSourceSubFilter.MANUAL_SIDELOAD -> R.drawable.ic_install to if (hasManualOverride) "Manual / Browser" else "Sideload"
+	AppSourceSubFilter.MANUAL_SIDELOAD -> when {
+		hasManualOverride -> R.drawable.ic_install to "Manual / Browser"
+		origin == InstallOrigin.UNKNOWN || origin == InstallOrigin.RESTORED -> resolveOriginDisplay(origin)
+		else -> R.drawable.ic_install to "Sideload"
+	}
 	null -> resolveOriginDisplay(origin)
 }
 
@@ -2514,10 +2526,13 @@ internal fun resolveEffectiveSourceBadge(
 	hasManualOverride: Boolean = false
 ): Pair<Int, String> {
 	val (icon, fallbackLabel) = resolveEffectiveSourceDisplay(subFilter, origin, hasManualOverride)
-	val resolvedLabel = if (hasManualOverride && subFilter != null) {
-		sourceSubFilterLabel(subFilter)
-	} else {
-		fallbackLabel
+	val resolvedLabel = when {
+		hasManualOverride && subFilter != null -> sourceSubFilterLabel(subFilter)
+		(subFilter == null || subFilter == AppSourceSubFilter.MANUAL_SIDELOAD) && origin == InstallOrigin.UNKNOWN ->
+			stringResource(R.string.origin_unknown)
+		(subFilter == null || subFilter == AppSourceSubFilter.MANUAL_SIDELOAD) && origin == InstallOrigin.RESTORED ->
+			stringResource(R.string.origin_restored)
+		else -> fallbackLabel
 	}
 	return icon to resolvedLabel
 }
@@ -2645,8 +2660,10 @@ private fun resolveOriginDisplay(origin: InstallOrigin): Pair<Int, String> = whe
 	InstallOrigin.APKMIRROR -> R.drawable.ic_apkmirror to "APKMirror"
 	InstallOrigin.REVANCED -> R.drawable.ic_system to "ReVanced"
 	InstallOrigin.OEM_STORE -> R.drawable.ic_system to "OEM"
+	InstallOrigin.RESTORED -> R.drawable.ic_system to "Restored"
 	InstallOrigin.SIDELOAD -> R.drawable.ic_install to "Sideload"
 	InstallOrigin.SYSTEM -> R.drawable.ic_system to "System"
+	InstallOrigin.UNKNOWN -> R.drawable.ic_info to "Unknown"
 }
 
 @Composable

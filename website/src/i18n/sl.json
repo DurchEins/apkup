@@ -7,7 +7,8 @@
     "copiedToast": "✓ Kopirano v odložišče",
     "shareTitle": "ApkUp — Večvirni posodobilnik aplikacij Android",
     "shareText": "ApkUp: Odprtokodni posodobilnik aplikacij Android za Google Play, F-Droid, GitHub in več — brez oglasov in pripravljen za Shizuku.",
-    "devModeTitle": "⚡ Razvijalski način ApkUp"
+    "devModeTitle": "⚡ Razvijalski način ApkUp",
+    "closeHudAria": "Zapri razvijalsko ploščo"
   },
   "nav": {
     "homeAria": "Domača stran ApkUp",
@@ -396,7 +397,8 @@
     "closeAria": "Zapri pogovorno okno QR",
     "whatsNewPrefix": "Kaj je novega v",
     "fullChangelog": "Celoten dnevnik sprememb →",
-    "hint": "Kaze neposredno na najnovejši podpisani APK iz GitHub Releases."
+    "hint": "Kaze neposredno na najnovejši podpisani APK iz GitHub Releases.",
+    "svgAria": "Koda QR za prenos ApkUp"
   },
   "downloadsPage": {
     "title": "Prenosi, zrcala in preverjanje SHA-256 — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Popravki in zakrpe",
     "searchPlaceholder": "Filtriraj dnevnik sprememb…",
     "searchAria": "Filtriraj dnevnik sprememb",
-    "releasesWord": "izdaj"
+    "releasesWord": "izdaj",
+    "emptyState": "Ni ustreznih izdaj."
   },
   "comparePage": {
     "title": "Zakaj ApkUp? Primerjava in preverjalnik virov — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Kopirano ✓",
     "backUnknownBtn": "← Vodnik za neznane aplikacije",
     "generalWikiBtn": "Splošni Wiki →",
-    "quickJump": "24h rešitev ↓"
+    "quickJump": "24h rešitev ↓",
+    "breadcrumbAria": "Drobtinice"
   },
   "wikiPage": {
     "title": "Wiki in Vodniki — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Licenciranje in obvestila tretjih oseb",
         "lead": "GPL-3.0-or-later, podedovana koda APKUpdater, praktični primeri šibkih copyleft licenc in kaj morajo distributerji zagotoviti za odvisnosti."
       }
-    }
+    },
+    "tocNavAria": "Kazalo vsebine wiki"
   },
   "accessibilityPage": {
     "title": "Izjava o dostopnosti — ApkUp",

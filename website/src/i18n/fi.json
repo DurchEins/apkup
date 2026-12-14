@@ -7,7 +7,8 @@
     "copiedToast": "✓ Kopioitu leikepöydälle",
     "shareTitle": "ApkUp — Monilähteinen Android-sovellusten päivittäjä",
     "shareText": "ApkUp: Avoimen lähdekoodin Android-sovellusten päivittäjä Google Playlle, F-Droidille, GitHubille & muille — mainokseton & Shizuku-valmis.",
-    "devModeTitle": "⚡ ApkUp-kehittäjätila"
+    "devModeTitle": "⚡ ApkUp-kehittäjätila",
+    "closeHudAria": "Sulje kehittäjäpaneeli"
   },
   "nav": {
     "homeAria": "ApkUp-etusivu",
@@ -396,7 +397,8 @@
     "closeAria": "Sulje QR-valintaikkuna",
     "whatsNewPrefix": "Uutta versiossa",
     "fullChangelog": "Koko muutosloki →",
-    "hint": "Osoittaa suoraan uusimpaan allekirjoitettuun GitHub Release APK:hon."
+    "hint": "Osoittaa suoraan uusimpaan allekirjoitettuun GitHub Release APK:hon.",
+    "svgAria": "ApkUp-latauksen QR-koodi"
   },
   "downloadsPage": {
     "title": "Lataukset, peilit & SHA-256-varmennus — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Paikkaus & korjaus",
     "searchPlaceholder": "Suodata muutoslokia…",
     "searchAria": "Suodata muutoslokia",
-    "releasesWord": "julkaisua"
+    "releasesWord": "julkaisua",
+    "emptyState": "Vastaavia julkaisuja ei löytynyt."
   },
   "comparePage": {
     "title": "Miksi ApkUp? Vertailu & Lähteiden tarkistin — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Kopioitu ✓",
     "backUnknownBtn": "← Tuntemattomien sovellusten opas",
     "generalWikiBtn": "Yleinen Wiki →",
-    "quickJump": "24t korjaus ↓"
+    "quickJump": "24t korjaus ↓",
+    "breadcrumbAria": "Murupolku"
   },
   "wikiPage": {
     "title": "Wiki & Oppaat — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Lisenssit & Kolmannen osapuolen ilmoitukset",
         "lead": "GPL-3.0-or-later, peritty APKUpdater-koodi, käytännön esimerkkejä heikosta copyleft-lisenssistä ja mitä jakelijoiden on tarjottava riippuvuuksista."
       }
-    }
+    },
+    "tocNavAria": "Wikin sisällysluettelo"
   },
   "accessibilityPage": {
     "title": "Saavutettavuusseloste — ApkUp",

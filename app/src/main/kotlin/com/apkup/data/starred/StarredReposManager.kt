@@ -1,18 +1,19 @@
 package com.apkup.data.starred
 
 import com.apkup.BuildConfig
+import com.apkup.data.obtainium.ObtainiumManager
 import com.apkup.data.repomapping.RepoBinding
 import com.apkup.data.ui.CodebergSource
 import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.GitLabSource
 import com.apkup.repository.RepoHostValidator
-import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.SourceHealthTracker
 import com.apkup.util.readUtf8Bounded
+import com.google.gson.GsonBuilder
+import com.google.gson.JsonArray
 import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import com.google.gson.stream.JsonReader
-import com.google.gson.stream.JsonToken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -27,11 +28,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
-import java.io.FileInputStream
 import java.io.IOException
-import java.io.InputStreamReader
 import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 enum class StarredForge(val typeKey: String, val displayName: String) {
@@ -66,13 +64,15 @@ data class StarredImportCandidate(
     val matchedAppName: String? = null,
     val alreadyCustomLinked: Boolean = false,
     val matchKind: StarredMatchKind = StarredMatchKind.UNMAPPED_OTHER,
-    val hasApkRelease: Boolean? = null
+    val hasApkRelease: Boolean? = null,
+    val evidenceTier: DiscoveryEvidenceTier? = null
 )
 
 data class ApkProbeResult(
     val hasApkRelease: Boolean,
     val detectedPackageId: String? = null,
-    val latestTag: String? = null
+    val latestTag: String? = null,
+    val evidenceTier: DiscoveryEvidenceTier? = null
 )
 
 data class StarredFetchResult(
@@ -90,26 +90,14 @@ object StarredReposManager {
     private const val MAX_SOURCE_TEXT_BYTES = 64 * 1024
     private const val DEFAULT_MAX_PAGES = 3
     private val USERNAME_REGEX = Regex("^[A-Za-z0-9_.-]+$")
-    private val GRADLE_APP_ID_REGEX = Regex("""applicationId\s*(?:[=(]\s*)?["']([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)["']""")
-    private val GRADLE_NAMESPACE_REGEX = Regex("""namespace\s*(?:[=(]\s*)?["']([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)["']""")
-    private val MANIFEST_PKG_REGEX = Regex("""package\s*=\s*["']([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)["']""")
-    private val SETTINGS_INCLUDE_QUOTED_REGEX = Regex("""["'](:[A-Za-z0-9_.:-]+)["']""")
-    private val APK_FILENAME_PKG_REGEX = Regex("""^([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+?)(?:[-_.]v?\d.*)?\.apk$""", RegexOption.IGNORE_CASE)
     private val APK_LINK_REGEX = Regex("""[^\s)"']+\.apk""", RegexOption.IGNORE_CASE)
-    private val GENERIC_PKG_PREFIXES = setOf("app", "build", "signed", "release", "debug", "universal")
-    private val GENERIC_LOCAL_REPO_NAMES = setOf("app", "apps", "android", "mobile", "client", "manager")
-    private val ANDROID_HINT_KEYWORDS = setOf(
-        "android",
-        "apk",
-        "f-droid",
-        "fdroid",
-        "kotlin",
-        "revanced",
-        "shizuku",
-        "magisk",
-        "lsposed",
-        "foss"
-    )
+
+    private val diagnosticGson by lazy {
+        GsonBuilder()
+            .setPrettyPrinting()
+            .disableHtmlEscaping()
+            .create()
+    }
 
     fun isValidUsername(raw: String): Boolean {
         val clean = raw.trim()
@@ -327,13 +315,13 @@ object StarredReposManager {
             StarredFetchResult(
                 forge = forge,
                 usedToken = token.isNotEmpty(),
-                errorMessage = io.message ?: io.javaClass.simpleName
+                errorMessage = ObtainiumManager.redactDiagnosticSecrets(io.message ?: io.javaClass.simpleName)
             )
         } catch (t: Throwable) {
             StarredFetchResult(
                 forge = forge,
                 usedToken = token.isNotEmpty(),
-                errorMessage = t.message ?: t.javaClass.simpleName
+                errorMessage = ObtainiumManager.redactDiagnosticSecrets(t.message ?: t.javaClass.simpleName)
             )
         }
     }
@@ -488,92 +476,25 @@ object StarredReposManager {
         installedAppsByPkg: Map<String, String>,
         fdroidRepoToPkgs: Map<String, List<String>> = emptyMap()
     ): List<StarredImportCandidate> {
-        val mergedByPkg = LinkedHashMap<String, RepoBinding>(knownBindings.size + customBindings.size)
-        mergedByPkg.putAll(knownBindings)
-        mergedByPkg.putAll(customBindings)
+        val discoveryMatches = RepoDiscoveryEngine.discoverStarredRepoMatches(
+            repos = repos,
+            knownBindings = knownBindings,
+            customBindings = customBindings,
+            installedAppsByPkg = installedAppsByPkg,
+            fdroidRepoToPkgs = fdroidRepoToPkgs
+        )
 
-        val pkgsByForgeRepo = HashMap<Pair<String, String>, MutableList<String>>()
-        for ((pkg, binding) in mergedByPkg) {
-            val host = binding.resolvedHost.lowercase(Locale.ROOT)
-            val isDefaultForgeHost = when (binding.type.lowercase(Locale.ROOT)) {
-                "github" -> host == "github.com" || host == "www.github.com"
-                "gitlab" -> host == "gitlab.com" || host == "www.gitlab.com"
-                "codeberg" -> host == "codeberg.org" || host == "www.codeberg.org"
-                else -> false
-            }
-            if (!isDefaultForgeHost) continue
-            val key = binding.type.lowercase(Locale.ROOT) to binding.repo.trim().lowercase(Locale.ROOT)
-            pkgsByForgeRepo.getOrPut(key) { mutableListOf() }.add(pkg)
-        }
-
-        val distinctRepos = repos.distinctBy { it.forge.typeKey to it.fullSlug.lowercase(Locale.ROOT) }
-        val directMatchedAll = hashSetOf<String>()
-        val precomputedDirect = distinctRepos.associate { item ->
-            val lookupKey = item.forge.typeKey to item.fullSlug.lowercase(Locale.ROOT)
-            val canonicalHost = when (item.forge) {
-                StarredForge.GITHUB -> "github.com"
-                StarredForge.GITLAB -> "gitlab.com"
-                StarredForge.CODEBERG -> "codeberg.org"
-            }
-            val fdroidKey = "$canonicalHost/${item.fullSlug.trim().trim('/').lowercase(Locale.ROOT).removeSuffix(".git")}"
-            val directPkgs = pkgsByForgeRepo[lookupKey].orEmpty()
-            val fdroidPkgs = fdroidRepoToPkgs[fdroidKey].orEmpty()
-            val combined = (directPkgs + fdroidPkgs).distinct()
-            directMatchedAll.addAll(combined)
-            lookupKey to combined
-        }
-
-        val localMatchCandidates = HashMap<Pair<String, String>, String>()
-        val localMatchCountByPkg = HashMap<String, Int>()
-        for (item in distinctRepos) {
-            val lookupKey = item.forge.typeKey to item.fullSlug.lowercase(Locale.ROOT)
-            if (precomputedDirect[lookupKey].orEmpty().isNotEmpty()) continue
-            val localPkg = findUnambiguousLocalInstalledMatch(
-                item = item,
-                installedAppsByPkg = installedAppsByPkg,
-                alreadyBoundPackages = mergedByPkg.keys + directMatchedAll
+        val candidates = discoveryMatches.map { match ->
+            StarredImportCandidate(
+                item = match.item,
+                binding = match.binding,
+                matchedPackageName = match.matchedPackageName,
+                matchedAppName = match.matchedAppName,
+                alreadyCustomLinked = match.alreadyCustomLinked,
+                matchKind = match.matchKind,
+                evidenceTier = match.highestTier
             )
-            if (localPkg != null) {
-                localMatchCandidates[lookupKey] = localPkg
-                localMatchCountByPkg[localPkg] = (localMatchCountByPkg[localPkg] ?: 0) + 1
-            }
         }
-
-        val candidates = distinctRepos.map { item ->
-            val lookupKey = item.forge.typeKey to item.fullSlug.lowercase(Locale.ROOT)
-            val directAndFdroidPkgs = precomputedDirect[lookupKey].orEmpty()
-            val localMatchedPkg = localMatchCandidates[lookupKey]?.takeIf { localMatchCountByPkg[it] == 1 }
-            val matchedPkgs = if (directAndFdroidPkgs.isNotEmpty()) {
-                directAndFdroidPkgs
-            } else {
-                listOfNotNull(localMatchedPkg)
-            }
-            val installedPkg = matchedPkgs.firstOrNull { it in installedAppsByPkg }
-            val chosenPkg = installedPkg ?: matchedPkgs.firstOrNull()
-                val existingCustom = if (chosenPkg != null) customBindings[chosenPkg] else null
-                val baseBinding = RepoBinding(
-                    type = item.forge.typeKey,
-                    repo = item.fullSlug,
-                    host = null,
-                    assetFilter = existingCustom?.assetFilter ?: chosenPkg?.let { mergedByPkg[it]?.assetFilter },
-                    assetFilterRegex = existingCustom?.assetFilterRegex ?: chosenPkg?.let { mergedByPkg[it]?.assetFilterRegex },
-                    displayLabel = existingCustom?.displayLabel
-                )
-                val matchKind = when {
-                    installedPkg != null -> StarredMatchKind.MATCHED_INSTALLED
-                    chosenPkg != null -> StarredMatchKind.MATCHED_WATCHLIST
-                    hasAndroidHint(item) -> StarredMatchKind.UNMAPPED_ANDROID_HINT
-                    else -> StarredMatchKind.UNMAPPED_OTHER
-                }
-                StarredImportCandidate(
-                    item = item,
-                    binding = baseBinding,
-                    matchedPackageName = chosenPkg,
-                    matchedAppName = installedPkg?.let { installedAppsByPkg[it] },
-                    alreadyCustomLinked = chosenPkg != null && customBindings.containsKey(chosenPkg),
-                    matchKind = matchKind
-                )
-            }
 
         return candidates.sortedWith(
             compareBy<StarredImportCandidate> { it.matchKind.ordinal }
@@ -583,63 +504,8 @@ object StarredReposManager {
         )
     }
 
-    internal fun hasAndroidHint(item: StarredRepoItem): Boolean {
-        val languageLower = item.language.lowercase(Locale.ROOT)
-        if (languageLower == "kotlin" || languageLower == "java" || languageLower == "dart") {
-            return true
-        }
-        val topicLower = item.topics.map { it.lowercase(Locale.ROOT) }
-        if (topicLower.any { t -> ANDROID_HINT_KEYWORDS.any { kw -> t.contains(kw) } }) {
-            return true
-        }
-        val descLower = item.description.lowercase(Locale.ROOT)
-        return ANDROID_HINT_KEYWORDS.any { kw -> descLower.contains(kw) }
-    }
-
-    private fun normalizeMatchToken(raw: String): String =
-        raw.trim().lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]"), "")
-
-    private fun findUnambiguousLocalInstalledMatch(
-        item: StarredRepoItem,
-        installedAppsByPkg: Map<String, String>,
-        alreadyBoundPackages: Set<String>
-    ): String? {
-        if (installedAppsByPkg.isEmpty()) return null
-        val slugParts = item.fullSlug.trim().trim('/').split('/').filter { it.isNotBlank() }
-        if (slugParts.size < 2) return null
-        val ownerRaw = slugParts.first().lowercase(Locale.ROOT)
-        val repoRaw = slugParts.last().removeSuffix(".git")
-        val normRepo = normalizeMatchToken(repoRaw)
-        if (normRepo.length < 4) return null
-
-        val ownerTokens = ownerRaw.split('-', '_', '.')
-            .map { normalizeMatchToken(it) }
-            .filter { it.length >= 4 }
-            .plus(normalizeMatchToken(ownerRaw).takeIf { it.length >= 4 })
-            .filterNotNull()
-            .distinct()
-        val hasHint = hasAndroidHint(item)
-        val isGenericRepoName = normRepo in GENERIC_LOCAL_REPO_NAMES
-
-        val matches = installedAppsByPkg.entries.mapNotNull { (pkg, appName) ->
-            if (pkg in alreadyBoundPackages) return@mapNotNull null
-            val pkgLower = pkg.lowercase(Locale.ROOT)
-            val pkgSegments = pkgLower.split('.').map { normalizeMatchToken(it) }
-            val pkgTail = pkgSegments.lastOrNull().orEmpty()
-            val normAppName = normalizeMatchToken(appName)
-            val nameMatches = normRepo == normAppName || normRepo == pkgTail
-            if (!nameMatches) return@mapNotNull null
-
-            val ownerInPackage = ownerTokens.any { token ->
-                pkgSegments.any { seg -> seg == token || seg.contains(token) }
-            }
-            if (!ownerInPackage && (!hasHint || isGenericRepoName)) {
-                return@mapNotNull null
-            }
-            pkg
-        }
-        return matches.singleOrNull()
-    }
+    internal fun hasAndroidHint(item: StarredRepoItem): Boolean =
+        RepoDiscoveryEngine.hasAndroidHint(item)
 
     private fun newForgeApiRequest(
         forge: StarredForge,
@@ -659,29 +525,11 @@ object StarredReposManager {
         return builder.build()
     }
 
-    internal fun extractPackageIdFromSourceText(text: String): String? {
-        if (text.isBlank()) return null
-        val candidates = sequence {
-            GRADLE_APP_ID_REGEX.findAll(text).forEach { yield(it.groupValues[1]) }
-            GRADLE_NAMESPACE_REGEX.findAll(text).forEach { yield(it.groupValues[1]) }
-            MANIFEST_PKG_REGEX.findAll(text).forEach { yield(it.groupValues[1]) }
-        }
-        return candidates
-            .map { it.trim() }
-            .firstOrNull { candidate ->
-                val firstSeg = candidate.substringBefore('.').lowercase(Locale.ROOT)
-                firstSeg !in GENERIC_PKG_PREFIXES && ApkIntegrityVerifier.isValidPackageName(candidate)
-            }
-    }
+    internal fun extractPackageIdFromSourceText(text: String): String? =
+        RepoDiscoveryEngine.extractPackageIdFromSourceText(text)
 
-    internal fun extractPackageIdFromApkFilename(filename: String): String? {
-        val clean = filename.trim().substringAfterLast('/')
-        val match = APK_FILENAME_PKG_REGEX.matchEntire(clean) ?: return null
-        val pkg = match.groupValues[1].trim()
-        val firstSeg = pkg.substringBefore('.').lowercase(Locale.ROOT)
-        if (firstSeg in GENERIC_PKG_PREFIXES) return null
-        return pkg.takeIf { ApkIntegrityVerifier.isValidPackageName(it) }
-    }
+    internal fun extractPackageIdFromApkFilename(filename: String): String? =
+        RepoDiscoveryEngine.extractPackageIdFromApkFilename(filename)
 
     suspend fun probeApkReleaseAndPackageId(
         okHttpClient: OkHttpClient,
@@ -743,8 +591,12 @@ object StarredReposManager {
                     val cachedPkg = if (candidate.matchedPackageName == null && releaseResult.detectedPackageId == null) {
                         lookupPackageIdInFDroidCache(forge, candidate.item.fullSlug, fdroidCacheDir)
                     } else null
+                    val finalPkg = releaseResult.detectedPackageId ?: cachedPkg
+                    val finalTier = releaseResult.evidenceTier
+                        ?: if (cachedPkg != null) DiscoveryEvidenceTier.FDROID_INDEX_CACHE else null
                     candidate.item.fullSlug to releaseResult.copy(
-                        detectedPackageId = releaseResult.detectedPackageId ?: cachedPkg
+                        detectedPackageId = finalPkg,
+                        evidenceTier = finalTier
                     )
                 }
             }
@@ -796,10 +648,18 @@ object StarredReposManager {
                 token = token
             )
             var detectedPkg = releaseProbe.pkgFromName
+            var evidenceTier: DiscoveryEvidenceTier? = if (detectedPkg != null) {
+                DiscoveryEvidenceTier.RELEASE_APK_EVIDENCE
+            } else {
+                null
+            }
 
             if (detectPackageId && detectedPkg == null) {
                 // Stage 1: Zero-cost offline F-Droid / IzzyOnDroid index lookup
                 detectedPkg = lookupPackageIdInFDroidCache(forge, fullSlug, fdroidCacheDir)
+                if (detectedPkg != null) {
+                    evidenceTier = DiscoveryEvidenceTier.FDROID_INDEX_CACHE
+                }
             }
 
             if (detectPackageId && detectedPkg == null) {
@@ -899,6 +759,9 @@ object StarredReposManager {
                         if (detectedPkg != null) break
                     }
                 }
+                if (detectedPkg != null) {
+                    evidenceTier = DiscoveryEvidenceTier.MANIFEST_APP_ID
+                }
             }
 
             if (detectPackageId && detectedPkg == null && !releaseProbe.firstApkDownloadUrl.isNullOrBlank()) {
@@ -908,12 +771,16 @@ object StarredReposManager {
                     apkUrl = releaseProbe.firstApkDownloadUrl,
                     allowLoopbackForTest = allowLoopback
                 )
+                if (detectedPkg != null) {
+                    evidenceTier = DiscoveryEvidenceTier.EXACT_PACKAGE_ID
+                }
             }
 
             ApkProbeResult(
                 hasApkRelease = releaseProbe.hasApk,
                 detectedPackageId = detectedPkg,
-                latestTag = releaseProbe.latestTag
+                latestTag = releaseProbe.latestTag,
+                evidenceTier = evidenceTier
             )
         } catch (ce: CancellationException) {
             throw ce
@@ -957,214 +824,17 @@ object StarredReposManager {
         return null
     }
 
-    internal fun extractGradleModulePaths(settingsText: String): List<String> {
-        if (settingsText.isBlank()) return emptyList()
-        val seen = LinkedHashSet<String>()
-        SETTINGS_INCLUDE_QUOTED_REGEX.findAll(settingsText).forEach { match ->
-            val raw = match.groupValues[1].trim()
-            val segments = raw.trimStart(':')
-                .split(':')
-                .filter { it.isNotBlank() && it != "." && it != ".." && !it.contains('/') && !it.contains('\\') }
-            if (segments.isNotEmpty() && segments.size <= 6) {
-                val path = segments.joinToString("/")
-                if (path.length <= 128) seen.add(path)
-            }
-        }
-        return seen.sortedByDescending { path ->
-            val lower = path.lowercase(Locale.ROOT)
-            when {
-                lower == "app" -> 100
-                lower.endsWith("-app") || lower.endsWith("_app") || lower.endsWith("/app") -> 90
-                lower.contains("android") -> 80
-                lower.contains("mobile") || lower.contains("phone") || lower.contains("client") -> 70
-                lower.contains("app") -> 60
-                lower.contains("wear") || lower.contains("tv") -> 20
-                lower.contains("test") || lower.contains("lib") || lower.contains("core") || lower.contains("common") -> 10
-                else -> 40
-            }
-        }.take(32)
-    }
+    internal fun extractGradleModulePaths(settingsText: String): List<String> =
+        RepoDiscoveryEngine.extractGradleModulePaths(settingsText)
 
-    internal fun buildFDroidRepoToPackageIndex(fdroidCacheDir: File?): Map<String, List<String>> {
-        if (fdroidCacheDir == null || !fdroidCacheDir.isDirectory) return emptyMap()
-        val index = HashMap<String, MutableList<String>>()
-        val candidateDirs = buildList {
-            add(fdroidCacheDir)
-            fdroidCacheDir.listFiles()?.filter { it.isDirectory }?.let { addAll(it) }
-        }
-        val collector: (String, String) -> Boolean = { repoKey, pkgName ->
-            val list = index.getOrPut(repoKey) { mutableListOf() }
-            if (pkgName !in list) list.add(pkgName)
-            true
-        }
-        for (dir in candidateDirs) {
-            val v2 = File(dir, "index-v2.json")
-            if (v2.isFile && v2.length() > 0L) {
-                runCatching { streamIndexV2RepoMappings(v2, collector) }
-            }
-            val v1 = File(dir, "index-v1.json")
-            if (v1.isFile && v1.length() > 0L) {
-                runCatching { streamIndexV1RepoMappings(v1, collector) }
-            }
-        }
-        return index
-    }
+    internal fun buildFDroidRepoToPackageIndex(fdroidCacheDir: File?): Map<String, List<String>> =
+        RepoDiscoveryEngine.buildFDroidRepoToPackageIndex(fdroidCacheDir)
 
     internal fun lookupPackageIdInFDroidCache(
         forge: StarredForge,
         fullSlug: String,
         fdroidCacheDir: File?
-    ): String? {
-        if (fdroidCacheDir == null || !fdroidCacheDir.isDirectory) return null
-        val targetHost = when (forge) {
-            StarredForge.GITHUB -> "github.com"
-            StarredForge.GITLAB -> "gitlab.com"
-            StarredForge.CODEBERG -> "codeberg.org"
-        }
-        val cleanSlug = fullSlug.trim().trim('/').lowercase(Locale.ROOT).removeSuffix(".git")
-        if (cleanSlug.isEmpty()) return null
-        val targetKey = "$targetHost/$cleanSlug"
-
-        val candidateDirs = buildList {
-            add(fdroidCacheDir)
-            fdroidCacheDir.listFiles()?.filter { it.isDirectory }?.let { addAll(it) }
-        }
-        var foundPkg: String? = null
-        val matcher: (String, String) -> Boolean = { repoKey, pkgName ->
-            if (repoKey == targetKey) {
-                foundPkg = pkgName
-                false
-            } else true
-        }
-        for (dir in candidateDirs) {
-            val v2 = File(dir, "index-v2.json")
-            if (v2.isFile && v2.length() > 0L) {
-                runCatching { streamIndexV2RepoMappings(v2, matcher) }
-                if (foundPkg != null) return foundPkg
-            }
-            val v1 = File(dir, "index-v1.json")
-            if (v1.isFile && v1.length() > 0L) {
-                runCatching { streamIndexV1RepoMappings(v1, matcher) }
-                if (foundPkg != null) return foundPkg
-            }
-        }
-        return null
-    }
-
-    private fun normalizeSourceRepoKey(rawUrl: String?): String? {
-        val clean = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val url = clean.toHttpUrlOrNull() ?: return null
-        val host = url.host.lowercase(Locale.ROOT).removePrefix("www.")
-        val segments = url.pathSegments.filter { it.isNotBlank() }
-        if (segments.size < 2) return null
-        val normalizedSegments = segments.mapIndexed { index, seg ->
-            val low = seg.lowercase(Locale.ROOT)
-            if (index == segments.lastIndex) low.removeSuffix(".git") else low
-        }
-        val repoSlug = if (host == "github.com" || host == "codeberg.org") {
-            "${normalizedSegments[0]}/${normalizedSegments[1]}"
-        } else {
-            normalizedSegments.joinToString("/")
-        }
-        return "$host/$repoSlug"
-    }
-
-    private fun streamIndexV2RepoMappings(
-        indexFile: File,
-        onEntry: (repoKey: String, pkgName: String) -> Boolean
-    ) {
-        JsonReader(InputStreamReader(FileInputStream(indexFile).buffered(32_768), StandardCharsets.UTF_8)).use { reader ->
-            if (reader.peek() != JsonToken.BEGIN_OBJECT) return
-            reader.beginObject()
-            while (reader.hasNext()) {
-                when (reader.nextName()) {
-                    "packages" -> {
-                        if (reader.peek() == JsonToken.BEGIN_OBJECT) {
-                            reader.beginObject()
-                            while (reader.hasNext()) {
-                                val pkgName = reader.nextName()
-                                var matchedRepoKey: String? = null
-                                if (reader.peek() == JsonToken.BEGIN_OBJECT) {
-                                    reader.beginObject()
-                                    while (reader.hasNext()) {
-                                        if (reader.nextName() == "metadata" && reader.peek() == JsonToken.BEGIN_OBJECT) {
-                                            reader.beginObject()
-                                            while (reader.hasNext()) {
-                                                if (reader.nextName() == "sourceCode" && reader.peek() == JsonToken.STRING) {
-                                                    matchedRepoKey = normalizeSourceRepoKey(reader.nextString())
-                                                } else {
-                                                    reader.skipValue()
-                                                }
-                                            }
-                                            reader.endObject()
-                                        } else {
-                                            reader.skipValue()
-                                        }
-                                    }
-                                    reader.endObject()
-                                } else {
-                                    reader.skipValue()
-                                }
-                                if (matchedRepoKey != null && ApkIntegrityVerifier.isValidPackageName(pkgName)) {
-                                    if (!onEntry(matchedRepoKey, pkgName)) return
-                                }
-                            }
-                            reader.endObject()
-                        } else {
-                            reader.skipValue()
-                        }
-                    }
-                    else -> reader.skipValue()
-                }
-            }
-            reader.endObject()
-        }
-    }
-
-    private fun streamIndexV1RepoMappings(
-        indexFile: File,
-        onEntry: (repoKey: String, pkgName: String) -> Boolean
-    ) {
-        JsonReader(InputStreamReader(FileInputStream(indexFile).buffered(32_768), StandardCharsets.UTF_8)).use { reader ->
-            if (reader.peek() != JsonToken.BEGIN_OBJECT) return
-            reader.beginObject()
-            while (reader.hasNext()) {
-                when (reader.nextName()) {
-                    "apps" -> {
-                        if (reader.peek() == JsonToken.BEGIN_ARRAY) {
-                            reader.beginArray()
-                            while (reader.hasNext()) {
-                                if (reader.peek() == JsonToken.BEGIN_OBJECT) {
-                                    var pkgName = ""
-                                    var sourceCode = ""
-                                    reader.beginObject()
-                                    while (reader.hasNext()) {
-                                        when (reader.nextName()) {
-                                            "packageName" -> if (reader.peek() == JsonToken.STRING) pkgName = reader.nextString() else reader.skipValue()
-                                            "sourceCode" -> if (reader.peek() == JsonToken.STRING) sourceCode = reader.nextString() else reader.skipValue()
-                                            else -> reader.skipValue()
-                                        }
-                                    }
-                                    reader.endObject()
-                                    val repoKey = normalizeSourceRepoKey(sourceCode)
-                                    if (repoKey != null && ApkIntegrityVerifier.isValidPackageName(pkgName)) {
-                                        if (!onEntry(repoKey, pkgName)) return
-                                    }
-                                } else {
-                                    reader.skipValue()
-                                }
-                            }
-                            reader.endArray()
-                        } else {
-                            reader.skipValue()
-                        }
-                    }
-                    else -> reader.skipValue()
-                }
-            }
-            reader.endObject()
-        }
-    }
+    ): String? = RepoDiscoveryEngine.lookupPackageIdInFDroidCache(forge, fullSlug, fdroidCacheDir)
 
     private fun probeLatestReleaseForApk(
         okHttpClient: OkHttpClient,
@@ -1345,9 +1015,85 @@ object StarredReposManager {
         }.getOrNull()
     }
 
+    /**
+     * Builds an exportable, token-redacted JSON diagnostic report for Starred Repo imports.
+     */
+    fun buildStarredDiagnosticReportJson(
+        fetchResults: List<StarredFetchResult>,
+        rawErrorLogs: List<String> = emptyList(),
+        generatedAtMillis: Long = System.currentTimeMillis()
+    ): String {
+        val root = JsonObject().apply {
+            addProperty("reportType", "starred_repos_import")
+            addProperty("generatedAtMillis", generatedAtMillis)
+            add(
+                "forges",
+                JsonArray().apply {
+                    fetchResults.forEach { result ->
+                        add(
+                            JsonObject().apply {
+                                addProperty("forge", result.forge.typeKey)
+                                addProperty("totalFetched", result.totalFetched)
+                                addProperty("candidateCount", result.candidates.size)
+                                addProperty("usedToken", result.usedToken)
+                                if (result.httpErrorCode != null) {
+                                    addProperty("httpErrorCode", result.httpErrorCode)
+                                }
+                                if (!result.errorMessage.isNullOrBlank()) {
+                                    addProperty(
+                                        "errorMessage",
+                                        ObtainiumManager.redactDiagnosticSecrets(result.errorMessage)
+                                    )
+                                }
+                                val kindCounts = JsonObject().apply {
+                                    StarredMatchKind.entries.forEach { kind ->
+                                        addProperty(kind.name, result.candidates.count { it.matchKind == kind })
+                                    }
+                                }
+                                add("matchKindCounts", kindCounts)
+                                add(
+                                    "candidates",
+                                    JsonArray().apply {
+                                        result.candidates.forEach { cand ->
+                                            add(
+                                                JsonObject().apply {
+                                                    addProperty("fullSlug", cand.item.fullSlug)
+                                                    addProperty(
+                                                        "htmlUrl",
+                                                        ObtainiumManager.redactDiagnosticUrl(cand.item.htmlUrl)
+                                                    )
+                                                    addProperty("matchKind", cand.matchKind.name)
+                                                    if (cand.matchedPackageName != null) {
+                                                        addProperty("matchedPackageName", cand.matchedPackageName)
+                                                    }
+                                                    if (cand.evidenceTier != null) {
+                                                        addProperty("evidenceTier", cand.evidenceTier.name)
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
+            )
+            add(
+                "logs",
+                JsonArray().apply {
+                    rawErrorLogs.forEach { line ->
+                        add(ObtainiumManager.redactDiagnosticSecrets(line))
+                    }
+                }
+            )
+        }
+        return diagnosticGson.toJson(root)
+    }
+
     private inline fun parseArray(
         rawJson: String,
-        mapper: (com.google.gson.JsonObject) -> StarredRepoItem?
+        mapper: (JsonObject) -> StarredRepoItem?
     ): List<StarredRepoItem> {
         val trimmed = rawJson.trim()
         if (trimmed.isEmpty()) return emptyList()
@@ -1361,26 +1107,26 @@ object StarredReposManager {
         }.getOrDefault(emptyList())
     }
 
-    private fun com.google.gson.JsonObject.safeString(member: String): String {
+    private fun JsonObject.safeString(member: String): String {
         val el = get(member) ?: return ""
         return if (el.isJsonPrimitive && el.asJsonPrimitive.isString) el.asString.trim() else ""
     }
 
-    private fun com.google.gson.JsonObject.safeInt(member: String): Int {
+    private fun JsonObject.safeInt(member: String): Int {
         val el = get(member) ?: return 0
         return if (el.isJsonPrimitive && el.asJsonPrimitive.isNumber) {
             runCatching { el.asInt }.getOrDefault(0)
         } else 0
     }
 
-    private fun com.google.gson.JsonObject.safeBoolean(member: String): Boolean {
+    private fun JsonObject.safeBoolean(member: String): Boolean {
         val el = get(member) ?: return false
         return if (el.isJsonPrimitive && el.asJsonPrimitive.isBoolean) {
             runCatching { el.asBoolean }.getOrDefault(false)
         } else false
     }
 
-    private fun com.google.gson.JsonObject.safeStringList(member: String): List<String> {
+    private fun JsonObject.safeStringList(member: String): List<String> {
         val el = get(member) ?: return emptyList()
         if (!el.isJsonArray) return emptyList()
         return el.asJsonArray.mapNotNull { item ->

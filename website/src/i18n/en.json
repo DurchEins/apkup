@@ -7,7 +7,8 @@
     "copiedToast": "✓ Copied to clipboard",
     "shareTitle": "ApkUp — Multi-Source Android App Updater",
     "shareText": "ApkUp: Open-source Android app updater for Google Play, F-Droid, GitHub & more — ad-free & Shizuku-ready.",
-    "devModeTitle": "⚡ ApkUp Developer Mode"
+    "devModeTitle": "⚡ ApkUp Developer Mode",
+    "closeHudAria": "Close Developer HUD"
   },
   "nav": {
     "homeAria": "ApkUp Home",
@@ -396,7 +397,8 @@
     "closeAria": "Close QR dialog",
     "whatsNewPrefix": "What’s new in",
     "fullChangelog": "Full changelog →",
-    "hint": "Points directly to the latest signed GitHub Release APK."
+    "hint": "Points directly to the latest signed GitHub Release APK.",
+    "svgAria": "ApkUp Download QR Code"
   },
   "downloadsPage": {
     "title": "Downloads, Mirrors & SHA-256 Verification — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Patch & Fix",
     "searchPlaceholder": "Filter changelog…",
     "searchAria": "Filter changelog",
-    "releasesWord": "releases"
+    "releasesWord": "releases",
+    "emptyState": "No matching releases found."
   },
   "comparePage": {
     "title": "Why ApkUp? Comparison & Source Checker — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Copied ✓",
     "backUnknownBtn": "← Unknown Apps Guide",
     "generalWikiBtn": "General Wiki →",
-    "quickJump": "24h Fix ↓"
+    "quickJump": "24h Fix ↓",
+    "breadcrumbAria": "Breadcrumb"
   },
   "wikiPage": {
     "title": "Wiki & Guides — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Licensing & Third-Party Notices",
         "lead": "GPL-3.0-or-later, the inherited APKUpdater code, practical examples of weak copyleft licenses, and what distributors need to provide for dependencies."
       }
-    }
+    },
+    "tocNavAria": "Wiki table of contents"
   },
   "accessibilityPage": {
     "title": "Accessibility Statement — ApkUp",

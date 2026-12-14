@@ -7,7 +7,8 @@
     "copiedToast": "✓ Panoya kopyalandı",
     "shareTitle": "ApkUp — Çok Kaynaklı Android Uygulama Güncelleyici",
     "shareText": "ApkUp: Google Play, F-Droid, GitHub ve daha fazlası için açık kaynaklı Android uygulama güncelleyici — reklamsız ve Shizuku uyumlu.",
-    "devModeTitle": "⚡ ApkUp Geliştirici Modu"
+    "devModeTitle": "⚡ ApkUp Geliştirici Modu",
+    "closeHudAria": "Geliştirici panelini kapat"
   },
   "nav": {
     "homeAria": "ApkUp Ana Sayfa",
@@ -396,7 +397,8 @@
     "closeAria": "QR iletişim kutusunu kapat",
     "whatsNewPrefix": "Yenilikler:",
     "fullChangelog": "Tam değişiklik günlüğü →",
-    "hint": "Doğrudan en son imzalı GitHub Release APK'sına yönlendirir."
+    "hint": "Doğrudan en son imzalı GitHub Release APK'sına yönlendirir.",
+    "svgAria": "ApkUp indirme QR kodu"
   },
   "downloadsPage": {
     "title": "İndirmeler, Yansılar & SHA-256 Doğrulaması — ApkUp",
@@ -465,7 +467,8 @@
     "filterPatch": "Yama & Düzeltme",
     "searchPlaceholder": "Değişiklik günlüğünü filtrele…",
     "searchAria": "Değişiklik günlüğünü filtrele",
-    "releasesWord": "sürüm"
+    "releasesWord": "sürüm",
+    "emptyState": "Eşleşen sürüm bulunamadı."
   },
   "comparePage": {
     "title": "Neden ApkUp? Karşılaştırma & Kaynak Denetleyici — ApkUp",
@@ -853,7 +856,8 @@
     "copied": "Kopyalandı ✓",
     "backUnknownBtn": "← Bilinmeyen Uygulamalar Rehberi",
     "generalWikiBtn": "Genel Wiki →",
-    "quickJump": "24s Çözümü ↓"
+    "quickJump": "24s Çözümü ↓",
+    "breadcrumbAria": "Gezinti yolu"
   },
   "wikiPage": {
     "title": "Wiki & Rehberler — ApkUp",
@@ -1277,7 +1281,8 @@
         "title": "Lisanslama & Üçüncü Taraf Bildirimleri",
         "lead": "GPL-3.0-or-later, devralınan APKUpdater kodu, zayıf copyleft lisanslarının pratik örnekleri ve dağıtıcıların bağımlılıklar için sağlaması gerekenler."
       }
-    }
+    },
+    "tocNavAria": "Wiki içindekiler"
   },
   "accessibilityPage": {
     "title": "Erişilebilirlik Beyanı — ApkUp",

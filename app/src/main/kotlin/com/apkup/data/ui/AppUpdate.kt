@@ -54,8 +54,14 @@ internal fun isVerifiableVersionUpgrade(
 	val normalizedAvailable = normalizeVersionString(availableVersion)
 	if (normalizedAvailable.isEmpty()) return false
 	val normalizedInstalled = normalizeVersionString(installedVersion)
-	if (normalizedInstalled.isNotEmpty() && normalizedInstalled.equals(normalizedAvailable, ignoreCase = true)) {
-		return false
+	if (normalizedInstalled.isNotEmpty()) {
+		if (normalizedInstalled.equals(normalizedAvailable, ignoreCase = true)) {
+			return false
+		}
+		// Reject semantic downgrades and prerelease-over-stable downgrades even if versionCode is higher
+		if (com.apkup.data.repomapping.ReleaseAssetFilter.isNewer(availableVersion, installedVersion)) {
+			return false
+		}
 	}
 	return true
 }
