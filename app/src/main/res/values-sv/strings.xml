@@ -1,5 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-
     <string name="tab_apps">Appar</string>
     <string name="tab_updates">Uppdateringar</string>
     <string name="tab_settings">Inställningar</string>
@@ -33,7 +33,6 @@
     <string name="install_error_hash_mismatch">Säkerhetsvarning: Den nedladdade APK-filens SHA-256-kontrollsumma stämmer inte. Installationen blockerades.</string>
     <string name="install_error_downgrade_blocked">Versionsnedgradering upptäcktes och blockerades för att skydda appdata.</string>
     <string name="install_error_integrity_failed">Verifiering av APK-paket misslyckades (skadat eller avvikande paket).</string>
-
     <!-- Onboarding Source Consent -->
     <string name="onboarding_consent_title">Välj uppdateringskällor</string>
     <string name="onboarding_consent_desc">Välj vilka externa källor ApkUp får fråga för att kontrollera uppdateringar för dina installerade appar. Du kan ändra detta när som helst i Inställningar.</string>
@@ -42,7 +41,6 @@
     <string name="onboarding_consent_fdroid_desc">Signerade F-Droid- &amp; IzzyOnDroid-förrådsindex</string>
     <string name="onboarding_consent_git_desc">Kontrollerar utgåvor för länkade förråd med öppen källkod</string>
     <string name="onboarding_consent_confirm">Spara &amp; starta</string>
-
     <!-- Update Details Sheet and Origin -->
     <string name="whats_new_title">Nyheter</string>
     <string name="whats_new_empty">Inga versionskommentarer tillhandahålls av denna källa.</string>
@@ -57,7 +55,6 @@
     <string name="origin_sideload">Manuell / Sideload</string>
     <string name="origin_system">System</string>
     <string name="signature_conflict_warning">Möjlig signaturkonflikt: Installerad via %1$s. Uppdatering från %2$s kan misslyckas om signeringsnycklarna skiljer sig åt.</string>
-
     <!-- Apps Search, Filters and Actions -->
     <string name="apps_search_placeholder">Sök appar eller paket-ID…</string>
     <string name="apps_filter_all">Alla appar</string>
@@ -69,7 +66,6 @@
     <string name="apps_search_empty_message">Prova ett annat sökord eller filter.</string>
     <string name="apps_scroll_to_bottom">Skrolla längst ned</string>
     <string name="apps_scroll_to_top">Skrolla längst upp</string>
-
     <!-- Settings -->
     <string name="settings_shizuku_installer">Använd Shizuku för bakgrundsinstallationer</string>
     <string name="shizuku_fallback_not_running">Shizuku-tjänsten kan inte nås – använder standardinstallerare.</string>
@@ -224,13 +220,12 @@
     <string name="theme_dark">Mörkt</string>
     <string name="theme_light">Ljust</string>
     <string name="dynamic_color_title">Dynamisk färg (Material You)</string>
-    <string name="about_copyright">Copyright &#169; 2026 DurchEins</string>
+    <string name="about_copyright">Copyright © 2026 DurchEins</string>
     <string name="about_tribute">Omdesignad från grunden med kärlek av DurchEins. ♥</string>
     <string name="about_original_project">Baserad på originalprojektet av rumboalla (GPL-3.0)</string>
     <string name="changelog_title">Nyheter</string>
     <string name="changelog_menu_subtitle">Visa versionshöjdpunkter och förbättringar</string>
     <string name="changelog_button_dismiss">Uppfattat</string>
-
     <!-- Self-Updater -->
     <string name="self_update_dialog_title">ApkUp-uppdatering tillgänglig</string>
     <string name="self_update_dialog_version">Ny version %1$s</string>
@@ -239,7 +234,6 @@
     <string name="self_update_downloading">Laddar ned uppdatering… %1$d%%</string>
     <string name="self_update_installing">Förbereder installation…</string>
     <string name="self_update_error">Kunde inte söka efter eller ladda ned ApkUp-uppdatering.</string>
-
     <!-- Settings Sections -->
     <string name="settings_section_appearance">Utseende &amp; layout</string>
     <string name="settings_section_sources">Uppdateringskällor</string>
@@ -247,7 +241,6 @@
     <string name="settings_section_install_automation">Installation &amp; automatisering</string>
     <string name="settings_section_app_management">Apphantering</string>
     <string name="settings_section_backup_restore">Säkerhetskopiering &amp; export</string>
-
     <string name="hidden_apps_title">Permanent dolda appar</string>
     <string name="hidden_apps_explanation">Dessa appar ignoreras helt. De visas varken i din applista eller i framtida uppdateringskontroller.</string>
     <string name="hidden_apps_badge_count">%1$d appar</string>
@@ -260,7 +253,6 @@
     <string name="hidden_apps_hide_selected">Dölj markerade</string>
     <string name="hidden_apps_search">Sök appar…</string>
     <string name="settings_ignored_versions_explanation">Endast en specifik felaktig eller oönskad version hoppas över här. Så snart utvecklaren släpper en nyare uppdatering meddelas du igen.</string>
-
     <!-- Notifications -->
     <string name="notification_channel_name">Uppdateringar</string>
     <string name="notification_channel_description">Kanal för uppdateringsaviseringar.</string>
@@ -270,13 +262,11 @@
         <item quantity="one">Hittade %1$d uppdatering.</item>
         <item quantity="other">Hittade %1$d uppdateringar.</item>
     </plurals>
-
     <!-- Permission Dialog -->
     <string name="permission_install_unknown_apps_title">Behörighet krävs</string>
     <string name="permission_install_unknown_apps_message">För att installera uppdateringar direkt behöver ApkUp systembehörigheten \"Installera okända appar\".</string>
     <string name="permission_install_unknown_apps_button">Aktivera i inställningar</string>
     <string name="permission_install_unknown_apps_later">Senare</string>
-
     <!-- Foreground Download & Install Worker -->
     <string name="notification_channel_downloads">Nedladdningar &amp; installationer</string>
     <string name="notification_channel_downloads_desc">Visar förloppet för aktiva paketnedladdningar och installationer.</string>
@@ -287,13 +277,11 @@
     <string name="notification_download_unknown">Laddar ned uppdatering…</string>
     <string name="notification_installing_named">Installerar %1$s…</string>
     <string name="notification_batch_title">%1$s (%2$d av %3$d)</string>
-
     <!-- Installation Confirmation Notification (BAL Resilience) -->
     <string name="notification_install_channel_name">Installationsbegäran</string>
     <string name="notification_install_channel_desc">Frågor för att bekräfta appinstallationer när ApkUp körs i bakgrunden.</string>
     <string name="notification_install_confirm_title">Redo att installera: %1$s</string>
     <string name="notification_install_confirm_text">Tryck för att slutföra installationen</string>
-
     <!-- Background Update Check Progress Notification -->
     <string name="notification_check_channel_name">Uppdateringskontroll</string>
     <string name="notification_check_channel_desc">Visar förlopp vid sökning efter uppdateringar i bakgrunden.</string>
@@ -302,7 +290,6 @@
     <string name="notification_check_progress_text">%1$d av %2$d appar kontrollerade</string>
     <string name="notification_up_to_date_title">Alla appar är uppdaterade</string>
     <string name="notification_up_to_date_desc">Inga nya uppdateringar hittades.</string>
-
     <!-- Wi-Fi & Charging Guards -->
     <string name="settings_download_wifi_only">Ladda endast ned uppdateringar via Wi-Fi</string>
     <string name="settings_download_wifi_only_desc">Sparar mobildata vid nedladdning av appuppdateringar</string>
@@ -314,13 +301,11 @@
     <string name="dialog_battery_confirm">Ladda ned ändå</string>
     <string name="error_banner_wiki_help">Wiki-hjälp ↗</string>
     <string name="downloading_update_percent">Laddar ned… %1$d%%</string>
-
     <!-- Obtainium Import / Export -->
     <string name="action_export_obtainium">Obtainium / ObtainX-export</string>
     <string name="backup_obtainium_import_success">Importerade %1$d av %2$d appar från Obtainium / ObtainX.</string>
     <string name="backup_obtainium_skipped_domains">Hoppade över %1$d poster som inte stöds (%2$s)</string>
     <string name="backup_obtainium_export_success">Obtainium / ObtainX-export skapades.</string>
-
     <!-- Autonomous Shizuku Background Updates & Wiki Bento -->
     <string name="settings_auto_install_title">Autonoma bakgrundsuppdateringar</string>
     <string name="settings_auto_install_desc">Ladda ned automatiskt och installera uppdateringar tyst i bakgrunden via Shizuku</string>
@@ -368,7 +353,6 @@
     <string name="update_history_previous_version_action">Hämta föregående version (%1$s)</string>
     <string name="update_history_older_versions_action">Bläddra bland äldre versioner</string>
     <string name="updates_recent_history_pill">Uppdateringshistorik (%1$d)</string>
-
     <!-- Split Settings & Compact App Management -->
     <string name="settings_apkmirror_direct_active">Direktnedladdningar aktiva</string>
     <string name="settings_apkmirror_direct_inactive">Omdirigering till webbläsare</string>
@@ -376,7 +360,6 @@
     <string name="settings_shizuku_summary_silent">Tysta uppdateringar via Shizuku</string>
     <string name="settings_shizuku_summary_inactive">Kräver en aktiv Shizuku-tjänst</string>
     <string name="hidden_apps_none">Inga dolda appar</string>
-
     <!-- System & Permissions (Advanced Settings) -->
     <string name="settings_section_system_permissions">System &amp; behörigheter</string>
     <string name="settings_battery_optimization">Batterioptimering</string>
@@ -394,7 +377,6 @@
     <string name="settings_status_optimized">Begränsad</string>
     <string name="settings_status_disabled">Inaktiverad</string>
     <string name="settings_status_blocked">Blockerad</string>
-
     <!-- Setup Warning Card Strings -->
     <string name="setup_warnings_multiple_title">%1$d inställningar kräver åtgärd</string>
     <string name="setup_warning_action_resolve">Åtgärda</string>
@@ -410,7 +392,6 @@
     <string name="warning_shizuku_title">Shizuku-tjänsten körs inte</string>
     <string name="warning_shizuku_subtitle">Tysta bakgrundsinstallationer är pausade</string>
     <string name="warning_action_check">Kontrollera</string>
-
     <!-- Wi-Fi & Network Settings Dialog -->
     <string name="settings_wifi_dialog_title">Wi-Fi- &amp; nedladdningsinställningar</string>
     <string name="settings_wifi_dialog_desc">Konfigurera nätverksbegränsningar för nedladdning av uppdateringar och periodiska bakgrundskontroller.</string>
@@ -909,4 +890,27 @@
     <string name="deeplink_add_app_confirm_watch">Bevaka app</string>
     <string name="deeplink_add_app_linked_snack">Länkade %1$s till %2$s</string>
     <string name="deeplink_add_app_watched_snack">Lade till %1$s i dina bevakade appar</string>
+    <string name="install_failure_sheet_title_single">Uppdateringen misslyckades</string>
+    <string name="updates_jump_to_error_count">Hoppa till fel (%1$d) ↑</string>
+    <string name="install_failure_sheet_title_multi">%1$d uppdateringar misslyckades</string>
+    <string name="install_failure_sheet_security_caution">Säkerhets- eller paketverifieringen blockerade den här versionen. Om du försöker igen med samma fil kan det misslyckas igen. Byt källa för att försöka på nytt.</string>
+    <string name="install_failure_reason_signature">Signeringscertifikatet stämmer inte</string>
+    <string name="install_failure_reason_archive">Ogiltigt eller skadat APK-arkiv</string>
+    <string name="install_failure_reason_hash">SHA-256-kontrollsumman stämmer inte</string>
+    <string name="install_failure_reason_package">Paket-ID:t stämmer inte</string>
+    <string name="install_failure_reason_downgrade">Nedgradering av versionen blockerades</string>
+    <string name="install_failure_reason_compat">Inte kompatibel med den här enheten</string>
+    <string name="install_failure_reason_save">Det gick inte att exportera APK-filen</string>
+    <string name="install_failure_reason_aborted">Installationen avbröts</string>
+    <string name="install_failure_reason_storage">Det finns inte tillräckligt med lagringsutrymme</string>
+    <string name="install_failure_reason_generic">Nedladdningen eller installationen misslyckades</string>
+    <string name="install_failure_technical_label">Tekniska detaljer</string>
+    <string name="install_failure_copy_action">Kopiera uppgifter</string>
+    <string name="install_failure_copied_snack">Feluppgifter har kopierats</string>
+    <string name="install_failure_show_card">Visa i listan</string>
+    <string name="install_failure_retry">Försök igen</string>
+    <string name="install_failure_retry_blocked">Försök ändå</string>
+    <string name="install_failure_dismiss">Stäng</string>
+    <string name="install_failure_dismiss_all">Stäng alla</string>
+    <string name="install_failure_source_prefix">Källa: %1$s</string>
 </resources>
