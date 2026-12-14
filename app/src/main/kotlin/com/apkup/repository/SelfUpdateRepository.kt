@@ -23,6 +23,9 @@ import org.jsoup.Jsoup
 import java.io.File
 import java.io.IOException
 import java.net.URI
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Locale
 
 class SelfUpdateRepository(
@@ -48,45 +51,116 @@ class SelfUpdateRepository(
         )
     }
 
-    @Volatile
-    private var inMemoryCachedJson: String = ""
+    private data class ReleasesCacheEnvelope(
+        val etag: String = "",
+        val payload: String = ""
+    )
+
+    private val cacheLock = Any()
+    private var inMemoryCache: ReleasesCacheEnvelope? = null
 
     private fun resolveCacheFile(): File? =
         cacheDirectory?.let { File(it, "self_update_releases_cache.json") }
 
-    private fun readCachedReleasesJson(): String {
+    private fun parseCacheEnvelope(raw: String): ReleasesCacheEnvelope? {
+        if (raw.isBlank()) return null
+        return runCatching {
+            val element = gson.fromJson(raw, JsonElement::class.java) ?: return null
+            if (!element.isJsonObject) return null
+            val obj = element.asJsonObject
+            val etagEl = obj.get("etag") ?: return null
+            val payloadEl = obj.get("payload") ?: return null
+            if (!etagEl.isJsonPrimitive || !etagEl.asJsonPrimitive.isString) return null
+            if (!payloadEl.isJsonPrimitive || !payloadEl.asJsonPrimitive.isString) return null
+            val etag = etagEl.asString.trim()
+            val payload = payloadEl.asString
+            if (etag.isBlank() || payload.isBlank()) return null
+            ReleasesCacheEnvelope(etag = etag, payload = payload)
+        }.getOrNull()
+    }
+
+    private fun readCachedReleasesEnvelopeLocked(): ReleasesCacheEnvelope? {
         val file = resolveCacheFile()
         if (file != null) {
-            return runCatching {
+            val raw = runCatching {
                 if (file.isFile) file.readText(Charsets.UTF_8) else ""
             }.getOrDefault("")
+            return parseCacheEnvelope(raw)
         }
-        return inMemoryCachedJson
+        return inMemoryCache?.takeIf { it.etag.isNotBlank() && it.payload.isNotBlank() }
+    }
+
+    private fun readVerifiedCacheEnvelope(): ReleasesCacheEnvelope? = synchronized(cacheLock) {
+        val envelope = readCachedReleasesEnvelopeLocked() ?: return null
+        val prefEtag = prefs?.selfUpdateReleasesEtag?.get()?.trim()
+        if (prefEtag != null && (prefEtag.isBlank() || prefEtag != envelope.etag)) {
+            return null
+        }
+        envelope
+    }
+
+    private fun readCachedReleasesJson(): String =
+        readVerifiedCacheEnvelope()?.payload.orEmpty()
+
+    private fun replaceFileAtomically(source: File, target: File) {
+        try {
+            Files.move(
+                source.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(
+                source.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING
+            )
+        }
     }
 
     private fun writeCachedReleasesJson(rawJson: String, etag: String) {
-        prefs?.selfUpdateReleasesEtag?.put(etag)
-        val file = resolveCacheFile()
-        if (file != null) {
-            runCatching {
-                file.parentFile?.mkdirs()
-                val tmp = File(file.parentFile, "${file.name}.tmp")
-                tmp.writeText(rawJson, Charsets.UTF_8)
-                if (file.exists()) file.delete()
-                if (!tmp.renameTo(file)) {
-                    tmp.copyTo(file, overwrite = true)
-                    tmp.delete()
+        val normalizedEtag = etag.trim()
+        if (normalizedEtag.isBlank() || rawJson.isBlank()) return
+        val envelope = ReleasesCacheEnvelope(etag = normalizedEtag, payload = rawJson)
+        synchronized(cacheLock) {
+            val file = resolveCacheFile()
+            if (file != null) {
+                var tmpFile: File? = null
+                val written = try {
+                    val parent = file.parentFile ?: throw IOException("Cache file has no parent directory")
+                    if (!parent.exists() && !parent.mkdirs()) {
+                        throw IOException("Could not create cache directory: ${parent.absolutePath}")
+                    }
+                    tmpFile = File.createTempFile("self_update_releases_cache_", ".tmp", parent)
+                    tmpFile.writeText(gson.toJson(envelope), Charsets.UTF_8)
+                    replaceFileAtomically(tmpFile, file)
+                    true
+                } catch (_: Throwable) {
+                    false
+                } finally {
+                    tmpFile?.let { tmp ->
+                        if (tmp.exists()) {
+                            runCatching { tmp.delete() }
+                        }
+                    }
                 }
+                if (written) {
+                    prefs?.selfUpdateReleasesEtag?.put(normalizedEtag)
+                }
+            } else {
+                inMemoryCache = envelope
+                prefs?.selfUpdateReleasesEtag?.put(normalizedEtag)
             }
-        } else {
-            inMemoryCachedJson = rawJson
         }
     }
 
     private fun clearReleasesCache() {
-        prefs?.selfUpdateReleasesEtag?.put("")
-        inMemoryCachedJson = ""
-        resolveCacheFile()?.let { runCatching { if (it.exists()) it.delete() } }
+        synchronized(cacheLock) {
+            prefs?.selfUpdateReleasesEtag?.put("")
+            inMemoryCache = null
+            resolveCacheFile()?.let { runCatching { if (it.exists()) it.delete() } }
+        }
     }
 
     internal sealed interface WebFallbackOutcome {
@@ -175,8 +249,9 @@ class SelfUpdateRepository(
             requestBuilder.header("Authorization", "Bearer $authToken")
         }
 
-        val cachedEtag = if (allowEtagCache) prefs?.selfUpdateReleasesEtag?.get().orEmpty().trim() else ""
-        val cachedJson = if (allowEtagCache) readCachedReleasesJson() else ""
+        val cachedEnvelope = if (allowEtagCache) readVerifiedCacheEnvelope() else null
+        val cachedEtag = cachedEnvelope?.etag.orEmpty()
+        val cachedJson = cachedEnvelope?.payload.orEmpty()
         if (cachedEtag.isNotBlank() && cachedJson.isNotBlank()) {
             requestBuilder.header("If-None-Match", cachedEtag)
         }
@@ -190,10 +265,16 @@ class SelfUpdateRepository(
             )
 
             when {
-                response.code == 304 && cachedJson.isNotBlank() -> {
-                    val validCache = runCatching { parseReleasesPayload(cachedJson) }.isSuccess
+                response.code == 304 && cachedEtag.isNotBlank() -> {
+                    val responseEtag = response.header("ETag").orEmpty().trim()
+                    val currentEnvelope = readVerifiedCacheEnvelope()
+                    val etagMatches = currentEnvelope != null &&
+                        currentEnvelope.etag == cachedEtag &&
+                        (responseEtag.isBlank() || responseEtag == cachedEtag)
+                    val validCache = etagMatches &&
+                        runCatching { parseReleasesPayload(currentEnvelope.payload) }.isSuccess
                     if (validCache) {
-                        cachedJson
+                        currentEnvelope.payload
                     } else {
                         clearReleasesCache()
                         executeReleasesRequest(
@@ -265,16 +346,32 @@ class SelfUpdateRepository(
             val resolvedTag = okHttpClient.newCall(latestReq).execute().use { resp ->
                 if (!resp.isSuccessful) return@runCatching WebFallbackOutcome.Unavailable
                 val finalUrl = resp.request.url
+                val isAllowedGitHubTarget = finalUrl.scheme.equals("https", ignoreCase = true) &&
+                    finalUrl.host.equals("github.com", ignoreCase = true)
+                val isAllowedLocalhostTarget = isLocalhostEndpoint(webLatestReleaseUrl) &&
+                    isLocalhostEndpoint(finalUrl.toString())
+                if (!isAllowedGitHubTarget && !isAllowedLocalhostTarget) {
+                    return@runCatching WebFallbackOutcome.Unavailable
+                }
                 val segments = finalUrl.pathSegments.filter { it.isNotBlank() }
-                val tagIdx = segments.indexOf("tag")
-                val tag = if (tagIdx >= 0 && tagIdx + 1 < segments.size) {
-                    segments[tagIdx + 1]
-                } else {
-                    segments.lastOrNull().orEmpty()
+                val isCanonicalRepoTagPath = segments.size == 5 &&
+                    segments[0].equals("DurchEins", ignoreCase = true) &&
+                    segments[1].equals("apkup", ignoreCase = true) &&
+                    segments[2].equals("releases", ignoreCase = true) &&
+                    segments[3].equals("tag", ignoreCase = true)
+                val isLocalhostShortTagPath = isAllowedLocalhostTarget &&
+                    segments.size == 3 &&
+                    segments[0].equals("releases", ignoreCase = true) &&
+                    segments[1].equals("tag", ignoreCase = true)
+                val tag = when {
+                    isCanonicalRepoTagPath -> segments[4]
+                    isLocalhostShortTagPath -> segments[2]
+                    else -> ""
                 }
                 tag.takeIf { it.isNotBlank() && !it.equals("latest", ignoreCase = true) }
             } ?: return@runCatching WebFallbackOutcome.Unavailable
 
+            if (!hasNumericVersion(resolvedTag)) return@runCatching WebFallbackOutcome.Unavailable
             if (parseVersion(resolvedTag).preRelease != null) return@runCatching WebFallbackOutcome.Unavailable
             if (!isNewerVersion(currentVersionName, resolvedTag)) return@runCatching WebFallbackOutcome.UpToDate
 
@@ -452,6 +549,36 @@ class SelfUpdateRepository(
         val buildNumber: Int = 0
     )
 
+    private fun cleanVersionString(versionStr: String): String {
+        var clean = versionStr
+            .substringBefore("+")
+            .substringBefore("(")
+            .trim()
+        if (clean.endsWith(".apk", ignoreCase = true)) {
+            clean = clean.dropLast(4)
+        }
+        return clean
+            .removePrefix("ApkUp-")
+            .removePrefix("apkup-")
+            .removePrefix("v")
+            .removePrefix("V")
+            .trim()
+            .replace(Regex("(?i)-build\\d+$"), "")
+            .trimEnd('-')
+    }
+
+    internal fun hasNumericVersion(versionStr: String): Boolean {
+        val clean = cleanVersionString(versionStr)
+        if (clean.isBlank()) return false
+        val base = clean.split("-", limit = 2)[0].trim()
+        if (base.isBlank()) return false
+        val parts = base.split(".")
+        return parts.isNotEmpty() && parts.all { part ->
+            val trimmed = part.trim()
+            trimmed.isNotEmpty() && trimmed.all { it.isDigit() } && trimmed.toIntOrNull() != null
+        }
+    }
+
     internal fun parseVersion(versionStr: String): ParsedVersion {
         // SemVer 2.0.0 strictly ignores build metadata after '+'; keep "(build)" tie-breaker only for legacy strings
         val hasBuildMetadata = versionStr.contains("+")
@@ -460,21 +587,7 @@ class SelfUpdateRepository(
         } else {
             Regex("\\((\\d+)\\)").find(versionStr)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
         }
-        var clean = versionStr
-            .substringBefore("+")
-            .substringBefore("(")
-            .trim()
-        if (clean.endsWith(".apk", ignoreCase = true)) {
-            clean = clean.dropLast(4)
-        }
-        clean = clean
-            .removePrefix("ApkUp-")
-            .removePrefix("apkup-")
-            .removePrefix("v")
-            .removePrefix("V")
-            .trim()
-            .replace(Regex("(?i)-build\\d+$"), "")
-            .trimEnd('-')
+        val clean = cleanVersionString(versionStr)
         val baseAndPre = clean.split("-", limit = 2)
         val baseParts = baseAndPre[0].trim().split(".")
         val major = baseParts.getOrNull(0)?.trim()?.toIntOrNull() ?: 0
