@@ -3,6 +3,7 @@ package com.apkup.util.play
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
+import com.apkup.repository.resolveActivePlayStoreLocale
 import java.util.Locale
 import java.util.Properties
 
@@ -121,7 +122,8 @@ class NativeDeviceInfoProvider(context: Context) : ContextWrapper(context) {
             releaseVersion: String = Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "15",
             activeLocale: Locale = Locale.getDefault()
         ): Properties {
-            val localeCode = activeLocale.toLanguageTag().replace('-', '_').ifBlank { "en_US" }
+            val normalizedLocale = resolveActivePlayStoreLocale(activeLocale)
+            val localeCode = normalizedLocale.toLanguageTag().replace('-', '_').ifBlank { "en_US" }
             val localesCsv = listOf(localeCode, "en_US").distinct().joinToString(",")
             return Properties().apply {
                 setProperty("UserReadableName", "Pixel 7a-default")
@@ -168,5 +170,6 @@ class NativeDeviceInfoProvider(context: Context) : ContextWrapper(context) {
         }
     }
 
-    fun getNativeDeviceProperties(): Properties = buildAnonymousProperties()
+    fun getNativeDeviceProperties(activeLocale: Locale = Locale.getDefault()): Properties =
+        buildAnonymousProperties(activeLocale = activeLocale)
 }

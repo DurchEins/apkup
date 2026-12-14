@@ -363,7 +363,13 @@ class SessionInstaller internal constructor(
         return verifiedParts to tempVerifyDir
     }
 
-    private fun handleIntegrityAbort(id: Int, packageName: String, error: ApkIntegrityException, showSnack: Boolean) {
+    private fun handleIntegrityAbort(
+        id: Int,
+        packageName: String,
+        error: ApkIntegrityException,
+        showSnack: Boolean,
+        isSelfUpdate: Boolean = false
+    ) {
         Log.e("SessionInstaller", "Blocked unsafe APK installation ($id, reason=${error.reason}): ${error.message}")
         val failureReason = when (error.reason) {
             ApkIntegrityException.Reason.SIGNATURE_MISMATCH -> InstallFailureReason.SIGNATURE_MISMATCH
@@ -394,7 +400,8 @@ class SessionInstaller internal constructor(
                 failureReason = failureReason,
                 packageName = packageName,
                 userMessage = resolvedMsg,
-                technicalDetail = "${error.reason}: ${error.message.orEmpty()}"
+                technicalDetail = "${error.reason}: ${error.message.orEmpty()}",
+                isSelfUpdate = isSelfUpdate
             )
         )
         if (showSnack && failureReason != InstallFailureReason.SIGNATURE_MISMATCH) {
@@ -409,11 +416,20 @@ class SessionInstaller internal constructor(
     suspend fun installParts(
         id: Int,
         packageName: String,
-        parts: List<InstallPart>
+        parts: List<InstallPart>,
+        isSelfUpdate: Boolean = false
     ): Boolean {
         installLog.beginInstall(id)
         if (parts.isEmpty()) {
-            installLog.emitStatus(AppInstallStatus(false, id, snack = true, packageName = packageName))
+            installLog.emitStatus(
+                AppInstallStatus(
+                    success = false,
+                    id = id,
+                    snack = true,
+                    packageName = packageName,
+                    isSelfUpdate = isSelfUpdate
+                )
+            )
             throw IOException("No installation parts provided for $packageName")
         }
 
@@ -422,7 +438,7 @@ class SessionInstaller internal constructor(
                 prepareAndVerifyParts(id, packageName, parts, emitProgress = false)
             }
         } catch (sec: ApkIntegrityException) {
-            handleIntegrityAbort(id, packageName, sec, showSnack = true)
+            handleIntegrityAbort(id, packageName, sec, showSnack = !isSelfUpdate, isSelfUpdate = isSelfUpdate)
             return false
         }
 
@@ -438,7 +454,7 @@ class SessionInstaller internal constructor(
                     }
                     val failure = shizukuResult.exceptionOrNull()
                     if (failure is ApkIntegrityException) {
-                        handleIntegrityAbort(id, packageName, failure, showSnack = true)
+                        handleIntegrityAbort(id, packageName, failure, showSnack = !isSelfUpdate, isSelfUpdate = isSelfUpdate)
                         return false
                     }
                     if (failure is SecurityException) {
@@ -449,7 +465,8 @@ class SessionInstaller internal constructor(
                                 id = id,
                                 snack = true,
                                 packageName = packageName,
-                                technicalDetail = failure.message
+                                technicalDetail = failure.message,
+                                isSelfUpdate = isSelfUpdate
                             )
                         )
                         return false
@@ -463,14 +480,23 @@ class SessionInstaller internal constructor(
                                 snack = true,
                                 failureReason = failure.reason,
                                 packageName = packageName,
-                                technicalDetail = failure.message
+                                technicalDetail = failure.message,
+                                isSelfUpdate = isSelfUpdate
                             )
                         )
                         return false
                     }
                     if (shizukuResult.isSuccess) {
                         val succeeded = shizukuResult.getOrDefault(false)
-                        installLog.emitStatus(AppInstallStatus(succeeded, id, snack = true, packageName = packageName))
+                        installLog.emitStatus(
+                            AppInstallStatus(
+                                success = succeeded,
+                                id = id,
+                                snack = true,
+                                packageName = packageName,
+                                isSelfUpdate = isSelfUpdate
+                            )
+                        )
                         return succeeded
                     } else {
                         Log.w("SessionInstaller", "Shizuku installation failed; trying fallback installer")
@@ -486,7 +512,7 @@ class SessionInstaller internal constructor(
 
             if (prefs.useRootInstaller.get()) {
                 withContext(Dispatchers.IO) {
-                    tryRootInstall(id, packageName, verifiedParts, emitSnackOnResult = true)
+                    tryRootInstall(id, packageName, verifiedParts, emitSnackOnResult = true, isSelfUpdate = isSelfUpdate)
                 }?.let { rootOutcome ->
                     return rootOutcome
                 }
@@ -494,19 +520,36 @@ class SessionInstaller internal constructor(
 
             pendingShizukuFallbackRes?.let { notifyShizukuFallback(it) }
 
-            if (withContext(Dispatchers.IO) { blockIfLowTargetSdkForStandardInstaller(id, packageName, verifiedParts, showSnack = true) }) {
+            if (withContext(Dispatchers.IO) {
+                    blockIfLowTargetSdkForStandardInstaller(
+                        id = id,
+                        packageName = packageName,
+                        parts = verifiedParts,
+                        showSnack = !isSelfUpdate,
+                        isSelfUpdate = isSelfUpdate
+                    )
+                }
+            ) {
                 return false
             }
 
             val fallbackOverride = packageInstallerFallbackOverride
             if (fallbackOverride != null) {
                 val result = fallbackOverride(id, packageName, verifiedParts)
-                installLog.emitStatus(AppInstallStatus(result, id, snack = true, packageName = packageName))
+                installLog.emitStatus(
+                    AppInstallStatus(
+                        success = result,
+                        id = id,
+                        snack = true,
+                        packageName = packageName,
+                        isSelfUpdate = isSelfUpdate
+                    )
+                )
                 return result
             }
             val result = withTimeoutOrNull(120_000L) {
                 withContext(Dispatchers.IO) {
-                    installWithPackageInstaller(id, packageName, verifiedParts)
+                    installWithPackageInstaller(id, packageName, verifiedParts, isSelfUpdate = isSelfUpdate)
                 }
             } ?: run {
                 finish(id)
@@ -516,7 +559,8 @@ class SessionInstaller internal constructor(
                         id = id,
                         snack = true,
                         packageName = packageName,
-                        technicalDetail = "PackageInstaller session timed out after 120s"
+                        technicalDetail = "PackageInstaller session timed out after 120s",
+                        isSelfUpdate = isSelfUpdate
                     )
                 )
                 false
@@ -620,7 +664,8 @@ class SessionInstaller internal constructor(
         id: Int,
         packageName: String,
         parts: List<InstallPart>,
-        emitSnackOnResult: Boolean
+        emitSnackOnResult: Boolean,
+        isSelfUpdate: Boolean = false
     ): Boolean? {
         if (!prefs.useRootInstaller.get()) return null
         if (!rootInstaller.isRootAvailable()) {
@@ -653,7 +698,15 @@ class SessionInstaller internal constructor(
         )
         if (rootResult.success) {
             installLog.emitProgress(AppInstallProgress(id, 0L))
-            installLog.emitStatus(AppInstallStatus(true, id, snack = emitSnackOnResult, packageName = packageName))
+            installLog.emitStatus(
+                AppInstallStatus(
+                    success = true,
+                    id = id,
+                    snack = emitSnackOnResult,
+                    packageName = packageName,
+                    isSelfUpdate = isSelfUpdate
+                )
+            )
             return true
         }
         val terminalReason = rootResult.failureReason
@@ -666,7 +719,8 @@ class SessionInstaller internal constructor(
                     snack = emitSnackOnResult,
                     failureReason = terminalReason,
                     packageName = packageName,
-                    technicalDetail = rootResult.details
+                    technicalDetail = rootResult.details,
+                    isSelfUpdate = isSelfUpdate
                 )
             )
             return false
@@ -709,7 +763,8 @@ class SessionInstaller internal constructor(
         id: Int,
         packageName: String,
         parts: List<InstallPart>,
-        showSnack: Boolean
+        showSnack: Boolean,
+        isSelfUpdate: Boolean = false
     ): Boolean {
         val block = evaluateStandardInstallerTargetSdkBlockForParts(parts) ?: return false
         val detail = buildLowTargetSdkTechnicalDetail(block)
@@ -733,7 +788,8 @@ class SessionInstaller internal constructor(
                 failureReason = InstallFailureReason.LOW_TARGET_SDK_BLOCKED,
                 packageName = packageName,
                 userMessage = userMsg,
-                technicalDetail = detail
+                technicalDetail = detail,
+                isSelfUpdate = isSelfUpdate
             )
         )
         activeSnackBar?.snackBar(scope, TextSnack(userMsg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
@@ -1215,10 +1271,18 @@ class SessionInstaller internal constructor(
     private suspend fun installWithPackageInstaller(
         id: Int,
         packageName: String,
-        parts: List<InstallPart>
+        parts: List<InstallPart>,
+        isSelfUpdate: Boolean = false
     ): Boolean {
         val ctx = requireNotNull(context) { "Android Context required for PackageInstaller" }
-        if (blockIfLowTargetSdkForStandardInstaller(id, packageName, parts, showSnack = true)) {
+        if (blockIfLowTargetSdkForStandardInstaller(
+                id = id,
+                packageName = packageName,
+                parts = parts,
+                showSnack = !isSelfUpdate,
+                isSelfUpdate = isSelfUpdate
+            )
+        ) {
             return false
         }
         if (!canRequestPackageInstalls()) {
@@ -1233,7 +1297,8 @@ class SessionInstaller internal constructor(
                     snack = false,
                     packageName = packageName,
                     userMessage = permDetail,
-                    technicalDetail = "REQUEST_INSTALL_PACKAGES denied"
+                    technicalDetail = "REQUEST_INSTALL_PACKAGES denied",
+                    isSelfUpdate = isSelfUpdate
                 )
             )
             checkPermission()
@@ -1308,7 +1373,8 @@ class SessionInstaller internal constructor(
                             snack = true,
                             failureReason = if (success) null else failureReason,
                             packageName = packageName,
-                            technicalDetail = if (success) null else technicalDetail?.takeIf { it.isNotBlank() }
+                            technicalDetail = if (success) null else technicalDetail?.takeIf { it.isNotBlank() },
+                            isSelfUpdate = isSelfUpdate
                         )
                     )
                     safeUnregisterReceiver()

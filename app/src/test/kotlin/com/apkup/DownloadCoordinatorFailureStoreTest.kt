@@ -496,4 +496,94 @@ class DownloadCoordinatorFailureStoreTest {
         awaitCondition { vm.failedUpdatesFlow.value["com.example.net"]?.failure?.retryCount == 1 }
         assertEquals(1, vm.failedUpdatesFlow.value.getValue("com.example.net").failure.retryCount)
     }
+
+    @Test
+    fun `observeInstallEvents ignores self-update status events`() = runBlocking {
+        val baseDir = tempFolder.newFolder("self_update_base")
+        val cacheDir = tempFolder.newFolder("self_update_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val okHttp = OkHttpClient.Builder().build()
+        val gson = Gson()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val installLog = InstallLog()
+        val snackBar = SnackBar()
+        val stringer = Stringer(fakeContext)
+        val downloader = Downloader(okHttp, okHttp)
+        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs)
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val resolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L)
+
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = downloader,
+            installer = installer,
+            installLog = installLog,
+            snackBar = snackBar,
+            stringer = stringer,
+            prefs = prefs,
+            apkMirrorResolver = resolver,
+            repoMappingManager = mappingManager,
+            notificationManager = DownloadNotificationManager(fakeContext),
+            workSchedulerOverride = { _, _ -> }
+        )
+
+        val regularUpdate = sampleUpdate(801, "com.example.regular", "Regular App")
+        coordinator.enqueueBatch(listOf(regularUpdate))
+
+        // Emit a self-update failure — must NOT appear in DownloadCoordinator.failedUpdatesFlow
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = false,
+                id = "com.apkup.selfupdate".hashCode(),
+                failureReason = InstallFailureReason.SIGNATURE_MISMATCH,
+                packageName = "com.apkup",
+                appName = "ApkUp",
+                technicalDetail = "INSTALL_FAILED_UPDATE_INCOMPATIBLE",
+                isSelfUpdate = true
+            )
+        )
+
+        // Emit a regular failure so we have a deterministic synchronization barrier
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = false,
+                id = 801,
+                failureReason = InstallFailureReason.STORAGE_FULL,
+                packageName = regularUpdate.packageName,
+                appName = regularUpdate.name,
+                sourceName = regularUpdate.source.name,
+                technicalDetail = "STATUS_FAILURE_STORAGE"
+            )
+        )
+        awaitCondition { coordinator.failedUpdatesFlow.value.containsKey("com.example.regular") }
+        assertEquals(setOf("com.example.regular"), coordinator.failedUpdatesFlow.value.keys)
+
+        // Emit a self-update success with colliding id/packageName — must NOT clear regular failure
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = true,
+                id = 801,
+                packageName = regularUpdate.packageName,
+                isSelfUpdate = true
+            )
+        )
+        // Emit another regular failure to ensure the collector processed the self-update event
+        val sentinelUpdate = sampleUpdate(802, "com.example.sentinel", "Sentinel App")
+        coordinator.enqueueBatch(listOf(sentinelUpdate))
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = false,
+                id = 802,
+                failureReason = InstallFailureReason.GENERIC,
+                packageName = sentinelUpdate.packageName,
+                appName = sentinelUpdate.name,
+                sourceName = sentinelUpdate.source.name
+            )
+        )
+        awaitCondition { coordinator.failedUpdatesFlow.value.containsKey("com.example.sentinel") }
+        assertEquals(
+            setOf("com.example.regular", "com.example.sentinel"),
+            coordinator.failedUpdatesFlow.value.keys
+        )
+    }
 }

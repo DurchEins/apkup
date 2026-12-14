@@ -298,6 +298,7 @@ class DownloadCoordinator(
     }
 
     private fun recordFailure(status: AppInstallStatus, update: AppUpdate?) {
+        if (status.isSelfUpdate) return
         val resolvedPackage = status.packageName.ifBlank { update?.packageName.orEmpty() }
         val resolvedName = status.appName.ifBlank { update?.name.orEmpty() }
         val resolvedSource = status.sourceName.ifBlank { update?.source?.name.orEmpty() }
@@ -1285,6 +1286,7 @@ class DownloadCoordinator(
 
         scope.launch {
             installLog.status().collect { status ->
+                if (status.isSelfUpdate) return@collect
                 if (status.success) {
                     runCatching {
                         DownloadStorageManager.getStagingDir(appContext, status.id).deleteRecursively()

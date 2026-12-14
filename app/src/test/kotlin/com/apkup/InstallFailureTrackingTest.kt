@@ -277,4 +277,38 @@ class InstallFailureTrackingTest {
         assertTrue(failure(InstallFailureReason.SAVE_APK_FAILED).isRetryableInBatch)
         assertTrue(failure(InstallFailureReason.GENERIC).isRetryableInBatch)
     }
+
+    @Test
+    fun `applyInstallStatusToFailures ignores self-update status events`() {
+        val regularUpdate = sampleUpdate("com.example.app", "Example App", id = 42)
+        val existingFailure = UpdateFailure(
+            updateId = 42,
+            packageName = regularUpdate.packageName,
+            appName = regularUpdate.name,
+            sourceName = "APKMirror",
+            reason = InstallFailureReason.STORAGE_FULL,
+            userMessage = "Storage full",
+            technicalDetail = "STATUS_FAILURE_STORAGE"
+        )
+        val initialFailures = mapOf(existingFailure.stableKey to existingFailure)
+
+        val selfUpdateFailure = AppInstallStatus(
+            success = false,
+            id = "com.apkup.selfupdate".hashCode(),
+            failureReason = InstallFailureReason.SIGNATURE_MISMATCH,
+            packageName = "com.apkup",
+            technicalDetail = "INSTALL_FAILED_UPDATE_INCOMPATIBLE",
+            isSelfUpdate = true
+        )
+        val selfUpdateSuccess = AppInstallStatus(
+            success = true,
+            id = 42,
+            packageName = regularUpdate.packageName,
+            isSelfUpdate = true
+        )
+
+        assertTrue(applyInstallStatusToFailures(emptyMap(), selfUpdateFailure, listOf(regularUpdate)).isEmpty())
+        assertEquals(initialFailures, applyInstallStatusToFailures(initialFailures, selfUpdateFailure, listOf(regularUpdate)))
+        assertEquals(initialFailures, applyInstallStatusToFailures(initialFailures, selfUpdateSuccess, listOf(regularUpdate)))
+    }
 }
