@@ -51,6 +51,8 @@ class UpdatesRepository(
     private val harvestBarrierTimeoutMs: Long = DEFAULT_HARVEST_BARRIER_TIMEOUT_MS
 ) {
 
+    private val preReleasePolicy = PreReleasePolicy(prefs)
+
     companion object {
         internal const val DEFAULT_HARVEST_BARRIER_TIMEOUT_MS = 12_000L
     }
@@ -167,7 +169,7 @@ class UpdatesRepository(
                     sourceResult.copy(
                         updates = sourceResult.updates.filter { candidate ->
                             if (!candidate.isMeaningfulVersionUpgrade()) return@filter false
-                            if (!prefs.isPreReleaseCandidateAllowed(candidate.packageName, candidate.version)) {
+                            if (!preReleasePolicy.isCandidateAllowed(candidate.packageName, candidate.version)) {
                                 return@filter false
                             }
                             if (candidate.oldVersionCode < 0L) {
@@ -304,6 +306,20 @@ class UpdatesRepository(
             buildWatchedAppPlaceholders(installedApps).associateBy { it.packageName }
         }
         val watchedEntriesByPkg = prefs.readWatchedAppsSafe().associateBy { it.packageName }
+        val pinnedSources = prefs.readPinnedAppSourcesSafe()
+        val priorityOrder = prefs.readSourcePriorityOrderSafe()
+        val prioritySelector: (AppUpdate) -> Int = { candidate ->
+            computeUpdateSourcePriority(candidate, repoMappingManager, pinnedSources, priorityOrder)
+        }
+        val alternativeComparator = compareByDescending<AppUpdate> { prioritySelector(it) }
+            .thenByDescending { it.versionCode }
+
+        fun isWatchedCandidateEligible(candidate: AppUpdate): Boolean {
+            if (candidate.oldVersionCode >= 0L) return true
+            val watchedEntry = watchedEntriesByPkg[candidate.packageName] ?: return true
+            return watchedEntry.isCandidateUnseen(candidate.version, candidate.versionCode)
+        }
+
         val restoredUpdates = snapshot.updates
             .orEmpty()
             .map { dto ->
@@ -312,17 +328,29 @@ class UpdatesRepository(
                 }
             }
             .mapNotNull { update ->
-                if (!prefs.isPreReleaseCandidateAllowed(update.packageName, update.version)) {
-                    return@mapNotNull null
-                }
-                if (update.oldVersionCode < 0L) {
-                    val watchedEntry = watchedEntriesByPkg[update.packageName]
-                    if (watchedEntry != null && !watchedEntry.isCandidateUnseen(update.version, update.versionCode)) {
-                        return@mapNotNull null
-                    }
-                }
                 if (installedByPackage == null) {
-                    update.takeIf { it.isMeaningfulVersionUpgrade() }
+                    val eligibleAlternatives = update.alternativeUpdates
+                        .filter { alt ->
+                            preReleasePolicy.isCandidateAllowed(alt.packageName, alt.version) &&
+                                alt.isMeaningfulVersionUpgrade() &&
+                                isWatchedCandidateEligible(alt)
+                        }
+                        .sortedWith(alternativeComparator)
+
+                    val primaryEligible = preReleasePolicy.isCandidateAllowed(update.packageName, update.version) &&
+                        update.isMeaningfulVersionUpgrade() &&
+                        isWatchedCandidateEligible(update)
+
+                    if (primaryEligible) {
+                        update.copy(
+                            alternativeUpdates = if (eligibleAlternatives.size > 1) eligibleAlternatives else emptyList()
+                        )
+                    } else {
+                        val fallbackPrimary = eligibleAlternatives.firstOrNull() ?: return@mapNotNull null
+                        fallbackPrimary.copy(
+                            alternativeUpdates = if (eligibleAlternatives.size > 1) eligibleAlternatives else emptyList()
+                        )
+                    }
                 } else {
                     val installed = installedByPackage[update.packageName]
                         ?: watchedByPackage[update.packageName]
@@ -336,7 +364,12 @@ class UpdatesRepository(
                             installOrigin = installed.installOrigin,
                             installerPackageName = installed.installerPackageName
                         )
-                    }.filter { it.isMeaningfulVersionUpgrade() && isCachedSourceCompatible(it, installed) }
+                    }.filter { alt ->
+                        preReleasePolicy.isCandidateAllowed(alt.packageName, alt.version) &&
+                            alt.isMeaningfulVersionUpgrade() &&
+                            isCachedSourceCompatible(alt, installed) &&
+                            isWatchedCandidateEligible(alt)
+                    }.sortedWith(alternativeComparator)
 
                     val primaryRefreshed = update.copy(
                         name = installed.name.ifBlank { update.name },
@@ -347,13 +380,18 @@ class UpdatesRepository(
                         alternativeUpdates = if (compatibleAlternatives.size > 1) compatibleAlternatives else emptyList()
                     )
 
-                    if (isCachedSourceCompatible(primaryRefreshed, installed)) {
-                        primaryRefreshed.takeIf { it.isMeaningfulVersionUpgrade() }
+                    val primaryEligible = preReleasePolicy.isCandidateAllowed(primaryRefreshed.packageName, primaryRefreshed.version) &&
+                        isCachedSourceCompatible(primaryRefreshed, installed) &&
+                        primaryRefreshed.isMeaningfulVersionUpgrade() &&
+                        isWatchedCandidateEligible(primaryRefreshed)
+
+                    if (primaryEligible) {
+                        primaryRefreshed
                     } else {
                         val fallbackPrimary = compatibleAlternatives.firstOrNull() ?: return@mapNotNull null
                         fallbackPrimary.copy(
                             alternativeUpdates = if (compatibleAlternatives.size > 1) compatibleAlternatives else emptyList()
-                        ).takeIf { it.isMeaningfulVersionUpgrade() }
+                        )
                     }
                 }
             }

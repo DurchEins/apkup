@@ -87,6 +87,7 @@ class IzzyOnDroidRepository(
 
     private val mutex = Mutex()
     private val inMemoryRepoCache = ConcurrentHashMap<String, CachedRepoIndex>()
+    private val preReleasePolicy = PreReleasePolicy(prefs)
 
     private val pinnedTofuFingerprints = ConcurrentHashMap<String, String>()
 
@@ -263,10 +264,12 @@ class IzzyOnDroidRepository(
                         val packageList = index.packages[app.packageName].orEmpty()
                         if (packageList.isEmpty()) continue
 
+                        val appInfo = appsByPackage[app.packageName]
                         val candidate = findBestPackage(
                             app = app,
                             packages = packageList,
-                            requireApkHash = true
+                            requireApkHash = true,
+                            suggestedVersionCode = appInfo?.suggestedVersionCode
                         ) ?: continue
 
                         val normalizedApkSha256 = ApkIntegrityVerifier.normalizeSha256Hex(candidate.hash)
@@ -278,7 +281,6 @@ class IzzyOnDroidRepository(
                         val downloadUrl = "$baseUrl/$safeApkRelPath"
                         if (!downloadUrl.startsWith("https://", ignoreCase = true)) continue
 
-                        val appInfo = appsByPackage[app.packageName]
                         val displayName = appInfo?.name?.takeIf { it.isNotBlank() } ?: app.name
                         val whatsNew = appInfo?.summary.orEmpty()
 
@@ -1024,13 +1026,22 @@ class IzzyOnDroidRepository(
         packages: List<IzzyPackageInfo>,
         supportedAbis: Array<String> = Build.SUPPORTED_ABIS ?: emptyArray(),
         currentSdk: Int = Build.VERSION.SDK_INT,
-        requireApkHash: Boolean = false
+        requireApkHash: Boolean = false,
+        suggestedVersionCode: String? = null
     ): IzzyPackageInfo? {
         val isWatched = app.isWatchedOnly || app.versionCode < 0L
         val canonicalSupported = supportedAbis.map { canonicalizeAbi(it) }.filter { it.isNotEmpty() }
+        val parsedSuggestedVersionCode = suggestedVersionCode?.trim()?.toLongOrNull()?.takeIf { it > 0L }
         val compatible = packages.filter { pkg ->
+            val isAboveSuggested = parsedSuggestedVersionCode != null && pkg.versionCode > parsedSuggestedVersionCode
             pkg.versionCode > app.versionCode &&
                 isVerifiableVersionUpgrade(app.version, pkg.versionName, app.versionCode, pkg.versionCode) &&
+                preReleasePolicy.isCandidateAllowed(
+                    packageName = app.packageName,
+                    versionOrTag = pkg.versionName,
+                    isExplicitPreRelease = isAboveSuggested,
+                    releaseChannels = pkg.releaseChannels
+                ) &&
                 (isWatched || isSignatureMatching(app.signatureSha256, pkg.signer)) &&
                 (!requireApkHash || ApkIntegrityVerifier.normalizeSha256Hex(pkg.hash) != null) &&
                 isAbiCompatible(pkg.nativecode, supportedAbis) &&
