@@ -10,7 +10,8 @@ data class RepoBinding(
     val host: String? = null,    // for custom GitLab/Forgejo instances, e.g. "gitlab.com", "codeberg.org"
     val assetFilter: String? = null,      // optional flavor substring filter, e.g. "k9mail" vs "thunderbird"
     val assetFilterRegex: String? = null, // optional regex to match a specific APK flavor/name
-    val displayLabel: String? = null      // optional user-defined label for custom instances/bindings
+    val displayLabel: String? = null,     // optional user-defined label for custom instances/bindings
+    val port: Int? = null                 // optional custom HTTPS port for manual LAN instances (1..65535, != 443)
 ) {
     @Suppress("SENSELESS_COMPARISON")
     val isGitHub: Boolean
@@ -35,13 +36,25 @@ data class RepoBinding(
             else -> "github.com"
         }
 
-    @Suppress("SENSELESS_COMPARISON")
-    val webUrl: String
-        get() = "https://$resolvedHost/${(repo as String?).orEmpty().trim()}"
+    val resolvedPort: Int?
+        get() = port?.takeIf { it in 1..65535 && it != 443 }
 
     @Suppress("SENSELESS_COMPARISON")
-    fun canonicalKey(): String =
-        "${(type as String?).orEmpty().trim().lowercase(Locale.ROOT)}:${resolvedHost.trim().lowercase(Locale.ROOT)}/${(repo as String?).orEmpty().trim().lowercase(Locale.ROOT)}"
+    val webUrl: String
+        get() {
+            val hostPart = resolvedHost.let { h ->
+                if (h.contains(':') && !h.startsWith("[")) "[$h]" else h
+            }
+            val portSuffix = resolvedPort?.let { ":$it" }.orEmpty()
+            return "https://$hostPart$portSuffix/${(repo as String?).orEmpty().trim()}"
+        }
+
+    @Suppress("SENSELESS_COMPARISON")
+    fun canonicalKey(): String {
+        val hostLower = resolvedHost.trim().lowercase(Locale.ROOT)
+        val portSuffix = resolvedPort?.let { ":$it" }.orEmpty()
+        return "${(type as String?).orEmpty().trim().lowercase(Locale.ROOT)}:$hostLower$portSuffix/${(repo as String?).orEmpty().trim().lowercase(Locale.ROOT)}"
+    }
 }
 
 object RepoUrlParser {

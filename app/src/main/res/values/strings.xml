@@ -1003,6 +1003,7 @@
     <string name="download_worker_foreground_blocked">Background download blocked by Android — keep ApkUp open or tap Retry.</string>
     <string name="download_worker_enqueue_failed">Could not start download worker. Please try again.</string>
     <string name="download_worker_interrupted">Background download was interrupted by the system. You can retry failed updates.</string>
+    <string name="download_error_offline">No internet connection available. Connect to a network and retry.</string>
     <string name="notification_auto_update_aborted_title">Background update stopped</string>
     <string name="notification_auto_update_paused_title">Background update paused</string>
     <string name="notification_auto_update_abort_shizuku_not_running">Shizuku service is not running. Start Shizuku or update inside ApkUp.</string>

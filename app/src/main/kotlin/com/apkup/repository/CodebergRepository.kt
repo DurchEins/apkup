@@ -112,10 +112,12 @@ class CodebergRepository(
                             } else {
                                 try {
                                     val allowPreReleases = prefs.shouldAllowPreReleases(app.packageName)
+                                    val allowedCustomPort = binding.resolvedPort?.takeIf { isManualCustom }
                                     val release = fetchLatestRelease(
                                         binding = binding,
                                         allowLanHost = isConfiguredLanBinding,
-                                        includePreReleases = allowPreReleases
+                                        includePreReleases = allowPreReleases,
+                                        allowCustomPort = isManualCustom
                                     )
                                     var builtUpdate: AppUpdate? = null
                                     if (release != null) {
@@ -140,11 +142,18 @@ class CodebergRepository(
                                                 } else {
                                                     RepoHostValidator.isAllowedRepoHost(normalizedDownloadHost, allowLanHosts = false)
                                                 }
+                                            val isAllowedDownloadPort = downloadUri != null && (
+                                                downloadUri.port == -1 ||
+                                                    downloadUri.port == 443 ||
+                                                    (allowedCustomPort != null &&
+                                                        downloadUri.port == allowedCustomPort &&
+                                                        normalizedDownloadHost == normalizedBindingHost)
+                                                )
                                             if (bestApk != null &&
                                                 downloadUrl.startsWith("https://", ignoreCase = true) &&
                                                 downloadUri != null &&
                                                 downloadUri.userInfo == null &&
-                                                (downloadUri.port == -1 || downloadUri.port == 443) &&
+                                                isAllowedDownloadPort &&
                                                 isAllowedDownloadHost
                                             ) {
                                                 val expectedSha256 = ApkIntegrityVerifier.normalizeSha256Hex(bestApk.digest)
@@ -293,7 +302,8 @@ class CodebergRepository(
         binding: RepoBinding,
         allowLanHost: Boolean = false,
         includePreReleases: Boolean = false,
-        clientOverride: OkHttpClient? = null
+        clientOverride: OkHttpClient? = null,
+        allowCustomPort: Boolean = allowLanHost
     ): GitHubReleaseDto? = withContext(Dispatchers.IO) {
         val host = binding.resolvedHost.trim().lowercase(Locale.ROOT)
         if (!RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = allowLanHost)) {
@@ -307,10 +317,12 @@ class CodebergRepository(
             return@withContext null
         }
         val repo = "$owner/$repoName"
+        val configuredPort = binding.resolvedPort?.takeIf { allowCustomPort }
 
         val url = HttpUrl.Builder()
             .scheme("https")
             .host(host)
+            .apply { if (configuredPort != null) port(configuredPort) }
             .addPathSegment("api")
             .addPathSegment("v1")
             .addPathSegment("repos")

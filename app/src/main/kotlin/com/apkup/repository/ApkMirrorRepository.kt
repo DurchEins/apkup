@@ -324,6 +324,25 @@ class ApkMirrorRepository(
     companion object {
         private val VERSION_SUFFIX_REGEX = Regex("""\s([0-9][0-9A-Za-z._+-]*)$""")
 
+        internal fun stripTrailingParenthesizedSuffixes(title: String, maxGroups: Int = 6): String {
+            var end = title.length
+            var stripped = 0
+            while (stripped < maxGroups) {
+                while (end > 0 && title[end - 1].isWhitespace()) {
+                    end--
+                }
+                if (end == 0 || title[end - 1] != ')') break
+                val openIdx = title.lastIndexOf('(', startIndex = end - 2)
+                if (openIdx < 0) break
+                end = openIdx
+                stripped++
+            }
+            while (end > 0 && title[end - 1].isWhitespace()) {
+                end--
+            }
+            return title.substring(0, end)
+        }
+
         @Suppress("SENSELESS_COMPARISON")
         private fun defaultSupportedAbis(): List<String> =
             (Build.SUPPORTED_ABIS as Array<String>?).orEmpty().toList()
@@ -410,7 +429,8 @@ class ApkMirrorRepository(
                     continue
                 }
 
-                val versionMatch = VERSION_SUFFIX_REGEX.find(title)?.groupValues?.getOrNull(1)?.trim() ?: continue
+                val normalizedTitle = stripTrailingParenthesizedSuffixes(title)
+                val versionMatch = VERSION_SUFFIX_REGEX.find(normalizedTitle)?.groupValues?.getOrNull(1)?.trim() ?: continue
                 if (!ReleaseAssetFilter.isNewer(app.version, versionMatch)) continue
 
                 return AppUpdate(
