@@ -3,6 +3,7 @@ package com.apkup.ui.screen
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -455,17 +456,29 @@ fun Settings(
 	}
 
 	val pickDownloadFolderLauncher = rememberLauncherForActivityResult(
-		ActivityResultContracts.OpenDocumentTree()
+		PersistableOpenDocumentTreeContract()
 	) { uri ->
 		if (uri != null) {
-			runCatching {
+			val takeResult = runCatching {
 				context.contentResolver.takePersistableUriPermission(
 					uri,
 					Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 				)
 			}
-			viewModel.setCustomDownloadFolderUri(uri.toString())
-			configRefreshKey++
+			val uriString = uri.toString()
+			if (takeResult.isSuccess && DownloadStorageManager.hasPersistedSafWritePermission(context, uriString)) {
+				val previousUri = viewModel.getCustomDownloadFolderUri()
+				if (previousUri.isNotBlank() && previousUri != uriString) {
+					DownloadStorageManager.releasePersistedSafPermission(context, previousUri)
+				}
+				viewModel.setCustomDownloadFolderUri(uriString)
+				configRefreshKey++
+			} else {
+				viewModel.notifyTextSnack(
+					context.getString(R.string.settings_apk_download_folder_permission_error),
+					com.apkup.data.snack.SnackVisualType.ERROR
+				)
+			}
 		}
 	}
 
@@ -2031,6 +2044,10 @@ fun Settings(
 							)
 
 							// 2b. Speicherort für manuell gespeicherte APKs
+							val hasCustomFolderWritePermission = remember(customDownloadFolderUri, configRefreshKey) {
+								customDownloadFolderUri.isBlank() ||
+									DownloadStorageManager.hasPersistedSafWritePermission(context, customDownloadFolderUri)
+							}
 							Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 								Text(
 									text = stringResource(R.string.settings_section_apk_download_folder),
@@ -2044,6 +2061,13 @@ fun Settings(
 									fontWeight = FontWeight.Medium,
 									color = MaterialTheme.colorScheme.onSurface
 								)
+								if (customDownloadFolderUri.isNotBlank() && !hasCustomFolderWritePermission) {
+									Text(
+										text = stringResource(R.string.settings_apk_download_folder_permission_missing),
+										style = MaterialTheme.typography.bodySmall,
+										color = MaterialTheme.colorScheme.error
+									)
+								}
 								Text(
 									text = stringResource(R.string.settings_apk_download_folder_desc),
 									style = MaterialTheme.typography.bodySmall,
@@ -2076,6 +2100,7 @@ fun Settings(
 									if (customDownloadFolderUri.isNotBlank()) {
 										OutlinedButton(
 											onClick = {
+												DownloadStorageManager.releasePersistedSafPermission(context, customDownloadFolderUri)
 												viewModel.setCustomDownloadFolderUri("")
 												configRefreshKey++
 											},
@@ -7922,6 +7947,19 @@ internal fun ImportExportBackupSheetContent(
 					}
 				}
 			}
+		}
+	}
+}
+
+private class PersistableOpenDocumentTreeContract : ActivityResultContracts.OpenDocumentTree() {
+	override fun createIntent(context: Context, input: Uri?): Intent {
+		return super.createIntent(context, input).apply {
+			addFlags(
+				Intent.FLAG_GRANT_READ_URI_PERMISSION or
+					Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+					Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+					Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+			)
 		}
 	}
 }

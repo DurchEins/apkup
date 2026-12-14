@@ -498,6 +498,8 @@
     <string name="settings_apk_download_folder_desc">\"Save APK\" writes .apk or split .apks bundles here.</string>
     <string name="action_choose_folder">Choose folder</string>
     <string name="action_reset_default_folder">Default</string>
+    <string name="settings_apk_download_folder_permission_error">Could not obtain persistent write access for this folder. Please choose another folder.</string>
+    <string name="settings_apk_download_folder_permission_missing">Write access to this folder is missing or expired. Please choose the folder again.</string>
     <string name="source_codeberg" translatable="false">Codeberg</string>
     <string name="source_custom_fdroid">Custom F-Droid Repos</string>
     <string name="settings_source_codeberg_desc">Codeberg &amp; self-hosted Forgejo releases</string>

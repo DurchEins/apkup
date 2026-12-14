@@ -3,6 +3,8 @@ package com.apkup
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
+import com.apkup.data.snack.SnackVisualType
+import com.apkup.data.snack.TextSnack
 import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.Link
@@ -28,6 +30,7 @@ import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.MediaType.Companion.toMediaType
@@ -286,12 +289,13 @@ class CoreSecurityFixesTest {
         }
         val downloader = Downloader(httpClient, httpClient)
         val installLog = InstallLog()
+        val snackBar = SnackBar()
         val coordinator = DownloadCoordinator(
             context = fakeContext,
             downloader = downloader,
             installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs),
             installLog = installLog,
-            snackBar = SnackBar(),
+            snackBar = snackBar,
             stringer = Stringer(fakeContext),
             prefs = prefs,
             apkMirrorResolver = ApkMirrorResolver(client = httpClient, minDelayMs = 0L),
@@ -321,8 +325,16 @@ class CoreSecurityFixesTest {
         }
         assertFalse(coordinator.hasSaveOnlyTask(801))
 
-        // 2. SAF fallback emits app label on safFallbackEvents
+        // 2. SAF fallback emits app label on safFallbackEvents and does NOT emit a competing SUCCESS snackbar
         DownloadStorageManager.legacyDownloadsDirOverrideForTest = downloadsFallbackRoot
+        val emittedSnacks = mutableListOf<TextSnack>()
+        val snackCollector = launch(start = CoroutineStart.UNDISPATCHED) {
+            snackBar.flow().collect { visuals ->
+                if (visuals is TextSnack) {
+                    emittedSnacks.add(visuals)
+                }
+            }
+        }
         try {
             val eventDeferred = async(start = CoroutineStart.UNDISPATCHED) {
                 withTimeout(5_000L) {
@@ -342,8 +354,14 @@ class CoreSecurityFixesTest {
             )
             coordinator.enqueue(validSaveOnly, saveOnly = true)
             assertEquals("Fallback App", eventDeferred.await())
+            val waitDeadline = System.currentTimeMillis() + 5_000L
+            while (coordinator.activeTasksFlow.value.isNotEmpty() && System.currentTimeMillis() < waitDeadline) {
+                Thread.sleep(20)
+            }
             assertFalse(coordinator.hasSaveOnlyTask(802))
+            assertTrue(emittedSnacks.none { it.visualType == SnackVisualType.SUCCESS })
         } finally {
+            snackCollector.cancel()
             DownloadStorageManager.legacyDownloadsDirOverrideForTest = null
         }
     }
