@@ -195,7 +195,6 @@ import com.apkup.data.ui.ApkMirrorSource
 import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.JumpToErrorAction
 import com.apkup.data.ui.UpdateFailure
-import com.apkup.data.ui.applyInstallStatusToFailures
 import com.apkup.data.ui.buildGitHubIssueUrlForInstallFailure
 import com.apkup.data.ui.cleanChangelogSpeechText
 import com.apkup.data.ui.cleanChangelogText
@@ -672,37 +671,47 @@ fun UpdatesScreenSuccess(
 	lastCheckedAtMillis: Long? = null,
 	onOpenHistory: (() -> Unit)? = null
 ) {
-	val installLog: InstallLog = koinInject()
 	val snackBar: com.apkup.util.SnackBar = koinInject()
 	val snackScope = rememberCoroutineScope()
 	val copiedDetailsMsg = stringResource(R.string.install_failure_copied_snack)
-	val latestUpdates by rememberUpdatedState(updates)
-	var failedUpdates by remember { mutableStateOf<Map<String, UpdateFailure>>(emptyMap()) }
-	var retryingFailureKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+	val trackedFailures by viewModel.failedUpdatesFlow.collectAsStateWithLifecycle()
+	val failedUpdates = remember(trackedFailures) { trackedFailures.mapValues { it.value.failure } }
+	val hasRetryableFailures = remember(trackedFailures) { trackedFailures.values.any { it.retryableInBatch } }
 	var jumpToErrorTick by remember { mutableIntStateOf(0) }
 	var jumpTargetPackage by remember { mutableStateOf<String?>(null) }
 	var highlightedFailurePackage by remember { mutableStateOf<String?>(null) }
 	var showFailureSheet by remember { mutableStateOf(false) }
-	LaunchedEffect(installLog) {
-		installLog.status().collect { status ->
-			failedUpdates = applyInstallStatusToFailures(
-				current = failedUpdates,
-				status = status,
-				updates = latestUpdates,
-				retryingKeys = retryingFailureKeys
-			)
-			val handledPkgKey = status.packageName.trim()
-			val handledIdKey = if (status.id != 0) "id:${status.id}" else ""
-			if (handledPkgKey.isNotEmpty() || handledIdKey.isNotEmpty()) {
-				retryingFailureKeys = retryingFailureKeys - setOf(handledPkgKey, handledIdKey)
+	var focusedFailureKey by remember { mutableStateOf<String?>(null) }
+	LaunchedEffect(trackedFailures.isEmpty()) {
+		if (trackedFailures.isEmpty()) {
+			showFailureSheet = false
+			focusedFailureKey = null
+		}
+	}
+	LaunchedEffect(viewModel) {
+		viewModel.openFailureDetailsEvents.collect { request ->
+			val targetFailure = failedUpdates.values.firstOrNull { failure ->
+				(request.packageName.isNotBlank() && failure.packageName == request.packageName) ||
+					(request.updateId != 0 && failure.updateId == request.updateId)
+			}
+			if (targetFailure != null) {
+				focusedFailureKey = targetFailure.stableKey
+				if (targetFailure.packageName.isNotBlank()) {
+					jumpTargetPackage = targetFailure.packageName
+					highlightedFailurePackage = targetFailure.packageName
+					jumpToErrorTick++
+				}
+				showFailureSheet = true
+			} else if (failedUpdates.isNotEmpty()) {
+				focusedFailureKey = null
+				showFailureSheet = true
 			}
 		}
 	}
 	LaunchedEffect(isChecking) {
 		if (isChecking) {
-			failedUpdates = emptyMap()
-			retryingFailureKeys = emptySet()
 			highlightedFailurePackage = null
+			focusedFailureKey = null
 			showFailureSheet = false
 		}
 	}
@@ -747,7 +756,6 @@ fun UpdatesScreenSuccess(
 	val showMobileDataDialog by viewModel.showMobileDataDialog.collectAsStateWithLifecycle()
 	val showBatteryPromptDialog by viewModel.showBatteryPromptDialog.collectAsStateWithLifecycle()
 	val batchSafetyWarning by viewModel.batchSafetyWarning.collectAsStateWithLifecycle()
-	val failedBatchUpdates by viewModel.failedBatchUpdatesFlow.collectAsStateWithLifecycle()
 
 	var selectedSourceFilter by rememberSaveable { mutableStateOf<String?>(null) }
 	var searchExpanded by rememberSaveable { mutableStateOf(false) }
@@ -1068,12 +1076,13 @@ fun UpdatesScreenSuccess(
 			}
 
 			AnimatedVisibility(
-				visible = failedBatchUpdates.isNotEmpty() && activeTasks.isEmpty(),
+				visible = trackedFailures.isNotEmpty() && activeTasks.isEmpty(),
 				enter = if (ApkUpTheme.isReducedMotion) androidx.compose.animation.EnterTransition.None else fadeIn() + expandVertically(),
 				exit = if (ApkUpTheme.isReducedMotion) androidx.compose.animation.ExitTransition.None else fadeOut() + shrinkVertically()
 			) {
 				val failedHighContrast = ApkUpTheme.isHighContrast
 				Surface(
+					onClick = { showFailureSheet = true },
 					modifier = Modifier
 						.fillMaxWidth()
 						.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -1098,26 +1107,53 @@ fun UpdatesScreenSuccess(
 							tint = MaterialTheme.colorScheme.onErrorContainer,
 							modifier = Modifier.size(20.dp)
 						)
-						Text(
-							text = stringResource(R.string.batch_retry_failed_banner, failedBatchUpdates.size),
-							style = MaterialTheme.typography.bodyMedium,
-							fontWeight = FontWeight.SemiBold,
-							color = MaterialTheme.colorScheme.onErrorContainer,
-							modifier = Modifier.weight(1f)
-						)
-						FilledTonalButton(
-							onClick = { viewModel.retryFailedBatchUpdates() },
-							shape = CircleShape,
-							contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+						Column(
+							modifier = Modifier.weight(1f),
+							verticalArrangement = Arrangement.spacedBy(2.dp)
 						) {
 							Text(
-								text = stringResource(R.string.batch_retry_failed_short),
-								style = MaterialTheme.typography.labelLarge,
-								fontWeight = FontWeight.SemiBold
+								text = stringResource(R.string.batch_retry_failed_banner, trackedFailures.size),
+								style = MaterialTheme.typography.bodyMedium,
+								fontWeight = FontWeight.SemiBold,
+								color = MaterialTheme.colorScheme.onErrorContainer
 							)
+							if (!hasRetryableFailures) {
+								Text(
+									text = stringResource(R.string.batch_failed_permanent_only_hint),
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+								)
+							}
+						}
+						if (hasRetryableFailures) {
+							FilledTonalButton(
+								onClick = { viewModel.retryFailedBatchUpdates() },
+								shape = CircleShape,
+								contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+								modifier = Modifier.heightIn(min = 48.dp)
+							) {
+								Text(
+									text = stringResource(R.string.batch_retry_failed_short),
+									style = MaterialTheme.typography.labelLarge,
+									fontWeight = FontWeight.SemiBold
+								)
+							}
+						} else {
+							FilledTonalButton(
+								onClick = { showFailureSheet = true },
+								shape = CircleShape,
+								contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+								modifier = Modifier.heightIn(min = 48.dp)
+							) {
+								Text(
+									text = stringResource(R.string.batch_failed_details_action),
+									style = MaterialTheme.typography.labelLarge,
+									fontWeight = FontWeight.SemiBold
+								)
+							}
 						}
 						IconButton(
-							onClick = { viewModel.dismissFailedBatchUpdates() },
+							onClick = { viewModel.dismissAllFailures() },
 							modifier = Modifier.size(48.dp)
 						) {
 							Icon(
@@ -1410,21 +1446,29 @@ fun UpdatesScreenSuccess(
 	}
 
 	if (showFailureSheet && failedUpdates.isNotEmpty()) {
-		val orderedFailures = remember(failedUpdates) {
-			failedUpdates.values.sortedByDescending { it.timestampMs }
+		val orderedFailures = remember(failedUpdates, focusedFailureKey) {
+			failedUpdates.values.sortedWith(
+				compareByDescending<UpdateFailure> { it.stableKey == focusedFailureKey }
+					.thenByDescending { it.timestampMs }
+			)
 		}
 		InstallFailureDetailsSheet(
 			failures = orderedFailures,
 			displayedUpdates = displayedUpdates,
 			allUpdates = updates,
-			onDismiss = { showFailureSheet = false },
+			onDismiss = {
+				showFailureSheet = false
+				focusedFailureKey = null
+			},
 			onDismissFailure = { failure ->
-				failedUpdates = failedUpdates - failure.stableKey
-				if (failedUpdates.isEmpty()) showFailureSheet = false
+				viewModel.dismissFailure(failure.stableKey)
+				if (focusedFailureKey == failure.stableKey) focusedFailureKey = null
+				if (trackedFailures.size <= 1) showFailureSheet = false
 			},
 			onDismissAll = {
-				failedUpdates = emptyMap()
+				viewModel.dismissAllFailures()
 				highlightedFailurePackage = null
+				focusedFailureKey = null
 				showFailureSheet = false
 			},
 			onShowInList = { targetUpdate ->
@@ -1441,11 +1485,6 @@ fun UpdatesScreenSuccess(
 			onRetry = { targetUpdate ->
 				val failureForTarget = failedUpdates[targetUpdate.packageName]
 					?: orderedFailures.firstOrNull { it.updateId == targetUpdate.id }
-				if (failureForTarget != null) {
-					retryingFailureKeys = retryingFailureKeys + failureForTarget.stableKey
-				} else if (targetUpdate.packageName.isNotBlank()) {
-					retryingFailureKeys = retryingFailureKeys + targetUpdate.packageName
-				}
 				showFailureSheet = false
 				if (failureForTarget?.isSaveOnly == true) {
 					requestSaveApkSingle(targetUpdate)
@@ -1920,7 +1959,10 @@ internal fun UpdatesHeroBanner(
 		return
 	}
 	if (activeTasks.isNotEmpty()) {
-		val currentTask = activeTasks.firstOrNull { !it.isQueued || it.isInstalling } ?: activeTasks.first()
+		val currentTask = activeTasks.firstOrNull { it.isInstalling }
+			?: activeTasks.firstOrNull { !it.isQueued && !it.isWaitingForInstall }
+			?: activeTasks.firstOrNull { it.isWaitingForInstall }
+			?: activeTasks.first()
 		val currentAppName = currentTask.appName.ifBlank {
 			context.getAppName(currentTask.packageName).ifBlank { currentTask.packageName }
 		}
@@ -1929,6 +1971,7 @@ internal fun UpdatesHeroBanner(
 		val liveSubtitle = when {
 			currentTask.isInstalling && currentTask.isSaveOnly -> "$currentAppName • ${stringResource(R.string.queue_status_saving)}"
 			currentTask.isInstalling -> "$currentAppName • ${stringResource(R.string.queue_status_installing)}"
+			currentTask.isWaitingForInstall -> "$currentAppName • ${stringResource(R.string.queue_status_waiting_install)}"
 			currentTask.isResolvingLink && currentTask.progress == 0L ->
 				"$currentAppName • ${stringResource(R.string.queue_status_resolving_apkmirror)}"
 			currentTask.total > 0L && currentTask.progress > 0L -> {
@@ -2491,6 +2534,7 @@ private fun ActiveQueueBottomSheet(
 					val statusLabel = when {
 						task.isInstalling && task.isSaveOnly -> stringResource(R.string.queue_status_saving)
 						task.isInstalling -> stringResource(R.string.queue_status_installing)
+						task.isWaitingForInstall -> stringResource(R.string.queue_status_waiting_install)
 						task.isResolvingLink && task.progress == 0L -> stringResource(R.string.queue_status_resolving_apkmirror)
 						task.isQueued && task.progress == 0L -> stringResource(R.string.queue_status_waiting)
 						task.total > 0L && task.progress > 0L -> {
@@ -3129,7 +3173,7 @@ private fun LiveInstallStepperPill(
 ) {
 	val activeStage = when {
 		liveTask?.isInstalling == true -> 3
-		isCachedReady || (liveTask != null && liveTask.total > 0L && liveTask.progress >= liveTask.total) -> 2
+		liveTask?.isWaitingForInstall == true || isCachedReady || (liveTask != null && liveTask.total > 0L && liveTask.progress >= liveTask.total) -> 2
 		liveTask != null && !liveTask.isQueued && !liveTask.isResolvingLink -> 1
 		isInstalling && liveTask == null -> 3
 		isQueued -> 0
@@ -4083,6 +4127,7 @@ internal fun UpdateCard(
 				val cardProgressLabel = when {
 					liveTask?.isInstalling == true && isSaveOnlyTask -> stringResource(R.string.queue_status_saving)
 					liveTask?.isInstalling == true -> stringResource(R.string.queue_status_installing)
+					liveTask?.isWaitingForInstall == true -> stringResource(R.string.queue_status_waiting_install)
 					liveTask?.isResolvingLink == true && effProgress == 0L -> stringResource(R.string.queue_status_resolving_apkmirror)
 					effQueued && !effInstalling -> stringResource(R.string.queued_update)
 					effTotal > 0L && effProgress > 0L -> {

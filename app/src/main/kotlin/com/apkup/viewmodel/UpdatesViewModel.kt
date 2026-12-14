@@ -6,6 +6,7 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.ui.platform.UriHandler
 import androidx.lifecycle.viewModelScope
 import com.apkup.R
@@ -18,10 +19,13 @@ import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.IgnoredVersionEntry
 import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.Link
+import com.apkup.data.ui.OpenFailureDetailsRequest
+import com.apkup.data.ui.TrackedUpdateFailure
 import com.apkup.data.ui.UpdateCheckResult
 import com.apkup.data.ui.UpdateHistoryEntry
 import com.apkup.data.ui.UpdateInstallMode
 import com.apkup.data.ui.UpdatesUiState
+import com.apkup.data.ui.findMatchingUpdate
 import com.apkup.data.ui.mergeRetainedUpdatesDuringCheck
 import com.apkup.data.ui.removeId
 import com.apkup.data.ui.removePackageName
@@ -49,8 +53,11 @@ import com.apkup.worker.DownloadCoordinator
 import com.apkup.worker.DownloadWorkerIssueType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -102,6 +109,13 @@ class UpdatesViewModel(
 	private val _readyUpdateIds = MutableStateFlow<Set<Int>>(emptySet())
 	val readyUpdateIds: StateFlow<Set<Int>> = _readyUpdateIds.asStateFlow()
 
+	private val _openFailureDetailsEvents = MutableSharedFlow<OpenFailureDetailsRequest>(extraBufferCapacity = 4)
+	val openFailureDetailsEvents: SharedFlow<OpenFailureDetailsRequest> = _openFailureDetailsEvents.asSharedFlow()
+
+	fun requestOpenFailureDetails(packageName: String = "", updateId: Int = 0) {
+		_openFailureDetailsEvents.tryEmit(OpenFailureDetailsRequest(packageName = packageName, updateId = updateId))
+	}
+
 	private val emptyActiveTasks = MutableStateFlow<Map<Int, DownloadTaskState>>(emptyMap())
 	val activeTasksFlow: StateFlow<Map<Int, DownloadTaskState>> =
 		downloadCoordinator?.activeTasksFlow ?: emptyActiveTasks.asStateFlow()
@@ -113,6 +127,10 @@ class UpdatesViewModel(
 	private val emptyBatchProgress = MutableStateFlow<BatchProgressSummary?>(null)
 	val batchProgressFlow: StateFlow<BatchProgressSummary?> =
 		downloadCoordinator?.batchProgressFlow ?: emptyBatchProgress.asStateFlow()
+
+	private val emptyFailedUpdates = MutableStateFlow<Map<String, TrackedUpdateFailure>>(emptyMap())
+	val failedUpdatesFlow: StateFlow<Map<String, TrackedUpdateFailure>> =
+		downloadCoordinator?.failedUpdatesFlow ?: emptyFailedUpdates.asStateFlow()
 
 	private val emptyFailedBatchUpdates = MutableStateFlow<List<AppUpdate>>(emptyList())
 	val failedBatchUpdatesFlow: StateFlow<List<AppUpdate>> =
@@ -127,6 +145,7 @@ class UpdatesViewModel(
 
 	private data class TaskPhaseSnapshot(
 		val isQueued: Boolean,
+		val isWaitingForInstall: Boolean,
 		val isInstalling: Boolean,
 		val isResolvingLink: Boolean,
 		val isSaveOnly: Boolean
@@ -211,8 +230,8 @@ class UpdatesViewModel(
 								?: activeMap.values.firstOrNull { it.packageName == appUpdate.packageName }
 							if (task != null) {
 								val updated = appUpdate.copy(
-									isInstalling = task.isInstalling || !task.isQueued,
-									isQueued = task.isQueued,
+									isInstalling = task.isInstalling,
+									isQueued = task.isQueued || task.isWaitingForInstall,
 									progress = task.progress,
 									total = if (task.total > 0) task.total else appUpdate.total
 								)
@@ -236,6 +255,7 @@ class UpdatesViewModel(
 						val currentTaskPhases = activeMap.mapValues { (_, task) ->
 							TaskPhaseSnapshot(
 								isQueued = task.isQueued,
+								isWaitingForInstall = task.isWaitingForInstall,
 								isInstalling = task.isInstalling,
 								isResolvingLink = task.isResolvingLink,
 								isSaveOnly = task.isSaveOnly
@@ -470,10 +490,28 @@ class UpdatesViewModel(
 	}
 
 	fun retryFailedBatchUpdates() {
-		val failed = failedBatchUpdatesFlow.value
-		if (failed.isEmpty()) return
-		downloadCoordinator?.clearFailedBatchUpdates()
-		installBatchAsync(failed)
+		val currentUpdates = state.value.updates()
+		val retryableEntries = failedUpdatesFlow.value.values.filter { it.retryableInBatch }
+		if (retryableEntries.isEmpty()) return
+
+		val installCandidates = mutableListOf<AppUpdate>()
+		val saveOnlyCandidates = mutableListOf<AppUpdate>()
+
+		for (entry in retryableEntries) {
+			val targetUpdate = entry.update ?: findMatchingUpdate(entry.failure, currentUpdates) ?: continue
+			if (entry.failure.isSaveOnly) {
+				saveOnlyCandidates += targetUpdate
+			} else {
+				installCandidates += targetUpdate
+			}
+		}
+
+		if (installCandidates.isNotEmpty()) {
+			installBatchAsync(installCandidates)
+		}
+		if (saveOnlyCandidates.isNotEmpty()) {
+			downloadCoordinator?.enqueueBatch(saveOnlyCandidates, saveOnly = true)
+		}
 	}
 
 	fun retryPackagesByName(packageNames: List<String>) {
@@ -491,17 +529,26 @@ class UpdatesViewModel(
 			val matching = if (targetPackages.isNotEmpty()) {
 				currentUpdates.filter { it.packageName in targetPackages }
 			} else {
-				failedBatchUpdatesFlow.value
+				failedUpdatesFlow.value.values
+					.filter { it.retryableInBatch && !it.failure.isSaveOnly }
+					.mapNotNull { it.update ?: findMatchingUpdate(it.failure, currentUpdates) }
 			}
 			if (matching.isNotEmpty()) {
-				downloadCoordinator?.clearFailedBatchUpdates()
 				installBatch(matching)
 			}
 		}
 	}
 
+	fun dismissFailure(stableKey: String) {
+		downloadCoordinator?.dismissFailure(stableKey)
+	}
+
+	fun dismissAllFailures() {
+		downloadCoordinator?.clearFailedUpdates()
+	}
+
 	fun dismissFailedBatchUpdates() {
-		downloadCoordinator?.clearFailedBatchUpdates()
+		dismissAllFailures()
 	}
 
 	private fun installBatchAsync(candidates: List<AppUpdate>) {
@@ -953,6 +1000,9 @@ class UpdatesViewModel(
 	}
 
 	override fun onInstallFailed(status: AppInstallStatus): Job {
+		if (status.failureReason == InstallFailureReason.INSTALL_PERMISSION_REQUIRED && isAppInForeground) {
+			triggerInstallPermissionPrompt()
+		}
 		if (status.failureReason == InstallFailureReason.SIGNATURE_MISMATCH) {
 			AppJournal.record("Install", "Signature mismatch pruned candidate (updateId=${status.id})")
 			return viewModelScope.launchWithMutex(uiStateMutex, Dispatchers.IO) {
@@ -1126,21 +1176,37 @@ class UpdatesViewModel(
 						)
 					)
 				}
-				val message = when {
-					log.success -> R.string.install_success
-					log.failureReason == InstallFailureReason.SIGNATURE_MISMATCH -> R.string.install_failure_signature_mismatch
-					log.failureReason == InstallFailureReason.VERSION_DOWNGRADE -> R.string.install_failure_version_downgrade
-					log.failureReason == InstallFailureReason.STORAGE_FULL -> R.string.install_failure_storage_full
-					log.failureReason == InstallFailureReason.COMPATIBILITY_ERROR -> R.string.install_failure_compatibility
-					log.failureReason == InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> R.string.install_failure_low_target_sdk
-					else -> R.string.install_failure
-				}
-				val visualType = if (log.success) {
-					com.apkup.data.snack.SnackVisualType.SUCCESS
+				if (log.success) {
+					snackBar.snackBar(
+						viewModelScope,
+						TextSnack(
+							message = stringer.get(R.string.install_success, app.name),
+							visualType = com.apkup.data.snack.SnackVisualType.SUCCESS
+						)
+					)
 				} else {
-					com.apkup.data.snack.SnackVisualType.ERROR
+					val messageRes = resolveInstallFailureSnackMessageRes(log.failureReason)
+					val targetPackage = log.packageName.ifBlank { app.packageName }
+					val targetUpdateId = log.id
+					val actionLabel = runCatching {
+						stringer.get(R.string.install_failure_snack_details_action)
+					}.getOrNull()?.takeIf { it.isNotBlank() } ?: "Details"
+					snackBar.snackBar(
+						viewModelScope,
+						TextSnack(
+							message = stringer.get(messageRes, app.name),
+							actionLabel = actionLabel,
+							duration = SnackbarDuration.Long,
+							visualType = com.apkup.data.snack.SnackVisualType.ERROR,
+							onAction = {
+								requestOpenFailureDetails(
+									packageName = targetPackage,
+									updateId = targetUpdateId
+								)
+							}
+						)
+					)
 				}
-				snackBar.snackBar(viewModelScope, TextSnack(stringer.get(message, app.name), visualType = visualType))
 			}
 		}
 	}
@@ -1390,3 +1456,24 @@ internal fun pruneSignatureMismatchedCandidate(
 		}
 	}
 }
+
+internal fun resolveInstallFailureSnackMessageRes(reason: InstallFailureReason?): Int =
+	when (reason ?: InstallFailureReason.GENERIC) {
+		InstallFailureReason.SIGNATURE_MISMATCH -> R.string.install_failure_signature_mismatch
+		InstallFailureReason.INTEGRITY_INVALID_ARCHIVE -> R.string.install_failure_invalid_archive
+		InstallFailureReason.INTEGRITY_HASH_MISMATCH -> R.string.install_failure_hash_mismatch
+		InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH -> R.string.install_failure_package_mismatch
+		InstallFailureReason.INTEGRITY_DOWNGRADE -> R.string.install_failure_integrity_downgrade
+		InstallFailureReason.VERSION_DOWNGRADE -> R.string.install_failure_version_downgrade
+		InstallFailureReason.COMPATIBILITY_ERROR -> R.string.install_failure_compatibility
+		InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> R.string.install_failure_low_target_sdk
+		InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> R.string.install_failure_permission_required
+		InstallFailureReason.SAVE_APK_FAILED -> R.string.install_failure_save_apk
+		InstallFailureReason.ABORTED -> R.string.install_failure_aborted
+		InstallFailureReason.STORAGE_FULL -> R.string.install_failure_storage_full
+		InstallFailureReason.INSTALL_BLOCKED -> R.string.install_failure_blocked
+		InstallFailureReason.INVALID_PACKAGE -> R.string.install_failure_invalid_package
+		InstallFailureReason.INSTALL_TIMEOUT -> R.string.install_failure_timeout
+		InstallFailureReason.CONFIRMATION_FAILED -> R.string.install_failure_confirmation_failed
+		InstallFailureReason.GENERIC -> R.string.install_failure
+	}

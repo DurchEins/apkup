@@ -1,13 +1,15 @@
 package com.apkup
 
+import com.apkup.util.ApkmExtractionException
 import com.apkup.util.ApkmExtractor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -109,5 +111,102 @@ class ApkmExtractorTest {
         val flattenedEvil = File(destDir, "evil_payload.apk")
         assertTrue("File with path traversal must be flattened safely inside destDir", flattenedEvil.exists())
         assertEquals("evil", flattenedEvil.readText())
+    }
+
+    @Test
+    fun testAllApkmExtractionFailurePathsThrowTypedApkmExtractionException() {
+        val destDir = tempFolder.newFolder("typed_errors_dest")
+
+        // 1. CORRUPT_ARCHIVE (too small / invalid ZIP)
+        val tinyArchive = tempFolder.newFile("tiny.apkm").apply { writeBytes(ByteArray(10)) }
+        val tinyErr = assertThrows(ApkmExtractionException::class.java) {
+            ApkmExtractor.extractApkm(tinyArchive, destDir)
+        }
+        assertEquals(ApkmExtractionException.Reason.CORRUPT_ARCHIVE, tinyErr.reason)
+        assertTrue(tinyErr is IOException)
+
+        val corruptArchive = tempFolder.newFile("corrupt.apkm").apply { writeBytes(ByteArray(64) { 0x42 }) }
+        val corruptErr = assertThrows(ApkmExtractionException::class.java) {
+            ApkmExtractor.extractApkm(corruptArchive, destDir)
+        }
+        assertEquals(ApkmExtractionException.Reason.CORRUPT_ARCHIVE, corruptErr.reason)
+
+        // 2. NO_APK_ENTRIES
+        val noApkArchive = tempFolder.newFile("no_apk.apkm")
+        ZipOutputStream(FileOutputStream(noApkArchive)).use { zos ->
+            zos.putNextEntry(ZipEntry("info.json"))
+            zos.write("{}".toByteArray())
+            zos.closeEntry()
+        }
+        val noApkErr = assertThrows(ApkmExtractionException::class.java) {
+            ApkmExtractor.extractApkm(noApkArchive, destDir)
+        }
+        assertEquals(ApkmExtractionException.Reason.NO_APK_ENTRIES, noApkErr.reason)
+
+        // 3. ENTRY_LIMIT_EXCEEDED
+        val manyEntriesArchive = tempFolder.newFile("many_entries.apkm")
+        ZipOutputStream(FileOutputStream(manyEntriesArchive)).use { zos ->
+            for (i in 1..4) {
+                zos.putNextEntry(ZipEntry("note_$i.txt"))
+                zos.write("x".toByteArray())
+                zos.closeEntry()
+            }
+        }
+        val entryLimitErr = assertThrows(ApkmExtractionException::class.java) {
+            ApkmExtractor.extractApkmInternal(manyEntriesArchive, destDir, maxTotalZipEntries = 2)
+        }
+        assertEquals(ApkmExtractionException.Reason.ENTRY_LIMIT_EXCEEDED, entryLimitErr.reason)
+
+        // 4. ZIP_SLIP (guard verification when target escapes canonical destination)
+        val slipArchive = tempFolder.newFile("slip.apkm")
+        ZipOutputStream(FileOutputStream(slipArchive)).use { zos ->
+            zos.putNextEntry(ZipEntry("base.apk"))
+            zos.write("apk".toByteArray())
+            zos.closeEntry()
+        }
+        val zipSlipErr = assertThrows(ApkmExtractionException::class.java) {
+            ApkmExtractor.extractApkmInternal(
+                archiveFile = slipArchive,
+                destinationDir = destDir,
+                sanitizeFileName = { _, _ -> "../escaped.apk" }
+            )
+        }
+        assertEquals(ApkmExtractionException.Reason.ZIP_SLIP, zipSlipErr.reason)
+
+        // 5. SPLIT_LIMIT_EXCEEDED
+        val manySplitsArchive = tempFolder.newFile("many_splits.apkm")
+        ZipOutputStream(FileOutputStream(manySplitsArchive)).use { zos ->
+            for (i in 1..3) {
+                zos.putNextEntry(ZipEntry("split_$i.apk"))
+                zos.write("apk".toByteArray())
+                zos.closeEntry()
+            }
+        }
+        val splitLimitErr = assertThrows(ApkmExtractionException::class.java) {
+            ApkmExtractor.extractApkmInternal(manySplitsArchive, destDir, maxApkSplitEntries = 2)
+        }
+        assertEquals(ApkmExtractionException.Reason.SPLIT_LIMIT_EXCEEDED, splitLimitErr.reason)
+
+        // 6. DECOMPRESSION_BOMB
+        val bombArchive = tempFolder.newFile("bomb.apkm")
+        ZipOutputStream(FileOutputStream(bombArchive)).use { zos ->
+            zos.putNextEntry(ZipEntry("base.apk"))
+            zos.write(ByteArray(64) { 0x01 })
+            zos.closeEntry()
+        }
+        val bombErr = assertThrows(ApkmExtractionException::class.java) {
+            ApkmExtractor.extractApkmInternal(bombArchive, destDir, maxEntryBytes = 16L)
+        }
+        assertEquals(ApkmExtractionException.Reason.DECOMPRESSION_BOMB, bombErr.reason)
+
+        // 7. SPOOL_LIMIT_EXCEEDED
+        val spoolErr = assertThrows(ApkmExtractionException::class.java) {
+            ApkmExtractor.unpackApkmStreamInternal(
+                inputStream = ByteArrayInputStream(ByteArray(64) { 0x02 }),
+                targetDir = destDir,
+                maxArchiveSpoolBytes = 16L
+            )
+        }
+        assertEquals(ApkmExtractionException.Reason.SPOOL_LIMIT_EXCEEDED, spoolErr.reason)
     }
 }

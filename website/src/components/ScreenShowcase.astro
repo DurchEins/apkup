@@ -12,6 +12,13 @@ const t = getTranslations(lang);
 const base = getBaseUrl();
 const screenshotDir = LOCALE_META[lang].screenshotDir;
 type ScreenKey = keyof typeof t.showcase.screens;
+const initialScreen = SHOWCASE_SCREENS[0]
+  ? t.showcase.screens[SHOWCASE_SCREENS[0].id as ScreenKey]
+  : null;
+const initialZoomAriaLabel =
+  initialScreen?.alt && t.showcase.lightboxAria
+    ? `${initialScreen.alt}: ${t.showcase.lightboxAria}`
+    : initialScreen?.alt || t.showcase.lightboxAria;
 ---
 
 <section id="showcase" class="section showcase-section">
@@ -92,7 +99,8 @@ type ScreenKey = keyof typeof t.showcase.screens;
           type="button"
           id="showcase-zoom-btn"
           class="device-zoom-btn"
-          aria-label={t.showcase.lightboxAria}
+          aria-label={initialZoomAriaLabel}
+          data-lightbox-label={t.showcase.lightboxAria}
         >
           <span class="device-bezel">
             {
@@ -134,8 +142,22 @@ type ScreenKey = keyof typeof t.showcase.screens;
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-screen-tab]'));
     var panels = Array.prototype.slice.call(document.querySelectorAll('[data-screen-panel]'));
     var media = Array.prototype.slice.call(document.querySelectorAll('[data-screen-media]'));
+    var zoomBtn = document.getElementById('showcase-zoom-btn');
 
     if (!tabs.length) return;
+
+    function syncZoomButtonLabel(activeSlot) {
+      if (!zoomBtn || !activeSlot) return;
+      var img = activeSlot.querySelector('img');
+      var imgAlt = img ? (img.getAttribute('alt') || '').trim() : '';
+      var lightboxLabel = (zoomBtn.getAttribute('data-lightbox-label') || '').trim();
+      var nextLabel = imgAlt && lightboxLabel
+        ? imgAlt + ': ' + lightboxLabel
+        : imgAlt || lightboxLabel;
+      if (nextLabel) {
+        zoomBtn.setAttribute('aria-label', nextLabel);
+      }
+    }
 
     function activate(id, focusTab) {
       tabs.forEach(function (tab) {
@@ -152,11 +174,15 @@ type ScreenKey = keyof typeof t.showcase.screens;
         panel.hidden = !active;
       });
 
+      var activeMediaSlot = null;
       media.forEach(function (slot) {
         var active = slot.getAttribute('data-screen-media') === id;
         slot.classList.toggle('is-active', active);
         slot.hidden = !active;
+        if (active) activeMediaSlot = slot;
       });
+
+      syncZoomButtonLabel(activeMediaSlot);
     }
 
     var showcaseEl = document.getElementById('showcase');
@@ -252,7 +278,6 @@ type ScreenKey = keyof typeof t.showcase.screens;
     var lightbox = document.getElementById('shot-lightbox');
     var lightboxImg = document.getElementById('shot-lightbox-img');
     var lightboxClose = document.getElementById('shot-lightbox-close');
-    var zoomBtn = document.getElementById('showcase-zoom-btn');
     if (zoomBtn && lightbox && lightboxImg) {
       zoomBtn.addEventListener('click', function () {
         var activeSlot = document.querySelector('[data-screen-media].is-active');

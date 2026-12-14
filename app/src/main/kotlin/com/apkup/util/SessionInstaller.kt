@@ -40,6 +40,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.server.IShizukuService
@@ -94,7 +96,10 @@ class SessionInstaller internal constructor(
     private val rootInstallerOverride: RootInstaller? = null,
     private val deviceSdkIntOverride: Int? = null,
     private val targetSdkResolverOverride: ((List<InstallPart>) -> Int?)? = null,
-    private val canRequestPackageInstallsOverride: (() -> Boolean)? = null
+    private val canRequestPackageInstallsOverride: (() -> Boolean)? = null,
+    private val permissionNotificationPosterOverride: ((Int, String) -> Boolean)? = null,
+    private val packageInstallerTimeoutMs: Long = 120_000L,
+    private val packageInstallerRunnerOverride: (suspend (Int, String, List<InstallPart>) -> Boolean)? = null
 ) {
     constructor(
         context: Context,
@@ -120,6 +125,7 @@ class SessionInstaller internal constructor(
         const val INSTALL_ACTION = "com.apkup.action.PACKAGE_INSTALL_STATUS"
         const val INSTALL_CANCEL_ACTION = "com.apkup.action.PACKAGE_INSTALL_CANCEL"
         const val NOTIFICATION_ID_CONFIRM_BASE = 8000
+        const val NOTIFICATION_ID_INSTALL_PERMISSION = 7999
         const val CONFIRM_NOTIFICATION_CHANNEL_ID = "apkup_install_confirm_channel"
         const val SHIZUKU_PERMISSION_REQUEST_CODE = 9401
         const val SHIZUKU_PACKAGE_NAME = "moe.shizuku.privileged.api"
@@ -147,6 +153,43 @@ class SessionInstaller internal constructor(
             return runCatching {
                 starter(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgName)
             }.isSuccess
+        }
+
+        internal fun resolveInstallPermissionSettingsAction(
+            context: Context,
+            canResolveAction: (Context, String, String) -> Boolean = { ctx, action, pkgName ->
+                val intent = Intent(action).apply {
+                    runCatching { "package:$pkgName".toUri() }.getOrNull()?.let { data = it }
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { ctx.packageManager?.resolveActivity(intent, 0) != null }.getOrDefault(false)
+            }
+        ): Pair<String, String> {
+            var resolved: Pair<String, String>? = null
+            openInstallPermissionSettingsWithStarter(context) { ctx, action, pkgName ->
+                if (action == ACTION_MANAGE_UNKNOWN_APP_SOURCES && !canResolveAction(ctx, action, pkgName)) {
+                    throw android.content.ActivityNotFoundException("No activity found for $action")
+                }
+                resolved = action to pkgName
+            }
+            val fallbackPkg = runCatching { context.packageName }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: BuildConfig.APPLICATION_ID
+            return resolved ?: (Settings.ACTION_APPLICATION_DETAILS_SETTINGS to fallbackPkg)
+        }
+
+        internal fun buildInstallPermissionSettingsIntent(
+            context: Context,
+            canResolveAction: ((Context, String, String) -> Boolean)? = null
+        ): Intent {
+            val (action, pkgName) = if (canResolveAction != null) {
+                resolveInstallPermissionSettingsAction(context, canResolveAction)
+            } else {
+                resolveInstallPermissionSettingsAction(context)
+            }
+            return Intent(action).apply {
+                runCatching { "package:$pkgName".toUri() }.getOrNull()?.let { data = it }
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
         }
 
         fun openAppInfoSettings(context: Context): Boolean {
@@ -187,6 +230,7 @@ class SessionInstaller internal constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeSessions = ConcurrentHashMap<Int, Int>()
+    private val installMutex = Mutex()
 
     private val shizukuBridge: ShizukuBridge by lazy {
         shizukuBridgeOverride ?: AndroidShizukuBridge()
@@ -418,7 +462,7 @@ class SessionInstaller internal constructor(
         packageName: String,
         parts: List<InstallPart>,
         isSelfUpdate: Boolean = false
-    ): Boolean {
+    ): Boolean = installMutex.withLock {
         installLog.beginInstall(id)
         if (parts.isEmpty()) {
             installLog.emitStatus(
@@ -439,7 +483,7 @@ class SessionInstaller internal constructor(
             }
         } catch (sec: ApkIntegrityException) {
             handleIntegrityAbort(id, packageName, sec, showSnack = !isSelfUpdate, isSelfUpdate = isSelfUpdate)
-            return false
+            return@withLock false
         }
 
         try {
@@ -455,7 +499,7 @@ class SessionInstaller internal constructor(
                     val failure = shizukuResult.exceptionOrNull()
                     if (failure is ApkIntegrityException) {
                         handleIntegrityAbort(id, packageName, failure, showSnack = !isSelfUpdate, isSelfUpdate = isSelfUpdate)
-                        return false
+                        return@withLock false
                     }
                     if (failure is SecurityException) {
                         Log.e("SessionInstaller", "Security rejection during Shizuku install; refusing fallback", failure)
@@ -469,7 +513,7 @@ class SessionInstaller internal constructor(
                                 isSelfUpdate = isSelfUpdate
                             )
                         )
-                        return false
+                        return@withLock false
                     }
                     if (failure is ShizukuPmFailureException) {
                         Log.w("SessionInstaller", "Shizuku pm rejected install for $packageName (${failure.reason}): ${failure.message}")
@@ -484,7 +528,7 @@ class SessionInstaller internal constructor(
                                 isSelfUpdate = isSelfUpdate
                             )
                         )
-                        return false
+                        return@withLock false
                     }
                     if (shizukuResult.isSuccess) {
                         val succeeded = shizukuResult.getOrDefault(false)
@@ -497,7 +541,7 @@ class SessionInstaller internal constructor(
                                 isSelfUpdate = isSelfUpdate
                             )
                         )
-                        return succeeded
+                        return@withLock succeeded
                     } else {
                         Log.w("SessionInstaller", "Shizuku installation failed; trying fallback installer")
                         pendingShizukuFallbackRes = R.string.shizuku_fallback_not_running
@@ -514,7 +558,7 @@ class SessionInstaller internal constructor(
                 withContext(Dispatchers.IO) {
                     tryRootInstall(id, packageName, verifiedParts, emitSnackOnResult = true, isSelfUpdate = isSelfUpdate)
                 }?.let { rootOutcome ->
-                    return rootOutcome
+                    return@withLock rootOutcome
                 }
             }
 
@@ -530,12 +574,28 @@ class SessionInstaller internal constructor(
                     )
                 }
             ) {
-                return false
+                return@withLock false
             }
 
             val fallbackOverride = packageInstallerFallbackOverride
             if (fallbackOverride != null) {
-                val result = fallbackOverride(id, packageName, verifiedParts)
+                val result = withTimeoutOrNull(packageInstallerTimeoutMs) {
+                    fallbackOverride(id, packageName, verifiedParts)
+                }
+                if (result == null) {
+                    finish(id)
+                    installLog.emitStatus(
+                        AppInstallStatus(
+                            success = false,
+                            id = id,
+                            snack = true,
+                            packageName = packageName,
+                            technicalDetail = "PackageInstaller session timed out after ${packageInstallerTimeoutMs / 1000L}s",
+                            isSelfUpdate = isSelfUpdate
+                        )
+                    )
+                    return@withLock false
+                }
                 installLog.emitStatus(
                     AppInstallStatus(
                         success = result,
@@ -545,11 +605,16 @@ class SessionInstaller internal constructor(
                         isSelfUpdate = isSelfUpdate
                     )
                 )
-                return result
+                return@withLock result
             }
-            val result = withTimeoutOrNull(120_000L) {
-                withContext(Dispatchers.IO) {
-                    installWithPackageInstaller(id, packageName, verifiedParts, isSelfUpdate = isSelfUpdate)
+            val result = withTimeoutOrNull(packageInstallerTimeoutMs) {
+                val runner = packageInstallerRunnerOverride
+                if (runner != null) {
+                    runner(id, packageName, verifiedParts)
+                } else {
+                    withContext(Dispatchers.IO) {
+                        installWithPackageInstaller(id, packageName, verifiedParts, isSelfUpdate = isSelfUpdate)
+                    }
                 }
             } ?: run {
                 finish(id)
@@ -558,14 +623,15 @@ class SessionInstaller internal constructor(
                         success = false,
                         id = id,
                         snack = true,
+                        failureReason = InstallFailureReason.INSTALL_TIMEOUT,
                         packageName = packageName,
-                        technicalDetail = "PackageInstaller session timed out after 120s",
+                        technicalDetail = "PackageInstaller session timed out after ${packageInstallerTimeoutMs / 1000L}s",
                         isSelfUpdate = isSelfUpdate
                     )
                 )
                 false
             }
-            return result
+            result
         } finally {
             tempVerifyDir?.let { scope.launch(Dispatchers.IO) { runCatching { it.deleteRecursively() } } }
         }
@@ -580,83 +646,85 @@ class SessionInstaller internal constructor(
             return false
         }
 
-        val shizukuUsable = if (prefs.useShizukuInstaller.get()) {
-            val binderActive = runCatching { shizukuBridge.pingBinder() }.getOrDefault(false)
-            binderActive && runCatching { shizukuBridge.isPermissionGranted() }.getOrDefault(false)
-        } else {
-            false
-        }
-        val rootUsable = prefs.useRootInstaller.get() && withContext(Dispatchers.IO) { testRootAvailability() }
-        if (!shizukuUsable && !rootUsable) {
-            return false
-        }
-
-        installLog.beginInstall(id)
-        val (verifiedParts, tempVerifyDir) = try {
-            withContext(Dispatchers.IO) {
-                prepareAndVerifyParts(id, packageName, parts, emitProgress = false)
+        return installMutex.withLock {
+            val shizukuUsable = if (prefs.useShizukuInstaller.get()) {
+                val binderActive = runCatching { shizukuBridge.pingBinder() }.getOrDefault(false)
+                binderActive && runCatching { shizukuBridge.isPermissionGranted() }.getOrDefault(false)
+            } else {
+                false
             }
-        } catch (sec: ApkIntegrityException) {
-            handleIntegrityAbort(id, packageName, sec, showSnack = false)
-            return false
-        } catch (e: Exception) {
-            Log.w("SessionInstaller", "Silent pre-install verification failed", e)
-            installLog.emitStatus(
-                AppInstallStatus(false, id, snack = false, packageName = packageName, technicalDetail = e.message)
-            )
-            return false
-        }
+            val rootUsable = prefs.useRootInstaller.get() && withContext(Dispatchers.IO) { testRootAvailability() }
+            if (!shizukuUsable && !rootUsable) {
+                return@withLock false
+            }
 
-        try {
-            if (shizukuUsable) {
-                val shizukuResult = withContext(Dispatchers.IO) {
-                    runCatching {
-                        shizukuBridge.executeShizukuInstall(id, packageName, verifiedParts)
+            installLog.beginInstall(id)
+            val (verifiedParts, tempVerifyDir) = try {
+                withContext(Dispatchers.IO) {
+                    prepareAndVerifyParts(id, packageName, parts, emitProgress = false)
+                }
+            } catch (sec: ApkIntegrityException) {
+                handleIntegrityAbort(id, packageName, sec, showSnack = false)
+                return@withLock false
+            } catch (e: Exception) {
+                Log.w("SessionInstaller", "Silent pre-install verification failed", e)
+                installLog.emitStatus(
+                    AppInstallStatus(false, id, snack = false, packageName = packageName, technicalDetail = e.message)
+                )
+                return@withLock false
+            }
+
+            try {
+                if (shizukuUsable) {
+                    val shizukuResult = withContext(Dispatchers.IO) {
+                        runCatching {
+                            shizukuBridge.executeShizukuInstall(id, packageName, verifiedParts)
+                        }
+                    }
+                    val shizukuError = shizukuResult.exceptionOrNull()
+                    if (shizukuError is ApkIntegrityException) {
+                        handleIntegrityAbort(id, packageName, shizukuError, showSnack = false)
+                        return@withLock false
+                    }
+                    if (shizukuError is SecurityException) {
+                        installLog.emitStatus(
+                            AppInstallStatus(false, id, snack = false, packageName = packageName, technicalDetail = shizukuError.message)
+                        )
+                        return@withLock false
+                    }
+                    if (shizukuError is ShizukuPmFailureException) {
+                        installLog.emitStatus(
+                            AppInstallStatus(
+                                success = false,
+                                id = id,
+                                snack = false,
+                                failureReason = shizukuError.reason,
+                                packageName = packageName,
+                                technicalDetail = shizukuError.message
+                            )
+                        )
+                        return@withLock false
+                    }
+                    if (shizukuResult.isSuccess && shizukuResult.getOrDefault(false)) {
+                        installLog.emitStatus(AppInstallStatus(true, id, snack = false, packageName = packageName))
+                        return@withLock true
                     }
                 }
-                val shizukuError = shizukuResult.exceptionOrNull()
-                if (shizukuError is ApkIntegrityException) {
-                    handleIntegrityAbort(id, packageName, shizukuError, showSnack = false)
-                    return false
-                }
-                if (shizukuError is SecurityException) {
-                    installLog.emitStatus(
-                        AppInstallStatus(false, id, snack = false, packageName = packageName, technicalDetail = shizukuError.message)
-                    )
-                    return false
-                }
-                if (shizukuError is ShizukuPmFailureException) {
-                    installLog.emitStatus(
-                        AppInstallStatus(
-                            success = false,
-                            id = id,
-                            snack = false,
-                            failureReason = shizukuError.reason,
-                            packageName = packageName,
-                            technicalDetail = shizukuError.message
-                        )
-                    )
-                    return false
-                }
-                if (shizukuResult.isSuccess && shizukuResult.getOrDefault(false)) {
-                    installLog.emitStatus(AppInstallStatus(true, id, snack = false, packageName = packageName))
-                    return true
-                }
-            }
 
-            if (prefs.useRootInstaller.get()) {
-                installLog.beginInstall(id)
-                withContext(Dispatchers.IO) {
-                    tryRootInstall(id, packageName, verifiedParts, emitSnackOnResult = false)
-                }?.let { rootOutcome ->
-                    return rootOutcome
+                if (prefs.useRootInstaller.get()) {
+                    installLog.beginInstall(id)
+                    withContext(Dispatchers.IO) {
+                        tryRootInstall(id, packageName, verifiedParts, emitSnackOnResult = false)
+                    }?.let { rootOutcome ->
+                        return@withLock rootOutcome
+                    }
                 }
-            }
 
-            installLog.emitStatus(AppInstallStatus(false, id, snack = false, packageName = packageName))
-            return false
-        } finally {
-            tempVerifyDir?.let { scope.launch(Dispatchers.IO) { runCatching { it.deleteRecursively() } } }
+                installLog.emitStatus(AppInstallStatus(false, id, snack = false, packageName = packageName))
+                false
+            } finally {
+                tempVerifyDir?.let { scope.launch(Dispatchers.IO) { runCatching { it.deleteRecursively() } } }
+            }
         }
     }
 
@@ -1274,7 +1342,6 @@ class SessionInstaller internal constructor(
         parts: List<InstallPart>,
         isSelfUpdate: Boolean = false
     ): Boolean {
-        val ctx = requireNotNull(context) { "Android Context required for PackageInstaller" }
         if (blockIfLowTargetSdkForStandardInstaller(
                 id = id,
                 packageName = packageName,
@@ -1286,7 +1353,7 @@ class SessionInstaller internal constructor(
             return false
         }
         if (!canRequestPackageInstalls()) {
-            Log.w("SessionInstaller", "Cannot request package installs; prompting permission.")
+            Log.w("SessionInstaller", "Cannot request package installs; reporting INSTALL_PERMISSION_REQUIRED.")
             val permDetail = runCatching {
                 stringer?.get(R.string.permission_install_unknown_apps_title)
             }.getOrNull() ?: "Install unknown apps permission required"
@@ -1294,16 +1361,25 @@ class SessionInstaller internal constructor(
                 AppInstallStatus(
                     success = false,
                     id = id,
-                    snack = false,
+                    snack = true,
+                    failureReason = InstallFailureReason.INSTALL_PERMISSION_REQUIRED,
                     packageName = packageName,
                     userMessage = permDetail,
                     technicalDetail = "REQUEST_INSTALL_PACKAGES denied",
                     isSelfUpdate = isSelfUpdate
                 )
             )
-            checkPermission()
+            if (!AppLifecycleTracker.isAppInForeground) {
+                val posted = permissionNotificationPosterOverride?.invoke(id, packageName)
+                    ?: context?.let { postInstallPermissionNotification(it, id, packageName) }
+                    ?: false
+                if (!posted) {
+                    Log.w("SessionInstaller", "Install permission notification not posted for $packageName (notifications disabled or unavailable).")
+                }
+            }
             return false
         }
+        val ctx = requireNotNull(context) { "Android Context required for PackageInstaller" }
         val packageInstaller: PackageInstaller = ctx.packageManager.packageInstaller
         val knownTotalSize = parts.filter { it.sizeBytes > 0L }.sumOf { it.sizeBytes }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -1413,48 +1489,21 @@ class SessionInstaller internal constructor(
                         PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                             installLog.currentInstallId = id
                             val confirmIntent = intent.getIntentExtra()
-                            if (confirmIntent == null) {
-                                Log.e("InstallerReceiver", "STATUS_PENDING_USER_ACTION received with null confirmIntent")
-                                completeOnce(success = false, abandonIfFailed = true)
-                                return
-                            }
-
-                            // Verify confirmIntent resolves strictly to a system Activity (HIGH-03 defense against FLAG_MUTABLE hijack)
-                            val systemResolved = runCatching {
-                                context.packageManager.resolveActivity(confirmIntent, PackageManager.MATCH_SYSTEM_ONLY)
-                            }.getOrNull()
-                            if (systemResolved == null) {
-                                Log.e("InstallerReceiver", "Blocked non-system EXTRA_INTENT in PackageInstaller callback!")
-                                completeOnce(success = false, abandonIfFailed = true)
-                                return
-                            }
-
-                            confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
-                            if (AppLifecycleTracker.isAppInForeground) {
-                                val balBundle = buildBackgroundActivityLaunchOptions()
-                                scope.launch(Dispatchers.Main) {
-                                    runCatching {
-                                        val launchCtx = context.applicationContext ?: context
-                                        if (balBundle != null) {
-                                            launchCtx.startActivity(confirmIntent, balBundle)
-                                        } else {
-                                            launchCtx.startActivity(confirmIntent)
-                                        }
-                                    }.onFailure { error ->
-                                        Log.w("InstallerReceiver", "Direct foreground launch failed ($error); trying notification")
-                                        if (!postConfirmationNotification(context, id, packageName, confirmIntent, sessionToken)) {
-                                            completeOnce(success = false, abandonIfFailed = true)
-                                        }
-                                    }
+                            handlePendingUserAction(
+                                context = context,
+                                id = id,
+                                packageName = packageName,
+                                confirmIntent = confirmIntent,
+                                sessionToken = sessionToken,
+                                onFailure = { reason, detail ->
+                                    completeOnce(
+                                        success = false,
+                                        abandonIfFailed = true,
+                                        failureReason = reason,
+                                        technicalDetail = detail
+                                    )
                                 }
-                            } else {
-                                scope.launch(Dispatchers.Main) {
-                                    if (!postConfirmationNotification(context, id, packageName, confirmIntent, sessionToken)) {
-                                        completeOnce(success = false, abandonIfFailed = true)
-                                    }
-                                }
-                            }
+                            )
                         }
                         PackageInstaller.STATUS_SUCCESS -> {
                             completeOnce(success = true)
@@ -1559,6 +1608,85 @@ class SessionInstaller internal constructor(
         }
     }
 
+    internal fun handlePendingUserAction(
+        context: Context,
+        id: Int,
+        packageName: String,
+        confirmIntent: Intent?,
+        sessionToken: String,
+        isAppInForeground: Boolean = AppLifecycleTracker.isAppInForeground,
+        resolveSystemActivity: (Intent) -> Boolean = { intent ->
+            runCatching {
+                context.packageManager.resolveActivity(intent, PackageManager.MATCH_SYSTEM_ONLY)
+            }.getOrNull() != null
+        },
+        launchForegroundActivity: (Intent) -> Unit = { intent ->
+            val balBundle = buildBackgroundActivityLaunchOptions()
+            val launchCtx = context.applicationContext ?: context
+            if (balBundle != null) {
+                launchCtx.startActivity(intent, balBundle)
+            } else {
+                launchCtx.startActivity(intent)
+            }
+        },
+        postNotification: (Intent) -> Boolean = { intent ->
+            postConfirmationNotification(context, id, packageName, intent, sessionToken)
+        },
+        onFailure: (InstallFailureReason, String) -> Unit
+    ) {
+        if (confirmIntent == null) {
+            runCatching { Log.e("InstallerReceiver", "STATUS_PENDING_USER_ACTION received with null confirmIntent") }
+            onFailure(
+                InstallFailureReason.CONFIRMATION_FAILED,
+                "STATUS_PENDING_USER_ACTION received without EXTRA_INTENT"
+            )
+            return
+        }
+
+        // Verify confirmIntent resolves strictly to a system Activity (HIGH-03 defense against FLAG_MUTABLE hijack)
+        if (!resolveSystemActivity(confirmIntent)) {
+            runCatching { Log.e("InstallerReceiver", "Blocked non-system EXTRA_INTENT in PackageInstaller callback!") }
+            onFailure(
+                InstallFailureReason.CONFIRMATION_FAILED,
+                "Blocked non-system confirmation intent (MATCH_SYSTEM_ONLY check failed)"
+            )
+            return
+        }
+
+        confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        if (isAppInForeground) {
+            scope.launch(Dispatchers.Main) {
+                runCatching {
+                    launchForegroundActivity(confirmIntent)
+                }.onFailure { error ->
+                    runCatching { Log.w("InstallerReceiver", "Direct foreground launch failed ($error); trying notification") }
+                    if (!postNotification(confirmIntent)) {
+                        val detail = buildString {
+                            append("Confirmation prompt launch failed (")
+                            append(error.javaClass.simpleName)
+                            if (!error.message.isNullOrBlank()) {
+                                append(": ")
+                                append(error.message)
+                            }
+                            append(") and fallback notification could not be posted")
+                        }
+                        onFailure(InstallFailureReason.CONFIRMATION_FAILED, detail)
+                    }
+                }
+            }
+        } else {
+            scope.launch(Dispatchers.Main) {
+                if (!postNotification(confirmIntent)) {
+                    onFailure(
+                        InstallFailureReason.CONFIRMATION_FAILED,
+                        "Background installation confirmation notification could not be posted"
+                    )
+                }
+            }
+        }
+    }
+
     /**
      * Posts a high-priority install confirmation notification when backgrounded.
      * Returns `false` immediately if notifications are disabled (`POST_NOTIFICATIONS` denied),
@@ -1632,6 +1760,69 @@ class SessionInstaller internal constructor(
             .build()
 
         notificationManager.notify(NOTIFICATION_ID_CONFIRM_BASE + id, notification)
+        return true
+    }
+
+    /**
+     * Posts a single, deduplicated BAL-safe notification when the standard installer fallback
+     * needs `REQUEST_INSTALL_PACKAGES` while ApkUp is in the background.
+     * Returns `false` immediately if notifications are disabled.
+     */
+    internal fun postInstallPermissionNotification(
+        context: Context,
+        id: Int,
+        packageName: String,
+        notificationsEnabledOverride: (() -> Boolean)? = null
+    ): Boolean {
+        val notificationsEnabled = notificationsEnabledOverride?.invoke()
+            ?: runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(false)
+        if (!notificationsEnabled) {
+            Log.w("SessionInstaller", "Notifications disabled while app is in background; skipping install permission notification for $packageName ($id).")
+            return false
+        }
+
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return false
+        val channel = NotificationChannel(
+            CONFIRM_NOTIFICATION_CHANNEL_ID,
+            context.getString(R.string.notification_install_channel_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = context.getString(R.string.notification_install_channel_desc)
+        }
+        notificationManager.createNotificationChannel(channel)
+
+        val settingsIntent = buildInstallPermissionSettingsIntent(context)
+        val balOptions = buildBackgroundActivityLaunchOptions()
+        val pendingIntent = if (balOptions != null) {
+            PendingIntent.getActivity(
+                context,
+                NOTIFICATION_ID_INSTALL_PERMISSION,
+                settingsIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                balOptions
+            )
+        } else {
+            PendingIntent.getActivity(
+                context,
+                NOTIFICATION_ID_INSTALL_PERMISSION,
+                settingsIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        val notification = NotificationCompat.Builder(context, CONFIRM_NOTIFICATION_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_install)
+            .setContentTitle(context.getString(R.string.notification_install_permission_title))
+            .setContentText(context.getString(R.string.notification_install_permission_text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        notificationManager.notify(NOTIFICATION_ID_INSTALL_PERMISSION, notification)
         return true
     }
 
@@ -1716,82 +1907,84 @@ class SessionInstaller internal constructor(
             )
         }
 
-        val rootUsable = prefs.useRootInstaller.get() && rootInstaller.isRootAvailable()
-        if (rootUsable) {
-            val preservedInstaller = context?.let { resolvePreservedInstallerPackage(it, packageName) }
-                ?: BuildConfig.APPLICATION_ID
-            val needsLowTargetBypass = context?.let { ctx ->
-                ApkCompatibilityChecker.checkStagedTarget(ctx, backupTarget).needsLowTargetSdkBypass
-            } ?: false
-            val rootRes = if (cleanReinstallWithRoot) {
-                rootInstaller.executeCleanRootRollback(
-                    packageName = packageName,
-                    parts = parts,
-                    installerPackageName = preservedInstaller,
-                    bypassLowTargetSdkBlock = needsLowTargetBypass
-                )
-            } else {
-                rootInstaller.executeRootInstall(
-                    packageName = packageName,
-                    parts = parts,
-                    installerPackageName = preservedInstaller,
-                    allowDowngrade = true,
-                    bypassLowTargetSdkBlock = needsLowTargetBypass
-                )
-            }
-            AppJournal.record(
-                "Rollback",
-                "Root rollback for $packageName (clean=$cleanReinstallWithRoot): success=${rootRes.success}"
-            )
-            return@withContext RollbackInstallResult(
-                success = rootRes.success,
-                usedRoot = true,
-                canFallbackToCleanRoot = !cleanReinstallWithRoot && !rootRes.success,
-                details = rootRes.details
-            )
-        }
-
-        val syntheticId = (packageName.hashCode() and 0x7FFFFFFF).coerceAtLeast(1)
-        var shizukuErr: String? = null
-        if (prefs.useShizukuInstaller.get() && ensureShizukuReadyAndAuthorized() == ShizukuAvailability.READY) {
-            val shizukuRes = runCatching {
-                shizukuBridge.executeShizukuInstall(syntheticId, packageName, parts, allowDowngrade = true)
-            }
-            shizukuErr = shizukuRes.exceptionOrNull()?.message
-            if (shizukuRes.getOrDefault(false)) {
-                return@withContext RollbackInstallResult(success = true, usedRoot = false)
-            }
-        }
-
-        evaluateStandardInstallerTargetSdkBlockForParts(parts)?.let { block ->
-            val detail = buildLowTargetSdkTechnicalDetail(block)
-            return@withContext RollbackInstallResult(
-                success = false,
-                usedRoot = false,
-                details = listOfNotNull(shizukuErr?.takeIf { it.isNotBlank() }, detail).joinToString(" | ")
-            )
-        }
-
-        val ok = kotlinx.coroutines.withTimeoutOrNull(120_000L) {
-            installWithPackageInstaller(syntheticId, packageName, parts)
-        } ?: false
-        val detailMsg = if (!ok) {
-            shizukuErr?.takeIf { it.isNotBlank() }
-                ?: if (!canRequestPackageInstalls()) {
-                    runCatching {
-                        stringer?.get(R.string.permission_install_unknown_apps_title)
-                    }.getOrNull() ?: "Install unknown apps permission required"
+        installMutex.withLock {
+            val rootUsable = prefs.useRootInstaller.get() && rootInstaller.isRootAvailable()
+            if (rootUsable) {
+                val preservedInstaller = context?.let { resolvePreservedInstallerPackage(it, packageName) }
+                    ?: BuildConfig.APPLICATION_ID
+                val needsLowTargetBypass = context?.let { ctx ->
+                    ApkCompatibilityChecker.checkStagedTarget(ctx, backupTarget).needsLowTargetSdkBypass
+                } ?: false
+                val rootRes = if (cleanReinstallWithRoot) {
+                    rootInstaller.executeCleanRootRollback(
+                        packageName = packageName,
+                        parts = parts,
+                        installerPackageName = preservedInstaller,
+                        bypassLowTargetSdkBlock = needsLowTargetBypass
+                    )
                 } else {
-                    ""
+                    rootInstaller.executeRootInstall(
+                        packageName = packageName,
+                        parts = parts,
+                        installerPackageName = preservedInstaller,
+                        allowDowngrade = true,
+                        bypassLowTargetSdkBlock = needsLowTargetBypass
+                    )
                 }
-        } else {
-            ""
+                AppJournal.record(
+                    "Rollback",
+                    "Root rollback for $packageName (clean=$cleanReinstallWithRoot): success=${rootRes.success}"
+                )
+                return@withLock RollbackInstallResult(
+                    success = rootRes.success,
+                    usedRoot = true,
+                    canFallbackToCleanRoot = !cleanReinstallWithRoot && !rootRes.success,
+                    details = rootRes.details
+                )
+            }
+
+            val syntheticId = (packageName.hashCode() and 0x7FFFFFFF).coerceAtLeast(1)
+            var shizukuErr: String? = null
+            if (prefs.useShizukuInstaller.get() && ensureShizukuReadyAndAuthorized() == ShizukuAvailability.READY) {
+                val shizukuRes = runCatching {
+                    shizukuBridge.executeShizukuInstall(syntheticId, packageName, parts, allowDowngrade = true)
+                }
+                shizukuErr = shizukuRes.exceptionOrNull()?.message
+                if (shizukuRes.getOrDefault(false)) {
+                    return@withLock RollbackInstallResult(success = true, usedRoot = false)
+                }
+            }
+
+            evaluateStandardInstallerTargetSdkBlockForParts(parts)?.let { block ->
+                val detail = buildLowTargetSdkTechnicalDetail(block)
+                return@withLock RollbackInstallResult(
+                    success = false,
+                    usedRoot = false,
+                    details = listOfNotNull(shizukuErr?.takeIf { it.isNotBlank() }, detail).joinToString(" | ")
+                )
+            }
+
+            val ok = kotlinx.coroutines.withTimeoutOrNull(packageInstallerTimeoutMs) {
+                installWithPackageInstaller(syntheticId, packageName, parts)
+            } ?: false
+            val detailMsg = if (!ok) {
+                shizukuErr?.takeIf { it.isNotBlank() }
+                    ?: if (!canRequestPackageInstalls()) {
+                        runCatching {
+                            stringer?.get(R.string.permission_install_unknown_apps_title)
+                        }.getOrNull() ?: "Install unknown apps permission required"
+                    } else {
+                        ""
+                    }
+            } else {
+                ""
+            }
+            RollbackInstallResult(
+                success = ok,
+                usedRoot = false,
+                details = detailMsg
+            )
         }
-        RollbackInstallResult(
-            success = ok,
-            usedRoot = false,
-            details = detailMsg
-        )
     }
 
     fun checkPermission(): Boolean {

@@ -232,5 +232,89 @@ class IzzyOnDroidTest {
             tempTestDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun findBestPackageRespectsV1SuggestedVersionCodeAndHandlesNonNumericValuesDefensively() {
+        val sampleJson = """
+            {
+              "repo": { "name": "F-Droid V1 Test", "timestamp": 1700000000 },
+              "apps": [
+                {
+                  "packageName": "org.example.v1app",
+                  "name": "V1 App",
+                  "suggestedVersionCode": "200"
+                }
+              ],
+              "packages": {
+                "org.example.v1app": [
+                  {
+                    "versionName": "2.0.0",
+                    "versionCode": 200,
+                    "apkName": "v1app_200.apk",
+                    "signer": "$validSha256",
+                    "minSdkVersion": 24
+                  },
+                  {
+                    "versionName": "2.0.5",
+                    "versionCode": 205,
+                    "apkName": "v1app_205.apk",
+                    "signer": "$validSha256",
+                    "minSdkVersion": 24
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+
+        val parsed = gson.fromJson(sampleJson, IzzyIndexResponse::class.java)
+        val appInfo = parsed.apps.single()
+        assertEquals("200", appInfo.suggestedVersionCode)
+        val packages = parsed.packages["org.example.v1app"].orEmpty()
+        assertEquals(2, packages.size)
+
+        val installed = AppInstalled(
+            name = "V1 App",
+            packageName = "org.example.v1app",
+            version = "1.0.0",
+            versionCode = 100L,
+            signatureSha256 = validSha256
+        )
+
+        val prefs = Prefs(com.apkup.prefs.InMemoryPrefsBackend())
+        prefs.includePreReleasesGlobal.put(false)
+        val policyRepo = IzzyOnDroidRepository(okHttpClient = OkHttpClient(), gson = gson, prefs = prefs)
+
+        // Without pre-release opt-in, package 205 (> suggestedVersionCode 200) is filtered out
+        val stableBest = policyRepo.findBestPackage(
+            app = installed,
+            packages = packages,
+            supportedAbis = arrayOf("arm64-v8a"),
+            currentSdk = 34,
+            suggestedVersionCode = appInfo.suggestedVersionCode
+        )
+        assertNotNull(stableBest)
+        assertEquals(200L, stableBest?.versionCode)
+
+        // Non-numeric or null suggestedVersionCode is treated defensively as unset
+        val defensiveBest = policyRepo.findBestPackage(
+            app = installed,
+            packages = packages,
+            supportedAbis = arrayOf("arm64-v8a"),
+            currentSdk = 34,
+            suggestedVersionCode = "not-a-number"
+        )
+        assertEquals(205L, defensiveBest?.versionCode)
+
+        // With per-app ALLOW override, package 205 is selected even with suggestedVersionCode = "200"
+        prefs.setAppPreReleaseOverride("org.example.v1app", com.apkup.data.ui.PreReleaseOverride.ALLOW)
+        val optInBest = policyRepo.findBestPackage(
+            app = installed,
+            packages = packages,
+            supportedAbis = arrayOf("arm64-v8a"),
+            currentSdk = 34,
+            suggestedVersionCode = appInfo.suggestedVersionCode
+        )
+        assertEquals(205L, optInBest?.versionCode)
+    }
 }
 

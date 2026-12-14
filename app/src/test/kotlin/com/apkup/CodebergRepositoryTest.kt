@@ -101,7 +101,7 @@ class CodebergRepositoryTest {
         )
         assertNotNull(release)
         assertEquals("v0.84.0", release!!.tag_name)
-        assertEquals("https://codeberg.org/api/v1/repos/Freeyourgadget/Gadgetbridge/releases?limit=5", capturedUrl)
+        assertEquals("https://codeberg.org/api/v1/repos/Freeyourgadget/Gadgetbridge/releases?draft=false&pre-release=false&limit=10", capturedUrl)
         assertEquals("token cb_secret_token", capturedAuth)
 
         val apk = ReleaseAssetFilter.findBestApk(release.assets, { it.name })
@@ -459,7 +459,9 @@ class CodebergRepositoryTest {
 
         assertTrue(
             "Codeberg API request must target port 8443",
-            requestedUrls.any { it == "https://git.home.lan:8443/api/v1/repos/team/app/releases?limit=5" }
+            requestedUrls.any {
+                it == "https://git.home.lan:8443/api/v1/repos/team/app/releases?draft=false&pre-release=false&limit=10"
+            }
         )
         assertEquals(1, cbResult.updates.size)
         assertEquals("org.lan.codeberg.app", cbResult.updates.single().packageName)
@@ -470,23 +472,25 @@ class CodebergRepositoryTest {
                 val req = chain.request()
                 capturedGitLabUrl = req.url.toString()
                 val body = """
-                    {
-                      "tag_name": "v3.0.0",
-                      "name": "3.0.0",
-                      "description": "LAN release",
-                      "released_at": "2026-12-01T00:00:00Z",
-                      "assets": {
-                        "count": 1,
-                        "links": [
-                          {
-                            "id": 1,
-                            "name": "app-3.0.0.apk",
-                            "url": "https://git.home.lan:8443/group/sub/app/uploads/app-3.0.0.apk",
-                            "direct_asset_url": "https://git.home.lan:8443/group/sub/app/uploads/app-3.0.0.apk"
-                          }
-                        ]
+                    [
+                      {
+                        "tag_name": "v3.0.0",
+                        "name": "3.0.0",
+                        "description": "LAN release",
+                        "released_at": "2026-12-01T00:00:00Z",
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "id": 1,
+                              "name": "app-3.0.0.apk",
+                              "url": "https://git.home.lan:8443/group/sub/app/uploads/app-3.0.0.apk",
+                              "direct_asset_url": "https://git.home.lan:8443/group/sub/app/uploads/app-3.0.0.apk"
+                            }
+                          ]
+                        }
                       }
-                    }
+                    ]
                 """.trimIndent()
                 Response.Builder()
                     .request(req)
@@ -511,7 +515,7 @@ class CodebergRepositoryTest {
         ).first()
 
         assertEquals(
-            "https://git.home.lan:8443/api/v4/projects/group%2Fsub%2Fapp/releases/permalink/latest",
+            "https://git.home.lan:8443/api/v4/projects/group%2Fsub%2Fapp/releases?per_page=10",
             capturedGitLabUrl
         )
         assertEquals(1, glResult.updates.size)
@@ -543,5 +547,120 @@ class CodebergRepositoryTest {
                 expectedPort = null
             )
         )
+    }
+
+    @Test
+    fun fetchLatestReleaseSendsQueryFiltersAndFindsStableReleaseBehindFivePreReleases() = runBlocking {
+        val capturedUrls = mutableListOf<String>()
+        val jsonWithFivePreReleasesAndOneStable = """
+            [
+              { "tag_name": "v2.1.0-rc.5", "draft": false, "prerelease": true, "assets": [{ "name": "app-rc5.apk", "browser_download_url": "https://codeberg.org/a/rc5.apk" }] },
+              { "tag_name": "v2.1.0-rc.4", "draft": false, "prerelease": true, "assets": [{ "name": "app-rc4.apk", "browser_download_url": "https://codeberg.org/a/rc4.apk" }] },
+              { "tag_name": "v2.1.0-rc.3", "draft": false, "prerelease": true, "assets": [{ "name": "app-rc3.apk", "browser_download_url": "https://codeberg.org/a/rc3.apk" }] },
+              { "tag_name": "v2.1.0-rc.2", "draft": false, "prerelease": true, "assets": [{ "name": "app-rc2.apk", "browser_download_url": "https://codeberg.org/a/rc2.apk" }] },
+              { "tag_name": "v2.1.0-rc.1", "draft": false, "prerelease": true, "assets": [{ "name": "app-rc1.apk", "browser_download_url": "https://codeberg.org/a/rc1.apk" }] },
+              { "tag_name": "v2.0.0", "draft": false, "prerelease": false, "assets": [{ "name": "app-2.0.0.apk", "browser_download_url": "https://codeberg.org/a/2.0.0.apk" }] }
+            ]
+        """.trimIndent()
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                capturedUrls.add(req.url.toString())
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(jsonWithFivePreReleasesAndOneStable.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val repo = CodebergRepository(okHttpClient = client, gson = Gson(), prefs = prefs)
+        val binding = RepoBinding(type = "codeberg", repo = "org/app", host = "codeberg.org")
+
+        val stable = repo.fetchLatestRelease(binding, includePreReleases = false)
+        assertNotNull(stable)
+        assertEquals("v2.0.0", stable!!.tag_name)
+        assertEquals(
+            "https://codeberg.org/api/v1/repos/org/app/releases?draft=false&pre-release=false&limit=10",
+            capturedUrls[0]
+        )
+
+        val pre = repo.fetchLatestRelease(binding, includePreReleases = true)
+        assertNotNull(pre)
+        assertEquals("v2.1.0-rc.5", pre!!.tag_name)
+        assertEquals(
+            "https://codeberg.org/api/v1/repos/org/app/releases?draft=false&limit=10",
+            capturedUrls[1]
+        )
+    }
+
+    @Test
+    fun updatesCountsMalformedJsonAndHtmlResponsesAsFailedRequestsWhileEmptyArraySucceeds() = runBlocking {
+        val malformedPayloads = listOf(
+            "<html><body>502 Bad Gateway</body></html>",
+            """[{"tag_name": "v2.0.0", "assets": [""",
+            ""
+        )
+
+        for (payload in malformedPayloads) {
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val manager = RepoMappingManager(context = null, prefs = prefs, gson = Gson())
+            manager.setCustomBinding(
+                "org.example.malformed",
+                RepoBinding(type = "codeberg", repo = "org/app", host = "codeberg.org")
+            )
+            val client = OkHttpClient.Builder()
+                .addInterceptor(Interceptor { chain ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(payload.toResponseBody("text/html".toMediaType()))
+                        .build()
+                })
+                .build()
+
+            val repo = CodebergRepository(okHttpClient = client, gson = Gson(), prefs = prefs, repoMappingManager = manager)
+            val result = repo.updates(
+                listOf(AppInstalled(name = "Malformed", packageName = "org.example.malformed", version = "1.0.0", versionCode = 1L))
+            ).first()
+
+            assertEquals("Malformed payload must increment failedRequests", 1, result.failedRequests)
+            assertEquals("Malformed payload must not count as successfulRequests", 0, result.successfulRequests)
+            assertNotNull("Malformed payload must set failureSummary", result.failureSummary)
+        }
+
+        // Empty JSON array [] must still succeed cleanly with 0 updates and 0 failures
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val manager = RepoMappingManager(context = null, prefs = prefs, gson = Gson())
+        manager.setCustomBinding(
+            "org.example.empty",
+            RepoBinding(type = "codeberg", repo = "org/empty", host = "codeberg.org")
+        )
+        val emptyClient = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("[]".toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+        val emptyRepo = CodebergRepository(okHttpClient = emptyClient, gson = Gson(), prefs = prefs, repoMappingManager = manager)
+        val emptyResult = emptyRepo.updates(
+            listOf(AppInstalled(name = "Empty", packageName = "org.example.empty", version = "1.0.0", versionCode = 1L))
+        ).first()
+
+        assertEquals(0, emptyResult.failedRequests)
+        assertEquals(1, emptyResult.successfulRequests)
+        assertTrue(emptyResult.updates.isEmpty())
+        assertNull(emptyResult.failureSummary)
     }
 }

@@ -193,6 +193,7 @@
     <string name="queue_sheet_title">Aktive Warteschlange</string>
     <string name="queue_cancel_all">Alle abbrechen</string>
     <string name="queue_status_waiting">Wartet in Warteschlange…</string>
+    <string name="queue_status_waiting_install">Wartet auf Installation…</string>
     <string name="queue_status_downloading">Wird heruntergeladen…</string>
     <string name="queue_status_installing">Wird installiert…</string>
     <string name="queue_status_resolving_apkmirror">Löse APKMirror-Link auf…</string>
@@ -404,6 +405,8 @@
     <string name="batch_safety_continue">Trotzdem fortfahren</string>
     <string name="batch_retry_failed_banner">%1$d Update(s) fehlgeschlagen</string>
     <string name="batch_retry_failed_short">Erneut versuchen</string>
+    <string name="batch_failed_details_action">Details</string>
+    <string name="batch_failed_permanent_only_hint">Dauerhafter Fehler – zum Prüfen antippen</string>
     <string name="update_snooze_action">Später erinnern</string>
     <string name="update_snooze_24h">24 Stunden</string>
     <string name="update_snooze_3d">3 Tage</string>
@@ -933,6 +936,10 @@
     <string name="install_failure_reason_save">APK-Export fehlgeschlagen</string>
     <string name="install_failure_reason_aborted">Installation abgebrochen</string>
     <string name="install_failure_reason_storage">Nicht genügend Speicherplatz</string>
+    <string name="install_failure_reason_blocked">Installation vom System blockiert</string>
+    <string name="install_failure_reason_invalid_package">Ungültiges APK-Paket</string>
+    <string name="install_failure_reason_timeout">Zeitüberschreitung bei der Installation</string>
+    <string name="install_failure_reason_confirmation_failed">Bestätigungsdialog konnte nicht geöffnet werden</string>
     <string name="install_failure_reason_generic">Download- oder Installationsfehler</string>
     <string name="install_failure_technical_label">Technische Details</string>
     <string name="install_failure_copy_action">Details kopieren</string>
@@ -970,6 +977,17 @@
     <string name="install_failure_storage_full">%1$s konnte nicht installiert werden, da der Gerätespeicher voll ist.</string>
     <string name="install_failure_compatibility">%1$s ist nicht mit diesem Gerät kompatibel.</string>
     <string name="install_failure_low_target_sdk">%1$s wurde von Android wegen eines veralteten Target-SDK blockiert.</string>
+    <string name="install_failure_invalid_archive">%1$s konnte nicht installiert werden, da das APK-Archiv ungültig oder beschädigt ist.</string>
+    <string name="install_failure_hash_mismatch">%1$s wurde blockiert, da die SHA-256-Prüfsumme nicht übereinstimmt.</string>
+    <string name="install_failure_package_mismatch">%1$s wurde blockiert, da die Paket-ID nicht übereinstimmt.</string>
+    <string name="install_failure_integrity_downgrade">%1$s wurde von der Sicherheitsprüfung wegen eines Versions-Downgrades blockiert.</string>
+    <string name="install_failure_save_apk">%1$s konnte nicht als APK-Datei exportiert werden.</string>
+    <string name="install_failure_aborted">Die Installation von %1$s wurde abgebrochen.</string>
+    <string name="install_failure_blocked">Die Installation von %1$s wurde vom System blockiert.</string>
+    <string name="install_failure_invalid_package">%1$s konnte nicht installiert werden, da das Paket ungültig ist.</string>
+    <string name="install_failure_timeout">Zeitüberschreitung bei der Installation von %1$s.</string>
+    <string name="install_failure_confirmation_failed">Der Bestätigungsdialog für %1$s konnte nicht geöffnet werden.</string>
+    <string name="install_failure_snack_details_action">Details</string>
     <string name="warning_shizuku_permission_title">Shizuku-Berechtigung fehlt</string>
     <string name="warning_shizuku_permission_subtitle">Tippen, um ApkUp den Shizuku-Zugriff zu erlauben</string>
     <string name="warning_root_title">Root-Zugriff (su) nicht verfügbar</string>
