@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="check_updates"
+        android:enabled="false"
+        android:icon="@drawable/ic_refresh"
+        android:shortcutShortLabel="@string/shortcut_check_updates_short"
+        android:shortcutLongLabel="@string/shortcut_check_updates_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.apkup"
+            android:targetClass="com.apkup.ui.activity.MainActivity"
+            android:data="apkup://updates/check" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_updates"
+        android:enabled="false"
+        android:icon="@drawable/ic_download"
+        android:shortcutShortLabel="@string/shortcut_updates_short"
+        android:shortcutLongLabel="@string/shortcut_updates_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.apkup"
+            android:targetClass="com.apkup.ui.activity.MainActivity"
+            android:data="apkup://updates" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_apps"
+        android:enabled="false"
+        android:icon="@drawable/ic_system"
+        android:shortcutShortLabel="@string/shortcut_apps_short"
+        android:shortcutLongLabel="@string/shortcut_apps_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.apkup"
+            android:targetClass="com.apkup.ui.activity.MainActivity"
+            android:data="apkup://apps" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_watchlist"
+        android:enabled="false"
+        android:icon="@drawable/ic_watch_add"
+        android:shortcutShortLabel="@string/shortcut_watchlist_short"
+        android:shortcutLongLabel="@string/shortcut_watchlist_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.apkup"
+            android:targetClass="com.apkup.ui.activity.MainActivity"
+            android:data="apkup://watchlist" />
+    </shortcut>
+</shortcuts>

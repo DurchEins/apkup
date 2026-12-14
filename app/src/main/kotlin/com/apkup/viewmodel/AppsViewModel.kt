@@ -222,6 +222,19 @@ class AppsViewModel(
 		filterStateFlow.value = filterStateFlow.value.copy(selectedFlags = emptySet())
 	}
 
+	fun focusWatchlist() {
+		scopeTabState.value = ScopeTab.USER
+		filterStateFlow.value = AppsFilterState(selectedFlags = setOf(AppStatusFilter.WATCHED))
+		quickFilterState.value = AppsQuickFilter.ALL
+	}
+
+	fun focusPackageSearch(packageName: String) {
+		val normalized = packageName.trim()
+		if (normalized.isNotEmpty()) {
+			searchQueryState.value = normalized
+		}
+	}
+
 	fun setScopeTab(tab: ScopeTab) {
 		scopeTabState.value = tab
 	}

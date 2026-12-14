@@ -1018,4 +1018,12 @@
     <string name="notification_auto_update_abort_root_unavailable">Root (su) access is unavailable. Check your root manager or open ApkUp.</string>
     <string name="notification_auto_update_abort_low_battery" formatted="false">Battery is below 15% and not charging. Connect a charger and try again.</string>
     <string name="notification_auto_update_abort_low_storage">Free storage is below 500 MB. Free up space before installing updates.</string>
+    <string name="shortcut_check_updates_short">Check updates</string>
+    <string name="shortcut_check_updates_long">Check for app updates</string>
+    <string name="shortcut_updates_short">Updates</string>
+    <string name="shortcut_updates_long">Open available updates</string>
+    <string name="shortcut_apps_short">Apps</string>
+    <string name="shortcut_apps_long">Open installed apps</string>
+    <string name="shortcut_watchlist_short">Watched</string>
+    <string name="shortcut_watchlist_long">Open watched apps</string>
 </resources>

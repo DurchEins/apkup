@@ -1563,7 +1563,7 @@ class SettingsViewModel(
 			setTheme((config.theme ?: 0).coerceIn(THEME_SYSTEM, THEME_ACCESSIBILITY))
 			val canEnableShizuku = (config.useShizukuInstaller ?: false) &&
 				(sessionInstaller?.getShizukuSetupStatus()?.isReady == true)
-			// Never auto-enable root installer from imported backup JSON (Q-01d).
+			// Never auto-enable root installer or external agent automation from imported backup JSON (Q-01d).
 			val requestedRootFromBackup = config.useRootInstaller == true
 			val useRoot = false
 			pendingEnableOnReady = false
@@ -1574,6 +1574,7 @@ class SettingsViewModel(
 					else -> SilentInstallMethod.STANDARD
 				}
 			)
+			prefs.resetAgentAutomationDefaults()
 			val autoInstallEnabled = (config.autoInstallUpdates ?: false) && (canEnableShizuku || useRoot)
 			prefs.autoInstallUpdates.put(autoInstallEnabled)
 			prefs.autoInstallWifiOnly.put(config.autoInstallWifiOnly ?: true)
