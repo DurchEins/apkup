@@ -1,6 +1,7 @@
 package com.apkup.repository
 
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import com.apkup.BuildConfig
@@ -317,26 +318,48 @@ class GitLabRepository(
         return candidate
     }
 
+    private fun extractApkFilenameFromUrl(rawUrl: String): String {
+        val pathOnly = rawUrl.trim().substringBefore('#').substringBefore('?')
+        return pathOnly.substringAfterLast('/')
+    }
+
+    private fun resolveGitLabLinkApkFilename(link: GitLabLinkDto): String {
+        val trimmedName = link.safeName.trim()
+        if (trimmedName.endsWith(".apk", ignoreCase = true)) {
+            return trimmedName
+        }
+        val directFilename = extractApkFilenameFromUrl(link.safeDirectAssetUrl)
+        if (directFilename.endsWith(".apk", ignoreCase = true)) {
+            return directFilename
+        }
+        val urlFilename = extractApkFilenameFromUrl(link.safeUrl)
+        if (urlFilename.endsWith(".apk", ignoreCase = true)) {
+            return urlFilename
+        }
+        return trimmedName.ifBlank { directFilename.ifBlank { urlFilename } }
+    }
+
     internal fun extractBestApkLink(
         release: GitLabReleaseDto,
         expectedHost: String = "gitlab.com",
         requiredSubstring: String? = null,
         assetFilterRegex: String? = null,
-        preferFossFlavor: Boolean = false
+        preferFossFlavor: Boolean = false,
+        supportedAbis: Array<String> = Build.SUPPORTED_ABIS ?: emptyArray()
     ): GitLabLinkDto? {
         val linkAssets = release.safeLinks.filter {
-            it.safeName.endsWith(".apk", ignoreCase = true) ||
-                it.safeUrl.substringBefore('?').endsWith(".apk", ignoreCase = true) ||
-                it.safeDirectAssetUrl.substringBefore('?').endsWith(".apk", ignoreCase = true)
+            resolveGitLabLinkApkFilename(it).endsWith(".apk", ignoreCase = true)
         }
         if (linkAssets.isNotEmpty()) {
-            return ReleaseAssetFilter.findBestApk(
+            val bestLink = ReleaseAssetFilter.findBestApk(
                 assets = linkAssets,
-                getFilename = { it.safeName.ifBlank { it.safeUrl.substringBefore('?').substringAfterLast('/') } },
+                getFilename = ::resolveGitLabLinkApkFilename,
+                supportedAbis = supportedAbis,
                 requiredSubstring = requiredSubstring,
                 assetFilterRegex = assetFilterRegex,
                 preferFossFlavor = preferFossFlavor
             )
+            if (bestLink != null) return bestLink
         }
 
         // Fallback: extract APK URLs from Markdown description ONLY if hosted on the SAME GitLab host (HIGH-05)
@@ -355,12 +378,13 @@ class GitLabRepository(
 
         if (sameHostMatches.isNotEmpty()) {
             val virtualLinks = sameHostMatches.map { url ->
-                val filename = url.substringBefore('?').substringAfterLast('/')
+                val filename = extractApkFilenameFromUrl(url)
                 GitLabLinkDto(name = filename, url = url, direct_asset_url = url)
             }
             return ReleaseAssetFilter.findBestApk(
                 assets = virtualLinks,
                 getFilename = { it.safeName },
+                supportedAbis = supportedAbis,
                 requiredSubstring = requiredSubstring,
                 assetFilterRegex = assetFilterRegex,
                 preferFossFlavor = preferFossFlavor
