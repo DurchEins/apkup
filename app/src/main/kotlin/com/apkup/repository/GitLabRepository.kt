@@ -107,7 +107,12 @@ class GitLabRepository(
                                 AppCheckOutcome(status = CheckStatus.SKIPPED)
                             } else {
                                 try {
-                                    val release = fetchLatestRelease(binding, allowLanHost = isConfiguredLanBinding)
+                                    val allowedCustomPort = binding.resolvedPort?.takeIf { isManualCustom }
+                                    val release = fetchLatestRelease(
+                                        binding = binding,
+                                        allowLanHost = isConfiguredLanBinding,
+                                        allowCustomPort = isManualCustom
+                                    )
                                     var builtUpdate: AppUpdate? = null
                                     if (release != null) {
                                         val candidateTag = release.safeTagName.ifBlank { release.safeName }
@@ -125,7 +130,8 @@ class GitLabRepository(
                                                 val downloadUrl = resolveSafeGitLabAssetUrl(
                                                     rawUrl = apkLink.safeDirectAssetUrl.ifBlank { apkLink.safeUrl },
                                                     expectedHost = binding.resolvedHost,
-                                                    allowLanHost = isConfiguredLanBinding
+                                                    allowLanHost = isConfiguredLanBinding,
+                                                    expectedPort = allowedCustomPort
                                                 )
                                                 if (downloadUrl != null) {
                                                     val candidateUpdate = AppUpdate(
@@ -273,25 +279,31 @@ class GitLabRepository(
     internal fun resolveSafeGitLabAssetUrl(
         rawUrl: String,
         expectedHost: String,
-        allowLanHost: Boolean = false
+        allowLanHost: Boolean = false,
+        expectedPort: Int? = null
     ): String? {
         val trimmed = rawUrl.trim()
         if (trimmed.isBlank()) return null
         val normalizedExpectedHost = RepoHostValidator.normalizeHost(expectedHost)
         val hostForUrl = if (normalizedExpectedHost.contains(':')) "[$normalizedExpectedHost]" else normalizedExpectedHost
+        val validExpectedPort = expectedPort?.takeIf { it in 1..65535 && it != 443 }
+        val portSuffix = validExpectedPort?.let { ":$it" }.orEmpty()
         val candidate = when {
             trimmed.startsWith("https://", ignoreCase = true) -> trimmed
             trimmed.startsWith("/") && !trimmed.startsWith("//") -> {
                 if (hostForUrl.isEmpty()) return null
-                "https://$hostForUrl$trimmed"
+                "https://$hostForUrl$portSuffix$trimmed"
             }
             else -> return null // Never silently upgrade arbitrary http:// or scheme-relative links
         }
         val uri = runCatching { URI.create(candidate) }.getOrNull() ?: return null
         if (uri.userInfo != null) return null
-        if (uri.port != -1 && uri.port != 443) return null
         val urlHost = RepoHostValidator.normalizeHost(uri.host)
         if (urlHost.isEmpty()) return null
+        val isAllowedPort = uri.port == -1 ||
+            uri.port == 443 ||
+            (validExpectedPort != null && uri.port == validExpectedPort && urlHost == normalizedExpectedHost)
+        if (!isAllowedPort) return null
         val isAllowedHost = if (RepoHostValidator.isLanHostOrLocalDomain(urlHost)) {
             allowLanHost &&
                 RepoHostValidator.isLanHostOrLocalDomain(normalizedExpectedHost) &&
@@ -361,7 +373,8 @@ class GitLabRepository(
     internal suspend fun fetchLatestRelease(
         binding: RepoBinding,
         allowLanHost: Boolean = false,
-        clientOverride: OkHttpClient? = null
+        clientOverride: OkHttpClient? = null,
+        allowCustomPort: Boolean = allowLanHost
     ): GitLabReleaseDto? = withContext(Dispatchers.IO) {
         val host = binding.resolvedHost.trim().lowercase(Locale.ROOT)
         if (!RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = allowLanHost)) {
@@ -373,10 +386,12 @@ class GitLabRepository(
         }
         val normalizedRepo = cleanSegments.joinToString("/")
         val encodedRepo = URLEncoder.encode(normalizedRepo, "UTF-8").replace("+", "%20")
+        val configuredPort = binding.resolvedPort?.takeIf { allowCustomPort }
 
         val url = HttpUrl.Builder()
             .scheme("https")
             .host(host)
+            .apply { if (configuredPort != null) port(configuredPort) }
             .addPathSegment("api")
             .addPathSegment("v4")
             .addPathSegment("projects")
@@ -386,7 +401,7 @@ class GitLabRepository(
             .addPathSegment("latest")
             .build()
 
-        val cacheKey = "$host/$normalizedRepo"
+        val cacheKey = "$host${configuredPort?.let { ":$it" }.orEmpty()}/$normalizedRepo"
         val cached = releaseCache[cacheKey]
 
         val requestBuilder = Request.Builder()
