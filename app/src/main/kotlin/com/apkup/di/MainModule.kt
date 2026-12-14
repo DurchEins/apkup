@@ -178,6 +178,49 @@ internal fun isUserConfiguredLanRepoHost(prefs: Prefs, rawHost: String?): Boolea
 	return normalized in fdroidHosts
 }
 
+internal fun createProductionSsrfSafeDns(
+	prefs: Prefs,
+	delegate: Dns = Dns.SYSTEM
+): SsrfSafeDns = SsrfSafeDns(
+	delegate = delegate,
+	isAllowedLanHost = { host -> isUserConfiguredLanRepoHost(prefs, host) }
+)
+
+internal fun createProductionSsrfRedirectGuardInterceptor(
+	prefs: Prefs
+): SsrfRedirectGuardInterceptor = SsrfRedirectGuardInterceptor(
+	isAllowedLanHost = { host -> isUserConfiguredLanRepoHost(prefs, host) },
+	allowInitialDirectLanHosts = false
+)
+
+internal fun createScopedLanTestClient(
+	baseClient: OkHttpClient,
+	targetHost: String,
+	delegateDns: Dns = Dns.SYSTEM
+): OkHttpClient {
+	val normalizedTargetHost = RepoHostValidator.normalizeHost(targetHost)
+	if (!RepoHostValidator.isLanHostOrLocalDomain(normalizedTargetHost)) {
+		return baseClient
+	}
+	val allowOnlyTargetHost: (String) -> Boolean = { host ->
+		RepoHostValidator.normalizeHost(host) == normalizedTargetHost
+	}
+	val scopedDns = SsrfSafeDns(
+		delegate = delegateDns,
+		isAllowedLanHost = allowOnlyTargetHost
+	)
+	val scopedRedirectGuard = SsrfRedirectGuardInterceptor(
+		isAllowedLanHost = allowOnlyTargetHost,
+		allowInitialDirectLanHosts = false
+	)
+	return baseClient.newBuilder().apply {
+		interceptors().removeAll { it is SsrfRedirectGuardInterceptor }
+		networkInterceptors().removeAll { it is SsrfRedirectGuardInterceptor }
+		dns(scopedDns)
+		addNetworkInterceptor(scopedRedirectGuard)
+	}.build()
+}
+
 private fun OkHttpClient.Builder.withSsrfProtection(
 	dnsGuard: SsrfSafeDns,
 	redirectGuard: SsrfRedirectGuardInterceptor
@@ -193,22 +236,9 @@ val mainModule = module {
 
 	single { Prefs(get()).apply { migrateLegacyCustomFDroidRepos() } }
 
-	single {
-		val prefs: Prefs = get()
-		SsrfSafeDns(
-			isAllowedLanHost = { host ->
-				isUserConfiguredLanRepoHost(prefs, host) || RepoHostValidator.isLanHostOrLocalDomain(host)
-			}
-		)
-	}
+	single { createProductionSsrfSafeDns(get()) }
 
-	single {
-		val prefs: Prefs = get()
-		SsrfRedirectGuardInterceptor(
-			isAllowedLanHost = { host -> isUserConfiguredLanRepoHost(prefs, host) },
-			allowInitialDirectLanHosts = true
-		)
-	}
+	single { createProductionSsrfRedirectGuardInterceptor(get()) }
 
 	single {
 		val dispatcher = Dispatcher().apply {

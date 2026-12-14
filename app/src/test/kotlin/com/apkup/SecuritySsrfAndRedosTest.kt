@@ -4,6 +4,9 @@ import com.apkup.data.repomapping.ReleaseAssetFilter
 import com.apkup.data.repomapping.RepoBinding
 import com.apkup.di.SsrfRedirectGuardInterceptor
 import com.apkup.di.SsrfSafeDns
+import com.apkup.di.createProductionSsrfRedirectGuardInterceptor
+import com.apkup.di.createProductionSsrfSafeDns
+import com.apkup.di.createScopedLanTestClient
 import com.apkup.di.isUserConfiguredLanRepoHost
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
@@ -244,6 +247,177 @@ class SecuritySsrfAndRedosTest {
         // Unconfigured direct LAN blocked when allowInitialDirectLanHosts=false
         assertThrows(IOException::class.java) {
             executeWithRedirect("https://10.0.0.99/team/app", null).close()
+        }
+    }
+
+    @Test
+    fun `production SSRF DNS and redirect guard block unconfigured LAN IPs and local domains while allowing configured LAN`() {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.putCustomRepoBinding("org.lan.saved", RepoBinding(type = "codeberg", repo = "team/app", host = "192.168.1.50"))
+        prefs.putCustomRepoBinding("org.lan.local", RepoBinding(type = "gitlab", repo = "team/app", host = "forgejo.local"))
+
+        val publicAddr = InetAddress.getByAddress(byteArrayOf(93, 184.toByte(), 216.toByte(), 34))
+        val savedLanAddr = InetAddress.getByAddress(byteArrayOf(192.toByte(), 168.toByte(), 1, 50))
+        val unconfiguredLanAddr = InetAddress.getByAddress(byteArrayOf(192.toByte(), 168.toByte(), 1, 1))
+        val loopbackAddr = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+        val metadataAddr = InetAddress.getByAddress(byteArrayOf(169.toByte(), 254.toByte(), 169.toByte(), 254.toByte()))
+
+        val fakeDelegate = Dns { hostname ->
+            when (hostname) {
+                "public.example.com" -> listOf(publicAddr)
+                "192.168.1.50", "forgejo.local" -> listOf(savedLanAddr)
+                "192.168.1.1", "router.local" -> listOf(unconfiguredLanAddr)
+                "127.0.0.1" -> listOf(loopbackAddr)
+                "169.254.169.254" -> listOf(metadataAddr)
+                else -> emptyList()
+            }
+        }
+
+        val prodDns = createProductionSsrfSafeDns(prefs, delegate = fakeDelegate)
+        val prodGuard = createProductionSsrfRedirectGuardInterceptor(prefs)
+
+        // Configured LAN hosts and public hosts resolve cleanly
+        assertEquals(listOf(publicAddr), prodDns.lookup("public.example.com"))
+        assertEquals(listOf(savedLanAddr), prodDns.lookup("192.168.1.50"))
+        assertEquals(listOf(savedLanAddr), prodDns.lookup("forgejo.local"))
+
+        // Unconfigured LAN IP and .local domain must be blocked by production SsrfSafeDns
+        for (blocked in listOf("192.168.1.1", "router.local", "127.0.0.1", "169.254.169.254")) {
+            assertThrows("Production SsrfSafeDns must block $blocked", UnknownHostException::class.java) {
+                prodDns.lookup(blocked)
+            }
+        }
+
+        fun executeDirect(url: String, guard: SsrfRedirectGuardInterceptor, locationHeader: String? = null): Response {
+            val client = OkHttpClient.Builder()
+                .followRedirects(false)
+                .addInterceptor(guard)
+                .addInterceptor { chain ->
+                    val builder = Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                    if (locationHeader != null) {
+                        builder.code(302).message("Found").header("Location", locationHeader)
+                            .body("".toResponseBody(null))
+                    } else {
+                        builder.code(200).message("OK").body("ok".toResponseBody(null))
+                    }
+                    builder.build()
+                }
+                .build()
+            return client.newCall(Request.Builder().url(url).build()).execute()
+        }
+
+        // Configured LAN direct requests succeed
+        executeDirect("https://192.168.1.50/api/v1/repos/team/app/releases", prodGuard).use {
+            assertEquals(200, it.code)
+        }
+        executeDirect("https://forgejo.local/api/v4/projects/team%2Fapp/releases", prodGuard).use {
+            assertEquals(200, it.code)
+        }
+
+        // Unconfigured LAN direct requests fail under production SsrfRedirectGuardInterceptor
+        for (blockedUrl in listOf(
+            "https://192.168.1.1/app.apk",
+            "https://router.local/app.apk",
+            "https://127.0.0.1/admin",
+            "https://169.254.169.254/latest/meta-data"
+        )) {
+            assertThrows("Production SsrfRedirectGuardInterceptor must block $blockedUrl", IOException::class.java) {
+                executeDirect(blockedUrl, prodGuard).close()
+            }
+        }
+    }
+
+    @Test
+    fun `createScopedLanTestClient allows only the unsaved target LAN host without exposing other LAN hosts`() {
+        val prefs = Prefs(InMemoryPrefsBackend()) // No saved LAN bindings
+        val targetLanAddr = InetAddress.getByAddress(byteArrayOf(192.toByte(), 168.toByte(), 1, 50))
+        val otherLanAddr = InetAddress.getByAddress(byteArrayOf(192.toByte(), 168.toByte(), 1, 99))
+        val loopbackAddr = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+        val metadataAddr = InetAddress.getByAddress(byteArrayOf(169.toByte(), 254.toByte(), 169.toByte(), 254.toByte()))
+
+        val fakeDelegate = Dns { hostname ->
+            when (hostname) {
+                "192.168.1.50", "forgejo.local" -> listOf(targetLanAddr)
+                "192.168.1.99", "router.local" -> listOf(otherLanAddr)
+                "127.0.0.1" -> listOf(loopbackAddr)
+                "169.254.169.254" -> listOf(metadataAddr)
+                else -> emptyList()
+            }
+        }
+
+        val baseClient = OkHttpClient.Builder()
+            .dns(createProductionSsrfSafeDns(prefs, delegate = fakeDelegate))
+            .addNetworkInterceptor(createProductionSsrfRedirectGuardInterceptor(prefs))
+            .build()
+
+        // Base client blocks the unsaved LAN host
+        assertThrows(UnknownHostException::class.java) {
+            baseClient.dns.lookup("192.168.1.50")
+        }
+
+        // Scoped client for 192.168.1.50 allows only 192.168.1.50
+        val scopedClient = createScopedLanTestClient(baseClient, "192.168.1.50", delegateDns = fakeDelegate)
+        assertEquals(listOf(targetLanAddr), scopedClient.dns.lookup("192.168.1.50"))
+        for (blocked in listOf("192.168.1.99", "router.local", "127.0.0.1", "169.254.169.254")) {
+            assertThrows("Scoped DNS must block $blocked", UnknownHostException::class.java) {
+                scopedClient.dns.lookup(blocked)
+            }
+        }
+
+        val scopedGuards = scopedClient.networkInterceptors.filterIsInstance<SsrfRedirectGuardInterceptor>()
+        assertEquals("Scoped client must replace (not duplicate) SsrfRedirectGuardInterceptor", 1, scopedGuards.size)
+        val scopedGuard = scopedGuards.single()
+
+        fun runGuard(url: String, locationHeader: String? = null): Response {
+            val client = OkHttpClient.Builder()
+                .followRedirects(false)
+                .addInterceptor(scopedGuard)
+                .addInterceptor { chain ->
+                    val builder = Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                    if (locationHeader != null) {
+                        builder.code(302).message("Found").header("Location", locationHeader)
+                            .body("".toResponseBody(null))
+                    } else {
+                        builder.code(200).message("OK").body("ok".toResponseBody(null))
+                    }
+                    builder.build()
+                }
+                .build()
+            return client.newCall(Request.Builder().url(url).build()).execute()
+        }
+
+        // Target LAN host direct request and same-host redirect succeed
+        runGuard("https://192.168.1.50/api/v4/projects/team%2Fapp/releases").use {
+            assertEquals(200, it.code)
+        }
+        runGuard("https://192.168.1.50/api/v4/projects/team%2Fapp/releases", "https://192.168.1.50/releases/latest").use {
+            assertEquals(302, it.code)
+        }
+
+        // Other LAN hosts and always-blocked targets fail both directly and via redirect
+        for (blockedUrl in listOf("https://192.168.1.99/secret", "https://router.local/secret", "https://127.0.0.1/", "http://169.254.169.254/latest/meta-data")) {
+            assertThrows("Scoped guard must block direct $blockedUrl", IOException::class.java) {
+                runGuard(blockedUrl).close()
+            }
+            assertThrows("Scoped guard must block redirect to $blockedUrl", IOException::class.java) {
+                runGuard("https://192.168.1.50/api/v4/projects/team%2Fapp/releases", blockedUrl).close()
+            }
+        }
+
+        // Base client remains hardened after creating the scoped client
+        assertThrows(UnknownHostException::class.java) {
+            baseClient.dns.lookup("192.168.1.50")
+        }
+
+        // Scoped client for .local host allows only forgejo.local
+        val scopedLocalClient = createScopedLanTestClient(baseClient, "forgejo.local", delegateDns = fakeDelegate)
+        assertEquals(listOf(targetLanAddr), scopedLocalClient.dns.lookup("forgejo.local"))
+        assertThrows(UnknownHostException::class.java) {
+            scopedLocalClient.dns.lookup("router.local")
         }
     }
 

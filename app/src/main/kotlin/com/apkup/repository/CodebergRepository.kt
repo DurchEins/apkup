@@ -105,14 +105,16 @@ class CodebergRepository(
                     async(Dispatchers.IO) {
                         val outcome = requestSemaphore.withPermit {
                             val isManualCustom = manager?.hasCustomBinding(app.packageName) == true
-                            if (!RepoHostValidator.isAllowedRepoHost(binding.resolvedHost, allowLanHosts = isManualCustom)) {
+                            val isConfiguredLanBinding =
+                                isManualCustom && RepoHostValidator.isLanHostOrLocalDomain(binding.resolvedHost)
+                            if (!RepoHostValidator.isAllowedRepoHost(binding.resolvedHost, allowLanHosts = isConfiguredLanBinding)) {
                                 AppCheckOutcome(status = CheckStatus.SKIPPED)
                             } else {
                                 try {
                                     val allowPreReleases = prefs.shouldAllowPreReleases(app.packageName)
                                     val release = fetchLatestRelease(
                                         binding = binding,
-                                        allowLanHost = isManualCustom,
+                                        allowLanHost = isConfiguredLanBinding,
                                         includePreReleases = allowPreReleases
                                     )
                                     var builtUpdate: AppUpdate? = null
@@ -130,13 +132,20 @@ class CodebergRepository(
                                             )
                                             val downloadUrl = bestApk?.safeDownloadUrl.orEmpty()
                                             val downloadUri = runCatching { URI.create(downloadUrl) }.getOrNull()
-                                            val downloadHost = downloadUri?.host
+                                            val normalizedDownloadHost = RepoHostValidator.normalizeHost(downloadUri?.host)
+                                            val normalizedBindingHost = RepoHostValidator.normalizeHost(binding.resolvedHost)
+                                            val isAllowedDownloadHost =
+                                                if (RepoHostValidator.isLanHostOrLocalDomain(normalizedDownloadHost)) {
+                                                    isConfiguredLanBinding && normalizedDownloadHost == normalizedBindingHost
+                                                } else {
+                                                    RepoHostValidator.isAllowedRepoHost(normalizedDownloadHost, allowLanHosts = false)
+                                                }
                                             if (bestApk != null &&
                                                 downloadUrl.startsWith("https://", ignoreCase = true) &&
                                                 downloadUri != null &&
                                                 downloadUri.userInfo == null &&
                                                 (downloadUri.port == -1 || downloadUri.port == 443) &&
-                                                RepoHostValidator.isAllowedRepoHost(downloadHost, allowLanHosts = isManualCustom)
+                                                isAllowedDownloadHost
                                             ) {
                                                 val expectedSha256 = ApkIntegrityVerifier.normalizeSha256Hex(bestApk.digest)
                                                 val candidateUpdate = AppUpdate(
@@ -283,7 +292,8 @@ class CodebergRepository(
     internal suspend fun fetchLatestRelease(
         binding: RepoBinding,
         allowLanHost: Boolean = false,
-        includePreReleases: Boolean = false
+        includePreReleases: Boolean = false,
+        clientOverride: OkHttpClient? = null
     ): GitHubReleaseDto? = withContext(Dispatchers.IO) {
         val host = binding.resolvedHost.trim().lowercase(Locale.ROOT)
         if (!RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = allowLanHost)) {
@@ -327,7 +337,7 @@ class CodebergRepository(
             requestBuilder.header("If-None-Match", cached.etag)
         }
 
-        okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
+        (clientOverride ?: okHttpClient).newCall(requestBuilder.build()).execute().use { response ->
             if (response.code == 304 && cached != null) {
                 return@withContext cached.release
             }
