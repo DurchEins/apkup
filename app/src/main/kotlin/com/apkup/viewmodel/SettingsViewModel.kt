@@ -161,9 +161,7 @@ class SettingsViewModel(
 	private val shizukuSetupStatusFlow = MutableStateFlow(
 		sessionInstaller?.getShizukuSetupStatus() ?: ShizukuSetupStatus()
 	)
-	private val shizukuEnabledFlow = MutableStateFlow(
-		prefs.useShizukuInstaller.get() && shizukuSetupStatusFlow.value.isReady
-	)
+	private val shizukuEnabledFlow = MutableStateFlow(prefs.useShizukuInstaller.get())
 	private val rootEnabledFlow = MutableStateFlow(prefs.useRootInstaller.get())
 
 	val sourcePriorityOrderFlow: StateFlow<List<String>> = prefs.sourcePriorityOrderFlow
@@ -195,9 +193,6 @@ class SettingsViewModel(
 	val codebergTokenFlow: StateFlow<String> = prefs.codebergTokenFlow
 
 	init {
-		if (!shizukuSetupStatusFlow.value.isReady && prefs.useShizukuInstaller.get()) {
-			prefs.useShizukuInstaller.put(false)
-		}
 		unregisterShizukuListeners = sessionInstaller?.observeShizukuEvents(
 			onPermissionResult = { granted ->
 				val latest = sessionInstaller.getShizukuSetupStatus()
@@ -261,10 +256,6 @@ class SettingsViewModel(
 		viewModelScope.launch(Dispatchers.IO) {
 			val available = sessionInstaller?.testRootAvailability(forceRefresh = true) ?: false
 			rootAvailableFlow.value = available
-			if (!available && prefs.useRootInstaller.get()) {
-				prefs.useRootInstaller.put(false)
-				rootEnabledFlow.value = false
-			}
 		}
 	}
 
@@ -284,9 +275,6 @@ class SettingsViewModel(
 			shizukuEnabledFlow.value = true
 			pendingEnableOnReady = false
 			showShizukuSetupSheetFlow.value = false
-		} else if (!status.isReady) {
-			prefs.useShizukuInstaller.put(false)
-			shizukuEnabledFlow.value = false
 		} else {
 			shizukuEnabledFlow.value = prefs.useShizukuInstaller.get()
 		}
@@ -297,13 +285,6 @@ class SettingsViewModel(
 	fun setUseShizukuInstaller(requested: Boolean) {
 		val status = sessionInstaller?.getShizukuSetupStatus() ?: ShizukuSetupStatus()
 		shizukuSetupStatusFlow.value = status
-		if (!status.isReady) {
-			prefs.useShizukuInstaller.put(false)
-			shizukuEnabledFlow.value = false
-			pendingEnableOnReady = true
-			showShizukuSetupSheetFlow.value = true
-			return
-		}
 		if (!requested) {
 			pendingEnableOnReady = false
 			prefs.useShizukuInstaller.put(false)
@@ -311,6 +292,11 @@ class SettingsViewModel(
 			if (!getUseRootInstaller()) {
 				workManager?.let { ShizukuAutoUpdateWorker.cancel(it) }
 			}
+			return
+		}
+		if (!status.isReady) {
+			pendingEnableOnReady = true
+			showShizukuSetupSheetFlow.value = true
 			return
 		}
 		prefs.useShizukuInstaller.put(true)

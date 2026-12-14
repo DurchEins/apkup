@@ -79,6 +79,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -168,6 +169,11 @@ fun MainScreen(
     val showOnboardingConsent by mainViewModel.showOnboardingConsent.collectAsStateWithLifecycle()
     val showPermissionDialog by updatesViewModel.showInstallPermissionDialog.collectAsStateWithLifecycle()
     val updatesState by updatesViewModel.state().collectAsStateWithLifecycle()
+    val shizukuEnabled by settingsViewModel.shizukuEnabled().collectAsStateWithLifecycle()
+    val shizukuSetupStatus by settingsViewModel.shizukuSetupStatus().collectAsStateWithLifecycle()
+    val rootEnabled by settingsViewModel.rootEnabled().collectAsStateWithLifecycle()
+    val rootAvailable by settingsViewModel.rootAvailable().collectAsStateWithLifecycle()
+    var settingsBadgeRefreshTick by remember { mutableIntStateOf(0) }
     val isCheckingUpdates = !showOnboardingConsent && (
         updatesState is UpdatesUiState.Loading ||
             (updatesState as? UpdatesUiState.Success)?.isChecking == true
@@ -176,6 +182,25 @@ fun MainScreen(
     DisposableEffect(isCheckingUpdates) {
         rootView.keepScreenOn = isCheckingUpdates
         onDispose { rootView.keepScreenOn = false }
+    }
+    LaunchedEffect(
+        shizukuEnabled,
+        shizukuSetupStatus,
+        rootEnabled,
+        rootAvailable,
+        settingsBadgeRefreshTick
+    ) {
+        runCatching {
+            val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as? PowerManager
+            val isBatteryIgnoring = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
+            val areNotificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+            val hasInstallPermission = context.packageManager.canRequestPackageInstalls()
+            val shizukuIssue = shizukuEnabled &&
+                (!shizukuSetupStatus.isBinderRunning || !shizukuSetupStatus.isPermissionGranted)
+            val rootIssue = rootEnabled && rootAvailable == false
+            val hasWarning = !isBatteryIgnoring || !areNotificationsEnabled || !hasInstallPermission || shizukuIssue || rootIssue
+            badger.changeSettingsBadge(if (hasWarning) "!" else "")
+        }
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -192,19 +217,7 @@ fun MainScreen(
                     if (event == Lifecycle.Event.ON_RESUME && com.apkup.util.ExternalUpdateTracker.hasPending(prefs)) {
                         appsViewModel.refresh(load = false)
                     }
-                    runCatching {
-                        val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as? PowerManager
-                        val isBatteryIgnoring = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
-                        val areNotificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
-                        val hasInstallPermission = context.packageManager.canRequestPackageInstalls()
-                        val shizukuStatus = settingsViewModel.shizukuSetupStatus().value
-                        val shizukuIssue = settingsViewModel.shizukuEnabled().value &&
-                            (!shizukuStatus.isBinderRunning || !shizukuStatus.isPermissionGranted)
-                        val rootIssue = settingsViewModel.rootEnabled().value &&
-                            settingsViewModel.rootAvailable().value == false
-                        val hasWarning = !isBatteryIgnoring || !areNotificationsEnabled || !hasInstallPermission || shizukuIssue || rootIssue
-                        badger.changeSettingsBadge(if (hasWarning) "!" else "")
-                    }
+                    settingsBadgeRefreshTick++
                 }
                 Lifecycle.Event.ON_STOP -> {
                     updatesViewModel.setAppInForeground(false)
