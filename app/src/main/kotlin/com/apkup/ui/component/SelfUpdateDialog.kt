@@ -31,10 +31,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -50,6 +57,7 @@ import com.apkup.data.selfupdate.SelfUpdateState
 internal fun extractCleanReleaseNotes(rawBody: String): List<ChangelogEntry> {
     if (rawBody.isBlank()) return emptyList()
     val boldRegex = Regex("""^(?:(\S+)\s+)?\*\*(.+?)\*\*(?::)?\s*(.*)$""")
+    val inlineHtmlTagRegex = Regex("""</?(?:sub|i|em)>""", RegexOption.IGNORE_CASE)
     val entries = mutableListOf<ChangelogEntry>()
 
     for (rawLine in rawBody.lineSequence()) {
@@ -70,7 +78,7 @@ internal fun extractCleanReleaseNotes(rawBody: String): List<ChangelogEntry> {
             continue
         }
         if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-            val itemText = trimmed.substring(2).trim()
+            val itemText = trimmed.substring(2).trim().replace(inlineHtmlTagRegex, "").trim()
             val match = boldRegex.find(itemText)
             val entry = if (match != null) {
                 val icon = match.groupValues[1].ifBlank { "•" }
@@ -116,6 +124,7 @@ fun SelfUpdateDialog(
     onConfirmUpdate: (SelfUpdateInfo) -> Unit
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
 
     when (state) {
         is SelfUpdateState.Available -> {
@@ -225,7 +234,15 @@ fun SelfUpdateDialog(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     if (entries.isNotEmpty()) {
+                                        val linkStyle = TextLinkStyles(
+                                            style = SpanStyle(
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.SemiBold,
+                                                textDecoration = TextDecoration.Underline
+                                            )
+                                        )
                                         entries.forEachIndexed { index, entry ->
+                                            val isSideNote = isSideNoteChangelogEntry(entry.title)
                                             Column(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -233,17 +250,69 @@ fun SelfUpdateDialog(
                                                 if (entry.title.isNotBlank()) {
                                                     Text(
                                                         text = entry.title,
-                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        style = if (isSideNote) {
+                                                            MaterialTheme.typography.labelMedium
+                                                        } else {
+                                                            MaterialTheme.typography.bodyMedium
+                                                        },
                                                         fontWeight = FontWeight.SemiBold,
-                                                        color = MaterialTheme.colorScheme.onSurface
+                                                        color = if (isSideNote) {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        }
                                                     )
                                                 }
                                                 if (entry.description.isNotBlank()) {
+                                                    val bodyColor = if (isSideNote) {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f)
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    }
                                                     Text(
-                                                        text = entry.description,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        lineHeight = 19.sp,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        text = buildAnnotatedString {
+                                                            val desc = entry.description
+                                                            var cursor = 0
+                                                            for (match in CHANGELOG_LINK_REGEX.findAll(desc)) {
+                                                                if (match.range.first > cursor) {
+                                                                    withStyle(SpanStyle(color = bodyColor)) {
+                                                                        append(desc.substring(cursor, match.range.first))
+                                                                    }
+                                                                }
+                                                                val label = match.groupValues[1]
+                                                                val target = match.groupValues[2].trim()
+                                                                if (target.startsWith("https://", ignoreCase = true) ||
+                                                                    target.startsWith("http://", ignoreCase = true)
+                                                                ) {
+                                                                    pushLink(
+                                                                        LinkAnnotation.Clickable(
+                                                                            tag = target,
+                                                                            styles = linkStyle
+                                                                        ) { runCatching { uriHandler.openUri(target) } }
+                                                                    )
+                                                                    append(label)
+                                                                    pop()
+                                                                } else {
+                                                                    withStyle(SpanStyle(color = bodyColor)) {
+                                                                        append(label)
+                                                                    }
+                                                                }
+                                                                cursor = match.range.last + 1
+                                                            }
+                                                            if (cursor < desc.length) {
+                                                                withStyle(SpanStyle(color = bodyColor)) {
+                                                                    append(desc.substring(cursor))
+                                                                }
+                                                            }
+                                                        },
+                                                        style = if (isSideNote) {
+                                                            MaterialTheme.typography.bodySmall.copy(
+                                                                fontSize = 11.5.sp,
+                                                                lineHeight = 16.sp
+                                                            )
+                                                        } else {
+                                                            MaterialTheme.typography.bodySmall.copy(lineHeight = 19.sp)
+                                                        }
                                                     )
                                                 }
                                             }

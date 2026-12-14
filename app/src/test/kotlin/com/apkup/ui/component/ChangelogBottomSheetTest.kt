@@ -194,9 +194,9 @@ class ChangelogBottomSheetTest {
             File("app/src/main/assets/changelog")
         ).first { it.exists() }
 
-        listOf("1.50_de.md", "1.50_en.md").forEach { fileName ->
+        listOf("1.51_de.md", "1.51_en.md").forEach { fileName ->
             val raw = File(assetDir, fileName).readText(Charsets.UTF_8)
-            val doc = parseChangelogDocument(raw, "1.50.0+266")
+            val doc = parseChangelogDocument(raw, "1.51.0+269")
             assertEquals("Expected 3 real month sections (December, November & October) in $fileName", 3, doc.monthSections.size)
             assertTrue("Expected at least 2 December releases in $fileName", doc.monthSections[0].releases.size >= 2)
             val latestRelease = doc.monthSections[0].releases.first()

@@ -2,6 +2,8 @@ package com.apkup
 
 import com.apkup.data.selfupdate.GitHubRelease
 import com.apkup.repository.SelfUpdateRepository
+import com.apkup.ui.component.extractCleanReleaseNotes
+import com.apkup.ui.component.isSideNoteChangelogEntry
 import com.google.gson.Gson
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -141,5 +143,53 @@ class SelfUpdateTest {
         assertNotNull(apkAsset)
         assertEquals("ApkUp-v1.47.0-beta.1-build238.apk", apkAsset!!.name)
         assertEquals("beta.1", repo.parseVersion(apkAsset.name).preRelease)
+    }
+
+    @Test
+    fun extractCleanReleaseNotesStripsSubTagsPreservesLinksAndDropsFooterDetails() {
+        val sampleBody = """
+            <div align="center">
+
+            ## What's new in v1.51.0 (Build 269)
+            ![](https://img.shields.io/badge/Release-Feature_Update-A855F7?style=flat)
+
+            </div>
+
+            ### ✨ New
+
+            - **Community Discussions:** Join us on [r/ApkUp](https://www.reddit.com/r/ApkUp/) for tips and feedback.
+            - <sub>**Quick Side Note:** Split APKs used to play hide-and-seek with Android.</sub>
+
+            <details>
+            <summary><b>🤝 Community & Resolved Issues</b></summary>
+            - Resolved: [#72](https://github.com/DurchEins/apkup/issues/72)
+            </details>
+
+            ---
+
+            ### 💬 Feedback, Bugs & Ideas
+            Open an issue!
+
+            <details>
+            <summary><b>📦 Installation & In-App Update Instructions</b></summary>
+            - **SHA-256 Checksum:** abc
+            </details>
+        """.trimIndent()
+
+        val entries = extractCleanReleaseNotes(sampleBody)
+        assertEquals(2, entries.size)
+        assertEquals("Community Discussions", entries[0].title)
+        assertTrue(entries[0].description.contains("[r/ApkUp](https://www.reddit.com/r/ApkUp/)"))
+        assertEquals("Quick Side Note", entries[1].title)
+        assertEquals("Split APKs used to play hide-and-seek with Android.", entries[1].description)
+        assertFalse(entries.any { it.description.contains("<sub>", ignoreCase = true) || it.title.contains("<sub>", ignoreCase = true) })
+        assertFalse(entries.any { it.title.contains("SHA-256") || it.description.contains("#72") })
+    }
+
+    @Test
+    fun sideNoteMatcherIdentifiesLocalizedTitlesOnly() {
+        assertTrue(isSideNoteChangelogEntry("Kleine Randnotiz"))
+        assertTrue(isSideNoteChangelogEntry("  quick side note  "))
+        assertFalse(isSideNoteChangelogEntry("General Improvements"))
     }
 }
