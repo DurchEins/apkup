@@ -57,7 +57,22 @@ data class UpdateFailure(
 			InstallFailureReason.INTEGRITY_DOWNGRADE -> true
 			else -> false
 		}
+
+	val isRetryableInBatch: Boolean
+		get() = !isPermanentSecurityError && when (reason) {
+			InstallFailureReason.COMPATIBILITY_ERROR,
+			InstallFailureReason.ABORTED,
+			InstallFailureReason.VERSION_DOWNGRADE,
+			InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> false
+			else -> true
+		}
 }
+
+data class TrackedUpdateFailure(
+	val failure: UpdateFailure,
+	val update: AppUpdate? = null,
+	val retryableInBatch: Boolean = failure.isRetryableInBatch
+)
 
 sealed class JumpToErrorAction {
 	data object None : JumpToErrorAction()

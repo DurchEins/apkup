@@ -246,4 +246,35 @@ class InstallFailureTrackingTest {
                 .contains("Google-24h-Lock")
         )
     }
+
+    @Test
+    fun `isRetryableInBatch classifies permanent and aborted errors as false and transient errors as true`() {
+        fun failure(reason: InstallFailureReason) = UpdateFailure(
+            updateId = 1,
+            packageName = "org.example.app",
+            appName = "Example",
+            sourceName = "APKMirror",
+            reason = reason,
+            userMessage = null,
+            technicalDetail = null
+        )
+
+        // Permanent security errors -> never retryable in batch
+        assertFalse(failure(InstallFailureReason.SIGNATURE_MISMATCH).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.INTEGRITY_INVALID_ARCHIVE).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.INTEGRITY_HASH_MISMATCH).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.INTEGRITY_DOWNGRADE).isRetryableInBatch)
+
+        // Permanent compatibility / downgrade / low-SDK / aborted -> never retryable in batch
+        assertFalse(failure(InstallFailureReason.COMPATIBILITY_ERROR).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.ABORTED).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.VERSION_DOWNGRADE).isRetryableInBatch)
+        assertFalse(failure(InstallFailureReason.LOW_TARGET_SDK_BLOCKED).isRetryableInBatch)
+
+        // Transient storage / export / generic network errors -> retryable in batch
+        assertTrue(failure(InstallFailureReason.STORAGE_FULL).isRetryableInBatch)
+        assertTrue(failure(InstallFailureReason.SAVE_APK_FAILED).isRetryableInBatch)
+        assertTrue(failure(InstallFailureReason.GENERIC).isRetryableInBatch)
+    }
 }

@@ -370,6 +370,8 @@
     <string name="batch_safety_continue">Continue anyway</string>
     <string name="batch_retry_failed_banner">%1$d update(s) failed</string>
     <string name="batch_retry_failed_short">Retry failed</string>
+    <string name="batch_failed_details_action">Details</string>
+    <string name="batch_failed_permanent_only_hint">Permanent error — tap to inspect details</string>
     <string name="update_snooze_action">Snooze reminder</string>
     <string name="update_snooze_24h">24 hours</string>
     <string name="update_snooze_3d">3 days</string>
