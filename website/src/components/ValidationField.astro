@@ -1,0 +1,232 @@
+---
+interface Props {
+  id: string;
+  label: string;
+  multiline?: boolean;
+  type?: 'text' | 'url' | 'email' | 'search';
+  rows?: number;
+  placeholder?: string;
+  spellcheck?: boolean;
+  mono?: boolean;
+  compact?: boolean;
+  controlClass?: string;
+  errorId?: string;
+}
+
+const {
+  id,
+  label,
+  multiline = false,
+  type = 'text',
+  rows = 7,
+  placeholder,
+  spellcheck = false,
+  mono = true,
+  compact = false,
+  controlClass = '',
+  errorId,
+} = Astro.props;
+
+const fieldClasses = [
+  'vf-control',
+  multiline ? 'vf-textarea' : 'vf-input',
+  mono ? 'mono' : '',
+  controlClass,
+]
+  .filter(Boolean)
+  .join(' ');
+---
+
+<div class:list={['vf-field', { 'is-compact': compact }]}>
+  <label for={id} class="vf-label">{label}</label>
+  {
+    multiline ? (
+      <textarea
+        id={id}
+        class={fieldClasses}
+        rows={rows}
+        placeholder={placeholder}
+        spellcheck={spellcheck ? 'true' : 'false'}
+        data-error-id={errorId}
+      />
+    ) : (
+      <div class="vf-input-row">
+        <input
+          type={type}
+          id={id}
+          class={fieldClasses}
+          placeholder={placeholder}
+          spellcheck={spellcheck ? 'true' : 'false'}
+          data-error-id={errorId}
+        />
+        <slot name="feedback" />
+      </div>
+    )
+  }
+  {
+    errorId && (
+      <div id={errorId} class="vf-error" hidden>
+        <svg
+          class="vf-error-icon"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <span class="vf-error-text" />
+      </div>
+    )
+  }
+</div>
+
+<script is:inline>
+  if (!window.__apkupSetFieldValidity) {
+    window.__apkupSetFieldValidity = function (field, options) {
+      if (!field) return;
+      var opts = options || {};
+      var isInvalid = Boolean(opts.invalid);
+      var errorId = opts.errorId || field.getAttribute('data-error-id') || '';
+      var errorEl = errorId ? document.getElementById(errorId) : null;
+
+      if (isInvalid) {
+        field.setAttribute('aria-invalid', 'true');
+        if (errorId) {
+          field.setAttribute('aria-describedby', errorId);
+        }
+        if (errorEl && errorEl.classList.contains('vf-error')) {
+          var textEl = errorEl.querySelector('.vf-error-text');
+          if (typeof opts.message === 'string') {
+            if (textEl) textEl.textContent = opts.message;
+            else errorEl.textContent = opts.message;
+          }
+          errorEl.hidden = false;
+        }
+      } else {
+        field.removeAttribute('aria-invalid');
+        field.removeAttribute('aria-describedby');
+        if (errorEl && errorEl.classList.contains('vf-error')) {
+          var clearTextEl = errorEl.querySelector('.vf-error-text');
+          if (clearTextEl) clearTextEl.textContent = '';
+          else errorEl.textContent = '';
+          errorEl.hidden = true;
+        }
+      }
+    };
+  }
+</script>
+
+<style>
+  .vf-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .vf-field.is-compact {
+    gap: 6px;
+  }
+
+  .vf-label {
+    display: block;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .vf-field.is-compact .vf-label {
+    font-size: 0.82rem;
+  }
+
+  .vf-input-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .vf-control {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--control-border);
+    background: var(--bg);
+    color: var(--text);
+    transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
+  }
+
+  .vf-textarea {
+    padding: 14px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  .vf-input {
+    flex: 1 1 200px;
+    padding: 7px 11px;
+    font-size: 0.78rem;
+  }
+
+  .vf-control:focus {
+    border-color: var(--accent);
+  }
+
+  .vf-control.is-dragover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+
+  .vf-control[aria-invalid='true'] {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 1px var(--danger);
+  }
+
+  :global([data-a11y='true']) .vf-control {
+    border-width: 1.5px;
+  }
+
+  .vf-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid var(--danger);
+    border-inline-start: 4px solid var(--danger);
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .vf-error-icon {
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .vf-error-text {
+    min-width: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vf-control {
+      transition: none;
+    }
+  }
+</style>
