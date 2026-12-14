@@ -17,6 +17,7 @@ import com.apkup.repository.GitHubRepository
 import com.apkup.repository.GitLabRepository
 import com.apkup.repository.IzzyOnDroidRepository
 import com.apkup.repository.PlayRepository
+import com.apkup.repository.RepoHostValidator
 import com.apkup.repository.RepoMappingManager
 import com.apkup.repository.SelfUpdateRepository
 import com.apkup.repository.UpdatesRepository
@@ -43,14 +44,144 @@ import com.apkup.worker.DownloadCoordinator
 import com.google.gson.GsonBuilder
 import okhttp3.Cache
 import okhttp3.Dispatcher
+import okhttp3.Dns
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.io.File
+import java.io.IOException
+import java.net.InetAddress
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+
+/**
+ * DNS filter blocking SSRF resolutions to loopback, link-local, cloud metadata, and disallowed private targets.
+ */
+internal class SsrfSafeDns(
+	private val delegate: Dns = Dns.SYSTEM,
+	private val isAllowedLanHost: (String) -> Boolean = { false }
+) : Dns {
+	override fun lookup(hostname: String): List<InetAddress> {
+		val normalized = RepoHostValidator.normalizeHost(hostname)
+		if (normalized.isEmpty() || RepoHostValidator.isAlwaysBlockedHostname(normalized)) {
+			throw UnknownHostException("Blocked SSRF host resolution for $hostname")
+		}
+		val resolved = delegate.lookup(hostname)
+		return validateResolvedAddresses(hostname, resolved)
+	}
+
+	internal fun validateResolvedAddresses(hostname: String, addresses: List<InetAddress>): List<InetAddress> {
+		val normalized = RepoHostValidator.normalizeHost(hostname)
+		if (normalized.isEmpty() || RepoHostValidator.isAlwaysBlockedHostname(normalized)) {
+			throw UnknownHostException("Blocked SSRF host resolution for $hostname")
+		}
+		val allowLan = isAllowedLanHost(normalized)
+		for (address in addresses) {
+			if (!RepoHostValidator.isAllowedResolvedAddress(address, allowLanHosts = allowLan)) {
+				throw UnknownHostException("Blocked SSRF DNS resolution for $hostname -> ${address.hostAddress}")
+			}
+		}
+		return addresses
+	}
+}
+
+/**
+ * OkHttp interceptor rejecting redirects (`Location`) to loopback, link-local, cloud metadata, or private targets
+ * when the initial request targeted a public/non-LAN host, while allowing explicit user-configured LAN hosts.
+ */
+internal class SsrfRedirectGuardInterceptor(
+	private val isAllowedLanHost: (String) -> Boolean = { false },
+	private val allowInitialDirectLanHosts: Boolean = false
+) : Interceptor {
+
+	override fun intercept(chain: Interceptor.Chain): Response {
+		val request = chain.request()
+		val requestUrl = request.url
+		val initialHost = RepoHostValidator.normalizeHost(requestUrl.host)
+		val configuredLan = isAllowedLanHost(initialHost)
+		val allowLanForInitial = configuredLan || allowInitialDirectLanHosts
+
+		if (!RepoHostValidator.isAllowedRepoHost(initialHost, allowLanHosts = allowLanForInitial)) {
+			throw IOException("Blocked SSRF request to disallowed host: $initialHost")
+		}
+
+		val initialWasPublic = RepoHostValidator.isAllowedRepoHost(initialHost, allowLanHosts = false) && !configuredLan
+		val response = chain.proceed(request)
+
+		if (response.isRedirect) {
+			val location = response.header("Location")
+			if (!location.isNullOrBlank()) {
+				try {
+					validateRedirectTarget(
+						initialUrl = requestUrl,
+						location = location,
+						initialWasPublic = initialWasPublic,
+						initialHost = initialHost
+					)
+				} catch (e: IOException) {
+					response.close()
+					throw e
+				}
+			}
+		}
+		return response
+	}
+
+	internal fun validateRedirectTarget(
+		initialUrl: HttpUrl,
+		location: String,
+		initialWasPublic: Boolean = RepoHostValidator.isAllowedRepoHost(
+			RepoHostValidator.normalizeHost(initialUrl.host),
+			allowLanHosts = false
+		) && !isAllowedLanHost(RepoHostValidator.normalizeHost(initialUrl.host)),
+		initialHost: String = RepoHostValidator.normalizeHost(initialUrl.host)
+	): HttpUrl {
+		val targetUrl = initialUrl.resolve(location)
+			?: throw IOException("Blocked SSRF redirect to invalid location")
+		if (targetUrl.username.isNotEmpty() || targetUrl.password.isNotEmpty()) {
+			throw IOException("Blocked SSRF redirect containing embedded credentials")
+		}
+		val targetHost = RepoHostValidator.normalizeHost(targetUrl.host)
+		val allowLanForTarget = if (initialWasPublic) {
+			false
+		} else {
+			isAllowedLanHost(targetHost) || (allowInitialDirectLanHosts && targetHost == initialHost)
+		}
+		if (!RepoHostValidator.isAllowedRepoHost(targetHost, allowLanHosts = allowLanForTarget)) {
+			throw IOException("Blocked SSRF redirect to disallowed host: $targetHost")
+		}
+		return targetUrl
+	}
+}
+
+internal fun isUserConfiguredLanRepoHost(prefs: Prefs, rawHost: String?): Boolean {
+	val normalized = RepoHostValidator.normalizeHost(rawHost)
+	if (normalized.isEmpty()) return false
+	if (RepoHostValidator.isAllowedRepoHost(normalized, allowLanHosts = false)) return false
+	if (!RepoHostValidator.isAllowedRepoHost(normalized, allowLanHosts = true)) return false
+
+	val customBindingHosts = prefs.readCustomRepoBindingsSafe().values.map {
+		RepoHostValidator.normalizeHost(it.resolvedHost)
+	}
+	if (normalized in customBindingHosts) return true
+
+	val fdroidHosts = (prefs.readFDroidReposSafe().map { it.url } +
+		prefs.readCustomFDroidReposSafe().map { it.baseUrl })
+		.mapNotNull { url -> url.toHttpUrlOrNull()?.host?.let(RepoHostValidator::normalizeHost) }
+	return normalized in fdroidHosts
+}
+
+private fun OkHttpClient.Builder.withSsrfProtection(
+	dnsGuard: SsrfSafeDns,
+	redirectGuard: SsrfRedirectGuardInterceptor
+): OkHttpClient.Builder = dns(dnsGuard).addNetworkInterceptor(redirectGuard)
 
 val mainModule = module {
 
@@ -63,6 +194,23 @@ val mainModule = module {
 	single { Prefs(get()).apply { migrateLegacyCustomFDroidRepos() } }
 
 	single {
+		val prefs: Prefs = get()
+		SsrfSafeDns(
+			isAllowedLanHost = { host ->
+				isUserConfiguredLanRepoHost(prefs, host) || RepoHostValidator.isLanHostOrLocalDomain(host)
+			}
+		)
+	}
+
+	single {
+		val prefs: Prefs = get()
+		SsrfRedirectGuardInterceptor(
+			isAllowedLanHost = { host -> isUserConfiguredLanRepoHost(prefs, host) },
+			allowInitialDirectLanHosts = true
+		)
+	}
+
+	single {
 		val dispatcher = Dispatcher().apply {
 			maxRequests = 64
 			maxRequestsPerHost = 16
@@ -73,6 +221,7 @@ val mainModule = module {
 			.readTimeout(30, TimeUnit.SECONDS)
 			.writeTimeout(20, TimeUnit.SECONDS)
 			.cache(get())
+			.withSsrfProtection(get(), get())
 			.addUserAgentInterceptor("ApkUp/${BuildConfig.VERSION_NAME}")
 			.build()
 	}
@@ -96,6 +245,7 @@ val mainModule = module {
 			.readTimeout(45, TimeUnit.SECONDS)
 			.writeTimeout(20, TimeUnit.SECONDS)
 			.cache(get())
+			.withSsrfProtection(get(), get())
 			.addUserAgentInterceptor("ApkUp/${BuildConfig.VERSION_NAME}")
 			.build()
 		val auroraClient = OkHttpClient.Builder()
@@ -104,6 +254,7 @@ val mainModule = module {
 			.readTimeout(45, TimeUnit.SECONDS)
 			.writeTimeout(20, TimeUnit.SECONDS)
 			.cache(get())
+			.withSsrfProtection(get(), get())
 			.addUserAgentInterceptor("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
 			.build()
 		Downloader(client, auroraClient)
@@ -125,6 +276,7 @@ val mainModule = module {
 			.connectTimeout(20, TimeUnit.SECONDS)
 			.readTimeout(30, TimeUnit.SECONDS)
 			.writeTimeout(20, TimeUnit.SECONDS)
+			.withSsrfProtection(get(), get())
 			.build()
 		ApkMirrorResolver(
 			client = apkMirrorOkHttpClient,

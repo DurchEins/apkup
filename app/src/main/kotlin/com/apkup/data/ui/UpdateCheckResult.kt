@@ -129,25 +129,39 @@ internal fun isCompatibleFormFactor(capabilities: List<String>?, isAndroidTv: Bo
     }
 }
 
+internal const val PINNED_SOURCE_PRIORITY_THRESHOLD = 200
+
 internal fun <T> uniqueUpdatesByPackage(
     updates: List<T>,
     packageName: (T) -> String,
     versionCode: (T) -> Long,
-    sourcePriority: (T) -> Int
+    sourcePriority: (T) -> Int,
+    isPinned: (T) -> Boolean = { sourcePriority(it) >= PINNED_SOURCE_PRIORITY_THRESHOLD }
 ): List<T> = updates
     .groupBy(packageName)
     .values
     .map { candidates ->
-        candidates.maxWithOrNull(compareBy<T> { versionCode(it) }.thenBy { sourcePriority(it) })!!
+        candidates.maxWithOrNull(
+            compareBy<T> { isPinned(it) }
+                .thenBy { versionCode(it) }
+                .thenBy { sourcePriority(it) }
+        )!!
     }
 
 internal fun <T> combineSourceResults(
     results: List<SourceUpdateResult<T>>,
     packageName: (T) -> String,
     versionCode: (T) -> Long,
-    sourcePriority: (T) -> Int
+    sourcePriority: (T) -> Int,
+    isPinned: (T) -> Boolean = { sourcePriority(it) >= PINNED_SOURCE_PRIORITY_THRESHOLD }
 ): UpdateCheckResult<T> = UpdateCheckResult(
-    updates = uniqueUpdatesByPackage(results.flatMap { it.updates }, packageName, versionCode, sourcePriority),
+    updates = uniqueUpdatesByPackage(
+        updates = results.flatMap { it.updates },
+        packageName = packageName,
+        versionCode = versionCode,
+        sourcePriority = sourcePriority,
+        isPinned = isPinned
+    ),
     successfulRequests = results.sumOf { it.successfulRequests },
     failedRequests = results.sumOf { it.failedRequests },
     sourceErrors = results.mapNotNull { result ->

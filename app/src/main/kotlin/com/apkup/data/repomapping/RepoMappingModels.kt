@@ -155,6 +155,13 @@ object ReleaseAssetFilter {
         var hasAlternation: Boolean = false
     )
 
+    private data class QuantifierInfo(
+        val isQuantifier: Boolean,
+        val repeatsMultipleTimes: Boolean,
+        val isUnbounded: Boolean,
+        val nextIndex: Int
+    )
+
     /**
      * Compiles [pattern] into a case-insensitive [Regex] after enforcing [MAX_REGEX_LENGTH] and
      * rejecting nested/alternating/chained unbounded quantifiers and backreferences that can trigger ReDoS.
@@ -203,45 +210,55 @@ object ReleaseAssetFilter {
             }
             when (ch) {
                 '[' -> inCharClass = true
-                '(' -> groupStack.addLast(RegexGroupState())
+                '(' -> {
+                    val next = target.getOrNull(i + 1)
+                    if (next == '?') {
+                        i = handleSpecialGroupOpen(target, i, groupStack)
+                        continue
+                    }
+                    groupStack.addLast(RegexGroupState())
+                }
                 ')' -> {
                     val state = if (groupStack.isEmpty()) null else groupStack.removeLast()
-                    val (outerQuantified, outerUnbounded, nextIdx) = consumeQuantifier(target, i + 1)
-                    if (outerUnbounded) {
+                    val q = consumeQuantifier(target, i + 1)
+                    if (q.isUnbounded) {
                         unboundedQuantifiers++
                         if (unboundedQuantifiers > MAX_UNBOUNDED_QUANTIFIERS) return true
                     }
-                    if (outerQuantified && state != null && (state.hasQuantifier || state.hasAlternation)) {
+                    if (q.repeatsMultipleTimes && state != null && (state.hasQuantifier || state.hasAlternation)) {
                         return true
                     }
-                    if (outerQuantified || (state?.hasQuantifier == true)) {
+                    if (q.isQuantifier || (state?.hasQuantifier == true)) {
                         markParentQuantified(groupStack)
                     }
-                    i = nextIdx
+                    if (state?.hasAlternation == true) {
+                        markParentAlternation(groupStack)
+                    }
+                    i = q.nextIndex
                     continue
                 }
-                '|' -> {
-                    if (groupStack.isNotEmpty()) {
-                        groupStack[groupStack.lastIndex].hasAlternation = true
-                    }
-                }
+                '|' -> markParentAlternation(groupStack)
                 '*', '+' -> {
                     unboundedQuantifiers++
                     if (unboundedQuantifiers > MAX_UNBOUNDED_QUANTIFIERS) return true
                     markParentQuantified(groupStack)
-                    val nextIdx = skipQuantifierModifier(target, i + 1)
-                    i = nextIdx
+                    i = skipQuantifierModifier(target, i + 1)
+                    continue
+                }
+                '?' -> {
+                    markParentQuantified(groupStack)
+                    i = skipQuantifierModifier(target, i + 1)
                     continue
                 }
                 '{' -> {
-                    val (boundedQuantified, isUnbounded, nextIdx) = consumeBraceQuantifier(target, i)
-                    if (boundedQuantified) {
-                        if (isUnbounded) {
+                    val q = consumeBraceQuantifier(target, i)
+                    if (q.isQuantifier) {
+                        if (q.isUnbounded) {
                             unboundedQuantifiers++
                             if (unboundedQuantifiers > MAX_UNBOUNDED_QUANTIFIERS) return true
                         }
                         markParentQuantified(groupStack)
-                        i = skipQuantifierModifier(target, nextIdx)
+                        i = skipQuantifierModifier(target, q.nextIndex)
                         continue
                     }
                 }
@@ -251,40 +268,122 @@ object ReleaseAssetFilter {
         return false
     }
 
+    private fun handleSpecialGroupOpen(
+        pattern: String,
+        openParenIndex: Int,
+        groupStack: ArrayDeque<RegexGroupState>
+    ): Int {
+        val afterQuestion = openParenIndex + 2
+        if (afterQuestion >= pattern.length) {
+            groupStack.addLast(RegexGroupState())
+            return pattern.length
+        }
+        return when (pattern[afterQuestion]) {
+            ':', '=', '!' -> {
+                groupStack.addLast(RegexGroupState())
+                afterQuestion + 1
+            }
+            '<' -> {
+                val afterLt = pattern.getOrNull(afterQuestion + 1)
+                if (afterLt == '=' || afterLt == '!') {
+                    groupStack.addLast(RegexGroupState())
+                    afterQuestion + 2
+                } else {
+                    val closeAngle = pattern.indexOf('>', afterQuestion + 1)
+                    groupStack.addLast(RegexGroupState())
+                    if (closeAngle != -1) closeAngle + 1 else afterQuestion + 1
+                }
+            }
+            '>' -> {
+                groupStack.addLast(RegexGroupState())
+                afterQuestion + 1
+            }
+            else -> {
+                // Inline mode modifiers like (?i) or (?i:...)
+                var idx = afterQuestion
+                while (idx < pattern.length && pattern[idx] in "imsuxdU-") {
+                    idx++
+                }
+                when (pattern.getOrNull(idx)) {
+                    ')' -> idx + 1 // Standalone flag toggle like (?i), does not open a quantified group
+                    ':' -> {
+                        groupStack.addLast(RegexGroupState())
+                        idx + 1
+                    }
+                    else -> {
+                        groupStack.addLast(RegexGroupState())
+                        afterQuestion
+                    }
+                }
+            }
+        }
+    }
+
     private fun markParentQuantified(stack: ArrayDeque<RegexGroupState>) {
         if (stack.isNotEmpty()) {
             stack[stack.lastIndex].hasQuantifier = true
         }
     }
 
-    private fun consumeQuantifier(pattern: String, startIndex: Int): Triple<Boolean, Boolean, Int> {
-        if (startIndex >= pattern.length) return Triple(false, false, startIndex)
-        return when (pattern[startIndex]) {
-            '*', '+' -> Triple(true, true, skipQuantifierModifier(pattern, startIndex + 1))
-            '{' -> {
-                val (isRepeat, isUnbounded, nextIdx) = consumeBraceQuantifier(pattern, startIndex)
-                if (isRepeat) Triple(true, isUnbounded, skipQuantifierModifier(pattern, nextIdx))
-                else Triple(false, false, startIndex)
-            }
-            else -> Triple(false, false, startIndex)
+    private fun markParentAlternation(stack: ArrayDeque<RegexGroupState>) {
+        if (stack.isNotEmpty()) {
+            stack[stack.lastIndex].hasAlternation = true
         }
     }
 
-    private fun consumeBraceQuantifier(pattern: String, startIndex: Int): Triple<Boolean, Boolean, Int> {
-        if (startIndex >= pattern.length || pattern[startIndex] != '{') return Triple(false, false, startIndex)
+    private fun consumeQuantifier(pattern: String, startIndex: Int): QuantifierInfo {
+        if (startIndex >= pattern.length) {
+            return QuantifierInfo(isQuantifier = false, repeatsMultipleTimes = false, isUnbounded = false, nextIndex = startIndex)
+        }
+        return when (pattern[startIndex]) {
+            '*', '+' -> QuantifierInfo(
+                isQuantifier = true,
+                repeatsMultipleTimes = true,
+                isUnbounded = true,
+                nextIndex = skipQuantifierModifier(pattern, startIndex + 1)
+            )
+            '?' -> QuantifierInfo(
+                isQuantifier = true,
+                repeatsMultipleTimes = false,
+                isUnbounded = false,
+                nextIndex = skipQuantifierModifier(pattern, startIndex + 1)
+            )
+            '{' -> {
+                val q = consumeBraceQuantifier(pattern, startIndex)
+                if (q.isQuantifier) {
+                    q.copy(nextIndex = skipQuantifierModifier(pattern, q.nextIndex))
+                } else {
+                    q
+                }
+            }
+            else -> QuantifierInfo(isQuantifier = false, repeatsMultipleTimes = false, isUnbounded = false, nextIndex = startIndex)
+        }
+    }
+
+    private fun consumeBraceQuantifier(pattern: String, startIndex: Int): QuantifierInfo {
+        val noMatch = QuantifierInfo(isQuantifier = false, repeatsMultipleTimes = false, isUnbounded = false, nextIndex = startIndex)
+        if (startIndex >= pattern.length || pattern[startIndex] != '{') return noMatch
         val close = pattern.indexOf('}', startIndex + 1)
-        if (close == -1) return Triple(false, false, startIndex)
+        if (close == -1) return noMatch
         val body = pattern.substring(startIndex + 1, close)
         val parts = body.split(',')
-        if (parts.size > 2) return Triple(false, false, startIndex)
-        val min = parts[0].toIntOrNull() ?: return Triple(false, false, startIndex)
+        if (parts.size > 2) return noMatch
+        val min = parts[0].toIntOrNull() ?: return noMatch
         val isUnbounded = parts.size == 2 && parts[1].isEmpty()
         val max = if (parts.size == 2) {
-            if (parts[1].isEmpty()) Int.MAX_VALUE else parts[1].toIntOrNull() ?: return Triple(false, false, startIndex)
+            if (parts[1].isEmpty()) Int.MAX_VALUE else parts[1].toIntOrNull() ?: return noMatch
         } else {
             min
         }
-        return Triple(max > 1, isUnbounded, close + 1)
+        // Any optional (min == 0) or variable/repeated (> 1) brace quantifier inside a group creates ambiguity
+        val isQuantifier = min == 0 || max > 1
+        val repeatsMultipleTimes = max > 1
+        return QuantifierInfo(
+            isQuantifier = isQuantifier,
+            repeatsMultipleTimes = repeatsMultipleTimes,
+            isUnbounded = isUnbounded,
+            nextIndex = close + 1
+        )
     }
 
     private fun skipQuantifierModifier(pattern: String, index: Int): Int {
@@ -387,22 +486,52 @@ object ReleaseAssetFilter {
         val preRelease: String?
     )
 
+    private val NON_PRERELEASE_LEADING_PREFIX_REGEX = Regex(
+        "^([A-Za-z][A-Za-z0-9_-]*?[-_:/\\s])?[vV]?(?=\\d)"
+    )
+    private val VERSION_CORE_DOTTED_REGEX = Regex("\\d+(?:\\.\\d+)+")
+    private val VERSION_CORE_SINGLE_REGEX = Regex("\\d+")
+    private val PAREN_BUILD_SUFFIX_REGEX = Regex("^\\s*\\(\\d+\\)\\s*$")
+    private val PRE_RELEASE_TOKENIZE_REGEX = Regex("[a-zA-Z]+|\\d+")
+
     fun cleanVersionString(tagOrName: String): String {
-        return tagOrName.trim()
-            .removePrefix("v")
-            .removePrefix("V")
-            .removePrefix("release-")
-            .removePrefix("Release-")
-            .trim()
+        val trimmed = tagOrName.trim()
+        if (trimmed.isEmpty()) return ""
+        val match = NON_PRERELEASE_LEADING_PREFIX_REGEX.find(trimmed)
+        if (match != null) {
+            val prefixGroup = match.groupValues.getOrNull(1).orEmpty()
+            if (prefixGroup.isEmpty() || !PRE_RELEASE_TOKEN_REGEX.containsMatchIn(prefixGroup)) {
+                val stripped = trimmed.substring(match.range.last + 1).trim()
+                if (stripped.isNotEmpty()) return stripped
+            }
+        }
+        return trimmed
     }
 
     fun parseSemVer(versionStr: String): ParsedSemVer {
         // Strip SemVer 2.0 Section 10 build metadata (+...) before comparing precedence
         val withoutBuildMeta = cleanVersionString(versionStr).substringBefore('+').trim()
-        val baseAndPre = withoutBuildMeta.split("-", limit = 2)
-        val segments = baseAndPre[0].split(".")
-            .mapNotNull { it.takeWhile { ch -> ch.isDigit() }.toLongOrNull() }
-        val preRelease = baseAndPre.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+        if (withoutBuildMeta.isEmpty()) return ParsedSemVer(emptyList(), null)
+
+        val coreMatch = VERSION_CORE_DOTTED_REGEX.find(withoutBuildMeta)
+            ?: VERSION_CORE_SINGLE_REGEX.find(withoutBuildMeta)
+            ?: return ParsedSemVer(emptyList(), null)
+
+        val segments = coreMatch.value.split('.').mapNotNull { it.toLongOrNull() }
+        val prefixPart = withoutBuildMeta.substring(0, coreMatch.range.first).trim()
+        val suffixPart = withoutBuildMeta.substring(coreMatch.range.last + 1).trim()
+
+        val cleanedSuffix = suffixPart
+            .takeUnless { PAREN_BUILD_SUFFIX_REGEX.matches(it) }
+            ?.trimStart('-', '_', '.')
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+
+        val prefixPreToken = prefixPart
+            .takeIf { it.isNotEmpty() && PRE_RELEASE_TOKEN_REGEX.containsMatchIn(it) }
+            ?.let { PRE_RELEASE_TOKEN_REGEX.find(it)?.groupValues?.getOrNull(1)?.lowercase(Locale.ROOT) }
+
+        val preRelease = cleanedSuffix ?: prefixPreToken
         return ParsedSemVer(segments, preRelease)
     }
 
@@ -483,9 +612,18 @@ object ReleaseAssetFilter {
         return false
     }
 
+    private fun preReleaseMaturityRank(tokenLower: String): Int = when (tokenLower) {
+        "dev", "snapshot", "nightly", "canary", "experimental" -> 1
+        "alpha" -> 2
+        "beta" -> 3
+        "pre", "preview" -> 4
+        "rc" -> 5
+        else -> 0
+    }
+
     internal fun comparePreRelease(candidate: String, current: String): Int {
-        val candTokens = candidate.split('.', '-', '_').filter { it.isNotEmpty() }
-        val currTokens = current.split('.', '-', '_').filter { it.isNotEmpty() }
+        val candTokens = PRE_RELEASE_TOKENIZE_REGEX.findAll(candidate).map { it.value }.toList()
+        val currTokens = PRE_RELEASE_TOKENIZE_REGEX.findAll(current).map { it.value }.toList()
         val maxTokens = maxOf(candTokens.size, currTokens.size)
         for (i in 0 until maxTokens) {
             // SemVer 2.0 Section 11.4.4: larger set of pre-release fields has higher precedence
@@ -501,18 +639,13 @@ object ReleaseAssetFilter {
             } else if (cNum == null && curNum != null) {
                 return 1
             } else {
-                val cNumEmbedded = Regex("\\d+").find(cTok)?.value?.toLongOrNull()
-                val curNumEmbedded = Regex("\\d+").find(curTok)?.value?.toLongOrNull()
-                val cType = cTok.replace(Regex("\\d+"), "").lowercase(Locale.ROOT)
-                val curType = curTok.replace(Regex("\\d+"), "").lowercase(Locale.ROOT)
-                if (cType != curType) {
-                    val cmp = cType.compareTo(curType)
-                    if (cmp != 0) return cmp
-                } else if (cNumEmbedded != null && curNumEmbedded != null && cNumEmbedded != curNumEmbedded) {
-                    return cNumEmbedded.compareTo(curNumEmbedded)
-                } else if (cTok != curTok) {
-                    val cmp = cTok.compareTo(curTok, ignoreCase = true)
-                    if (cmp != 0) return cmp
+                val cLower = cTok.lowercase(Locale.ROOT)
+                val curLower = curTok.lowercase(Locale.ROOT)
+                if (cLower != curLower) {
+                    val cRank = preReleaseMaturityRank(cLower)
+                    val curRank = preReleaseMaturityRank(curLower)
+                    if (cRank != curRank) return cRank.compareTo(curRank)
+                    return cLower.compareTo(curLower)
                 }
             }
         }
