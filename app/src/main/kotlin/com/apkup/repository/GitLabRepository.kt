@@ -19,9 +19,16 @@ import com.apkup.prefs.Prefs
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -43,6 +50,7 @@ class GitLabRepository(
 ) {
     companion object {
         private const val BATCH_NOTIFY_SIZE = 10
+        private const val MAX_CONCURRENT_REQUESTS = 4
     }
 
     private data class CachedRelease(
@@ -51,82 +59,180 @@ class GitLabRepository(
         val timestamp: Long
     )
 
+    private enum class CheckStatus { SUCCESS, FAILED, SKIPPED }
+
+    private data class AppCheckOutcome(
+        val status: CheckStatus,
+        val update: AppUpdate? = null,
+        val failureReason: String? = null
+    )
+
     private val releaseCache = ConcurrentHashMap<String, CachedRelease>()
 
     fun updates(
         apps: List<AppInstalled>,
-        onBatchSuccess: suspend (List<String>) -> Unit = {}
+        onBatchSuccess: suspend (List<String>) -> Unit = {},
+        awaitHarvestReady: (suspend () -> Unit)? = null
     ): Flow<SourceUpdateResult<AppUpdate>> = flow {
         val startedAt = SystemClock.elapsedRealtime()
+
+        suspend fun checkMappedApps(
+            mappedEntries: List<Pair<AppInstalled, RepoBinding>>
+        ): List<AppCheckOutcome> {
+            if (mappedEntries.isEmpty()) return emptyList()
+            val requestSemaphore = Semaphore(MAX_CONCURRENT_REQUESTS)
+            val notifyMutex = Mutex()
+            val notifyBuffer = ArrayList<String>(BATCH_NOTIFY_SIZE)
+
+            suspend fun markCompleted(packageName: String) {
+                var batchToEmit: List<String>? = null
+                notifyMutex.withLock {
+                    notifyBuffer.add(packageName)
+                    if (notifyBuffer.size >= BATCH_NOTIFY_SIZE) {
+                        batchToEmit = notifyBuffer.toList()
+                        notifyBuffer.clear()
+                    }
+                }
+                batchToEmit?.let { onBatchSuccess(it) }
+            }
+
+            val outcomes = coroutineScope {
+                mappedEntries.map { (app, binding) ->
+                    async(Dispatchers.IO) {
+                        val outcome = requestSemaphore.withPermit {
+                            val isManualCustom = repoMappingManager.hasCustomBinding(app.packageName)
+                            if (!RepoHostValidator.isAllowedRepoHost(binding.resolvedHost, allowLanHosts = isManualCustom)) {
+                                AppCheckOutcome(status = CheckStatus.SKIPPED)
+                            } else {
+                                try {
+                                    val release = fetchLatestRelease(binding, allowLanHost = isManualCustom)
+                                    var builtUpdate: AppUpdate? = null
+                                    if (release != null) {
+                                        val candidateTag = release.safeTagName.ifBlank { release.safeName }
+                                        val cleanCandidate = ReleaseAssetFilter.cleanVersionString(candidateTag)
+
+                                        if (ReleaseAssetFilter.isNewer(app.version, cleanCandidate)) {
+                                            val apkLink = extractBestApkLink(
+                                                release = release,
+                                                expectedHost = binding.resolvedHost,
+                                                requiredSubstring = binding.assetFilter,
+                                                assetFilterRegex = binding.assetFilterRegex,
+                                                preferFossFlavor = app.installOrigin == InstallOrigin.FDROID
+                                            )
+                                            if (apkLink != null) {
+                                                val downloadUrl = resolveSafeGitLabAssetUrl(
+                                                    rawUrl = apkLink.safeDirectAssetUrl.ifBlank { apkLink.safeUrl },
+                                                    expectedHost = binding.resolvedHost,
+                                                    allowLanHost = isManualCustom
+                                                )
+                                                if (downloadUrl != null) {
+                                                    val candidateUpdate = AppUpdate(
+                                                        name = app.name,
+                                                        packageName = app.packageName,
+                                                        version = cleanCandidate,
+                                                        oldVersion = app.version,
+                                                        versionCode = maxOf(1L, app.versionCode + 1L),
+                                                        oldVersionCode = app.versionCode,
+                                                        source = GitLabSource,
+                                                        link = Link.Url(link = downloadUrl, size = 0L),
+                                                        whatsNew = release.safeDescription,
+                                                        totalSize = 0L,
+                                                        updatedOn = (release.released_at as String?).orEmpty(),
+                                                        installOrigin = app.installOrigin,
+                                                        installerPackageName = app.installerPackageName
+                                                    )
+                                                    if (candidateUpdate.isMeaningfulVersionUpgrade()) {
+                                                        builtUpdate = candidateUpdate
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    AppCheckOutcome(status = CheckStatus.SUCCESS, update = builtUpdate)
+                                } catch (ce: CancellationException) {
+                                    throw ce
+                                } catch (e: Exception) {
+                                    Log.w("GitLabRepository", "GitLab check failed for ${binding.repo}: ${e.javaClass.simpleName}")
+                                    AppCheckOutcome(
+                                        status = CheckStatus.FAILED,
+                                        failureReason = e.message ?: e.javaClass.simpleName
+                                    )
+                                }
+                            }
+                        }
+                        markCompleted(app.packageName)
+                        outcome
+                    }
+                }.awaitAll()
+            }
+
+            val remainingToNotify = notifyMutex.withLock {
+                if (notifyBuffer.isNotEmpty()) {
+                    notifyBuffer.toList().also { notifyBuffer.clear() }
+                } else {
+                    emptyList()
+                }
+            }
+            if (remainingToNotify.isNotEmpty()) {
+                onBatchSuccess(remainingToNotify)
+            }
+            return outcomes
+        }
+
+        val phase1Mapped = mutableListOf<Pair<AppInstalled, RepoBinding>>()
+        val remainingApps = mutableListOf<AppInstalled>()
+        for (app in apps) {
+            val binding = repoMappingManager.getCompatibleBinding(app.packageName, app.signatureSha256)
+            if (binding != null && binding.isGitLab) {
+                phase1Mapped.add(app to binding)
+            } else {
+                remainingApps.add(app)
+            }
+        }
+
+        val allOutcomes = mutableListOf<AppCheckOutcome>()
+        allOutcomes.addAll(checkMappedApps(phase1Mapped))
+
+        if (awaitHarvestReady != null) {
+            awaitHarvestReady.invoke()
+            val phase2Mapped = mutableListOf<Pair<AppInstalled, RepoBinding>>()
+            val stillUnmapped = mutableListOf<AppInstalled>()
+            for (app in remainingApps) {
+                val binding = repoMappingManager.getCompatibleBinding(app.packageName, app.signatureSha256)
+                if (binding != null && binding.isGitLab) {
+                    phase2Mapped.add(app to binding)
+                } else {
+                    stillUnmapped.add(app)
+                }
+            }
+            allOutcomes.addAll(checkMappedApps(phase2Mapped))
+            stillUnmapped.chunked(BATCH_NOTIFY_SIZE).forEach { batch ->
+                onBatchSuccess(batch.map { it.packageName })
+            }
+        } else {
+            remainingApps.chunked(BATCH_NOTIFY_SIZE).forEach { batch ->
+                onBatchSuccess(batch.map { it.packageName })
+            }
+        }
+
         val updates = mutableListOf<AppUpdate>()
         var successfulRequests = 0
         var failedRequests = 0
         var firstFailureReason: String? = null
-
-        apps.chunked(BATCH_NOTIFY_SIZE).forEach { batch ->
-            for (app in batch) {
-                val binding = repoMappingManager.getCompatibleBinding(app.packageName, app.signatureSha256)
-                if (binding != null && binding.isGitLab) {
-                    val isManualCustom = repoMappingManager.hasCustomBinding(app.packageName)
-                    if (!RepoHostValidator.isAllowedRepoHost(binding.resolvedHost, allowLanHosts = isManualCustom)) {
-                        continue
-                    }
-                    try {
-                        val release = fetchLatestRelease(binding, allowLanHost = isManualCustom)
-                        successfulRequests++
-                        if (release != null) {
-                            val candidateTag = release.safeTagName.ifBlank { release.safeName }
-                            val cleanCandidate = ReleaseAssetFilter.cleanVersionString(candidateTag)
-
-                            if (ReleaseAssetFilter.isNewer(app.version, cleanCandidate)) {
-                                val apkLink = extractBestApkLink(
-                                    release = release,
-                                    expectedHost = binding.resolvedHost,
-                                    requiredSubstring = binding.assetFilter,
-                                    assetFilterRegex = binding.assetFilterRegex,
-                                    preferFossFlavor = app.installOrigin == InstallOrigin.FDROID
-                                )
-                                if (apkLink != null) {
-                                    val downloadUrl = resolveSafeGitLabAssetUrl(
-                                        rawUrl = apkLink.safeDirectAssetUrl.ifBlank { apkLink.safeUrl },
-                                        expectedHost = binding.resolvedHost,
-                                        allowLanHost = isManualCustom
-                                    )
-                                    if (downloadUrl != null) {
-                                        val update = AppUpdate(
-                                            name = app.name,
-                                            packageName = app.packageName,
-                                            version = cleanCandidate,
-                                            oldVersion = app.version,
-                                            versionCode = maxOf(1L, app.versionCode + 1L),
-                                            oldVersionCode = app.versionCode,
-                                            source = GitLabSource,
-                                            link = Link.Url(link = downloadUrl, size = 0L),
-                                            whatsNew = release.safeDescription,
-                                            totalSize = 0L,
-                                            updatedOn = (release.released_at as String?).orEmpty(),
-                                            installOrigin = app.installOrigin,
-                                            installerPackageName = app.installerPackageName
-                                        )
-                                        if (update.isMeaningfulVersionUpgrade()) {
-                                            updates.add(update)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } catch (ce: CancellationException) {
-                        throw ce
-                    } catch (e: Exception) {
-                        failedRequests++
-                        if (firstFailureReason == null) {
-                            firstFailureReason = e.message ?: e.javaClass.simpleName
-                        }
-                        Log.w("GitLabRepository", "GitLab check failed for ${binding.repo}: ${e.javaClass.simpleName}")
+        for (outcome in allOutcomes) {
+            when (outcome.status) {
+                CheckStatus.SUCCESS -> {
+                    successfulRequests++
+                    outcome.update?.let { updates.add(it) }
+                }
+                CheckStatus.FAILED -> {
+                    failedRequests++
+                    if (firstFailureReason == null) {
+                        firstFailureReason = outcome.failureReason
                     }
                 }
+                CheckStatus.SKIPPED -> Unit
             }
-            onBatchSuccess(batch.map { it.packageName })
         }
 
         if (BuildConfig.DEBUG) {

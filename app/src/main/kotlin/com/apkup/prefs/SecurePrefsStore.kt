@@ -91,10 +91,20 @@ class TinkSecurePrefsBackend internal constructor(
     private val aead: Aead?
 ) : PrefsBackend {
 
+    private data class CacheEntry(
+        val rawEncoded: String?,
+        val plainValue: String?
+    )
+
     private val lock = Any()
     private val volatileSecretFallback = ConcurrentHashMap<String, String>()
+    private val decodedCache = ConcurrentHashMap<String, CacheEntry>()
+    private val storageKeyCache = ConcurrentHashMap<String, String>()
 
-    override fun getString(key: String, defValue: String?): String? = synchronized(lock) {
+    private fun cachedStorageKey(key: String): String =
+        storageKeyCache.computeIfAbsent(key) { storageKey(it) }
+
+    override fun getString(key: String, defValue: String?): String? {
         if (key in SECRET_KEYS) {
             volatileSecretFallback[key]?.let { return it }
         }
@@ -106,16 +116,44 @@ class TinkSecurePrefsBackend internal constructor(
                 sharedPreferences.getString(fallbackPlainKey(key), defValue)
             }
         }
-        val storedKey = storageKey(key)
-        val encoded = sharedPreferences.getString(storedKey, null) ?: return defValue
-        return runCatching {
-            val ciphertext = Base64.getDecoder().decode(encoded)
-            val plaintext = cipher.decrypt(ciphertext, key.toByteArray(StandardCharsets.UTF_8))
-            String(plaintext, StandardCharsets.UTF_8)
-        }.getOrElse {
-            Log.w(TAG, "Corrupted or unreadable encrypted entry for key '$key'; resetting entry.")
-            sharedPreferences.edit().remove(storedKey).apply()
-            defValue
+        val storedKey = cachedStorageKey(key)
+        val encoded = sharedPreferences.getString(storedKey, null)
+        if (encoded == null) {
+            decodedCache.remove(key)
+            return defValue
+        }
+        decodedCache[key]?.let { cached ->
+            if (cached.rawEncoded == encoded) {
+                return cached.plainValue ?: defValue
+            }
+        }
+
+        return synchronized(lock) {
+            if (key in SECRET_KEYS) {
+                volatileSecretFallback[key]?.let { return@synchronized it }
+            }
+            val latestEncoded = sharedPreferences.getString(storedKey, null)
+            if (latestEncoded == null) {
+                decodedCache.remove(key)
+                return@synchronized defValue
+            }
+            decodedCache[key]?.let { cached ->
+                if (cached.rawEncoded == latestEncoded) {
+                    return@synchronized cached.plainValue ?: defValue
+                }
+            }
+            runCatching {
+                val ciphertext = Base64.getDecoder().decode(latestEncoded)
+                val plaintext = cipher.decrypt(ciphertext, key.toByteArray(StandardCharsets.UTF_8))
+                val decoded = String(plaintext, StandardCharsets.UTF_8)
+                decodedCache[key] = CacheEntry(rawEncoded = latestEncoded, plainValue = decoded)
+                decoded
+            }.getOrElse {
+                Log.w(TAG, "Corrupted or unreadable encrypted entry for key '$key'; resetting entry.")
+                decodedCache.remove(key)
+                sharedPreferences.edit().remove(storedKey).apply()
+                defValue
+            }
         }
     }
 
@@ -125,10 +163,12 @@ class TinkSecurePrefsBackend internal constructor(
             return
         }
         val cipher = aead
+        val storedKey = cachedStorageKey(key)
         if (cipher == null) {
+            decodedCache.remove(key)
             if (key in SECRET_KEYS) {
                 volatileSecretFallback[key] = value
-                sharedPreferences.edit().remove(storageKey(key)).remove(fallbackPlainKey(key)).apply()
+                sharedPreferences.edit().remove(storedKey).remove(fallbackPlainKey(key)).apply()
             } else {
                 sharedPreferences.edit().putString(fallbackPlainKey(key), value).apply()
             }
@@ -140,13 +180,15 @@ class TinkSecurePrefsBackend internal constructor(
                 key.toByteArray(StandardCharsets.UTF_8)
             )
             val encoded = Base64.getEncoder().encodeToString(ciphertext)
-            sharedPreferences.edit().putString(storageKey(key), encoded).apply()
+            sharedPreferences.edit().putString(storedKey, encoded).apply()
+            decodedCache[key] = CacheEntry(rawEncoded = encoded, plainValue = value)
             volatileSecretFallback.remove(key)
         }.onFailure { e ->
             Log.e(TAG, "Failed to encrypt value for '$key'", e)
+            decodedCache.remove(key)
             if (key in SECRET_KEYS) {
                 volatileSecretFallback[key] = value
-                sharedPreferences.edit().remove(storageKey(key)).remove(fallbackPlainKey(key)).apply()
+                sharedPreferences.edit().remove(storedKey).remove(fallbackPlainKey(key)).apply()
             }
         }
     }
@@ -169,28 +211,30 @@ class TinkSecurePrefsBackend internal constructor(
     override fun putLong(key: String, value: Long) =
         putString(key, value.toString())
 
-    override fun contains(key: String): Boolean = synchronized(lock) {
+    override fun contains(key: String): Boolean {
         if (key in SECRET_KEYS && volatileSecretFallback.containsKey(key)) {
-            return@synchronized true
+            return true
         }
-        if (aead == null) {
+        return if (aead == null) {
             if (key in SECRET_KEYS) false
             else sharedPreferences.contains(fallbackPlainKey(key))
         } else {
-            sharedPreferences.contains(storageKey(key))
+            sharedPreferences.contains(cachedStorageKey(key))
         }
     }
 
     override fun remove(key: String): Unit = synchronized(lock) {
         volatileSecretFallback.remove(key)
+        decodedCache.remove(key)
         sharedPreferences.edit()
-            .remove(storageKey(key))
+            .remove(cachedStorageKey(key))
             .remove(fallbackPlainKey(key))
             .apply()
     }
 
     override fun clear(): Unit = synchronized(lock) {
         volatileSecretFallback.clear()
+        decodedCache.clear()
         sharedPreferences.edit().clear().apply()
     }
 

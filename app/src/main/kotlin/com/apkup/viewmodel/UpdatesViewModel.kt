@@ -123,8 +123,18 @@ class UpdatesViewModel(
 	private var pendingBatteryInstallAction: (() -> Unit)? = null
 	private var pendingBatchSafetyAction: (() -> Unit)? = null
 
+	private data class TaskPhaseSnapshot(
+		val isQueued: Boolean,
+		val isInstalling: Boolean,
+		val isResolvingLink: Boolean,
+		val isSaveOnly: Boolean
+	)
+
 	@Volatile
 	private var isAppInForeground: Boolean = true
+
+	@Volatile
+	private var lastEvaluatedReadyCandidateKeys: Set<Pair<Int, Long>> = emptySet()
 
 	private fun getCacheDir(): File =
 		appContext?.let { DownloadStorageManager.getDownloadDir(it) }
@@ -149,6 +159,7 @@ class UpdatesViewModel(
 				}
 			}
 			viewModelScope.launch(Dispatchers.IO) {
+				var lastTaskPhases: Map<Int, TaskPhaseSnapshot> = emptyMap()
 				downloadCoordinator.activeTasksFlow.collect { activeMap ->
 					uiStateMutex.withLock {
 						val currentList = state.value.mutableUpdates()
@@ -180,7 +191,18 @@ class UpdatesViewModel(
 						if (modified) {
 							state.value = successState(currentList)
 						}
-						refreshReadyUpdateIds()
+						val currentTaskPhases = activeMap.mapValues { (_, task) ->
+							TaskPhaseSnapshot(
+								isQueued = task.isQueued,
+								isInstalling = task.isInstalling,
+								isResolvingLink = task.isResolvingLink,
+								isSaveOnly = task.isSaveOnly
+							)
+						}
+						if (currentTaskPhases != lastTaskPhases) {
+							lastTaskPhases = currentTaskPhases
+							refreshReadyUpdateIds()
+						}
 					}
 				}
 			}
@@ -542,12 +564,25 @@ class UpdatesViewModel(
 	}
 
 	fun refreshReadyUpdateIds() {
-		val cache = getCacheDir()
 		val currentUpdates = state.value.updates()
-		val allCandidates = currentUpdates.flatMap { listOf(it) + it.alternativeUpdates }
-		val ready = allCandidates.filter { update ->
-			downloader.hasReadyCachedApk(cache, update.id, update.versionCode)
-		}.map { it.id }.toSet()
+		if (currentUpdates.isEmpty()) {
+			lastEvaluatedReadyCandidateKeys = emptySet()
+			_readyUpdateIds.value = emptySet()
+			return
+		}
+		val cache = getCacheDir()
+		val uniqueCandidates = LinkedHashMap<Pair<Int, Long>, AppUpdate>()
+		for (update in currentUpdates) {
+			uniqueCandidates.putIfAbsent(update.id to update.versionCode, update)
+			for (alt in update.alternativeUpdates) {
+				uniqueCandidates.putIfAbsent(alt.id to alt.versionCode, alt)
+			}
+		}
+		lastEvaluatedReadyCandidateKeys = uniqueCandidates.keys.toSet()
+		val ready = uniqueCandidates.values.asSequence()
+			.filter { update -> downloader.hasReadyCachedApk(cache, update.id, update.versionCode) }
+			.map { it.id }
+			.toSet()
 		_readyUpdateIds.value = ready
 	}
 
@@ -1123,7 +1158,16 @@ class UpdatesViewModel(
 			lastCheckedAtMillis = lastCheckedAtMillis
 		)
 		badger.changeUpdatesBadge(if (filtered.isEmpty()) "" else filtered.size.toString())
-		refreshReadyUpdateIds()
+		val candidateKeys = HashSet<Pair<Int, Long>>(filtered.size)
+		for (u in filtered) {
+			candidateKeys.add(u.id to u.versionCode)
+			for (alt in u.alternativeUpdates) {
+				candidateKeys.add(alt.id to alt.versionCode)
+			}
+		}
+		if (!isChecking || candidateKeys != lastEvaluatedReadyCandidateKeys) {
+			refreshReadyUpdateIds()
+		}
 		if (isChecking) {
 			if (!isAppInForeground) {
 				updatesNotification?.showCheckProgressNotification(

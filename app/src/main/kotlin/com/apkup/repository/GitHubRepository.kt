@@ -25,10 +25,17 @@ import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -53,6 +60,7 @@ class GitHubRepository(
 ) {
     companion object {
         private const val BATCH_NOTIFY_SIZE = 10
+        private const val MAX_CONCURRENT_REQUESTS = 4
         private const val GRAPHQL_BATCH_SIZE = 20
         private const val CACHE_TTL_MS = 5L * 60L * 1_000L
         private const val WARM_CACHE_WINDOW_MS = 30_000L
@@ -133,118 +141,219 @@ class GitHubRepository(
         }
     }
 
+    private data class AppCheckOutcome(
+        val update: AppUpdate? = null,
+        val succeeded: Boolean = false,
+        val failureReason: String? = null
+    )
+
     fun updates(
         apps: List<AppInstalled>,
-        onBatchSuccess: suspend (List<String>) -> Unit = {}
+        onBatchSuccess: suspend (List<String>) -> Unit = {},
+        awaitHarvestReady: (suspend () -> Unit)? = null
     ): Flow<SourceUpdateResult<AppUpdate>> = flow {
         val startedAt = SystemClock.elapsedRealtime()
         ensurePersistentCacheLoaded()
+        val token = getSanitizedToken()
+        val atomFallbackMutex = Mutex()
+        var atomFallbackCount = 0
+        var atomFallbackBlocked = false
+        var batchAuthFailure: IOException? = null
+
+        suspend fun checkMappedApps(
+            mappedEntries: List<Pair<AppInstalled, RepoBinding>>
+        ): List<AppCheckOutcome> {
+            if (mappedEntries.isEmpty()) return emptyList()
+
+            // P-18 Part 1: When a GitHub token is configured, batch uncached repository checks into
+            // compact GraphQL queries instead of issuing 1 REST call per repository.
+            val noReleaseSlugs = HashSet<String>()
+            if (token.isNotBlank() && batchAuthFailure == null) {
+                val now = System.currentTimeMillis()
+                val reposToPrefetch = LinkedHashMap<String, Pair<String, String>>()
+                for ((app, binding) in mappedEntries) {
+                    if (prefs.shouldAllowPreReleases(app.packageName)) continue
+                    val slug = parseOwnerAndRepo(binding.repo) ?: continue
+                    val key = "${slug.first}/${slug.second}"
+                    val cached = releaseCache[key]
+                    if (cached == null || now - cached.timestamp >= WARM_CACHE_WINDOW_MS) {
+                        reposToPrefetch.putIfAbsent(key, slug)
+                    }
+                }
+                for (chunk in reposToPrefetch.entries.chunked(GRAPHQL_BATCH_SIZE)) {
+                    try {
+                        val result = fetchBatchViaGraphQl(chunk.map { it.key to it.value }, token)
+                        noReleaseSlugs.addAll(result.noReleaseSlugs)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (authOrErr: IOException) {
+                        if (authOrErr.message?.startsWith("HTTP 401") == true) {
+                            batchAuthFailure = authOrErr
+                            break
+                        }
+                        Log.w("GitHubRepository", "GraphQL batch fallback to REST: ${authOrErr.message}")
+                    } catch (t: Throwable) {
+                        Log.w("GitHubRepository", "GraphQL batch fallback to REST: ${t.javaClass.simpleName}")
+                    }
+                }
+            }
+
+            val authFailure = batchAuthFailure
+            if (authFailure != null) {
+                val reason = authFailure.message ?: authFailure.javaClass.simpleName
+                val outcomes = List(mappedEntries.size) {
+                    AppCheckOutcome(succeeded = false, failureReason = reason)
+                }
+                mappedEntries.chunked(BATCH_NOTIFY_SIZE).forEach { batch ->
+                    onBatchSuccess(batch.map { it.first.packageName })
+                }
+                return outcomes
+            }
+
+            val requestSemaphore = Semaphore(MAX_CONCURRENT_REQUESTS)
+            val notifyMutex = Mutex()
+            val notifyBuffer = ArrayList<String>(BATCH_NOTIFY_SIZE)
+
+            suspend fun markCompleted(packageName: String) {
+                var batchToEmit: List<String>? = null
+                notifyMutex.withLock {
+                    notifyBuffer.add(packageName)
+                    if (notifyBuffer.size >= BATCH_NOTIFY_SIZE) {
+                        batchToEmit = notifyBuffer.toList()
+                        notifyBuffer.clear()
+                    }
+                }
+                batchToEmit?.let { onBatchSuccess(it) }
+            }
+
+            val outcomes = coroutineScope {
+                mappedEntries.map { (app, binding) ->
+                    async(Dispatchers.IO) {
+                        val outcome = requestSemaphore.withPermit {
+                            val slugPair = parseOwnerAndRepo(binding.repo)
+                            val normalizedKey = slugPair?.let { "${it.first}/${it.second}" }
+                            if (normalizedKey != null && normalizedKey in noReleaseSlugs) {
+                                AppCheckOutcome(succeeded = true)
+                            } else {
+                                try {
+                                    val allowPreReleases = prefs.shouldAllowPreReleases(app.packageName)
+                                    val release = fetchLatestRelease(binding.repo, includePreReleases = allowPreReleases)
+                                    val built = if (release != null && !release.draft && (allowPreReleases || !release.prerelease)) {
+                                        buildAppUpdate(app, binding, release)
+                                    } else {
+                                        null
+                                    }
+                                    AppCheckOutcome(update = built, succeeded = true)
+                                } catch (ce: CancellationException) {
+                                    throw ce
+                                } catch (e: Exception) {
+                                    val isRateLimited = e.message?.contains("rate limit", ignoreCase = true) == true
+                                    val fallbackRelease = if (isRateLimited && slugPair != null) {
+                                        atomFallbackMutex.withLock {
+                                            if (!atomFallbackBlocked && atomFallbackCount < MAX_ATOM_FALLBACK_PER_SCAN) {
+                                                if (atomFallbackCount > 0) delay(ATOM_FALLBACK_STAGGER_MS)
+                                                atomFallbackCount++
+                                                val allowPre = prefs.shouldAllowPreReleases(app.packageName)
+                                                val atomRes = fetchReleaseViaAtomFallback(slugPair.first, slugPair.second, allowPre)
+                                                if (atomRes.rateLimited) atomFallbackBlocked = true
+                                                atomRes.release
+                                            } else {
+                                                null
+                                            }
+                                        }
+                                    } else {
+                                        null
+                                    }
+
+                                    if (fallbackRelease != null) {
+                                        val allowPre = prefs.shouldAllowPreReleases(app.packageName)
+                                        val built = if (!fallbackRelease.draft && (allowPre || !fallbackRelease.prerelease)) {
+                                            buildAppUpdate(app, binding, fallbackRelease)
+                                        } else {
+                                            null
+                                        }
+                                        AppCheckOutcome(update = built, succeeded = true)
+                                    } else {
+                                        Log.w("GitHubRepository", "GitHub check failed for ${binding.repo}: ${e.javaClass.simpleName}")
+                                        AppCheckOutcome(
+                                            succeeded = false,
+                                            failureReason = e.message ?: e.javaClass.simpleName
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        markCompleted(app.packageName)
+                        outcome
+                    }
+                }.awaitAll()
+            }
+
+            val remainingToNotify = notifyMutex.withLock {
+                if (notifyBuffer.isNotEmpty()) {
+                    notifyBuffer.toList().also { notifyBuffer.clear() }
+                } else {
+                    emptyList()
+                }
+            }
+            if (remainingToNotify.isNotEmpty()) {
+                onBatchSuccess(remainingToNotify)
+            }
+            return outcomes
+        }
+
+        val phase1Mapped = mutableListOf<Pair<AppInstalled, RepoBinding>>()
+        val remainingApps = mutableListOf<AppInstalled>()
+        for (app in apps) {
+            val binding = repoMappingManager.getCompatibleBinding(app.packageName, app.signatureSha256)
+                ?.takeIf { it.isGitHub }
+            if (binding != null) {
+                phase1Mapped.add(app to binding)
+            } else {
+                remainingApps.add(app)
+            }
+        }
+
+        val allOutcomes = mutableListOf<AppCheckOutcome>()
+        allOutcomes.addAll(checkMappedApps(phase1Mapped))
+
+        if (awaitHarvestReady != null) {
+            awaitHarvestReady.invoke()
+            val phase2Mapped = mutableListOf<Pair<AppInstalled, RepoBinding>>()
+            val stillUnmapped = mutableListOf<AppInstalled>()
+            for (app in remainingApps) {
+                val binding = repoMappingManager.getCompatibleBinding(app.packageName, app.signatureSha256)
+                    ?.takeIf { it.isGitHub }
+                if (binding != null) {
+                    phase2Mapped.add(app to binding)
+                } else {
+                    stillUnmapped.add(app)
+                }
+            }
+            allOutcomes.addAll(checkMappedApps(phase2Mapped))
+            stillUnmapped.chunked(BATCH_NOTIFY_SIZE).forEach { batch ->
+                onBatchSuccess(batch.map { it.packageName })
+            }
+        } else {
+            remainingApps.chunked(BATCH_NOTIFY_SIZE).forEach { batch ->
+                onBatchSuccess(batch.map { it.packageName })
+            }
+        }
+
         val updates = mutableListOf<AppUpdate>()
         var successfulRequests = 0
         var failedRequests = 0
         var firstFailureReason: String? = null
-        var atomFallbackCount = 0
-        var atomFallbackBlocked = false
-
-        val appBindings = apps.map { app ->
-            app to repoMappingManager.getCompatibleBinding(app.packageName, app.signatureSha256)
-                ?.takeIf { it.isGitHub }
-        }
-
-        // P-18 Part 1: When a GitHub token is configured, batch uncached repository checks into
-        // compact GraphQL queries instead of issuing 1 REST call per repository.
-        val noReleaseSlugs = HashSet<String>()
-        val token = getSanitizedToken()
-        var batchAuthFailure: IOException? = null
-        if (token.isNotBlank()) {
-            val now = System.currentTimeMillis()
-            val reposToPrefetch = LinkedHashMap<String, Pair<String, String>>()
-            for ((app, binding) in appBindings) {
-                if (prefs.shouldAllowPreReleases(app.packageName)) continue
-                val slug = binding?.repo?.let(::parseOwnerAndRepo) ?: continue
-                val key = "${slug.first}/${slug.second}"
-                val cached = releaseCache[key]
-                if (cached == null || now - cached.timestamp >= WARM_CACHE_WINDOW_MS) {
-                    reposToPrefetch.putIfAbsent(key, slug)
+        for (outcome in allOutcomes) {
+            if (outcome.succeeded) {
+                successfulRequests++
+                outcome.update?.let { updates.add(it) }
+            } else {
+                failedRequests++
+                if (firstFailureReason == null) {
+                    firstFailureReason = outcome.failureReason
                 }
             }
-            for (chunk in reposToPrefetch.entries.chunked(GRAPHQL_BATCH_SIZE)) {
-                try {
-                    val result = fetchBatchViaGraphQl(chunk.map { it.key to it.value }, token)
-                    noReleaseSlugs.addAll(result.noReleaseSlugs)
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (authOrErr: IOException) {
-                    if (authOrErr.message?.startsWith("HTTP 401") == true) {
-                        batchAuthFailure = authOrErr
-                        break
-                    }
-                    Log.w("GitHubRepository", "GraphQL batch fallback to REST: ${authOrErr.message}")
-                } catch (t: Throwable) {
-                    Log.w("GitHubRepository", "GraphQL batch fallback to REST: ${t.javaClass.simpleName}")
-                }
-            }
-        }
-
-        appBindings.chunked(BATCH_NOTIFY_SIZE).forEach { batch ->
-            for ((app, binding) in batch) {
-                if (binding != null) {
-                    val slugPair = parseOwnerAndRepo(binding.repo)
-                    val normalizedKey = slugPair?.let { "${it.first}/${it.second}" }
-                    if (batchAuthFailure != null) {
-                        failedRequests++
-                        if (firstFailureReason == null) {
-                            firstFailureReason = batchAuthFailure.message ?: batchAuthFailure.javaClass.simpleName
-                        }
-                        continue
-                    }
-                    if (normalizedKey != null && normalizedKey in noReleaseSlugs) {
-                        successfulRequests++
-                        continue
-                    }
-                    try {
-                        val allowPreReleases = prefs.shouldAllowPreReleases(app.packageName)
-                        val release = fetchLatestRelease(binding.repo, includePreReleases = allowPreReleases)
-                        successfulRequests++
-                        if (release != null && !release.draft && (allowPreReleases || !release.prerelease)) {
-                            buildAppUpdate(app, binding, release)?.let { update ->
-                                updates.add(update)
-                            }
-                        }
-                    } catch (ce: CancellationException) {
-                        throw ce
-                    } catch (e: Exception) {
-                        val isRateLimited = e.message?.contains("rate limit", ignoreCase = true) == true
-                        val fallbackRelease = if (isRateLimited && !atomFallbackBlocked &&
-                            atomFallbackCount < MAX_ATOM_FALLBACK_PER_SCAN && slugPair != null
-                        ) {
-                            if (atomFallbackCount > 0) delay(ATOM_FALLBACK_STAGGER_MS)
-                            atomFallbackCount++
-                            val allowPre = prefs.shouldAllowPreReleases(app.packageName)
-                            val atomRes = fetchReleaseViaAtomFallback(slugPair.first, slugPair.second, allowPre)
-                            if (atomRes.rateLimited) atomFallbackBlocked = true
-                            atomRes.release
-                        } else null
-
-                        if (fallbackRelease != null) {
-                            successfulRequests++
-                            val allowPre = prefs.shouldAllowPreReleases(app.packageName)
-                            if (!fallbackRelease.draft && (allowPre || !fallbackRelease.prerelease)) {
-                                buildAppUpdate(app, binding, fallbackRelease)?.let { update ->
-                                    updates.add(update)
-                                }
-                            }
-                        } else {
-                            failedRequests++
-                            if (firstFailureReason == null) {
-                                firstFailureReason = e.message ?: e.javaClass.simpleName
-                            }
-                            Log.w("GitHubRepository", "GitHub check failed for ${binding.repo}: ${e.javaClass.simpleName}")
-                        }
-                    }
-                }
-            }
-            onBatchSuccess(batch.map { it.first.packageName })
         }
 
         persistCacheIfDirty()

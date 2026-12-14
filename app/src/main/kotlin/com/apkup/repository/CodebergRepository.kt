@@ -20,9 +20,16 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -46,6 +53,7 @@ class CodebergRepository(
     companion object {
         private const val TAG = "CodebergRepository"
         private const val BATCH_NOTIFY_SIZE = 10
+        private const val MAX_CONCURRENT_REQUESTS = 4
     }
 
     private data class CachedRelease(
@@ -54,107 +62,200 @@ class CodebergRepository(
         val timestamp: Long
     )
 
+    private enum class CheckStatus { SUCCESS, FAILED, SKIPPED }
+
+    private data class AppCheckOutcome(
+        val status: CheckStatus,
+        val update: AppUpdate? = null,
+        val failureReason: String? = null
+    )
+
     private val releaseCache = ConcurrentHashMap<String, CachedRelease>()
 
     fun updates(
         apps: List<AppInstalled>,
-        onBatchSuccess: suspend (List<String>) -> Unit = {}
+        onBatchSuccess: suspend (List<String>) -> Unit = {},
+        awaitHarvestReady: (suspend () -> Unit)? = null
     ): Flow<SourceUpdateResult<AppUpdate>> = flow {
         val startedAt = SystemClock.elapsedRealtime()
-        val mappedApps = apps.mapNotNull { app ->
-            val binding = repoMappingManager?.getCompatibleBinding(app.packageName, app.signatureSha256)
+        val manager = repoMappingManager
+
+        suspend fun checkMappedApps(
+            mappedEntries: List<Pair<AppInstalled, RepoBinding>>
+        ): List<AppCheckOutcome> {
+            if (mappedEntries.isEmpty()) return emptyList()
+            val requestSemaphore = Semaphore(MAX_CONCURRENT_REQUESTS)
+            val notifyMutex = Mutex()
+            val notifyBuffer = ArrayList<String>(BATCH_NOTIFY_SIZE)
+
+            suspend fun markCompleted(packageName: String) {
+                var batchToEmit: List<String>? = null
+                notifyMutex.withLock {
+                    notifyBuffer.add(packageName)
+                    if (notifyBuffer.size >= BATCH_NOTIFY_SIZE) {
+                        batchToEmit = notifyBuffer.toList()
+                        notifyBuffer.clear()
+                    }
+                }
+                batchToEmit?.let { onBatchSuccess(it) }
+            }
+
+            val outcomes = coroutineScope {
+                mappedEntries.map { (app, binding) ->
+                    async(Dispatchers.IO) {
+                        val outcome = requestSemaphore.withPermit {
+                            val isManualCustom = manager?.hasCustomBinding(app.packageName) == true
+                            if (!RepoHostValidator.isAllowedRepoHost(binding.resolvedHost, allowLanHosts = isManualCustom)) {
+                                AppCheckOutcome(status = CheckStatus.SKIPPED)
+                            } else {
+                                try {
+                                    val allowPreReleases = prefs.shouldAllowPreReleases(app.packageName)
+                                    val release = fetchLatestRelease(
+                                        binding = binding,
+                                        allowLanHost = isManualCustom,
+                                        includePreReleases = allowPreReleases
+                                    )
+                                    var builtUpdate: AppUpdate? = null
+                                    if (release != null) {
+                                        val candidateTag = release.safeTagName.ifBlank { release.safeName }
+                                        val cleanCandidate = ReleaseAssetFilter.cleanVersionString(candidateTag)
+
+                                        if (ReleaseAssetFilter.isNewer(app.version, cleanCandidate)) {
+                                            val bestApk = ReleaseAssetFilter.findBestApk(
+                                                assets = release.safeAssets,
+                                                getFilename = { it.safeName },
+                                                requiredSubstring = binding.assetFilter,
+                                                assetFilterRegex = binding.assetFilterRegex,
+                                                preferFossFlavor = app.installOrigin == InstallOrigin.FDROID
+                                            )
+                                            val downloadUrl = bestApk?.safeDownloadUrl.orEmpty()
+                                            val downloadUri = runCatching { URI.create(downloadUrl) }.getOrNull()
+                                            val downloadHost = downloadUri?.host
+                                            if (bestApk != null &&
+                                                downloadUrl.startsWith("https://", ignoreCase = true) &&
+                                                downloadUri != null &&
+                                                downloadUri.userInfo == null &&
+                                                (downloadUri.port == -1 || downloadUri.port == 443) &&
+                                                RepoHostValidator.isAllowedRepoHost(downloadHost, allowLanHosts = isManualCustom)
+                                            ) {
+                                                val expectedSha256 = ApkIntegrityVerifier.normalizeSha256Hex(bestApk.digest)
+                                                val candidateUpdate = AppUpdate(
+                                                    name = app.name,
+                                                    packageName = app.packageName,
+                                                    version = cleanCandidate,
+                                                    oldVersion = app.version,
+                                                    versionCode = maxOf(1L, app.versionCode + 1),
+                                                    oldVersionCode = app.versionCode,
+                                                    source = CodebergSource,
+                                                    link = Link.Url(
+                                                        link = downloadUrl,
+                                                        size = bestApk.size,
+                                                        expectedSha256 = expectedSha256
+                                                    ),
+                                                    whatsNew = release.safeBody,
+                                                    totalSize = bestApk.size,
+                                                    updatedOn = (release.published_at as String?).orEmpty(),
+                                                    installOrigin = app.installOrigin,
+                                                    installerPackageName = app.installerPackageName
+                                                )
+                                                if (candidateUpdate.isMeaningfulVersionUpgrade()) {
+                                                    builtUpdate = candidateUpdate
+                                                    Log.i(TAG, "Valid Codeberg update found for ${app.packageName}: v$cleanCandidate (${bestApk.safeName})")
+                                                }
+                                            }
+                                        } else if (BuildConfig.DEBUG) {
+                                            Log.d(TAG, "App ${app.packageName} is up to date against Codeberg release $cleanCandidate")
+                                        }
+                                    }
+                                    AppCheckOutcome(status = CheckStatus.SUCCESS, update = builtUpdate)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Throwable) {
+                                    Log.w(TAG, "Failed Codeberg check for ${app.packageName} (${binding.webUrl}): ${e.message}")
+                                    AppCheckOutcome(
+                                        status = CheckStatus.FAILED,
+                                        failureReason = e.message ?: e.javaClass.simpleName
+                                    )
+                                }
+                            }
+                        }
+                        markCompleted(app.packageName)
+                        outcome
+                    }
+                }.awaitAll()
+            }
+
+            val remainingToNotify = notifyMutex.withLock {
+                if (notifyBuffer.isNotEmpty()) {
+                    notifyBuffer.toList().also { notifyBuffer.clear() }
+                } else {
+                    emptyList()
+                }
+            }
+            if (remainingToNotify.isNotEmpty()) {
+                onBatchSuccess(remainingToNotify)
+            }
+            return outcomes
+        }
+
+        val phase1Mapped = mutableListOf<Pair<AppInstalled, RepoBinding>>()
+        val remainingApps = mutableListOf<AppInstalled>()
+        for (app in apps) {
+            val binding = manager?.getCompatibleBinding(app.packageName, app.signatureSha256)
             if (binding != null && binding.isCodeberg) {
-                app to binding
+                phase1Mapped.add(app to binding)
             } else {
-                null
+                remainingApps.add(app)
             }
         }
 
-        Log.i(TAG, "Checking Codeberg/Forgejo updates for ${mappedApps.size} mapped apps (out of ${apps.size})")
+        Log.i(TAG, "Checking Codeberg/Forgejo updates for ${phase1Mapped.size} mapped apps (out of ${apps.size})")
+        val allOutcomes = mutableListOf<AppCheckOutcome>()
+        allOutcomes.addAll(checkMappedApps(phase1Mapped))
+
+        if (awaitHarvestReady != null) {
+            awaitHarvestReady.invoke()
+            val phase2Mapped = mutableListOf<Pair<AppInstalled, RepoBinding>>()
+            val stillUnmapped = mutableListOf<AppInstalled>()
+            for (app in remainingApps) {
+                val binding = manager?.getCompatibleBinding(app.packageName, app.signatureSha256)
+                if (binding != null && binding.isCodeberg) {
+                    phase2Mapped.add(app to binding)
+                } else {
+                    stillUnmapped.add(app)
+                }
+            }
+            if (phase2Mapped.isNotEmpty()) {
+                Log.i(TAG, "Checking ${phase2Mapped.size} newly harvested Codeberg/Forgejo repo(s)")
+            }
+            allOutcomes.addAll(checkMappedApps(phase2Mapped))
+            stillUnmapped.chunked(BATCH_NOTIFY_SIZE).forEach { batch ->
+                onBatchSuccess(batch.map { it.packageName })
+            }
+        } else {
+            remainingApps.chunked(BATCH_NOTIFY_SIZE).forEach { batch ->
+                onBatchSuccess(batch.map { it.packageName })
+            }
+        }
+
         val updates = mutableListOf<AppUpdate>()
         var successfulRequests = 0
         var failedRequests = 0
         var firstFailureReason: String? = null
-
-        apps.chunked(BATCH_NOTIFY_SIZE).forEach { batch ->
-            for (app in batch) {
-                val binding = repoMappingManager?.getCompatibleBinding(app.packageName, app.signatureSha256)
-                if (binding != null && binding.isCodeberg) {
-                    val isManualCustom = repoMappingManager.hasCustomBinding(app.packageName)
-                    if (!RepoHostValidator.isAllowedRepoHost(binding.resolvedHost, allowLanHosts = isManualCustom)) {
-                        continue
-                    }
-                    try {
-                        val allowPreReleases = prefs.shouldAllowPreReleases(app.packageName)
-                        val release = fetchLatestRelease(
-                            binding = binding,
-                            allowLanHost = isManualCustom,
-                            includePreReleases = allowPreReleases
-                        )
-                        successfulRequests++
-                        if (release != null) {
-                            val candidateTag = release.safeTagName.ifBlank { release.safeName }
-                            val cleanCandidate = ReleaseAssetFilter.cleanVersionString(candidateTag)
-
-                            if (ReleaseAssetFilter.isNewer(app.version, cleanCandidate)) {
-                                val bestApk = ReleaseAssetFilter.findBestApk(
-                                    assets = release.safeAssets,
-                                    getFilename = { it.safeName },
-                                    requiredSubstring = binding.assetFilter,
-                                    assetFilterRegex = binding.assetFilterRegex,
-                                    preferFossFlavor = app.installOrigin == InstallOrigin.FDROID
-                                )
-                                val downloadUrl = bestApk?.safeDownloadUrl.orEmpty()
-                                val downloadUri = runCatching { URI.create(downloadUrl) }.getOrNull()
-                                val downloadHost = downloadUri?.host
-                                if (bestApk != null &&
-                                    downloadUrl.startsWith("https://", ignoreCase = true) &&
-                                    downloadUri != null &&
-                                    downloadUri.userInfo == null &&
-                                    (downloadUri.port == -1 || downloadUri.port == 443) &&
-                                    RepoHostValidator.isAllowedRepoHost(downloadHost, allowLanHosts = isManualCustom)
-                                ) {
-                                    val expectedSha256 = ApkIntegrityVerifier.normalizeSha256Hex(bestApk.digest)
-                                    val update = AppUpdate(
-                                        name = app.name,
-                                        packageName = app.packageName,
-                                        version = cleanCandidate,
-                                        oldVersion = app.version,
-                                        versionCode = maxOf(1L, app.versionCode + 1),
-                                        oldVersionCode = app.versionCode,
-                                        source = CodebergSource,
-                                        link = Link.Url(
-                                            link = downloadUrl,
-                                            size = bestApk.size,
-                                            expectedSha256 = expectedSha256
-                                        ),
-                                        whatsNew = release.safeBody,
-                                        totalSize = bestApk.size,
-                                        updatedOn = (release.published_at as String?).orEmpty(),
-                                        installOrigin = app.installOrigin,
-                                        installerPackageName = app.installerPackageName
-                                    )
-                                    if (update.isMeaningfulVersionUpgrade()) {
-                                        updates.add(update)
-                                        Log.i(TAG, "Valid Codeberg update found for ${app.packageName}: v$cleanCandidate (${bestApk.safeName})")
-                                    }
-                                }
-                            } else if (BuildConfig.DEBUG) {
-                                Log.d(TAG, "App ${app.packageName} is up to date against Codeberg release $cleanCandidate")
-                            }
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        failedRequests++
-                        if (firstFailureReason == null) {
-                            firstFailureReason = e.message ?: e.javaClass.simpleName
-                        }
-                        Log.w(TAG, "Failed Codeberg check for ${app.packageName} (${binding.webUrl}): ${e.message}")
+        for (outcome in allOutcomes) {
+            when (outcome.status) {
+                CheckStatus.SUCCESS -> {
+                    successfulRequests++
+                    outcome.update?.let { updates.add(it) }
+                }
+                CheckStatus.FAILED -> {
+                    failedRequests++
+                    if (firstFailureReason == null) {
+                        firstFailureReason = outcome.failureReason
                     }
                 }
+                CheckStatus.SKIPPED -> Unit
             }
-            onBatchSuccess(batch.map { it.packageName })
         }
 
         Log.i(TAG, "Found ${updates.size} Codeberg/Forgejo update(s) in ${SystemClock.elapsedRealtime() - startedAt} ms")

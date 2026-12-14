@@ -77,6 +77,53 @@ private class ApkMirrorDirectResolutionException(val fallbackUrl: String, messag
     IOException(message)
 
 /**
+ * Coalesces high-frequency 8-KiB download chunk callbacks so UI/notification flows only emit on:
+ * initial tick, >= [minIntervalMs] elapsed, >= [minPercentDelta]% progress jump, total discovery,
+ * or terminal completion (`currentBytes >= totalBytes`).
+ */
+internal class ProgressEmissionThrottler(
+    private val minIntervalMs: Long = 150L,
+    private val minPercentDelta: Int = 2,
+    private val clockMs: () -> Long = { System.nanoTime() / 1_000_000L }
+) {
+    private var hasEmitted = false
+    private var lastEmittedAtMs = 0L
+    private var lastEmittedBytes = -1L
+    private var lastEmittedTotal = -1L
+    private var lastEmittedPercent = -1
+
+    @Synchronized
+    fun shouldEmit(currentBytes: Long, totalBytes: Long): Boolean {
+        val now = clockMs()
+        val safeCurrent = currentBytes.coerceAtLeast(0L)
+        val safeTotal = totalBytes.coerceAtLeast(0L)
+        val currentPercent = if (safeTotal > 0L) {
+            ((safeCurrent * 100L) / safeTotal).toInt().coerceIn(0, 100)
+        } else {
+            -1
+        }
+        val isCompletion = safeTotal > 0L && safeCurrent >= safeTotal
+        val shouldEmit = when {
+            !hasEmitted -> true
+            isCompletion && (lastEmittedBytes < safeCurrent || lastEmittedTotal != safeTotal) -> true
+            lastEmittedTotal <= 0L && safeTotal > 0L -> true
+            safeTotal > 0L && currentPercent - lastEmittedPercent >= minPercentDelta -> true
+            now - lastEmittedAtMs >= minIntervalMs &&
+                (safeCurrent != lastEmittedBytes || safeTotal != lastEmittedTotal) -> true
+            else -> false
+        }
+        if (shouldEmit) {
+            hasEmitted = true
+            lastEmittedAtMs = now
+            lastEmittedBytes = safeCurrent
+            lastEmittedTotal = safeTotal
+            lastEmittedPercent = currentPercent
+        }
+        return shouldEmit
+    }
+}
+
+/**
  * Application-scoped download & installation coordinator (`F-21`) backing `UpdateDownloadWorker`.
  * Decouples user downloads from `UpdatesViewModel` scan locks, provides live `StateFlow` updates
  * to Compose UI, dynamically computes batch indices (`MED-14`), and enforces SHA-256 / certificate
@@ -360,16 +407,19 @@ class DownloadCoordinator(
                     }
                     refreshNotification(force = true)
 
+                    val progressThrottler = ProgressEmissionThrottler()
                     val downloaded = downloadUpdateFiles(update, stagingDir) { current, total ->
-                        mutateTask(update.id) { task ->
-                            task.copy(
-                                isQueued = false,
-                                isResolvingLink = false,
-                                progress = current,
-                                total = total
-                            )
+                        if (progressThrottler.shouldEmit(current, total)) {
+                            mutateTask(update.id) { task ->
+                                task.copy(
+                                    isQueued = false,
+                                    isResolvingLink = false,
+                                    progress = current,
+                                    total = total
+                                )
+                            }
+                            refreshNotification(force = false)
                         }
-                        refreshNotification(force = false)
                     }
                     if (downloaded.isEmpty()) {
                         throw IOException("No APK files downloaded for ${update.packageName}")

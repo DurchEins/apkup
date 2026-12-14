@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.lang.reflect.Type
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 
 data class StoredPlaySession(
@@ -41,83 +42,136 @@ class Prefs(
 ) {
     private val lock = Any()
 
+    @Volatile
+    private var cachedCustomFDroidRepos: List<CustomFDroidRepo>? = null
+    @Volatile
+    private var cachedWatchedApps: List<WatchedAppEntry>? = null
+    @Volatile
+    private var cachedIncompatibleRepoSignatures: Map<String, String>? = null
+    @Volatile
+    private var cachedFDroidRepos: List<FDroidRepoConfig>? = null
+    @Volatile
+    private var cachedCustomRepoBindings: Map<String, RepoBinding>? = null
+    @Volatile
+    private var cachedSourcePriorityOrder: List<String>? = null
+    @Volatile
+    private var cachedPinnedAppSources: Map<String, String>? = null
+    @Volatile
+    private var cachedManualAppSourceOverrides: Map<String, String>? = null
+    @Volatile
+    private var cachedAllowedPreReleaseChannels: Set<String>? = null
+    @Volatile
+    private var cachedAppPreReleaseOverrides: Map<String, String>? = null
+    @Volatile
+    private var cachedIncompatibleVersionKeySet: Set<String>? = null
+    @Volatile
+    private var cachedPendingExternalUpdates: Map<String, com.apkup.util.ExternalUpdateTracker.PendingExternalUpdate>? = null
+
+    private fun <T> cachedSlot(
+        readBackend: () -> T,
+        writeBackend: (T) -> Unit,
+        onCacheWrite: (() -> Unit)? = null,
+        onChanged: ((T) -> Unit)? = null
+    ): PrefSlot<T> {
+        val cachedRef = AtomicReference<Any?>(UNSET_CACHE)
+        return PrefSlot(
+            getter = {
+                val cached = cachedRef.get()
+                if (cached !== UNSET_CACHE) {
+                    @Suppress("UNCHECKED_CAST")
+                    cached as T
+                } else {
+                    synchronized(lock) {
+                        val recheck = cachedRef.get()
+                        if (recheck !== UNSET_CACHE) {
+                            @Suppress("UNCHECKED_CAST")
+                            recheck as T
+                        } else {
+                            val loaded = readBackend()
+                            cachedRef.set(loaded)
+                            loaded
+                        }
+                    }
+                }
+            },
+            setter = { value ->
+                synchronized(lock) {
+                    writeBackend(value)
+                    onCacheWrite?.invoke()
+                    cachedRef.set(value)
+                }
+                onChanged?.invoke(value)
+            }
+        )
+    }
+
     private fun booleanSlot(
         key: String,
         defValue: Boolean,
         onChanged: ((Boolean) -> Unit)? = null
-    ): PrefSlot<Boolean> = PrefSlot(
-        getter = { synchronized(lock) { backend.getBoolean(key, defValue) } },
-        setter = { value ->
-            synchronized(lock) { backend.putBoolean(key, value) }
-            onChanged?.invoke(value)
-        }
+    ): PrefSlot<Boolean> = cachedSlot(
+        readBackend = { backend.getBoolean(key, defValue) },
+        writeBackend = { value -> backend.putBoolean(key, value) },
+        onChanged = onChanged
     )
 
     private fun intSlot(
         key: String,
         defValue: Int,
         onChanged: ((Int) -> Unit)? = null
-    ): PrefSlot<Int> = PrefSlot(
-        getter = { synchronized(lock) { backend.getInt(key, defValue) } },
-        setter = { value ->
-            synchronized(lock) { backend.putInt(key, value) }
-            onChanged?.invoke(value)
-        }
+    ): PrefSlot<Int> = cachedSlot(
+        readBackend = { backend.getInt(key, defValue) },
+        writeBackend = { value -> backend.putInt(key, value) },
+        onChanged = onChanged
     )
 
     private fun longSlot(
         key: String,
         defValue: Long,
         onChanged: ((Long) -> Unit)? = null
-    ): PrefSlot<Long> = PrefSlot(
-        getter = { synchronized(lock) { backend.getLong(key, defValue) } },
-        setter = { value ->
-            synchronized(lock) { backend.putLong(key, value) }
-            onChanged?.invoke(value)
-        }
+    ): PrefSlot<Long> = cachedSlot(
+        readBackend = { backend.getLong(key, defValue) },
+        writeBackend = { value -> backend.putLong(key, value) },
+        onChanged = onChanged
     )
 
     private fun stringSlot(
         key: String,
         defValue: String,
         onChanged: ((String) -> Unit)? = null
-    ): PrefSlot<String> = PrefSlot(
-        getter = { synchronized(lock) { backend.getString(key, defValue) ?: defValue } },
-        setter = { value ->
-            synchronized(lock) { backend.putString(key, value) }
-            onChanged?.invoke(value)
-        }
+    ): PrefSlot<String> = cachedSlot(
+        readBackend = { backend.getString(key, defValue) ?: defValue },
+        writeBackend = { value -> backend.putString(key, value) },
+        onChanged = onChanged
     )
 
     private fun <T> jsonSlot(
         key: String,
         type: Type,
         defProvider: () -> T,
+        onCacheWrite: (() -> Unit)? = null,
         onChanged: ((T) -> Unit)? = null
-    ): PrefSlot<T> = PrefSlot(
-        getter = {
-            synchronized(lock) {
-                val raw = backend.getString(key, null)
-                if (raw.isNullOrBlank()) {
-                    defProvider()
-                } else {
-                    runCatching {
-                        @Suppress("UNCHECKED_CAST")
-                        (gson.fromJson<T>(raw, type) ?: defProvider())
-                    }.getOrElse {
-                        val fallback = defProvider()
-                        runCatching { backend.putString(key, gson.toJson(fallback, type)) }
-                        fallback
-                    }
+    ): PrefSlot<T> = cachedSlot(
+        readBackend = {
+            val raw = backend.getString(key, null)
+            if (raw.isNullOrBlank()) {
+                defProvider()
+            } else {
+                runCatching {
+                    @Suppress("UNCHECKED_CAST")
+                    (gson.fromJson<T>(raw, type) ?: defProvider())
+                }.getOrElse {
+                    val fallback = defProvider()
+                    runCatching { backend.putString(key, gson.toJson(fallback, type)) }
+                    fallback
                 }
             }
         },
-        setter = { value ->
-            synchronized(lock) {
-                backend.putString(key, gson.toJson(value, type))
-            }
-            onChanged?.invoke(value)
-        }
+        writeBackend = { value ->
+            backend.putString(key, gson.toJson(value, type))
+        },
+        onCacheWrite = onCacheWrite,
+        onChanged = onChanged
     )
 
     val ignoredApps: PrefSlot<List<String>> = jsonSlot(
@@ -200,6 +254,7 @@ class Prefs(
         key = "customFDroidRepos",
         type = object : TypeToken<List<CustomFDroidRepo>>() {}.type,
         defProvider = { emptyList() },
+        onCacheWrite = { cachedCustomFDroidRepos = null },
         onChanged = { _customFDroidReposFlow.value = it }
     )
     private val _customFDroidReposFlow = MutableStateFlow(readCustomFDroidReposSafe())
@@ -209,6 +264,7 @@ class Prefs(
         key = "watchedApps",
         type = object : TypeToken<List<WatchedAppEntry>>() {}.type,
         defProvider = { emptyList() },
+        onCacheWrite = { cachedWatchedApps = null },
         onChanged = { _watchedAppsFlow.value = it }
     )
     private val _watchedAppsFlow = MutableStateFlow(readWatchedAppsSafe())
@@ -217,13 +273,15 @@ class Prefs(
     val incompatibleRepoSignatures: PrefSlot<Map<String, String>> = jsonSlot(
         key = "incompatibleRepoSignatures",
         type = object : TypeToken<Map<String, String>>() {}.type,
-        defProvider = { emptyMap() }
+        defProvider = { emptyMap() },
+        onCacheWrite = { cachedIncompatibleRepoSignatures = null }
     )
 
     val fdroidRepos: PrefSlot<List<FDroidRepoConfig>> = jsonSlot(
         key = "fdroidRepos",
         type = object : TypeToken<List<FDroidRepoConfig>>() {}.type,
         defProvider = { FDroidRepoConfig.defaultPresets() },
+        onCacheWrite = { cachedFDroidRepos = null },
         onChanged = { _fdroidReposFlow.value = it }
     )
     private val _fdroidReposFlow = MutableStateFlow(readFDroidReposSafe())
@@ -264,7 +322,8 @@ class Prefs(
     val pendingExternalUpdates: PrefSlot<Map<String, com.apkup.util.ExternalUpdateTracker.PendingExternalUpdate>> = jsonSlot(
         key = "pendingExternalUpdates",
         type = object : TypeToken<Map<String, com.apkup.util.ExternalUpdateTracker.PendingExternalUpdate>>() {}.type,
-        defProvider = { emptyMap() }
+        defProvider = { emptyMap() },
+        onCacheWrite = { cachedPendingExternalUpdates = null }
     )
 
     val lastInstalledUpdateSources: PrefSlot<Map<String, String>> = jsonSlot(
@@ -289,6 +348,7 @@ class Prefs(
         key = "customRepoBindings",
         type = object : TypeToken<Map<String, RepoBinding>>() {}.type,
         defProvider = { emptyMap() },
+        onCacheWrite = { cachedCustomRepoBindings = null },
         onChanged = { _customRepoBindingsFlow.value = it }
     )
     private val _customRepoBindingsFlow = MutableStateFlow(customRepoBindings.get())
@@ -298,6 +358,7 @@ class Prefs(
         key = "sourcePriorityOrder",
         type = object : TypeToken<List<String>>() {}.type,
         defProvider = { com.apkup.data.ui.SourcePriorityKeys.DEFAULT_ORDER },
+        onCacheWrite = { cachedSourcePriorityOrder = null },
         onChanged = { _sourcePriorityOrderFlow.value = com.apkup.data.ui.SourcePriorityKeys.normalizeOrder(it) }
     )
     private val _sourcePriorityOrderFlow = MutableStateFlow(readSourcePriorityOrderSafe())
@@ -307,6 +368,7 @@ class Prefs(
         key = "pinnedAppSources",
         type = object : TypeToken<Map<String, String>>() {}.type,
         defProvider = { emptyMap() },
+        onCacheWrite = { cachedPinnedAppSources = null },
         onChanged = { _pinnedAppSourcesFlow.value = it }
     )
     private val _pinnedAppSourcesFlow = MutableStateFlow(readPinnedAppSourcesSafe())
@@ -316,6 +378,7 @@ class Prefs(
         key = "manualAppSourceOverrides",
         type = object : TypeToken<Map<String, String>>() {}.type,
         defProvider = { emptyMap() },
+        onCacheWrite = { cachedManualAppSourceOverrides = null },
         onChanged = { _manualAppSourceOverridesFlow.value = it }
     )
     private val _manualAppSourceOverridesFlow = MutableStateFlow(readManualAppSourceOverridesSafe())
@@ -328,13 +391,15 @@ class Prefs(
     val preReleaseChannels: PrefSlot<List<String>> = jsonSlot(
         key = "preReleaseChannels",
         type = object : TypeToken<List<String>>() {}.type,
-        defProvider = { com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.DEFAULT.toList() }
+        defProvider = { com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.DEFAULT.toList() },
+        onCacheWrite = { cachedAllowedPreReleaseChannels = null }
     )
 
     val appPreReleaseOverrides: PrefSlot<Map<String, String>> = jsonSlot(
         key = "appPreReleaseOverrides",
         type = object : TypeToken<Map<String, String>>() {}.type,
         defProvider = { emptyMap() },
+        onCacheWrite = { cachedAppPreReleaseOverrides = null },
         onChanged = { _appPreReleaseOverridesFlow.value = it }
     )
     private val _appPreReleaseOverridesFlow = MutableStateFlow(readAppPreReleaseOverridesSafe())
@@ -361,7 +426,8 @@ class Prefs(
     val incompatibleVersionKeys: PrefSlot<List<String>> = jsonSlot(
         key = "incompatibleVersionKeys",
         type = object : TypeToken<List<String>>() {}.type,
-        defProvider = { emptyList() }
+        defProvider = { emptyList() },
+        onCacheWrite = { cachedIncompatibleVersionKeySet = null }
     )
 
     val enableBackgroundChecks: PrefSlot<Boolean> = booleanSlot("enableAlarm", defValue = true)
@@ -413,6 +479,7 @@ class Prefs(
     companion object {
         const val MAX_UPDATE_HISTORY_ENTRIES = 50
         private const val DEDUP_WINDOW_MILLIS = 5L * 60L * 1_000L
+        private val UNSET_CACHE = Any()
     }
 
     fun addIgnoredApp(packageName: String) = synchronized(lock) {
@@ -463,21 +530,30 @@ class Prefs(
 
     fun getFDroidRepos(): List<FDroidRepoConfig> = readFDroidReposSafe()
 
-    fun readFDroidReposSafe(): List<FDroidRepoConfig> = synchronized(lock) {
-        val stored = runCatching { fdroidRepos.get() }.getOrDefault(emptyList())
-        val presets = FDroidRepoConfig.defaultPresets()
-        if (stored.isEmpty()) return@synchronized presets
-        val byId = stored.associateBy { it.id }
-        val mergedBuiltIns = presets.map { preset ->
-            val existing = byId[preset.id]
-            if (existing != null) {
-                preset.copy(enabled = existing.enabled)
+    fun readFDroidReposSafe(): List<FDroidRepoConfig> {
+        cachedFDroidRepos?.let { return it }
+        return synchronized(lock) {
+            cachedFDroidRepos?.let { return@synchronized it }
+            val stored = runCatching { fdroidRepos.get() }.getOrDefault(emptyList())
+            val presets = FDroidRepoConfig.defaultPresets()
+            val resolved = if (stored.isEmpty()) {
+                presets
             } else {
-                preset
+                val byId = stored.associateBy { it.id }
+                val mergedBuiltIns = presets.map { preset ->
+                    val existing = byId[preset.id]
+                    if (existing != null) {
+                        preset.copy(enabled = existing.enabled)
+                    } else {
+                        preset
+                    }
+                }
+                val customs = stored.filter { !it.isBuiltIn && it.id.isNotBlank() && it.url.isNotBlank() }
+                mergedBuiltIns + customs
             }
+            cachedFDroidRepos = resolved
+            resolved
         }
-        val customs = stored.filter { !it.isBuiltIn && it.id.isNotBlank() && it.url.isNotBlank() }
-        mergedBuiltIns + customs
     }
 
     fun setFDroidRepoEnabled(repoId: String, enabled: Boolean) = synchronized(lock) {
@@ -774,11 +850,17 @@ class Prefs(
         }
     }
 
-    fun readCustomRepoBindingsSafe(): Map<String, RepoBinding> = synchronized(lock) {
-        runCatching { customRepoBindings.get() }.getOrElse {
-            val empty = emptyMap<String, RepoBinding>()
-            runCatching { customRepoBindings.put(empty) }
-            empty
+    fun readCustomRepoBindingsSafe(): Map<String, RepoBinding> {
+        cachedCustomRepoBindings?.let { return it }
+        return synchronized(lock) {
+            cachedCustomRepoBindings?.let { return@synchronized it }
+            val resolved = runCatching { customRepoBindings.get() }.getOrElse {
+                val empty = emptyMap<String, RepoBinding>()
+                runCatching { customRepoBindings.put(empty) }
+                empty
+            }
+            cachedCustomRepoBindings = resolved
+            resolved
         }
     }
 
@@ -799,10 +881,16 @@ class Prefs(
         }
     }
 
-    fun readIncompatibleRepoSignaturesSafe(): Map<String, String> = synchronized(lock) {
-        runCatching { incompatibleRepoSignatures.get() }
-            .getOrDefault(emptyMap())
-            .filter { (k, v) -> k.isNotBlank() && v.isNotBlank() }
+    fun readIncompatibleRepoSignaturesSafe(): Map<String, String> {
+        cachedIncompatibleRepoSignatures?.let { return it }
+        return synchronized(lock) {
+            cachedIncompatibleRepoSignatures?.let { return@synchronized it }
+            val resolved = runCatching { incompatibleRepoSignatures.get() }
+                .getOrDefault(emptyMap())
+                .filter { (k, v) -> k.isNotBlank() && v.isNotBlank() }
+            cachedIncompatibleRepoSignatures = resolved
+            resolved
+        }
     }
 
     fun writeIncompatibleRepoSignatures(entries: Map<String, String>) = synchronized(lock) {
@@ -810,30 +898,51 @@ class Prefs(
     }
 
     @Suppress("SENSELESS_COMPARISON")
-    fun readCustomFDroidReposSafe(): List<CustomFDroidRepo> = synchronized(lock) {
-        runCatching { customFDroidRepos.get() }
-            .getOrDefault(emptyList())
-            .filter { (it.baseUrl as String?)?.isNotBlank() == true }
+    private fun sanitizeCustomFDroidRepo(repo: CustomFDroidRepo): CustomFDroidRepo =
+        CustomFDroidRepo(
+            id = (repo.id as String?).orEmpty(),
+            name = (repo.name as String?).orEmpty(),
+            baseUrl = (repo.baseUrl as String?).orEmpty(),
+            fingerprint = (repo.fingerprint as String?).orEmpty(),
+            enabled = repo.enabled,
+            isTofuPinned = repo.isTofuPinned
+        )
+
+    @Suppress("SENSELESS_COMPARISON")
+    fun readCustomFDroidReposSafe(): List<CustomFDroidRepo> {
+        cachedCustomFDroidRepos?.let { return it }
+        return synchronized(lock) {
+            cachedCustomFDroidRepos?.let { return@synchronized it }
+            val resolved = runCatching { customFDroidRepos.get() }
+                .getOrDefault(emptyList())
+                .filter { (it.baseUrl as String?)?.isNotBlank() == true }
+                .map(::sanitizeCustomFDroidRepo)
+            cachedCustomFDroidRepos = resolved
+            resolved
+        }
     }
 
     @Suppress("SENSELESS_COMPARISON")
     fun writeCustomFDroidRepos(repos: List<CustomFDroidRepo>) = synchronized(lock) {
         val cleaned = repos
             .filter { (it.baseUrl as String?)?.isNotBlank() == true }
+            .map(::sanitizeCustomFDroidRepo)
             .distinctBy { it.normalizedBaseUrl().lowercase() }
         customFDroidRepos.put(cleaned)
     }
 
+    @Suppress("SENSELESS_COMPARISON")
     fun pinCustomFDroidRepoTofu(normalizedUrl: String, fingerprint: String): Boolean = synchronized(lock) {
         val cleanFp = FDroidRepoConfig.normalizeFingerprint(fingerprint)
         if (!FDroidRepoConfig.isValidSha256Fingerprint(cleanFp)) return@synchronized false
         val targetNorm = FDroidRepoConfig.normalizeRepoBaseUrl(normalizedUrl) ?: normalizedUrl.trim().trimEnd('/')
         var changed = false
-        val updated = readCustomFDroidReposSafe().map { repo ->
+        val updated = readCustomFDroidReposSafe().map { rawRepo ->
+            val repo = sanitizeCustomFDroidRepo(rawRepo)
             val repoNorm = FDroidRepoConfig.normalizeRepoBaseUrl(repo.normalizedBaseUrl())
                 ?: repo.normalizedBaseUrl().trimEnd('/')
             if (repoNorm.equals(targetNorm, ignoreCase = true) &&
-                FDroidRepoConfig.normalizeFingerprint((repo.fingerprint as String?).orEmpty()).isEmpty()
+                FDroidRepoConfig.normalizeFingerprint(repo.fingerprint).isEmpty()
             ) {
                 changed = true
                 repo.copy(fingerprint = cleanFp, isTofuPinned = true)
@@ -847,16 +956,39 @@ class Prefs(
         changed
     }
 
-    fun readWatchedAppsSafe(): List<WatchedAppEntry> = synchronized(lock) {
-        runCatching { watchedApps.get() }
-            .getOrDefault(emptyList())
-            .filter { it.packageName.isNotBlank() }
+    @Suppress("SENSELESS_COMPARISON")
+    private fun sanitizeWatchedAppEntry(entry: WatchedAppEntry): WatchedAppEntry =
+        WatchedAppEntry(
+            packageName = (entry.packageName as String?).orEmpty(),
+            appName = (entry.appName as String?).orEmpty(),
+            addedAtMillis = entry.addedAtMillis,
+            seenVersion = (entry.seenVersion as String?).orEmpty(),
+            seenVersionCode = entry.seenVersionCode
+        )
+
+    @Suppress("SENSELESS_COMPARISON")
+    fun readWatchedAppsSafe(): List<WatchedAppEntry> {
+        cachedWatchedApps?.let { return it }
+        return synchronized(lock) {
+            cachedWatchedApps?.let { return@synchronized it }
+            val resolved = runCatching { watchedApps.get() }
+                .getOrDefault(emptyList())
+                .filter { (it.packageName as String?)?.isNotBlank() == true }
+                .map(::sanitizeWatchedAppEntry)
+            cachedWatchedApps = resolved
+            resolved
+        }
     }
 
+    @Suppress("SENSELESS_COMPARISON")
     fun writeWatchedApps(entries: List<WatchedAppEntry>) = synchronized(lock) {
         val cleaned = entries
-            .filter { it.packageName.isNotBlank() }
-            .distinctBy { it.packageName.trim() }
+            .filter { (it.packageName as String?)?.isNotBlank() == true }
+            .map { entry ->
+                val safe = sanitizeWatchedAppEntry(entry)
+                safe.copy(packageName = safe.packageName.trim())
+            }
+            .distinctBy { it.packageName }
         watchedApps.put(cleaned)
     }
 
@@ -893,11 +1025,9 @@ class Prefs(
     }
 
     fun readSnoozedUpdatesSafe(nowMillis: Long = System.currentTimeMillis()): List<com.apkup.data.ui.SnoozedUpdateEntry> =
-        synchronized(lock) {
-            runCatching { snoozedUpdates.get() }
-                .getOrDefault(emptyList())
-                .filter { it.packageName.isNotBlank() && it.snoozeUntilMillis > nowMillis }
-        }
+        runCatching { snoozedUpdates.get() }
+            .getOrDefault(emptyList())
+            .filter { it.packageName.isNotBlank() && it.snoozeUntilMillis > nowMillis }
 
     fun snoozeUpdate(
         packageName: String,
@@ -938,27 +1068,39 @@ class Prefs(
         it.isActiveFor(packageName, versionCode, version, nowMillis)
     }
 
-    fun readSourcePriorityOrderSafe(): List<String> = synchronized(lock) {
-        val raw = runCatching { sourcePriorityOrder.get() }.getOrNull()
-        com.apkup.data.ui.SourcePriorityKeys.normalizeOrder(raw)
+    fun readSourcePriorityOrderSafe(): List<String> {
+        cachedSourcePriorityOrder?.let { return it }
+        return synchronized(lock) {
+            cachedSourcePriorityOrder?.let { return@synchronized it }
+            val raw = runCatching { sourcePriorityOrder.get() }.getOrNull()
+            val resolved = com.apkup.data.ui.SourcePriorityKeys.normalizeOrder(raw)
+            cachedSourcePriorityOrder = resolved
+            resolved
+        }
     }
 
     fun writeSourcePriorityOrder(order: List<String>) = synchronized(lock) {
         sourcePriorityOrder.put(com.apkup.data.ui.SourcePriorityKeys.normalizeOrder(order))
     }
 
-    fun readPinnedAppSourcesSafe(): Map<String, String> = synchronized(lock) {
-        runCatching { pinnedAppSources.get() }
-            .getOrDefault(emptyMap())
-            .filter { (pkg, key) ->
-                pkg.isNotBlank() && key in com.apkup.data.ui.SourcePriorityKeys.DEFAULT_ORDER
-            }
+    fun readPinnedAppSourcesSafe(): Map<String, String> {
+        cachedPinnedAppSources?.let { return it }
+        return synchronized(lock) {
+            cachedPinnedAppSources?.let { return@synchronized it }
+            val resolved = runCatching { pinnedAppSources.get() }
+                .getOrDefault(emptyMap())
+                .filter { (pkg, key) ->
+                    pkg.isNotBlank() && key in com.apkup.data.ui.SourcePriorityKeys.DEFAULT_ORDER
+                }
+            cachedPinnedAppSources = resolved
+            resolved
+        }
     }
 
-    fun getPinnedAppSource(packageName: String): String? = synchronized(lock) {
+    fun getPinnedAppSource(packageName: String): String? {
         val pkg = packageName.trim()
-        if (pkg.isBlank()) return@synchronized null
-        readPinnedAppSourcesSafe()[pkg]
+        if (pkg.isBlank()) return null
+        return readPinnedAppSourcesSafe()[pkg]
     }
 
     fun pinAppSource(packageName: String, sourceKey: String?) = synchronized(lock) {
@@ -976,13 +1118,19 @@ class Prefs(
         pinnedAppSources.put(current)
     }
 
-    fun readManualAppSourceOverridesSafe(): Map<String, String> = synchronized(lock) {
-        val validNames = com.apkup.data.ui.AppSourceSubFilter.entries.mapTo(HashSet()) { it.name }
-        runCatching { manualAppSourceOverrides.get() }
-            .getOrDefault(emptyMap())
-            .filter { (pkg, subName) ->
-                pkg.isNotBlank() && subName in validNames
-            }
+    fun readManualAppSourceOverridesSafe(): Map<String, String> {
+        cachedManualAppSourceOverrides?.let { return it }
+        return synchronized(lock) {
+            cachedManualAppSourceOverrides?.let { return@synchronized it }
+            val validNames = com.apkup.data.ui.AppSourceSubFilter.entries.mapTo(HashSet()) { it.name }
+            val resolved = runCatching { manualAppSourceOverrides.get() }
+                .getOrDefault(emptyMap())
+                .filter { (pkg, subName) ->
+                    pkg.isNotBlank() && subName in validNames
+                }
+            cachedManualAppSourceOverrides = resolved
+            resolved
+        }
     }
 
     fun setManualAppSourceOverride(packageName: String, subFilterName: String?) = synchronized(lock) {
@@ -1016,21 +1164,27 @@ class Prefs(
         writeWatchedApps(updated)
     }
 
-    fun readAppPreReleaseOverridesSafe(): Map<String, String> = synchronized(lock) {
-        runCatching { appPreReleaseOverrides.get() }
-            .getOrDefault(emptyMap())
-            .filter { (pkg, mode) ->
-                pkg.isNotBlank() && (
-                    mode == com.apkup.data.ui.PreReleaseOverride.ALLOW ||
-                        mode == com.apkup.data.ui.PreReleaseOverride.BLOCK
-                    )
-            }
+    fun readAppPreReleaseOverridesSafe(): Map<String, String> {
+        cachedAppPreReleaseOverrides?.let { return it }
+        return synchronized(lock) {
+            cachedAppPreReleaseOverrides?.let { return@synchronized it }
+            val resolved = runCatching { appPreReleaseOverrides.get() }
+                .getOrDefault(emptyMap())
+                .filter { (pkg, mode) ->
+                    pkg.isNotBlank() && (
+                        mode == com.apkup.data.ui.PreReleaseOverride.ALLOW ||
+                            mode == com.apkup.data.ui.PreReleaseOverride.BLOCK
+                        )
+                }
+            cachedAppPreReleaseOverrides = resolved
+            resolved
+        }
     }
 
-    fun getAppPreReleaseOverride(packageName: String): String = synchronized(lock) {
+    fun getAppPreReleaseOverride(packageName: String): String {
         val pkg = packageName.trim()
-        if (pkg.isBlank()) return@synchronized com.apkup.data.ui.PreReleaseOverride.DEFAULT
-        readAppPreReleaseOverridesSafe()[pkg] ?: com.apkup.data.ui.PreReleaseOverride.DEFAULT
+        if (pkg.isBlank()) return com.apkup.data.ui.PreReleaseOverride.DEFAULT
+        return readAppPreReleaseOverridesSafe()[pkg] ?: com.apkup.data.ui.PreReleaseOverride.DEFAULT
     }
 
     fun setAppPreReleaseOverride(packageName: String, overrideMode: String?) = synchronized(lock) {
@@ -1048,24 +1202,30 @@ class Prefs(
         appPreReleaseOverrides.put(current)
     }
 
-    fun shouldAllowPreReleases(packageName: String): Boolean = synchronized(lock) {
+    fun shouldAllowPreReleases(packageName: String): Boolean {
         val pkg = packageName.trim()
         if (pkg.isNotBlank()) {
             when (readAppPreReleaseOverridesSafe()[pkg]) {
-                com.apkup.data.ui.PreReleaseOverride.ALLOW -> return@synchronized true
-                com.apkup.data.ui.PreReleaseOverride.BLOCK -> return@synchronized false
+                com.apkup.data.ui.PreReleaseOverride.ALLOW -> return true
+                com.apkup.data.ui.PreReleaseOverride.BLOCK -> return false
             }
         }
-        runCatching { includePreReleasesGlobal.get() }.getOrDefault(false) &&
+        return runCatching { includePreReleasesGlobal.get() }.getOrDefault(false) &&
             readAllowedPreReleaseChannelsSafe().isNotEmpty()
     }
 
-    fun readAllowedPreReleaseChannelsSafe(): Set<String> = synchronized(lock) {
-        val valid = com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.ALL
-        runCatching { preReleaseChannels.get() }
-            .getOrDefault(com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.DEFAULT.toList())
-            .filter { it in valid }
-            .toSet()
+    fun readAllowedPreReleaseChannelsSafe(): Set<String> {
+        cachedAllowedPreReleaseChannels?.let { return it }
+        return synchronized(lock) {
+            cachedAllowedPreReleaseChannels?.let { return@synchronized it }
+            val valid = com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.ALL
+            val resolved = runCatching { preReleaseChannels.get() }
+                .getOrDefault(com.apkup.data.repomapping.ReleaseAssetFilter.PreReleaseChannel.DEFAULT.toList())
+                .filter { it in valid }
+                .toSet()
+            cachedAllowedPreReleaseChannels = resolved
+            resolved
+        }
     }
 
     fun setPreReleaseChannelEnabled(channel: String, enabled: Boolean) = synchronized(lock) {
@@ -1080,30 +1240,30 @@ class Prefs(
         packageName: String,
         versionOrTag: String,
         isPrereleaseFlag: Boolean = false
-    ): Boolean = synchronized(lock) {
+    ): Boolean {
         if (!com.apkup.data.repomapping.ReleaseAssetFilter.isPreReleaseVersion(versionOrTag, isPrereleaseFlag)) {
-            return@synchronized true
+            return true
         }
         val pkg = packageName.trim()
         if (pkg.isNotBlank()) {
             when (readAppPreReleaseOverridesSafe()[pkg]) {
-                com.apkup.data.ui.PreReleaseOverride.ALLOW -> return@synchronized true
-                com.apkup.data.ui.PreReleaseOverride.BLOCK -> return@synchronized false
+                com.apkup.data.ui.PreReleaseOverride.ALLOW -> return true
+                com.apkup.data.ui.PreReleaseOverride.BLOCK -> return false
             }
         }
         if (!runCatching { includePreReleasesGlobal.get() }.getOrDefault(false)) {
-            return@synchronized false
+            return false
         }
-        return@synchronized com.apkup.data.repomapping.ReleaseAssetFilter.isPreReleaseAllowedByChannels(
+        return com.apkup.data.repomapping.ReleaseAssetFilter.isPreReleaseAllowedByChannels(
             versionOrTag = versionOrTag,
             allowedChannels = readAllowedPreReleaseChannelsSafe(),
             isPrereleaseFlag = isPrereleaseFlag
         )
     }
 
-    fun hasAnyPreReleaseAllowed(): Boolean = synchronized(lock) {
-        if (runCatching { includePreReleasesGlobal.get() }.getOrDefault(false)) return@synchronized true
-        readAppPreReleaseOverridesSafe().values.any { it == com.apkup.data.ui.PreReleaseOverride.ALLOW }
+    fun hasAnyPreReleaseAllowed(): Boolean {
+        if (runCatching { includePreReleasesGlobal.get() }.getOrDefault(false)) return true
+        return readAppPreReleaseOverridesSafe().values.any { it == com.apkup.data.ui.PreReleaseOverride.ALLOW }
     }
 
     fun isUpdateWindowAllowedNow(nowMinuteOfDay: Int = currentMinuteOfDay()): Boolean = synchronized(lock) {
@@ -1141,12 +1301,17 @@ class Prefs(
         }
     }
 
-    fun readPendingExternalUpdatesSafe(): Map<String, com.apkup.util.ExternalUpdateTracker.PendingExternalUpdate> =
-        synchronized(lock) {
-            runCatching { pendingExternalUpdates.get() }
+    fun readPendingExternalUpdatesSafe(): Map<String, com.apkup.util.ExternalUpdateTracker.PendingExternalUpdate> {
+        cachedPendingExternalUpdates?.let { return it }
+        return synchronized(lock) {
+            cachedPendingExternalUpdates?.let { return@synchronized it }
+            val resolved = runCatching { pendingExternalUpdates.get() }
                 .getOrDefault(emptyMap())
                 .filter { (pkg, entry) -> pkg.isNotBlank() && entry.packageName.isNotBlank() }
+            cachedPendingExternalUpdates = resolved
+            resolved
         }
+    }
 
     fun writePendingExternalUpdates(
         entries: Map<String, com.apkup.util.ExternalUpdateTracker.PendingExternalUpdate>
@@ -1154,10 +1319,15 @@ class Prefs(
         pendingExternalUpdates.put(entries.filter { (pkg, entry) -> pkg.isNotBlank() && entry.packageName.isNotBlank() })
     }
 
-    fun isVersionMarkedIncompatible(packageName: String, versionCode: Long): Boolean = synchronized(lock) {
+    fun isVersionMarkedIncompatible(packageName: String, versionCode: Long): Boolean {
         val pkg = packageName.trim()
-        if (pkg.isBlank() || versionCode <= 0L) return@synchronized false
-        val key = "$pkg:$versionCode"
-        runCatching { incompatibleVersionKeys.get() }.getOrDefault(emptyList()).contains(key)
+        if (pkg.isBlank() || versionCode <= 0L) return false
+        val keySet = cachedIncompatibleVersionKeySet ?: synchronized(lock) {
+            cachedIncompatibleVersionKeySet ?: runCatching { incompatibleVersionKeys.get() }
+                .getOrDefault(emptyList())
+                .toHashSet()
+                .also { cachedIncompatibleVersionKeySet = it }
+        }
+        return "$pkg:$versionCode" in keySet
     }
 }
