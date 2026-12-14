@@ -3,8 +3,39 @@ name: Accessibility Audit
 on:
   pull_request:
     branches: [ main ]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'version.properties'
+      - 'website/**'
+      - 'docs/**'
+      - 'SECURITY.md'
+      - 'PRIVACY.md'
+      - 'ACCESSIBILITY.md'
+      - '.github/workflows/accessibility.yml'
   push:
     branches: [ main ]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'version.properties'
+      - 'website/**'
+      - 'docs/**'
+      - 'SECURITY.md'
+      - 'PRIVACY.md'
+      - 'ACCESSIBILITY.md'
+      - '.github/workflows/accessibility.yml'
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -14,9 +45,67 @@ permissions:
   contents: read
 
 jobs:
+  detect-changes:
+    name: Detect Changed Paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.filter.outputs.android }}
+      website: ${{ steps.filter.outputs.website }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify Changed Paths
+        id: filter
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "android=true" >> "$GITHUB_OUTPUT"
+            echo "website=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+            if git cat-file -e "$BASE^{commit}" 2>/dev/null && git cat-file -e "$HEAD^{commit}" 2>/dev/null; then
+              CHANGED=$(git diff --name-only "$BASE" "$HEAD")
+            else
+              CHANGED=$(git diff --name-only HEAD^1 HEAD 2>/dev/null || echo "")
+            fi
+          else
+            BEFORE="${{ github.event.before }}"
+            SHA="${{ github.sha }}"
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              echo "android=true" >> "$GITHUB_OUTPUT"
+              echo "website=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            CHANGED=$(git diff --name-only "$BEFORE" "$SHA")
+          fi
+
+          if printf '%s\n' "$CHANGED" | grep -Eq '^(app/|gradle/|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|gradlew(\.bat)?$|version\.properties$|\.github/workflows/accessibility\.yml$)'; then
+            echo "android=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "android=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if printf '%s\n' "$CHANGED" | grep -Eq '^(website/|docs/|app/src/main/assets/changelog/|SECURITY\.md$|PRIVACY\.md$|ACCESSIBILITY\.md$|\.github/workflows/accessibility\.yml$)'; then
+            echo "website=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "website=false" >> "$GITHUB_OUTPUT"
+          fi
+
   android-a11y:
     name: Android Lint & A11y Unit Tests
+    needs: detect-changes
+    if: needs.detect-changes.outputs.android == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,7 +132,10 @@ jobs:
 
   website-a11y:
     name: Website Build & WCAG HTML/Contrast Audit
+    needs: detect-changes
+    if: needs.detect-changes.outputs.website == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
