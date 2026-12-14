@@ -87,6 +87,23 @@ function auditTokens() {
     ['danger', 'danger-soft'],
   ];
 
+  // Explicit Wiki search token pairs: text contrast (>= 4.5:1 AA / >= 7.0:1 AAA)
+  // and non-text indicator contrast (>= 3.0:1 WCAG 1.4.11) across all four themes.
+  const wikiSearchTextPairs = [
+    { fg: 'accent-soft-ink', bg: 'accent-soft', usage: 'mark.wk-hit & .wiki-subnav a.is-search-active-sub' },
+    { fg: 'accent-ink', bg: 'accent', usage: 'mark.wk-hit.is-current & .wk-nav-badge' },
+    { fg: 'text', bg: 'surface-low', usage: '.wiki-nav-group.has-search-hits / .wiki-subnav a.has-search-hits' },
+    { fg: 'text', bg: 'surface', usage: '.wiki-nav-group.has-search-hits > summary & .wiki-nav-super.has-search-hits' },
+    { fg: 'text-muted', bg: 'surface-low', usage: '.no-search-hits nav links on --surface-low' },
+    { fg: 'text-muted', bg: 'surface', usage: '.no-search-hits nav items on --surface' },
+  ];
+
+  const wikiSearchNonTextPairs = [
+    { fg: 'accent', bg: 'bg', usage: 'mark.wk-hit.is-current focus/active ring on --bg' },
+    { fg: 'accent', bg: 'surface-low', usage: '.has-search-hits & .is-search-active-sub accent bar on --surface-low' },
+    { fg: 'accent', bg: 'surface', usage: '.has-search-hits summary/super accent bar on --surface' },
+  ];
+
   for (const [themeName, vars] of Object.entries(themes)) {
     const minRatio = themeName.startsWith('a11y-') ? 7.0 : 4.5;
     const levelLabel = minRatio >= 7.0 ? 'WCAG AAA' : 'WCAG AA';
@@ -102,6 +119,58 @@ function auditTokens() {
         );
       }
     }
+
+    for (const { fg, bg, usage } of wikiSearchTextPairs) {
+      if (!vars[fg] || !vars[bg]) {
+        errors.push(`tokens.css [${themeName}] (wiki search): Missing token --${fg} or --${bg} for ${usage}`);
+        continue;
+      }
+      const ratio = contrastRatio(vars[fg], vars[bg]);
+      if (ratio < minRatio) {
+        errors.push(
+          `tokens.css [${themeName}] (wiki search ${usage}): --${fg} (${vars[fg]}) on --${bg} (${vars[bg]}) = ${ratio.toFixed(2)}:1 (< ${minRatio}:1 ${levelLabel})`
+        );
+      }
+    }
+
+    for (const { fg, bg, usage } of wikiSearchNonTextPairs) {
+      if (!vars[fg] || !vars[bg]) {
+        errors.push(`tokens.css [${themeName}] (wiki search non-text): Missing token --${fg} or --${bg} for ${usage}`);
+        continue;
+      }
+      const ratio = contrastRatio(vars[fg], vars[bg]);
+      if (ratio < 3.0) {
+        errors.push(
+          `tokens.css [${themeName}] (wiki search non-text ${usage}): --${fg} (${vars[fg]}) on --${bg} (${vars[bg]}) = ${ratio.toFixed(2)}:1 (< 3.0:1 WCAG 1.4.11)`
+        );
+      }
+    }
+  }
+}
+
+function checkWikiSearchStyles() {
+  const wikiPagePath = join(srcDir, 'views', 'WikiPage.astro');
+  const content = readFileSync(wikiPagePath, 'utf8');
+  const styleBlocks = content.match(/<style[\s\S]*?<\/style>/g) || [];
+  const css = styleBlocks.join('\n');
+
+  const noHitOpacityRe = /\.no-search-hits[^{]*\{[^}]*\bopacity\s*:\s*([0-9.]+)/gi;
+  let m;
+  while ((m = noHitOpacityRe.exec(css)) !== null) {
+    const val = parseFloat(m[1]);
+    if (!Number.isNaN(val) && val < 1) {
+      errors.push(`src/views/WikiPage.astro: .no-search-hits lowers opacity to ${val} (breaks WCAG 1.4.3 contrast)`);
+    }
+  }
+
+  const markHitMatch = css.match(/mark\.wk-hit\s*\{([^}]*)\}/);
+  if (!markHitMatch || !/var\(--accent-soft\)/.test(markHitMatch[1]) || !/var\(--accent-soft-ink\)/.test(markHitMatch[1])) {
+    errors.push('src/views/WikiPage.astro: mark.wk-hit must use var(--accent-soft) and var(--accent-soft-ink)');
+  }
+
+  const currentHitMatch = css.match(/mark\.wk-hit\.is-current\s*\{([^}]*)\}/);
+  if (!currentHitMatch || !/var\(--accent\)/.test(currentHitMatch[1]) || !/var\(--accent-ink\)/.test(currentHitMatch[1])) {
+    errors.push('src/views/WikiPage.astro: mark.wk-hit.is-current must use var(--accent) and var(--accent-ink)');
   }
 }
 
@@ -269,6 +338,7 @@ function auditHtmlFiles() {
 }
 
 auditTokens();
+checkWikiSearchStyles();
 checkScopedThemeSelectors();
 checkInfiniteAnimations();
 const htmlCount = auditHtmlFiles();

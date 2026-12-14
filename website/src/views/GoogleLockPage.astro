@@ -496,7 +496,21 @@ const lockSchema = {
         });
         if (countEl) countEl.textContent = doneCount + ' / 4';
         if (fillEl) fillEl.style.width = (doneCount * 25) + '%';
-        if (resetBtn) resetBtn.hidden = doneCount < 4;
+        if (resetBtn) {
+          if (doneCount < 4) {
+            if (window.__apkupHideWithFocus) {
+              window.__apkupHideWithFocus(
+                resetBtn,
+                function () { resetBtn.hidden = true; },
+                [document.getElementById('kao-step1-badge'), document.getElementById('sl-lock-steps')]
+              );
+            } else {
+              resetBtn.hidden = true;
+            }
+          } else {
+            resetBtn.hidden = false;
+          }
+        }
         try { localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(stepState)); } catch (e) {}
       }
 
@@ -588,8 +602,30 @@ const lockSchema = {
       var heroVisible = true;
       var stepsVisible = false;
       function syncVisibility() {
-        jumpBtn.hidden = heroVisible || stepsVisible;
+        var shouldHide = heroVisible || stepsVisible;
+        if (shouldHide) {
+          if (window.__apkupHideWithFocus) {
+            window.__apkupHideWithFocus(
+              jumpBtn,
+              function () { jumpBtn.hidden = true; },
+              [stepsHeading, document.getElementById('kao-step1-badge')],
+              { preventScroll: true }
+            );
+          } else {
+            jumpBtn.hidden = true;
+          }
+        } else {
+          jumpBtn.hidden = false;
+        }
       }
+
+      jumpBtn.addEventListener('click', function () {
+        if (window.__apkupFocusTarget) {
+          if (!window.__apkupFocusTarget(stepsHeading, { preventScroll: true })) {
+            window.__apkupFocusTarget(document.getElementById('kao-step1-badge'), { preventScroll: true });
+          }
+        }
+      });
 
       new IntersectionObserver(function (entries) {
         heroVisible = entries[0].isIntersecting;

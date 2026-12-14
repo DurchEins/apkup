@@ -67,7 +67,24 @@ const lockUrl = localePath(lang, 'sideloading/google-lock/');
     } catch (e) {}
     if (dismiss) {
       dismiss.addEventListener('click', function () {
-        banner.hidden = true;
+        var hideBanner = function () {
+          banner.hidden = true;
+        };
+        if (window.__apkupHideWithFocus) {
+          window.__apkupHideWithFocus(
+            banner,
+            hideBanner,
+            [
+              document.querySelector('.site-header .brand'),
+              document.querySelector('.site-header a, .site-header button'),
+              document.getElementById('main-content'),
+              document.querySelector('.skip-link'),
+            ],
+            { preventScroll: true }
+          );
+        } else {
+          hideBanner();
+        }
         try {
           sessionStorage.setItem('apkup-kao-dismissed', '1');
         } catch (e) {}

@@ -327,14 +327,27 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
 
     var mobileTocBtn = document.getElementById('wiki-mobile-toc-btn');
     var sidebarEl = document.querySelector('.wiki-sidebar');
+    var navCardEl = document.getElementById('wiki-nav-card');
 
-    if (mobileTocBtn && sidebarEl) {
-      function closeMobileToc(focusBtn) {
-        if (!sidebarEl.classList.contains('is-mobile-open')) return;
+    function closeMobileTocWithTarget(target, forceFocusBtn) {
+      if (!mobileTocBtn || !sidebarEl || !sidebarEl.classList.contains('is-mobile-open')) return;
+      var hideDrawer = function () {
         sidebarEl.classList.remove('is-mobile-open');
         mobileTocBtn.setAttribute('aria-expanded', 'false');
-        if (focusBtn) mobileTocBtn.focus();
+      };
+      var targets = target ? [target, mobileTocBtn] : [mobileTocBtn];
+      if (window.__apkupHideWithFocus) {
+        window.__apkupHideWithFocus(navCardEl || sidebarEl, hideDrawer, targets);
+        if (forceFocusBtn && document.activeElement !== mobileTocBtn && window.__apkupFocusTarget) {
+          window.__apkupFocusTarget(mobileTocBtn);
+        }
+      } else {
+        hideDrawer();
+        if (forceFocusBtn) mobileTocBtn.focus();
       }
+    }
+
+    if (mobileTocBtn && sidebarEl) {
       mobileTocBtn.addEventListener('click', function () {
         var open = sidebarEl.classList.toggle('is-mobile-open');
         mobileTocBtn.setAttribute('aria-expanded', String(open));
@@ -342,7 +355,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && sidebarEl.classList.contains('is-mobile-open')) {
           e.preventDefault();
-          closeMobileToc(true);
+          closeMobileTocWithTarget(mobileTocBtn, true);
         }
       });
     }
@@ -350,11 +363,9 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     document.querySelectorAll('[data-wiki-chapter-link], [data-wiki-jump]').forEach(function (link) {
       link.addEventListener('click', function () {
         var slug = link.getAttribute('data-wiki-chapter-link') || link.getAttribute('data-wiki-jump');
+        var target = slug ? document.getElementById('doc-' + slug) : null;
         if (slug) setActiveNav(slug, true);
-        if (sidebarEl && mobileTocBtn) {
-          sidebarEl.classList.remove('is-mobile-open');
-          mobileTocBtn.setAttribute('aria-expanded', 'false');
-        }
+        closeMobileTocWithTarget(target, false);
       });
     });
 
@@ -362,13 +373,15 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
       subLink.addEventListener('click', function () {
         var targetId = subLink.getAttribute('data-wiki-sub');
         var target = targetId ? document.getElementById(targetId) : null;
-        if (target && target.tagName === 'DETAILS') {
-          target.open = true;
+        if (target) {
+          if (target.tagName === 'DETAILS') {
+            target.open = true;
+          } else if (target.closest) {
+            var parentDetails = target.closest('details');
+            if (parentDetails) parentDetails.open = true;
+          }
         }
-        if (sidebarEl && mobileTocBtn) {
-          sidebarEl.classList.remove('is-mobile-open');
-          mobileTocBtn.setAttribute('aria-expanded', 'false');
-        }
+        closeMobileTocWithTarget(target, false);
       });
     });
 
@@ -817,19 +830,21 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
   }
 
   mark.wk-hit {
-    background: rgba(245, 158, 11, 0.28);
-    color: inherit;
+    background: var(--accent-soft);
+    color: var(--accent-soft-ink);
     border-radius: 4px;
     padding: 0 3px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
   }
 
   mark.wk-hit.is-current {
-    background: #f97316;
-    color: #18120b;
+    background: var(--accent);
+    color: var(--accent-ink);
     font-weight: 700;
     border-radius: 5px;
     padding: 1px 5px;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 14px rgba(249, 115, 22, 0.7);
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -840,19 +855,23 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
 
   @keyframes wkHitPulse {
     0% {
-      box-shadow: 0 0 0 6px rgba(249, 115, 22, 0.65), 0 0 20px rgba(249, 115, 22, 0.85);
+      box-shadow: 0 0 0 2px var(--bg), 0 0 0 6px var(--accent);
     }
     100% {
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 14px rgba(249, 115, 22, 0.7);
+      box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
     }
-  }
-
-  .wiki-nav-group.no-search-hits {
-    opacity: 0.38;
   }
 
   .wiki-nav-group.has-search-hits > summary {
-    border-color: rgba(245, 158, 11, 0.4);
+    border-inline-start: 3px solid var(--accent);
+    font-weight: 700;
+  }
+
+  .wiki-nav-group.has-search-hits > summary:not(.is-active) {
+    background: var(--surface);
+    border-color: var(--outline-strong);
+    border-inline-start-color: var(--accent);
+    color: var(--text);
   }
 
   .wiki-subnav a {
@@ -862,20 +881,19 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     gap: 8px;
   }
 
-  .wiki-subnav a.no-search-hits {
-    opacity: 0.42;
+  .wiki-subnav li a.has-search-hits {
+    color: var(--text);
+    font-weight: 700;
+    border-inline-start: 2px solid var(--accent);
+    padding-inline-start: 8px;
   }
 
-  .wiki-subnav a.has-search-hits {
-    color: var(--text);
-    font-weight: 600;
-  }
-
-  .wiki-subnav a.is-search-active-sub {
-    background: rgba(249, 115, 22, 0.16);
-    border-left: 3px solid #f97316;
-    padding-left: 9px;
-    color: var(--text);
+  .wiki-subnav li a.is-search-active-sub,
+  .wiki-subnav li.is-l2 a.is-search-active-sub {
+    background: var(--accent-soft);
+    border-inline-start: 3px solid var(--accent);
+    padding-inline-start: 9px;
+    color: var(--accent-soft-ink);
     font-weight: 700;
     border-radius: 6px;
   }
@@ -883,8 +901,8 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
   .wk-nav-badge {
     padding: 1px 7px;
     border-radius: 999px;
-    background: var(--accent-soft);
-    color: var(--accent-soft-ink);
+    background: var(--accent);
+    color: var(--accent-ink);
     font-size: 0.7rem;
     font-weight: 700;
     flex-shrink: 0;
@@ -893,6 +911,27 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
   .wk-nav-badge.is-sub {
     font-size: 0.66rem;
     padding: 0 6px;
+  }
+
+  @media (forced-colors: active) {
+    mark.wk-hit {
+      background: Mark;
+      color: MarkText;
+      outline: 1px solid CanvasText;
+    }
+
+    mark.wk-hit.is-current {
+      background: Highlight;
+      color: HighlightText;
+      outline: 2px solid CanvasText;
+      box-shadow: none;
+    }
+
+    .wiki-nav-group.has-search-hits > summary,
+    .wiki-nav-super.has-search-hits > .wiki-super-btn,
+    .wiki-subnav li a.is-search-active-sub {
+      border-inline-start: 3px solid Highlight;
+    }
   }
 
   .wiki-layout {
@@ -1004,15 +1043,12 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
   }
 
   .wiki-nav-super[open] > .wiki-super-btn {
-    border-color: rgba(245, 158, 11, 0.35);
+    border-color: var(--outline-strong);
   }
 
   .wiki-nav-super.has-search-hits > .wiki-super-btn {
-    border-color: rgba(245, 158, 11, 0.4);
-  }
-
-  .wiki-nav-super.no-search-hits {
-    opacity: 0.38;
+    border-color: var(--outline-strong);
+    border-inline-start: 3px solid var(--accent);
   }
 
   .wiki-nav-super-body {
@@ -1078,7 +1114,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
   .wiki-tab-btn.is-active {
     background: var(--accent-soft);
     color: var(--accent-soft-ink);
-    border-color: rgba(245, 158, 11, 0.35);
+    border-color: var(--accent);
     font-weight: 700;
   }
 

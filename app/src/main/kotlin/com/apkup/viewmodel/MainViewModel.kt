@@ -16,10 +16,13 @@ import com.apkup.data.selfupdate.SelfUpdateInfo
 import com.apkup.data.selfupdate.SelfUpdateState
 import com.apkup.data.snack.SnackVisualType
 import com.apkup.data.snack.TextSnack
+import com.apkup.data.ui.AppInstallStatus
+import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.Screen
 import com.apkup.prefs.Prefs
 import com.apkup.repository.SelfUpdateRepository
 import com.apkup.util.Downloader
+import com.apkup.util.InstallLog
 import com.apkup.util.InstallPart
 import com.apkup.util.SessionInstaller
 import com.apkup.util.SnackBar
@@ -27,12 +30,15 @@ import com.apkup.util.Stringer
 import com.apkup.util.UpdatesNotification
 import com.apkup.worker.UpdatesWorker
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 
@@ -51,7 +57,8 @@ class MainViewModel(
     private val downloader: Downloader? = null,
     private val sessionInstaller: SessionInstaller? = null,
     private val snackBar: SnackBar? = null,
-    private val stringer: Stringer? = null
+    private val stringer: Stringer? = null,
+    private val installLog: InstallLog? = null
 ) : ViewModel() {
     val screens = listOf(Screen.Apps, Screen.Updates, Screen.Settings)
 
@@ -210,6 +217,9 @@ class MainViewModel(
         _selfUpdateState.value = SelfUpdateState.Downloading(info, 0)
         var downloadedBytes = 0L
         val totalBytes = info.apkSize
+        var inInstallPhase = false
+        var statusCollectorJob: kotlinx.coroutines.Job? = null
+        var statusDeferred: CompletableDeferred<AppInstallStatus>? = null
 
         try {
             val success = dl.downloadToFile(info.downloadUrl, targetFile, callTag = "self_update") { chunk ->
@@ -222,6 +232,7 @@ class MainViewModel(
                 throw IOException("Self-update APK download failed or resulted in empty file.")
             }
 
+            inInstallPhase = true
             _selfUpdateState.value = SelfUpdateState.Installing(info)
             val selfUpdateInstallId = "${appCtx.packageName}.selfupdate".hashCode()
             val parts = listOf(
@@ -233,29 +244,65 @@ class MainViewModel(
                     openStream = { targetFile.inputStream() }
                 )
             )
-            val installed = inst.installParts(selfUpdateInstallId, appCtx.packageName, parts)
-            _selfUpdateState.value = SelfUpdateState.Idle
-            if (!installed) {
-                val errMsg = stringer?.get(R.string.self_update_error)
-                    ?: runCatching { appCtx.getString(R.string.self_update_error) }.getOrNull()
-                    ?: "Self-update installation failed"
-                snackBar?.snackBar(
-                    viewModelScope,
-                    TextSnack(errMsg, visualType = SnackVisualType.ERROR)
+
+            installLog?.let { log ->
+                val deferred = CompletableDeferred<AppInstallStatus>()
+                statusDeferred = deferred
+                statusCollectorJob = launch(start = CoroutineStart.UNDISPATCHED) {
+                    log.status().collect { status ->
+                        if (status.id == selfUpdateInstallId) {
+                            deferred.complete(status)
+                        }
+                    }
+                }
+            }
+
+            val installed = inst.installParts(
+                id = selfUpdateInstallId,
+                packageName = appCtx.packageName,
+                parts = parts,
+                isSelfUpdate = true
+            )
+            if (installed) {
+                _selfUpdateState.value = SelfUpdateState.Idle
+            } else {
+                val capturedStatus = statusDeferred?.let { deferred ->
+                    if (deferred.isCompleted) deferred.getCompleted() else withTimeoutOrNull(200L) { deferred.await() }
+                }
+                _selfUpdateState.value = SelfUpdateState.InstallFailed(
+                    info = info,
+                    reason = capturedStatus?.failureReason ?: InstallFailureReason.GENERIC,
+                    userMessage = capturedStatus?.userMessage?.takeIf { it.isNotBlank() },
+                    technicalDetail = capturedStatus?.technicalDetail?.takeIf { it.isNotBlank() },
+                    isDownloadFailure = false
                 )
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.e("MainViewModel", "Failed to download/install self update", e)
-            _selfUpdateState.value = SelfUpdateState.Idle
-            val errMsg = stringer?.get(R.string.self_update_error)
-                ?: runCatching { appCtx.getString(R.string.self_update_error) }.getOrNull()
-                ?: "Could not check or download ApkUp update."
-            snackBar?.snackBar(
-                viewModelScope,
-                TextSnack(errMsg, visualType = SnackVisualType.ERROR)
+            val capturedStatus = if (inInstallPhase) {
+                statusDeferred?.let { deferred ->
+                    if (deferred.isCompleted) deferred.getCompleted() else withTimeoutOrNull(200L) { deferred.await() }
+                }
+            } else {
+                null
+            }
+            val fallbackUserMessage = if (!inInstallPhase) {
+                stringer?.get(R.string.self_update_error)
+                    ?: runCatching { appCtx.getString(R.string.self_update_error) }.getOrNull()
+            } else {
+                capturedStatus?.userMessage?.takeIf { it.isNotBlank() }
+            }
+            _selfUpdateState.value = SelfUpdateState.InstallFailed(
+                info = info,
+                reason = capturedStatus?.failureReason ?: InstallFailureReason.GENERIC,
+                userMessage = fallbackUserMessage,
+                technicalDetail = capturedStatus?.technicalDetail?.takeIf { it.isNotBlank() }
+                    ?: e.message?.takeIf { it.isNotBlank() },
+                isDownloadFailure = !inInstallPhase
             )
         } finally {
+            statusCollectorJob?.cancel()
             runCatching { stagingDir.deleteRecursively() }
         }
     }
@@ -289,6 +336,7 @@ class MainViewModel(
         val firstLaunch = prefs.ensureFirstLaunchTimestamp(nowMillis)
         val isBlocking = _showChangelogSheet.value ||
             _selfUpdateState.value is SelfUpdateState.Available ||
+            _selfUpdateState.value is SelfUpdateState.InstallFailed ||
             !prefs.hasCompletedOnboarding.get()
         _showSupportPrompt.value = com.apkup.util.SupportPromptPolicy.shouldShowSupportPrompt(
             hasCompletedOnboarding = prefs.hasCompletedOnboarding.get(),
