@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 class UpdatesRepository(
@@ -142,26 +144,63 @@ class UpdatesRepository(
             })
         }
 
-        val sourceResults = mutableListOf<SourceUpdateResult<AppUpdate>>()
         val activeSourceLabels = sourceChecks.joinToString(", ") { it.first }
         if (BuildConfig.DEBUG) {
             Log.d("UpdatesRepository", "Starting update check across active sources ($activeSourceLabels) for ${appsToCheck.size} apps")
         }
         AppJournal.record("Updates", "Started update check (${appsToCheck.size} apps, sources: $activeSourceLabels)")
+        val completedSourceCount = runSourceChecks(
+            appsToCheck = appsToCheck,
+            sourceChecks = sourceChecks,
+            emit = { send(it) }
+        )
+        if (BuildConfig.DEBUG) {
+            Log.d(
+                "UpdatesRepository",
+                "Update check completed: ${installedApps.size} installed app(s), " +
+                    "$completedSourceCount source(s), app scan ${appLoadDuration?.let { "$it ms" } ?: "shared"}, " +
+                    "total ${SystemClock.elapsedRealtime() - checkStartedAt} ms"
+            )
+        }
+    }.flowOn(Dispatchers.IO)
+
+    internal suspend fun runSourceChecks(
+        appsToCheck: List<AppInstalled>,
+        sourceChecks: List<Pair<String, suspend (suspend (List<String>) -> Unit) -> SourceUpdateResult<AppUpdate>>>,
+        emit: suspend (UpdateCheckResult<AppUpdate>) -> Unit,
+        onSnapshotRecomputed: () -> Unit = {}
+    ): Int {
         if (sourceChecks.isEmpty()) {
             val emptyResult = UpdateCheckResult<AppUpdate>(emptyList(), successfulRequests = 0, failedRequests = 0)
             saveSnapshotToCache(emptyResult)
-            send(emptyResult)
-        } else coroutineScope {
+            emit(emptyResult)
+            return 0
+        }
+
+        val sourceResults = mutableListOf<SourceUpdateResult<AppUpdate>>()
+        coroutineScope {
             val packageNames = appsToCheck.getPackageNames()
             val progressTracker = UpdateCheckProgressTracker(packageNames, sourceChecks.map { it.first })
-            val sourceResultsLock = Any()
+            val totalApps = progressTracker.totalApps
+            val totalAppsOrNull = totalApps.takeIf { it > 0 }
+
+            // Scan-invariant lookup structures computed once per scan instead of per emission.
             val pinnedSources = prefs.readPinnedAppSourcesSafe()
-            val priorityOrder = prefs.readSourcePriorityOrderSafe()
+            val normalizedPriorityOrder = SourcePriorityKeys.normalizeOrder(prefs.readSourcePriorityOrderSafe())
+            val normalizedPriorityScores = buildSourcePriorityScoreMap(normalizedPriorityOrder)
+            val shortHashesByPackage = appsToCheck.associate { it.packageName to it.shortSha256 }
             val prioritySelector: (AppUpdate) -> Int = { candidate ->
-                computeUpdateSourcePriority(candidate, repoMappingManager, pinnedSources, priorityOrder)
+                computeUpdateSourcePriority(
+                    update = candidate,
+                    repoMappingManager = repoMappingManager,
+                    pinnedSources = pinnedSources,
+                    sourcePriorityOrder = normalizedPriorityOrder,
+                    preNormalizedPriorityScores = normalizedPriorityScores
+                )
             }
-            fun currentResult(isChecking: Boolean): UpdateCheckResult<AppUpdate> = synchronized(sourceResultsLock) {
+
+            fun computeCombinedSnapshot(): UpdateCheckResult<AppUpdate> {
+                onSnapshotRecomputed()
                 val watchedByPkg = prefs.readWatchedAppsSafe().associateBy { it.packageName }
                 val filteredResults = sourceResults.map { sourceResult ->
                     sourceResult.copy(
@@ -186,7 +225,6 @@ class UpdatesRepository(
                     versionCode = AppUpdate::versionCode,
                     sourcePriority = prioritySelector
                 )
-                val shortHashesByPackage = appsToCheck.associate { it.packageName to it.shortSha256 }
                 val enrichedUpdates = enrichWithSourceAlternatives(
                     primaryUpdates = combined.updates,
                     allCandidates = filteredResults.flatMap { it.updates },
@@ -199,26 +237,56 @@ class UpdatesRepository(
                         update
                     }
                 }
-                val totalApps = progressTracker.totalApps
-                val checkedApps = progressTracker.checkedApps()
-                val visibleCheckedApps = visibleCheckedApps(checkedApps, totalApps, isChecking)
-                combined.copy(
-                    updates = enrichedUpdates,
-                    isChecking = isChecking,
-                    checkedApps = visibleCheckedApps,
-                    totalApps = totalApps.takeIf { it > 0 },
-                    activeSourceName = if (isChecking) progressTracker.activeSourceName() else null
-                )
+                return combined.copy(updates = enrichedUpdates)
             }
 
-            if (progressTracker.totalApps > 0) send(currentResult(isChecking = true))
+            val emitMutex = Mutex()
+            val initialVisibleChecked = visibleCheckedApps(progressTracker.checkedApps(), totalApps, isChecking = true)
+            val initialActiveSource = progressTracker.activeSourceName()
+            var latestSourceSnapshot = computeCombinedSnapshot().copy(
+                isChecking = true,
+                checkedApps = initialVisibleChecked,
+                totalApps = totalAppsOrNull,
+                activeSourceName = initialActiveSource
+            )
+            var lastEmittedVisibleCheckedApps: Int? = if (totalApps > 0) initialVisibleChecked else null
+            var lastEmittedActiveSourceName: String? = if (totalApps > 0) initialActiveSource else null
+            var scanFinished = false
+
+            if (totalApps > 0) {
+                emit(latestSourceSnapshot)
+            }
+
             val pending = sourceChecks.map { (sourceName, check) ->
                 async {
                     val sourceStartedAt = SystemClock.elapsedRealtime()
                     val result = captureUpdateSourceCheck({
                         check { batch ->
                             progressTracker.markBatchSucceeded(sourceName, batch)
-                            send(currentResult(isChecking = true))
+                            emitMutex.withLock {
+                                if (scanFinished) return@withLock
+                                val visibleChecked = visibleCheckedApps(
+                                    checkedApps = progressTracker.checkedApps(),
+                                    totalApps = totalApps,
+                                    isChecking = true
+                                )
+                                val activeSource = progressTracker.activeSourceName()
+                                if (
+                                    visibleChecked == lastEmittedVisibleCheckedApps &&
+                                    activeSource == lastEmittedActiveSourceName
+                                ) {
+                                    return@withLock
+                                }
+                                lastEmittedVisibleCheckedApps = visibleChecked
+                                lastEmittedActiveSourceName = activeSource
+                                val progressSnapshot = latestSourceSnapshot.copy(
+                                    isChecking = true,
+                                    checkedApps = visibleChecked,
+                                    totalApps = totalAppsOrNull,
+                                    activeSourceName = activeSource
+                                )
+                                emit(progressSnapshot)
+                            }
                         }
                     }) { exception ->
                         val failure = when (exception) {
@@ -255,24 +323,56 @@ class UpdatesRepository(
                 val (completed, result) = awaitNextCompleted(pending)
                 pending.remove(completed)
                 progressTracker.markSourceFinished(result.first)
-                synchronized(sourceResultsLock) { sourceResults += result.second }
+                sourceResults += result.second
                 val isStillChecking = pending.isNotEmpty()
-                val nextResult = currentResult(isChecking = isStillChecking)
-                if (!isStillChecking && !nextResult.isCompleteFailure) {
-                    saveSnapshotToCache(nextResult)
+                // Heavy snapshot recomputation runs outside emitMutex so parallel batch callbacks are never blocked.
+                val recomputedBase = computeCombinedSnapshot()
+                if (!isStillChecking) {
+                    val finalVisibleChecked = visibleCheckedApps(
+                        checkedApps = progressTracker.checkedApps(),
+                        totalApps = totalApps,
+                        isChecking = false
+                    )
+                    val finalResult = recomputedBase.copy(
+                        isChecking = false,
+                        checkedApps = finalVisibleChecked,
+                        totalApps = totalAppsOrNull,
+                        activeSourceName = null
+                    )
+                    if (!finalResult.isCompleteFailure) {
+                        saveSnapshotToCache(finalResult)
+                    }
+                    emitMutex.withLock {
+                        latestSourceSnapshot = finalResult
+                        lastEmittedVisibleCheckedApps = finalVisibleChecked
+                        lastEmittedActiveSourceName = null
+                        scanFinished = true
+                        emit(finalResult)
+                    }
+                } else {
+                    emitMutex.withLock {
+                        val visibleChecked = visibleCheckedApps(
+                            checkedApps = progressTracker.checkedApps(),
+                            totalApps = totalApps,
+                            isChecking = true
+                        )
+                        val activeSource = progressTracker.activeSourceName()
+                        val nextResult = recomputedBase.copy(
+                            isChecking = true,
+                            checkedApps = visibleChecked,
+                            totalApps = totalAppsOrNull,
+                            activeSourceName = activeSource
+                        )
+                        latestSourceSnapshot = nextResult
+                        lastEmittedVisibleCheckedApps = visibleChecked
+                        lastEmittedActiveSourceName = activeSource
+                        emit(nextResult)
+                    }
                 }
-                send(nextResult)
             }
         }
-        if (BuildConfig.DEBUG) {
-            Log.d(
-                "UpdatesRepository",
-                "Update check completed: ${installedApps.size} installed app(s), " +
-                    "${sourceResults.size} source(s), app scan ${appLoadDuration?.let { "$it ms" } ?: "shared"}, " +
-                    "total ${SystemClock.elapsedRealtime() - checkStartedAt} ms"
-            )
-        }
-    }.flowOn(Dispatchers.IO)
+        return sourceResults.size
+    }
 
     internal fun saveSnapshotToCache(
         result: UpdateCheckResult<AppUpdate>,
@@ -408,7 +508,8 @@ internal fun computeUpdateSourcePriority(
     update: AppUpdate,
     repoMappingManager: RepoMappingManager? = null,
     pinnedSources: Map<String, String> = emptyMap(),
-    sourcePriorityOrder: List<String> = SourcePriorityKeys.DEFAULT_ORDER
+    sourcePriorityOrder: List<String> = SourcePriorityKeys.DEFAULT_ORDER,
+    preNormalizedPriorityScores: Map<String, Int>? = null
 ): Int {
     val pinnedKey = pinnedSources[update.packageName]
     if (pinnedKey != null && pinnedKey == SourcePriorityKeys.fromSource(update.source)) {
@@ -441,7 +542,18 @@ internal fun computeUpdateSourcePriority(
         else -> Unit
     }
 
+    if (preNormalizedPriorityScores != null) {
+        return preNormalizedPriorityScores[SourcePriorityKeys.fromSource(update.source)] ?: 2
+    }
     return defaultSourcePriority(update, sourcePriorityOrder)
+}
+
+internal fun buildSourcePriorityScoreMap(
+    normalizedPriorityOrder: List<String>
+): Map<String, Int> = buildMap(normalizedPriorityOrder.size) {
+    normalizedPriorityOrder.forEachIndexed { index, key ->
+        put(key, normalizedPriorityOrder.size - 1 - index)
+    }
 }
 
 internal fun defaultSourcePriority(

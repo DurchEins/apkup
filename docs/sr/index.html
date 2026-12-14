@@ -139,7 +139,24 @@ const cleanSubPath = "";
     } catch (e) {}
     if (dismiss) {
       dismiss.addEventListener('click', function () {
-        banner.hidden = true;
+        var hideBanner = function () {
+          banner.hidden = true;
+        };
+        if (window.__apkupHideWithFocus) {
+          window.__apkupHideWithFocus(
+            banner,
+            hideBanner,
+            [
+              document.querySelector('.site-header .brand'),
+              document.querySelector('.site-header a, .site-header button'),
+              document.getElementById('main-content'),
+              document.querySelector('.skip-link'),
+            ],
+            { preventScroll: true }
+          );
+        } else {
+          hideBanner();
+        }
         try {
           sessionStorage.setItem('apkup-kao-dismissed', '1');
         } catch (e) {}
@@ -408,13 +425,27 @@ v1.51.0 (269)
       });
     }
   })();
-</script> <section id="features" class="section" data-astro-cid-xaantaqn> <div class="container" data-astro-cid-xaantaqn> <div class="section-header" data-astro-cid-xaantaqn> <h2 class="section-title" data-astro-cid-xaantaqn>Направљен за једноставна ажурирања и криптографско поверење</h2> <p class="section-subtitle" data-astro-cid-xaantaqn>Чиста Material 3 Expressive употребљивост на површини, подржана проверљивим безбедносним проверама и контролом за напредне кориснике испод.</p> </div> <div class="bento-grid" data-astro-cid-xaantaqn> <article class="bento-card has-spotlight bento-highlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <circle cx="12" cy="12" r="9" data-astro-cid-xaantaqn></circle> <path d="M3.6 9h16.8M3.6 15h16.8" data-astro-cid-xaantaqn></path> <path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-amber mono" data-astro-cid-xaantaqn>7+ извора</span> </div> <h3 data-astro-cid-xaantaqn>Претрага из више извора уз приоритет и качење</h3> <p data-astro-cid-xaantaqn>Проверавајте ажурирања на Google Play, APKMirror (.apkm + Cloudflare резерва), F-Droid Index V2 са RFC 7396 разликама, IzzyOnDroid, GitHub, GitLab (укључујући угњеждене подгрупе) и Codeberg / самостално хостовани Forgejo. Превуците приоритет извора и закачите појединачне апликације за жељени репозиторијум.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon emerald" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-emerald mono" data-astro-cid-xaantaqn>Shizuku / su</span> </div> <h3 data-astro-cid-xaantaqn>Тихе позадинске инсталације</h3> <p data-astro-cid-xaantaqn>Потпуно аутоматске позадинске инсталације преко Shizuku-а (без Root-а) или опционог Root-а (su), заштићене правилима само за Wi-Fi, само током пуњења и активних временских прозора.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" data-astro-cid-xaantaqn></path> <path d="m9 12 2 2 4-4" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>apksig v2/v3</span> </div> <h3 data-astro-cid-xaantaqn>Вишеслојна заштита и верификација</h3> <p data-astro-cid-xaantaqn>Верификује сертификате APK потписа у односу на инсталирану апликацију, проверава SHA-256 сажетке, проверава minSdk / ABI компатибилност, блокира враћање на старију верзију и шифрује токене помоћу Google Tink AES-256-GCM.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon neutral" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" data-astro-cid-xaantaqn></path> <polyline points="7 10 12 15 17 10" data-astro-cid-xaantaqn></polyline> <line x1="12" y1="15" x2="12" y2="3" data-astro-cid-xaantaqn></line> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>Ауто-увоз и звездице</span> </div> <h3 data-astro-cid-xaantaqn>Увоз из Obtainium, ObtainX и звездица</h3> <p data-astro-cid-xaantaqn>Аутоматски увезите ApkUp резервне копије заједно са Obtainium, ObtainX и App Watcher датотекама једним додиром, извезите конфигурације назад у JSON или претворите своје GitHub, GitLab и Codeberg репозиторијуме са звездицом у праћене апликације.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon neutral" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" data-astro-cid-xaantaqn></path> <path d="M3 3v5h5" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>Враћање + SAF</span> </div> <h3 data-astro-cid-xaantaqn>Резервне копије за враћање, листа праћења и чување APK-а</h3> <p data-astro-cid-xaantaqn>Пратите неинсталиране апликације, правите резервне копије постојећих APK-ова (укључујући подељене) пре ажурирања, чувајте верификована преузимања у 24h паметном кешу и извозите .apk или .apks пакете у било коју SAF фасциклу.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <rect x="3" y="3" width="18" height="18" rx="5" data-astro-cid-xaantaqn></rect> <path d="M8 12h8M12 8v8" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>M3 Expressive</span> </div> <h3 data-astro-cid-xaantaqn>Material 3 Expressive, пробни канали и самоажурирање</h3> <p data-astro-cid-xaantaqn>Brand Amber и Off-White теме, опциони Dynamic Color (Material You), прилагодљива навигациона трака за таблете, подесиви Beta/RC/Alpha/Nightly канали по апликацији и верификовани SHA256SUMS самоажуратор са опционим Beta верзијама.</p> </article> </div> </div> </section> <section id="showcase" class="section showcase-section" data-astro-cid-ox6zvuoi> <div class="container" data-astro-cid-ox6zvuoi> <div class="section-header" data-astro-cid-ox6zvuoi> <h2 class="section-title" data-astro-cid-ox6zvuoi>Дизајниран за ергономију зоне палца</h2> <p class="section-subtitle" data-astro-cid-ox6zvuoi>Истражите прави интерфејс апликације — пребацујте екране испод или додирните приказ телефона да увећате.</p> </div> <div class="showcase-shell" data-astro-cid-ox6zvuoi> <div class="showcase-controls" data-astro-cid-ox6zvuoi> <div class="showcase-toolbar" data-astro-cid-ox6zvuoi> <div class="tab-list" role="tablist" aria-label="Снимци екрана апликације" data-astro-cid-ox6zvuoi> <button type="button" role="tab" class="tab-btn is-active" id="tab-updates" aria-selected="true" aria-controls="panel-updates" tabindex="0" data-screen-tab="updates" data-astro-cid-ox6zvuoi> Ажурирања </button><button type="button" role="tab" class="tab-btn " id="tab-details" aria-selected="false" aria-controls="panel-details" tabindex="-1" data-screen-tab="details" data-astro-cid-ox6zvuoi> Детаљи ажурирања </button><button type="button" role="tab" class="tab-btn " id="tab-apps-list" aria-selected="false" aria-controls="panel-apps-list" tabindex="-1" data-screen-tab="apps-list" data-astro-cid-ox6zvuoi> Листа апликација </button><button type="button" role="tab" class="tab-btn " id="tab-apps-grid" aria-selected="false" aria-controls="panel-apps-grid" tabindex="-1" data-screen-tab="apps-grid" data-astro-cid-ox6zvuoi> Мрежа апликација </button><button type="button" role="tab" class="tab-btn " id="tab-app-actions" aria-selected="false" aria-controls="panel-app-actions" tabindex="-1" data-screen-tab="app-actions" data-astro-cid-ox6zvuoi> Радње апликације </button><button type="button" role="tab" class="tab-btn " id="tab-sources" aria-selected="false" aria-controls="panel-sources" tabindex="-1" data-screen-tab="sources" data-astro-cid-ox6zvuoi> Извори и тема </button><button type="button" role="tab" class="tab-btn " id="tab-schedule" aria-selected="false" aria-controls="panel-schedule" tabindex="-1" data-screen-tab="schedule" data-astro-cid-ox6zvuoi> Позадина и Shizuku </button><button type="button" role="tab" class="tab-btn " id="tab-about" aria-selected="false" aria-controls="panel-about" tabindex="-1" data-screen-tab="about" data-astro-cid-ox6zvuoi> Копије и О апликацији </button><button type="button" role="tab" class="tab-btn " id="tab-whats-new" aria-selected="false" aria-controls="panel-whats-new" tabindex="-1" data-screen-tab="whats-new" data-astro-cid-ox6zvuoi> Шта је ново </button><button type="button" role="tab" class="tab-btn " id="tab-history" aria-selected="false" aria-controls="panel-history" tabindex="-1" data-screen-tab="history" data-astro-cid-ox6zvuoi> Историја ажурирања </button> </div> <button type="button" id="showcase-pause-btn" class="showcase-pause-btn" aria-pressed="false" aria-label="Паузирај аутоматско смењивање снимака екрана" title="Паузирај аутоматско смењивање снимака екрана" data-pause-label="Паузирај аутоматско смењивање снимака екрана" data-play-label="Настави аутоматско смењивање снимака екрана" data-astro-cid-ox6zvuoi> <svg class="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-astro-cid-ox6zvuoi> <rect x="6" y="5" width="4" height="14" rx="1" data-astro-cid-ox6zvuoi></rect> <rect x="14" y="5" width="4" height="14" rx="1" data-astro-cid-ox6zvuoi></rect> </svg> <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden data-astro-cid-ox6zvuoi> <path d="M8 5v14l11-7z" data-astro-cid-ox6zvuoi></path> </svg> </button> </div> <div class="showcase-panels" data-astro-cid-ox6zvuoi> <div id="panel-updates" role="tabpanel" aria-labelledby="tab-updates" class="tab-panel is-active" data-screen-panel="updates" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Један додир за ажурирање, или дуги притисак за групни избор</h3> <p data-astro-cid-ox6zvuoi>Прегледајте разлике верзија, белешке о издању, ознаке извора и укупан WorkManager ETA напредак уживо у мирном Material 3 Expressive приказу.</p> </div><div id="panel-details" role="tabpanel" aria-labelledby="tab-details" class="tab-panel " hidden data-screen-panel="details" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Потпуна транспарентност пре сваке инсталације</h3> <p data-astro-cid-ox6zvuoi>Прегледајте белешке о изменама издања, сачувајте појединачне APK-ове или .apks пакете, прескочите одређену верзију или трајно игноришите апликацију.</p> </div><div id="panel-apps-list" role="tabpanel" aria-labelledby="tab-apps-list" class="tab-panel " hidden data-screen-panel="apps-list" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Управљајте инсталираним корисничким и системским апликацијама</h3> <p data-astro-cid-ox6zvuoi>Јасно раздвајање корисничких и системских апликација уз тренутну претрагу, A–Z одељке, праћење листе праћења и филтере извора.</p> </div><div id="panel-apps-grid" role="tabpanel" aria-labelledby="tab-apps-grid" class="tab-panel " hidden data-screen-panel="apps-grid" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Пребацујте између компактних плочица и детаљне листе</h3> <p data-astro-cid-ox6zvuoi>Мењајте густину приказа у ходу и филтрирајте по GitHub/Sideload, Праћено или Недавно ажурирано.</p> </div><div id="panel-app-actions" role="tabpanel" aria-labelledby="tab-app-actions" class="tab-panel " hidden data-screen-panel="app-actions" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Прилагођене везе, пробни канали и качење извора</h3> <p data-astro-cid-ox6zvuoi>Закачите појединачне апликације за жељени извор, конфигуришите Beta/RC/Alpha/Nightly канале или повежите прилагођене GitHub/GitLab/Codeberg репозиторијуме.</p> </div><div id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" class="tab-panel " hidden data-screen-panel="sources" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Промените редослед извора и прилагодите Material 3 Expressive</h3> <p data-astro-cid-ox6zvuoi>Промените приоритет извора превлачењем, укључите Dynamic Color (Material You) или бирајте између Тамне, Off-White Светле и Системске теме.</p> </div><div id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule" class="tab-panel " hidden data-screen-panel="schedule" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Опциона тиха позадинска ажурирања преко Shizuku и Root-а</h3> <p data-astro-cid-ox6zvuoi>Конфигуришите заштиту за Wi-Fi и пуњење, активне временске прозоре, аутоматске резервне копије за враћање и инсталације преко Shizuku или Root-а (su).</p> </div><div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="tab-panel " hidden data-screen-panel="about" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Obtainium синхронизација, самоажуратор и Beta програм</h3> <p data-astro-cid-ox6zvuoi>Увезите/извезите Obtainium JSON конфигурације, направите резервну копију свих подешавања, извезите пречишћене дијагностичке дневнике или се пријавите за ApkUp бета издања.</p> </div><div id="panel-whats-new" role="tabpanel" aria-labelledby="tab-whats-new" class="tab-panel " hidden data-screen-panel="whats-new" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Месечно груписан дневник промена у апликацији</h3> <p data-astro-cid-ox6zvuoi>Уредне белешке о издању груписане по стварним месецима објављивања са истакнутим банерима функција и јасним објашњењима.</p> </div><div id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="tab-panel " hidden data-screen-panel="history" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Историја ажурирања са резервним копијама за враћање</h3> <p data-astro-cid-ox6zvuoi>Свако ажурирање се бележи локално са брзим линковима за враћање претходних верзија по потреби.</p> </div> </div> </div> <div class="showcase-device" data-astro-cid-ox6zvuoi> <button type="button" id="showcase-zoom-btn" class="device-zoom-btn" aria-label="Преглед снимка екрана" data-astro-cid-ox6zvuoi> <span class="device-bezel" data-astro-cid-ox6zvuoi> <span class="screen-slot is-active" data-screen-media="updates" data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/01_updates.png" alt="ApkUp екран Ажурирања" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="details" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/02_details.png" alt="ApkUp екран Детаљи ажурирања" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="apps-list" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/03_apps_list.png" alt="ApkUp екран Листа апликација" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="apps-grid" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/04_apps_grid.png" alt="ApkUp екран Мрежа апликација" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="app-actions" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/05_app_details.png" alt="ApkUp екран Радње апликације" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="sources" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/06_settings_sources.png" alt="ApkUp екран Извори и тема" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="schedule" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/07_settings_schedule.png" alt="ApkUp екран Позадина и Shizuku" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="about" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/08_settings_about.png" alt="ApkUp екран Копије и О апликацији" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="whats-new" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/09_whats_new.png" alt="ApkUp екран Шта је ново" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="history" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/10_history.png" alt="ApkUp екран Историја ажурирања" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span> </span> </button> </div> </div> </div> </section> <dialog id="shot-lightbox" class="shot-lightbox" aria-label="Преглед снимка екрана" data-astro-cid-ox6zvuoi> <button type="button" id="shot-lightbox-close" class="shot-lightbox-close" aria-label="Затвори преглед" data-astro-cid-ox6zvuoi><span aria-hidden="true" data-astro-cid-ox6zvuoi>✕</span></button> <img id="shot-lightbox-img" src="" alt="" data-astro-cid-ox6zvuoi> </dialog> <script>
+</script> <section id="features" class="section" data-astro-cid-xaantaqn> <div class="container" data-astro-cid-xaantaqn> <div class="section-header" data-astro-cid-xaantaqn> <h2 class="section-title" data-astro-cid-xaantaqn>Направљен за једноставна ажурирања и криптографско поверење</h2> <p class="section-subtitle" data-astro-cid-xaantaqn>Чиста Material 3 Expressive употребљивост на површини, подржана проверљивим безбедносним проверама и контролом за напредне кориснике испод.</p> </div> <div class="bento-grid" data-astro-cid-xaantaqn> <article class="bento-card has-spotlight bento-highlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <circle cx="12" cy="12" r="9" data-astro-cid-xaantaqn></circle> <path d="M3.6 9h16.8M3.6 15h16.8" data-astro-cid-xaantaqn></path> <path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-amber mono" data-astro-cid-xaantaqn>7+ извора</span> </div> <h3 data-astro-cid-xaantaqn>Претрага из више извора уз приоритет и качење</h3> <p data-astro-cid-xaantaqn>Проверавајте ажурирања на Google Play, APKMirror (.apkm + Cloudflare резерва), F-Droid Index V2 са RFC 7396 разликама, IzzyOnDroid, GitHub, GitLab (укључујући угњеждене подгрупе) и Codeberg / самостално хостовани Forgejo. Превуците приоритет извора и закачите појединачне апликације за жељени репозиторијум.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon emerald" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-emerald mono" data-astro-cid-xaantaqn>Shizuku / su</span> </div> <h3 data-astro-cid-xaantaqn>Тихе позадинске инсталације</h3> <p data-astro-cid-xaantaqn>Потпуно аутоматске позадинске инсталације преко Shizuku-а (без Root-а) или опционог Root-а (su), заштићене правилима само за Wi-Fi, само током пуњења и активних временских прозора.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" data-astro-cid-xaantaqn></path> <path d="m9 12 2 2 4-4" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>apksig v2/v3</span> </div> <h3 data-astro-cid-xaantaqn>Вишеслојна заштита и верификација</h3> <p data-astro-cid-xaantaqn>Верификује сертификате APK потписа у односу на инсталирану апликацију, проверава SHA-256 сажетке, проверава minSdk / ABI компатибилност, блокира враћање на старију верзију и шифрује токене помоћу Google Tink AES-256-GCM.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon neutral" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" data-astro-cid-xaantaqn></path> <polyline points="7 10 12 15 17 10" data-astro-cid-xaantaqn></polyline> <line x1="12" y1="15" x2="12" y2="3" data-astro-cid-xaantaqn></line> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>Ауто-увоз и звездице</span> </div> <h3 data-astro-cid-xaantaqn>Увоз из Obtainium, ObtainX и звездица</h3> <p data-astro-cid-xaantaqn>Аутоматски увезите ApkUp резервне копије заједно са Obtainium, ObtainX и App Watcher датотекама једним додиром, извезите конфигурације назад у JSON или претворите своје GitHub, GitLab и Codeberg репозиторијуме са звездицом у праћене апликације.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon neutral" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" data-astro-cid-xaantaqn></path> <path d="M3 3v5h5" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>Враћање + SAF</span> </div> <h3 data-astro-cid-xaantaqn>Резервне копије за враћање, листа праћења и чување APK-а</h3> <p data-astro-cid-xaantaqn>Пратите неинсталиране апликације, правите резервне копије постојећих APK-ова (укључујући подељене) пре ажурирања, чувајте верификована преузимања у 24h паметном кешу и извозите .apk или .apks пакете у било коју SAF фасциклу.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <rect x="3" y="3" width="18" height="18" rx="5" data-astro-cid-xaantaqn></rect> <path d="M8 12h8M12 8v8" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>M3 Expressive</span> </div> <h3 data-astro-cid-xaantaqn>Material 3 Expressive, пробни канали и самоажурирање</h3> <p data-astro-cid-xaantaqn>Brand Amber и Off-White теме, опциони Dynamic Color (Material You), прилагодљива навигациона трака за таблете, подесиви Beta/RC/Alpha/Nightly канали по апликацији и верификовани SHA256SUMS самоажуратор са опционим Beta верзијама.</p> </article> </div> </div> </section> <section id="showcase" class="section showcase-section" data-astro-cid-ox6zvuoi> <div class="container" data-astro-cid-ox6zvuoi> <div class="section-header" data-astro-cid-ox6zvuoi> <h2 class="section-title" data-astro-cid-ox6zvuoi>Дизајниран за ергономију зоне палца</h2> <p class="section-subtitle" data-astro-cid-ox6zvuoi>Истражите прави интерфејс апликације — пребацујте екране испод или додирните приказ телефона да увећате.</p> </div> <div class="showcase-shell" data-astro-cid-ox6zvuoi> <div class="showcase-controls" data-astro-cid-ox6zvuoi> <div class="showcase-toolbar" data-astro-cid-ox6zvuoi> <div class="tab-list" role="tablist" aria-label="Снимци екрана апликације" data-astro-cid-ox6zvuoi> <button type="button" role="tab" class="tab-btn is-active" id="tab-updates" aria-selected="true" aria-controls="panel-updates" tabindex="0" data-screen-tab="updates" data-astro-cid-ox6zvuoi> Ажурирања </button><button type="button" role="tab" class="tab-btn " id="tab-details" aria-selected="false" aria-controls="panel-details" tabindex="-1" data-screen-tab="details" data-astro-cid-ox6zvuoi> Детаљи ажурирања </button><button type="button" role="tab" class="tab-btn " id="tab-apps-list" aria-selected="false" aria-controls="panel-apps-list" tabindex="-1" data-screen-tab="apps-list" data-astro-cid-ox6zvuoi> Листа апликација </button><button type="button" role="tab" class="tab-btn " id="tab-apps-grid" aria-selected="false" aria-controls="panel-apps-grid" tabindex="-1" data-screen-tab="apps-grid" data-astro-cid-ox6zvuoi> Мрежа апликација </button><button type="button" role="tab" class="tab-btn " id="tab-app-actions" aria-selected="false" aria-controls="panel-app-actions" tabindex="-1" data-screen-tab="app-actions" data-astro-cid-ox6zvuoi> Радње апликације </button><button type="button" role="tab" class="tab-btn " id="tab-sources" aria-selected="false" aria-controls="panel-sources" tabindex="-1" data-screen-tab="sources" data-astro-cid-ox6zvuoi> Извори и тема </button><button type="button" role="tab" class="tab-btn " id="tab-schedule" aria-selected="false" aria-controls="panel-schedule" tabindex="-1" data-screen-tab="schedule" data-astro-cid-ox6zvuoi> Позадина и Shizuku </button><button type="button" role="tab" class="tab-btn " id="tab-about" aria-selected="false" aria-controls="panel-about" tabindex="-1" data-screen-tab="about" data-astro-cid-ox6zvuoi> Копије и О апликацији </button><button type="button" role="tab" class="tab-btn " id="tab-whats-new" aria-selected="false" aria-controls="panel-whats-new" tabindex="-1" data-screen-tab="whats-new" data-astro-cid-ox6zvuoi> Шта је ново </button><button type="button" role="tab" class="tab-btn " id="tab-history" aria-selected="false" aria-controls="panel-history" tabindex="-1" data-screen-tab="history" data-astro-cid-ox6zvuoi> Историја ажурирања </button> </div> <button type="button" id="showcase-pause-btn" class="showcase-pause-btn" aria-pressed="false" aria-label="Паузирај аутоматско смењивање снимака екрана" title="Паузирај аутоматско смењивање снимака екрана" data-pause-label="Паузирај аутоматско смењивање снимака екрана" data-play-label="Настави аутоматско смењивање снимака екрана" data-astro-cid-ox6zvuoi> <svg class="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-astro-cid-ox6zvuoi> <rect x="6" y="5" width="4" height="14" rx="1" data-astro-cid-ox6zvuoi></rect> <rect x="14" y="5" width="4" height="14" rx="1" data-astro-cid-ox6zvuoi></rect> </svg> <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden data-astro-cid-ox6zvuoi> <path d="M8 5v14l11-7z" data-astro-cid-ox6zvuoi></path> </svg> </button> </div> <div class="showcase-panels" data-astro-cid-ox6zvuoi> <div id="panel-updates" role="tabpanel" aria-labelledby="tab-updates" class="tab-panel is-active" data-screen-panel="updates" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Један додир за ажурирање, или дуги притисак за групни избор</h3> <p data-astro-cid-ox6zvuoi>Прегледајте разлике верзија, белешке о издању, ознаке извора и укупан WorkManager ETA напредак уживо у мирном Material 3 Expressive приказу.</p> </div><div id="panel-details" role="tabpanel" aria-labelledby="tab-details" class="tab-panel " hidden data-screen-panel="details" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Потпуна транспарентност пре сваке инсталације</h3> <p data-astro-cid-ox6zvuoi>Прегледајте белешке о изменама издања, сачувајте појединачне APK-ове или .apks пакете, прескочите одређену верзију или трајно игноришите апликацију.</p> </div><div id="panel-apps-list" role="tabpanel" aria-labelledby="tab-apps-list" class="tab-panel " hidden data-screen-panel="apps-list" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Управљајте инсталираним корисничким и системским апликацијама</h3> <p data-astro-cid-ox6zvuoi>Јасно раздвајање корисничких и системских апликација уз тренутну претрагу, A–Z одељке, праћење листе праћења и филтере извора.</p> </div><div id="panel-apps-grid" role="tabpanel" aria-labelledby="tab-apps-grid" class="tab-panel " hidden data-screen-panel="apps-grid" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Пребацујте између компактних плочица и детаљне листе</h3> <p data-astro-cid-ox6zvuoi>Мењајте густину приказа у ходу и филтрирајте по GitHub/Sideload, Праћено или Недавно ажурирано.</p> </div><div id="panel-app-actions" role="tabpanel" aria-labelledby="tab-app-actions" class="tab-panel " hidden data-screen-panel="app-actions" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Прилагођене везе, пробни канали и качење извора</h3> <p data-astro-cid-ox6zvuoi>Закачите појединачне апликације за жељени извор, конфигуришите Beta/RC/Alpha/Nightly канале или повежите прилагођене GitHub/GitLab/Codeberg репозиторијуме.</p> </div><div id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" class="tab-panel " hidden data-screen-panel="sources" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Промените редослед извора и прилагодите Material 3 Expressive</h3> <p data-astro-cid-ox6zvuoi>Промените приоритет извора превлачењем, укључите Dynamic Color (Material You) или бирајте између Тамне, Off-White Светле и Системске теме.</p> </div><div id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule" class="tab-panel " hidden data-screen-panel="schedule" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Опциона тиха позадинска ажурирања преко Shizuku и Root-а</h3> <p data-astro-cid-ox6zvuoi>Конфигуришите заштиту за Wi-Fi и пуњење, активне временске прозоре, аутоматске резервне копије за враћање и инсталације преко Shizuku или Root-а (su).</p> </div><div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="tab-panel " hidden data-screen-panel="about" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Obtainium синхронизација, самоажуратор и Beta програм</h3> <p data-astro-cid-ox6zvuoi>Увезите/извезите Obtainium JSON конфигурације, направите резервну копију свих подешавања, извезите пречишћене дијагностичке дневнике или се пријавите за ApkUp бета издања.</p> </div><div id="panel-whats-new" role="tabpanel" aria-labelledby="tab-whats-new" class="tab-panel " hidden data-screen-panel="whats-new" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Месечно груписан дневник промена у апликацији</h3> <p data-astro-cid-ox6zvuoi>Уредне белешке о издању груписане по стварним месецима објављивања са истакнутим банерима функција и јасним објашњењима.</p> </div><div id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="tab-panel " hidden data-screen-panel="history" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Историја ажурирања са резервним копијама за враћање</h3> <p data-astro-cid-ox6zvuoi>Свако ажурирање се бележи локално са брзим линковима за враћање претходних верзија по потреби.</p> </div> </div> </div> <div class="showcase-device" data-astro-cid-ox6zvuoi> <button type="button" id="showcase-zoom-btn" class="device-zoom-btn" aria-label="ApkUp екран Ажурирања: Преглед снимка екрана" data-lightbox-label="Преглед снимка екрана" data-astro-cid-ox6zvuoi> <span class="device-bezel" data-astro-cid-ox6zvuoi> <span class="screen-slot is-active" data-screen-media="updates" data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/01_updates.png" alt="ApkUp екран Ажурирања" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="details" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/02_details.png" alt="ApkUp екран Детаљи ажурирања" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="apps-list" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/03_apps_list.png" alt="ApkUp екран Листа апликација" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="apps-grid" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/04_apps_grid.png" alt="ApkUp екран Мрежа апликација" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="app-actions" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/05_app_details.png" alt="ApkUp екран Радње апликације" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="sources" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/06_settings_sources.png" alt="ApkUp екран Извори и тема" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="schedule" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/07_settings_schedule.png" alt="ApkUp екран Позадина и Shizuku" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="about" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/08_settings_about.png" alt="ApkUp екран Копије и О апликацији" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="whats-new" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/09_whats_new.png" alt="ApkUp екран Шта је ново" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="history" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/10_history.png" alt="ApkUp екран Историја ажурирања" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span> </span> </button> </div> </div> </div> </section> <dialog id="shot-lightbox" class="shot-lightbox" aria-label="Преглед снимка екрана" data-astro-cid-ox6zvuoi> <button type="button" id="shot-lightbox-close" class="shot-lightbox-close" aria-label="Затвори преглед" data-astro-cid-ox6zvuoi><span aria-hidden="true" data-astro-cid-ox6zvuoi>✕</span></button> <img id="shot-lightbox-img" src="" alt="" data-astro-cid-ox6zvuoi> </dialog> <script>
   (function () {
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-screen-tab]'));
     var panels = Array.prototype.slice.call(document.querySelectorAll('[data-screen-panel]'));
     var media = Array.prototype.slice.call(document.querySelectorAll('[data-screen-media]'));
+    var zoomBtn = document.getElementById('showcase-zoom-btn');
 
     if (!tabs.length) return;
+
+    function syncZoomButtonLabel(activeSlot) {
+      if (!zoomBtn || !activeSlot) return;
+      var img = activeSlot.querySelector('img');
+      var imgAlt = img ? (img.getAttribute('alt') || '').trim() : '';
+      var lightboxLabel = (zoomBtn.getAttribute('data-lightbox-label') || '').trim();
+      var nextLabel = imgAlt && lightboxLabel
+        ? imgAlt + ': ' + lightboxLabel
+        : imgAlt || lightboxLabel;
+      if (nextLabel) {
+        zoomBtn.setAttribute('aria-label', nextLabel);
+      }
+    }
 
     function activate(id, focusTab) {
       tabs.forEach(function (tab) {
@@ -431,35 +462,16 @@ v1.51.0 (269)
         panel.hidden = !active;
       });
 
+      var activeMediaSlot = null;
       media.forEach(function (slot) {
         var active = slot.getAttribute('data-screen-media') === id;
         slot.classList.toggle('is-active', active);
         slot.hidden = !active;
+        if (active) activeMediaSlot = slot;
       });
+
+      syncZoomButtonLabel(activeMediaSlot);
     }
-
-    tabs.forEach(function (tab, index) {
-      tab.addEventListener('click', function () {
-        activate(tab.getAttribute('data-screen-tab'), false);
-      });
-
-      tab.addEventListener('keydown', function (e) {
-        var nextIndex = index;
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-          nextIndex = (index + 1) % tabs.length;
-        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-          nextIndex = (index - 1 + tabs.length) % tabs.length;
-        } else if (e.key === 'Home') {
-          nextIndex = 0;
-        } else if (e.key === 'End') {
-          nextIndex = tabs.length - 1;
-        } else {
-          return;
-        }
-        e.preventDefault();
-        activate(tabs[nextIndex].getAttribute('data-screen-tab'), true);
-      });
-    });
 
     var showcaseEl = document.getElementById('showcase');
     var pauseBtn = document.getElementById('showcase-pause-btn');
@@ -488,6 +500,38 @@ v1.51.0 (269)
       }
     }
 
+    function selectTab(index, focusTab) {
+      activate(tabs[index].getAttribute('data-screen-tab'), focusTab);
+      autoIdx = index;
+      if (!reducedMotion) {
+        userPaused = true;
+        syncPauseState();
+      }
+    }
+
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener('click', function () {
+        selectTab(index, false);
+      });
+
+      tab.addEventListener('keydown', function (e) {
+        var nextIndex = index;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          nextIndex = (index + 1) % tabs.length;
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          nextIndex = (index - 1 + tabs.length) % tabs.length;
+        } else if (e.key === 'Home') {
+          nextIndex = 0;
+        } else if (e.key === 'End') {
+          nextIndex = tabs.length - 1;
+        } else {
+          return;
+        }
+        e.preventDefault();
+        selectTab(nextIndex, true);
+      });
+    });
+
     if (reducedMotion && pauseBtn) {
       pauseBtn.hidden = true;
     }
@@ -513,13 +557,6 @@ v1.51.0 (269)
           syncPauseState();
         });
       }
-      tabs.forEach(function (t, i) {
-        t.addEventListener('click', function () {
-          autoIdx = i;
-          userPaused = true;
-          syncPauseState();
-        });
-      });
       syncPauseState();
       startAuto();
     } else {
@@ -529,7 +566,6 @@ v1.51.0 (269)
     var lightbox = document.getElementById('shot-lightbox');
     var lightboxImg = document.getElementById('shot-lightbox-img');
     var lightboxClose = document.getElementById('shot-lightbox-close');
-    var zoomBtn = document.getElementById('showcase-zoom-btn');
     if (zoomBtn && lightbox && lightboxImg) {
       zoomBtn.addEventListener('click', function () {
         var activeSlot = document.querySelector('[data-screen-media].is-active');
@@ -980,6 +1016,111 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/sr/";
           });
         };
 
+        function isFocusableElementVisible(el) {
+          if (!el || el.nodeType !== 1 || !el.isConnected) return false;
+          if (el === document.body || el === document.documentElement) return false;
+          if (el.disabled || el.hidden) return false;
+          if (el.closest && (el.closest('[hidden]') || el.closest('[aria-hidden="true"]'))) return false;
+          var style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+          if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
+          return typeof el.getClientRects === 'function' && el.getClientRects().length > 0;
+        }
+
+        function isNativelyFocusable(el) {
+          if (!el || el.nodeType !== 1 || el.disabled) return false;
+          var tag = el.tagName;
+          if (tag === 'A' || tag === 'AREA') return el.hasAttribute('href');
+          if (tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'SUMMARY' || tag === 'IFRAME') {
+            return true;
+          }
+          if (tag === 'INPUT') return (el.getAttribute('type') || '').toLowerCase() !== 'hidden';
+          if (tag === 'AUDIO' || tag === 'VIDEO') return el.hasAttribute('controls');
+          if (el.isContentEditable) return true;
+          return false;
+        }
+
+        function resolveFocusElement(candidate) {
+          var el = candidate;
+          if (typeof el === 'function') {
+            try { el = el(); } catch (e) { return null; }
+          } else if (typeof el === 'string') {
+            el = document.querySelector(el);
+          }
+          if (!el || el.nodeType !== 1) return null;
+          if (el.tagName === 'DETAILS') {
+            for (var i = 0; i < el.children.length; i++) {
+              if (el.children[i].tagName === 'SUMMARY') {
+                return el.children[i];
+              }
+            }
+          }
+          return el;
+        }
+
+        window.__apkupFocusTarget = function (target, options) {
+          var el = resolveFocusElement(target);
+          if (!isFocusableElementVisible(el)) return false;
+
+          var addedTempTabindex = false;
+          if (!isNativelyFocusable(el) && !el.hasAttribute('tabindex')) {
+            el.setAttribute('tabindex', '-1');
+            el.setAttribute('data-apkup-temp-tabindex', '1');
+            addedTempTabindex = true;
+            el.addEventListener('blur', function () {
+              if (el.getAttribute('data-apkup-temp-tabindex') === '1') {
+                el.removeAttribute('tabindex');
+                el.removeAttribute('data-apkup-temp-tabindex');
+              }
+            }, { once: true });
+          }
+
+          var focusOpts = options && options.preventScroll ? { preventScroll: true } : undefined;
+          try {
+            if (typeof el.focus === 'function') {
+              if (focusOpts) el.focus(focusOpts);
+              else el.focus();
+            }
+          } catch (e) {
+            try { el.focus(); } catch (err) {}
+          }
+
+          var focused = document.activeElement === el;
+          if (!focused && addedTempTabindex && el.getAttribute('data-apkup-temp-tabindex') === '1') {
+            el.removeAttribute('tabindex');
+            el.removeAttribute('data-apkup-temp-tabindex');
+          }
+          return focused;
+        };
+
+        window.__apkupHideWithFocus = function (container, hideFn, targets, options) {
+          var active = document.activeElement;
+          var focusInside = !!(
+            container &&
+            active &&
+            active !== document.body &&
+            (active === container || (typeof container.contains === 'function' && container.contains(active)))
+          );
+
+          if (focusInside) {
+            var candidates = Array.isArray(targets) ? targets.slice() : (targets ? [targets] : []);
+            candidates.push(document.getElementById('main-content'), document.querySelector('.skip-link'));
+            for (var i = 0; i < candidates.length; i++) {
+              var resolved = resolveFocusElement(candidates[i]);
+              if (!resolved) continue;
+              if (container && (resolved === container || (typeof container.contains === 'function' && container.contains(resolved)))) {
+                continue;
+              }
+              if (window.__apkupFocusTarget(resolved, options)) {
+                break;
+              }
+            }
+          }
+
+          if (typeof hideFn === 'function') {
+            hideFn();
+          }
+        };
+
         var headerEl = document.querySelector('.site-header');
         function syncHeaderHeight() {
           if (headerEl && headerEl.offsetHeight) {
@@ -1073,14 +1214,31 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/sr/";
         var devPerf = document.getElementById('dev-hud-perf');
         var konami = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
         var kPos = 0;
+        var devHudReturnFocus = null;
+        function hideDevHud() {
+          if (!devHud || devHud.hidden) return;
+          var returnTarget = devHudReturnFocus;
+          devHudReturnFocus = null;
+          window.__apkupHideWithFocus(
+            devHud,
+            function () { devHud.hidden = true; },
+            [returnTarget, document.getElementById('main-content'), document.querySelector('.skip-link')],
+            { preventScroll: true }
+          );
+        }
         function toggleDevHud() {
           if (!devHud) return;
-          devHud.hidden = !devHud.hidden;
-          if (!devHud.hidden && devPerf && window.performance) {
-            devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
+          if (devHud.hidden) {
+            devHudReturnFocus = document.activeElement;
+            devHud.hidden = false;
+            if (devPerf && window.performance) {
+              devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
+            }
+          } else {
+            hideDevHud();
           }
         }
-        if (devClose) devClose.addEventListener('click', function () { if (devHud) devHud.hidden = true; });
+        if (devClose) devClose.addEventListener('click', hideDevHud);
         document.addEventListener('keydown', function (e) {
           if (e.altKey && (e.key === 'd' || e.key === 'D')) {
             e.preventDefault();
@@ -1108,20 +1266,28 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/sr/";
               topBtn.removeAttribute('tabindex');
               topBtn.removeAttribute('aria-hidden');
             } else {
-              if (document.activeElement === topBtn) {
-                var skip = document.querySelector('.skip-link') || document.querySelector('.site-header .brand');
-                if (skip && typeof skip.focus === 'function') skip.focus({ preventScroll: true });
-                else topBtn.blur();
-              }
-              topBtn.setAttribute('tabindex', '-1');
-              topBtn.setAttribute('aria-hidden', 'true');
+              window.__apkupHideWithFocus(
+                topBtn,
+                function () {
+                  topBtn.setAttribute('tabindex', '-1');
+                  topBtn.setAttribute('aria-hidden', 'true');
+                },
+                [
+                  document.querySelector('.skip-link'),
+                  document.querySelector('.site-header .brand'),
+                  document.getElementById('main-content'),
+                ],
+                { preventScroll: true }
+              );
             }
           }
           window.addEventListener('scroll', syncTopBtn, { passive: true });
           syncTopBtn();
           topBtn.addEventListener('click', function () {
-            var skip = document.querySelector('.skip-link') || document.querySelector('.site-header .brand');
-            if (skip && typeof skip.focus === 'function') skip.focus({ preventScroll: true });
+            window.__apkupFocusTarget(
+              document.querySelector('.skip-link') || document.querySelector('.site-header .brand') || document.getElementById('main-content'),
+              { preventScroll: true }
+            );
             window.scrollTo({ top: 0, behavior: 'smooth' });
           });
         }

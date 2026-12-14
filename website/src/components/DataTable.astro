@@ -1,0 +1,84 @@
+---
+export interface DataTableColumn {
+  label: string;
+  class?: string;
+  id?: string;
+}
+
+export interface DataTableBadge {
+  text: string;
+  class?: string;
+}
+
+export interface DataTableCell {
+  text?: string;
+  class?: string;
+  badge?: DataTableBadge;
+}
+
+export interface DataTableRow {
+  header: DataTableCell;
+  cells: DataTableCell[];
+  class?: string;
+}
+
+interface Props {
+  caption: string;
+  ariaLabel?: string;
+  wrapClass?: string;
+  tableClass?: string;
+  tableId?: string;
+  columns: DataTableColumn[];
+  rows: DataTableRow[];
+}
+
+const {
+  caption,
+  ariaLabel,
+  wrapClass,
+  tableClass,
+  tableId,
+  columns,
+  rows,
+} = Astro.props;
+---
+
+<div
+  class={wrapClass}
+  tabindex="0"
+  role="region"
+  aria-label={ariaLabel || caption}
+>
+  <table class={tableClass} id={tableId}>
+    <caption class="sr-only">{caption}</caption>
+    <thead>
+      <tr>
+        {columns.map((col) => (
+          <th scope="col" class={col.class} id={col.id}>{col.label}</th>
+        ))}
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((row) => (
+        <tr class={row.class}>
+          <th scope="row" class={row.header.class}>
+            {row.header.badge ? (
+              <span class={row.header.badge.class}>{row.header.badge.text}</span>
+            ) : (
+              row.header.text
+            )}
+          </th>
+          {row.cells.map((cell) => (
+            <td class={cell.class}>
+              {cell.badge ? (
+                <span class={cell.badge.class}>{cell.badge.text}</span>
+              ) : (
+                cell.text
+              )}
+            </td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>

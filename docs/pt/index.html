@@ -139,7 +139,24 @@ const cleanSubPath = "";
     } catch (e) {}
     if (dismiss) {
       dismiss.addEventListener('click', function () {
-        banner.hidden = true;
+        var hideBanner = function () {
+          banner.hidden = true;
+        };
+        if (window.__apkupHideWithFocus) {
+          window.__apkupHideWithFocus(
+            banner,
+            hideBanner,
+            [
+              document.querySelector('.site-header .brand'),
+              document.querySelector('.site-header a, .site-header button'),
+              document.getElementById('main-content'),
+              document.querySelector('.skip-link'),
+            ],
+            { preventScroll: true }
+          );
+        } else {
+          hideBanner();
+        }
         try {
           sessionStorage.setItem('apkup-kao-dismissed', '1');
         } catch (e) {}
@@ -408,13 +425,27 @@ v1.51.0 (269)
       });
     }
   })();
-</script> <section id="features" class="section" data-astro-cid-xaantaqn> <div class="container" data-astro-cid-xaantaqn> <div class="section-header" data-astro-cid-xaantaqn> <h2 class="section-title" data-astro-cid-xaantaqn>Feito para atualizações sem esforço e confiança criptográfica</h2> <p class="section-subtitle" data-astro-cid-xaantaqn>Usabilidade Material 3 Expressive limpa na superfície, apoiada por verificações de segurança e controle avançado por baixo.</p> </div> <div class="bento-grid" data-astro-cid-xaantaqn> <article class="bento-card has-spotlight bento-highlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <circle cx="12" cy="12" r="9" data-astro-cid-xaantaqn></circle> <path d="M3.6 9h16.8M3.6 15h16.8" data-astro-cid-xaantaqn></path> <path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-amber mono" data-astro-cid-xaantaqn>7+ Fontes</span> </div> <h3 data-astro-cid-xaantaqn>Descoberta multifonte com prioridade e fixação</h3> <p data-astro-cid-xaantaqn>Verifique atualizações no Google Play, APKMirror (.apkm + fallback Cloudflare), F-Droid Index V2 com diffs RFC 7396, IzzyOnDroid, GitHub, GitLab (incluindo subgrupos) e Codeberg / Forgejo próprio.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon emerald" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-emerald mono" data-astro-cid-xaantaqn>Shizuku / su</span> </div> <h3 data-astro-cid-xaantaqn>Instalações silenciosas em segundo plano</h3> <p data-astro-cid-xaantaqn>Instalações automáticas sem toques via Shizuku (sem Root) ou Root opcional (su), protegidas por regras de apenas Wi-Fi, carregamento e janelas de horário.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" data-astro-cid-xaantaqn></path> <path d="m9 12 2 2 4-4" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>apksig v2/v3</span> </div> <h3 data-astro-cid-xaantaqn>Verificação em múltiplas camadas</h3> <p data-astro-cid-xaantaqn>Verifica certificados de assinatura APK contra o app instalado, valida somas SHA-256, checa minSdk / ABI, bloqueia downgrades e criptografa tokens com Google Tink AES-256-GCM.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon neutral" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" data-astro-cid-xaantaqn></path> <polyline points="7 10 12 15 17 10" data-astro-cid-xaantaqn></polyline> <line x1="12" y1="15" x2="12" y2="3" data-astro-cid-xaantaqn></line> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>Auto-Import e Stars</span> </div> <h3 data-astro-cid-xaantaqn>Obtainium, ObtainX e repositórios favoritos</h3> <p data-astro-cid-xaantaqn>Importe backups do ApkUp e arquivos Obtainium, ObtainX e App Watcher com detecção automática em um toque, ou transforme seus repositórios com estrela do GitHub, GitLab e Codeberg em apps acompanhados.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon neutral" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" data-astro-cid-xaantaqn></path> <path d="M3 3v5h5" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>Rollback + SAF</span> </div> <h3 data-astro-cid-xaantaqn>Backups de rollback, lista de observação e exportar APK</h3> <p data-astro-cid-xaantaqn>Acompanhe apps não instalados, faça backup dos APKs atuais (splits inclusos) antes de atualizar, use o cache de 24h e exporte .apk ou .apks para qualquer pasta SAF.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <rect x="3" y="3" width="18" height="18" rx="5" data-astro-cid-xaantaqn></rect> <path d="M8 12h8M12 8v8" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>M3 Expressive</span> </div> <h3 data-astro-cid-xaantaqn>Material 3 Expressive, canais Beta e autoatualizador</h3> <p data-astro-cid-xaantaqn>Temas Âmbar e Off-White, Dynamic Color (Material You) opcional, barra adaptativa para tablet, canais Beta/RC/Alpha/Nightly por app e autoatualizador verificado por SHA256SUMS.</p> </article> </div> </div> </section> <section id="showcase" class="section showcase-section" data-astro-cid-ox6zvuoi> <div class="container" data-astro-cid-ox6zvuoi> <div class="section-header" data-astro-cid-ox6zvuoi> <h2 class="section-title" data-astro-cid-ox6zvuoi>Projetado para ergonomia com uma mão</h2> <p class="section-subtitle" data-astro-cid-ox6zvuoi>Explore a interface real do app — troque de tela abaixo ou toque no celular para ampliar.</p> </div> <div class="showcase-shell" data-astro-cid-ox6zvuoi> <div class="showcase-controls" data-astro-cid-ox6zvuoi> <div class="showcase-toolbar" data-astro-cid-ox6zvuoi> <div class="tab-list" role="tablist" aria-label="Capturas de tela do app" data-astro-cid-ox6zvuoi> <button type="button" role="tab" class="tab-btn is-active" id="tab-updates" aria-selected="true" aria-controls="panel-updates" tabindex="0" data-screen-tab="updates" data-astro-cid-ox6zvuoi> Atualizações </button><button type="button" role="tab" class="tab-btn " id="tab-details" aria-selected="false" aria-controls="panel-details" tabindex="-1" data-screen-tab="details" data-astro-cid-ox6zvuoi> Detalhes </button><button type="button" role="tab" class="tab-btn " id="tab-apps-list" aria-selected="false" aria-controls="panel-apps-list" tabindex="-1" data-screen-tab="apps-list" data-astro-cid-ox6zvuoi> Lista de apps </button><button type="button" role="tab" class="tab-btn " id="tab-apps-grid" aria-selected="false" aria-controls="panel-apps-grid" tabindex="-1" data-screen-tab="apps-grid" data-astro-cid-ox6zvuoi> Grade de apps </button><button type="button" role="tab" class="tab-btn " id="tab-app-actions" aria-selected="false" aria-controls="panel-app-actions" tabindex="-1" data-screen-tab="app-actions" data-astro-cid-ox6zvuoi> Ações do app </button><button type="button" role="tab" class="tab-btn " id="tab-sources" aria-selected="false" aria-controls="panel-sources" tabindex="-1" data-screen-tab="sources" data-astro-cid-ox6zvuoi> Fontes e Tema </button><button type="button" role="tab" class="tab-btn " id="tab-schedule" aria-selected="false" aria-controls="panel-schedule" tabindex="-1" data-screen-tab="schedule" data-astro-cid-ox6zvuoi> Segundo plano </button><button type="button" role="tab" class="tab-btn " id="tab-about" aria-selected="false" aria-controls="panel-about" tabindex="-1" data-screen-tab="about" data-astro-cid-ox6zvuoi> Backup e Sobre </button><button type="button" role="tab" class="tab-btn " id="tab-whats-new" aria-selected="false" aria-controls="panel-whats-new" tabindex="-1" data-screen-tab="whats-new" data-astro-cid-ox6zvuoi> Novidades </button><button type="button" role="tab" class="tab-btn " id="tab-history" aria-selected="false" aria-controls="panel-history" tabindex="-1" data-screen-tab="history" data-astro-cid-ox6zvuoi> Histórico </button> </div> <button type="button" id="showcase-pause-btn" class="showcase-pause-btn" aria-pressed="false" aria-label="Pausar rotação automática de capturas" title="Pausar rotação automática de capturas" data-pause-label="Pausar rotação automática de capturas" data-play-label="Retomar rotação automática de capturas" data-astro-cid-ox6zvuoi> <svg class="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-astro-cid-ox6zvuoi> <rect x="6" y="5" width="4" height="14" rx="1" data-astro-cid-ox6zvuoi></rect> <rect x="14" y="5" width="4" height="14" rx="1" data-astro-cid-ox6zvuoi></rect> </svg> <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden data-astro-cid-ox6zvuoi> <path d="M8 5v14l11-7z" data-astro-cid-ox6zvuoi></path> </svg> </button> </div> <div class="showcase-panels" data-astro-cid-ox6zvuoi> <div id="panel-updates" role="tabpanel" aria-labelledby="tab-updates" class="tab-panel is-active" data-screen-panel="updates" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Um toque para atualizar, ou seleção múltipla ao segurar</h3> <p data-astro-cid-ox6zvuoi>Veja saltos de versão, notas de lançamento, etiquetas de fonte e o progresso geral ao vivo com ETA.</p> </div><div id="panel-details" role="tabpanel" aria-labelledby="tab-details" class="tab-panel " hidden data-screen-panel="details" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Transparência total antes de cada instalação</h3> <p data-astro-cid-ox6zvuoi>Inspecione changelogs, salve APKs únicos ou pacotes .apks, pule uma versão ou ignore um app.</p> </div><div id="panel-apps-list" role="tabpanel" aria-labelledby="tab-apps-list" class="tab-panel " hidden data-screen-panel="apps-list" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Gerencie apps de usuário e sistema instalados</h3> <p data-astro-cid-ox6zvuoi>Separação clara entre apps de usuário e sistema com busca instantânea, seções A–Z, lista de observação e filtros.</p> </div><div id="panel-apps-grid" role="tabpanel" aria-labelledby="tab-apps-grid" class="tab-panel " hidden data-screen-panel="apps-grid" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Alterne entre grade compacta e lista detalhada</h3> <p data-astro-cid-ox6zvuoi>Mude a densidade de exibição na hora e filtre por GitHub/Sideload, Observados ou Atualizados recentemente.</p> </div><div id="panel-app-actions" role="tabpanel" aria-labelledby="tab-app-actions" class="tab-panel " hidden data-screen-panel="app-actions" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Vínculos personalizados, canais pré-lançamento e fixação</h3> <p data-astro-cid-ox6zvuoi>Fixe apps individuais em uma fonte preferida, configure Beta/RC/Alpha/Nightly ou vincule repositórios próprios.</p> </div><div id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" class="tab-panel " hidden data-screen-panel="sources" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Priorize fontes e personalize o Material 3 Expressive</h3> <p data-astro-cid-ox6zvuoi>Arraste para ordenar fontes, ative Dynamic Color (Material You) ou escolha Escuro, Claro ou Sistema.</p> </div><div id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule" class="tab-panel " hidden data-screen-panel="schedule" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Atualizações silenciosas opcionais com Shizuku e Root</h3> <p data-astro-cid-ox6zvuoi>Configure regras de Wi-Fi e carregamento, janelas de horário, backups de rollback e Shizuku ou Root.</p> </div><div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="tab-panel " hidden data-screen-panel="about" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Sync Obtainium, autoatualizador e canal Beta</h3> <p data-astro-cid-ox6zvuoi>Importe/exporte JSON do Obtainium, salve ajustes, exporte logs sanitizados ou entre no canal Beta.</p> </div><div id="panel-whats-new" role="tabpanel" aria-labelledby="tab-whats-new" class="tab-panel " hidden data-screen-panel="whats-new" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Changelog mensal integrado no app</h3> <p data-astro-cid-ox6zvuoi>Notas de versão agrupadas por meses reais de lançamento com banners de destaque e textos claros.</p> </div><div id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="tab-panel " hidden data-screen-panel="history" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Histórico de atualizações com backups de rollback</h3> <p data-astro-cid-ox6zvuoi>Cada atualização é registrada localmente com atalhos rápidos para restaurar versões anteriores.</p> </div> </div> </div> <div class="showcase-device" data-astro-cid-ox6zvuoi> <button type="button" id="showcase-zoom-btn" class="device-zoom-btn" aria-label="Prévia da captura" data-astro-cid-ox6zvuoi> <span class="device-bezel" data-astro-cid-ox6zvuoi> <span class="screen-slot is-active" data-screen-media="updates" data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/01_updates.png" alt="Tela Atualizações do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="details" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/02_details.png" alt="Tela Detalhes da atualização do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="apps-list" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/03_apps_list.png" alt="Tela Lista de apps do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="apps-grid" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/04_apps_grid.png" alt="Tela Grade de apps do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="app-actions" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/05_app_details.png" alt="Tela Ações do app do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="sources" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/06_settings_sources.png" alt="Tela Fontes e Tema do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="schedule" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/07_settings_schedule.png" alt="Tela Segundo plano e Shizuku do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="about" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/08_settings_about.png" alt="Tela Backup e Sobre do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="whats-new" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/09_whats_new.png" alt="Tela Novidades do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="history" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/10_history.png" alt="Tela Histórico de atualizações do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span> </span> </button> </div> </div> </div> </section> <dialog id="shot-lightbox" class="shot-lightbox" aria-label="Prévia da captura" data-astro-cid-ox6zvuoi> <button type="button" id="shot-lightbox-close" class="shot-lightbox-close" aria-label="Fechar prévia" data-astro-cid-ox6zvuoi><span aria-hidden="true" data-astro-cid-ox6zvuoi>✕</span></button> <img id="shot-lightbox-img" src="" alt="" data-astro-cid-ox6zvuoi> </dialog> <script>
+</script> <section id="features" class="section" data-astro-cid-xaantaqn> <div class="container" data-astro-cid-xaantaqn> <div class="section-header" data-astro-cid-xaantaqn> <h2 class="section-title" data-astro-cid-xaantaqn>Feito para atualizações sem esforço e confiança criptográfica</h2> <p class="section-subtitle" data-astro-cid-xaantaqn>Usabilidade Material 3 Expressive limpa na superfície, apoiada por verificações de segurança e controle avançado por baixo.</p> </div> <div class="bento-grid" data-astro-cid-xaantaqn> <article class="bento-card has-spotlight bento-highlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <circle cx="12" cy="12" r="9" data-astro-cid-xaantaqn></circle> <path d="M3.6 9h16.8M3.6 15h16.8" data-astro-cid-xaantaqn></path> <path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-amber mono" data-astro-cid-xaantaqn>7+ Fontes</span> </div> <h3 data-astro-cid-xaantaqn>Descoberta multifonte com prioridade e fixação</h3> <p data-astro-cid-xaantaqn>Verifique atualizações no Google Play, APKMirror (.apkm + fallback Cloudflare), F-Droid Index V2 com diffs RFC 7396, IzzyOnDroid, GitHub, GitLab (incluindo subgrupos) e Codeberg / Forgejo próprio.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon emerald" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-emerald mono" data-astro-cid-xaantaqn>Shizuku / su</span> </div> <h3 data-astro-cid-xaantaqn>Instalações silenciosas em segundo plano</h3> <p data-astro-cid-xaantaqn>Instalações automáticas sem toques via Shizuku (sem Root) ou Root opcional (su), protegidas por regras de apenas Wi-Fi, carregamento e janelas de horário.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" data-astro-cid-xaantaqn></path> <path d="m9 12 2 2 4-4" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>apksig v2/v3</span> </div> <h3 data-astro-cid-xaantaqn>Verificação em múltiplas camadas</h3> <p data-astro-cid-xaantaqn>Verifica certificados de assinatura APK contra o app instalado, valida somas SHA-256, checa minSdk / ABI, bloqueia downgrades e criptografa tokens com Google Tink AES-256-GCM.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon neutral" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" data-astro-cid-xaantaqn></path> <polyline points="7 10 12 15 17 10" data-astro-cid-xaantaqn></polyline> <line x1="12" y1="15" x2="12" y2="3" data-astro-cid-xaantaqn></line> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>Auto-Import e Stars</span> </div> <h3 data-astro-cid-xaantaqn>Obtainium, ObtainX e repositórios favoritos</h3> <p data-astro-cid-xaantaqn>Importe backups do ApkUp e arquivos Obtainium, ObtainX e App Watcher com detecção automática em um toque, ou transforme seus repositórios com estrela do GitHub, GitLab e Codeberg em apps acompanhados.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon neutral" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" data-astro-cid-xaantaqn></path> <path d="M3 3v5h5" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>Rollback + SAF</span> </div> <h3 data-astro-cid-xaantaqn>Backups de rollback, lista de observação e exportar APK</h3> <p data-astro-cid-xaantaqn>Acompanhe apps não instalados, faça backup dos APKs atuais (splits inclusos) antes de atualizar, use o cache de 24h e exporte .apk ou .apks para qualquer pasta SAF.</p> </article> <article class="bento-card has-spotlight" data-astro-cid-xaantaqn> <div class="bento-head" data-astro-cid-xaantaqn> <div class="bento-icon amber" data-astro-cid-xaantaqn> <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-astro-cid-xaantaqn> <rect x="3" y="3" width="18" height="18" rx="5" data-astro-cid-xaantaqn></rect> <path d="M8 12h8M12 8v8" data-astro-cid-xaantaqn></path> </svg> </div> <span class="pill-badge pill-neutral mono" data-astro-cid-xaantaqn>M3 Expressive</span> </div> <h3 data-astro-cid-xaantaqn>Material 3 Expressive, canais Beta e autoatualizador</h3> <p data-astro-cid-xaantaqn>Temas Âmbar e Off-White, Dynamic Color (Material You) opcional, barra adaptativa para tablet, canais Beta/RC/Alpha/Nightly por app e autoatualizador verificado por SHA256SUMS.</p> </article> </div> </div> </section> <section id="showcase" class="section showcase-section" data-astro-cid-ox6zvuoi> <div class="container" data-astro-cid-ox6zvuoi> <div class="section-header" data-astro-cid-ox6zvuoi> <h2 class="section-title" data-astro-cid-ox6zvuoi>Projetado para ergonomia com uma mão</h2> <p class="section-subtitle" data-astro-cid-ox6zvuoi>Explore a interface real do app — troque de tela abaixo ou toque no celular para ampliar.</p> </div> <div class="showcase-shell" data-astro-cid-ox6zvuoi> <div class="showcase-controls" data-astro-cid-ox6zvuoi> <div class="showcase-toolbar" data-astro-cid-ox6zvuoi> <div class="tab-list" role="tablist" aria-label="Capturas de tela do app" data-astro-cid-ox6zvuoi> <button type="button" role="tab" class="tab-btn is-active" id="tab-updates" aria-selected="true" aria-controls="panel-updates" tabindex="0" data-screen-tab="updates" data-astro-cid-ox6zvuoi> Atualizações </button><button type="button" role="tab" class="tab-btn " id="tab-details" aria-selected="false" aria-controls="panel-details" tabindex="-1" data-screen-tab="details" data-astro-cid-ox6zvuoi> Detalhes </button><button type="button" role="tab" class="tab-btn " id="tab-apps-list" aria-selected="false" aria-controls="panel-apps-list" tabindex="-1" data-screen-tab="apps-list" data-astro-cid-ox6zvuoi> Lista de apps </button><button type="button" role="tab" class="tab-btn " id="tab-apps-grid" aria-selected="false" aria-controls="panel-apps-grid" tabindex="-1" data-screen-tab="apps-grid" data-astro-cid-ox6zvuoi> Grade de apps </button><button type="button" role="tab" class="tab-btn " id="tab-app-actions" aria-selected="false" aria-controls="panel-app-actions" tabindex="-1" data-screen-tab="app-actions" data-astro-cid-ox6zvuoi> Ações do app </button><button type="button" role="tab" class="tab-btn " id="tab-sources" aria-selected="false" aria-controls="panel-sources" tabindex="-1" data-screen-tab="sources" data-astro-cid-ox6zvuoi> Fontes e Tema </button><button type="button" role="tab" class="tab-btn " id="tab-schedule" aria-selected="false" aria-controls="panel-schedule" tabindex="-1" data-screen-tab="schedule" data-astro-cid-ox6zvuoi> Segundo plano </button><button type="button" role="tab" class="tab-btn " id="tab-about" aria-selected="false" aria-controls="panel-about" tabindex="-1" data-screen-tab="about" data-astro-cid-ox6zvuoi> Backup e Sobre </button><button type="button" role="tab" class="tab-btn " id="tab-whats-new" aria-selected="false" aria-controls="panel-whats-new" tabindex="-1" data-screen-tab="whats-new" data-astro-cid-ox6zvuoi> Novidades </button><button type="button" role="tab" class="tab-btn " id="tab-history" aria-selected="false" aria-controls="panel-history" tabindex="-1" data-screen-tab="history" data-astro-cid-ox6zvuoi> Histórico </button> </div> <button type="button" id="showcase-pause-btn" class="showcase-pause-btn" aria-pressed="false" aria-label="Pausar rotação automática de capturas" title="Pausar rotação automática de capturas" data-pause-label="Pausar rotação automática de capturas" data-play-label="Retomar rotação automática de capturas" data-astro-cid-ox6zvuoi> <svg class="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-astro-cid-ox6zvuoi> <rect x="6" y="5" width="4" height="14" rx="1" data-astro-cid-ox6zvuoi></rect> <rect x="14" y="5" width="4" height="14" rx="1" data-astro-cid-ox6zvuoi></rect> </svg> <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden data-astro-cid-ox6zvuoi> <path d="M8 5v14l11-7z" data-astro-cid-ox6zvuoi></path> </svg> </button> </div> <div class="showcase-panels" data-astro-cid-ox6zvuoi> <div id="panel-updates" role="tabpanel" aria-labelledby="tab-updates" class="tab-panel is-active" data-screen-panel="updates" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Um toque para atualizar, ou seleção múltipla ao segurar</h3> <p data-astro-cid-ox6zvuoi>Veja saltos de versão, notas de lançamento, etiquetas de fonte e o progresso geral ao vivo com ETA.</p> </div><div id="panel-details" role="tabpanel" aria-labelledby="tab-details" class="tab-panel " hidden data-screen-panel="details" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Transparência total antes de cada instalação</h3> <p data-astro-cid-ox6zvuoi>Inspecione changelogs, salve APKs únicos ou pacotes .apks, pule uma versão ou ignore um app.</p> </div><div id="panel-apps-list" role="tabpanel" aria-labelledby="tab-apps-list" class="tab-panel " hidden data-screen-panel="apps-list" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Gerencie apps de usuário e sistema instalados</h3> <p data-astro-cid-ox6zvuoi>Separação clara entre apps de usuário e sistema com busca instantânea, seções A–Z, lista de observação e filtros.</p> </div><div id="panel-apps-grid" role="tabpanel" aria-labelledby="tab-apps-grid" class="tab-panel " hidden data-screen-panel="apps-grid" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Alterne entre grade compacta e lista detalhada</h3> <p data-astro-cid-ox6zvuoi>Mude a densidade de exibição na hora e filtre por GitHub/Sideload, Observados ou Atualizados recentemente.</p> </div><div id="panel-app-actions" role="tabpanel" aria-labelledby="tab-app-actions" class="tab-panel " hidden data-screen-panel="app-actions" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Vínculos personalizados, canais pré-lançamento e fixação</h3> <p data-astro-cid-ox6zvuoi>Fixe apps individuais em uma fonte preferida, configure Beta/RC/Alpha/Nightly ou vincule repositórios próprios.</p> </div><div id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" class="tab-panel " hidden data-screen-panel="sources" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Priorize fontes e personalize o Material 3 Expressive</h3> <p data-astro-cid-ox6zvuoi>Arraste para ordenar fontes, ative Dynamic Color (Material You) ou escolha Escuro, Claro ou Sistema.</p> </div><div id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule" class="tab-panel " hidden data-screen-panel="schedule" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Atualizações silenciosas opcionais com Shizuku e Root</h3> <p data-astro-cid-ox6zvuoi>Configure regras de Wi-Fi e carregamento, janelas de horário, backups de rollback e Shizuku ou Root.</p> </div><div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="tab-panel " hidden data-screen-panel="about" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Sync Obtainium, autoatualizador e canal Beta</h3> <p data-astro-cid-ox6zvuoi>Importe/exporte JSON do Obtainium, salve ajustes, exporte logs sanitizados ou entre no canal Beta.</p> </div><div id="panel-whats-new" role="tabpanel" aria-labelledby="tab-whats-new" class="tab-panel " hidden data-screen-panel="whats-new" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Changelog mensal integrado no app</h3> <p data-astro-cid-ox6zvuoi>Notas de versão agrupadas por meses reais de lançamento com banners de destaque e textos claros.</p> </div><div id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="tab-panel " hidden data-screen-panel="history" data-astro-cid-ox6zvuoi> <h3 data-astro-cid-ox6zvuoi>Histórico de atualizações com backups de rollback</h3> <p data-astro-cid-ox6zvuoi>Cada atualização é registrada localmente com atalhos rápidos para restaurar versões anteriores.</p> </div> </div> </div> <div class="showcase-device" data-astro-cid-ox6zvuoi> <button type="button" id="showcase-zoom-btn" class="device-zoom-btn" aria-label="Tela Atualizações do ApkUp: Prévia da captura" data-lightbox-label="Prévia da captura" data-astro-cid-ox6zvuoi> <span class="device-bezel" data-astro-cid-ox6zvuoi> <span class="screen-slot is-active" data-screen-media="updates" data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/01_updates.png" alt="Tela Atualizações do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="details" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/02_details.png" alt="Tela Detalhes da atualização do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="apps-list" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/03_apps_list.png" alt="Tela Lista de apps do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="apps-grid" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/04_apps_grid.png" alt="Tela Grade de apps do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="app-actions" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/05_app_details.png" alt="Tela Ações do app do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="sources" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/06_settings_sources.png" alt="Tela Fontes e Tema do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="schedule" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/07_settings_schedule.png" alt="Tela Segundo plano e Shizuku do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="about" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/08_settings_about.png" alt="Tela Backup e Sobre do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="whats-new" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/09_whats_new.png" alt="Tela Novidades do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span><span class="screen-slot " data-screen-media="history" hidden data-astro-cid-ox6zvuoi> <img src="/apkup/assets/screenshots/en/10_history.png" alt="Tela Histórico de atualizações do ApkUp" width="360" height="780" loading="lazy" decoding="async" data-astro-cid-ox6zvuoi> </span> </span> </button> </div> </div> </div> </section> <dialog id="shot-lightbox" class="shot-lightbox" aria-label="Prévia da captura" data-astro-cid-ox6zvuoi> <button type="button" id="shot-lightbox-close" class="shot-lightbox-close" aria-label="Fechar prévia" data-astro-cid-ox6zvuoi><span aria-hidden="true" data-astro-cid-ox6zvuoi>✕</span></button> <img id="shot-lightbox-img" src="" alt="" data-astro-cid-ox6zvuoi> </dialog> <script>
   (function () {
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-screen-tab]'));
     var panels = Array.prototype.slice.call(document.querySelectorAll('[data-screen-panel]'));
     var media = Array.prototype.slice.call(document.querySelectorAll('[data-screen-media]'));
+    var zoomBtn = document.getElementById('showcase-zoom-btn');
 
     if (!tabs.length) return;
+
+    function syncZoomButtonLabel(activeSlot) {
+      if (!zoomBtn || !activeSlot) return;
+      var img = activeSlot.querySelector('img');
+      var imgAlt = img ? (img.getAttribute('alt') || '').trim() : '';
+      var lightboxLabel = (zoomBtn.getAttribute('data-lightbox-label') || '').trim();
+      var nextLabel = imgAlt && lightboxLabel
+        ? imgAlt + ': ' + lightboxLabel
+        : imgAlt || lightboxLabel;
+      if (nextLabel) {
+        zoomBtn.setAttribute('aria-label', nextLabel);
+      }
+    }
 
     function activate(id, focusTab) {
       tabs.forEach(function (tab) {
@@ -431,35 +462,16 @@ v1.51.0 (269)
         panel.hidden = !active;
       });
 
+      var activeMediaSlot = null;
       media.forEach(function (slot) {
         var active = slot.getAttribute('data-screen-media') === id;
         slot.classList.toggle('is-active', active);
         slot.hidden = !active;
+        if (active) activeMediaSlot = slot;
       });
+
+      syncZoomButtonLabel(activeMediaSlot);
     }
-
-    tabs.forEach(function (tab, index) {
-      tab.addEventListener('click', function () {
-        activate(tab.getAttribute('data-screen-tab'), false);
-      });
-
-      tab.addEventListener('keydown', function (e) {
-        var nextIndex = index;
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-          nextIndex = (index + 1) % tabs.length;
-        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-          nextIndex = (index - 1 + tabs.length) % tabs.length;
-        } else if (e.key === 'Home') {
-          nextIndex = 0;
-        } else if (e.key === 'End') {
-          nextIndex = tabs.length - 1;
-        } else {
-          return;
-        }
-        e.preventDefault();
-        activate(tabs[nextIndex].getAttribute('data-screen-tab'), true);
-      });
-    });
 
     var showcaseEl = document.getElementById('showcase');
     var pauseBtn = document.getElementById('showcase-pause-btn');
@@ -488,6 +500,38 @@ v1.51.0 (269)
       }
     }
 
+    function selectTab(index, focusTab) {
+      activate(tabs[index].getAttribute('data-screen-tab'), focusTab);
+      autoIdx = index;
+      if (!reducedMotion) {
+        userPaused = true;
+        syncPauseState();
+      }
+    }
+
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener('click', function () {
+        selectTab(index, false);
+      });
+
+      tab.addEventListener('keydown', function (e) {
+        var nextIndex = index;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          nextIndex = (index + 1) % tabs.length;
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          nextIndex = (index - 1 + tabs.length) % tabs.length;
+        } else if (e.key === 'Home') {
+          nextIndex = 0;
+        } else if (e.key === 'End') {
+          nextIndex = tabs.length - 1;
+        } else {
+          return;
+        }
+        e.preventDefault();
+        selectTab(nextIndex, true);
+      });
+    });
+
     if (reducedMotion && pauseBtn) {
       pauseBtn.hidden = true;
     }
@@ -513,13 +557,6 @@ v1.51.0 (269)
           syncPauseState();
         });
       }
-      tabs.forEach(function (t, i) {
-        t.addEventListener('click', function () {
-          autoIdx = i;
-          userPaused = true;
-          syncPauseState();
-        });
-      });
       syncPauseState();
       startAuto();
     } else {
@@ -529,7 +566,6 @@ v1.51.0 (269)
     var lightbox = document.getElementById('shot-lightbox');
     var lightboxImg = document.getElementById('shot-lightbox-img');
     var lightboxClose = document.getElementById('shot-lightbox-close');
-    var zoomBtn = document.getElementById('showcase-zoom-btn');
     if (zoomBtn && lightbox && lightboxImg) {
       zoomBtn.addEventListener('click', function () {
         var activeSlot = document.querySelector('[data-screen-media].is-active');
@@ -980,6 +1016,111 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/pt/";
           });
         };
 
+        function isFocusableElementVisible(el) {
+          if (!el || el.nodeType !== 1 || !el.isConnected) return false;
+          if (el === document.body || el === document.documentElement) return false;
+          if (el.disabled || el.hidden) return false;
+          if (el.closest && (el.closest('[hidden]') || el.closest('[aria-hidden="true"]'))) return false;
+          var style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+          if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
+          return typeof el.getClientRects === 'function' && el.getClientRects().length > 0;
+        }
+
+        function isNativelyFocusable(el) {
+          if (!el || el.nodeType !== 1 || el.disabled) return false;
+          var tag = el.tagName;
+          if (tag === 'A' || tag === 'AREA') return el.hasAttribute('href');
+          if (tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'SUMMARY' || tag === 'IFRAME') {
+            return true;
+          }
+          if (tag === 'INPUT') return (el.getAttribute('type') || '').toLowerCase() !== 'hidden';
+          if (tag === 'AUDIO' || tag === 'VIDEO') return el.hasAttribute('controls');
+          if (el.isContentEditable) return true;
+          return false;
+        }
+
+        function resolveFocusElement(candidate) {
+          var el = candidate;
+          if (typeof el === 'function') {
+            try { el = el(); } catch (e) { return null; }
+          } else if (typeof el === 'string') {
+            el = document.querySelector(el);
+          }
+          if (!el || el.nodeType !== 1) return null;
+          if (el.tagName === 'DETAILS') {
+            for (var i = 0; i < el.children.length; i++) {
+              if (el.children[i].tagName === 'SUMMARY') {
+                return el.children[i];
+              }
+            }
+          }
+          return el;
+        }
+
+        window.__apkupFocusTarget = function (target, options) {
+          var el = resolveFocusElement(target);
+          if (!isFocusableElementVisible(el)) return false;
+
+          var addedTempTabindex = false;
+          if (!isNativelyFocusable(el) && !el.hasAttribute('tabindex')) {
+            el.setAttribute('tabindex', '-1');
+            el.setAttribute('data-apkup-temp-tabindex', '1');
+            addedTempTabindex = true;
+            el.addEventListener('blur', function () {
+              if (el.getAttribute('data-apkup-temp-tabindex') === '1') {
+                el.removeAttribute('tabindex');
+                el.removeAttribute('data-apkup-temp-tabindex');
+              }
+            }, { once: true });
+          }
+
+          var focusOpts = options && options.preventScroll ? { preventScroll: true } : undefined;
+          try {
+            if (typeof el.focus === 'function') {
+              if (focusOpts) el.focus(focusOpts);
+              else el.focus();
+            }
+          } catch (e) {
+            try { el.focus(); } catch (err) {}
+          }
+
+          var focused = document.activeElement === el;
+          if (!focused && addedTempTabindex && el.getAttribute('data-apkup-temp-tabindex') === '1') {
+            el.removeAttribute('tabindex');
+            el.removeAttribute('data-apkup-temp-tabindex');
+          }
+          return focused;
+        };
+
+        window.__apkupHideWithFocus = function (container, hideFn, targets, options) {
+          var active = document.activeElement;
+          var focusInside = !!(
+            container &&
+            active &&
+            active !== document.body &&
+            (active === container || (typeof container.contains === 'function' && container.contains(active)))
+          );
+
+          if (focusInside) {
+            var candidates = Array.isArray(targets) ? targets.slice() : (targets ? [targets] : []);
+            candidates.push(document.getElementById('main-content'), document.querySelector('.skip-link'));
+            for (var i = 0; i < candidates.length; i++) {
+              var resolved = resolveFocusElement(candidates[i]);
+              if (!resolved) continue;
+              if (container && (resolved === container || (typeof container.contains === 'function' && container.contains(resolved)))) {
+                continue;
+              }
+              if (window.__apkupFocusTarget(resolved, options)) {
+                break;
+              }
+            }
+          }
+
+          if (typeof hideFn === 'function') {
+            hideFn();
+          }
+        };
+
         var headerEl = document.querySelector('.site-header');
         function syncHeaderHeight() {
           if (headerEl && headerEl.offsetHeight) {
@@ -1073,14 +1214,31 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/pt/";
         var devPerf = document.getElementById('dev-hud-perf');
         var konami = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
         var kPos = 0;
+        var devHudReturnFocus = null;
+        function hideDevHud() {
+          if (!devHud || devHud.hidden) return;
+          var returnTarget = devHudReturnFocus;
+          devHudReturnFocus = null;
+          window.__apkupHideWithFocus(
+            devHud,
+            function () { devHud.hidden = true; },
+            [returnTarget, document.getElementById('main-content'), document.querySelector('.skip-link')],
+            { preventScroll: true }
+          );
+        }
         function toggleDevHud() {
           if (!devHud) return;
-          devHud.hidden = !devHud.hidden;
-          if (!devHud.hidden && devPerf && window.performance) {
-            devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
+          if (devHud.hidden) {
+            devHudReturnFocus = document.activeElement;
+            devHud.hidden = false;
+            if (devPerf && window.performance) {
+              devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
+            }
+          } else {
+            hideDevHud();
           }
         }
-        if (devClose) devClose.addEventListener('click', function () { if (devHud) devHud.hidden = true; });
+        if (devClose) devClose.addEventListener('click', hideDevHud);
         document.addEventListener('keydown', function (e) {
           if (e.altKey && (e.key === 'd' || e.key === 'D')) {
             e.preventDefault();
@@ -1108,20 +1266,28 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/pt/";
               topBtn.removeAttribute('tabindex');
               topBtn.removeAttribute('aria-hidden');
             } else {
-              if (document.activeElement === topBtn) {
-                var skip = document.querySelector('.skip-link') || document.querySelector('.site-header .brand');
-                if (skip && typeof skip.focus === 'function') skip.focus({ preventScroll: true });
-                else topBtn.blur();
-              }
-              topBtn.setAttribute('tabindex', '-1');
-              topBtn.setAttribute('aria-hidden', 'true');
+              window.__apkupHideWithFocus(
+                topBtn,
+                function () {
+                  topBtn.setAttribute('tabindex', '-1');
+                  topBtn.setAttribute('aria-hidden', 'true');
+                },
+                [
+                  document.querySelector('.skip-link'),
+                  document.querySelector('.site-header .brand'),
+                  document.getElementById('main-content'),
+                ],
+                { preventScroll: true }
+              );
             }
           }
           window.addEventListener('scroll', syncTopBtn, { passive: true });
           syncTopBtn();
           topBtn.addEventListener('click', function () {
-            var skip = document.querySelector('.skip-link') || document.querySelector('.site-header .brand');
-            if (skip && typeof skip.focus === 'function') skip.focus({ preventScroll: true });
+            window.__apkupFocusTarget(
+              document.querySelector('.skip-link') || document.querySelector('.site-header .brand') || document.getElementById('main-content'),
+              { preventScroll: true }
+            );
             window.scrollTo({ top: 0, behavior: 'smooth' });
           });
         }

@@ -144,12 +144,15 @@ export function renderFullWikiHtml(md: string, slugPrefix: string): { html: stri
     if (!tableRows.length) return;
     const header = tableRows[0];
     const body = tableRows.slice(1).filter((r) => !r.every((c) => /^[-:\s]+$/.test(c)));
-    let html = `<div class="wk-table-wrap" tabindex="0" role="region" aria-label="${escapeHtml(lastHeading)} — table ${++tableCount}"><table class="wk-table"><thead><tr>`;
-    for (const h of header) html += `<th>${fmt(h)}</th>`;
+    const tableLabel = `${escapeHtml(lastHeading)} — table ${++tableCount}`;
+    let html = `<div class="wk-table-wrap" tabindex="0" role="region" aria-label="${tableLabel}"><table class="wk-table"><caption class="sr-only">${tableLabel}</caption><thead><tr>`;
+    for (const h of header) html += `<th scope="col">${fmt(h)}</th>`;
     html += '</tr></thead><tbody>';
     for (const row of body) {
       html += '<tr>';
-      for (const cell of row) html += `<td>${fmt(cell)}</td>`;
+      for (let i = 0; i < row.length; i++) {
+        html += i === 0 ? `<th scope="row">${fmt(row[i])}</th>` : `<td>${fmt(row[i])}</td>`;
+      }
       html += '</tr>';
     }
     html += '</tbody></table></div>';

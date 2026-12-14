@@ -2,6 +2,8 @@ package com.apkup.worker
 
 import android.app.Notification
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Log
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -83,6 +85,9 @@ private class ApkMirrorChallengeFallbackException(val fallbackUrl: String) :
 private class ApkMirrorDirectResolutionException(val fallbackUrl: String, message: String) :
     IOException(message)
 
+private class OfflineDownloadException(message: String) :
+    IOException(message)
+
 /**
  * Coalesces high-frequency 8-KiB download chunk callbacks so UI/notification flows only emit on:
  * initial tick, >= [minIntervalMs] elapsed, >= [minPercentDelta]% progress jump, total discovery,
@@ -159,7 +164,8 @@ class DownloadCoordinator(
     private val apkMirrorResolver: ApkMirrorResolver,
     private val repoMappingManager: RepoMappingManager,
     private val notificationManager: DownloadNotificationManager,
-    private val workSchedulerOverride: ((ExistingWorkPolicy, OneTimeWorkRequest) -> Unit)? = null
+    private val workSchedulerOverride: ((ExistingWorkPolicy, OneTimeWorkRequest) -> Unit)? = null,
+    private val isNetworkAvailableOverride: (() -> Boolean)? = null
 ) {
     companion object {
         private const val TAG = "DownloadCoordinator"
@@ -216,7 +222,17 @@ class DownloadCoordinator(
         observeInstallEvents()
     }
 
-    fun hasActiveTasks(): Boolean = activeTasks.isNotEmpty()
+    fun hasActiveTasks(): Boolean = synchronized(enqueueLock) { activeTasks.isNotEmpty() }
+
+    private fun isNetworkAvailable(): Boolean {
+        isNetworkAvailableOverride?.let { return it() }
+        val cm = runCatching {
+            appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        }.getOrNull() ?: return true
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
 
     fun clearCompletedTasks() {
         completedTasks.clear()
@@ -438,18 +454,6 @@ class DownloadCoordinator(
 
         if (newlyScheduled.isEmpty()) return
 
-        // Perform fast metadata readiness check off the calling thread and outside enqueueLock.
-        scope.launch {
-            val storageDir = DownloadStorageManager.getDownloadDir(appContext)
-            for (update in newlyScheduled) {
-                if (Downloader.hasReadyCachedApkMetadata(storageDir, update.id, update.versionCode)) {
-                    mutateTask(update.id) { task ->
-                        if (task.isQueued && !task.isInstalling) task.copy(isQueued = false) else task
-                    }
-                }
-            }
-        }
-
         ensureWorkerScheduled(replaceExisting = false)
         refreshNotification(force = true)
     }
@@ -510,13 +514,13 @@ class DownloadCoordinator(
 
     internal fun ensureWorkerScheduled(replaceExisting: Boolean) {
         val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
             .build()
         val request = OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .setConstraints(constraints)
             .build()
-        val policy = if (replaceExisting) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+        val policy = if (replaceExisting) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE
 
         val override = workSchedulerOverride
         if (override != null) {
@@ -530,7 +534,8 @@ class DownloadCoordinator(
 
         if (!WorkManager.isInitialized()) {
             // Uninitialized WorkManager in JVM unit tests: drain directly on coordinator IO scope.
-            if (!isDraining.get()) {
+            val shouldStartDrain = synchronized(enqueueLock) { !isDraining.get() }
+            if (shouldStartDrain) {
                 scope.launch { drainActiveQueue {} }
             }
             return
@@ -677,7 +682,9 @@ class DownloadCoordinator(
 
     internal suspend fun drainActiveQueue(onForegroundNotification: (Notification) -> Unit) {
         drainMutex.withLock {
-            isDraining.set(true)
+            synchronized(enqueueLock) {
+                isDraining.set(true)
+            }
             foregroundPromoterRef.set(onForegroundNotification)
             try {
                 coroutineScope {
@@ -701,7 +708,15 @@ class DownloadCoordinator(
 
                         val runningJobs = activeDownloadJobs.values.toList()
                         if (runningJobs.isEmpty()) {
-                            if (activeTasks.isEmpty()) break
+                            val shouldExit = synchronized(enqueueLock) {
+                                if (activeTasks.isEmpty()) {
+                                    isDraining.set(false)
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            if (shouldExit) break
                             _activeTasksFlow.first { tasks ->
                                 tasks.isEmpty() || tasks.keys.any { it !in dispatchedTaskIds }
                             }
@@ -711,7 +726,9 @@ class DownloadCoordinator(
                     }
                 }
             } finally {
-                isDraining.set(false)
+                synchronized(enqueueLock) {
+                    isDraining.set(false)
+                }
                 foregroundPromoterRef.compareAndSet(onForegroundNotification, null)
                 if (activeTasks.isEmpty()) {
                     notificationManager.cancel()
@@ -732,6 +749,13 @@ class DownloadCoordinator(
                     mutateTask(update.id) { it.copy(isQueued = false, isResolvingLink = false) }
                     cached to true
                 } else {
+                    if (!isNetworkAvailable()) {
+                        val offlineMessage = runCatching {
+                            stringer.get(R.string.download_error_offline)
+                        }.getOrNull().takeUnless { it.isNullOrBlank() }
+                            ?: "No internet connection available. Connect to a network and retry."
+                        throw OfflineDownloadException(offlineMessage)
+                    }
                     if (stagingDir.exists()) {
                         runCatching { stagingDir.deleteRecursively() }
                     }
