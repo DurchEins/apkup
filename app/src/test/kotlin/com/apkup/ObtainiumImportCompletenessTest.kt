@@ -426,4 +426,82 @@ class ObtainiumImportCompletenessTest {
         assertFalse(restored.containsKey("com.example.unknown"))
         assertFalse(restored.containsKey("com.example.restored"))
     }
+
+    @Test
+    fun `buildImportPreview and importObtainium tolerate null entries and preserve reconciliation`() {
+        val jsonWithNulls = """
+            [
+              null,
+              {
+                "id": "org.schabi.newpipe",
+                "url": "https://github.com/TeamNewPipe/NewPipe",
+                "name": "NewPipe",
+                "preferredApkIndex": ""
+              },
+              null
+            ]
+        """.trimIndent()
+
+        val preview = ObtainiumManager.buildImportPreview(
+            rawJson = jsonWithNulls,
+            installedPackageNames = setOf("org.schabi.newpipe")
+        )
+        assertEquals(1, preview.totalEntries)
+        assertTrue(preview.isReconciliationValid)
+        assertTrue(preview.matchedInstalledBindings.containsKey("org.schabi.newpipe"))
+
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val manager = RepoMappingManager(context = null, prefs = prefs, gson = Gson())
+        val result = ObtainiumManager.importObtainium(jsonWithNulls, repoMappingManager = manager, prefs = prefs)
+        assertEquals(1, result.totalEntries)
+        assertEquals(1, result.itemResults.size)
+        assertEquals(1, result.outcomeCounts.values.sum())
+        assertEquals(1, result.importedBindingsCount)
+        assertTrue(manager.getCustomBinding("org.schabi.newpipe")?.isGitHub == true)
+    }
+
+    @Test
+    fun `importObtainium persists custom FDroid repos and importBackupJsonDetailed succeeds on pure repo exports`() {
+        val colonFp = fpA.uppercase().chunked(2).joinToString(":")
+        val pureRepoExport = """
+            {
+              "schemaVersion": "2.0",
+              "apps": [
+                {
+                  "id": "repo.custom.pinned",
+                  "url": "fdroidrepo://repo.example.org/android/fdroid/repo?FINGERPRINT=$colonFp#section",
+                  "name": "Pinned Custom Repo",
+                  "overrideSource": "FDroidThirdPartyRepo"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val directPrefs = Prefs(InMemoryPrefsBackend()).apply {
+            useIzzyOnDroid.put(false)
+        }
+        val directResult = ObtainiumManager.importObtainium(pureRepoExport, prefs = directPrefs)
+        assertEquals(1, directResult.totalEntries)
+        assertEquals(0, directResult.importedBindingsCount)
+        assertEquals(1, directResult.importedCustomFDroidReposCount)
+        assertTrue(directPrefs.useIzzyOnDroid.get())
+        val savedRepo = directPrefs.readFDroidReposSafe()
+            .firstOrNull { it.normalizedUrl == "https://repo.example.org/android/fdroid/repo" }
+        assertNotNull(savedRepo)
+        assertEquals(fpA.uppercase(), savedRepo!!.normalizedFingerprint)
+        assertEquals("Pinned Custom Repo", savedRepo.name)
+        assertTrue(savedRepo.enabled)
+
+        val vmPrefs = Prefs(InMemoryPrefsBackend()).apply {
+            useIzzyOnDroid.put(false)
+        }
+        val vm = SettingsViewModel(prefs = vmPrefs)
+        val backupResult = vm.importBackupJsonDetailed(pureRepoExport)
+        assertTrue(backupResult.success)
+        assertTrue(vmPrefs.useIzzyOnDroid.get())
+        val vmSavedRepo = vmPrefs.readFDroidReposSafe()
+            .firstOrNull { it.normalizedUrl == "https://repo.example.org/android/fdroid/repo" }
+        assertNotNull(vmSavedRepo)
+        assertEquals(fpA.uppercase(), vmSavedRepo!!.normalizedFingerprint)
+    }
 }

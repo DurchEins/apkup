@@ -15,8 +15,8 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
-import com.google.gson.reflect.TypeToken
 import java.net.URI
+import java.net.URLDecoder
 import java.util.Locale
 
 object ObtainiumManager {
@@ -78,6 +78,70 @@ object ObtainiumManager {
         return clean
     }
 
+    private fun hasNonBlankString(obj: JsonObject, key: String): Boolean {
+        val el = obj.get(key) ?: return false
+        if (!el.isJsonPrimitive) return false
+        return runCatching { el.asString.isNotBlank() }.getOrDefault(false)
+    }
+
+    private fun hasAppWatcherIndicator(obj: JsonObject): Boolean =
+        obj.has("packageName") ||
+            obj.has("title") ||
+            obj.has("status") ||
+            obj.has("versionCode")
+
+    private fun isObtainiumAppArray(array: JsonArray): Boolean {
+        if (array.size() == 0) return true
+        val objects = array.mapNotNull { it.takeIf { el -> el.isJsonObject }?.asJsonObject }
+        if (objects.isEmpty()) return false
+        if (objects.any { hasAppWatcherIndicator(it) && !hasNonBlankString(it, "url") }) {
+            return false
+        }
+        return objects.any { obj ->
+            hasNonBlankString(obj, "url") || hasNonBlankString(obj, "overrideSource")
+        }
+    }
+
+    private fun JsonObject.optStringOrEmpty(key: String): String {
+        val el = get(key) ?: return ""
+        if (!el.isJsonPrimitive) return ""
+        return runCatching { el.asString }.getOrDefault("")
+    }
+
+    private fun JsonObject.optNullableString(key: String): String? {
+        val el = get(key) ?: return null
+        if (!el.isJsonPrimitive) return null
+        return runCatching { el.asString }.getOrNull()
+    }
+
+    private fun JsonObject.optNullableInt(key: String): Int? {
+        val el = get(key) ?: return null
+        if (!el.isJsonPrimitive) return null
+        val prim = el.asJsonPrimitive
+        return when {
+            prim.isNumber -> runCatching { prim.asInt }.getOrNull()
+            prim.isString -> prim.asString.trim().toIntOrNull()
+            else -> null
+        }
+    }
+
+    private fun parseObtainiumEntry(element: JsonElement?): ObtainiumAppEntry? {
+        if (element == null || element.isJsonNull || !element.isJsonObject) return null
+        return runCatching {
+            val obj = element.asJsonObject
+            ObtainiumAppEntry(
+                id = obj.optStringOrEmpty("id"),
+                url = obj.optStringOrEmpty("url"),
+                author = obj.optStringOrEmpty("author"),
+                name = obj.optStringOrEmpty("name"),
+                overrideSource = obj.optNullableString("overrideSource"),
+                version = obj.optNullableString("version"),
+                preferredApkIndex = obj.optNullableInt("preferredApkIndex"),
+                additionalSettings = obj.get("additionalSettings")?.takeUnless { it.isJsonNull }
+            )
+        }.getOrNull()
+    }
+
     fun isObtainiumJson(rawJson: String): Boolean {
         val trimmed = rawJson.trim()
         if (trimmed.isEmpty()) return false
@@ -85,15 +149,7 @@ object ObtainiumManager {
         return runCatching {
             val element: JsonElement = JsonParser.parseString(trimmed)
             when {
-                element.isJsonArray -> {
-                    val array = element.asJsonArray
-                    if (array.size() == 0) return true
-                    val first = array[0]
-                    if (first.isJsonObject) {
-                        val obj = first.asJsonObject
-                        obj.has("url") || obj.has("overrideSource") || obj.has("id")
-                    } else false
-                }
+                element.isJsonArray -> isObtainiumAppArray(element.asJsonArray)
                 element.isJsonObject -> {
                     val obj = element.asJsonObject
                     val isApkUpBackup = obj.has("customRepoBindings") ||
@@ -104,15 +160,9 @@ object ObtainiumManager {
                         obj.has("ignoredApps") ||
                         (obj.has("schemaVersion") && !obj.has("apps"))
                     if (isApkUpBackup) return false
-                    if (obj.has("apps") && obj.get("apps").isJsonArray) {
-                        val array = obj.getAsJsonArray("apps")
-                        if (array.size() == 0) return true
-                        val first = array[0]
-                        if (first.isJsonObject) {
-                            val firstObj = first.asJsonObject
-                            firstObj.has("url") ||
-                                (firstObj.has("id") && !firstObj.has("packageName") && !firstObj.has("title"))
-                        } else false
+                    val appsEl = obj.get("apps")
+                    if (appsEl != null && appsEl.isJsonArray) {
+                        isObtainiumAppArray(appsEl.asJsonArray)
                     } else false
                 }
                 else -> false
@@ -126,17 +176,15 @@ object ObtainiumManager {
 
         return runCatching {
             val element = JsonParser.parseString(trimmed)
-            when {
-                element.isJsonArray -> {
-                    val type = object : TypeToken<List<ObtainiumAppEntry>>() {}.type
-                    gson.fromJson<List<ObtainiumAppEntry>>(element, type).orEmpty()
-                }
+            val appsArray: JsonArray = when {
+                element.isJsonArray -> element.asJsonArray
                 element.isJsonObject -> {
-                    val container = gson.fromJson(element, ObtainiumExportContainer::class.java)
-                    container?.apps.orEmpty()
+                    val appsEl = element.asJsonObject.get("apps")
+                    if (appsEl != null && appsEl.isJsonArray) appsEl.asJsonArray else return@runCatching emptyList()
                 }
-                else -> emptyList()
+                else -> return@runCatching emptyList()
             }
+            appsArray.mapNotNull { parseObtainiumEntry(it) }
         }.getOrElse { emptyList() }
     }
 
@@ -170,12 +218,14 @@ object ObtainiumManager {
     fun parseFDroidRepoFromEntry(entry: ObtainiumAppEntry): CustomFDroidRepo? {
         val rawUrl = (entry.url as String?).orEmpty().trim()
         if (rawUrl.isEmpty()) return null
-        val lowerUrl = rawUrl.lowercase(Locale.ROOT)
+        val urlWithoutFragment = rawUrl.substringBefore("#").trim()
+        if (urlWithoutFragment.isEmpty()) return null
+        val lowerUrl = urlWithoutFragment.lowercase(Locale.ROOT)
         val lowerSource = entry.overrideSource?.trim()?.lowercase(Locale.ROOT).orEmpty()
         val isExplicitFDroidRepoSource = lowerSource.contains("fdroid") &&
             (lowerSource.contains("thirdparty") || lowerSource.contains("repo"))
         val isFDroidScheme = lowerUrl.startsWith("fdroidrepo://") || lowerUrl.startsWith("fdroidrepos://")
-        val pathWithoutQuery = rawUrl.substringBefore("?").trim().trimEnd('/')
+        val pathWithoutQuery = urlWithoutFragment.substringBefore("?").trim().trimEnd('/')
         val isRepoPath = pathWithoutQuery.endsWith("/repo", ignoreCase = true) ||
             pathWithoutQuery.endsWith("/fdroid/repo", ignoreCase = true)
         val isFDroidPackagePage = lowerUrl.contains("/packages/") || lowerUrl.contains("/index/apk/")
@@ -203,13 +253,28 @@ object ObtainiumManager {
             return null
         }
 
-        val query = rawUrl.substringAfter("?", missingDelimiterValue = "")
-        val fingerprint = Regex("(?:^|&)fingerprint=([0-9a-fA-F]{64})(?:&|$)")
-            .find(query)
-            ?.groupValues
-            ?.getOrNull(1)
-            ?.lowercase(Locale.ROOT)
+        val query = urlWithoutFragment.substringAfter("?", missingDelimiterValue = "")
+        val rawFingerprintValue = query
+            .split('&')
+            .asSequence()
+            .mapNotNull { param ->
+                val eqIdx = param.indexOf('=')
+                if (eqIdx <= 0) return@mapNotNull null
+                val key = param.substring(0, eqIdx).trim()
+                if (!key.equals("fingerprint", ignoreCase = true)) return@mapNotNull null
+                param.substring(eqIdx + 1)
+            }
+            .firstOrNull()
             .orEmpty()
+        val decodedFingerprint = runCatching {
+            URLDecoder.decode(rawFingerprintValue, "UTF-8")
+        }.getOrDefault(rawFingerprintValue)
+        val normalizedFingerprint = FDroidRepoConfig.normalizeFingerprint(decodedFingerprint)
+        val fingerprint = if (FDroidRepoConfig.isValidSha256Fingerprint(normalizedFingerprint)) {
+            normalizedFingerprint.lowercase(Locale.ROOT)
+        } else {
+            ""
+        }
 
         val derivedName = (entry.name as String?).orEmpty().trim().ifBlank {
             runCatching { URI(httpUrl).host?.removePrefix("www.") ?: httpUrl }.getOrDefault(httpUrl)
@@ -854,7 +919,6 @@ object ObtainiumManager {
         var skipped = 0
         var fdroidCount = 0
         var izzyCount = 0
-        var customRepoCount = 0
         var trackOnlyCount = 0
         var apkMirrorCount = 0
 
@@ -878,7 +942,6 @@ object ObtainiumManager {
                 val existingRepo = seenRepos[repoKey]
                 if (existingRepo == null) {
                     seenRepos[repoKey] = SeenRepoClaim(index = index, repo = repo, sanitizedUrl = sanitizedUrl)
-                    customRepoCount++
                     recordOutcome(
                         ObtainiumImportItemResult(
                             index = index,
@@ -1182,7 +1245,26 @@ object ObtainiumManager {
             }
         }
 
-        if (prefs != null && (fdroidCount > 0 || izzyCount > 0)) {
+        var importedCustomReposCount = 0
+        if (prefs != null && seenRepos.isNotEmpty()) {
+            for (claim in seenRepos.values) {
+                val repo = claim.repo
+                val parsedRepo = FDroidRepoConfig.parseShareInput(
+                    rawUrl = repo.baseUrl,
+                    explicitName = repo.name,
+                    explicitFingerprint = repo.fingerprint
+                ).getOrNull() ?: continue
+                val host = runCatching { URI.create(parsedRepo.url).host }.getOrNull()
+                if (!RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = false)) {
+                    continue
+                }
+                if (prefs.addCustomFDroidRepo(parsedRepo)) {
+                    importedCustomReposCount++
+                }
+            }
+        }
+
+        if (prefs != null && (fdroidCount > 0 || izzyCount > 0 || importedCustomReposCount > 0)) {
             prefs.useIzzyOnDroid.put(true)
             if (fdroidCount > 0) {
                 prefs.setFDroidRepoEnabled(FDroidRepoConfig.ID_FDROID_OFFICIAL, true)
@@ -1206,7 +1288,8 @@ object ObtainiumManager {
             trackOnlyCount = trackOnlyCount,
             apkMirrorUnsupportedCount = apkMirrorCount,
             itemResults = itemResults,
-            outcomeCounts = outcomeCounts
+            outcomeCounts = outcomeCounts,
+            importedCustomFDroidReposCount = importedCustomReposCount
         )
     }
 

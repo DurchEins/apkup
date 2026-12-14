@@ -1217,12 +1217,13 @@ class SettingsViewModel(
 				repoMappingManager = repoMappingManager,
 				prefs = prefs
 			)
-			return if (result.importedBindingsCount > 0) {
+			val totalImportedCount = result.importedBindingsCount + result.importedCustomFDroidReposCount
+			return if (totalImportedCount > 0) {
 				val baseStr = stringer?.get(R.string.backup_obtainium_import_success)
 				val baseMessage = if (baseStr != null) {
-					runCatching { baseStr.format(result.importedBindingsCount, result.totalEntries) }.getOrDefault(baseStr)
+					runCatching { baseStr.format(totalImportedCount, result.totalEntries) }.getOrDefault(baseStr)
 				} else {
-					"Imported ${result.importedBindingsCount}/${result.totalEntries} apps from Obtainium"
+					"Imported $totalImportedCount/${result.totalEntries} apps from Obtainium"
 				}
 				val finalMessage = if (result.unsupportedDomains.isNotEmpty()) {
 					val domainsText = result.unsupportedDomains.take(3).joinToString(", ")
