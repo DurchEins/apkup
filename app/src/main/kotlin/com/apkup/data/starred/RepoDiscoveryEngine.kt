@@ -70,12 +70,73 @@ object RepoDiscoveryEngine {
         """package\s*=\s*["']([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)["']"""
     )
     private val SETTINGS_INCLUDE_QUOTED_REGEX = Regex("""["'](:[A-Za-z0-9_.:-]+)["']""")
-    private val APK_FILENAME_PKG_REGEX = Regex(
-        """^([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+?)(?:[-_.]v?\d.*)?\.apk$""",
+    private val ANDROID_LIBRARY_PLUGIN_REGEX = Regex(
+        """(?:\bcom\.android\.library\b|\bplugins\.android[._-]?library\b)""",
         RegexOption.IGNORE_CASE
     )
+    private val ANDROID_APP_PLUGIN_REGEX = Regex(
+        """(?:\bcom\.android\.application\b|\bplugins\.android[._-]?application\b)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val APK_FILENAME_PKG_REGEX = Regex(
+        """^[a-z][a-z0-9]+(?:\.[a-zA-Z][a-zA-Z0-9_]*){2,}$"""
+    )
+    private val PURE_VERSION_SEGMENT_REGEX = Regex("""^[vV]\d+$""")
+    private val VALID_PKG_SEGMENT_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9_]*$""")
+    private val LOWERCASE_DOMAIN_PREFIX_REGEX = Regex("""^[a-z][a-z0-9]+$""")
     private val GENERIC_PKG_PREFIXES = setOf("app", "build", "signed", "release", "debug", "universal")
+    private val APK_FILENAME_SUFFIX_TOKENS = setOf(
+        "universal",
+        "arm64",
+        "arm64_v8a",
+        "armv7",
+        "armv7a",
+        "armeabi",
+        "armeabi_v7a",
+        "x86",
+        "x86_64",
+        "x64",
+        "amd64",
+        "noarch",
+        "release",
+        "debug",
+        "signed",
+        "unsigned",
+        "aligned",
+        "unaligned"
+    )
+    private val NON_APP_MODULE_TOKENS = setOf(
+        "core",
+        "lib",
+        "libs",
+        "library",
+        "common",
+        "shared",
+        "test",
+        "tests",
+        "testing",
+        "sample",
+        "samples",
+        "benchmark",
+        "benchmarks"
+    )
+    private const val MAX_APK_FILENAME_LENGTH = 256
     private val GENERIC_LOCAL_REPO_NAMES = setOf("app", "apps", "android", "mobile", "client", "manager")
+    private val REPO_SUBPATH_MARKERS = setOf(
+        "tree",
+        "blob",
+        "src",
+        "raw",
+        "commits",
+        "commit",
+        "releases",
+        "tags",
+        "issues",
+        "pulls",
+        "merge_requests",
+        "wiki",
+        "archive"
+    )
     private val ANDROID_HINT_KEYWORDS = setOf(
         "android",
         "apk",
@@ -104,8 +165,8 @@ object RepoDiscoveryEngine {
 
     fun rankDiscoveryMatches(matches: Collection<RepoDiscoveryMatch>): List<RepoDiscoveryMatch> =
         matches.sortedWith(
-            compareByDescending<RepoDiscoveryMatch> { it.highestTier.priorityScore }
-                .thenBy { it.matchKind.ordinal }
+            compareBy<RepoDiscoveryMatch> { it.matchKind.ordinal }
+                .thenByDescending { if (it.evidences.isEmpty()) 0 else it.highestTier.priorityScore }
                 .thenBy { it.item.isArchived }
                 .thenByDescending { it.item.starsCount }
                 .thenBy { it.item.fullSlug.lowercase(Locale.ROOT) }
@@ -138,11 +199,52 @@ object RepoDiscoveryEngine {
         return ANDROID_HINT_KEYWORDS.any { kw -> descLower.contains(kw) }
     }
 
+    data class SourcePackageIdMatch(
+        val applicationId: String? = null,
+        val fallbackNamespace: String? = null,
+        val isAndroidLibrary: Boolean = false
+    ) {
+        val bestPackageId: String?
+            get() = if (isAndroidLibrary) null else (applicationId ?: fallbackNamespace)
+    }
+
+    fun isAndroidLibraryGradleScript(text: String): Boolean {
+        if (text.isBlank()) return false
+        return ANDROID_LIBRARY_PLUGIN_REGEX.containsMatchIn(text) &&
+            !ANDROID_APP_PLUGIN_REGEX.containsMatchIn(text)
+    }
+
+    fun extractSourcePackageIdMatch(text: String): SourcePackageIdMatch {
+        if (text.isBlank()) return SourcePackageIdMatch()
+        if (isAndroidLibraryGradleScript(text)) {
+            return SourcePackageIdMatch(isAndroidLibrary = true)
+        }
+
+        fun firstValidMatch(regex: Regex): String? =
+            regex.findAll(text).firstNotNullOfOrNull { match ->
+                val candidate = match.groupValues[1].trim()
+                val firstSeg = candidate.substringBefore('.').lowercase(Locale.ROOT)
+                if (firstSeg !in GENERIC_PKG_PREFIXES && ApkIntegrityVerifier.isValidPackageName(candidate)) {
+                    candidate
+                } else {
+                    null
+                }
+            }
+
+        val appId = firstValidMatch(GRADLE_APP_ID_REGEX)
+        val fallbackNs = firstValidMatch(GRADLE_NAMESPACE_REGEX) ?: firstValidMatch(MANIFEST_PKG_REGEX)
+        return SourcePackageIdMatch(
+            applicationId = appId,
+            fallbackNamespace = fallbackNs,
+            isAndroidLibrary = false
+        )
+    }
+
     fun extractPackageIdFromSourceText(text: String): String? =
-        extractStructuredSourcePackageIds(text).firstOrNull()?.packageName
+        extractSourcePackageIdMatch(text).bestPackageId
 
     fun extractStructuredSourcePackageIds(text: String): List<DiscoveryEvidence> {
-        if (text.isBlank()) return emptyList()
+        if (text.isBlank() || isAndroidLibraryGradleScript(text)) return emptyList()
         val seen = LinkedHashSet<String>()
         val results = mutableListOf<DiscoveryEvidence>()
 
@@ -169,12 +271,60 @@ object RepoDiscoveryEngine {
         return results
     }
 
+    private fun isApkSuffixToken(token: String): Boolean {
+        if (token.isEmpty()) return true
+        if (token[0].isDigit()) return true
+        if (PURE_VERSION_SEGMENT_REGEX.matches(token)) return true
+        return token.lowercase(Locale.ROOT) in APK_FILENAME_SUFFIX_TOKENS
+    }
+
     fun extractPackageIdFromApkFilename(filename: String): String? {
         val clean = filename.trim().substringAfterLast('/')
-        val match = APK_FILENAME_PKG_REGEX.matchEntire(clean) ?: return null
-        val pkg = match.groupValues[1].trim()
-        val firstSeg = pkg.substringBefore('.').lowercase(Locale.ROOT)
-        if (firstSeg in GENERIC_PKG_PREFIXES) return null
+        if (clean.length > MAX_APK_FILENAME_LENGTH || !clean.endsWith(".apk", ignoreCase = true)) {
+            return null
+        }
+        val stem = clean.dropLast(4)
+        if (stem.isEmpty()) return null
+
+        // Hyphens are never legal in Android package IDs and always delimit version/ABI/flavor suffixes.
+        val beforeHyphen = stem.substringBefore('-')
+        val rawSegments = beforeHyphen.split('.')
+        if (rawSegments.size < 3) return null
+
+        val firstSeg = rawSegments[0]
+        if (!LOWERCASE_DOMAIN_PREFIX_REGEX.matches(firstSeg) || firstSeg in GENERIC_PKG_PREFIXES) {
+            return null
+        }
+
+        val pkgSegments = mutableListOf(firstSeg)
+        for (idx in 1 until rawSegments.size) {
+            val seg = rawSegments[idx]
+            if (isApkSuffixToken(seg)) break
+
+            var effectiveSeg = seg
+            var hitUnderscoreSuffix = false
+            if (seg.contains('_')) {
+                val subParts = seg.split('_')
+                val keptParts = mutableListOf<String>()
+                for (sub in subParts) {
+                    if (isApkSuffixToken(sub)) {
+                        hitUnderscoreSuffix = true
+                        break
+                    }
+                    keptParts.add(sub)
+                }
+                if (keptParts.isEmpty()) break
+                effectiveSeg = keptParts.joinToString("_")
+            }
+
+            if (!VALID_PKG_SEGMENT_REGEX.matches(effectiveSeg)) break
+            pkgSegments.add(effectiveSeg)
+            if (hitUnderscoreSuffix) break
+        }
+
+        if (pkgSegments.size < 3) return null
+        val pkg = pkgSegments.joinToString(".")
+        if (!APK_FILENAME_PKG_REGEX.matches(pkg)) return null
         return pkg.takeIf { ApkIntegrityVerifier.isValidPackageName(it) }
     }
 
@@ -193,14 +343,21 @@ object RepoDiscoveryEngine {
         }
         return seen.sortedByDescending { path ->
             val lower = path.lowercase(Locale.ROOT)
+            val tokens = lower.split('/', '-', '_').filter { it.isNotEmpty() }
+            val isNonAppModule = tokens.any { token ->
+                token in NON_APP_MODULE_TOKENS ||
+                    token.startsWith("test") ||
+                    token.startsWith("sample") ||
+                    token.startsWith("library")
+            }
             when {
                 lower == "app" -> 100
+                isNonAppModule -> 10
                 lower.endsWith("-app") || lower.endsWith("_app") || lower.endsWith("/app") -> 90
                 lower.contains("android") -> 80
                 lower.contains("mobile") || lower.contains("phone") || lower.contains("client") -> 70
                 lower.contains("app") -> 60
                 lower.contains("wear") || lower.contains("tv") -> 20
-                lower.contains("test") || lower.contains("lib") || lower.contains("core") || lower.contains("common") -> 10
                 else -> 40
             }
         }.take(32)
@@ -338,18 +495,35 @@ object RepoDiscoveryEngine {
         val clean = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val url = clean.toHttpUrlOrNull() ?: return null
         val host = url.host.lowercase(Locale.ROOT).removePrefix("www.")
-        val segments = url.pathSegments.filter { it.isNotBlank() }
+        val segments = url.pathSegments
+            .filter { it.isNotBlank() }
+            .map { it.lowercase(Locale.ROOT) }
         if (segments.size < 2) return null
-        val normalizedSegments = segments.mapIndexed { index, seg ->
-            val low = seg.lowercase(Locale.ROOT)
-            if (index == segments.lastIndex) low.removeSuffix(".git") else low
-        }
-        val repoSlug = if (host == "github.com" || host == "codeberg.org") {
-            "${normalizedSegments[0]}/${normalizedSegments[1]}"
+
+        val effectiveSegments = if (host == "github.com" || host == "codeberg.org") {
+            segments.take(2)
         } else {
-            normalizedSegments.joinToString("/")
+            val dashIndex = segments.indexOf("-")
+            val gitCutoff = segments.withIndex()
+                .firstOrNull { (idx, seg) -> idx >= 1 && seg.endsWith(".git") }
+                ?.let { it.index + 1 }
+            val baseCutoff = if (dashIndex != -1) {
+                dashIndex
+            } else {
+                segments.withIndex()
+                    .firstOrNull { (idx, seg) -> idx >= 2 && seg in REPO_SUBPATH_MARKERS }
+                    ?.index
+                    ?: segments.size
+            }
+            val cutoffIndex = if (gitCutoff != null) minOf(baseCutoff, gitCutoff) else baseCutoff
+            segments.subList(0, cutoffIndex)
         }
-        return "$host/$repoSlug"
+        if (effectiveSegments.size < 2) return null
+
+        val repoSegment = effectiveSegments.last().removeSuffix(".git")
+        if (repoSegment.isEmpty()) return null
+        val normalizedSegments = effectiveSegments.dropLast(1) + repoSegment
+        return "$host/${normalizedSegments.joinToString("/")}"
     }
 
     fun streamIndexV2RepoMappings(
@@ -566,7 +740,8 @@ object RepoDiscoveryEngine {
             }
 
             val rankedEvidences = rankEvidences(evidences)
-            val highestTier = rankedEvidences.firstOrNull()?.tier ?: DiscoveryEvidenceTier.REPO_METADATA
+            val highestTier = rankedEvidences.firstOrNull()?.tier
+                ?: DiscoveryEvidenceTier.NAME_SIMILARITY_SUGGESTION_ONLY
             val matchKind = when {
                 installedPkg != null -> StarredMatchKind.MATCHED_INSTALLED
                 chosenPkg != null -> StarredMatchKind.MATCHED_WATCHLIST

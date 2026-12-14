@@ -26,6 +26,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -803,5 +804,294 @@ class ApkMirrorResolverTest {
         // Advance past 10 minutes -> cooldown expires automatically
         now += 1_000L
         assertFalse(resolver.isAppInCooldown(variantUrl = variantA, packageName = "com.example.appa"))
+    }
+
+    // =========================================================================
+    // 8. HARDENED CONTENT-TYPE, CLOUDFLARE HTTP-200, ENTITY & VARIANT TESTS
+    // =========================================================================
+
+    @Test
+    fun testStep3RejectsHttp200HtmlErrorPageWithoutSettingCloudflareCooldown() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/download/?key=abc123xyz987"
+
+        val fakeInterceptor = Interceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                url.contains("download.php") -> createHtmlResponse(
+                    req,
+                    200,
+                    "<html><head><title>Expired</title></head><body><h1>Download link expired</h1></body></html>"
+                )
+                else -> error("Unexpected request to $url")
+            }
+        }
+
+        val resolver = ApkMirrorResolver(
+            client = OkHttpClient.Builder().addInterceptor(fakeInterceptor).build(),
+            minDelayMs = 0L,
+            delayFn = {}
+        )
+
+        val result = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+
+        assertTrue("Expected Failed for HTTP 200 HTML from download.php, got $result", result is ApkMirrorResolutionResult.Failed)
+        assertFalse("HTML error page must not trigger Cloudflare cooldown", resolver.isAppInCooldown(variantUrl, "com.spotify.music"))
+    }
+
+    @Test
+    fun testStep3DetectsHttp200CloudflareInterstitialAndRejectsTextOrJson() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/download/?key=abc123xyz987"
+
+        var step3ResponseFactory: (Request) -> Response = { req ->
+            createHtmlResponse(req, 200, ApkMirrorTestFixtures.CLOUDFLARE_JUST_A_MOMENT_HTML)
+        }
+        val fakeInterceptor = Interceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                url.contains("download.php") -> step3ResponseFactory(req)
+                else -> error("Unexpected request to $url")
+            }
+        }
+        val resolver = ApkMirrorResolver(
+            client = OkHttpClient.Builder().addInterceptor(fakeInterceptor).build(),
+            minDelayMs = 0L,
+            delayFn = {}
+        )
+
+        val cfResult = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+        assertTrue("Expected CloudflareBlocked for HTTP 200 challenge body, got $cfResult", cfResult is ApkMirrorResolutionResult.CloudflareBlocked)
+        assertTrue(resolver.isAppInCooldown(variantUrl, "com.spotify.music"))
+
+        resolver.resetBlockedStatus()
+        step3ResponseFactory = { req ->
+            Response.Builder()
+                .request(req)
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .header("Content-Type", "application/json")
+                .body("""{"error":"expired"}""".toResponseBody("application/json".toMediaType()))
+                .build()
+        }
+        val jsonResult = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+        assertTrue("Expected Failed for HTTP 200 JSON from download.php, got $jsonResult", jsonResult is ApkMirrorResolutionResult.Failed)
+
+        // Missing Content-Type without APK Content-Disposition -> Failed
+        step3ResponseFactory = { req ->
+            Response.Builder()
+                .request(req)
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body("not an apk".toResponseBody(null))
+                .build()
+        }
+        val noHeaderResult = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+        assertTrue("Expected Failed for HTTP 200 without Content-Type or APK disposition, got $noHeaderResult", noHeaderResult is ApkMirrorResolutionResult.Failed)
+
+        // Missing Content-Type WITH explicit .apk Content-Disposition -> Success
+        step3ResponseFactory = { req ->
+            Response.Builder()
+                .request(req)
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .header("Content-Disposition", "attachment; filename=\"spotify-8.9.12.apk\"")
+                .body("PK\u0003\u0004".toResponseBody(null))
+                .build()
+        }
+        val apkDispResult = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+        assertTrue("Expected Success when missing Content-Type has .apk Content-Disposition, got $apkDispResult", apkDispResult is ApkMirrorResolutionResult.Success)
+    }
+
+    @Test
+    fun testBenignHttp200PageContainingTurnstileDoesNotTriggerCloudflareBlock() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/download/?key=abc123xyz987"
+        val expectedCdnUrl = "https://download.apkmirror.com/secure/2026/spotify-8.9.12.apk?token=ok"
+
+        val benignVariantHtmlWithTurnstile = ApkMirrorTestFixtures.VARIANT_PAGE_HTML.replace(
+            "</body>",
+            """<script>window.cfConfig = { widget: "turnstile", form: "challenge-form" };</script></body>"""
+        )
+        val benignIntermediateHtmlWithTurnstile = ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML.replace(
+            "</body>",
+            """<p class="footer-note">Protected by Cloudflare turnstile on login pages.</p></body>"""
+        )
+
+        val fakeInterceptor = Interceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, benignVariantHtmlWithTurnstile)
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, benignIntermediateHtmlWithTurnstile)
+                url.contains("download.php") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", expectedCdnUrl)
+                    .header("Content-Disposition", "attachment; filename=\"spotify-8.9.12.apk\"")
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+                else -> error("Unexpected request to $url")
+            }
+        }
+
+        val resolver = ApkMirrorResolver(
+            client = OkHttpClient.Builder().addInterceptor(fakeInterceptor).build(),
+            minDelayMs = 0L,
+            delayFn = {}
+        )
+
+        val result = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+
+        assertTrue("Expected Success for benign HTTP 200 page mentioning turnstile, got $result", result is ApkMirrorResolutionResult.Success)
+        assertFalse("Benign page must not trigger Cloudflare cooldown", resolver.isAppInCooldown(variantUrl, "com.spotify.music"))
+    }
+
+    @Test
+    fun testHtmlEntityDecodingHandlesWordPressNumericEntities() = runBlocking {
+        val buttonHtml = """
+            <a class="btn downloadButton"
+               href="/apk/signal-foundation/signal/signal-7-21-2-release/signal-7-21-2-android-apk-download/download/?key=abc&#038;forcebaseapk=true&#x26;lang=en">
+               Download APK
+            </a>
+        """.trimIndent()
+        assertEquals(
+            "/apk/signal-foundation/signal/signal-7-21-2-release/signal-7-21-2-android-apk-download/download/?key=abc&forcebaseapk=true&lang=en",
+            ApkMirrorResolver.extractDownloadButtonHref(buttonHtml)
+        )
+
+        val phpHtml = """
+            <a rel="nofollow" href="/wp-content/themes/APKMirror/download.php?id=987654&#038;key=fedcba&#x26;forcebaseapk=true">click here</a>
+        """.trimIndent()
+        assertEquals(
+            "/wp-content/themes/APKMirror/download.php?id=987654&key=fedcba&forcebaseapk=true",
+            ApkMirrorResolver.extractDownloadPhpHref(phpHtml)
+        )
+    }
+
+    @Test
+    fun testExtractVariantPageHrefFiltersByAbiMinSdkAndWebViewBitness() = runBlocking {
+        val releasePageHtml = """
+            <div class="table topmargin variants-table">
+              <div class="table-row headerFont">
+                <div class="table-cell rowheight">Variant</div>
+                <div class="table-cell rowheight">Architecture</div>
+                <div class="table-cell rowheight">Minimum Version</div>
+                <div class="table-cell rowheight">Screen DPI</div>
+              </div>
+              <div class="table-row headerFont">
+                <div class="table-cell rowheight">
+                  <a class="accent_color" href="/apk/vendor/app/app-1-0-release/app-1-0-x86-android-apk-download/">1001</a>
+                </div>
+                <div class="table-cell rowheight">x86_64</div>
+                <div class="table-cell rowheight">Android 10+</div>
+                <div class="table-cell rowheight">nodpi</div>
+              </div>
+              <div class="table-row headerFont">
+                <div class="table-cell rowheight">
+                  <a class="accent_color" href="/apk/vendor/app/app-1-0-release/app-1-0-arm64-api34-android-apk-download/">1002</a>
+                </div>
+                <div class="table-cell rowheight">arm64-v8a</div>
+                <div class="table-cell rowheight">Android 14+</div>
+                <div class="table-cell rowheight">nodpi</div>
+              </div>
+              <div class="table-row headerFont">
+                <div class="table-cell rowheight">
+                  <a class="accent_color" href="/apk/vendor/app/app-1-0-release/app-1-0-arm64-bundle-download/">1003</a>
+                </div>
+                <div class="table-cell rowheight">arm64-v8a</div>
+                <div class="table-cell rowheight">Android 10+</div>
+                <div class="table-cell rowheight">nodpi</div>
+              </div>
+              <div class="table-row headerFont">
+                <div class="table-cell rowheight">
+                  <a class="accent_color" href="/apk/vendor/app/app-1-0-release/app-1-0-arm64-api29-android-apk-download/">1004</a>
+                </div>
+                <div class="table-cell rowheight">arm64-v8a</div>
+                <div class="table-cell rowheight">Android 10+</div>
+                <div class="table-cell rowheight">nodpi</div>
+              </div>
+            </div>
+        """.trimIndent()
+
+        // On arm64-v8a API 33 (Android 13): skips x86_64 and Android 14+, prefers standalone APK over bundle
+        val selected = ApkMirrorResolver.extractVariantPageHref(
+            html = releasePageHtml,
+            supportedAbis = listOf("arm64-v8a", "armeabi-v7a"),
+            deviceArchitecture = "arm64-v8a",
+            deviceApi = 33
+        )
+        assertEquals("/apk/vendor/app/app-1-0-release/app-1-0-arm64-api29-android-apk-download/", selected)
+
+        // When no variant fits (API 28 / Android 9), returns null instead of picking incompatible APK
+        val noneForOldApi = ApkMirrorResolver.extractVariantPageHref(
+            html = releasePageHtml,
+            supportedAbis = listOf("arm64-v8a"),
+            deviceArchitecture = "arm64-v8a",
+            deviceApi = 28
+        )
+        assertNull(noneForOldApi)
+
+        // WebView on dual-ABI device rejects 32-bit-only variant and selects arm64+armeabi universal
+        val webViewReleaseHtml = """
+            <div class="variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/google-inc/android-system-webview/wv-1-android-apk-download/">v1</a></div>
+                <div class="table-cell">armeabi-v7a</div>
+                <div class="table-cell">Android 10+</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/google-inc/android-system-webview/wv-dual-android-apk-download/">v2</a></div>
+                <div class="table-cell">arm64-v8a + armeabi-v7a</div>
+                <div class="table-cell">Android 10+</div>
+              </div>
+            </div>
+        """.trimIndent()
+        val webViewSelected = ApkMirrorResolver.extractVariantPageHref(
+            html = webViewReleaseHtml,
+            supportedAbis = listOf("arm64-v8a", "armeabi-v7a"),
+            deviceArchitecture = "arm64-v8a",
+            deviceApi = 34,
+            packageName = "com.google.android.webview"
+        )
+        assertEquals("/apk/google-inc/android-system-webview/wv-dual-android-apk-download/", webViewSelected)
+
+        // Minimal HTML without structured metadata falls back to regex (preferring standalone APK over bundle)
+        val minimalHtml = """
+            <html><body>
+              <a href="/apk/vendor/app/app-1-0-release/app-1-0-bundle-download/">Bundle</a>
+              <a href="/apk/vendor/app/app-1-0-release/app-1-0-android-apk-download/">APK</a>
+            </body></html>
+        """.trimIndent()
+        assertEquals(
+            "/apk/vendor/app/app-1-0-release/app-1-0-android-apk-download/",
+            ApkMirrorResolver.extractVariantPageHref(minimalHtml, supportedAbis = listOf("arm64-v8a"), deviceApi = 34)
+        )
+
+        // End-to-end executeStep1 fails cleanly when structured release page has no compatible variant
+        val releaseUrl = "https://www.apkmirror.com/apk/vendor/app/app-1-0-release/"
+        val resolver = ApkMirrorResolver(
+            client = OkHttpClient.Builder().addInterceptor { chain ->
+                createHtmlResponse(chain.request(), 200, releasePageHtml)
+            }.build(),
+            minDelayMs = 0L,
+            delayFn = {},
+            supportedAbis = listOf("armeabi-v7a"),
+            deviceArchitecture = "armeabi-v7a",
+            deviceApi = 33
+        )
+        val failedHop = resolver.resolveDirectDownload(releaseUrl, packageName = "com.vendor.app")
+        assertTrue("Expected Failed when no release variant matches device ABI, got $failedHop", failedHop is ApkMirrorResolutionResult.Failed)
     }
 }

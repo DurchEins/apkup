@@ -82,6 +82,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -149,6 +150,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -489,6 +491,9 @@ fun MainScreen(
             )
         }
 
+        val snackBar = koinInject<com.apkup.util.SnackBar>()
+        val selfUpdateSnackScope = rememberCoroutineScope()
+        val copiedDetailsMsg = stringResource(R.string.install_failure_copied_snack)
         SelfUpdateDialog(
             state = selfUpdateState,
             onDismiss = { mainViewModel.dismissSelfUpdate() },
@@ -498,6 +503,16 @@ fun MainScreen(
                     context = context,
                     onPermissionMissing = { updatesViewModel.triggerInstallPermissionPrompt() }
                 )
+            },
+            onCopiedDetails = {
+                selfUpdateSnackScope.launch {
+                    snackBar.emit(
+                        com.apkup.data.snack.TextSnack(
+                            copiedDetailsMsg,
+                            visualType = com.apkup.data.snack.SnackVisualType.INFO
+                        )
+                    )
+                }
             }
         )
 

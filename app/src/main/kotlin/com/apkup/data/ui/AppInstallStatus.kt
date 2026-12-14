@@ -30,7 +30,8 @@ data class AppInstallStatus(
 	val userMessage: String? = null,
 	val technicalDetail: String? = null,
 	val isSaveOnly: Boolean = false,
-	val timestampMs: Long = System.currentTimeMillis()
+	val timestampMs: Long = System.currentTimeMillis(),
+	val isSelfUpdate: Boolean = false
 )
 
 data class UpdateFailure(
@@ -98,6 +99,7 @@ internal fun applyInstallStatusToFailures(
 	updates: List<AppUpdate>,
 	retryingKeys: Set<String> = emptySet()
 ): Map<String, UpdateFailure> {
+	if (status.isSelfUpdate) return current
 	if (status.success) {
 		if (current.isEmpty()) return current
 		val filtered = current.filterValues { failure ->

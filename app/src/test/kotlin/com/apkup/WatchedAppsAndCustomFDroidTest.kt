@@ -162,4 +162,114 @@ class WatchedAppsAndCustomFDroidTest {
         prefs.useIzzyOnDroid.put(true)
         assertTrue(repo.resolveActiveRepos().any { it.id == com.apkup.data.fdroid.FDroidRepoConfig.ID_IZZYONDROID })
     }
+
+    @Test
+    fun watchedAppEntryPrefersSemVerOverSyntheticVersionCodesAcrossSources() {
+        val seenFromFDroid = WatchedAppEntry(
+            packageName = "com.example.app",
+            appName = "Example",
+            seenVersion = "2.0.0",
+            seenVersionCode = 200L
+        )
+        // Newer GitHub release with synthetic versionCode 1L must be recognized as unseen
+        assertTrue(seenFromFDroid.isCandidateUnseen("2.1.0", 1L))
+        assertTrue(seenFromFDroid.isCandidateUnseen("v2.1.0", 1L))
+
+        val seenFromGitHub = WatchedAppEntry(
+            packageName = "com.example.app",
+            appName = "Example",
+            seenVersion = "2.0.0",
+            seenVersionCode = 1L
+        )
+        // Older F-Droid release with higher numeric versionCode must be rejected
+        assertFalse(seenFromGitHub.isCandidateUnseen("1.9.0", 190L))
+    }
+
+    @Test
+    fun watchedAppEntryRejectsSemanticAndPreReleaseDowngradesDespiteHigherVersionCode() {
+        val seenStable = WatchedAppEntry(
+            packageName = "com.example.app",
+            appName = "Example",
+            seenVersion = "2.0.0",
+            seenVersionCode = 100L
+        )
+        assertFalse(seenStable.isCandidateUnseen("1.9.9", 200L))
+        assertFalse(seenStable.isCandidateUnseen("2.0.0-beta.1", 200L))
+        assertFalse(seenStable.isCandidateUnseen("2.0.0-rc1", 200L))
+
+        val seenPreRelease = WatchedAppEntry(
+            packageName = "com.example.app",
+            appName = "Example",
+            seenVersion = "2.0.0-beta.1",
+            seenVersionCode = 200L
+        )
+        assertTrue(seenPreRelease.isCandidateUnseen("2.0.0", 1L))
+        assertTrue(seenPreRelease.isCandidateUnseen("2.0.0-rc.1", 1L))
+        assertFalse(seenPreRelease.isCandidateUnseen("2.0.0-alpha.2", 300L))
+    }
+
+    @Test
+    fun watchedAppEntryTreatsNormalizedEquivalentVersionsAsSeenAndPreservesBuildTagGuard() {
+        val seenPlain = WatchedAppEntry(
+            packageName = "com.example.app",
+            appName = "Example",
+            seenVersion = "2.0.0",
+            seenVersionCode = 200L
+        )
+        assertFalse(seenPlain.isCandidateUnseen("v2.0.0", 1L))
+        assertFalse(seenPlain.isCandidateUnseen("V2.0.0", 201L))
+        assertFalse(seenPlain.isCandidateUnseen("2.0.0+build42", 205L))
+
+        val seenPrefixed = WatchedAppEntry(
+            packageName = "com.example.app",
+            appName = "Example",
+            seenVersion = "v2.0.0",
+            seenVersionCode = 1L
+        )
+        assertFalse(seenPrefixed.isCandidateUnseen("2.0.0", 200L))
+
+        val seenSemVer = WatchedAppEntry(
+            packageName = "com.example.app",
+            appName = "Example",
+            seenVersion = "2.4.0",
+            seenVersionCode = 240L
+        )
+        assertFalse(seenSemVer.isCandidateUnseen("v2026072802", 2026072802L))
+    }
+
+    @Test
+    fun watchedAppEntryFallsBackToVersionCodeWhenSemVerUnavailable() {
+        val neverSeen = WatchedAppEntry(packageName = "com.example.app", appName = "Example")
+        assertTrue(neverSeen.isCandidateUnseen("1.0.0", 1L))
+
+        val nonSemVer = WatchedAppEntry(
+            packageName = "com.example.app",
+            appName = "Example",
+            seenVersion = "nightly",
+            seenVersionCode = 100L
+        )
+        assertFalse(nonSemVer.isCandidateUnseen("NIGHTLY", 101L))
+        assertTrue(nonSemVer.isCandidateUnseen("nightly-next", 101L))
+        assertFalse(nonSemVer.isCandidateUnseen("nightly-next", 100L))
+
+        val emptySeenVersion = WatchedAppEntry(
+            packageName = "com.example.app",
+            appName = "Example",
+            seenVersion = "",
+            seenVersionCode = 100L
+        )
+        assertTrue(emptySeenVersion.isCandidateUnseen("1.0.0", 101L))
+        assertFalse(emptySeenVersion.isCandidateUnseen("2.0.0", 99L))
+
+        val semVerSeenVsNonSemVerCandidate = WatchedAppEntry(
+            packageName = "com.example.app",
+            appName = "Example",
+            seenVersion = "1.2.0",
+            seenVersionCode = 100L
+        )
+        assertTrue(semVerSeenVsNonSemVerCandidate.isCandidateUnseen("nightly", 101L))
+        assertFalse(semVerSeenVsNonSemVerCandidate.isCandidateUnseen("nightly", 100L))
+        assertTrue(semVerSeenVsNonSemVerCandidate.isCandidateUnseen("", 101L))
+        assertFalse(semVerSeenVsNonSemVerCandidate.isCandidateUnseen("", 100L))
+    }
 }
