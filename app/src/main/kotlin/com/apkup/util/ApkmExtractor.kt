@@ -6,6 +6,22 @@ import java.io.InputStream
 import java.util.Locale
 import java.util.zip.ZipFile
 
+class ApkmExtractionException(
+    val reason: Reason,
+    message: String,
+    cause: Throwable? = null
+) : IOException(message, cause) {
+    enum class Reason {
+        CORRUPT_ARCHIVE,
+        NO_APK_ENTRIES,
+        ZIP_SLIP,
+        ENTRY_LIMIT_EXCEEDED,
+        SPLIT_LIMIT_EXCEEDED,
+        SPOOL_LIMIT_EXCEEDED,
+        DECOMPRESSION_BOMB
+    }
+}
+
 object ApkmExtractor {
 
     const val MAX_ENTRY_BYTES = 1024L * 1024L * 1024L // 1 GB per APK
@@ -65,10 +81,34 @@ object ApkmExtractor {
         return simpleName.startsWith("._")
     }
 
-    @Throws(IOException::class)
-    fun extractApkm(archiveFile: File, destinationDir: File): List<File> {
+    @Throws(ApkmExtractionException::class)
+    fun extractApkm(archiveFile: File, destinationDir: File): List<File> =
+        extractApkmInternal(
+            archiveFile = archiveFile,
+            destinationDir = destinationDir,
+            maxEntryBytes = MAX_ENTRY_BYTES,
+            maxTotalUncompressedBytes = MAX_TOTAL_UNCOMPRESSED_BYTES,
+            maxTotalZipEntries = MAX_TOTAL_ZIP_ENTRIES,
+            maxApkSplitEntries = MAX_APK_SPLIT_ENTRIES
+        )
+
+    @Throws(ApkmExtractionException::class)
+    internal fun extractApkmInternal(
+        archiveFile: File,
+        destinationDir: File,
+        maxEntryBytes: Long = MAX_ENTRY_BYTES,
+        maxTotalUncompressedBytes: Long = MAX_TOTAL_UNCOMPRESSED_BYTES,
+        maxTotalZipEntries: Int = MAX_TOTAL_ZIP_ENTRIES,
+        maxApkSplitEntries: Int = MAX_APK_SPLIT_ENTRIES,
+        sanitizeFileName: (String, Int) -> String = { rawName, idx ->
+            ApkIntegrityVerifier.sanitizePartFileName(rawName, idx)
+        }
+    ): List<File> {
         if (!archiveFile.exists() || archiveFile.length() < 22L) {
-            throw IOException("Archive file does not exist or is too small to be a valid ZIP: ${archiveFile.absolutePath}")
+            throw ApkmExtractionException(
+                reason = ApkmExtractionException.Reason.CORRUPT_ARCHIVE,
+                message = "Archive file does not exist or is too small to be a valid ZIP: ${archiveFile.absolutePath}"
+            )
         }
 
         destinationDir.mkdirs()
@@ -77,7 +117,11 @@ object ApkmExtractor {
         val zip = try {
             ZipFile(archiveFile)
         } catch (e: Exception) {
-            throw IOException("Corrupt or truncated APKM archive: ${archiveFile.name}", e)
+            throw ApkmExtractionException(
+                reason = ApkmExtractionException.Reason.CORRUPT_ARCHIVE,
+                message = "Corrupt or truncated APKM archive: ${archiveFile.name}",
+                cause = e
+            )
         }
 
         val extractedFilesMap = LinkedHashMap<String, File>()
@@ -90,8 +134,11 @@ object ApkmExtractor {
                 val entries = zipFile.entries()
                 while (entries.hasMoreElements()) {
                     totalZipEntries++
-                    if (totalZipEntries > MAX_TOTAL_ZIP_ENTRIES) {
-                        throw SecurityException("ZIP archive exceeds maximum allowed entry count ($MAX_TOTAL_ZIP_ENTRIES)")
+                    if (totalZipEntries > maxTotalZipEntries) {
+                        throw ApkmExtractionException(
+                            reason = ApkmExtractionException.Reason.ENTRY_LIMIT_EXCEEDED,
+                            message = "ZIP archive exceeds maximum allowed entry count ($maxTotalZipEntries)"
+                        )
                     }
                     val entry = entries.nextElement()
                     if (entry.isDirectory || isMacOsMetadataEntry(entry.name) || !entry.name.endsWith(".apk", ignoreCase = true)) {
@@ -101,15 +148,21 @@ object ApkmExtractor {
                     val normalizedEntryName = entry.name.replace('\\', '/')
                     val rawSimpleName = File(normalizedEntryName).name
                     if (rawSimpleName.isBlank() || rawSimpleName == "." || rawSimpleName == "..") continue
-                    val safeName = ApkIntegrityVerifier.sanitizePartFileName(rawSimpleName, extractedFilesMap.size)
+                    val safeName = sanitizeFileName(rawSimpleName, extractedFilesMap.size)
 
                     val targetFile = File(destinationDir, safeName).canonicalFile
                     if (targetFile.parentFile != canonicalDest) {
-                        throw SecurityException("Zip Slip path traversal detected in archive entry: ${entry.name}")
+                        throw ApkmExtractionException(
+                            reason = ApkmExtractionException.Reason.ZIP_SLIP,
+                            message = "Zip Slip path traversal detected in archive entry: ${entry.name}"
+                        )
                     }
 
-                    if (extractedFilesMap.size >= MAX_APK_SPLIT_ENTRIES && !extractedFilesMap.containsKey(targetFile.canonicalPath)) {
-                        throw SecurityException("APKM archive exceeds maximum allowed APK split count ($MAX_APK_SPLIT_ENTRIES)")
+                    if (extractedFilesMap.size >= maxApkSplitEntries && !extractedFilesMap.containsKey(targetFile.canonicalPath)) {
+                        throw ApkmExtractionException(
+                            reason = ApkmExtractionException.Reason.SPLIT_LIMIT_EXCEEDED,
+                            message = "APKM archive exceeds maximum allowed APK split count ($maxApkSplitEntries)"
+                        )
                     }
 
                     allCreatedFiles.add(targetFile)
@@ -122,8 +175,11 @@ object ApkmExtractor {
                             while (read >= 0) {
                                 entryBytes += read
                                 totalExtractedBytes += read
-                                if (entryBytes > MAX_ENTRY_BYTES || totalExtractedBytes > MAX_TOTAL_UNCOMPRESSED_BYTES) {
-                                    throw SecurityException("Decompression bomb detected in archive entry: ${entry.name}")
+                                if (entryBytes > maxEntryBytes || totalExtractedBytes > maxTotalUncompressedBytes) {
+                                    throw ApkmExtractionException(
+                                        reason = ApkmExtractionException.Reason.DECOMPRESSION_BOMB,
+                                        message = "Decompression bomb detected in archive entry: ${entry.name}"
+                                    )
                                 }
                                 output.write(buffer, 0, read)
                                 read = input.read(buffer)
@@ -142,13 +198,19 @@ object ApkmExtractor {
             }
         } catch (e: Exception) {
             allCreatedFiles.forEach { runCatching { it.delete() } }
-            if (e is IOException) throw e
-            if (e is SecurityException) throw e
-            throw IOException("Failed to extract APKM archive: ${archiveFile.name}", e)
+            if (e is ApkmExtractionException) throw e
+            throw ApkmExtractionException(
+                reason = ApkmExtractionException.Reason.CORRUPT_ARCHIVE,
+                message = "Failed to extract APKM archive: ${archiveFile.name}",
+                cause = e
+            )
         }
 
         if (extractedFilesMap.isEmpty()) {
-            throw IOException("No valid .apk entries found inside archive")
+            throw ApkmExtractionException(
+                reason = ApkmExtractionException.Reason.NO_APK_ENTRIES,
+                message = "No valid .apk entries found inside archive"
+            )
         }
 
         return sortSplitApkFiles(extractedFilesMap.values)
@@ -165,8 +227,20 @@ object ApkmExtractor {
         )
     }
 
-    @Throws(IOException::class)
-    fun unpackApkmStream(inputStream: InputStream, targetDir: File): List<File> {
+    @Throws(ApkmExtractionException::class)
+    fun unpackApkmStream(inputStream: InputStream, targetDir: File): List<File> =
+        unpackApkmStreamInternal(
+            inputStream = inputStream,
+            targetDir = targetDir,
+            maxArchiveSpoolBytes = MAX_ARCHIVE_SPOOL_BYTES
+        )
+
+    @Throws(ApkmExtractionException::class)
+    internal fun unpackApkmStreamInternal(
+        inputStream: InputStream,
+        targetDir: File,
+        maxArchiveSpoolBytes: Long = MAX_ARCHIVE_SPOOL_BYTES
+    ): List<File> {
         targetDir.mkdirs()
         val tempArchive = File.createTempFile("apkm_stream_", ".zip", targetDir)
         try {
@@ -176,8 +250,11 @@ object ApkmExtractor {
                 var read = inputStream.read(buffer)
                 while (read >= 0) {
                     spooledBytes += read
-                    if (spooledBytes > MAX_ARCHIVE_SPOOL_BYTES) {
-                        throw SecurityException("Archive stream exceeds maximum allowed spool size ($MAX_ARCHIVE_SPOOL_BYTES bytes)")
+                    if (spooledBytes > maxArchiveSpoolBytes) {
+                        throw ApkmExtractionException(
+                            reason = ApkmExtractionException.Reason.SPOOL_LIMIT_EXCEEDED,
+                            message = "Archive stream exceeds maximum allowed spool size ($maxArchiveSpoolBytes bytes)"
+                        )
                     }
                     out.write(buffer, 0, read)
                     read = inputStream.read(buffer)

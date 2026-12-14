@@ -195,7 +195,6 @@ import com.apkup.data.ui.ApkMirrorSource
 import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.JumpToErrorAction
 import com.apkup.data.ui.UpdateFailure
-import com.apkup.data.ui.applyInstallStatusToFailures
 import com.apkup.data.ui.buildGitHubIssueUrlForInstallFailure
 import com.apkup.data.ui.cleanChangelogSpeechText
 import com.apkup.data.ui.cleanChangelogText
@@ -672,31 +671,21 @@ fun UpdatesScreenSuccess(
 	lastCheckedAtMillis: Long? = null,
 	onOpenHistory: (() -> Unit)? = null
 ) {
-	val installLog: InstallLog = koinInject()
 	val snackBar: com.apkup.util.SnackBar = koinInject()
 	val snackScope = rememberCoroutineScope()
 	val copiedDetailsMsg = stringResource(R.string.install_failure_copied_snack)
-	val latestUpdates by rememberUpdatedState(updates)
-	var failedUpdates by remember { mutableStateOf<Map<String, UpdateFailure>>(emptyMap()) }
-	var retryingFailureKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+	val trackedFailures by viewModel.failedUpdatesFlow.collectAsStateWithLifecycle()
+	val failedUpdates = remember(trackedFailures) { trackedFailures.mapValues { it.value.failure } }
+	val hasRetryableFailures = remember(trackedFailures) { trackedFailures.values.any { it.retryableInBatch } }
 	var jumpToErrorTick by remember { mutableIntStateOf(0) }
 	var jumpTargetPackage by remember { mutableStateOf<String?>(null) }
 	var highlightedFailurePackage by remember { mutableStateOf<String?>(null) }
 	var showFailureSheet by remember { mutableStateOf(false) }
 	var focusedFailureKey by remember { mutableStateOf<String?>(null) }
-	LaunchedEffect(installLog) {
-		installLog.status().collect { status ->
-			failedUpdates = applyInstallStatusToFailures(
-				current = failedUpdates,
-				status = status,
-				updates = latestUpdates,
-				retryingKeys = retryingFailureKeys
-			)
-			val handledPkgKey = status.packageName.trim()
-			val handledIdKey = if (status.id != 0) "id:${status.id}" else ""
-			if (handledPkgKey.isNotEmpty() || handledIdKey.isNotEmpty()) {
-				retryingFailureKeys = retryingFailureKeys - setOf(handledPkgKey, handledIdKey)
-			}
+	LaunchedEffect(trackedFailures.isEmpty()) {
+		if (trackedFailures.isEmpty()) {
+			showFailureSheet = false
+			focusedFailureKey = null
 		}
 	}
 	LaunchedEffect(viewModel) {
@@ -721,8 +710,6 @@ fun UpdatesScreenSuccess(
 	}
 	LaunchedEffect(isChecking) {
 		if (isChecking) {
-			failedUpdates = emptyMap()
-			retryingFailureKeys = emptySet()
 			highlightedFailurePackage = null
 			focusedFailureKey = null
 			showFailureSheet = false
@@ -769,7 +756,6 @@ fun UpdatesScreenSuccess(
 	val showMobileDataDialog by viewModel.showMobileDataDialog.collectAsStateWithLifecycle()
 	val showBatteryPromptDialog by viewModel.showBatteryPromptDialog.collectAsStateWithLifecycle()
 	val batchSafetyWarning by viewModel.batchSafetyWarning.collectAsStateWithLifecycle()
-	val failedBatchUpdates by viewModel.failedBatchUpdatesFlow.collectAsStateWithLifecycle()
 
 	var selectedSourceFilter by rememberSaveable { mutableStateOf<String?>(null) }
 	var searchExpanded by rememberSaveable { mutableStateOf(false) }
@@ -1090,12 +1076,13 @@ fun UpdatesScreenSuccess(
 			}
 
 			AnimatedVisibility(
-				visible = failedBatchUpdates.isNotEmpty() && activeTasks.isEmpty(),
+				visible = trackedFailures.isNotEmpty() && activeTasks.isEmpty(),
 				enter = if (ApkUpTheme.isReducedMotion) androidx.compose.animation.EnterTransition.None else fadeIn() + expandVertically(),
 				exit = if (ApkUpTheme.isReducedMotion) androidx.compose.animation.ExitTransition.None else fadeOut() + shrinkVertically()
 			) {
 				val failedHighContrast = ApkUpTheme.isHighContrast
 				Surface(
+					onClick = { showFailureSheet = true },
 					modifier = Modifier
 						.fillMaxWidth()
 						.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -1120,26 +1107,53 @@ fun UpdatesScreenSuccess(
 							tint = MaterialTheme.colorScheme.onErrorContainer,
 							modifier = Modifier.size(20.dp)
 						)
-						Text(
-							text = stringResource(R.string.batch_retry_failed_banner, failedBatchUpdates.size),
-							style = MaterialTheme.typography.bodyMedium,
-							fontWeight = FontWeight.SemiBold,
-							color = MaterialTheme.colorScheme.onErrorContainer,
-							modifier = Modifier.weight(1f)
-						)
-						FilledTonalButton(
-							onClick = { viewModel.retryFailedBatchUpdates() },
-							shape = CircleShape,
-							contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+						Column(
+							modifier = Modifier.weight(1f),
+							verticalArrangement = Arrangement.spacedBy(2.dp)
 						) {
 							Text(
-								text = stringResource(R.string.batch_retry_failed_short),
-								style = MaterialTheme.typography.labelLarge,
-								fontWeight = FontWeight.SemiBold
+								text = stringResource(R.string.batch_retry_failed_banner, trackedFailures.size),
+								style = MaterialTheme.typography.bodyMedium,
+								fontWeight = FontWeight.SemiBold,
+								color = MaterialTheme.colorScheme.onErrorContainer
 							)
+							if (!hasRetryableFailures) {
+								Text(
+									text = stringResource(R.string.batch_failed_permanent_only_hint),
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+								)
+							}
+						}
+						if (hasRetryableFailures) {
+							FilledTonalButton(
+								onClick = { viewModel.retryFailedBatchUpdates() },
+								shape = CircleShape,
+								contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+								modifier = Modifier.heightIn(min = 48.dp)
+							) {
+								Text(
+									text = stringResource(R.string.batch_retry_failed_short),
+									style = MaterialTheme.typography.labelLarge,
+									fontWeight = FontWeight.SemiBold
+								)
+							}
+						} else {
+							FilledTonalButton(
+								onClick = { showFailureSheet = true },
+								shape = CircleShape,
+								contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+								modifier = Modifier.heightIn(min = 48.dp)
+							) {
+								Text(
+									text = stringResource(R.string.batch_failed_details_action),
+									style = MaterialTheme.typography.labelLarge,
+									fontWeight = FontWeight.SemiBold
+								)
+							}
 						}
 						IconButton(
-							onClick = { viewModel.dismissFailedBatchUpdates() },
+							onClick = { viewModel.dismissAllFailures() },
 							modifier = Modifier.size(48.dp)
 						) {
 							Icon(
@@ -1447,12 +1461,12 @@ fun UpdatesScreenSuccess(
 				focusedFailureKey = null
 			},
 			onDismissFailure = { failure ->
-				failedUpdates = failedUpdates - failure.stableKey
+				viewModel.dismissFailure(failure.stableKey)
 				if (focusedFailureKey == failure.stableKey) focusedFailureKey = null
-				if (failedUpdates.isEmpty()) showFailureSheet = false
+				if (trackedFailures.size <= 1) showFailureSheet = false
 			},
 			onDismissAll = {
-				failedUpdates = emptyMap()
+				viewModel.dismissAllFailures()
 				highlightedFailurePackage = null
 				focusedFailureKey = null
 				showFailureSheet = false
@@ -1471,11 +1485,6 @@ fun UpdatesScreenSuccess(
 			onRetry = { targetUpdate ->
 				val failureForTarget = failedUpdates[targetUpdate.packageName]
 					?: orderedFailures.firstOrNull { it.updateId == targetUpdate.id }
-				if (failureForTarget != null) {
-					retryingFailureKeys = retryingFailureKeys + failureForTarget.stableKey
-				} else if (targetUpdate.packageName.isNotBlank()) {
-					retryingFailureKeys = retryingFailureKeys + targetUpdate.packageName
-				}
 				showFailureSheet = false
 				if (failureForTarget?.isSaveOnly == true) {
 					requestSaveApkSingle(targetUpdate)

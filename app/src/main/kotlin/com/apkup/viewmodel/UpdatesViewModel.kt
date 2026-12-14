@@ -20,10 +20,12 @@ import com.apkup.data.ui.IgnoredVersionEntry
 import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.Link
 import com.apkup.data.ui.OpenFailureDetailsRequest
+import com.apkup.data.ui.TrackedUpdateFailure
 import com.apkup.data.ui.UpdateCheckResult
 import com.apkup.data.ui.UpdateHistoryEntry
 import com.apkup.data.ui.UpdateInstallMode
 import com.apkup.data.ui.UpdatesUiState
+import com.apkup.data.ui.findMatchingUpdate
 import com.apkup.data.ui.mergeRetainedUpdatesDuringCheck
 import com.apkup.data.ui.removeId
 import com.apkup.data.ui.removePackageName
@@ -125,6 +127,10 @@ class UpdatesViewModel(
 	private val emptyBatchProgress = MutableStateFlow<BatchProgressSummary?>(null)
 	val batchProgressFlow: StateFlow<BatchProgressSummary?> =
 		downloadCoordinator?.batchProgressFlow ?: emptyBatchProgress.asStateFlow()
+
+	private val emptyFailedUpdates = MutableStateFlow<Map<String, TrackedUpdateFailure>>(emptyMap())
+	val failedUpdatesFlow: StateFlow<Map<String, TrackedUpdateFailure>> =
+		downloadCoordinator?.failedUpdatesFlow ?: emptyFailedUpdates.asStateFlow()
 
 	private val emptyFailedBatchUpdates = MutableStateFlow<List<AppUpdate>>(emptyList())
 	val failedBatchUpdatesFlow: StateFlow<List<AppUpdate>> =
@@ -484,10 +490,28 @@ class UpdatesViewModel(
 	}
 
 	fun retryFailedBatchUpdates() {
-		val failed = failedBatchUpdatesFlow.value
-		if (failed.isEmpty()) return
-		downloadCoordinator?.clearFailedBatchUpdates()
-		installBatchAsync(failed)
+		val currentUpdates = state.value.updates()
+		val retryableEntries = failedUpdatesFlow.value.values.filter { it.retryableInBatch }
+		if (retryableEntries.isEmpty()) return
+
+		val installCandidates = mutableListOf<AppUpdate>()
+		val saveOnlyCandidates = mutableListOf<AppUpdate>()
+
+		for (entry in retryableEntries) {
+			val targetUpdate = entry.update ?: findMatchingUpdate(entry.failure, currentUpdates) ?: continue
+			if (entry.failure.isSaveOnly) {
+				saveOnlyCandidates += targetUpdate
+			} else {
+				installCandidates += targetUpdate
+			}
+		}
+
+		if (installCandidates.isNotEmpty()) {
+			installBatchAsync(installCandidates)
+		}
+		if (saveOnlyCandidates.isNotEmpty()) {
+			downloadCoordinator?.enqueueBatch(saveOnlyCandidates, saveOnly = true)
+		}
 	}
 
 	fun retryPackagesByName(packageNames: List<String>) {
@@ -505,17 +529,26 @@ class UpdatesViewModel(
 			val matching = if (targetPackages.isNotEmpty()) {
 				currentUpdates.filter { it.packageName in targetPackages }
 			} else {
-				failedBatchUpdatesFlow.value
+				failedUpdatesFlow.value.values
+					.filter { it.retryableInBatch && !it.failure.isSaveOnly }
+					.mapNotNull { it.update ?: findMatchingUpdate(it.failure, currentUpdates) }
 			}
 			if (matching.isNotEmpty()) {
-				downloadCoordinator?.clearFailedBatchUpdates()
 				installBatch(matching)
 			}
 		}
 	}
 
+	fun dismissFailure(stableKey: String) {
+		downloadCoordinator?.dismissFailure(stableKey)
+	}
+
+	fun dismissAllFailures() {
+		downloadCoordinator?.clearFailedUpdates()
+	}
+
 	fun dismissFailedBatchUpdates() {
-		downloadCoordinator?.clearFailedBatchUpdates()
+		dismissAllFailures()
 	}
 
 	private fun installBatchAsync(candidates: List<AppUpdate>) {

@@ -405,6 +405,8 @@
     <string name="batch_safety_continue">Trotzdem fortfahren</string>
     <string name="batch_retry_failed_banner">%1$d Update(s) fehlgeschlagen</string>
     <string name="batch_retry_failed_short">Erneut versuchen</string>
+    <string name="batch_failed_details_action">Details</string>
+    <string name="batch_failed_permanent_only_hint">Dauerhafter Fehler – zum Prüfen antippen</string>
     <string name="update_snooze_action">Später erinnern</string>
     <string name="update_snooze_24h">24 Stunden</string>
     <string name="update_snooze_3d">3 Tage</string>
