@@ -390,18 +390,21 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     }
 
     document.querySelectorAll('[data-copy-code]').forEach(function (btn) {
+      var resetTimer = null;
       btn.addEventListener('click', function () {
         var pre = btn.nextElementSibling;
-        if (!pre) return;
+        if (!pre || !navigator.clipboard || !navigator.clipboard.writeText) return;
         navigator.clipboard.writeText(pre.textContent || '').then(function () {
-          btn.textContent = '✓';
+          var labelEl = btn.querySelector('[data-copy-label]');
+          if (labelEl) labelEl.textContent = '✓';
           btn.classList.add('is-copied');
           if (window.__apkupAnnounce) window.__apkupAnnounce(copiedLabel);
-          setTimeout(function () {
-            btn.textContent = 'Copy';
+          clearTimeout(resetTimer);
+          resetTimer = setTimeout(function () {
+            if (labelEl) labelEl.textContent = 'Copy';
             btn.classList.remove('is-copied');
           }, 1400);
-        });
+        }).catch(function () {});
       });
     });
 

@@ -197,8 +197,10 @@ export function renderFullWikiHtml(md: string, slugPrefix: string): { html: stri
       } else {
         inCode = false;
         if (!skipSection) {
+          const codeIndex = ++codeCount;
+          const headingLabel = escapeHtml(lastHeading);
           out.push(
-            `<div class="wk-codeblock"><button type="button" class="wk-copy-btn mono" data-copy-code>Copy</button><pre class="wk-pre mono" tabindex="0" role="region" aria-label="${escapeHtml(lastHeading)} — code ${++codeCount}"><code data-lang="${escapeHtml(codeLang)}">${escapeHtml(
+            `<div class="wk-codeblock"><button type="button" class="wk-copy-btn mono" data-copy-code aria-label="Copy ${headingLabel} code ${codeIndex}"><span aria-hidden="true" data-copy-label>Copy</span></button><pre class="wk-pre mono" tabindex="0" role="region" aria-label="${headingLabel} — code ${codeIndex}"><code data-lang="${escapeHtml(codeLang)}">${escapeHtml(
               codeBuf.join('\n')
             )}</code></pre></div>`
           );

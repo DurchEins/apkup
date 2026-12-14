@@ -180,9 +180,18 @@ function auditHtmlFiles() {
     while ((bm = btnRegex.exec(html)) !== null) {
       const attrs = bm[1];
       const text = stripTags(bm[2]);
-      const hasAriaLabel = /\baria-label="[^"]+"/i.test(attrs) || /\baria-labelledby="[^"]+"/i.test(attrs);
+      const ariaLabelMatch = attrs.match(/\baria-label="([^"]*)"/i);
+      const ariaLabelValue = ariaLabelMatch ? ariaLabelMatch[1].trim() : '';
+      const hasAriaLabel = ariaLabelValue.length > 0 || /\baria-labelledby="[^"]+"/i.test(attrs);
       if (!text && !hasAriaLabel) {
         errors.push(`${rel}: Empty <button> without text or aria-label: <button ${attrs.slice(0, 80)}>`);
+      }
+      if (/\bdata-copy-code\b/i.test(attrs)) {
+        if (!ariaLabelValue || /^copy$/i.test(ariaLabelValue)) {
+          errors.push(
+            `${rel}: Copy-code <button> missing contextual aria-label: <button ${attrs.slice(0, 80)}>`
+          );
+        }
       }
     }
 
