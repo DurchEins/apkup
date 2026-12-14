@@ -43,9 +43,11 @@ class UpdateDownloadWorker(
         promoteToForegroundOrReport()
 
         return try {
-            coordinator.drainActiveQueue { notification ->
-                updateForegroundNotificationOrReport(notification)
-            }
+            do {
+                coordinator.drainActiveQueue { notification ->
+                    updateForegroundNotificationOrReport(notification)
+                }
+            } while (coordinator.hasActiveTasks())
             Result.success()
         } catch (cancelled: CancellationException) {
             coordinator.onWorkerCancelled()
