@@ -380,9 +380,13 @@ const shareUrl = absoluteLocaleUrl(lang, subPath, siteOrigin);
         };
 
         var headerEl = document.querySelector('.site-header');
+        var lastHeaderHeight = 0;
         function syncHeaderHeight() {
-          if (headerEl && headerEl.offsetHeight) {
-            root.style.setProperty('--header-height', headerEl.offsetHeight + 'px');
+          if (!headerEl) return;
+          var nextHeight = Math.round(headerEl.getBoundingClientRect().height || headerEl.offsetHeight || 0);
+          if (nextHeight > 0 && nextHeight !== lastHeaderHeight) {
+            lastHeaderHeight = nextHeight;
+            root.style.setProperty('--header-height', nextHeight + 'px');
           }
         }
         syncHeaderHeight();
