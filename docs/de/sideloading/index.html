@@ -428,6 +428,8 @@ v1.51.0 (269)
 const shareTitleMsg = "ApkUp — Multi-Quellen Android-App-Updater";
 const shareTextMsg = "ApkUp: Open-Source Android App-Updater für Google Play, F-Droid, GitHub & mehr – werbefrei & mit Shizuku.";
 const canonicalShareUrl = "https://durcheins.github.io/apkup/de/sideloading/";
+const devModeTitleMsg = "⚡ ApkUp Entwicklermodus";
+const closeHudAriaMsg = "Entwickler-HUD schließen";
 
       (function () {
         var root = document.documentElement;
@@ -655,21 +657,29 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/de/sideloading/";
             [returnTarget, document.getElementById('main-content'), document.querySelector('.skip-link')],
             { preventScroll: true }
           );
+          window.__apkupAnnounce(closeHudAriaMsg);
         }
         function toggleDevHud() {
-          if (!devHud) return;
+          if (!devHud || devHud.hasAttribute('inert')) return;
           if (devHud.hidden) {
             devHudReturnFocus = document.activeElement;
             devHud.hidden = false;
             if (devPerf && window.performance) {
               devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
             }
+            window.__apkupFocusTarget(devClose || devHud, { preventScroll: true });
+            window.__apkupAnnounce(devModeTitleMsg);
           } else {
             hideDevHud();
           }
         }
         if (devClose) devClose.addEventListener('click', hideDevHud);
         document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && !e.defaultPrevented && devHud && !devHud.hidden && !devHud.hasAttribute('inert')) {
+            e.preventDefault();
+            hideDevHud();
+            return;
+          }
           if (e.altKey && (e.key === 'd' || e.key === 'D')) {
             e.preventDefault();
             toggleDevHud();
