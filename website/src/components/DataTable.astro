@@ -48,10 +48,14 @@ const {
   columns,
   rows,
 } = Astro.props;
+
+const wrapperClass = wrapClass?.trim()
+  ? `data-table-wrap ${wrapClass.trim()}`
+  : 'data-table-wrap';
 ---
 
 <div
-  class={wrapClass}
+  class={wrapperClass}
   tabindex="0"
   role="region"
   aria-label={ariaLabel || caption}
@@ -125,3 +129,10 @@ const {
     </tbody>
   </table>
 </div>
+
+<style>
+  .data-table-wrap {
+    position: relative;
+    overflow-x: auto;
+  }
+</style>

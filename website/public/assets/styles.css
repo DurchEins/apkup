@@ -771,6 +771,12 @@ p {
 }
 
 
+/* src/components/DataTable.astro */
+.data-table-wrap {
+    position: relative;
+    overflow-x: auto;
+  }
+
 /* src/components/DownloadsAndSupport.astro */
 .downloads-section {
     background: var(--surface-low);
@@ -5777,6 +5783,7 @@ p {
   }
 
   .wk-table-wrap {
+    position: relative;
     overflow-x: auto;
     margin: 0 0 16px;
     border-radius: var(--radius-md);

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -6,6 +6,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const websiteDir = join(__dirname, '..');
 const docsDir = join(websiteDir, '..', 'docs');
 const tokensPath = join(websiteDir, 'src', 'styles', 'tokens.css');
+const stylesCssPath = join(websiteDir, 'public', 'assets', 'styles.css');
 const srcDir = join(websiteDir, 'src');
 
 const errors = [];
@@ -260,7 +261,62 @@ function checkInfiniteAnimations() {
   }
 }
 
+function getRelativePositionClasses() {
+  const relativeClasses = new Set();
+  if (!existsSync(stylesCssPath)) {
+    errors.push('public/assets/styles.css: Missing built stylesheet required for table wrapper position checks (WCAG 1.4.10)');
+    return relativeClasses;
+  }
+  const rawCss = readFileSync(stylesCssPath, 'utf8');
+  const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  // Walk top-level CSS blocks (depth 0 -> 1) so @media / @supports conditional rules are ignored.
+  let depth = 0;
+  let selectorStart = 0;
+  let currentSelector = '';
+  let bodyStart = -1;
+
+  for (let i = 0; i < css.length; i++) {
+    const ch = css[i];
+    if (ch === '{') {
+      if (depth === 0) {
+        currentSelector = css.slice(selectorStart, i).trim();
+        bodyStart = i + 1;
+      }
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth === 0 && bodyStart !== -1) {
+        const body = css.slice(bodyStart, i);
+        if (!currentSelector.startsWith('@')) {
+          const posMatches = [...body.matchAll(/\bposition\s*:\s*([a-z-]+)/gi)];
+          if (posMatches.length > 0) {
+            const lastPosition = posMatches[posMatches.length - 1][1].toLowerCase();
+            for (const sel of currentSelector.split(',')) {
+              const m = sel.trim().match(/^\.([a-zA-Z_-][a-zA-Z0-9_-]*)$/);
+              if (!m) continue;
+              if (lastPosition === 'relative') {
+                relativeClasses.add(m[1]);
+              } else {
+                relativeClasses.delete(m[1]);
+              }
+            }
+          }
+        }
+        selectorStart = i + 1;
+        currentSelector = '';
+        bodyStart = -1;
+      }
+    } else if (ch === ';' && depth === 0) {
+      selectorStart = i + 1;
+    }
+  }
+
+  return relativeClasses;
+}
+
 function auditHtmlFiles() {
+  const relativePositionClasses = getRelativePositionClasses();
   const htmlFiles = walk(docsDir, '.html');
   if (htmlFiles.length < 90) {
     errors.push(`Expected >= 90 built HTML files in docs/, found ${htmlFiles.length}`);
@@ -483,6 +539,17 @@ function auditHtmlFiles() {
           /\baria-labelledby=["'][^"']+["']/i.test(wrapAttrs);
         if (!hasWrapLabel) {
           errors.push(`${rel}: Table #${tableIndex} scroll wrapper missing non-empty aria-label (WCAG 2.1.1)`);
+        }
+        const wrapClassMatch = wrapAttrs.match(/\bclass=["']([^"']*)["']/i);
+        const wrapClasses = wrapClassMatch
+          ? wrapClassMatch[1].trim().split(/\s+/).filter(Boolean)
+          : [];
+        if (wrapClasses.length === 0) {
+          errors.push(`${rel}: Table #${tableIndex} scroll wrapper missing CSS class for position: relative check (WCAG 1.4.10)`);
+        } else if (!wrapClasses.some((cls) => relativePositionClasses.has(cls))) {
+          errors.push(
+            `${rel}: Table #${tableIndex} scroll wrapper (class="${wrapClasses.join(' ')}") missing position: relative in public/assets/styles.css (WCAG 1.4.10)`
+          );
         }
       }
     }
