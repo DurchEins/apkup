@@ -367,6 +367,8 @@ p {
 }
 
 .dev-mode-hud {
+  --dev-hud-accent: #f59e0b;
+  --dev-hud-muted: #9ca3af;
   position: fixed;
   left: max(16px, env(safe-area-inset-left));
   bottom: max(16px, env(safe-area-inset-bottom));
@@ -375,32 +377,58 @@ p {
   padding: 14px 16px;
   border-radius: var(--radius-md);
   background: rgba(18, 19, 22, 0.96);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--dev-hud-accent);
   color: #f3f4f6;
   font-size: 0.76rem;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+}
+
+[data-a11y='true'] .dev-mode-hud {
+  --dev-hud-accent: #fcd34d;
+  --dev-hud-muted: #d8dce3;
 }
 
 .dev-hud-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 8px;
-  color: var(--accent);
+  color: var(--dev-hud-accent);
 }
 
 .dev-hud-head button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: none;
+  border-radius: 6px;
   background: transparent;
-  color: #9ca3af;
+  color: var(--dev-hud-muted);
   font-weight: 700;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .dev-hud-head button:hover {
+    color: #f3f4f6;
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+
+.dev-mode-hud :focus-visible {
+  outline: 3px solid var(--dev-hud-accent);
+  outline-offset: 2px;
 }
 
 .dev-hud-grid {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  color: #9ca3af;
+  color: var(--dev-hud-muted);
 }
 
 .dev-hud-grid strong {
