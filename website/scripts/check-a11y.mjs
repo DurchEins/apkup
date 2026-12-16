@@ -315,6 +315,46 @@ function getRelativePositionClasses() {
   return relativeClasses;
 }
 
+function checkHeaderHeightFeedbackLoop() {
+  const cssFiles = walk(srcDir, '.css');
+  const astroFiles = walk(srcDir, '.astro');
+  const ruleRe = /([^{}]+)\{([^{}]*)\}/g;
+  const feedbackDeclRe = /(?:^|;)\s*(?:min-)?(?:height|block-size)\s*:[^;]*var\(\s*--header-height\b/i;
+
+  function scanCssChunk(filePath, cssText) {
+    const stripped = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+    ruleRe.lastIndex = 0;
+    let m;
+    while ((m = ruleRe.exec(stripped)) !== null) {
+      const selectorList = m[1].trim();
+      const declarations = m[2];
+      const targetsHeaderOrNavInner = selectorList.split(',').some((sel) => {
+        const subject = sel.trim().split(/[\s>+~]+/).pop() || '';
+        return /(?:\.site-header|\.nav-inner)(?:$|[:.[])/.test(subject);
+      });
+      if (!targetsHeaderOrNavInner) continue;
+      if (feedbackDeclRe.test(declarations)) {
+        errors.push(
+          `${relative(websiteDir, filePath)}: Selector "${selectorList.replace(/\s+/g, ' ')}" references --header-height in height/min-height (creates ResizeObserver feedback loop; use var(--header-min-height) instead, WCAG 2.2.2 / 2.4.11)`
+        );
+      }
+    }
+  }
+
+  for (const file of cssFiles) {
+    scanCssChunk(file, readFileSync(file, 'utf8'));
+  }
+
+  for (const file of astroFiles) {
+    const content = readFileSync(file, 'utf8');
+    const styleRegex = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
+    let sm;
+    while ((sm = styleRegex.exec(content)) !== null) {
+      scanCssChunk(file, sm[1]);
+    }
+  }
+}
+
 function auditHtmlFiles() {
   const relativePositionClasses = getRelativePositionClasses();
   const htmlFiles = walk(docsDir, '.html');
@@ -562,6 +602,7 @@ auditTokens();
 checkWikiSearchStyles();
 checkScopedThemeSelectors();
 checkInfiniteAnimations();
+checkHeaderHeightFeedbackLoop();
 const htmlCount = auditHtmlFiles();
 
 if (errors.length > 0) {
