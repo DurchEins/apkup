@@ -866,7 +866,7 @@ fun Settings(
 					snackBar.snackBar(
 						coroutineScope,
 						TextSnack(
-							context.getString(R.string.settings_agent_automation_permission_copied, permissionName),
+							resources.getString(R.string.settings_agent_automation_permission_copied, permissionName),
 							visualType = com.apkup.data.snack.SnackVisualType.SUCCESS
 						)
 					)
