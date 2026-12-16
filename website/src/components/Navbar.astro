@@ -305,8 +305,7 @@ const homeHref = localePath(lang, '');
     z-index: 100;
     min-height: var(--header-height);
     background: var(--nav-bg);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    /* No backdrop-filter: blur on the sticky header triggers Chromium GPU repaint glitches (duplicated/offset content while scrolling). --nav-bg opacity compensates. */
     border-block-end: 1px solid var(--outline);
   }
 
