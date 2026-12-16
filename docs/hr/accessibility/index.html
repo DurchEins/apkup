@@ -429,6 +429,8 @@ v1.51.0 (269)
 const shareTitleMsg = "ApkUp — Višeizvorni alat za ažuriranje Android aplikacija";
 const shareTextMsg = "ApkUp: Alat otvorenog koda za ažuriranje Android aplikacija s Google Playa, F-Droida, GitHuba i drugih izvora — bez oglasa i spreman za Shizuku.";
 const canonicalShareUrl = "https://durcheins.github.io/apkup/hr/accessibility/";
+const devModeTitleMsg = "⚡ ApkUp razvojni način";
+const closeHudAriaMsg = "Zatvori ploču za programere";
 
       (function () {
         var root = document.documentElement;
@@ -656,21 +658,29 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/hr/accessibility/";
             [returnTarget, document.getElementById('main-content'), document.querySelector('.skip-link')],
             { preventScroll: true }
           );
+          window.__apkupAnnounce(closeHudAriaMsg);
         }
         function toggleDevHud() {
-          if (!devHud) return;
+          if (!devHud || devHud.hasAttribute('inert')) return;
           if (devHud.hidden) {
             devHudReturnFocus = document.activeElement;
             devHud.hidden = false;
             if (devPerf && window.performance) {
               devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
             }
+            window.__apkupFocusTarget(devClose || devHud, { preventScroll: true });
+            window.__apkupAnnounce(devModeTitleMsg);
           } else {
             hideDevHud();
           }
         }
         if (devClose) devClose.addEventListener('click', hideDevHud);
         document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && !e.defaultPrevented && devHud && !devHud.hidden && !devHud.hasAttribute('inert')) {
+            e.preventDefault();
+            hideDevHud();
+            return;
+          }
           if (e.altKey && (e.key === 'd' || e.key === 'D')) {
             e.preventDefault();
             toggleDevHud();

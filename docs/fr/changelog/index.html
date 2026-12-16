@@ -428,6 +428,8 @@ v1.51.0 (269)
 const shareTitleMsg = "ApkUp — Gestionnaire de mises à jour Android multisource";
 const shareTextMsg = "ApkUp : gestionnaire de mises à jour Android open source pour Google Play, F-Droid, GitHub et plus — sans pub et compatible Shizuku.";
 const canonicalShareUrl = "https://durcheins.github.io/apkup/fr/changelog/";
+const devModeTitleMsg = "⚡ Mode développeur ApkUp";
+const closeHudAriaMsg = "Fermer le panneau développeur";
 
       (function () {
         var root = document.documentElement;
@@ -655,21 +657,29 @@ const canonicalShareUrl = "https://durcheins.github.io/apkup/fr/changelog/";
             [returnTarget, document.getElementById('main-content'), document.querySelector('.skip-link')],
             { preventScroll: true }
           );
+          window.__apkupAnnounce(closeHudAriaMsg);
         }
         function toggleDevHud() {
-          if (!devHud) return;
+          if (!devHud || devHud.hasAttribute('inert')) return;
           if (devHud.hidden) {
             devHudReturnFocus = document.activeElement;
             devHud.hidden = false;
             if (devPerf && window.performance) {
               devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
             }
+            window.__apkupFocusTarget(devClose || devHud, { preventScroll: true });
+            window.__apkupAnnounce(devModeTitleMsg);
           } else {
             hideDevHud();
           }
         }
         if (devClose) devClose.addEventListener('click', hideDevHud);
         document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && !e.defaultPrevented && devHud && !devHud.hidden && !devHud.hasAttribute('inert')) {
+            e.preventDefault();
+            hideDevHud();
+            return;
+          }
           if (e.altKey && (e.key === 'd' || e.key === 'D')) {
             e.preventDefault();
             toggleDevHud();
