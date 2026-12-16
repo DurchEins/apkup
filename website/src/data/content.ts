@@ -283,6 +283,14 @@ export const MIRRORS = [
     outdated: false,
   },
   {
+    name: 'Uptodown',
+    url: 'https://apkup.en.uptodown.com/android',
+    badgeEn: 'Delayed Updates',
+    badgeDe: 'Verzögerte Updates',
+    color: '#D97706',
+    outdated: false,
+  },
+  {
     name: 'Appteka',
     url: 'https://appteka.store/app/c0cr341070',
     badgeEn: 'Outdated',
