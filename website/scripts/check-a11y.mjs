@@ -174,6 +174,90 @@ function checkWikiSearchStyles() {
   }
 }
 
+function checkDevModeHudStyles() {
+  const globalCssPath = join(srcDir, 'styles', 'global.css');
+  const css = readFileSync(globalCssPath, 'utf8');
+  const hudBg = '#121316';
+
+  const hudBlockMatch = css.match(/(?:^|\n)\.dev-mode-hud\s*\{([^}]*)\}/);
+  if (!hudBlockMatch) {
+    errors.push('src/styles/global.css: Missing .dev-mode-hud rule');
+  } else {
+    const body = hudBlockMatch[1];
+    if (/var\(--accent\)/.test(body)) {
+      errors.push('src/styles/global.css: .dev-mode-hud must not use theme-dependent var(--accent) on dark HUD background');
+    }
+    const accentMatch = body.match(/--dev-hud-accent\s*:\s*(#[0-9a-fA-F]{3,6})\s*;/);
+    const mutedMatch = body.match(/--dev-hud-muted\s*:\s*(#[0-9a-fA-F]{3,6})\s*;/);
+    if (!accentMatch) {
+      errors.push('src/styles/global.css: .dev-mode-hud must define --dev-hud-accent');
+    } else {
+      const ratio = contrastRatio(accentMatch[1], hudBg);
+      if (ratio < 4.5) {
+        errors.push(`src/styles/global.css: .dev-mode-hud --dev-hud-accent (${accentMatch[1]}) on ${hudBg} = ${ratio.toFixed(2)}:1 (< 4.5:1 WCAG AA)`);
+      }
+    }
+    if (!mutedMatch) {
+      errors.push('src/styles/global.css: .dev-mode-hud must define --dev-hud-muted');
+    } else {
+      const ratio = contrastRatio(mutedMatch[1], hudBg);
+      if (ratio < 4.5) {
+        errors.push(`src/styles/global.css: .dev-mode-hud --dev-hud-muted (${mutedMatch[1]}) on ${hudBg} = ${ratio.toFixed(2)}:1 (< 4.5:1 WCAG AA)`);
+      }
+    }
+  }
+
+  const a11yHudMatch = css.match(/\[data-a11y=['"]true['"]\]\s+\.dev-mode-hud\s*\{([^}]*)\}/);
+  if (!a11yHudMatch) {
+    errors.push("src/styles/global.css: Missing [data-a11y='true'] .dev-mode-hud AAA override");
+  } else {
+    const body = a11yHudMatch[1];
+    const accentMatch = body.match(/--dev-hud-accent\s*:\s*(#[0-9a-fA-F]{3,6})\s*;/);
+    const mutedMatch = body.match(/--dev-hud-muted\s*:\s*(#[0-9a-fA-F]{3,6})\s*;/);
+    if (!accentMatch) {
+      errors.push("src/styles/global.css: [data-a11y='true'] .dev-mode-hud must define --dev-hud-accent");
+    } else {
+      const ratio = contrastRatio(accentMatch[1], hudBg);
+      if (ratio < 7.0) {
+        errors.push(`src/styles/global.css: [data-a11y='true'] .dev-mode-hud --dev-hud-accent (${accentMatch[1]}) on ${hudBg} = ${ratio.toFixed(2)}:1 (< 7.0:1 WCAG AAA)`);
+      }
+    }
+    if (!mutedMatch) {
+      errors.push("src/styles/global.css: [data-a11y='true'] .dev-mode-hud must define --dev-hud-muted");
+    } else {
+      const ratio = contrastRatio(mutedMatch[1], hudBg);
+      if (ratio < 7.0) {
+        errors.push(`src/styles/global.css: [data-a11y='true'] .dev-mode-hud --dev-hud-muted (${mutedMatch[1]}) on ${hudBg} = ${ratio.toFixed(2)}:1 (< 7.0:1 WCAG AAA)`);
+      }
+    }
+  }
+
+  const headMatch = css.match(/(?:^|\n)\.dev-hud-head\s*\{([^}]*)\}/);
+  if (!headMatch || !/var\(--dev-hud-accent\)/.test(headMatch[1]) || /var\(--accent\)/.test(headMatch[1])) {
+    errors.push('src/styles/global.css: .dev-hud-head must use var(--dev-hud-accent) instead of var(--accent)');
+  }
+
+  const closeBtnMatch = css.match(/(?:^|\n)\.dev-hud-head\s+button\s*\{([^}]*)\}/);
+  if (!closeBtnMatch) {
+    errors.push('src/styles/global.css: Missing .dev-hud-head button rule');
+  } else {
+    const body = closeBtnMatch[1];
+    const minW = body.match(/\bmin-width\s*:\s*([0-9.]+)px/i);
+    const minH = body.match(/\bmin-height\s*:\s*([0-9.]+)px/i);
+    if (!minW || parseFloat(minW[1]) < 24 || !minH || parseFloat(minH[1]) < 24) {
+      errors.push('src/styles/global.css: .dev-hud-head button must have min-width >= 24px and min-height >= 24px (WCAG 2.5.8)');
+    }
+    if (!/var\(--dev-hud-muted\)/.test(body)) {
+      errors.push('src/styles/global.css: .dev-hud-head button must use var(--dev-hud-muted)');
+    }
+  }
+
+  const gridMatch = css.match(/(?:^|\n)\.dev-hud-grid\s*\{([^}]*)\}/);
+  if (!gridMatch || !/var\(--dev-hud-muted\)/.test(gridMatch[1])) {
+    errors.push('src/styles/global.css: .dev-hud-grid must use var(--dev-hud-muted)');
+  }
+}
+
 function stripTags(str) {
   return str.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -533,6 +617,7 @@ function auditHtmlFiles() {
 
 auditTokens();
 checkWikiSearchStyles();
+checkDevModeHudStyles();
 checkScopedThemeSelectors();
 checkInfiniteAnimations();
 checkHeaderHeightFeedbackLoop();

@@ -259,6 +259,8 @@ const shareUrl = absoluteLocaleUrl(lang, subPath, siteOrigin);
         shareTitleMsg: t.meta.shareTitle,
         shareTextMsg: t.meta.shareText,
         canonicalShareUrl: shareUrl,
+        devModeTitleMsg: t.meta.devModeTitle,
+        closeHudAriaMsg: t.meta.closeHudAria,
       }}
     >
       (function () {
@@ -487,21 +489,29 @@ const shareUrl = absoluteLocaleUrl(lang, subPath, siteOrigin);
             [returnTarget, document.getElementById('main-content'), document.querySelector('.skip-link')],
             { preventScroll: true }
           );
+          window.__apkupAnnounce(closeHudAriaMsg);
         }
         function toggleDevHud() {
-          if (!devHud) return;
+          if (!devHud || devHud.hasAttribute('inert')) return;
           if (devHud.hidden) {
             devHudReturnFocus = document.activeElement;
             devHud.hidden = false;
             if (devPerf && window.performance) {
               devPerf.innerHTML = 'DOM Load: <strong>' + Math.round(performance.now()) + ' ms</strong>';
             }
+            window.__apkupFocusTarget(devClose || devHud, { preventScroll: true });
+            window.__apkupAnnounce(devModeTitleMsg);
           } else {
             hideDevHud();
           }
         }
         if (devClose) devClose.addEventListener('click', hideDevHud);
         document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && !e.defaultPrevented && devHud && !devHud.hidden && !devHud.hasAttribute('inert')) {
+            e.preventDefault();
+            hideDevHud();
+            return;
+          }
           if (e.altKey && (e.key === 'd' || e.key === 'D')) {
             e.preventDefault();
             toggleDevHud();
