@@ -303,14 +303,14 @@ const homeHref = localePath(lang, '');
     position: sticky;
     inset-block-start: 0;
     z-index: 100;
-    min-height: var(--header-height);
+    min-height: var(--header-min-height);
     background: var(--nav-bg);
     /* No backdrop-filter: blur on the sticky header triggers Chromium GPU repaint glitches (duplicated/offset content while scrolling). --nav-bg opacity compensates. */
     border-block-end: 1px solid var(--outline);
   }
 
   .nav-inner {
-    min-height: var(--header-height);
+    min-height: var(--header-min-height);
     padding-block: 8px;
     display: flex;
     align-items: center;
