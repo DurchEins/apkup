@@ -381,8 +381,11 @@ const shareUrl = absoluteLocaleUrl(lang, subPath, siteOrigin);
 
         var headerEl = document.querySelector('.site-header');
         function syncHeaderHeight() {
-          if (headerEl && headerEl.offsetHeight) {
-            root.style.setProperty('--header-height', headerEl.offsetHeight + 'px');
+          if (!headerEl || !headerEl.offsetHeight) return;
+          var next = headerEl.offsetHeight + 'px';
+          // Guard against ResizeObserver feedback loops: only write on change.
+          if (root.style.getPropertyValue('--header-height') !== next) {
+            root.style.setProperty('--header-height', next);
           }
         }
         syncHeaderHeight();
