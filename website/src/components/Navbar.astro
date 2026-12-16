@@ -303,14 +303,19 @@ const homeHref = localePath(lang, '');
     position: sticky;
     inset-block-start: 0;
     z-index: 100;
-    min-height: var(--header-height);
+    /* Fixed base height, NOT var(--header-height): the ResizeObserver in
+       BaseLayout writes the measured header height into that variable, so
+       sizing the header from it feeds back (+1px border per cycle) and the
+       sticky header grows endlessly, shifting/duplicating content. */
+    min-height: 72px;
     background: var(--nav-bg);
     /* No backdrop-filter: blur on the sticky header triggers Chromium GPU repaint glitches (duplicated/offset content while scrolling). --nav-bg opacity compensates. */
     border-block-end: 1px solid var(--outline);
   }
 
   .nav-inner {
-    min-height: var(--header-height);
+    /* 72px header minus its 1px bottom border; see .site-header note. */
+    min-height: 71px;
     padding-block: 8px;
     display: flex;
     align-items: center;
