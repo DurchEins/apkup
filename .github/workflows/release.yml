@@ -72,7 +72,9 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew lintRelease testDebugUnitTest assembleRelease --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew lintRelease testDebugUnitTest assembleRelease --stacktrace 2>&1 | tee "${RUNNER_TEMP}/release-build.log"
 
       - name: Shred Staged Keystore
         if: always()
@@ -81,6 +83,9 @@ jobs:
           if [ -f "$KS_PATH" ]; then
             shred -u "$KS_PATH" 2>/dev/null || rm -f "$KS_PATH"
           fi
+
+      - name: Verify R8 apksig Keep Rules & Minified Release Smoke Check
+        run: bash scripts/verify_release_apksig_r8.sh "app/build/outputs/apk/release/app-release.apk" "${RUNNER_TEMP}/release-build.log"
 
       - name: Verify APK Signature & Prepare Release Assets
         env:

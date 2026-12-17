@@ -1141,12 +1141,12 @@ class DownloadCoordinator(
                 "APK integrity failed for ${update.packageName} v${update.version} (${update.source.name}, reason=${integrityErr.reason}): ${integrityErr.message.orEmpty()}"
             )
             runCatching { stagingDir.deleteRecursively() }
+            val wasSaveOnly = saveOnlyTaskIds.remove(update.id) || activeTasks[update.id]?.isSaveOnly == true
             val isSigMismatch = integrityErr.reason == ApkIntegrityException.Reason.SIGNATURE_MISMATCH
-            if (isSigMismatch) {
+            if (isSigMismatch && !wasSaveOnly && !integrityErr.isInternalVerifierError) {
                 val installedSha = ApkSignatureVerifier.getInstalledPrimarySha256(appContext, update.packageName)
                 recordIncompatibleRepoIfApplicable(update, installedSha)
             }
-            val wasSaveOnly = saveOnlyTaskIds.remove(update.id) || activeTasks[update.id]?.isSaveOnly == true
             val mappedReason = when (integrityErr.reason) {
                 ApkIntegrityException.Reason.SIGNATURE_MISMATCH -> InstallFailureReason.SIGNATURE_MISMATCH
                 ApkIntegrityException.Reason.INVALID_ARCHIVE -> InstallFailureReason.INTEGRITY_INVALID_ARCHIVE
@@ -1156,7 +1156,11 @@ class DownloadCoordinator(
             }
             val userMsg = when (integrityErr.reason) {
                 ApkIntegrityException.Reason.SIGNATURE_MISMATCH ->
-                    runCatching { stringer.get(R.string.install_failure_signature_mismatch, update.name.ifBlank { update.packageName }) }.getOrNull()
+                    if (wasSaveOnly || integrityErr.isInternalVerifierError) {
+                        runCatching { stringer.get(R.string.install_error_integrity_failed) }.getOrNull()
+                    } else {
+                        runCatching { stringer.get(R.string.install_failure_signature_mismatch, update.name.ifBlank { update.packageName }) }.getOrNull()
+                    }
                 ApkIntegrityException.Reason.HASH_MISMATCH ->
                     runCatching { stringer.get(R.string.install_error_hash_mismatch) }.getOrNull()
                 ApkIntegrityException.Reason.VERSION_DOWNGRADE ->
@@ -1166,7 +1170,8 @@ class DownloadCoordinator(
                     runCatching { stringer.get(R.string.install_error_integrity_failed) }.getOrNull()
             }
             if (wasSaveOnly) {
-                val msg = runCatching { stringer.get(R.string.apk_save_error) }.getOrDefault("")
+                val saveErrMsg = runCatching { stringer.get(R.string.apk_save_error) }.getOrDefault("")
+                val msg = formatSaveOnlyIntegrityErrorMessage(saveErrMsg, userMsg)
                 snackBar.emit(TextSnack(msg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
             }
             knownUpdatesById.remove(update.id)
@@ -1182,7 +1187,8 @@ class DownloadCoordinator(
                 sourceName = update.source.name,
                 userMessage = userMsg,
                 technicalDetail = "${integrityErr.reason}: ${integrityErr.message.orEmpty()}",
-                isSaveOnly = wasSaveOnly
+                isSaveOnly = wasSaveOnly,
+                isInternalVerifierError = integrityErr.isInternalVerifierError
             )
             recordFailure(integrityFailStatus, update)
             installLog.emitStatus(integrityFailStatus)
@@ -1200,7 +1206,8 @@ class DownloadCoordinator(
             val wasSaveOnly = saveOnlyTaskIds.remove(update.id) || activeTasks[update.id]?.isSaveOnly == true
             val userMsg = runCatching { stringer.get(R.string.install_error_integrity_failed) }.getOrNull()
             if (wasSaveOnly) {
-                val msg = runCatching { stringer.get(R.string.apk_save_error) }.getOrDefault("")
+                val saveErrMsg = runCatching { stringer.get(R.string.apk_save_error) }.getOrDefault("")
+                val msg = formatSaveOnlyIntegrityErrorMessage(saveErrMsg, userMsg)
                 snackBar.emit(TextSnack(msg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
             }
             knownUpdatesById.remove(update.id)
@@ -1547,7 +1554,7 @@ class DownloadCoordinator(
                         runCatching {
                             DownloadStorageManager.getStagingDir(appContext, status.id).deleteRecursively()
                         }
-                        if (failedUpdate != null) {
+                        if (failedUpdate != null && !status.isSaveOnly && !status.isInternalVerifierError) {
                             val installedSha = ApkSignatureVerifier.getInstalledPrimarySha256(
                                 appContext,
                                 failedUpdate.packageName
@@ -1697,3 +1704,14 @@ class DownloadCoordinator(
         }
     }
 }
+
+internal fun formatSaveOnlyIntegrityErrorMessage(saveError: String, causeMessage: String?): String {
+    val base = saveError.trim()
+    val cause = causeMessage?.trim().orEmpty()
+    return when {
+        base.isNotEmpty() && cause.isNotEmpty() -> "$base — $cause"
+        cause.isNotEmpty() -> cause
+        else -> base
+    }
+}
+

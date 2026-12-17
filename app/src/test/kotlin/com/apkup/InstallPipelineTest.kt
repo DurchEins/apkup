@@ -148,4 +148,47 @@ class InstallPipelineTest {
             content.contains("-keep class com.apkup.repository.KnownRepoEntry")
         )
     }
+
+    @Test
+    fun `Proguard rules keep apksig ASN1 reflection classes, annotations, constructors, and RuntimeVisibleAnnotations`() {
+        val proguardFile = File("proguard-rules.pro").takeIf { it.exists() }
+            ?: File("app/proguard-rules.pro")
+        assertTrue("proguard-rules.pro must exist", proguardFile.exists())
+        val content = proguardFile.readText()
+
+        assertTrue(
+            "proguard-rules.pro must preserve RuntimeVisibleAnnotations for apksig ASN.1 reflection",
+            Regex("""(?m)^-keepattributes\s+.*\bRuntimeVisibleAnnotations\b""").containsMatchIn(content)
+        )
+        assertTrue(
+            "proguard-rules.pro must keep com.android.apksig.internal.asn1 annotation interfaces",
+            content.contains("-keep @interface com.android.apksig.internal.asn1.**")
+        )
+        assertTrue(
+            "proguard-rules.pro must keep com.android.apksig.internal.asn1.**",
+            content.contains("-keep class com.android.apksig.internal.asn1.**")
+        )
+        assertTrue(
+            "proguard-rules.pro must keep com.android.apksig.internal.x509.**",
+            content.contains("-keep class com.android.apksig.internal.x509.**")
+        )
+        assertTrue(
+            "proguard-rules.pro must keep com.android.apksig.internal.pkcs7.**",
+            content.contains("-keep class com.android.apksig.internal.pkcs7.**")
+        )
+        assertTrue(
+            "proguard-rules.pro must keep @Asn1Class annotated classes with constructors and @Asn1Field fields",
+            content.contains("-keep @com.android.apksig.internal.asn1.Asn1Class class *") &&
+                content.contains("<init>(...);") &&
+                content.contains("@com.android.apksig.internal.asn1.Asn1Field <fields>;")
+        )
+        assertTrue(
+            "proguard-rules.pro must keep com.android.apksig.ApkVerifier**",
+            content.contains("-keep class com.android.apksig.ApkVerifier**")
+        )
+        assertTrue(
+            "proguard-rules.pro must keep com.android.apksig.SigningCertificateLineage**",
+            content.contains("-keep class com.android.apksig.SigningCertificateLineage**")
+        )
+    }
 }

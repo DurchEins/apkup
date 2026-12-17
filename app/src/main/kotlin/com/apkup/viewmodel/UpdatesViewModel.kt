@@ -1003,7 +1003,10 @@ class UpdatesViewModel(
 		if (status.failureReason == InstallFailureReason.INSTALL_PERMISSION_REQUIRED && isAppInForeground) {
 			triggerInstallPermissionPrompt()
 		}
-		if (status.failureReason == InstallFailureReason.SIGNATURE_MISMATCH) {
+		if (status.failureReason == InstallFailureReason.SIGNATURE_MISMATCH &&
+			!status.isSaveOnly &&
+			!status.isInternalVerifierError
+		) {
 			AppJournal.record("Install", "Signature mismatch pruned candidate (updateId=${status.id})")
 			return viewModelScope.launchWithMutex(uiStateMutex, Dispatchers.IO) {
 				val id = status.id
