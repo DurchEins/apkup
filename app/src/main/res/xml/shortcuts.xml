@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="check_updates"
@@ -15,16 +15,16 @@
         </intent>
     </shortcut>
     <shortcut
-        android:shortcutId="open_updates"
+        android:shortcutId="open_settings"
         android:enabled="true"
-        android:icon="@drawable/ic_download"
-        android:shortcutShortLabel="@string/shortcut_updates_short"
-        android:shortcutLongLabel="@string/shortcut_updates_long">
+        android:icon="@drawable/ic_shortcut_settings"
+        android:shortcutShortLabel="@string/shortcut_settings_short"
+        android:shortcutLongLabel="@string/shortcut_settings_long">
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.apkup"
             android:targetClass="com.apkup.ui.activity.MainActivity"
-            android:data="apkup://updates">
+            android:data="apkup://settings">
             <extra android:name="com.apkup.extra.LAUNCHER_SHORTCUT" android:value="true" />
         </intent>
     </shortcut>

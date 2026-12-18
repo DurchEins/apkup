@@ -1004,8 +1004,8 @@
     <string name="notification_auto_update_abort_low_storage">Weniger als 500 MB freier Speicher. Bitte erst Speicherplatz freigeben.</string>
     <string name="shortcut_check_updates_short">Updates prüfen</string>
     <string name="shortcut_check_updates_long">Nach App-Updates suchen</string>
-    <string name="shortcut_updates_short">Updates</string>
-    <string name="shortcut_updates_long">Verfügbare Updates öffnen</string>
+    <string name="shortcut_settings_short">Einstellungen</string>
+    <string name="shortcut_settings_long">ApkUp-Einstellungen öffnen</string>
     <string name="shortcut_apps_short">Apps</string>
     <string name="shortcut_apps_long">Installierte Apps öffnen</string>
     <string name="shortcut_watchlist_short">Merkliste</string>
