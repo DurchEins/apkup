@@ -15,7 +15,8 @@ import java.util.zip.ZipFile
 class ApkIntegrityException(
     message: String,
     val reason: Reason,
-    cause: Throwable? = null
+    cause: Throwable? = null,
+    val isInternalVerifierError: Boolean = false
 ) : SecurityException(message, cause) {
 
     enum class Reason {

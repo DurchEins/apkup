@@ -41,7 +41,8 @@ data class AppInstallStatus(
 	val technicalDetail: String? = null,
 	val isSaveOnly: Boolean = false,
 	val timestampMs: Long = System.currentTimeMillis(),
-	val isSelfUpdate: Boolean = false
+	val isSelfUpdate: Boolean = false,
+	val isInternalVerifierError: Boolean = false
 )
 
 data class UpdateFailure(

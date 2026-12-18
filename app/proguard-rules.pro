@@ -63,3 +63,17 @@
 
 -keep class com.google.protobuf.** { *; }
 -dontwarn com.google.protobuf.**
+
+# Android apksig (R8 Full Mode safe: ASN.1 reflection via @Asn1Class / @Asn1Field)
+-keep @interface com.android.apksig.internal.asn1.** { *; }
+-keep class com.android.apksig.internal.asn1.** { *; }
+-keep class com.android.apksig.internal.x509.** { *; }
+-keep class com.android.apksig.internal.pkcs7.** { *; }
+-keep @com.android.apksig.internal.asn1.Asn1Class class * {
+    <init>(...);
+    @com.android.apksig.internal.asn1.Asn1Field <fields>;
+    *;
+}
+-keep class com.android.apksig.ApkVerifier** { *; }
+-keep class com.android.apksig.SigningCertificateLineage** { *; }
+

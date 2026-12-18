@@ -4,8 +4,11 @@ import com.android.apksig.ApkSigner
 import com.android.apksig.SigningCertificateLineage
 import com.apkup.util.ApkIntegrityException
 import com.apkup.util.ApkIntegrityVerifier
+import com.apkup.util.ApksigVerifier
+import com.apkup.util.AppJournal
 import com.apkup.util.VerifiedInstalledAppInfo
 import com.apkup.util.toSha256
+import com.apkup.worker.formatSaveOnlyIntegrityErrorMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -339,6 +342,63 @@ class ApkIntegrityVerifierSplitAndApksigTest {
                     installedApp = installedDifferent
                 )
             }.reason
+        )
+    }
+
+    @Test
+    fun `ApksigVerifier stays fail-closed on internal runtime exception, tags isInternalVerifierError, and logs class to AppJournal`() {
+        val journal = AppJournal()
+        AppJournal.registerShared(journal)
+        val dummyApk = buildUnsignedApk("internal_err.apk", "com.example.internal", versionCode = 1)
+
+        val ex = assertThrows(ApkIntegrityException::class.java) {
+            ApksigVerifier.verifyApkSignatureInternal(
+                apkFile = dummyApk,
+                platformSdkVersion = 36,
+                verifyRunner = { _, _ ->
+                    throw IllegalStateException("SubjectPublicKeyInfo is not annotated with Asn1Class")
+                }
+            )
+        }
+
+        assertEquals(ApkIntegrityException.Reason.SIGNATURE_MISMATCH, ex.reason)
+        assertTrue("Unexpected runtime exception must be tagged as internal verifier error", ex.isInternalVerifierError)
+        assertTrue(
+            "Exception message should include concrete exception class name",
+            ex.message.orEmpty().contains("java.lang.IllegalStateException")
+        )
+        assertTrue(
+            "AppJournal must record the concrete exception class name for internal apksig verifier errors",
+            journal.entries().any {
+                it.contains("| Security |") &&
+                    it.contains("java.lang.IllegalStateException") &&
+                    it.contains("internal_err.apk")
+            }
+        )
+    }
+
+    @Test
+    fun `formatSaveOnlyIntegrityErrorMessage includes integrity failure cause instead of only generic save error`() {
+        assertEquals(
+            "Could not save APK file. — APK package verification failed (corrupt or mismatched package).",
+            formatSaveOnlyIntegrityErrorMessage(
+                saveError = "Could not save APK file.",
+                causeMessage = "APK package verification failed (corrupt or mismatched package)."
+            )
+        )
+        assertEquals(
+            "APK package verification failed (corrupt or mismatched package).",
+            formatSaveOnlyIntegrityErrorMessage(
+                saveError = "",
+                causeMessage = "APK package verification failed (corrupt or mismatched package)."
+            )
+        )
+        assertEquals(
+            "Could not save APK file.",
+            formatSaveOnlyIntegrityErrorMessage(
+                saveError = "Could not save APK file.",
+                causeMessage = null
+            )
         )
     }
 

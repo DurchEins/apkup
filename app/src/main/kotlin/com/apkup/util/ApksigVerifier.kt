@@ -42,6 +42,22 @@ object ApksigVerifier {
     fun verifyApkSignature(
         apkFile: File,
         platformSdkVersion: Int = defaultPlatformSdkVersion()
+    ): VerifiedApkSigners = verifyApkSignatureInternal(
+        apkFile = apkFile,
+        platformSdkVersion = platformSdkVersion,
+        verifyRunner = { file, sdk ->
+            ApkVerifier.Builder(file)
+                .setMinCheckedPlatformVersion(sdk)
+                .setMaxCheckedPlatformVersion(sdk)
+                .build()
+                .verify()
+        }
+    )
+
+    internal fun verifyApkSignatureInternal(
+        apkFile: File,
+        platformSdkVersion: Int = defaultPlatformSdkVersion(),
+        verifyRunner: (File, Int) -> ApkVerifier.Result
     ): VerifiedApkSigners {
         if (!apkFile.isFile || apkFile.length() <= 0L) {
             throw ApkIntegrityException(
@@ -52,11 +68,7 @@ object ApksigVerifier {
 
         val clampedSdk = platformSdkVersion.coerceAtLeast(29)
         val result = try {
-            ApkVerifier.Builder(apkFile)
-                .setMinCheckedPlatformVersion(clampedSdk)
-                .setMaxCheckedPlatformVersion(clampedSdk)
-                .build()
-                .verify()
+            verifyRunner(apkFile, clampedSdk)
         } catch (formatErr: ApkFormatException) {
             throw ApkIntegrityException(
                 "Malformed APK format in '${apkFile.name}': ${formatErr.message ?: "corrupt archive"}",
@@ -66,10 +78,17 @@ object ApksigVerifier {
         } catch (integrity: ApkIntegrityException) {
             throw integrity
         } catch (t: Throwable) {
+            val exceptionClass = t.javaClass.name
+            val detail = t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
+            AppJournal.record(
+                "Security",
+                "Internal apksig verifier error for '${apkFile.name}' ($exceptionClass): $detail"
+            )
             throw ApkIntegrityException(
-                "Failed to verify APK signature for '${apkFile.name}': ${t.message ?: t.javaClass.simpleName}",
+                "Internal verifier error for '${apkFile.name}' ($exceptionClass): $detail",
                 ApkIntegrityException.Reason.SIGNATURE_MISMATCH,
-                t
+                t,
+                isInternalVerifierError = true
             )
         }
 
