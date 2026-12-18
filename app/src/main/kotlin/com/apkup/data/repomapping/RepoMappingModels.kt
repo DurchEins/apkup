@@ -528,7 +528,6 @@ object ReleaseAssetFilter {
     )
     private val VERSION_CORE_DOTTED_REGEX = Regex("\\d+(?:\\.\\d+)+")
     private val VERSION_CORE_SINGLE_REGEX = Regex("\\d+")
-    private val PAREN_BUILD_SUFFIX_REGEX = Regex("^\\s*\\(\\d+\\)\\s*$")
     private val PRE_RELEASE_TOKENIZE_REGEX = Regex("[a-zA-Z]+|\\d+")
 
     fun cleanVersionString(tagOrName: String): String {
@@ -558,8 +557,10 @@ object ReleaseAssetFilter {
         val prefixPart = withoutBuildMeta.substring(0, coreMatch.range.first).trim()
         val suffixPart = withoutBuildMeta.substring(coreMatch.range.last + 1).trim()
 
+        // Only treat trailing suffixes as pre-release when they contain an explicit pre-release token;
+        // vendor build metadata such as "(260400-1038320082)" or "-34 [0] [PR] 1037598933" is not pre-release.
         val cleanedSuffix = suffixPart
-            .takeUnless { PAREN_BUILD_SUFFIX_REGEX.matches(it) }
+            .takeIf { it.isNotEmpty() && PRE_RELEASE_TOKEN_REGEX.containsMatchIn(it) }
             ?.trimStart('-', '_', '.')
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
@@ -573,7 +574,7 @@ object ReleaseAssetFilter {
     }
 
     private val PRE_RELEASE_TOKEN_REGEX = Regex(
-        "(?:^|[.\\-_+\\s])(alpha|beta|rc|nightly|canary|dev|preview|snapshot|pre|experimental)\\d*(?:$|[.\\-_+\\s])",
+        "(?:^|[.\\-_+\\s(\\[])(alpha|beta|rc|nightly|canary|dev|preview|snapshot|pre|experimental)\\d*(?:$|[.\\-_+\\s)\\]])",
         RegexOption.IGNORE_CASE
     )
 

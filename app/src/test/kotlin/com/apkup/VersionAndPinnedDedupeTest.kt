@@ -157,6 +157,116 @@ class VersionAndPinnedDedupeTest {
     }
 
     @Test
+    fun `parseSemVer and isVerifiableVersionUpgrade treat Google build suffixes as build metadata while preserving pre-release detection`() {
+        val playStore = ReleaseAssetFilter.parseSemVer("54.9.11-34 [0] [PR] 1037598933")
+        assertEquals(listOf(54L, 9L, 11L), playStore.segments)
+        assertEquals(null, playStore.preRelease)
+        assertFalse(ReleaseAssetFilter.isPreReleaseVersion("54.9.11-34 [0] [PR] 1037598933"))
+
+        val playServices = ReleaseAssetFilter.parseSemVer("26.48.32 (260400-1038320082)")
+        assertEquals(listOf(26L, 48L, 32L), playServices.segments)
+        assertEquals(null, playServices.preRelease)
+        assertFalse(ReleaseAssetFilter.isPreReleaseVersion("26.48.32 (260400-1038320082)"))
+
+        // Explicit pre-release tokens inside parentheses or after hyphens must remain pre-release
+        val gmsBeta = ReleaseAssetFilter.parseSemVer("26.48.32 (260400-beta)")
+        assertEquals(listOf(26L, 48L, 32L), gmsBeta.segments)
+        assertEquals("(260400-beta)", gmsBeta.preRelease)
+        assertTrue(ReleaseAssetFilter.isPreReleaseVersion("26.48.32 (260400-beta)"))
+
+        val vendingBeta = ReleaseAssetFilter.parseSemVer("54.9.11-beta1")
+        assertEquals(listOf(54L, 9L, 11L), vendingBeta.segments)
+        assertEquals("beta1", vendingBeta.preRelease)
+        assertTrue(ReleaseAssetFilter.isPreReleaseVersion("54.9.11-beta1"))
+
+        // Same core SemVer with higher versionCode and different build suffix must be accepted
+        assertTrue(
+            isVerifiableVersionUpgrade(
+                installedVersion = "54.9.11-34 [0] [PR] 1037598933",
+                availableVersion = "54.9.11-31 [0] [PR] 1038000000",
+                installedVersionCode = 85491130L,
+                availableVersionCode = 85491140L
+            )
+        )
+        assertTrue(
+            isVerifiableVersionUpgrade(
+                installedVersion = "54.9.11",
+                availableVersion = "54.9.11-34 [0] [PR] 1037598933",
+                installedVersionCode = 85491100L,
+                availableVersionCode = 85491130L
+            )
+        )
+        assertTrue(
+            isVerifiableVersionUpgrade(
+                installedVersion = "26.48.32 (260400-1038320082)",
+                availableVersion = "26.48.32 (190400-1039000000)",
+                installedVersionCode = 26483238L,
+                availableVersionCode = 26483240L
+            )
+        )
+        assertTrue(
+            isVerifiableVersionUpgrade(
+                installedVersion = "26.48.32",
+                availableVersion = "26.48.32 (260400-1038320082)",
+                installedVersionCode = 26483200L,
+                availableVersionCode = 26483238L
+            )
+        )
+
+        // Higher core SemVer with Google build suffix must be accepted
+        assertTrue(
+            isVerifiableVersionUpgrade(
+                installedVersion = "54.9.11-34 [0] [PR] 1037598933",
+                availableVersion = "55.0.14-34 [0] [PR] 1040000000",
+                installedVersionCode = 85491130L,
+                availableVersionCode = 85501430L
+            )
+        )
+        assertTrue(
+            isVerifiableVersionUpgrade(
+                installedVersion = "26.48.32 (260400-1038320082)",
+                availableVersion = "26.49.32 (260400-1041000000)",
+                installedVersionCode = 26483238L,
+                availableVersionCode = 26493238L
+            )
+        )
+
+        // Semantic downgrades and pre-release-over-stable downgrades remain blocked
+        assertFalse(
+            isVerifiableVersionUpgrade(
+                installedVersion = "55.0.14-34 [0] [PR] 1040000000",
+                availableVersion = "54.9.11-34 [0] [PR] 1037598933",
+                installedVersionCode = 85501430L,
+                availableVersionCode = 89999999L
+            )
+        )
+        assertFalse(
+            isVerifiableVersionUpgrade(
+                installedVersion = "26.49.32 (260400-1041000000)",
+                availableVersion = "26.48.32 (260400-1038320082)",
+                installedVersionCode = 26493238L,
+                availableVersionCode = 29999999L
+            )
+        )
+        assertFalse(
+            isVerifiableVersionUpgrade(
+                installedVersion = "26.48.32 (260400-1038320082)",
+                availableVersion = "26.48.32 (260400-beta)",
+                installedVersionCode = 26483238L,
+                availableVersionCode = 26483299L
+            )
+        )
+        assertFalse(
+            isVerifiableVersionUpgrade(
+                installedVersion = "54.9.11-34 [0] [PR] 1037598933",
+                availableVersion = "54.9.11-beta1",
+                installedVersionCode = 85491130L,
+                availableVersionCode = 85491199L
+            )
+        )
+    }
+
+    @Test
     fun `pinned source wins deduplication over unpinned source with higher synthetic or real versionCode while keeping alternatives`() {
         val pkg = "org.example.pinned"
         val githubSynthetic = AppUpdate(

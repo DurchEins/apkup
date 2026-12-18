@@ -13,6 +13,7 @@ import com.apkup.prefs.Prefs
 import com.apkup.repository.ApkMirrorRepository
 import com.apkup.repository.PreReleasePolicy
 import com.apkup.service.ApkMirrorService
+import com.apkup.util.AppJournal
 import com.google.gson.Gson
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -227,5 +228,249 @@ class ApkMirrorContractTest {
         val parsedBeta = ApkMirrorRepository.parseKeylessSearchHtml(betaHtml, betaApp, allowPreReleases = true, preReleasePolicy = policy)
         assertNotNull(parsedBeta)
         assertEquals("2.0.0-beta.1", parsedBeta?.version)
+    }
+
+    @Test
+    fun parseUpdatesLogsCompactAppJournalSummaryWhenNewerCandidatesAreFilteredOut() {
+        val journal = AppJournal(journalFile = null, maxEntries = 20)
+        AppJournal.registerShared(journal)
+
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.includePreReleasesGlobal.put(false)
+        val repo = ApkMirrorRepository(
+            service = object : ApkMirrorService {
+                override suspend fun appExists(request: AppExistsRequest): AppExistsResponse =
+                    AppExistsResponse(_data = emptyList(), status = 200)
+            },
+            prefs = prefs,
+            supportedAbis = listOf("arm64-v8a"),
+            arch = "arm64-v8a",
+            api = 35
+        )
+
+        val apps = listOf(
+            AppInstalled(name = "Missing", packageName = "example.missing", version = "1.0.0", versionCode = 10L, signature = "sig"),
+            AppInstalled(name = "UpToDate", packageName = "example.uptodate", version = "2.0.0", versionCode = 20L, signature = "sig"),
+            AppInstalled(name = "SigMismatch", packageName = "example.sig", version = "1.0.0", versionCode = 10L, signature = "sig-expected"),
+            AppInstalled(name = "ArchMismatch", packageName = "example.arch", version = "1.0.0", versionCode = 10L, signature = "sig"),
+            AppInstalled(name = "MinApiHigh", packageName = "example.minapi", version = "1.0.0", versionCode = 10L, signature = "sig"),
+            AppInstalled(name = "WearOnly", packageName = "example.formfactor", version = "1.0.0", versionCode = 10L, signature = "sig"),
+            AppInstalled(name = "BadLink", packageName = "example.badlink", version = "1.0.0", versionCode = 10L, signature = "sig"),
+            AppInstalled(name = "PreRel", packageName = "example.prerelease", version = "1.0.0", versionCode = 10L, signature = "sig"),
+            AppInstalled(name = "Downgrade", packageName = "example.downgrade", version = "2.0.0", versionCode = 10L, signature = "sig")
+        )
+
+        val responses = listOf(
+            AppExistsResponseData.of(pname = "example.missing", exists = false),
+            AppExistsResponseData.of(
+                pname = "example.uptodate",
+                exists = true,
+                release = AppExistsResponseRelease(version = "2.0.0"),
+                apks = listOf(
+                    AppExistsResponseApk(versionCode = 20L, link = "/apk/uptodate/", arches = listOf("arm64-v8a"), minapi = "24", signaturesSha1 = listOf("sig"))
+                )
+            ),
+            AppExistsResponseData.of(
+                pname = "example.sig",
+                exists = true,
+                release = AppExistsResponseRelease(version = "2.0.0"),
+                apks = listOf(
+                    AppExistsResponseApk(versionCode = 20L, link = "/apk/sig/", arches = listOf("arm64-v8a"), minapi = "24", signaturesSha1 = listOf("sig-other"))
+                )
+            ),
+            AppExistsResponseData.of(
+                pname = "example.arch",
+                exists = true,
+                release = AppExistsResponseRelease(version = "2.0.0"),
+                apks = listOf(
+                    AppExistsResponseApk(versionCode = 20L, link = "/apk/arch/", arches = listOf("x86_64"), minapi = "24", signaturesSha1 = listOf("sig"))
+                )
+            ),
+            AppExistsResponseData.of(
+                pname = "example.minapi",
+                exists = true,
+                release = AppExistsResponseRelease(version = "2.0.0"),
+                apks = listOf(
+                    AppExistsResponseApk(versionCode = 20L, link = "/apk/minapi/", arches = listOf("arm64-v8a"), minapi = "36", signaturesSha1 = listOf("sig"))
+                )
+            ),
+            AppExistsResponseData.of(
+                pname = "example.formfactor",
+                exists = true,
+                release = AppExistsResponseRelease(version = "2.0.0"),
+                apks = listOf(
+                    AppExistsResponseApk(
+                        versionCode = 20L,
+                        link = "/apk/wear/",
+                        arches = listOf("arm64-v8a"),
+                        minapi = "24",
+                        capabilities = listOf("wear_standalone"),
+                        signaturesSha1 = listOf("sig")
+                    )
+                )
+            ),
+            AppExistsResponseData.of(
+                pname = "example.badlink",
+                exists = true,
+                release = AppExistsResponseRelease(version = "2.0.0"),
+                apks = listOf(
+                    AppExistsResponseApk(versionCode = 20L, link = "https://evil.example/apk/", arches = listOf("arm64-v8a"), minapi = "24", signaturesSha1 = listOf("sig"))
+                )
+            ),
+            AppExistsResponseData.of(
+                pname = "example.prerelease",
+                exists = true,
+                release = AppExistsResponseRelease(version = "2.0.0-beta.1"),
+                apks = listOf(
+                    AppExistsResponseApk(versionCode = 20L, link = "/apk/prerelease/", arches = listOf("arm64-v8a"), minapi = "24", signaturesSha1 = listOf("sig"))
+                )
+            ),
+            AppExistsResponseData.of(
+                pname = "example.downgrade",
+                exists = true,
+                release = AppExistsResponseRelease(version = "1.9.0"),
+                apks = listOf(
+                    AppExistsResponseApk(versionCode = 20L, link = "/apk/downgrade/", arches = listOf("arm64-v8a"), minapi = "24", signaturesSha1 = listOf("sig"))
+                )
+            )
+        )
+
+        val parsed = repo.parseUpdates(responses, apps)
+        assertTrue(parsed.isEmpty())
+
+        val entries = journal.entries()
+        assertEquals(1, entries.size)
+        val line = entries.single()
+        assertTrue(line.contains(" | Updates | APKMirror filter summary:"))
+        assertTrue(line.contains("notExists=1"))
+        assertTrue(line.contains("versionCode=1"))
+        assertTrue(line.contains("signature=1"))
+        assertTrue(line.contains("arch=1"))
+        assertTrue(line.contains("minApi=1"))
+        assertTrue(line.contains("formFactor=1"))
+        assertTrue(line.contains("malformedLink=1"))
+        assertTrue(line.contains("preRelease=1"))
+        assertTrue(line.contains("versionUpgrade=1"))
+        // Capped at 5 sample package names
+        assertTrue(line.contains("droppedPackages=[example.sig, example.arch, example.minapi, example.formfactor, example.badlink]"))
+        assertFalse(line.contains("example.prerelease"))
+        assertFalse(line.contains("https://"))
+        assertFalse(line.contains("javascript:"))
+    }
+
+    @Test
+    fun parseUpdatesSkipsAppJournalWhenNoNewerCandidatesWereDropped() {
+        val journal = AppJournal(journalFile = null, maxEntries = 20)
+        AppJournal.registerShared(journal)
+
+        val repo = ApkMirrorRepository(
+            service = object : ApkMirrorService {
+                override suspend fun appExists(request: AppExistsRequest): AppExistsResponse =
+                    AppExistsResponse(_data = emptyList(), status = 200)
+            },
+            supportedAbis = listOf("arm64-v8a"),
+            arch = "arm64-v8a",
+            api = 35
+        )
+
+        val apps = listOf(
+            AppInstalled(name = "Missing", packageName = "example.missing", version = "1.0.0", versionCode = 10L, signature = "sig"),
+            AppInstalled(name = "UpToDate", packageName = "example.current", version = "2.0.0", versionCode = 20L, signature = "sig"),
+            AppInstalled(name = "Accepted", packageName = "example.accepted", version = "1.0.0", versionCode = 10L, signature = "sig")
+        )
+        val responses = listOf(
+            AppExistsResponseData.of(pname = "example.missing", exists = false),
+            AppExistsResponseData.of(
+                pname = "example.current",
+                exists = true,
+                release = AppExistsResponseRelease(version = "2.0.0"),
+                apks = listOf(
+                    AppExistsResponseApk(versionCode = 20L, link = "/apk/current/", arches = listOf("arm64-v8a"), minapi = "24", signaturesSha1 = listOf("sig"))
+                )
+            ),
+            AppExistsResponseData.of(
+                pname = "example.accepted",
+                exists = true,
+                release = AppExistsResponseRelease(version = "1.1.0"),
+                apks = listOf(
+                    AppExistsResponseApk(versionCode = 11L, link = "/apk/accepted/", arches = listOf("arm64-v8a"), minapi = "24", signaturesSha1 = listOf("sig"))
+                )
+            )
+        )
+
+        val parsed = repo.parseUpdates(responses, apps)
+        assertEquals(listOf("example.accepted"), parsed.map { it.packageName })
+        assertTrue(journal.entries().isEmpty())
+    }
+
+    @Test
+    fun parseUpdatesAcceptsGooglePlayStoreAndPlayServicesBuildSuffixes() {
+        val journal = AppJournal(journalFile = null, maxEntries = 20)
+        AppJournal.registerShared(journal)
+
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.includePreReleasesGlobal.put(false)
+        val repo = ApkMirrorRepository(
+            service = object : ApkMirrorService {
+                override suspend fun appExists(request: AppExistsRequest): AppExistsResponse =
+                    AppExistsResponse(_data = emptyList(), status = 200)
+            },
+            prefs = prefs,
+            supportedAbis = listOf("arm64-v8a"),
+            arch = "arm64-v8a",
+            api = 36
+        )
+
+        val apps = listOf(
+            AppInstalled(
+                name = "Google Play Store",
+                packageName = "com.android.vending",
+                version = "54.9.11-34 [0] [PR] 1037598933",
+                versionCode = 85491130L,
+                signature = "google-sig"
+            ),
+            AppInstalled(
+                name = "Google Play Services",
+                packageName = "com.google.android.gms",
+                version = "26.48.32 (260400-1038320082)",
+                versionCode = 26483238L,
+                signature = "google-sig"
+            )
+        )
+
+        val responses = listOf(
+            AppExistsResponseData.of(
+                pname = "com.android.vending",
+                exists = true,
+                release = AppExistsResponseRelease(version = "54.9.11-31 [0] [PR] 1038000000"),
+                apks = listOf(
+                    AppExistsResponseApk(
+                        versionCode = 85491140L,
+                        link = "/apk/google-inc/google-play-store/google-play-store-54-9-11-release/",
+                        arches = listOf("arm64-v8a"),
+                        minapi = "31",
+                        signaturesSha1 = listOf("google-sig")
+                    )
+                )
+            ),
+            AppExistsResponseData.of(
+                pname = "com.google.android.gms",
+                exists = true,
+                release = AppExistsResponseRelease(version = "26.48.32 (190400-1039000000)"),
+                apks = listOf(
+                    AppExistsResponseApk(
+                        versionCode = 26483240L,
+                        link = "/apk/google-inc/google-play-services/google-play-services-26-48-32-release/",
+                        arches = listOf("arm64-v8a"),
+                        minapi = "31",
+                        signaturesSha1 = listOf("google-sig")
+                    )
+                )
+            )
+        )
+
+        val parsed = repo.parseUpdates(responses, apps)
+        assertEquals(listOf("com.android.vending", "com.google.android.gms"), parsed.map { it.packageName })
+        assertTrue(journal.entries().isEmpty())
     }
 }
