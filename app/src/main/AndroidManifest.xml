@@ -39,6 +39,12 @@
         tools:targetApi="37"
     >
         <activity
+            android:name=".ui.activity.LauncherShortcutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity
             android:name=".ui.activity.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"

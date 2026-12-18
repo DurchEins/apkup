@@ -477,11 +477,9 @@ class MainViewModel(
         if (intent.action == Intent.ACTION_VIEW) {
             val isFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
             val rawUri = intent.dataString?.trim()
-            val isLauncherShortcut = intent.getBooleanExtra(EXTRA_LAUNCHER_SHORTCUT, false) ||
-                intent.getStringExtra(EXTRA_LAUNCHER_SHORTCUT) == "true"
+            val isLauncherShortcut = com.apkup.ui.activity.LauncherShortcutGate.consume(rawUri)
             val intentToken = System.identityHashCode(intent)
             intent.data = null
-            intent.removeExtra(EXTRA_LAUNCHER_SHORTCUT)
             if (isFromHistory || rawUri.isNullOrEmpty()) {
                 return
             }
@@ -566,18 +564,17 @@ class MainViewModel(
     }
 
     companion object {
-        const val EXTRA_LAUNCHER_SHORTCUT = "com.apkup.extra.LAUNCHER_SHORTCUT"
 
         internal fun isNavigationDeepLinkAllowed(
             action: DeepLinkAction.NavigateScreen,
             policy: AgentAutomationPolicy?,
             isLauncherShortcut: Boolean = false
-        ): Boolean = if (isLauncherShortcut) {
+        ): Boolean = if (!action.triggerCheck) {
+            // Pure navigation is harmless and always allowed.
             true
-        } else if (action.triggerCheck) {
-            policy?.isReadCheckAllowed() == true
         } else {
-            policy?.isMasterEnabled() == true
+            // Update checks need a genuine (unspoofable) launcher shortcut or the automation opt-in.
+            isLauncherShortcut || policy?.isReadCheckAllowed() == true
         }
     }
 }

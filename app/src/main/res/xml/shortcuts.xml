@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="check_updates"
@@ -9,9 +9,8 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.apkup"
-            android:targetClass="com.apkup.ui.activity.MainActivity"
+            android:targetClass="com.apkup.ui.activity.LauncherShortcutActivity"
             android:data="apkup://updates/check">
-            <extra android:name="com.apkup.extra.LAUNCHER_SHORTCUT" android:value="true" />
         </intent>
     </shortcut>
     <shortcut
@@ -23,9 +22,8 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.apkup"
-            android:targetClass="com.apkup.ui.activity.MainActivity"
+            android:targetClass="com.apkup.ui.activity.LauncherShortcutActivity"
             android:data="apkup://settings">
-            <extra android:name="com.apkup.extra.LAUNCHER_SHORTCUT" android:value="true" />
         </intent>
     </shortcut>
     <shortcut
@@ -37,9 +35,8 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.apkup"
-            android:targetClass="com.apkup.ui.activity.MainActivity"
+            android:targetClass="com.apkup.ui.activity.LauncherShortcutActivity"
             android:data="apkup://apps">
-            <extra android:name="com.apkup.extra.LAUNCHER_SHORTCUT" android:value="true" />
         </intent>
     </shortcut>
     <shortcut
@@ -51,9 +48,8 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.apkup"
-            android:targetClass="com.apkup.ui.activity.MainActivity"
+            android:targetClass="com.apkup.ui.activity.LauncherShortcutActivity"
             android:data="apkup://watchlist">
-            <extra android:name="com.apkup.extra.LAUNCHER_SHORTCUT" android:value="true" />
         </intent>
     </shortcut>
 </shortcuts>

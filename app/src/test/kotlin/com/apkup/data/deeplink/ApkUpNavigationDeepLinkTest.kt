@@ -87,8 +87,8 @@ class ApkUpNavigationDeepLinkTest {
         val navOnly = DeepLinkAction.NavigateScreen(destination = "updates", triggerCheck = false)
         val navWithCheck = DeepLinkAction.NavigateScreen(destination = "updates", triggerCheck = true)
 
-        assertFalse(MainViewModel.isNavigationDeepLinkAllowed(navOnly, null))
-        assertFalse(MainViewModel.isNavigationDeepLinkAllowed(navOnly, policy))
+        assertTrue(MainViewModel.isNavigationDeepLinkAllowed(navOnly, null))
+        assertTrue(MainViewModel.isNavigationDeepLinkAllowed(navOnly, policy))
         assertFalse(MainViewModel.isNavigationDeepLinkAllowed(navWithCheck, policy))
 
         // Static launcher shortcuts must always work even while AI automation is disabled.
