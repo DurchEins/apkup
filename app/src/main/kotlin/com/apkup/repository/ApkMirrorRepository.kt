@@ -25,6 +25,7 @@ import com.apkup.data.ui.matchesSignature
 import com.apkup.data.ui.supportsArchitecture
 import com.apkup.data.ui.supportsMinApi
 import com.apkup.service.ApkMirrorService
+import com.apkup.util.AppJournal
 import com.apkup.util.WebKitCookieJar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -270,25 +271,64 @@ class ApkMirrorRepository(
     internal fun parseUpdates(updates: List<AppExistsResponseData>, apps: List<AppInstalled>): List<AppUpdate> {
         val installedByPackage = apps.associateBy { it.packageName }
         val candidatesByPackage = LinkedHashMap<String, MutableList<Pair<AppExistsResponseApk, AppUpdate>>>()
+        val packagesWithNewerCandidates = LinkedHashSet<String>()
+        var droppedNotExists = 0
+        var droppedVersionCode = 0
+        var droppedSignature = 0
+        var droppedArch = 0
+        var droppedMinApi = 0
+        var droppedFormFactor = 0
+        var droppedMalformedLink = 0
+        var droppedPreRelease = 0
+        var droppedVersionUpgrade = 0
 
         for (rawData in updates) {
             try {
-                if (rawData.exists != true) continue
+                if (rawData.exists != true) {
+                    droppedNotExists++
+                    continue
+                }
                 val pname = rawData.pname?.trim()?.takeIf { it.isNotEmpty() } ?: continue
                 val installedApp = installedByPackage[pname] ?: continue
                 val apks = rawData.apks
                 for (apk in apks) {
                     try {
-                        val candidateVersionCode = apk.versionCode ?: continue
-                        if (candidateVersionCode <= installedApp.versionCode) continue
-                        if (!matchesApkSignature(apk, installedApp)) continue
-                        if (!filterArch(pname, apk)) continue
-                        if (!filterMinApi(apk)) continue
+                        val candidateVersionCode = apk.versionCode
+                        if (candidateVersionCode == null || candidateVersionCode <= installedApp.versionCode) {
+                            droppedVersionCode++
+                            continue
+                        }
+                        packagesWithNewerCandidates.add(pname)
+                        if (!matchesApkSignature(apk, installedApp)) {
+                            droppedSignature++
+                            continue
+                        }
+                        if (!filterArch(pname, apk)) {
+                            droppedArch++
+                            continue
+                        }
+                        if (!filterMinApi(apk)) {
+                            droppedMinApi++
+                            continue
+                        }
                         val cleanCaps = apk.capabilities?.filterNotNull()
-                        if (!isCompatibleFormFactor(cleanCaps, isAndroidTv = false)) continue
-                        val update = apk.toAppUpdate(installedApp, rawData.release) ?: continue
-                        if (!preReleasePolicy.isCandidateAllowed(pname, update.version)) continue
-                        if (!update.isMeaningfulVersionUpgrade()) continue
+                        if (!isCompatibleFormFactor(cleanCaps, isAndroidTv = false)) {
+                            droppedFormFactor++
+                            continue
+                        }
+                        val update = apk.toAppUpdate(installedApp, rawData.release)
+                        if (update == null) {
+                            droppedMalformedLink++
+                            continue
+                        }
+                        if (!preReleasePolicy.isCandidateAllowed(pname, update.version)) {
+                            droppedPreRelease++
+                            continue
+                        }
+                        if (!update.isMeaningfulVersionUpgrade()) {
+                            droppedVersionUpgrade++
+                            continue
+                        }
                         candidatesByPackage.getOrPut(pname) { ArrayList() }.add(apk to update)
                     } catch (ce: CancellationException) {
                         throw ce
@@ -314,6 +354,26 @@ class ApkMirrorRepository(
                     apk.versionCode ?: 0L
                 }
             )?.second
+        }
+        val droppedNewerCount = droppedSignature + droppedArch + droppedMinApi + droppedFormFactor +
+            droppedMalformedLink + droppedPreRelease + droppedVersionUpgrade
+        val droppedNewerPackages = packagesWithNewerCandidates
+            .filter { it !in candidatesByPackage }
+            .take(5)
+        if (droppedNewerCount > 0 || droppedNewerPackages.isNotEmpty()) {
+            val sampleSuffix = if (droppedNewerPackages.isNotEmpty()) {
+                ", droppedPackages=[${droppedNewerPackages.joinToString(", ")}]"
+            } else {
+                ""
+            }
+            AppJournal.record(
+                "Updates",
+                "APKMirror filter summary: responses=${updates.size}, accepted=${results.size}, " +
+                    "dropped(notExists=$droppedNotExists, versionCode=$droppedVersionCode, " +
+                    "signature=$droppedSignature, arch=$droppedArch, minApi=$droppedMinApi, " +
+                    "formFactor=$droppedFormFactor, malformedLink=$droppedMalformedLink, " +
+                    "preRelease=$droppedPreRelease, versionUpgrade=$droppedVersionUpgrade)$sampleSuffix"
+            )
         }
         if (BuildConfig.DEBUG) {
             Log.d(
