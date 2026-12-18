@@ -16,9 +16,9 @@ We actively provide security patches for the following versions of ApkUp:
 
 | Version | Support Status | Scope |
 | :--- | :--- | :--- |
-| `1.51.x` (or newer) | ✅ **Full support** | Active bug fixes & security patches |
-| `1.50.x` | ⚠️ **Security fixes only** | Critical security patches until next minor release |
-| `< 1.50` | ❌ **Unsupported** | Please update to the latest release |
+| `1.52.x` (or newer) | ✅ **Full support** | Active bug fixes & security patches |
+| `1.51.x` | ⚠️ **Security fixes only** | Critical security patches until next minor release |
+| `< 1.51` | ❌ **Unsupported** | Please update to the latest release |
 
 ---
 
@@ -57,6 +57,7 @@ ApkUp enforces defense-in-depth verification across every stage of checking, dow
 - **Privilege Boundaries:** Standard Android `PackageInstaller` requires explicit system confirmation; **Shizuku** runs via scoped ADB binder permissions; optional **Root (`su`)** execution performs explicit pre-checks on target package paths.
 - **Remote APK Manifest Probing & Import Hardening:** Package discovery across starred repositories uses a bounded HTTP-Range `AndroidManifest.xml` binary reader (`ApkManifestRangeReader`) with strict host/redirect validation (SSRF guards blocking LAN/loopback/metadata targets across all redirect hops) and lazy on-demand string decoding; imported files (`ApkUp`, `Obtainium`/`ObtainX`, `App Watcher`) enforce 2 MB payload caps, package-name validation, `https://`-only links, and ReDoS-hardened regex checks.
 - **Verified App Links & Deep Link Intent Hardening:** Android App Links (`https://durcheins.github.io/apkup/open/`) verify exclusively against ApkUp's official signing certificate via `https://durcheins.github.io/.well-known/assetlinks.json`. Incoming `fdroidrepo://`, `fdroidrepos://`, `obtainium://`, and App Link intents are validated by `DeepLinkParser` (enforcing HTTPS-only targets, `allowLanHosts = false` SSRF guards, payload/package bounds, and ignoring `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), consumed once across `onNewIntent`, and gated behind mandatory confirmation sheets.
+- **AI Agent & Automation Isolation:** AndroidX AppFunctions (`ApkUpAppFunctionService`), external broadcast intents (`ApkUpAutomationReceiver`), and `apkup://` navigation shortcuts remain fail-closed behind a 4-tier opt-in `AgentAutomationPolicy` (all disabled by default and automatically reset on backup import). Both manifest components stay disabled at runtime until the master toggle is enabled, broadcast triggers require the custom `com.apkup.permission.AUTOMATION` permission, and every command-queued update enforces full `ApkIntegrityVerifier` SHA-256 checksum and `apksig` v2/v3 signature checks.
 
 ### Local Storage & Data Isolation
 - **No Cloud Backups:** Cloud backup and device-to-device data extraction are disabled (`android:allowBackup="false"`).
@@ -72,7 +73,7 @@ ApkUp enforces defense-in-depth verification across every stage of checking, dow
 If you discover a potential security vulnerability in ApkUp (especially regarding APK signature checks, `.apkm` extraction, Shizuku IPC / optional Root `su` execution, token storage, or network transport), please report it privately via **[GitHub Private Vulnerability Reporting](https://github.com/DurchEins/apkup/security/advisories/new)**.
 
 ### What to Include in a Report
-- **ApkUp version & Android OS version** (e.g., `v1.50.2+268 (Build 268)` on Android 17)
+- **ApkUp version & Android OS version** (e.g., `v1.52.0+270 (Build 270)` on Android 17)
 - **Affected component or update source** (e.g., `ApkIntegrityVerifier`, F-Droid index parser, Shizuku installer, Tink storage)
 - **Step-by-step reproduction** or Proof-of-Concept (PoC)
 - **Expected security impact** (e.g., signature bypass, arbitrary file write, credential leak)
@@ -91,9 +92,9 @@ If you discover a potential security vulnerability in ApkUp (especially regardin
 ### Unterstützte Versionen
 | Version | Status | Hinweis |
 | :--- | :--- | :--- |
-| `1.50.x` (oder neuer) | ✅ **Voller Support** | Aktive Bugfixes & Sicherheitsupdates |
-| `1.49.x` | ⚠️ **Nur Sicherheitsfixes** | Kritische Sicherheitsupdates bis zum nächsten Minor-Release |
-| `< 1.49` | ❌ **Nicht unterstützt** | Bitte auf die aktuellste Version aktualisieren |
+| `1.52.x` (oder neuer) | ✅ **Voller Support** | Aktive Bugfixes & Sicherheitsupdates |
+| `1.51.x` | ⚠️ **Nur Sicherheitsfixes** | Kritische Sicherheitsupdates bis zum nächsten Minor-Release |
+| `< 1.51` | ❌ **Nicht unterstützt** | Bitte auf die aktuellste Version aktualisieren |
 
 ### Offizieller Signatur-Fingerprint (SHA-256) & Single-Artifact-Prinzip
 Nur die über GitHub Actions signierten Release-APKs auf **GitHub Releases** sind kanonisch (identische Binärdatei & Prüfsumme auf allen offiziellen Mirrors). Offizieller Zertifikat-SHA-256-Fingerprint:
@@ -107,6 +108,7 @@ Nur die über GitHub Actions signierten Release-APKs auf **GitHub Releases** sin
 - **Verschlüsselte Speicherung & Datenisolierung:** Einstellungen und optionale Tokens liegen per **Google Tink (`AES-256-GCM`)** im Android Keystore verschlüsselt, Cloud-Backups sind deaktiviert (`allowBackup="false"`), Downloads liegen im privaten `cacheDir`. Weitere Details stehen in **[PRIVACY.md](PRIVACY.md)**.
 - **Archiv-, Netzwerk- & UI-Härtung:** Schutz vor Zip-Slip und Entpackbomben bei `.apkm`-Bundles, ausschließlich HTTPS mit strikt host-isolierten Tokens, Tapjacking-Schutz und automatische Redaktion sensibler Daten in Diagnose-Logs.
 - **Import-, App-Link- & Range-Probe-Härtung:** Die automatische Paket-ID-Erkennung liest entfernte APK-Manifeste strikt begrenzt per HTTP-Range (inklusive Redirect- und SSRF-Sperren für lokale/private Netze sowie geschütztem Binary-XML-Parser); sämtliche Importe (`Obtainium`/`ObtainX`, `App Watcher`, Backups) sowie verifizierte App-Links (`assetlinks.json` auf `durcheins.github.io`) und Deep-Links (`fdroidrepo://`, `fdroidrepos://`, `obtainium://`) prüfen `https://`-Pflicht, SSRF-Grenzen (`allowLanHosts = false`), Dateigrößen sowie sichere Filter-Muster und starten erst nach ausdrücklicher Nutzer-Bestätigung.
+- **Isolierung für KI-Agenten & Automatisierung:** AndroidX AppFunctions (`ApkUpAppFunctionService`), externe Broadcast-Intents (`ApkUpAutomationReceiver`) und `apkup://`-Navigations-Links sind durch eine 4-stufige Opt-in-Policy (`AgentAutomationPolicy`) fail-closed abgesichert (standardmäßig vollständig deaktiviert und beim Backup-Import automatisch zurückgesetzt). Beide Manifest-Komponenten bleiben zur Laufzeit deaktiviert bis der Hauptschalter aktiviert wird, Broadcast-Befehle erfordern zusätzlich die eigene Berechtigung `com.apkup.permission.AUTOMATION` und jedes per Befehl gestartete Update durchläuft weiterhin die vollständige SHA-256- und `apksig`-v2/v3-Prüfung.
 - **Checkliste für Meldungen:** Bitte nenne betroffene ApkUp-/Android-Version, betroffene Komponente/Quelle, Reproduktionsschritte bzw. PoC und mögliche Auswirkungen.
 - **Koordinierte Offenlegung (Coordinated Disclosure):** Best-Effort-Rückmeldung innerhalb von **7 Tagen**; wir bitten Sicherheitsforscher um eine koordinierte Offenlegung, bis ein gepatchtes Release veröffentlicht ist (üblicherweise innerhalb von **30–90 Tagen**).
 

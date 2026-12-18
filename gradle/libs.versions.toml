@@ -2,6 +2,8 @@
 agp = "9.5.3"
 apksig = "9.5.3"
 kotlinCompose = "2.5.0"
+ksp = "2.3.15"
+appfunctions = "1.0.0"
 protobuf = "4.37.0"
 
 composeBom = "2026.12.00"
@@ -44,6 +46,8 @@ androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-mani
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-appfunctions = { module = "androidx.appfunctions:appfunctions", version.ref = "appfunctions" }
+androidx-appfunctions-compiler = { module = "androidx.appfunctions:appfunctions-compiler", version.ref = "appfunctions" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
@@ -73,3 +77,4 @@ androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "a
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlinCompose" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

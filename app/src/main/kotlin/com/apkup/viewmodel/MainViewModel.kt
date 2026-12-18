@@ -10,6 +10,8 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.work.WorkManager
 import com.apkup.BuildConfig
 import com.apkup.R
+import com.apkup.appfunctions.AgentAutomationPolicy
+import com.apkup.appfunctions.ApkUpAppFunctionExecutor
 import com.apkup.data.deeplink.DeepLinkAction
 import com.apkup.data.deeplink.DeepLinkParser
 import com.apkup.data.selfupdate.SelfUpdateInfo
@@ -21,6 +23,7 @@ import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.Screen
 import com.apkup.prefs.Prefs
 import com.apkup.repository.SelfUpdateRepository
+import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.Downloader
 import com.apkup.util.InstallLog
 import com.apkup.util.InstallPart
@@ -42,6 +45,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
+import java.util.Locale
 
 data class OnboardingSourceSelection(
     val usePlay: Boolean,
@@ -59,7 +63,8 @@ class MainViewModel(
     private val sessionInstaller: SessionInstaller? = null,
     private val snackBar: SnackBar? = null,
     private val stringer: Stringer? = null,
-    private val installLog: InstallLog? = null
+    private val installLog: InstallLog? = null,
+    private val agentAutomationPolicy: AgentAutomationPolicy? = null
 ) : ViewModel() {
     val screens = listOf(Screen.Apps, Screen.Updates, Screen.Settings)
 
@@ -422,7 +427,8 @@ class MainViewModel(
         intent: Intent,
         updatesViewModel: UpdatesViewModel,
         navController: NavController,
-        context: Context? = null
+        context: Context? = null,
+        appsViewModel: AppsViewModel? = null
     ) {
         if (intent.action == UpdatesNotification.RETRY_FAILED_ACTION) {
             val failedPackages = intent.getStringArrayListExtra(UpdatesNotification.EXTRA_FAILED_PACKAGES).orEmpty()
@@ -444,9 +450,34 @@ class MainViewModel(
             return
         }
 
+        val appFunctionDest = intent.getStringExtra(ApkUpAppFunctionExecutor.EXTRA_DESTINATION)
+            ?.trim()
+            ?.lowercase(Locale.ROOT)
+        val appFunctionPkg = intent.getStringExtra(ApkUpAppFunctionExecutor.EXTRA_PACKAGE_NAME)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+        intent.removeExtra(ApkUpAppFunctionExecutor.EXTRA_DESTINATION)
+        intent.removeExtra(ApkUpAppFunctionExecutor.EXTRA_PACKAGE_NAME)
+        if (!appFunctionDest.isNullOrEmpty()) {
+            if (agentAutomationPolicy?.isInteractiveAskAllowed() == true) {
+                handleNavigationDestination(
+                    destination = appFunctionDest,
+                    triggerCheck = false,
+                    packageName = appFunctionPkg,
+                    navController = navController,
+                    updatesViewModel = updatesViewModel,
+                    appsViewModel = appsViewModel
+                )
+            } else {
+                Log.d("MainViewModel", "Ignored AppFunction navigation extra (automation disabled)")
+            }
+            return
+        }
+
         if (intent.action == Intent.ACTION_VIEW) {
             val isFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
             val rawUri = intent.dataString?.trim()
+            val isLauncherShortcut = com.apkup.ui.activity.LauncherShortcutGate.consume(rawUri)
             val intentToken = System.identityHashCode(intent)
             intent.data = null
             if (isFromHistory || rawUri.isNullOrEmpty()) {
@@ -474,9 +505,54 @@ class MainViewModel(
                 DeepLinkAction.OpenApp -> {
                     // Bare /apkup/open link: open the app cleanly without an error toast or sheet.
                 }
+                is DeepLinkAction.NavigateScreen -> {
+                    if (isNavigationDeepLinkAllowed(action, agentAutomationPolicy, isLauncherShortcut)) {
+                        handleNavigationDestination(
+                            destination = action.destination,
+                            triggerCheck = action.triggerCheck,
+                            packageName = action.packageName,
+                            navController = navController,
+                            updatesViewModel = updatesViewModel,
+                            appsViewModel = appsViewModel
+                        )
+                    } else {
+                        Log.d("MainViewModel", "Ignored apkup:// navigation deep link (automation disabled)")
+                    }
+                }
                 else -> {
                     _pendingDeepLinkAction.value = action
                 }
+            }
+        }
+    }
+
+    private fun handleNavigationDestination(
+        destination: String,
+        triggerCheck: Boolean,
+        packageName: String?,
+        navController: NavController,
+        updatesViewModel: UpdatesViewModel,
+        appsViewModel: AppsViewModel?
+    ) {
+        when (destination) {
+            "updates" -> {
+                navigateTo(navController, Screen.Updates.route)
+                if (triggerCheck && prefs.hasCompletedOnboarding.get()) {
+                    updatesViewModel.refresh()
+                }
+            }
+            "apps" -> {
+                if (!packageName.isNullOrBlank() && ApkIntegrityVerifier.isValidPackageName(packageName)) {
+                    appsViewModel?.focusPackageSearch(packageName)
+                }
+                navigateTo(navController, Screen.Apps.route)
+            }
+            "watchlist" -> {
+                appsViewModel?.focusWatchlist()
+                navigateTo(navController, Screen.Apps.route)
+            }
+            "settings" -> {
+                navigateTo(navController, Screen.Settings.route)
             }
         }
     }
@@ -485,5 +561,20 @@ class MainViewModel(
         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+
+    companion object {
+
+        internal fun isNavigationDeepLinkAllowed(
+            action: DeepLinkAction.NavigateScreen,
+            policy: AgentAutomationPolicy?,
+            isLauncherShortcut: Boolean = false
+        ): Boolean = if (!action.triggerCheck) {
+            // Pure navigation is harmless and always allowed.
+            true
+        } else {
+            // Update checks need a genuine (unspoofable) launcher shortcut or the automation opt-in.
+            isLauncherShortcut || policy?.isReadCheckAllowed() == true
+        }
     }
 }

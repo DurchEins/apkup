@@ -462,6 +462,12 @@ class Prefs(
     val supportPromptDismissedPermanently: PrefSlot<Boolean> = booleanSlot("support_prompt_dismissed_permanently", defValue = false)
     val supportPromptSnoozedUntilMillis: PrefSlot<Long> = longSlot("support_prompt_snoozed_until_millis", defValue = 0L)
 
+    // External AI agent & automation integration flags (all disabled by default, never imported from backups)
+    val agentAutomationMasterEnabled: PrefSlot<Boolean> = booleanSlot("agentAutomationMasterEnabled", defValue = false)
+    val agentAutomationReadCheckEnabled: PrefSlot<Boolean> = booleanSlot("agentAutomationReadCheckEnabled", defValue = false)
+    val agentAutomationInteractiveAskEnabled: PrefSlot<Boolean> = booleanSlot("agentAutomationInteractiveAskEnabled", defValue = false)
+    val agentAutomationInstallOnCommandEnabled: PrefSlot<Boolean> = booleanSlot("agentAutomationInstallOnCommandEnabled", defValue = false)
+
     val cachedUpdateSnapshot: PrefSlot<CachedUpdateSnapshot> = jsonSlot(
         key = "cachedUpdateSnapshot",
         type = object : TypeToken<CachedUpdateSnapshot>() {}.type,
@@ -1331,5 +1337,15 @@ class Prefs(
                 .also { cachedIncompatibleVersionKeySet = it }
         }
         return "$pkg:$versionCode" in keySet
+    }
+
+    /**
+     * Resets all external AI agent and automation flags to their safe disabled defaults.
+     */
+    fun resetAgentAutomationDefaults() = synchronized(lock) {
+        agentAutomationMasterEnabled.put(false)
+        agentAutomationReadCheckEnabled.put(false)
+        agentAutomationInteractiveAskEnabled.put(false)
+        agentAutomationInstallOnCommandEnabled.put(false)
     }
 }

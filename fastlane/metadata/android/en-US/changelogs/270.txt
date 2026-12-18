@@ -1,0 +1,4 @@
+New in ApkUp v1.52.0:
+✨ Opt-in AI Agents (AppFunctions), Tasker/MacroDroid automation & 4 launcher shortcuts
+🛠️ Structured self-update error dialog, hardened forge/F-Droid parsers & safer offline APK queue
+⚡ Faster cached update scans, full app-origin accuracy & accessible website improvements

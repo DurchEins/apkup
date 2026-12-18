@@ -8,6 +8,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.apkup.BuildConfig
+import com.apkup.appfunctions.AgentServiceComponentController
 import com.apkup.di.mainModule
 import com.apkup.prefs.Prefs
 import com.apkup.util.AppLifecycleTracker
@@ -69,6 +70,10 @@ class App : Application(), SingletonImageLoader.Factory, KoinComponent {
             runCatching { DownloadStorageManager.cleanExpiredDownloads(this@App) }
             runCatching {
                 val prefs = get<Prefs>()
+                AgentServiceComponentController.syncServiceEnabled(
+                    this@App,
+                    prefs.agentAutomationMasterEnabled.get()
+                )
                 get<RollbackBackupManager>().cleanExpiredBackups(
                     maxAgeDays = RollbackBackupManager.normalizeMaxAgeDays(prefs.rollbackMaxAgeDays.get()),
                     maxTotalBytes = RollbackBackupManager.budgetMbToBytes(prefs.rollbackMaxBudgetMb.get())
