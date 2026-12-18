@@ -132,7 +132,7 @@ class ChangelogBottomSheetTest {
     }
 
     @Test
-    fun `parseChangelogDocument ignores release-note section markers`() {
+    fun `parseChangelogDocument assigns release-note section groups to entries`() {
         val markdown = """
             # What's New
 
@@ -156,7 +156,9 @@ class ChangelogBottomSheetTest {
         assertEquals("History Filters", release.banner?.title)
         assertEquals(2, release.entries.size)
         assertEquals("Updated Engine", release.entries[0].title)
+        assertEquals("🚀 Store Engine", release.entries[0].sectionTitle)
         assertEquals("General Improvements", release.entries[1].title)
+        assertEquals("✨ General Improvements", release.entries[1].sectionTitle)
     }
 
     @Test

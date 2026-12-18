@@ -477,8 +477,11 @@ class MainViewModel(
         if (intent.action == Intent.ACTION_VIEW) {
             val isFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
             val rawUri = intent.dataString?.trim()
+            val isLauncherShortcut = intent.getBooleanExtra(EXTRA_LAUNCHER_SHORTCUT, false) ||
+                intent.getStringExtra(EXTRA_LAUNCHER_SHORTCUT) == "true"
             val intentToken = System.identityHashCode(intent)
             intent.data = null
+            intent.removeExtra(EXTRA_LAUNCHER_SHORTCUT)
             if (isFromHistory || rawUri.isNullOrEmpty()) {
                 return
             }
@@ -505,7 +508,7 @@ class MainViewModel(
                     // Bare /apkup/open link: open the app cleanly without an error toast or sheet.
                 }
                 is DeepLinkAction.NavigateScreen -> {
-                    if (isNavigationDeepLinkAllowed(action, agentAutomationPolicy)) {
+                    if (isNavigationDeepLinkAllowed(action, agentAutomationPolicy, isLauncherShortcut)) {
                         handleNavigationDestination(
                             destination = action.destination,
                             triggerCheck = action.triggerCheck,
@@ -563,10 +566,15 @@ class MainViewModel(
     }
 
     companion object {
+        const val EXTRA_LAUNCHER_SHORTCUT = "com.apkup.extra.LAUNCHER_SHORTCUT"
+
         internal fun isNavigationDeepLinkAllowed(
             action: DeepLinkAction.NavigateScreen,
-            policy: AgentAutomationPolicy?
-        ): Boolean = if (action.triggerCheck) {
+            policy: AgentAutomationPolicy?,
+            isLauncherShortcut: Boolean = false
+        ): Boolean = if (isLauncherShortcut) {
+            true
+        } else if (action.triggerCheck) {
             policy?.isReadCheckAllowed() == true
         } else {
             policy?.isMasterEnabled() == true

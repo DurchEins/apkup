@@ -10,7 +10,9 @@
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.apkup"
             android:targetClass="com.apkup.ui.activity.MainActivity"
-            android:data="apkup://updates/check" />
+            android:data="apkup://updates/check">
+            <extra android:name="com.apkup.extra.LAUNCHER_SHORTCUT" android:value="true" />
+        </intent>
     </shortcut>
     <shortcut
         android:shortcutId="open_updates"
@@ -22,7 +24,9 @@
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.apkup"
             android:targetClass="com.apkup.ui.activity.MainActivity"
-            android:data="apkup://updates" />
+            android:data="apkup://updates">
+            <extra android:name="com.apkup.extra.LAUNCHER_SHORTCUT" android:value="true" />
+        </intent>
     </shortcut>
     <shortcut
         android:shortcutId="open_apps"
@@ -34,7 +38,9 @@
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.apkup"
             android:targetClass="com.apkup.ui.activity.MainActivity"
-            android:data="apkup://apps" />
+            android:data="apkup://apps">
+            <extra android:name="com.apkup.extra.LAUNCHER_SHORTCUT" android:value="true" />
+        </intent>
     </shortcut>
     <shortcut
         android:shortcutId="open_watchlist"
@@ -46,6 +52,8 @@
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.apkup"
             android:targetClass="com.apkup.ui.activity.MainActivity"
-            android:data="apkup://watchlist" />
+            android:data="apkup://watchlist">
+            <extra android:name="com.apkup.extra.LAUNCHER_SHORTCUT" android:value="true" />
+        </intent>
     </shortcut>
 </shortcuts>

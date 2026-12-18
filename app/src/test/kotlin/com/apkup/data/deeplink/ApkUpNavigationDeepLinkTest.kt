@@ -91,6 +91,11 @@ class ApkUpNavigationDeepLinkTest {
         assertFalse(MainViewModel.isNavigationDeepLinkAllowed(navOnly, policy))
         assertFalse(MainViewModel.isNavigationDeepLinkAllowed(navWithCheck, policy))
 
+        // Static launcher shortcuts must always work even while AI automation is disabled.
+        assertTrue(MainViewModel.isNavigationDeepLinkAllowed(navOnly, null, isLauncherShortcut = true))
+        assertTrue(MainViewModel.isNavigationDeepLinkAllowed(navOnly, policy, isLauncherShortcut = true))
+        assertTrue(MainViewModel.isNavigationDeepLinkAllowed(navWithCheck, policy, isLauncherShortcut = true))
+
         prefs.agentAutomationMasterEnabled.put(true)
         assertTrue(MainViewModel.isNavigationDeepLinkAllowed(navOnly, policy))
         assertFalse(MainViewModel.isNavigationDeepLinkAllowed(navWithCheck, policy))
