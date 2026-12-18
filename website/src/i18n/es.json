@@ -135,7 +135,7 @@
         "alt": "Pantalla Actualizaciones de ApkUp"
       },
       "details": {
-        "label": "Detalles",
+        "label": "Detalles de actualización",
         "title": "Transparencia total antes de cada instalación",
         "desc": "Revisa notas de versión, guarda APKs sueltos o paquetes .apks, omite una versión concreta o ignora una app permanentemente.",
         "alt": "Pantalla Detalles de actualización de ApkUp"
@@ -319,8 +319,8 @@
     "installUnknownApps": "Apps desconocidas",
     "googleLock": "Bloqueo 24h de Google",
     "mirrorsTitle": "Mirrors alternativos y sumas de verificación",
-    "mirrorsDesc": "Zapstore, GitLab, APKPure, itch.io, Appteka, Komi Store y verificación SHA-256 en vivo.",
-    "mirrorsBtn": "Los 8 Mirrors y SHA-256 →",
+    "mirrorsDesc": "Zapstore, GitLab, APKPure, Uptodown, itch.io, Appteka, Komi Store y verificación SHA-256 en vivo.",
+    "mirrorsBtn": "Los 9 Espejos y SHA-256 →",
     "supportTitle": "Apoya el desarrollo de ApkUp",
     "supportDesc": "ApkUp es gratuito, sin anuncios y de código abierto. Si te ahorra tiempo manteniendo tus apps al día, considera darle una estrella en GitHub o invitar a un café.",
     "starOnGithub": "Estrella en GitHub",
@@ -448,7 +448,8 @@
       "Appteka": "Desactualizado",
       "Komi Store": "Tienda FOSS",
       "AlternativeTo": "Reseñas e info",
-      "Amazon Appstore": "Desactualizado"
+      "Amazon Appstore": "Desactualizado",
+      "Uptodown": "Actualizaciones Retrasadas"
     },
     "mirrorDescs": {
       "Zapstore": "Tienda Android descentralizada basada en Nostr con firmas criptográficas.",
@@ -458,7 +459,8 @@
       "Appteka": "Ficha obsoleta — ya no recibe compilaciones actuales. Usa GitHub Releases.",
       "Komi Store": "Tienda de apps Android FOSS curada por la comunidad.",
       "AlternativeTo": "Reseñas de la comunidad, etiquetas y listado de alternativas abiertas.",
-      "Amazon Appstore": "Listado antiguo — ya no recibe compilaciones actuales. Usa GitHub Releases."
+      "Amazon Appstore": "Listado antiguo — ya no recibe compilaciones actuales. Usa GitHub Releases.",
+      "Uptodown": "Tienda de terceros con revisión manual; las actualizaciones pueden llegar con retraso."
     }
   },
   "changelogPage": {
@@ -596,7 +598,7 @@
         "fdr": "✓ No requiere tokens"
       }
     ],
-    "checkerTitle": "Comprobador de fuentes y JSON de Obtainium",
+    "checkerTitle": "Obtainium y verificador de fuentes",
     "checkerLead": "100 % sin conexión en tu navegador: no se sube nada. Pega una exportación JSON de Obtainium o elige un archivo para previsualizar cómo ApkUp mapea tus apps y repositorios.",
     "chooseFile": "Elegir archivo JSON de Obtainium",
     "loadSample": "Cargar ejemplo",
@@ -1012,7 +1014,7 @@
         ]
       },
       "tokens": {
-        "title": "Configurar tokens PAT de GitHub, GitLab y Codeberg",
+        "title": "Configurar Acceso Personal de Tokens (PAT) de GitHub, GitLab y Codeberg",
         "lead": "Los repositorios públicos funcionan sin token, pero un Personal Access Token de solo lectura elimina los límites de API (de 60 a 5.000 pet./h en GitHub).",
         "cards": [
           {
@@ -1141,7 +1143,7 @@
       },
       "troubleshooting": {
         "title": "Solución de errores de fuentes y preguntas comunes",
-        "lead": "Tabla de referencia rápida para códigos de estado HTTP, límites de tasa, desafíos Cloudflare y errores del instalador de paquetes, con soluciones directas.",
+        "lead": "Tabla de referencia rápida para cada código de estado de red, límite de tasa, desafíos Cloudflare y errores del instalador de paquetes; con soluciones directas.",
         "tableHeaders": {
           "h1": "Error / Síntoma",
           "h2": "Causa",
@@ -1174,22 +1176,22 @@
             "col3": "Introduce la ruta completa group/subgroup/project (y token read_api si es privado)"
           },
           {
-            "col1": "F-Droid Fingerprint Mismatch",
+            "col1": "No coincide F-Droid Fingerprint",
             "col2": "El certificado del índice JAR no coincide con la huella SHA-256 fijada",
             "col3": "Comprueba la URL oficial y ?fingerprint= antes de volver a fijar en Ajustes"
           },
           {
-            "col1": "Signature Mismatch Blocked",
+            "col1": "Firma no coincidente bloqueada",
             "col2": "La actualización está firmada con una clave distinta a la app instalada",
             "col3": "Fija la app a su fuente original o usa Guardar APK para reinstalar limpiamente"
           },
           {
-            "col1": "Incompatible ABI / minSdk",
+            "col1": "ABI / minSdk Incompatible",
             "col2": "El lanzamiento requiere una versión de Android o arquitectura CPU distinta",
             "col3": "ApkUp bloquea archivos incompatibles automáticamente para evitar fallos repetidos"
           },
           {
-            "col1": "Shizuku Disconnected",
+            "col1": "Shizuku Desconectado",
             "col2": "El servicio Shizuku se detuvo tras reiniciar el dispositivo",
             "col3": "Reinicia Shizuku vía Depuración inalámbrica o activa el autoinicio en Shizuku"
           }
@@ -1237,7 +1239,7 @@
             "body": "Activa Opciones de desarrollador (7× N.º compilación) → Permitir apps de desarrolladores no verificados → Reiniciar → Tras 24h elegir «Permitir indefinidamente»."
           },
           {
-            "badge": "Keep Android Open",
+            "badge": "Mantener Android Abierto",
             "title": "FOSS, F-Droid y keepandroidopen.org",
             "body": "F-Droid compila APKs de código abierto reproducibles sin obligar a desarrolladores anónimos a entregar su documento a Google."
           }
@@ -1248,40 +1250,40 @@
         "lead": "Cómo activar el Modo Accesible, configurar el tema solar de alto contraste Automático / Claro / Oscuro y usar TalkBack o controles de un toque."
       },
       "tech-sources": {
-        "title": "Tech: Update Sources, Networking & Parsing",
-        "lead": "Technical overview of multi-source aggregation, gplayapi, F-Droid Index-V2 (RFC 7396), APKMirror .apkm & Cloudflare handling, and Git forges."
+        "title": "Tech: Actualiza Fuentes, Red e Intérprete",
+        "lead": "Visión general técnica de la agregación de múltiples fuentes, gplayapi, F-Droid Index-V2 (RFC 7396), el manejo de archivos .apkm de APKMirror y Cloudflare, y las plataformas de desarrollo basadas en Git."
       },
       "tech-install": {
-        "title": "Tech: Installation, Shizuku, Root & WorkManager",
-        "lead": "Technical overview of UpdateDownloadWorker, 24h cache, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller, and rollback backups."
+        "title": "Tech: Instalación, Shizuku, Raíz y WorkManager",
+        "lead": "Visión general técnica de UpdateDownloadWorker, caché de 24h, SessionInstaller (PackageInstaller), Shizuku Binder IPC, RootInstaller, y copias de respaldo para revertir cambios."
       },
       "tech-security": {
-        "title": "Tech: Security, Cryptography & Privacy",
-        "lead": "Technical overview of ApkIntegrityVerifier (v2/v3 signatures, SHA-256, downgrade guard), Google Tink AES-256-GCM, Zip-Slip protection, and AppJournal redaction."
+        "title": "Tech: Seguridad, Cifrado y Privacidad",
+        "lead": "Visión general técnica de ApkIntegrityVerifier (firmas v2/v3, SHA-256, protección contra degradación de versión), Google Tink AES-256-GCM, Protección Zip-Slip, y redacción de AppJournal."
       },
       "tech-ui": {
-        "title": "Tech: UI, Accessibility & Website Architecture",
-        "lead": "Technical overview of Material 3 Expressive Compose UI, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, Astro 9-language site, and check-a11y.mjs."
+        "title": "Tech: IU, Accesibilidad y Architectura de Sitio Web",
+        "lead": "Descripción técnica del Naterial 3 de IU expresiva y composicional, a11yAccessibleUi, AccessibleTypography, SolarScheduleCalculator, Sitio Astro 9-language, y check-a11y.mjs."
       },
       "tech-cicd": {
-        "title": "Tech: CI/CD, Single-Artifact Releases & Checksums",
-        "lead": "Technical overview of semantic versioning, PR CI gates, release.yml canonical APK signing, SHA256SUMS, Self-Updater, and mirror distribution."
+        "title": "Tech: CI/CD, Versiones y sumas de verificación de Objeto Único",
+        "lead": "Visión general técnica del versionado semántico, controles de integración continua (CI) en solicitudes de extracción (PR), firma de archivos APK canónicos mediante `release.yml`, sumas de verificación SHA256, sistema de autoactualización y distribución a través de réplicas (mirrors)."
       },
       "tech-versioning": {
-        "title": "Tech: Versioning Standard (Legacy vs. SemVer 2.0.0)",
-        "lead": "Technical comparison of ApkUp's legacy versioning (up to v1.46.0) and SemVer 2.0.0 (v1.47.0+), version.properties, Self-Updater precedence, Major rules, and worktree isolation."
+        "title": "Tech: Estándar de versionado (Legado vs. SemVer 2.0.0)",
+        "lead": "Comparativa técnica del sistema de versiones heredado de ApkUp (hasta v1.46.0) y SemVer 2.0.0 (v1.47.0+), version.properties, precedencia Self-Updater, Reglas principales y aislamiento de árboles de trabajo."
       },
       "tech-storage": {
-        "title": "Tech: Data Storage, Prefs, Backups, Logs & Widget",
-        "lead": "Technical overview of SecurePrefsStore allowlist, CachedUpdateSnapshot, ApkUpBackupConfig JSON schema, AppJournal, and UpdatesWidgetProvider (Preview)."
+        "title": "Tecnología: Almacenamiento de datos, preferencias, copias de respaldo, registros y widget",
+        "lead": "Descripción técnica de la lista de permitidos (allowlist) de SecurePrefsStore, CachedUpdateSnapshot, el esquema JSON de ApkUpBackupConfig, AppJournal y UpdatesWidgetProvider (versión preliminar)."
       },
       "tech-build": {
-        "title": "Tech: Build System, R8 & Automated Tests",
-        "lead": "Technical overview of Gradle build variants, R8 shrinking/obfuscation, 413+ unit tests (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest), and lintDebug."
+        "title": "Tecnología: Sistema de compilación, R8 y pruebas automatizadas",
+        "lead": "Descripción técnica de las variantes de compilación de Gradle, la reducción y ofuscación mediante R8, más de 413 pruebas unitarias (PrefsTest, ChangelogBottomSheetTest, AccessibilityAuditTest) y lintDebug."
       },
       "tech-i18n": {
-        "title": "Tech: Localization, Weblate & Asset Pipeline",
-        "lead": "Technical overview of 9-locale strings.xml & website i18n parity, Hosted Weblate, changelog asset parser, Fastlane metadata, and adaptive SVGs."
+        "title": "Tecnología: localización, Weblate y flujo de procesamiento de recursos",
+        "lead": "Visión general técnica sobre `strings.xml` para 9 configuraciones regionales y la paridad en la internacionalización (i18n) del sitio web, Weblate alojado, analizador de archivos de registro de cambios (changelog), metadatos de Fastlane y archivos SVG adaptables."
       },
       "licensing": {
         "title": "Licencias y avisos de terceros",
