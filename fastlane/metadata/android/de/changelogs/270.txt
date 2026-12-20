@@ -1,0 +1,4 @@
+Neu in ApkUp v1.52.0:
+✨ Optionale KI-Agenten (AppFunctions), Tasker-/MacroDroid-Automatisierung & 4 App-Shortcuts
+🛠️ Klares Selbst-Update-Fehlerfenster, gehärtete Quellen-Parser & zuverlässigere Offline-Warteschlange
+⚡ Schnellere Update-Scans durch Zwischenspeicher & barrierefreie Website-Verbesserungen

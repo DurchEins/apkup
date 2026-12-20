@@ -204,6 +204,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.math.roundToInt
 import com.apkup.BuildConfig
+import com.apkup.appfunctions.AgentServiceComponentController
 import com.apkup.data.fdroid.FDroidRepoConfig
 import com.apkup.data.obtainium.ObtainiumImportPreview
 import com.apkup.data.ui.AppsUiState
@@ -316,6 +317,10 @@ fun Settings(
 	val githubTokenLive = viewModel.githubTokenFlow.collectAsStateWithLifecycle().value
 	val gitlabTokenLive = viewModel.gitlabTokenFlow.collectAsStateWithLifecycle().value
 	val codebergTokenLive = viewModel.codebergTokenFlow.collectAsStateWithLifecycle().value
+	val agentAutomationMasterEnabled = viewModel.agentAutomationMasterEnabledFlow.collectAsStateWithLifecycle().value
+	val agentAutomationReadCheckEnabled = viewModel.agentAutomationReadCheckEnabledFlow.collectAsStateWithLifecycle().value
+	val agentAutomationInteractiveAskEnabled = viewModel.agentAutomationInteractiveAskEnabledFlow.collectAsStateWithLifecycle().value
+	val agentAutomationInstallOnCommandEnabled = viewModel.agentAutomationInstallOnCommandEnabledFlow.collectAsStateWithLifecycle().value
 	val healthEntries by com.apkup.util.SourceHealthTracker.entriesFlow.collectAsStateWithLifecycle()
 	val hasForgeCountdown = remember(healthEntries) {
 		val now = System.currentTimeMillis()
@@ -473,6 +478,7 @@ fun Settings(
 	val executeBackupImport: (String, Boolean) -> Unit = { rawJson, merge ->
 		val imported = viewModel.importBackupJson(rawJson, mergeMode = merge)
 		if (imported) {
+			AgentServiceComponentController.syncServiceEnabled(context, false)
 			configRefreshKey++
 			appsViewModel.refresh(false)
 			updatesViewModel.syncIgnoredFromPrefs()
@@ -846,6 +852,25 @@ fun Settings(
 				openBatterySettings = openBatterySettings,
 				customDownloadFolderUri = customDownloadFolderUri,
 				exportSuccessWaveTick = exportSuccessWaveTick,
+				agentAutomationMasterEnabled = agentAutomationMasterEnabled,
+				agentAutomationReadCheckEnabled = agentAutomationReadCheckEnabled,
+				agentAutomationInteractiveAskEnabled = agentAutomationInteractiveAskEnabled,
+				agentAutomationInstallOnCommandEnabled = agentAutomationInstallOnCommandEnabled,
+				onAgentMasterChanged = { enabled ->
+					viewModel.setAgentAutomationMasterEnabled(context, enabled)
+				},
+				onAgentReadCheckChanged = viewModel::setAgentAutomationReadCheckEnabled,
+				onAgentInteractiveAskChanged = viewModel::setAgentAutomationInteractiveAskEnabled,
+				onAgentInstallOnCommandChanged = viewModel::setAgentAutomationInstallOnCommandEnabled,
+				onAgentPermissionCopiedFeedback = { permissionName ->
+					snackBar.snackBar(
+						coroutineScope,
+						TextSnack(
+							resources.getString(R.string.settings_agent_automation_permission_copied, permissionName),
+							visualType = com.apkup.data.snack.SnackVisualType.SUCCESS
+						)
+					)
+				},
 				onPickDownloadFolder = { pickDownloadFolderLauncher.launch(null) },
 				onOpenIgnoredSheet = { showIgnoredAppsAndVersionsSheet = true },
 				onOpenBackupHub = { showBackupImportSheet = true }
@@ -2052,6 +2077,15 @@ private fun SettingsAdvancedSection(
 	openBatterySettings: () -> Unit,
 	customDownloadFolderUri: String,
 	exportSuccessWaveTick: Int,
+	agentAutomationMasterEnabled: Boolean,
+	agentAutomationReadCheckEnabled: Boolean,
+	agentAutomationInteractiveAskEnabled: Boolean,
+	agentAutomationInstallOnCommandEnabled: Boolean,
+	onAgentMasterChanged: (Boolean) -> Unit,
+	onAgentReadCheckChanged: (Boolean) -> Unit,
+	onAgentInteractiveAskChanged: (Boolean) -> Unit,
+	onAgentInstallOnCommandChanged: (Boolean) -> Unit,
+	onAgentPermissionCopiedFeedback: (String) -> Unit,
 	onPickDownloadFolder: () -> Unit,
 	onOpenIgnoredSheet: () -> Unit,
 	onOpenBackupHub: () -> Unit
@@ -2209,6 +2243,23 @@ private fun SettingsAdvancedSection(
 						configRefreshKey = configRefreshKey,
 						onRefreshConfig = onRefreshConfig,
 						onPickDownloadFolder = onPickDownloadFolder
+					)
+
+					HorizontalDivider(
+						thickness = 1.dp,
+						color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+					)
+
+					SettingsAdvancedAgentAutomationBlock(
+						masterEnabled = agentAutomationMasterEnabled,
+						readCheckEnabled = agentAutomationReadCheckEnabled,
+						interactiveAskEnabled = agentAutomationInteractiveAskEnabled,
+						installOnCommandEnabled = agentAutomationInstallOnCommandEnabled,
+						onMasterChanged = onAgentMasterChanged,
+						onReadCheckChanged = onAgentReadCheckChanged,
+						onInteractiveAskChanged = onAgentInteractiveAskChanged,
+						onInstallOnCommandChanged = onAgentInstallOnCommandChanged,
+						onPermissionCopiedFeedback = onAgentPermissionCopiedFeedback
 					)
 
 					HorizontalDivider(
@@ -2556,6 +2607,201 @@ private fun SettingsAdvancedBackupBlock(
 					contentDescription = null,
 					tint = MaterialTheme.colorScheme.onSurfaceVariant
 				)
+			}
+		}
+	}
+}
+
+@Composable
+private fun SettingsAdvancedAgentAutomationBlock(
+	masterEnabled: Boolean,
+	readCheckEnabled: Boolean,
+	interactiveAskEnabled: Boolean,
+	installOnCommandEnabled: Boolean,
+	onMasterChanged: (Boolean) -> Unit,
+	onReadCheckChanged: (Boolean) -> Unit,
+	onInteractiveAskChanged: (Boolean) -> Unit,
+	onInstallOnCommandChanged: (Boolean) -> Unit,
+	onPermissionCopiedFeedback: (String) -> Unit
+) {
+	@Suppress("DEPRECATION")
+	val clipboard = LocalClipboardManager.current
+	val haptic = LocalHapticFeedback.current
+	val permissionName = "${BuildConfig.APPLICATION_ID}.permission.AUTOMATION"
+
+	SettingsAgentAutomationContent(
+		masterEnabled = masterEnabled,
+		readCheckEnabled = readCheckEnabled,
+		interactiveAskEnabled = interactiveAskEnabled,
+		installOnCommandEnabled = installOnCommandEnabled,
+		permissionName = permissionName,
+		onMasterChanged = onMasterChanged,
+		onReadCheckChanged = onReadCheckChanged,
+		onInteractiveAskChanged = onInteractiveAskChanged,
+		onInstallOnCommandChanged = onInstallOnCommandChanged,
+		onCopyPermission = {
+			clipboard.setText(AnnotatedString(permissionName))
+			haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+			onPermissionCopiedFeedback(permissionName)
+		}
+	)
+}
+
+@Composable
+internal fun SettingsAgentAutomationContent(
+	masterEnabled: Boolean,
+	readCheckEnabled: Boolean,
+	interactiveAskEnabled: Boolean,
+	installOnCommandEnabled: Boolean,
+	permissionName: String,
+	onMasterChanged: (Boolean) -> Unit,
+	onReadCheckChanged: (Boolean) -> Unit,
+	onInteractiveAskChanged: (Boolean) -> Unit,
+	onInstallOnCommandChanged: (Boolean) -> Unit,
+	onCopyPermission: () -> Unit
+) {
+	var copiedRecently by remember { mutableStateOf(false) }
+	LaunchedEffect(copiedRecently) {
+		if (copiedRecently) {
+			delay(2000L)
+			copiedRecently = false
+		}
+	}
+
+	Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+		Text(
+			text = stringResource(R.string.settings_agent_automation_section),
+			style = MaterialTheme.typography.labelLarge,
+			fontWeight = FontWeight.Bold,
+			color = MaterialTheme.colorScheme.primary,
+			modifier = Modifier.semantics { heading() }
+		)
+		Text(
+			text = stringResource(R.string.settings_agent_automation_subtitle),
+			style = MaterialTheme.typography.bodySmall,
+			color = MaterialTheme.colorScheme.onSurfaceVariant
+		)
+		SwitchSetting(
+			getValue = { masterEnabled },
+			setValue = onMasterChanged,
+			text = stringResource(R.string.settings_agent_automation_master_title),
+			icon = R.drawable.ic_system,
+			subtitle = stringResource(R.string.settings_agent_automation_master_desc)
+		)
+		AnimatedVisibility(
+			visible = masterEnabled,
+			enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+			exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+		) {
+			Column(
+				modifier = Modifier.fillMaxWidth(),
+				verticalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				SwitchSetting(
+					getValue = { readCheckEnabled },
+					setValue = onReadCheckChanged,
+					text = stringResource(R.string.settings_agent_automation_read_title),
+					icon = R.drawable.ic_visible,
+					subtitle = stringResource(R.string.settings_agent_automation_read_desc)
+				)
+				SwitchSetting(
+					getValue = { interactiveAskEnabled },
+					setValue = onInteractiveAskChanged,
+					text = stringResource(R.string.settings_agent_automation_ask_title),
+					icon = R.drawable.ic_open_in_new,
+					subtitle = stringResource(R.string.settings_agent_automation_ask_desc)
+				)
+				SwitchSetting(
+					getValue = { installOnCommandEnabled },
+					setValue = onInstallOnCommandChanged,
+					text = stringResource(R.string.settings_agent_automation_install_title),
+					icon = R.drawable.ic_install,
+					subtitle = stringResource(R.string.settings_agent_automation_install_desc)
+				)
+
+				val noteContainer = if (installOnCommandEnabled) {
+					MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+				} else {
+					MaterialTheme.colorScheme.surfaceContainerHigh
+				}
+				val noteContent = if (installOnCommandEnabled) {
+					MaterialTheme.colorScheme.onErrorContainer
+				} else {
+					MaterialTheme.colorScheme.onSurfaceVariant
+				}
+				Surface(
+					shape = RoundedCornerShape(12.dp),
+					color = noteContainer,
+					modifier = Modifier.fillMaxWidth()
+				) {
+					Row(
+						modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+						horizontalArrangement = Arrangement.spacedBy(10.dp),
+						verticalAlignment = CenterVertically
+					) {
+						Icon(
+							imageVector = if (installOnCommandEnabled) Icons.Filled.Warning else Icons.Filled.Info,
+							contentDescription = null,
+							tint = noteContent,
+							modifier = Modifier.size(18.dp)
+						)
+						Text(
+							text = stringResource(R.string.settings_agent_automation_security_note),
+							style = MaterialTheme.typography.bodySmall,
+							color = noteContent
+						)
+					}
+				}
+
+				Surface(
+					onClick = {
+						copiedRecently = true
+						onCopyPermission()
+					},
+					shape = RoundedCornerShape(12.dp),
+					color = MaterialTheme.colorScheme.surfaceContainerHigh,
+					modifier = Modifier
+						.fillMaxWidth()
+						.heightIn(min = 48.dp)
+				) {
+					Row(
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(horizontal = 12.dp, vertical = 10.dp),
+						horizontalArrangement = Arrangement.SpaceBetween,
+						verticalAlignment = CenterVertically
+					) {
+						Column(
+							modifier = Modifier
+								.weight(1f)
+								.padding(end = 8.dp),
+							verticalArrangement = Arrangement.spacedBy(2.dp)
+						) {
+							Text(
+								text = stringResource(R.string.settings_agent_automation_permission_label),
+								style = MaterialTheme.typography.labelSmall,
+								color = MaterialTheme.colorScheme.onSurfaceVariant
+							)
+							Text(
+								text = permissionName,
+								style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+								color = MaterialTheme.colorScheme.onSurface,
+								maxLines = 1,
+								overflow = TextOverflow.Ellipsis
+							)
+						}
+						Icon(
+							imageVector = if (copiedRecently) Icons.Filled.Check else Icons.Rounded.ContentCopy,
+							contentDescription = null,
+							tint = if (copiedRecently) {
+								MaterialTheme.colorScheme.primary
+							} else {
+								MaterialTheme.colorScheme.onSurfaceVariant
+							},
+							modifier = Modifier.size(18.dp)
+						)
+					}
+				}
 			}
 		}
 	}

@@ -190,11 +190,12 @@ const initialZoomAriaLabel =
     var autoIdx = 0;
     var userPaused = false;
     var hoverOrFocusPaused = false;
+    var lightboxOpen = false;
     var autoTimer = null;
     var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function syncPauseState() {
-      var isPaused = userPaused || reducedMotion;
+      var isPaused = userPaused || reducedMotion || lightboxOpen;
       if (showcaseEl) showcaseEl.classList.toggle('is-paused', isPaused);
       if (pauseBtn) {
         pauseBtn.setAttribute('aria-pressed', String(userPaused));
@@ -252,7 +253,7 @@ const initialZoomAriaLabel =
       function startAuto() {
         clearInterval(autoTimer);
         autoTimer = setInterval(function () {
-          if (userPaused || hoverOrFocusPaused) return;
+          if (userPaused || hoverOrFocusPaused || lightboxOpen || (lightbox && lightbox.open)) return;
           autoIdx = (autoIdx + 1) % tabs.length;
           activate(tabs[autoIdx].getAttribute('data-screen-tab'), false);
         }, 3200);
@@ -286,13 +287,19 @@ const initialZoomAriaLabel =
         if (!img) return;
         lightboxImg.src = img.src;
         lightboxImg.alt = img.alt || 'ApkUp Screenshot';
-        if (typeof lightbox.showModal === 'function') lightbox.showModal();
+        if (typeof lightbox.showModal === 'function') {
+          lightboxOpen = true;
+          syncPauseState();
+          lightbox.showModal();
+        }
       });
       if (lightboxClose) lightboxClose.addEventListener('click', function () { lightbox.close(); });
       lightbox.addEventListener('click', function (e) {
         if (e.target === lightbox) lightbox.close();
       });
       lightbox.addEventListener('close', function () {
+        lightboxOpen = false;
+        syncPauseState();
         zoomBtn.focus();
       });
     }

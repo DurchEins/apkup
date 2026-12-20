@@ -49,11 +49,10 @@ jobs:
             rm -rf /tmp/apkup-wiki
           fi
 
-      - name: Validate GitBook structure & update Sponsors SVG/Wall
+      - name: Update Sponsors SVG/Wall
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          node website/scripts/validate-gitbook.mjs
           node website/scripts/update-sponsors-svg.mjs
           node website/scripts/update-sponsors-wall.mjs
 

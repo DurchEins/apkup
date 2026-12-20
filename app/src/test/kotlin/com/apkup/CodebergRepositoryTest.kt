@@ -408,7 +408,7 @@ class CodebergRepositoryTest {
             RepoBinding(type = "gitlab", repo = "group/sub/app", host = "git.home.lan", port = 8443)
         )
 
-        val requestedUrls = mutableListOf<String>()
+        val requestedUrls = java.util.Collections.synchronizedList(mutableListOf<String>())
         val codebergClient = OkHttpClient.Builder()
             .addInterceptor(Interceptor { chain ->
                 val req = chain.request()
@@ -459,7 +459,7 @@ class CodebergRepositoryTest {
 
         assertTrue(
             "Codeberg API request must target port 8443",
-            requestedUrls.any {
+            requestedUrls.toList().any {
                 it == "https://git.home.lan:8443/api/v1/repos/team/app/releases?draft=false&pre-release=false&limit=10"
             }
         )

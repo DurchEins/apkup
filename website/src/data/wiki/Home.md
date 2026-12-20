@@ -15,9 +15,10 @@ Welcome to the central knowledge base for **ApkUp** — an open-source, privacy-
   * [📦 F-Droid & Index V2 Repositories](https://github.com/DurchEins/apkup/wiki/F-Droid-&-Index-V2-Repositories)
   * [🔑 Configuring GitHub, GitLab & Codeberg Personal Access Tokens](https://github.com/DurchEins/apkup/wiki/Configuring-GitHub-&-GitLab-Tokens)
 
-### 2. ⚡ Shizuku & Silent Background Installations
+### 2. ⚡ Shizuku, Silent Installs & 🤖 AI/Tasker Automation
 * **Main Guide:** [Shizuku & Silent Background Installations](https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation) — Why Android normally prompts for every update, how **Shizuku** enables one-tap batch updates and silent background installs without Root, and how the optional **Root Installer (`su`)** works.
 * **Quick Setup:** [⚡ Setting up Shizuku](https://github.com/DurchEins/apkup/wiki/Setting-up-Shizuku) — Step-by-step walkthrough for Wireless Debugging (Android 11+), USB ADB, Root, and OEM battery settings.
+* **Agents & Automation:** [🤖 AI Agents, AppFunctions & External Automation](https://github.com/DurchEins/apkup/wiki/AI-Agents,-AppFunctions-&-Automation) — Strict 4-tier opt-in setup, Android 16+ **AppFunctions**, 4 launcher shortcuts, `apkup://` deep links, and **Tasker / MacroDroid / Automate / Home Assistant** explicit broadcast intents.
 
 ### 3. 🛠️ App Management, Filters, Background Checks & Backup
 * **Main Guide:** [App Management, Filters, Background Checks & Backup](https://github.com/DurchEins/apkup/wiki/App-Management,-Filters,-Background-Checks-&-Backup) — Skipping versions vs. ignoring apps, Watchlist & **App Watcher Import**, searching/sorting, exporting APKs (`.apk` / `.apkm`), **Home Screen Updates Widget (Preview)**, **Background Update Time Windows**, **Configurable Rollback Backups**, **Self-Updater Beta Opt-In**, and JSON settings backup.
