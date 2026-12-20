@@ -110,14 +110,30 @@ object ApksigVerifier {
         when {
             result.isVerifiedUsingV31Scheme && result.v31SchemeSigners.isNotEmpty() -> {
                 schemeUsed = "v3.1"
-                activeCerts = result.v31SchemeSigners.mapNotNull { it.certificate }
-                lineage = result.v31SchemeSigners.firstNotNullOfOrNull { it.signingCertificateLineage }
+                val matchingSigners = result.v31SchemeSigners.filter {
+                    clampedSdk in it.minSdkVersion..it.maxSdkVersion
+                }
+                val matchingCerts = matchingSigners.mapNotNull { it.certificate }
+                activeCerts = matchingCerts.ifEmpty {
+                    result.signerCertificates?.takeIf { it.isNotEmpty() }
+                        ?: result.v31SchemeSigners.mapNotNull { it.certificate }
+                }
+                lineage = matchingSigners.firstNotNullOfOrNull { it.signingCertificateLineage }
+                    ?: result.v31SchemeSigners.firstNotNullOfOrNull { it.signingCertificateLineage }
                     ?: result.signingCertificateLineage
             }
             result.isVerifiedUsingV3Scheme && result.v3SchemeSigners.isNotEmpty() -> {
                 schemeUsed = "v3"
-                activeCerts = result.v3SchemeSigners.mapNotNull { it.certificate }
-                lineage = result.v3SchemeSigners.firstNotNullOfOrNull { it.signingCertificateLineage }
+                val matchingSigners = result.v3SchemeSigners.filter {
+                    clampedSdk in it.minSdkVersion..it.maxSdkVersion
+                }
+                val matchingCerts = matchingSigners.mapNotNull { it.certificate }
+                activeCerts = matchingCerts.ifEmpty {
+                    result.signerCertificates?.takeIf { it.isNotEmpty() }
+                        ?: result.v3SchemeSigners.mapNotNull { it.certificate }
+                }
+                lineage = matchingSigners.firstNotNullOfOrNull { it.signingCertificateLineage }
+                    ?: result.v3SchemeSigners.firstNotNullOfOrNull { it.signingCertificateLineage }
                     ?: result.signingCertificateLineage
             }
             result.isVerifiedUsingV2Scheme && result.v2SchemeSigners.isNotEmpty() -> {
