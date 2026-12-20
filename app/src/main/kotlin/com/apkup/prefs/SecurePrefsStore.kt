@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
@@ -301,13 +302,35 @@ class TinkSecurePrefsBackend internal constructor(
             "updateHistoryEntries"
         )
 
-        fun create(context: Context): TinkSecurePrefsBackend {
+        private val initLock = Any()
+        private val cachedInstances = WeakHashMap<Context, TinkSecurePrefsBackend>()
+
+        fun create(context: Context): TinkSecurePrefsBackend =
+            createOrGet(context) { appContext ->
+                val targetPrefs = appContext.getSharedPreferences(PREFS_FILE_NAME, Context.MODE_PRIVATE)
+                val aead = initOrRecoverTinkAead(appContext, targetPrefs)
+                val backend = TinkSecurePrefsBackend(targetPrefs, aead)
+                migrateLegacyKryptoPrefsIfNeeded(appContext, targetPrefs, backend)
+                backend
+            }
+
+        internal fun createOrGet(
+            context: Context,
+            factory: (Context) -> TinkSecurePrefsBackend
+        ): TinkSecurePrefsBackend {
             val appContext = context.applicationContext ?: context
-            val targetPrefs = appContext.getSharedPreferences(PREFS_FILE_NAME, Context.MODE_PRIVATE)
-            val aead = initOrRecoverTinkAead(appContext, targetPrefs)
-            val backend = TinkSecurePrefsBackend(targetPrefs, aead)
-            migrateLegacyKryptoPrefsIfNeeded(appContext, targetPrefs, backend)
-            return backend
+            synchronized(initLock) {
+                cachedInstances[appContext]?.let { return it }
+                val created = factory(appContext)
+                cachedInstances[appContext] = created
+                return created
+            }
+        }
+
+        internal fun clearCachedInstancesForTest() {
+            synchronized(initLock) {
+                cachedInstances.clear()
+            }
         }
 
         private fun initOrRecoverTinkAead(
