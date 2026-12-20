@@ -502,4 +502,19 @@ class RootInstaller(
             rootInstallLock.unlock()
         }
     }
+
+    /**
+     * Runs a strictly whitelisted, read-only `dumpsys activity <subcommand>` probe via Root
+     * with a short timeout for the Smart Auto-Updates in-use guard.
+     */
+    internal fun runReadOnlyActivityDump(subcommand: String): String? {
+        val safeSub = when (subcommand) {
+            "activities", "recents" -> subcommand
+            else -> return null
+        }
+        val res = runCatching {
+            shellExecutor.runProbeCommand("dumpsys activity $safeSub", timeoutSeconds = 3L)
+        }.getOrNull() ?: return null
+        return res.output.takeIf { res.exitCode == 0 && it.isNotBlank() }
+    }
 }

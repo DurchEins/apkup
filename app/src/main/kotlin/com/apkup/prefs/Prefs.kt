@@ -495,6 +495,10 @@ class Prefs(
     val autoInstallUpdates: PrefSlot<Boolean> = booleanSlot("autoInstallUpdates", defValue = false)
     val autoInstallWifiOnly: PrefSlot<Boolean> = booleanSlot("autoInstallWifiOnly", defValue = true)
     val autoInstallChargingOnly: PrefSlot<Boolean> = booleanSlot("autoInstallChargingOnly", defValue = true)
+    val autoUpdateDeferMode: PrefSlot<String> = stringSlot(
+        "autoUpdateDeferMode",
+        defValue = com.apkup.data.ui.AutoUpdateDeferMode.OFF
+    )
     val downloadWifiOnly: PrefSlot<Boolean> = booleanSlot("downloadWifiOnly", defValue = false)
     val downloadChargingOnly: PrefSlot<Boolean> = booleanSlot("downloadChargingOnly", defValue = false)
     val backgroundCheckWifiOnly: PrefSlot<Boolean> = booleanSlot("backgroundCheckWifiOnly", defValue = false)
@@ -1376,6 +1380,9 @@ class Prefs(
         if (runCatching { includePreReleasesGlobal.get() }.getOrDefault(false)) return true
         return readAppPreReleaseOverridesSafe().values.any { it == com.apkup.data.ui.PreReleaseOverride.ALLOW }
     }
+
+    fun readAutoUpdateDeferModeSafe(): String =
+        com.apkup.data.ui.AutoUpdateDeferMode.normalize(runCatching { autoUpdateDeferMode.get() }.getOrNull())
 
     fun isUpdateWindowAllowedNow(nowMinuteOfDay: Int = currentMinuteOfDay()): Boolean = synchronized(lock) {
         com.apkup.data.ui.UpdateWindowEvaluator.isAllowedNow(

@@ -140,6 +140,7 @@ data class ApkUpBackupConfig(
     val autoInstallUpdates: Boolean? = false,
     val autoInstallWifiOnly: Boolean? = true,
     val autoInstallChargingOnly: Boolean? = true,
+    val autoUpdateDeferMode: String? = null,
     val downloadWifiOnly: Boolean? = false,
     val downloadChargingOnly: Boolean? = false,
     val backgroundCheckWifiOnly: Boolean? = false,
@@ -174,6 +175,23 @@ data class ApkUpBackupConfig(
 
     val isSupportedSchemaVersion: Boolean
         get() = schemaVersion in 1..MAX_SUPPORTED_SCHEMA_VERSION
+}
+
+/**
+ * Policy controlling whether background auto-updates defer installation while the target app
+ * is currently open on screen or still present in Android Recent Apps.
+ */
+object AutoUpdateDeferMode {
+    const val OFF = "off"
+    const val FOREGROUND_ONLY = "foreground"
+    const val FOREGROUND_AND_RECENTS = "foreground_and_recents"
+
+    val ALL: Set<String> = setOf(OFF, FOREGROUND_ONLY, FOREGROUND_AND_RECENTS)
+
+    fun normalize(raw: String?): String {
+        val cleaned = raw?.trim()?.lowercase(java.util.Locale.ROOT)
+        return if (cleaned in ALL) cleaned!! else OFF
+    }
 }
 
 enum class BackgroundCheckInterval(val hours: Int) {

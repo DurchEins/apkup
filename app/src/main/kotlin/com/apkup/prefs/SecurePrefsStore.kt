@@ -294,6 +294,7 @@ class TinkSecurePrefsBackend internal constructor(
             "autoInstallUpdates",
             "autoInstallWifiOnly",
             "autoInstallChargingOnly",
+            "autoUpdateDeferMode",
             "downloadWifiOnly",
             "downloadChargingOnly",
             "backgroundCheckWifiOnly",

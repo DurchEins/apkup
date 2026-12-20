@@ -343,6 +343,13 @@
     <string name="settings_auto_install_desc">Automatically download and silently install updates in the background via Shizuku</string>
     <string name="settings_auto_install_wifi_only">Wi-Fi only</string>
     <string name="settings_auto_install_charging_only">While charging</string>
+    <string name="settings_auto_install_defer_title">Protect open apps</string>
+    <string name="settings_auto_install_defer_off">Off</string>
+    <string name="settings_auto_install_defer_foreground">Foreground</string>
+    <string name="settings_auto_install_defer_recents">+ Recents</string>
+    <string name="settings_auto_install_defer_desc_off">Installs updates right away even if an app is currently open.</string>
+    <string name="settings_auto_install_defer_desc_foreground">Defers an app\'s update while it is visible on screen and installs it automatically once you leave it.</string>
+    <string name="settings_auto_install_defer_desc_recents">Also defers while the app is still in Recent Apps (via Shizuku or Root) and installs once dismissed.</string>
     <string name="about_github_bento_short_title" translatable="false">GitHub</string>
     <string name="about_github_bento_short_subtitle">Code &amp; releases</string>
     <string name="about_wiki_bento_title">Help &amp; Wiki</string>

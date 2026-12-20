@@ -17,6 +17,7 @@ import androidx.work.WorkerParameters
 import com.apkup.appfunctions.AgentAutomationPolicy
 import com.apkup.data.ui.ApkMirrorSource
 import com.apkup.data.ui.AppUpdate
+import com.apkup.data.ui.AutoUpdateDeferMode
 import com.apkup.data.ui.CodebergSource
 import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.GitLabSource
@@ -54,7 +55,9 @@ import java.io.IOException
 internal data class AutoUpdateExecutionSummary(
     val updatedPackages: List<String>,
     val manualRequiredPackages: List<String>,
-    val shizukuWasReady: Boolean
+    val shizukuWasReady: Boolean,
+    val deferredPackages: List<String> = emptyList(),
+    val remainingPackagesForContinuation: List<String> = emptyList()
 )
 
 internal class ShizukuAutoUpdateRunner(
@@ -65,15 +68,20 @@ internal class ShizukuAutoUpdateRunner(
     private val installer: SessionInstaller,
     private val notification: AutoUpdateNotifier,
     private val repoMappingManager: RepoMappingManager? = null,
-    private val context: Context? = null
+    private val context: Context? = null,
+    private val clockMs: () -> Long = System::currentTimeMillis,
+    private val maxChunkDurationMs: Long = DEFAULT_MAX_CHUNK_DURATION_MS,
+    private val activityDumpProvider: (String) -> String? = { sub -> installer.queryActivityDumpForDeferGuard(sub) }
 ) {
     companion object {
         private const val TAG = "ShizukuAutoUpdateRunner"
+        internal const val DEFAULT_MAX_CHUNK_DURATION_MS = 7L * 60_000L
     }
 
     suspend fun execute(
         updates: List<AppUpdate>,
-        forceImmediate: Boolean = false
+        forceImmediate: Boolean = false,
+        fromAutomation: Boolean = false
     ): AutoUpdateExecutionSummary {
         val installableUpdates = updates.filterNot {
             it.isWatchedApp() || prefs.isVersionMarkedIncompatible(it.packageName, it.versionCode)
@@ -115,8 +123,27 @@ internal class ShizukuAutoUpdateRunner(
         val manualRequiredAppNames = mutableListOf<String>()
         val updatedPackages = mutableSetOf<String>()
         val manualRequiredPackages = mutableListOf<String>()
+        val deferredPackages = mutableListOf<String>()
+        val remainingPackagesForContinuation = mutableListOf<String>()
 
-        for (update in installableUpdates) {
+        val startedAtMs = clockMs()
+        var processedCount = 0
+        val deferMode = if (!forceImmediate || fromAutomation) {
+            prefs.readAutoUpdateDeferModeSafe()
+        } else {
+            AutoUpdateDeferMode.OFF
+        }
+
+        for ((index, update) in installableUpdates.withIndex()) {
+            if (processedCount > 0 && maxChunkDurationMs > 0L && (clockMs() - startedAtMs) >= maxChunkDurationMs) {
+                remainingPackagesForContinuation += installableUpdates.drop(index).map { it.packageName }
+                AppJournal.record(
+                    "AutoUpdate",
+                    "Batch chunk time budget reached after ${updatedPackages.size} installed (${remainingPackagesForContinuation.size} remaining); scheduling continuation."
+                )
+                break
+            }
+            processedCount++
             val appLabel = update.name.ifBlank { update.packageName }
             val stagingDir = File(storageBaseDir, "download_staging_${update.id}").apply { mkdirs() }
 
@@ -204,6 +231,17 @@ internal class ShizukuAutoUpdateRunner(
                         openStream = { file.inputStream() }
                     )
                 }
+                if (deferMode != AutoUpdateDeferMode.OFF &&
+                    AppInUseGuard.isPackageInUse(update.packageName, deferMode, activityDumpProvider)
+                ) {
+                    // Keep verified .ready APK in persistent 24h storage so deferred retry installs immediately once closed
+                    deferredPackages += update.packageName
+                    AppJournal.record(
+                        "AutoUpdate",
+                        "Deferred ${update.packageName} v${update.version}: app is currently in use (mode=$deferMode)"
+                    )
+                    continue
+                }
                 if (context != null && prefs.enableRollbackBackups.get()) {
                     val maxBudgetBytes = com.apkup.util.RollbackBackupManager.budgetMbToBytes(
                         prefs.rollbackMaxBudgetMb.get()
@@ -238,6 +276,7 @@ internal class ShizukuAutoUpdateRunner(
                     )
                     updatedAppNames += appLabel
                     updatedPackages += update.packageName
+                    pruneUpdatedAppsFromSnapshot(setOf(update.packageName))
                 } else {
                     // Preserve downloaded .ready APK files in persistent 24h storage for instant manual retry
                     manualRequiredAppNames += appLabel
@@ -284,20 +323,20 @@ internal class ShizukuAutoUpdateRunner(
             }
         }
 
-        if (updatedPackages.isNotEmpty()) {
-            pruneUpdatedAppsFromSnapshot(updatedPackages)
+        if (updatedPackages.isNotEmpty() || manualRequiredAppNames.isNotEmpty()) {
+            notification.showAutoUpdateSummaryNotification(
+                updatedAppNames = updatedAppNames,
+                manualRequiredAppNames = manualRequiredAppNames,
+                manualRequiredPackageNames = manualRequiredPackages
+            )
         }
-
-        notification.showAutoUpdateSummaryNotification(
-            updatedAppNames = updatedAppNames,
-            manualRequiredAppNames = manualRequiredAppNames,
-            manualRequiredPackageNames = manualRequiredPackages
-        )
 
         return AutoUpdateExecutionSummary(
             updatedPackages = updatedPackages.toList(),
             manualRequiredPackages = manualRequiredPackages,
-            shizukuWasReady = true
+            shizukuWasReady = true,
+            deferredPackages = deferredPackages.toList(),
+            remainingPackagesForContinuation = remainingPackagesForContinuation.toList()
         )
     }
 
@@ -428,10 +467,39 @@ class ShizukuAutoUpdateWorker(
         FAIL_NO_SILENT_INSTALLER
     }
 
+    internal sealed class FollowUpSchedule {
+        data object None : FollowUpSchedule()
+        data class Continuation(val nextChunk: Int) : FollowUpSchedule()
+        data class DeferredRetry(val nextAttempt: Int, val delayMinutes: Int) : FollowUpSchedule()
+    }
+
     companion object {
         const val WORK_NAME = "ShizukuAutoUpdateWorker"
         const val KEY_FORCE_IMMEDIATE = "force_immediate"
         const val KEY_FROM_AUTOMATION = "from_automation"
+        const val KEY_CONTINUATION_CHUNK = "continuation_chunk"
+        const val KEY_DEFERRED_RETRY_ATTEMPT = "deferred_retry_attempt"
+        internal const val MAX_CONTINUATION_CHUNKS = 8
+        internal const val MAX_DEFERRED_RETRIES = 6
+        internal const val CONTINUATION_DELAY_SECONDS = 15L
+        internal const val DEFERRED_RETRY_DELAY_MINUTES = 10
+
+        internal fun decideFollowUpSchedule(
+            summary: AutoUpdateExecutionSummary,
+            continuationChunk: Int,
+            deferredRetryAttempt: Int
+        ): FollowUpSchedule {
+            if (summary.remainingPackagesForContinuation.isNotEmpty() && continuationChunk < MAX_CONTINUATION_CHUNKS) {
+                return FollowUpSchedule.Continuation(nextChunk = continuationChunk + 1)
+            }
+            if (summary.deferredPackages.isNotEmpty() && deferredRetryAttempt < MAX_DEFERRED_RETRIES) {
+                return FollowUpSchedule.DeferredRetry(
+                    nextAttempt = deferredRetryAttempt + 1,
+                    delayMinutes = DEFERRED_RETRY_DELAY_MINUTES
+                )
+            }
+            return FollowUpSchedule.None
+        }
 
         internal fun evaluateBatchInstallPreflight(
             fromAutomation: Boolean,
@@ -495,10 +563,12 @@ class ShizukuAutoUpdateWorker(
     override suspend fun doWork(): Result {
         val forceImmediate = inputData.getBoolean(KEY_FORCE_IMMEDIATE, false)
         val fromAutomation = inputData.getBoolean(KEY_FROM_AUTOMATION, false)
+        val continuationChunk = inputData.getInt(KEY_CONTINUATION_CHUNK, 0).coerceAtLeast(0)
+        val deferredRetryAttempt = inputData.getInt(KEY_DEFERRED_RETRY_ATTEMPT, 0).coerceAtLeast(0)
         when (
             evaluateBatchInstallPreflight(
                 fromAutomation = fromAutomation,
-                isInstallOnCommandAllowed = if (fromAutomation) agentAutomationPolicy.isInstallOnCommandAllowed() else true,
+                isInstallOnCommandAllowed = if (fromAutomation) agentAutomationPolicy.isBroadcastInstallOnCommandAllowed() else true,
                 isSilentInstallerConfigured = prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get()
             )
         ) {
@@ -587,8 +657,61 @@ class ShizukuAutoUpdateWorker(
             repoMappingManager = repoMappingManager,
             context = applicationContext
         )
-        runner.execute(notifiableUpdates, forceImmediate = forceImmediate)
+        val summary = runner.execute(
+            updates = notifiableUpdates,
+            forceImmediate = forceImmediate,
+            fromAutomation = fromAutomation
+        )
         com.apkup.widget.UpdatesWidgetProvider.notifyWidgetDataChanged(applicationContext, isChecking = false)
+
+        when (val followUp = decideFollowUpSchedule(summary, continuationChunk, deferredRetryAttempt)) {
+            is FollowUpSchedule.Continuation -> {
+                val nextInput = androidx.work.workDataOf(
+                    KEY_FORCE_IMMEDIATE to forceImmediate,
+                    KEY_FROM_AUTOMATION to fromAutomation,
+                    KEY_CONTINUATION_CHUNK to followUp.nextChunk,
+                    KEY_DEFERRED_RETRY_ATTEMPT to deferredRetryAttempt
+                )
+                val nextRequest = OneTimeWorkRequestBuilder<ShizukuAutoUpdateWorker>()
+                    .setInputData(nextInput)
+                    .setInitialDelay(CONTINUATION_DELAY_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                    .apply {
+                        if (!forceImmediate) {
+                            setConstraints(
+                                buildWorkConstraints(
+                                    wifiOnly = prefs.autoInstallWifiOnly.get(),
+                                    chargingOnly = prefs.autoInstallChargingOnly.get()
+                                )
+                            )
+                        }
+                    }
+                    .build()
+                WorkManager.getInstance(applicationContext)
+                    .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, nextRequest)
+            }
+            is FollowUpSchedule.DeferredRetry -> {
+                val nextInput = androidx.work.workDataOf(
+                    KEY_FORCE_IMMEDIATE to forceImmediate,
+                    KEY_FROM_AUTOMATION to fromAutomation,
+                    KEY_CONTINUATION_CHUNK to 0,
+                    KEY_DEFERRED_RETRY_ATTEMPT to followUp.nextAttempt
+                )
+                val nextRequest = OneTimeWorkRequestBuilder<ShizukuAutoUpdateWorker>()
+                    .setInputData(nextInput)
+                    .setConstraints(
+                        buildWorkConstraints(
+                            wifiOnly = prefs.autoInstallWifiOnly.get(),
+                            chargingOnly = prefs.autoInstallChargingOnly.get()
+                        )
+                    )
+                    .setInitialDelay(followUp.delayMinutes.toLong(), java.util.concurrent.TimeUnit.MINUTES)
+                    .build()
+                WorkManager.getInstance(applicationContext)
+                    .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, nextRequest)
+            }
+            FollowUpSchedule.None -> Unit
+        }
+
         return Result.success()
     }
 }
