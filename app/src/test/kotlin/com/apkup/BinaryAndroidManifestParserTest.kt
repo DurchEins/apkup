@@ -104,6 +104,42 @@ class BinaryAndroidManifestParserTest {
     }
 
     @Test
+    fun `parses valid large binary AndroidManifest exceeding 512 KiB`() {
+        val largeAxml = buildTestBinaryManifest(
+            packageName = "com.google.android.gms",
+            versionCode = 264932035,
+            versionCodeMajor = 0,
+            revisionCode = 2,
+            extraStringPoolEntries = 6_000
+        )
+        assertTrue(
+            "Expected test manifest > 512 KiB, was ${largeAxml.size} bytes",
+            largeAxml.size > 512 * 1024
+        )
+        assertTrue(
+            "Expected test manifest <= 4 MiB, was ${largeAxml.size} bytes",
+            largeAxml.size <= BinaryAndroidManifestParser.MAX_MANIFEST_UNCOMPRESSED_BYTES
+        )
+
+        val parsedFromBytes = BinaryAndroidManifestParser.parseManifestBytes(largeAxml, "base.apk")
+        assertEquals("com.google.android.gms", parsedFromBytes.packageName)
+        assertTrue(parsedFromBytes.isBase)
+        assertNull(parsedFromBytes.splitName)
+        assertEquals(264932035, parsedFromBytes.versionCode)
+        assertEquals(0, parsedFromBytes.versionCodeMajor)
+        assertEquals(264932035L, parsedFromBytes.longVersionCode)
+        assertEquals(2, parsedFromBytes.revisionCode)
+
+        val largeApk = writeZip("gms_base.apk") { zos ->
+            zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
+            zos.write(largeAxml)
+            zos.closeEntry()
+        }
+        val parsedFromApk = BinaryAndroidManifestParser.parseFromApkFile(largeApk)
+        assertEquals(parsedFromBytes, parsedFromApk)
+    }
+
+    @Test
     fun `rejects oversized AndroidManifest and duplicate package attributes`() {
         val hugeBytes = ByteArray(BinaryAndroidManifestParser.MAX_MANIFEST_UNCOMPRESSED_BYTES + 64)
         val oversizedApk = writeZip("oversized.apk") { zos ->
@@ -115,6 +151,12 @@ class BinaryAndroidManifestParserTest {
             ApkIntegrityException.Reason.INVALID_ARCHIVE,
             assertThrows(ApkIntegrityException::class.java) {
                 BinaryAndroidManifestParser.parseFromApkFile(oversizedApk)
+            }.reason
+        )
+        assertEquals(
+            ApkIntegrityException.Reason.INVALID_ARCHIVE,
+            assertThrows(ApkIntegrityException::class.java) {
+                BinaryAndroidManifestParser.parseManifestBytes(hugeBytes, "oversized.apk")
             }.reason
         )
 
@@ -144,7 +186,8 @@ class BinaryAndroidManifestParserTest {
         versionCode: Int? = null,
         versionCodeMajor: Int? = null,
         revisionCode: Int? = null,
-        duplicatePackageName: String? = null
+        duplicatePackageName: String? = null,
+        extraStringPoolEntries: Int = 0
     ): ByteArray {
         val androidNs = "http://schemas.android.com/apk/res/android"
         // Keep resource-mapped attribute names at indices 0..2 matching resourceMap
@@ -162,6 +205,9 @@ class BinaryAndroidManifestParserTest {
         val splitIdx = splitName?.let { strings.add(it); strings.lastIndex } ?: -1
         val cfgIdx = configForSplit?.let { strings.add(it); strings.lastIndex } ?: -1
         val dupPkgIdx = duplicatePackageName?.let { strings.add(it); strings.lastIndex } ?: -1
+        repeat(extraStringPoolEntries) { idx ->
+            strings.add("com.google.android.gms.component.Entry_${idx.toString().padStart(25, '0')}")
+        }
 
         val encodedStrings = strings.map { s ->
             val utf16 = s.toByteArray(Charsets.UTF_16LE)

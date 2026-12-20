@@ -104,6 +104,12 @@ function auditTokens() {
     { fg: 'accent', bg: 'surface', usage: '.has-search-hits summary/super accent bar on --surface' },
   ];
 
+  // Explicit checklist checkbox non-text contrast pairs (>= 3.0:1 WCAG 1.4.11)
+  const checklistNonTextPairs = [
+    { fg: 'danger', bg: 'bg', usage: '#kao-steps-list .sl-num unchecked checkbox border on --bg' },
+    { fg: 'tertiary', bg: 'bg', usage: '#kao-steps-list li.is-done .sl-num checked checkbox border on --bg' },
+  ];
+
   for (const [themeName, vars] of Object.entries(themes)) {
     const minRatio = themeName.startsWith('a11y-') ? 7.0 : 4.5;
     const levelLabel = minRatio >= 7.0 ? 'WCAG AAA' : 'WCAG AA';
@@ -145,6 +151,63 @@ function auditTokens() {
         );
       }
     }
+
+    for (const { fg, bg, usage } of checklistNonTextPairs) {
+      if (!vars[fg] || !vars[bg]) {
+        errors.push(`tokens.css [${themeName}] (checklist non-text): Missing token --${fg} or --${bg} for ${usage}`);
+        continue;
+      }
+      const ratio = contrastRatio(vars[fg], vars[bg]);
+      if (ratio < 3.0) {
+        errors.push(
+          `tokens.css [${themeName}] (checklist non-text ${usage}): --${fg} (${vars[fg]}) on --${bg} (${vars[bg]}) = ${ratio.toFixed(2)}:1 (< 3.0:1 WCAG 1.4.11)`
+        );
+      }
+    }
+  }
+}
+
+function checkGoogleLockChecklistStyles() {
+  const googleLockPath = join(srcDir, 'views', 'GoogleLockPage.astro');
+  const content = readFileSync(googleLockPath, 'utf8');
+  const styleBlocks = content.match(/<style[\s\S]*?<\/style>/g) || [];
+  const css = styleBlocks.join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  const checkboxRuleMatch = css.match(/(?:^|\n)\s*#kao-steps-list\s+\.sl-num\s*\{([^}]*)\}/);
+  if (!checkboxRuleMatch) {
+    errors.push('src/views/GoogleLockPage.astro: Missing #kao-steps-list .sl-num rule');
+  } else {
+    const body = checkboxRuleMatch[1];
+    if (/\bborder\s*:\s*(?:none|0(?:px)?)\b/i.test(body)) {
+      errors.push('src/views/GoogleLockPage.astro: #kao-steps-list .sl-num must not use border: none (violates WCAG 1.4.11)');
+    }
+    if (!/\bborder\s*:[^;]*\bsolid\b/i.test(body)) {
+      errors.push('src/views/GoogleLockPage.astro: #kao-steps-list .sl-num must define a visible solid border (WCAG 1.4.11)');
+    }
+  }
+
+  const dangerNumMatch = css.match(/(?:^|\n)\s*\.sl-num-danger\s*\{([^}]*)\}/);
+  if (!dangerNumMatch || !/var\(--danger\)/.test(dangerNumMatch[1]) || !/var\(--danger-soft\)/.test(dangerNumMatch[1])) {
+    errors.push('src/views/GoogleLockPage.astro: .sl-num-danger must use var(--danger) and var(--danger-soft)');
+  }
+
+  const doneNumMatch = css.match(/(?:^|\n)\s*#kao-steps-list\s+li\.is-done\s+\.sl-num\s*\{([^}]*)\}/);
+  if (
+    !doneNumMatch ||
+    !/var\(--tertiary\)/.test(doneNumMatch[1]) ||
+    !/var\(--tertiary-soft\)/.test(doneNumMatch[1]) ||
+    !/var\(--tertiary-soft-ink\)/.test(doneNumMatch[1])
+  ) {
+    errors.push(
+      'src/views/GoogleLockPage.astro: #kao-steps-list li.is-done .sl-num must use var(--tertiary), var(--tertiary-soft), and var(--tertiary-soft-ink)'
+    );
+  }
+
+  const a11yBorderMatch = css.match(/:global\(\[data-a11y=['"]true['"]\]\)\s+#kao-steps-list\s+\.sl-num\s*\{([^}]*)\}/);
+  if (!a11yBorderMatch || !/\bborder-width\s*:\s*1\.5px\b/i.test(a11yBorderMatch[1])) {
+    errors.push(
+      "src/views/GoogleLockPage.astro: Missing :global([data-a11y='true']) #kao-steps-list .sl-num with border-width: 1.5px"
+    );
   }
 }
 
@@ -389,6 +452,7 @@ function auditHtmlFiles() {
   if (htmlFiles.length < 90) {
     errors.push(`Expected >= 90 built HTML files in docs/, found ${htmlFiles.length}`);
   }
+  let googleLockPageCount = 0;
 
   for (const file of htmlFiles) {
     const rel = relative(docsDir, file).replace(/\\/g, '/');
@@ -523,9 +587,34 @@ function auditHtmlFiles() {
 
     // Check that status glyphs (✓, ◐, ✕, ⚠) in <td> cells are hidden with aria-hidden="true"
     // and accompanied by a localized .sr-only label on comparison tables.
+    const isGoogleLockPage = /(?:^|\/)sideloading\/google-lock\/index\.html$/i.test(rel);
     const isComparisonPage =
-      /(?:^|\/)compare\/index\.html$/i.test(rel) ||
-      /(?:^|\/)sideloading\/google-lock\/index\.html$/i.test(rel);
+      /(?:^|\/)compare\/index\.html$/i.test(rel) || isGoogleLockPage;
+
+    // Check that #kao-col-safe-th on Google Lock pages contains a native toggle button (WCAG 2.1.1 / 4.1.2)
+    if (isGoogleLockPage) {
+      const safeThMatch = html.match(/<th\b[^>]*\bid=["']kao-col-safe-th["'][^>]*>([\s\S]*?)<\/th>/i);
+      if (!safeThMatch) {
+        errors.push(`${rel}: Missing #kao-col-safe-th header cell`);
+      } else {
+        const toggleBtnMatch = safeThMatch[1].match(/<button\b([^>]*)>([\s\S]*?)<\/button>/i);
+        if (!toggleBtnMatch) {
+          errors.push(`${rel}: #kao-col-safe-th must contain a native <button type="button" aria-pressed="false"> (WCAG 2.1.1 / 4.1.2)`);
+        } else {
+          const btnAttrs = toggleBtnMatch[1];
+          const btnText = stripTags(toggleBtnMatch[2]);
+          if (!/\btype=["']button["']/i.test(btnAttrs)) {
+            errors.push(`${rel}: #kao-col-safe-th toggle <button> missing type="button"`);
+          }
+          if (!/\baria-pressed=["']false["']/i.test(btnAttrs)) {
+            errors.push(`${rel}: #kao-col-safe-th toggle <button> missing initial aria-pressed="false" (WCAG 4.1.2)`);
+          }
+          if (!btnText) {
+            errors.push(`${rel}: #kao-col-safe-th toggle <button> missing accessible label text (WCAG 4.1.2)`);
+          }
+        }
+      }
+    }
     const tdRegex = /<td\b[^>]*>([\s\S]*?)<\/td>/gi;
     let tdm;
     while ((tdm = tdRegex.exec(html)) !== null) {
@@ -715,6 +804,63 @@ function auditHtmlFiles() {
         }
       }
     }
+    // Check Google Lock checklist progressbar semantics (WCAG 4.1.2 / 1.3.1) and narrowed live region
+    if (/(?:^|\/)sideloading\/google-lock\/index\.html$/i.test(rel)) {
+      googleLockPageCount++;
+
+      const progressWrapMatch = html.match(/<div\b([^>]*\bclass="[^"]*\bkao-progress-wrap\b[^"]*"[^>]*)>/i);
+      if (!progressWrapMatch) {
+        errors.push(`${rel}: Missing .kao-progress-wrap container`);
+      } else if (/\baria-live=/i.test(progressWrapMatch[1])) {
+        errors.push(`${rel}: .kao-progress-wrap must not have aria-live (would wrap interactive #kao-steps-reset button)`);
+      }
+
+      const progressLabelMatch = html.match(/<span\b[^>]*\bid="kao-progress-label"[^>]*>([\s\S]*?)<\/span>/i);
+      if (!progressLabelMatch || stripTags(progressLabelMatch[1]).length === 0) {
+        errors.push(`${rel}: Missing non-empty #kao-progress-label element for progressbar aria-labelledby (WCAG 4.1.2)`);
+      }
+
+      const stepsCountMatch = html.match(/<span\b([^>]*\bid="kao-steps-count"[^>]*)>/i);
+      if (!stepsCountMatch) {
+        errors.push(`${rel}: Missing #kao-steps-count status element`);
+      } else {
+        const countAttrs = stepsCountMatch[1];
+        if (!/\baria-live="polite"/i.test(countAttrs)) {
+          errors.push(`${rel}: #kao-steps-count missing aria-live="polite"`);
+        }
+        if (!/\baria-atomic="true"/i.test(countAttrs)) {
+          errors.push(`${rel}: #kao-steps-count missing aria-atomic="true"`);
+        }
+      }
+
+      const progressTrackMatch = html.match(/<div\b([^>]*\bclass="[^"]*\bkao-progress-track\b[^"]*"[^>]*)>/i);
+      if (!progressTrackMatch) {
+        errors.push(`${rel}: Missing .kao-progress-track progressbar element`);
+      } else {
+        const trackAttrs = progressTrackMatch[1];
+        if (!/\bid="kao-steps-progress"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing id="kao-steps-progress"`);
+        }
+        if (!/\brole="progressbar"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing role="progressbar" (WCAG 4.1.2 / F59)`);
+        }
+        if (!/\baria-valuemin="0"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing aria-valuemin="0" (WCAG 4.1.2)`);
+        }
+        if (!/\baria-valuemax="4"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing aria-valuemax="4" (WCAG 4.1.2)`);
+        }
+        if (!/\baria-valuenow="[0-4]"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing valid aria-valuenow (0-4) (WCAG 4.1.2)`);
+        }
+        if (!/\baria-labelledby="kao-progress-label"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing aria-labelledby="kao-progress-label" (WCAG 4.1.2 / ARIA16)`);
+        }
+        if (!/\baria-valuetext="[^"]+"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing non-empty aria-valuetext (WCAG 4.1.2)`);
+        }
+      }
+    }
 
     if (/(?:^|\/)wiki\/index\.html$/i.test(rel)) {
       const chapterLinkMatches = html.match(/<a\b[^>]*\bdata-wiki-chapter-link=[^>]*>/gi) || [];
@@ -729,11 +875,16 @@ function auditHtmlFiles() {
     }
   }
 
+  if (googleLockPageCount < 34) {
+    errors.push(`Expected >= 34 built sideloading/google-lock/index.html pages, found ${googleLockPageCount}`);
+  }
+
   return htmlFiles.length;
 }
 
 auditTokens();
 checkWikiSearchStyles();
+checkGoogleLockChecklistStyles();
 checkDevModeHudStyles();
 checkScopedThemeSelectors();
 checkInfiniteAnimations();
