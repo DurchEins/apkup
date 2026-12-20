@@ -59,6 +59,7 @@ Zero. ApkUp has no developer backend, no ads, no analytics SDKs, and no telemetr
 
 - **Opt-In AI Agents and External Automation** Advanced Settings now includes a dedicated AI Agents & Automation section. Everything stays turned off by default; whenever you choose, four clear permission levels let Android 16+ system assistants and automation tools such as Tasker, MacroDroid, Automate, or Home Assistant read update status, check for updates, open screens, or queue verified installs. Every triggered update still passes full checksum and signature verification, and restoring a backup resets all toggles to off for safety.
 - **Launcher Shortcuts and Direct Navigation Links** Long-pressing the ApkUp app icon now offers four quick shortcuts to check for updates, open Settings, browse your apps, or jump straight to your watched list — working out of the box even with AI automation turned off. Direct internal links also navigate straight to Updates, Apps, Watched apps, and Setup for automation flows.
+- **Protect Open Apps During Auto-Updates and Continue Large Batches** Inside Automation Settings, you can now choose whether silent background updates should defer while an app is actively open on screen or still sitting in Recent Apps. The verified update stays cached and installs automatically once you close the app — and large background update batches with twenty or more apps now continue seamlessly across chunks until every pending update finishes.
 
 > [Section] 🛡️ Security & Bug Fixes
 
@@ -1176,6 +1177,14 @@ Since version **v1.32**, ApkUp includes a dedicated background download service 
 - **With Shizuku:** Apps finish installing silently even while your screen is turned off.
 - **Without Shizuku:** As soon as the background download finishes, ApkUp sends you a notification (*"Ready to install"*) that you simply tap once to confirm.
 
+#### Smart Auto-Updates: Protect Open Apps & Large-Batch Continuation
+Inside **Setup ➔ Automation & Background ➔ Installation**, when **Automatic installation** is enabled, you can configure **Protect open apps**:
+- **Off** *(default)*: Installs updates right away even if an app is currently open.
+- **Foreground**: Defers an app's background install while it is actively visible on screen. The verified APK remains in ApkUp's 24-hour ready cache and is automatically installed via a lightweight follow-up check once you leave the app.
+- **+ Recents**: Also defers installation while the app is still present in Android Recent Apps (via a bounded read-only Shizuku/Root check) and installs once dismissed.
+
+For large update queues (20+ apps), ApkUp also prunes each installed app immediately and automatically chains a continuation worker before Android's 10-minute WorkManager timeout so remaining updates never stall mid-batch.
+
 [⬆️ Back to Table of Contents](#-table-of-contents)
 
 ---
@@ -2001,6 +2010,11 @@ Before any installer backend is invoked, `ApkIntegrityVerifier` validates SHA-25
 ---
 
 > 📖 **User-friendly guide:** [Shizuku & Silent Background Installations](https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation)
+
+### Smart Auto-Update Deferral & Chunked Batch Continuation (`v1.52.0+`)
+- **`AppInUseGuard` (`com.apkup.worker.AppInUseGuard`):** Pure-JVM parser for bounded read-only `dumpsys activity activities` / `dumpsys activity recents` probes executed through `SessionInstaller.queryActivityDumpForDeferGuard` (strictly whitelisted subcommands, 3-second timeout, 128 KiB output cap, fail-open if unavailable).
+- **Pre-cached Deferred Retry:** When `autoUpdateDeferMode` (`off`, `foreground`, `foreground_and_recents`) defers a busy app, its verified `.ready` staging cache is preserved and `ShizukuAutoUpdateWorker` schedules a bounded follow-up retry (10-minute delay, max 6 retries) while continuing immediately with all other closed apps.
+- **7-Minute Chunk Continuation:** `ShizukuAutoUpdateRunner` prunes each installed package from `cachedUpdateSnapshot` immediately on success and yields cleanly at a 7-minute chunk budget (safely below Android WorkManager's 10-minute `JobScheduler` limit), chaining an automatic continuation worker (max 8 chunks) until all pending updates complete.
 
 ---
 

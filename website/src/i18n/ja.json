@@ -441,7 +441,7 @@
       "APKPure": "更新遅延あり",
       "Uptodown": "更新遅延あり",
       "itch.io": "直接APKダウンロード",
-      "Appteka": "旧バージョン",
+      "Appteka": "更新遅延あり",
       "Komi Store": "FOSSストア",
       "AlternativeTo": "レビュー・情報",
       "Amazon Appstore": "旧版"
@@ -453,7 +453,7 @@
       "APKPure": "手動審査キューがあるサードパーティAPKミラーのため、更新反映が遅れる場合があります。",
       "Uptodown": "手動審査のあるサードパーティ製ストア。アップデートが遅れて届く場合があります。",
       "itch.io": "直接APKダウンロードとリリースノートを備えたインディー配布ページ。",
-      "Appteka": "旧掲載ページ — 最新ビルドは配信されません。GitHub Releases をご利用ください。",
+      "Appteka": "コミュニティ運営のAPKミラー。アップデートが遅れて届く場合があります。",
       "Komi Store": "コミュニティ主導のFOSS Androidアプリストア。",
       "AlternativeTo": "コミュニティレビュー、機能タグ、オープンソース代替アプリ一覧。",
       "Amazon Appstore": "旧掲載 — 最新ビルドは配信されません。GitHub Releasesをご利用ください。"

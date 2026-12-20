@@ -76,7 +76,7 @@ object SupportLinks {
 	const val APKPURE = "https://apkpure.com/apkup/com.apkup"
 	const val UPTODOWN = "https://apkup.en.uptodown.com/android"
 	const val ITCH_IO = "https://durcheins.itch.io/apkup"
-	const val APPTEKA = "https://appteka.store/app/c0cr341070"
+	const val APPTEKA = "https://appteka.store/app/f54r350196"
 	const val REDDIT = "https://www.reddit.com/r/ApkUp/"
 }
 

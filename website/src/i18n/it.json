@@ -441,7 +441,7 @@
       "APKPure": "Aggiornamenti ritardati",
       "Uptodown": "Aggiornamenti ritardati",
       "itch.io": "Download APK diretto",
-      "Appteka": "Obsoleto",
+      "Appteka": "Aggiornamenti ritardati",
       "Komi Store": "Store FOSS",
       "AlternativeTo": "Recensioni & info",
       "Amazon Appstore": "Obsoleto"
@@ -453,7 +453,7 @@
       "APKPure": "Mirror APK di terze parti con coda di revisione manuale; gli aggiornamenti possono arrivare in ritardo.",
       "Uptodown": "Store di terze parti con revisione manuale; gli aggiornamenti possono arrivare in ritardo.",
       "itch.io": "Pagina indie con download diretto dell'APK e note di versione.",
-      "Appteka": "Scheda obsoleta — non riceve più build aggiornate. Usa GitHub Releases.",
+      "Appteka": "Mirror APK della community; gli aggiornamenti possono arrivare in ritardo.",
       "Komi Store": "Store di app Android FOSS curato dalla community.",
       "AlternativeTo": "Recensioni della community, tag e elenco di alternative open source.",
       "Amazon Appstore": "Scheda obsoleta — non riceve più build recenti. Preferisci GitHub Releases."

@@ -441,7 +441,7 @@
       "APKPure": "Zpožděné aktualizace",
       "Uptodown": "Zpožděné aktualizace",
       "itch.io": "Přímé stažení APK",
-      "Appteka": "Zastaralé",
+      "Appteka": "Zpožděné aktualizace",
       "Komi Store": "FOSS obchod",
       "AlternativeTo": "Recenze a info",
       "Amazon Appstore": "Zastaralé"
@@ -453,7 +453,7 @@
       "APKPure": "APK zrcadlo třetí strany s frontou ručního schvalování; aktualizace mohou přicházet se zpožděním.",
       "Uptodown": "Obchod třetí strany s ruční kontrolou; aktualizace mohou dorazit se zpožděním.",
       "itch.io": "Stránka nezávislé distribuce s přímým stažením APK a poznámkami k verzím.",
-      "Appteka": "Zastaralý záznam — již nedostává aktuální sestavení. Upřednostněte GitHub Releases.",
+      "Appteka": "Komunitní APK zrcadlo; aktualizace mohou přicházet se zpožděním.",
       "Komi Store": "Komunitou spravovaný FOSS obchod s Android aplikacemi.",
       "AlternativeTo": "Uživatelské recenze, štítky funkcí a seznam open-source alternativ.",
       "Amazon Appstore": "Zastaralý záznam — již nedostává aktuální sestavení. Upřednostněte GitHub Releases."

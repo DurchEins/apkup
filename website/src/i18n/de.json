@@ -447,7 +447,7 @@
       "APKPure": "Verzögerte Updates",
       "Uptodown": "Verzögerte Updates",
       "itch.io": "Direkter APK-Download",
-      "Appteka": "Veraltet",
+      "Appteka": "Verzögerte Updates",
       "Komi Store": "FOSS-Store",
       "AlternativeTo": "Bewertungen & Infos",
       "Amazon Appstore": "Veraltet"
@@ -459,7 +459,7 @@
       "APKPure": "Drittanbieter-APK-Mirror mit manueller Prüfwarteschlange; Updates können verzögert erscheinen.",
       "Uptodown": "Drittanbieter-Store mit manueller Prüfung; Updates können verzögert erscheinen.",
       "itch.io": "Indie-Vertriebsseite mit direktem APK-Download und Versionshinweisen.",
-      "Appteka": "Veralteter Eintrag — erhält keine aktuellen Builds mehr. Bitte GitHub Releases nutzen.",
+      "Appteka": "Community-APK-Mirror; Updates können verzögert erscheinen.",
       "Komi Store": "Von der Community kuratierter FOSS-Android-Store.",
       "AlternativeTo": "Community-Bewertungen, Funktionsübersicht und Open-Source-Eintrag.",
       "Amazon Appstore": "Veralteter Eintrag — erhält keine aktuellen Builds mehr. Bitte GitHub Releases nutzen."
