@@ -632,6 +632,26 @@ class UpdatesViewModel(
 						lastCheckedAtMillis = timestampMillis
 					)
 				}
+				if (installedAppsSnapshot == null && cachedResult.updates.isNotEmpty()) {
+					val enrichedUpdates = updatesRepository.enrichUpdatesWithCapabilities(cachedResult.updates)
+					if (enrichedUpdates != cachedResult.updates) {
+						uiStateMutex.withLock {
+							if (rawLatestUpdates === cachedResult.updates) {
+								rawLatestUpdates = enrichedUpdates
+								retainedUpdatesDuringCheck = enrichedUpdates
+								setSuccess(
+									updates = enrichedUpdates,
+									hasSourceErrors = cachedResult.hasFailures,
+									isChecking = state.value.isChecking(),
+									checkedApps = cachedResult.checkedApps,
+									totalApps = cachedResult.totalApps,
+									sourceErrors = cachedResult.sourceErrors,
+									lastCheckedAtMillis = timestampMillis
+								)
+							}
+						}
+					}
+				}
 			}
 		}
 		return refresh(load = true, installedAppsSnapshot = installedAppsSnapshot)

@@ -1,6 +1,7 @@
 package com.apkup.repository
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
@@ -14,6 +15,7 @@ import com.apkup.data.ui.isPersistableStoreOrigin
 import com.apkup.prefs.Prefs
 import com.apkup.transform.resolveInstallSourcePackages
 import com.apkup.util.getSignature
+import com.apkup.util.isUninstallableAppFlags
 import com.apkup.util.name
 import com.apkup.util.toSha1
 import com.apkup.util.toSha256
@@ -33,7 +35,27 @@ import java.util.concurrent.ConcurrentHashMap
 class AppsRepository(
     private val context: Context,
     private val prefs: Prefs,
-    private val hashCacheDirectory: File? = null
+    private val hashCacheDirectory: File? = null,
+    internal val installedPackagesProvider: () -> List<PackageInfo> = {
+        context.packageManager
+            .getInstalledPackages(PackageManager.MATCH_ALL or PackageManager.GET_SIGNING_CERTIFICATES)
+    },
+    internal val launchablePackagesProvider: () -> Set<String> = {
+        runCatching { context.packageManager }.getOrNull()
+            ?.let(::queryLaunchablePackages)
+            .orEmpty()
+    },
+    internal val applicationInfoProvider: (String) -> ApplicationInfo? = { pkgName ->
+        runCatching {
+            val pm = context.packageManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getApplicationInfo(pkgName, PackageManager.ApplicationInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getApplicationInfo(pkgName, 0)
+            }
+        }.getOrNull()
+    }
 ) {
     companion object {
         private const val HASH_CONCURRENCY = 4
@@ -196,12 +218,12 @@ class AppsRepository(
                 ensureHashCacheLoaded()
                 val ignoredPackages = ignoredAppsSet()
                 val persistedOrigins = prefs.readOriginalInstallOriginsSafe()
-                val allPackages = context.packageManager
-                    .getInstalledPackages(PackageManager.MATCH_ALL or PackageManager.GET_SIGNING_CERTIFICATES)
+                val allPackages = installedPackagesProvider()
                 val allInstalledPackageNames = allPackages.mapNotNullTo(HashSet(allPackages.size)) { pkg ->
                     pkg.packageName?.takeIf { it.isNotBlank() }
                 }
                 val filteredPackages = allPackages.filter { includeSystemApp(it.applicationInfo?.flags ?: 0, includeSystem) }
+                val launchablePackages = launchablePackagesProvider()
                 val workerSemaphore = Semaphore(PACKAGE_SCAN_CONCURRENCY)
                 val hashSemaphore = Semaphore(HASH_CONCURRENCY)
 
@@ -213,6 +235,7 @@ class AppsRepository(
                                     pkgInfo = pkgInfo,
                                     ignoredPackages = ignoredPackages,
                                     persistedOrigins = persistedOrigins,
+                                    launchablePackages = launchablePackages,
                                     hashSemaphore = hashSemaphore
                                 )
                             }
@@ -247,28 +270,60 @@ class AppsRepository(
             }
         }
 
+    internal suspend fun resolvePackageCapabilities(
+        packageNames: Collection<String>
+    ): Map<String, PackageCapabilities> = withContext(Dispatchers.IO) {
+        val uniquePackages = packageNames.asSequence()
+            .filter { it.isNotBlank() }
+            .distinct()
+            .toList()
+        if (uniquePackages.isEmpty()) return@withContext emptyMap()
+        val selfPackageName = runCatching { context.packageName }.getOrDefault("")
+        val launchablePackages = launchablePackagesProvider()
+        buildMap(uniquePackages.size) {
+            for (pkgName in uniquePackages) {
+                val appInfo = applicationInfoProvider(pkgName)
+                val flags = appInfo?.flags ?: 0
+                val sourceDir = appInfo?.sourceDir.orEmpty()
+                val isSystem = flags.isSystemAppFlags() || isSystemPackagePath(sourceDir)
+                val canUninstall = appInfo != null &&
+                    !isSystem &&
+                    isUninstallableAppFlags(
+                        packageName = pkgName,
+                        selfPackageName = selfPackageName,
+                        applicationFlags = flags
+                    )
+                put(
+                    pkgName,
+                    PackageCapabilities(
+                        canUninstall = canUninstall,
+                        hasLauncherIntent = appInfo != null && pkgName in launchablePackages
+                    )
+                )
+            }
+        }
+    }
+
     private suspend fun mapPackageToAppInstalled(
         pkgInfo: PackageInfo,
         ignoredPackages: Set<String>,
         persistedOrigins: Map<String, String>,
+        launchablePackages: Set<String>,
         hashSemaphore: Semaphore
     ): AppInstalled {
-        val appInfo = pkgInfo.applicationInfo ?: runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getApplicationInfo(pkgInfo.packageName, PackageManager.ApplicationInfoFlags.of(0))
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getApplicationInfo(pkgInfo.packageName, 0)
-            }
-        }.getOrNull()
+        val appInfo = pkgInfo.applicationInfo ?: applicationInfoProvider(pkgInfo.packageName)
         val flags = appInfo?.flags ?: 0
         val sourceDir = appInfo?.sourceDir.orEmpty()
-        val isSystem = flags.isSystemAppFlags() ||
-            sourceDir.startsWith("/system/") ||
-            sourceDir.startsWith("/system_ext/") ||
-            sourceDir.startsWith("/vendor/") ||
-            sourceDir.startsWith("/product/") ||
-            sourceDir.startsWith("/apex/")
+        val isSystem = flags.isSystemAppFlags() || isSystemPackagePath(sourceDir)
+        val selfPackageName = runCatching { context.packageName }.getOrDefault("")
+        val canUninstall = appInfo != null &&
+            !isSystem &&
+            isUninstallableAppFlags(
+                packageName = pkgInfo.packageName,
+                selfPackageName = selfPackageName,
+                applicationFlags = flags
+            )
+        val hasLauncherIntent = pkgInfo.packageName in launchablePackages
         val sourcePackages = context.resolveInstallSourcePackages(pkgInfo.packageName)
         val sigBytes = pkgInfo.getSignature()
         val signatureSha1 = if (sigBytes.isNotEmpty()) sigBytes.toSha1() else ""
@@ -296,7 +351,9 @@ class AppsRepository(
             originatingPackageName = sourcePackages.originatingPackageName,
             updateOwnerPackageName = sourcePackages.updateOwnerPackageName,
             persistedOriginalOrigin = persistedOrigins[pkgInfo.packageName].orEmpty(),
-            packageSource = sourcePackages.packageSource
+            packageSource = sourcePackages.packageSource,
+            canUninstall = canUninstall,
+            hasLauncherIntent = hasLauncherIntent
         )
     }
 
@@ -326,6 +383,36 @@ internal fun seedMissingStoreOrigins(
     }
     return originsToSeed
 }
+
+internal data class PackageCapabilities(
+    val canUninstall: Boolean = false,
+    val hasLauncherIntent: Boolean = false
+)
+
+internal fun queryLaunchablePackages(packageManager: PackageManager): Set<String> {
+    val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    return runCatching {
+        val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.queryIntentActivities(
+                launcherIntent,
+                PackageManager.ResolveInfoFlags.of(0L)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.queryIntentActivities(launcherIntent, 0)
+        }
+        resolveInfos.mapNotNullTo(HashSet(resolveInfos.size)) { info ->
+            info.activityInfo?.packageName?.takeIf { it.isNotBlank() }
+        }
+    }.getOrDefault(emptySet())
+}
+
+internal fun isSystemPackagePath(sourceDir: String): Boolean =
+    sourceDir.startsWith("/system/") ||
+        sourceDir.startsWith("/system_ext/") ||
+        sourceDir.startsWith("/vendor/") ||
+        sourceDir.startsWith("/product/") ||
+        sourceDir.startsWith("/apex/")
 
 internal fun Int.isSystemAppFlags(): Boolean =
     this and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0

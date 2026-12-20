@@ -100,7 +100,9 @@ data class CachedAppUpdateDto(
     val updatedOn: String = "",
     val installerPackageName: String = "",
     val installOriginName: String = InstallOrigin.SYSTEM.name,
-    val alternatives: List<CachedAppUpdateDto>? = emptyList()
+    val alternatives: List<CachedAppUpdateDto>? = emptyList(),
+    val canUninstall: Boolean = false,
+    val hasLauncherIntent: Boolean = false
 )
 
 data class CachedUpdateSnapshot(
@@ -826,7 +828,9 @@ internal fun AppUpdate.toCachedDto(includeAlternatives: Boolean = true): CachedA
             alternativeUpdates.map { it.toCachedDto(includeAlternatives = false) }
         } else {
             emptyList()
-        }
+        },
+        canUninstall = canUninstall,
+        hasLauncherIntent = hasLauncherIntent
     )
 }
 
@@ -873,6 +877,8 @@ internal fun CachedAppUpdateDto.toAppUpdate(
         offerType = offerType,
         installOrigin = resolvedOrigin,
         installerPackageName = installerPackageName.orEmpty(),
-        alternativeUpdates = alternatives.orEmpty().map { it.toAppUpdate(playFilesProvider) }
+        alternativeUpdates = alternatives.orEmpty().map { it.toAppUpdate(playFilesProvider) },
+        canUninstall = canUninstall,
+        hasLauncherIntent = hasLauncherIntent
     )
 }
