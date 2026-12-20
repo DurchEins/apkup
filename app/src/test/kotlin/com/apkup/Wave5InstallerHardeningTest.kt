@@ -680,6 +680,11 @@ class Wave5InstallerHardeningTest {
             }
         )
 
+        assertTrue(
+            "DownloadCoordinator must subscribe to InstallLog synchronously before enqueue",
+            installLog.statusSubscriberCount() > 0
+        )
+
         val iterations = 15
         val expectedIds = mutableSetOf<Int>()
         for (i in 0 until iterations) {
