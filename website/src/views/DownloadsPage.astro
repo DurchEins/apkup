@@ -139,7 +139,13 @@ const downloadSchema = {
           <p class="dl-muted">{d.shaLead}</p>
           <div class="dl-code-box">
             <code class="mono" id="sha256-output">{d.shaLoading}</code>
-            <button type="button" class="btn btn-secondary dl-copy-sm" id="copy-sha256-btn" hidden>
+            <button
+              type="button"
+              class="btn btn-secondary dl-copy-sm"
+              id="copy-sha256-btn"
+              aria-label={`${d.copy} — ${d.shaTitle}`}
+              hidden
+            >
               {d.copy}
             </button>
           </div>
