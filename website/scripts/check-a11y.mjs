@@ -104,6 +104,12 @@ function auditTokens() {
     { fg: 'accent', bg: 'surface', usage: '.has-search-hits summary/super accent bar on --surface' },
   ];
 
+  // Explicit checklist checkbox non-text contrast pairs (>= 3.0:1 WCAG 1.4.11)
+  const checklistNonTextPairs = [
+    { fg: 'danger', bg: 'bg', usage: '#kao-steps-list .sl-num unchecked checkbox border on --bg' },
+    { fg: 'tertiary', bg: 'bg', usage: '#kao-steps-list li.is-done .sl-num checked checkbox border on --bg' },
+  ];
+
   for (const [themeName, vars] of Object.entries(themes)) {
     const minRatio = themeName.startsWith('a11y-') ? 7.0 : 4.5;
     const levelLabel = minRatio >= 7.0 ? 'WCAG AAA' : 'WCAG AA';
@@ -145,6 +151,63 @@ function auditTokens() {
         );
       }
     }
+
+    for (const { fg, bg, usage } of checklistNonTextPairs) {
+      if (!vars[fg] || !vars[bg]) {
+        errors.push(`tokens.css [${themeName}] (checklist non-text): Missing token --${fg} or --${bg} for ${usage}`);
+        continue;
+      }
+      const ratio = contrastRatio(vars[fg], vars[bg]);
+      if (ratio < 3.0) {
+        errors.push(
+          `tokens.css [${themeName}] (checklist non-text ${usage}): --${fg} (${vars[fg]}) on --${bg} (${vars[bg]}) = ${ratio.toFixed(2)}:1 (< 3.0:1 WCAG 1.4.11)`
+        );
+      }
+    }
+  }
+}
+
+function checkGoogleLockChecklistStyles() {
+  const googleLockPath = join(srcDir, 'views', 'GoogleLockPage.astro');
+  const content = readFileSync(googleLockPath, 'utf8');
+  const styleBlocks = content.match(/<style[\s\S]*?<\/style>/g) || [];
+  const css = styleBlocks.join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  const checkboxRuleMatch = css.match(/(?:^|\n)\s*#kao-steps-list\s+\.sl-num\s*\{([^}]*)\}/);
+  if (!checkboxRuleMatch) {
+    errors.push('src/views/GoogleLockPage.astro: Missing #kao-steps-list .sl-num rule');
+  } else {
+    const body = checkboxRuleMatch[1];
+    if (/\bborder\s*:\s*(?:none|0(?:px)?)\b/i.test(body)) {
+      errors.push('src/views/GoogleLockPage.astro: #kao-steps-list .sl-num must not use border: none (violates WCAG 1.4.11)');
+    }
+    if (!/\bborder\s*:[^;]*\bsolid\b/i.test(body)) {
+      errors.push('src/views/GoogleLockPage.astro: #kao-steps-list .sl-num must define a visible solid border (WCAG 1.4.11)');
+    }
+  }
+
+  const dangerNumMatch = css.match(/(?:^|\n)\s*\.sl-num-danger\s*\{([^}]*)\}/);
+  if (!dangerNumMatch || !/var\(--danger\)/.test(dangerNumMatch[1]) || !/var\(--danger-soft\)/.test(dangerNumMatch[1])) {
+    errors.push('src/views/GoogleLockPage.astro: .sl-num-danger must use var(--danger) and var(--danger-soft)');
+  }
+
+  const doneNumMatch = css.match(/(?:^|\n)\s*#kao-steps-list\s+li\.is-done\s+\.sl-num\s*\{([^}]*)\}/);
+  if (
+    !doneNumMatch ||
+    !/var\(--tertiary\)/.test(doneNumMatch[1]) ||
+    !/var\(--tertiary-soft\)/.test(doneNumMatch[1]) ||
+    !/var\(--tertiary-soft-ink\)/.test(doneNumMatch[1])
+  ) {
+    errors.push(
+      'src/views/GoogleLockPage.astro: #kao-steps-list li.is-done .sl-num must use var(--tertiary), var(--tertiary-soft), and var(--tertiary-soft-ink)'
+    );
+  }
+
+  const a11yBorderMatch = css.match(/:global\(\[data-a11y=['"]true['"]\]\)\s+#kao-steps-list\s+\.sl-num\s*\{([^}]*)\}/);
+  if (!a11yBorderMatch || !/\bborder-width\s*:\s*1\.5px\b/i.test(a11yBorderMatch[1])) {
+    errors.push(
+      "src/views/GoogleLockPage.astro: Missing :global([data-a11y='true']) #kao-steps-list .sl-num with border-width: 1.5px"
+    );
   }
 }
 
@@ -617,6 +680,7 @@ function auditHtmlFiles() {
 
 auditTokens();
 checkWikiSearchStyles();
+checkGoogleLockChecklistStyles();
 checkDevModeHudStyles();
 checkScopedThemeSelectors();
 checkInfiniteAnimations();
