@@ -27,14 +27,23 @@ class AgentAutomationPolicy(
     fun isMasterEnabled(): Boolean =
         runCatching { prefs.agentAutomationMasterEnabled.get() }.getOrDefault(false)
 
+    fun isBroadcastAutomationEnabled(): Boolean =
+        isMasterEnabled() && runCatching { prefs.broadcastAutomationEnabled.get() }.getOrDefault(false)
+
     fun isReadCheckAllowed(): Boolean =
         isMasterEnabled() && runCatching { prefs.agentAutomationReadCheckEnabled.get() }.getOrDefault(false)
+
+    fun isBroadcastReadCheckAllowed(): Boolean =
+        isBroadcastAutomationEnabled() && runCatching { prefs.agentAutomationReadCheckEnabled.get() }.getOrDefault(false)
 
     fun isInteractiveAskAllowed(): Boolean =
         isMasterEnabled() && runCatching { prefs.agentAutomationInteractiveAskEnabled.get() }.getOrDefault(false)
 
     fun isInstallOnCommandAllowed(): Boolean =
         isMasterEnabled() && runCatching { prefs.agentAutomationInstallOnCommandEnabled.get() }.getOrDefault(false)
+
+    fun isBroadcastInstallOnCommandAllowed(): Boolean =
+        isBroadcastAutomationEnabled() && runCatching { prefs.agentAutomationInstallOnCommandEnabled.get() }.getOrDefault(false)
 
     fun requireReadCheck() {
         if (!isMasterEnabled()) {
@@ -103,19 +112,26 @@ object AgentServiceComponentController {
 
     fun syncServiceEnabled(context: Context, enabled: Boolean) {
         val appContext = context.applicationContext
+        syncComponentEnabled(appContext, componentName(appContext), enabled)
+    }
+
+    fun syncAutomationReceiverEnabled(context: Context, enabled: Boolean) {
+        val appContext = context.applicationContext
+        syncComponentEnabled(appContext, automationReceiverComponentName(appContext), enabled)
+    }
+
+    private fun syncComponentEnabled(context: Context, target: ComponentName, enabled: Boolean) {
         val desiredState = if (enabled) {
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         } else {
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         }
-        listOf(componentName(appContext), automationReceiverComponentName(appContext)).forEach { target ->
-            if (appContext.packageManager.getComponentEnabledSetting(target) != desiredState) {
-                appContext.packageManager.setComponentEnabledSetting(
-                    target,
-                    desiredState,
-                    PackageManager.DONT_KILL_APP
-                )
-            }
+        if (context.packageManager.getComponentEnabledSetting(target) != desiredState) {
+            context.packageManager.setComponentEnabledSetting(
+                target,
+                desiredState,
+                PackageManager.DONT_KILL_APP
+            )
         }
     }
 }

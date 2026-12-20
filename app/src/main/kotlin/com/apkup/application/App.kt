@@ -70,9 +70,14 @@ class App : Application(), SingletonImageLoader.Factory, KoinComponent {
             runCatching { DownloadStorageManager.cleanExpiredDownloads(this@App) }
             runCatching {
                 val prefs = get<Prefs>()
+                val masterEnabled = prefs.agentAutomationMasterEnabled.get()
                 AgentServiceComponentController.syncServiceEnabled(
                     this@App,
-                    prefs.agentAutomationMasterEnabled.get()
+                    masterEnabled
+                )
+                AgentServiceComponentController.syncAutomationReceiverEnabled(
+                    this@App,
+                    masterEnabled && prefs.broadcastAutomationEnabled.get()
                 )
                 get<RollbackBackupManager>().cleanExpiredBackups(
                     maxAgeDays = RollbackBackupManager.normalizeMaxAgeDays(prefs.rollbackMaxAgeDays.get()),

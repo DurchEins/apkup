@@ -1039,7 +1039,9 @@
     <string name="settings_agent_automation_section">AI Agents &amp; Automation</string>
     <string name="settings_agent_automation_subtitle">Optional access for assistants (AppFunctions) and automation tools such as Tasker, MacroDroid, Automate, or Home Assistant. Everything stays off until you enable it.</string>
     <string name="settings_agent_automation_master_title">Allow external assistants &amp; automation</string>
-    <string name="settings_agent_automation_master_desc">Enables ApkUp\'s assistant service and external automation receiver on this device.</string>
+    <string name="settings_agent_automation_master_desc">Enables ApkUp\'s Android 16+ assistant service (AppFunctions) and deep-link automation policy on this device. External broadcast intents stay off unless enabled separately below.</string>
+    <string name="settings_agent_automation_broadcast_title">Allow external broadcast automation</string>
+    <string name="settings_agent_automation_broadcast_desc">Enables ApkUp\'s broadcast receiver for apps like Tasker, MacroDroid, Automate, or Home Assistant. Calling apps must request the runtime permission or be granted it via adb shell pm grant.</string>
     <string name="settings_agent_automation_read_title">Read status &amp; check updates</string>
     <string name="settings_agent_automation_read_desc">Allows reading installed app versions, pending updates, and recent update errors, as well as starting an update check.</string>
     <string name="settings_agent_automation_ask_title">Open ApkUp screens</string>
@@ -1047,7 +1049,8 @@
     <string name="settings_agent_automation_install_title">Queue update installs on command</string>
     <string name="settings_agent_automation_install_desc">Allows trusted assistants or automation rules to queue pending app updates.</string>
     <string name="settings_agent_automation_security_note">Every update triggered by an assistant or automation rule still passes ApkUp\'s full checksum and signature verification. Restoring a backup always resets these toggles to off.</string>
-    <string name="settings_agent_automation_permission_label">Automation permission</string>
+    <string name="settings_agent_automation_permission_label">Automation runtime permission (dangerous)</string>
+    <string name="settings_agent_automation_permission_hint">Android does not grant this permission automatically on install. Automation apps must request it at runtime or receive it via: adb shell pm grant &lt;package&gt; %1$s</string>
     <string name="settings_agent_automation_permission_copied">Copied automation permission: %1$s</string>
     <string name="fdroid_repo_error_invalid_url">Invalid HTTPS repository URL</string>
     <string name="fdroid_repo_error_https_required">Only HTTPS F-Droid repositories are allowed</string>

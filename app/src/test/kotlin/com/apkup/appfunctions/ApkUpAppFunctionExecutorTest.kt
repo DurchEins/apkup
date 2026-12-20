@@ -58,11 +58,13 @@ class ApkUpAppFunctionExecutorTest {
         val prefs = Prefs(InMemoryPrefsBackend())
 
         assertFalse(prefs.agentAutomationMasterEnabled.get())
+        assertFalse(prefs.broadcastAutomationEnabled.get())
         assertFalse(prefs.agentAutomationReadCheckEnabled.get())
         assertFalse(prefs.agentAutomationInteractiveAskEnabled.get())
         assertFalse(prefs.agentAutomationInstallOnCommandEnabled.get())
 
         prefs.agentAutomationMasterEnabled.put(true)
+        prefs.broadcastAutomationEnabled.put(true)
         prefs.agentAutomationReadCheckEnabled.put(true)
         prefs.agentAutomationInteractiveAskEnabled.put(true)
         prefs.agentAutomationInstallOnCommandEnabled.put(true)
@@ -70,6 +72,7 @@ class ApkUpAppFunctionExecutorTest {
         prefs.resetAgentAutomationDefaults()
 
         assertFalse(prefs.agentAutomationMasterEnabled.get())
+        assertFalse(prefs.broadcastAutomationEnabled.get())
         assertFalse(prefs.agentAutomationReadCheckEnabled.get())
         assertFalse(prefs.agentAutomationInteractiveAskEnabled.get())
         assertFalse(prefs.agentAutomationInstallOnCommandEnabled.get())
@@ -81,6 +84,7 @@ class ApkUpAppFunctionExecutorTest {
         val viewModel = SettingsViewModel(prefs = prefs)
 
         prefs.agentAutomationMasterEnabled.put(true)
+        prefs.broadcastAutomationEnabled.put(true)
         prefs.agentAutomationReadCheckEnabled.put(true)
         prefs.agentAutomationInteractiveAskEnabled.put(true)
         prefs.agentAutomationInstallOnCommandEnabled.put(true)
@@ -90,6 +94,7 @@ class ApkUpAppFunctionExecutorTest {
               "schemaVersion": 2,
               "useGitHub": true,
               "agentAutomationMasterEnabled": true,
+              "broadcastAutomationEnabled": true,
               "agentAutomationInstallOnCommandEnabled": true
             }
         """.trimIndent()
@@ -97,16 +102,21 @@ class ApkUpAppFunctionExecutorTest {
         val replaceResult = viewModel.importBackupJsonDetailed(backupJson, mergeMode = false)
         assertTrue(replaceResult.success)
         assertFalse(prefs.agentAutomationMasterEnabled.get())
+        assertFalse(prefs.broadcastAutomationEnabled.get())
         assertFalse(prefs.agentAutomationReadCheckEnabled.get())
         assertFalse(prefs.agentAutomationInteractiveAskEnabled.get())
         assertFalse(prefs.agentAutomationInstallOnCommandEnabled.get())
+        assertFalse(viewModel.broadcastAutomationEnabledFlow.value)
 
         prefs.agentAutomationMasterEnabled.put(true)
+        prefs.broadcastAutomationEnabled.put(true)
         prefs.agentAutomationInstallOnCommandEnabled.put(true)
         val mergeResult = viewModel.importBackupJsonDetailed(backupJson, mergeMode = true)
         assertTrue(mergeResult.success)
         assertFalse(prefs.agentAutomationMasterEnabled.get())
+        assertFalse(prefs.broadcastAutomationEnabled.get())
         assertFalse(prefs.agentAutomationInstallOnCommandEnabled.get())
+        assertFalse(viewModel.broadcastAutomationEnabledFlow.value)
     }
 
     @Test

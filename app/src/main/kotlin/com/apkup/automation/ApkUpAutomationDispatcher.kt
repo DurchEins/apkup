@@ -27,6 +27,9 @@ class ApkUpAutomationDispatcher(
     }
 
     private fun handleCheckUpdates(): AutomationDispatchResult {
+        if (!policy.isBroadcastAutomationEnabled()) {
+            return denied("External broadcast automation is disabled in ApkUp settings.")
+        }
         if (!policy.isReadCheckAllowed()) {
             return denied("Read and update-check automation is disabled in ApkUp settings.")
         }
@@ -39,6 +42,9 @@ class ApkUpAutomationDispatcher(
     }
 
     private fun handleGetStatus(): AutomationDispatchResult {
+        if (!policy.isBroadcastAutomationEnabled()) {
+            return denied("External broadcast automation is disabled in ApkUp settings.")
+        }
         if (!policy.isReadCheckAllowed()) {
             return denied("Read and update-check automation is disabled in ApkUp settings.")
         }
@@ -53,6 +59,9 @@ class ApkUpAutomationDispatcher(
     }
 
     private fun handleInstallPackage(packageName: String?): AutomationDispatchResult {
+        if (!policy.isBroadcastAutomationEnabled()) {
+            return denied("External broadcast automation is disabled in ApkUp settings.")
+        }
         if (!policy.isInstallOnCommandAllowed()) {
             return denied("Command-triggered update installation is disabled in ApkUp settings.")
         }
@@ -73,6 +82,9 @@ class ApkUpAutomationDispatcher(
     }
 
     private fun handleInstallAll(): AutomationDispatchResult {
+        if (!policy.isBroadcastAutomationEnabled()) {
+            return denied("External broadcast automation is disabled in ApkUp settings.")
+        }
         if (!policy.isInstallOnCommandAllowed()) {
             return denied("Command-triggered update installation is disabled in ApkUp settings.")
         }
