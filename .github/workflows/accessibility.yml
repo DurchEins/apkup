@@ -12,11 +12,14 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - 'version.properties'
+      - 'release-channels.json'
       - 'website/**'
       - 'docs/**'
+      - 'README.md'
       - 'SECURITY.md'
       - 'PRIVACY.md'
       - 'ACCESSIBILITY.md'
+      - '.github/workflows/release.yml'
       - '.github/workflows/accessibility.yml'
   push:
     branches: [ main ]
@@ -29,11 +32,14 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - 'version.properties'
+      - 'release-channels.json'
       - 'website/**'
       - 'docs/**'
+      - 'README.md'
       - 'SECURITY.md'
       - 'PRIVACY.md'
       - 'ACCESSIBILITY.md'
+      - '.github/workflows/release.yml'
       - '.github/workflows/accessibility.yml'
   workflow_dispatch:
 
@@ -94,7 +100,7 @@ jobs:
             echo "android=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if printf '%s\n' "$CHANGED" | grep -Eq '^(website/|docs/|app/src/main/assets/changelog/|SECURITY\.md$|PRIVACY\.md$|ACCESSIBILITY\.md$|\.github/workflows/accessibility\.yml$)'; then
+          if printf '%s\n' "$CHANGED" | grep -Eq '^(release-channels\.json$|website/|docs/|app/src/main/assets/changelog/|README\.md$|SECURITY\.md$|PRIVACY\.md$|ACCESSIBILITY\.md$|\.github/workflows/release\.yml$|\.github/workflows/accessibility\.yml$)'; then
             echo "website=true" >> "$GITHUB_OUTPUT"
           else
             echo "website=false" >> "$GITHUB_OUTPUT"
@@ -158,3 +164,22 @@ jobs:
         run: |
           npm run build
           npm run check:a11y
+          npm run check:channels
+
+  release-channels:
+    name: Release Channel Consistency Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Check Release Channels Consistency
+        run: node website/scripts/check-release-channels.mjs

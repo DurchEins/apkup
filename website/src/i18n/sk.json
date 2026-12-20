@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Platformy a katalógy tretích strán, ktoré indexujú alebo hostia ApkUp.",
     "mirrorBadges": {
       "Zapstore": "Podpísané Nostr vydania",
+      "Obtainium": "Import na 1 kliknutie",
       "GitLab Releases": "Oficiálne zrkadlo",
       "APKPure": "Oneskorené aktualizácie",
+      "Uptodown": "Oneskorené aktualizácie",
       "itch.io": "Priame stiahnutie APK",
       "Appteka": "Zastarané",
       "Komi Store": "FOSS obchod",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Decentralizovaný obchod s aplikáciami pre Android založený na Nostr s kryptografickými podpismi vývojára.",
+      "Obtainium": "Odkaz na import jedným kliknutím do Obtainium, ktorý priamo sleduje oficiálne GitHub Releases.",
       "GitLab Releases": "Kompletné zrkadlo zdrojového kódu a automatizované zrkadlo vydaní synchronizované z main.",
       "APKPure": "APK zrkadlo tretej strany s manuálnym schvaľovaním; aktualizácie môžu doraziť s oneskorením.",
+      "Uptodown": "Obchod tretej strany s manuálnou kontrolou; aktualizácie môžu prísť s oneskorením.",
       "itch.io": "Nezávislá distribučná stránka s priamym stiahnutím APK a poznámkami k verzii.",
       "Appteka": "Starý záznam — už nedostáva aktuálne zostavy. Uprednostnite GitHub Releases.",
       "Komi Store": "Komunitou spravovaný FOSS obchod s aplikáciami pre Android.",

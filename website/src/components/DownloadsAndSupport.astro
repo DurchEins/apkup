@@ -125,7 +125,7 @@ const wallCopy = WALL_COPY[lang] ?? WALL_COPY.en;
             MIRRORS.slice(0, 6).map((mirror) => (
               <span
                 class="mini-mirror-dot"
-                style={mirror.name === 'itch.io' ? `background: ${mirror.color};` : 'background: #fff;'}
+                style={mirror.name === 'itch.io' || mirror.name === 'Obtainium' ? `background: ${mirror.color};` : 'background: #fff;'}
               >
                 <MirrorIcon name={mirror.name} size={18} />
               </span>

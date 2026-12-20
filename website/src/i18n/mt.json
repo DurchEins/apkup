@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Pjattaformi ta' partijiet terzi u direttorji li jindiċjaw jew jospitaw lil ApkUp.",
     "mirrorBadges": {
       "Zapstore": "Rilaxxi Nostr Iffirmati",
+      "Obtainium": "Importazzjoni b’klikk 1",
       "GitLab Releases": "Mirror Uffiċjali",
       "APKPure": "Aġġornamenti Mdewwma",
+      "Uptodown": "Aġġornamenti Mdewwma",
       "itch.io": "Tniżżil Dirett tal-APK",
       "Appteka": "Skadut",
       "Komi Store": "Ħanut FOSS",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Ħanut tal-apps Android deċentralizzat ibbażat fuq Nostr b'firem kriptografiċi tal-iżviluppaturi.",
+      "Obtainium": "Link ta’ importazzjoni b’klikk 1 għal Obtainium li jsegwi direttament il-GitHub Releases uffiċjali.",
       "GitLab Releases": "Mirror sħiħ tal-kodiċi tas-sors & mirror awtomatizzat tar-rilaxxi sinkronizzat minn main.",
       "APKPure": "Mirror APK ta' parti terza b'kju ta' reviżjoni manwali; l-aġġornamenti jistgħu jaslu b'dewmien.",
+      "Uptodown": "Ħanut ta’ parti terza b’reviżjoni manwali; l-aġġornamenti jistgħu jaslu b’dewmien.",
       "itch.io": "Paġna ta' distribuzzjoni indie b'tniżżil dirett tal-APK & noti tal-verżjoni.",
       "Appteka": "Entrata antika — m'għadhiex tirċievi builds attwali. Ippreferi GitHub Releases.",
       "Komi Store": "Ħanut tal-apps FOSS għal Android ikkurat mill-komunità.",

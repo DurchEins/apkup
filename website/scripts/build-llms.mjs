@@ -69,6 +69,22 @@ const WIKI_ORDER = [
   { file: 'Tech-Localization,-Weblate-&-Assets.md', title: 'Technical Overview: Localization, Weblate & Asset Pipeline' },
 ];
 
+// Load canonical release channels from ../../release-channels.json
+const releaseChannelsRaw = readSafe(join(repoRoot, 'release-channels.json'));
+if (!releaseChannelsRaw) {
+  throw new Error('Missing release-channels.json in repository root');
+}
+const releaseChannelsData = JSON.parse(releaseChannelsRaw);
+const channels = Array.isArray(releaseChannelsData?.channels) ? releaseChannelsData.channels : [];
+const githubChannel = channels.find((ch) => ch.id === 'github-releases');
+const canonicalRepoUrl = githubChannel?.repoUrl || 'https://github.com/DurchEins/apkup';
+const canonicalReleasesUrl = githubChannel?.url || 'https://github.com/DurchEins/apkup/releases/latest';
+const mirrorCount = channels.filter((ch) => ch.surfaces?.includes('website') && ch.showInMirrors !== false).length;
+const llmsChannelLinks = channels
+  .filter((ch) => ch.surfaces?.includes('llms'))
+  .map((ch) => `- [${ch.llmsLabel || ch.name}](${ch.llmsUrl || ch.url})`)
+  .join('\n');
+
 // 1. Build llms.txt (compact llmstxt.org-compliant directory)
 const llmsTxt = `# ApkUp
 
@@ -78,13 +94,13 @@ const llmsTxt = `# ApkUp
 - Platform: Android 10.0 – 17 (API 29+) • arm64-v8a, armeabi-v7a, x86_64
 - Languages: 9 UI languages (English, German, Spanish, French, Italian, Polish, Portuguese-BR, Russian, Turkish)
 - License: GNU General Public License v3.0 (GPL-3.0)
-- Source Code: https://github.com/DurchEins/apkup
+- Source Code: ${canonicalRepoUrl}
 - Complete AI Knowledge Base (single-file Markdown): ${BASE_URL}/llms-full.txt
 
 ## Main Pages
 
 - [Home & Feature Overview](${BASE_URL}/): Overview of all 8 update sources, 10 app screenshots, Shizuku/Root silent updates, signed APK download, SHA-256 verification, and Android permissions matrix.
-- [Downloads, Mirrors & SHA-256 Verification](${BASE_URL}/downloads/): Canonical signed APK download, live SHA256SUMS checksums, ABI/Android requirements, and all 8 official & community mirrors.
+- [Downloads, Mirrors & SHA-256 Verification](${BASE_URL}/downloads/): Canonical signed APK download, live SHA256SUMS checksums, ABI/Android requirements, and all ${mirrorCount} official & community mirrors.
 - [Install Unknown Apps (APK Sideloading Guide)](${BASE_URL}/sideloading/): Step-by-step Android 10–17 sideloading instructions and power-user paths via Shizuku, ADB, and Root.
 - [Google's 24h Sideloading Lock & Keep Android Open](${BASE_URL}/sideloading/google-lock/): Permanent unlock guide for Google's 2026/2027 24-hour Developer Options cooldown, user impact, and Keep Android Open campaign.
 - [Wiki & Reference Guides](${BASE_URL}/wiki/): Complete 12-chapter documentation covering source priority, F-Droid Index V2, PAT tokens, Shizuku & Root setup, Obtainium JSON import, sideloading, Google's 24h lock, and error troubleshooting.
@@ -95,9 +111,8 @@ const llmsTxt = `# ApkUp
 
 ## Direct Downloads & Mirrors
 
-- [GitHub Releases (Canonical Signed APK + SHA256SUMS)](https://github.com/DurchEins/apkup/releases/latest)
-- [GitLab Mirror](https://gitlab.com/DurchEins/apkup)
-- [GitHub Wiki](https://github.com/DurchEins/apkup/wiki)
+${llmsChannelLinks}
+- [GitHub Wiki](${canonicalRepoUrl}/wiki)
 `;
 
 writeFileSync(join(publicDir, 'llms.txt'), llmsTxt, 'utf8');
@@ -110,8 +125,8 @@ sections.push(`# ApkUp — Complete Documentation & Knowledge Base (v${version} 
 > ApkUp is a free, ad-free, open-source (GPL-3.0) Android app updater for Android 10.0 – 17 (API 29+). It unifies Google Play, F-Droid Index V2, IzzyOnDroid, APKMirror, GitHub Releases, GitLab Releases, Codeberg Releases, and Direct APK URLs with automatic SHA-256 & signing-certificate verification, Obtainium JSON import, and optional silent background updates via Shizuku or Root (su).
 
 - Website: ${BASE_URL}/
-- Repository: https://github.com/DurchEins/apkup
-- Latest Signed APK & SHA256SUMS: https://github.com/DurchEins/apkup/releases/latest
+- Repository: ${canonicalRepoUrl}
+- Latest Signed APK & SHA256SUMS: ${canonicalReleasesUrl}
 - Supported ABIs: arm64-v8a, armeabi-v7a, x86_64
 - Minimum Android Version: Android 10.0 (API 29) up to Android 17
 `);
