@@ -9,7 +9,7 @@ ApkUp exposes opt-in local interfaces for **Android 16+ system assistants / AI a
 ---
 
 ## 📑 Table of Contents
-1. [5-Tier Opt-In Permission Model](#1-5-tier-opt-in-permission-model)
+1. [4-Tier Opt-In Permission Model](#1-4-tier-opt-in-permission-model)
 2. [Static Launcher Shortcuts](#2-static-launcher-shortcuts)
 3. [`apkup://` Navigation Deep Links](#3-apkup-navigation-deep-links)
 4. [Android 16+ AppFunctions (`ApkUpAppFunctionService`)](#4-android-16-appfunctions-apkupappfunctionservice)
@@ -18,19 +18,18 @@ ApkUp exposes opt-in local interfaces for **Android 16+ system assistants / AI a
 
 ---
 
-## 1. 5-Tier Opt-In Permission Model
+## 1. 4-Tier Opt-In Permission Model
 
-Open **Setup ➔ Advanced Settings ➔ AI Agents & Automation** to configure access across five independent levels:
+Open **Setup ➔ Advanced Settings ➔ AI Agents & Automation** to configure access across four independent levels:
 
 | Setting | Default | What it unlocks |
 | :--- | :---: | :--- |
-| **1. Allow external assistants & automation** *(Master toggle)* | **Off** | Enables `ApkUpAppFunctionService` at runtime via `PackageManager` and permits opening basic `apkup://` screens (`updates`, `apps`, `watchlist`, `settings`). Keeps `ApkUpAutomationReceiver` disabled unless broadcast automation is also enabled. |
-| **2. Allow external broadcast automation** *(`broadcastAutomationEnabled`)* | **Off** | Independently enables `ApkUpAutomationReceiver` at runtime so authorized apps can send explicit automation broadcasts. |
-| **3. Read status & check updates** | **Off** | Allows reading cached status/updates, installed app versions, and sanitized failure logs, as well as starting a live update check (`checkForUpdates`, `apkup://updates/check`, `CHECK_UPDATES`, `GET_STATUS`). |
-| **4. Open ApkUp screens** | **Off** | Allows assistants to return a `PendingIntent` shortcut via `openAppScreen` to navigate straight into Updates, Apps, Watched apps, or Setup. |
-| **5. Queue update installs on command** | **Off** | Allows trusted assistants or automation rules to queue pending updates (`requestUpdateInstall`, `INSTALL_UPDATE`, `INSTALL_ALL_UPDATES`). |
+| **1. Allow external assistants & automation** *(Master toggle)* | **Off** | Enables `ApkUpAppFunctionService` and `ApkUpAutomationReceiver` at runtime via `PackageManager` and permits opening basic `apkup://` screens (`updates`, `apps`, `watchlist`, `settings`). |
+| **2. Read status & check updates** | **Off** | Allows reading cached status/updates, installed app versions, and sanitized failure logs, as well as starting a live update check (`checkForUpdates`, `apkup://updates/check`, `CHECK_UPDATES`, `GET_STATUS`). |
+| **3. Open ApkUp screens** | **Off** | Allows assistants to return a `PendingIntent` shortcut via `openAppScreen` to navigate straight into Updates, Apps, Watched apps, or Setup. |
+| **4. Queue update installs on command** | **Off** | Allows trusted assistants or automation rules to queue pending updates (`requestUpdateInstall`, `INSTALL_UPDATE`, `INSTALL_ALL_UPDATES`). |
 
-* **Fail-Closed & Backup Safe:** Turning the Master toggle **Off** immediately disables both Android manifest components (`ApkUpAppFunctionService` and `ApkUpAutomationReceiver`) at runtime. Turning only the Broadcast Automation toggle **Off** keeps `ApkUpAppFunctionService` active for Android 16+ assistants while disabling `ApkUpAutomationReceiver`. Importing a settings backup always calls `resetAgentAutomationDefaults()` (resetting `broadcastAutomationEnabled` and all other automation flags to `false`) and disables both components so imported configs can never silently grant external access.
+* **Fail-Closed & Backup Safe:** Turning the Master toggle **Off** immediately disables both Android manifest components at runtime. Importing a settings backup always calls `resetAgentAutomationDefaults()` and disables both components so imported configs can never silently grant external access.
 * **Full Verification Still Enforced:** Every update triggered via AppFunctions or Broadcast Intent goes through ApkUp's standard `ApkIntegrityVerifier` (SHA-256 checksum + `apksig` v2/v3 signing certificate validation + downgrade protection). Silent background installs continue to require your configured Shizuku or Root setup.
 
 ---
@@ -82,31 +81,20 @@ On Android 16 (API 36) and newer, ApkUp declares six typed AppFunctions backed b
 
 External automation apps send **explicit broadcasts** targeting component `com.apkup/.automation.ApkUpAutomationReceiver` (or `com.apkup.debug/.automation.ApkUpAutomationReceiver` on debug builds).
 
-### Required Android Permission (`dangerous`)
+### Required Android Permission
 * **Production package (`com.apkup`):** `com.apkup.permission.AUTOMATION`
 * **Debug build (`com.apkup.debug`):** `com.apkup.debug.permission.AUTOMATION`
 
-`${applicationId}.permission.AUTOMATION` is declared with `android:protectionLevel="dangerous"`. Android never grants it automatically at install time — unauthorized apps are blocked by the Android OS with a `SecurityException` before `ApkUpAutomationReceiver.onReceive` is ever invoked.
-
-To authorize an automation app:
-1. Enable **Allow external assistants & automation** and **Allow external broadcast automation** under **Setup ➔ Advanced Settings ➔ AI Agents & Automation**.
-2. Grant the runtime permission to your calling automation app:
-   * Either let the automation app request `${applicationId}.permission.AUTOMATION` via Android's runtime permission dialog, **or**
-   * Grant it explicitly via ADB (commonly required for third-party tools such as Tasker or MacroDroid that do not automatically prompt for custom `dangerous` permissions):
-     ```bash
-     adb shell pm grant <automation.app.package> com.apkup.permission.AUTOMATION
-     ```
-
-> 💡 **Quick Copy:** Under **Setup ➔ Advanced Settings ➔ AI Agents & Automation**, once **Allow external broadcast automation** is turned on, tap the **Automation runtime permission (dangerous)** row to copy the exact permission string for your build straight to your clipboard.
+> 💡 **Quick Copy:** Under **Setup ➔ Advanced Settings ➔ AI Agents & Automation**, tap the **Automation permission** row to copy the exact permission string for your build straight to your clipboard.
 
 ### Supported Explicit Broadcast Actions
 
 | Action Constant | Extra Parameters | Required Opt-In | Behavior |
 | :--- | :--- | :--- | :--- |
-| `com.apkup.action.CHECK_UPDATES` | — | Master + Broadcast + Read/Check | Schedules an immediate background update check via `UpdatesWorker.launchImmediate`. |
-| `com.apkup.action.GET_STATUS` | — | Master + Broadcast + Read/Check | Reads the latest cached pending installable update count and epoch timestamp. |
-| `com.apkup.action.INSTALL_UPDATE` | `package_name` *(String, required)* | Master + Broadcast + Install on Command | Validates package syntax and enqueues `AutomationInstallWorker` for that app. |
-| `com.apkup.action.INSTALL_ALL_UPDATES` | — | Master + Broadcast + Install on Command | Enqueues unique `ShizukuAutoUpdateWorker` (with `forceImmediate = true`) to update pending apps. |
+| `com.apkup.action.CHECK_UPDATES` | — | Master + Read/Check | Schedules an immediate background update check via `UpdatesWorker.launchImmediate`. |
+| `com.apkup.action.GET_STATUS` | — | Master + Read/Check | Reads the latest cached pending installable update count and epoch timestamp. |
+| `com.apkup.action.INSTALL_UPDATE` | `package_name` *(String, required)* | Master + Install on Command | Validates package syntax and enqueues `AutomationInstallWorker` for that app. |
+| `com.apkup.action.INSTALL_ALL_UPDATES` | — | Master + Install on Command | Enqueues unique `ShizukuAutoUpdateWorker` (with `forceImmediate = true`) to update pending apps. |
 
 ### Ordered Broadcast Response (`setResult`)
 When sent as an **ordered broadcast**, `ApkUpAutomationReceiver` returns:
@@ -125,9 +113,6 @@ When sent as an **ordered broadcast**, `ApkUpAutomationReceiver` returns:
 Test your automation setup directly over ADB against the release (`com.apkup`) or debug (`com.apkup.debug`) build:
 
 ```bash
-# 0. Grant the dangerous runtime permission to a calling automation app (e.g. Tasker)
-adb shell pm grant net.dinglisch.android.taskerm com.apkup.permission.AUTOMATION
-
 # 1. Read cached update status (Debug build example)
 adb shell am broadcast \
   -a com.apkup.action.GET_STATUS \
