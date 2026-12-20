@@ -94,7 +94,7 @@ External automation apps send **explicit broadcasts** targeting component `com.a
 | `com.apkup.action.CHECK_UPDATES` | — | Master + Read/Check | Schedules an immediate background update check via `UpdatesWorker.launchImmediate`. |
 | `com.apkup.action.GET_STATUS` | — | Master + Read/Check | Reads the latest cached pending installable update count and epoch timestamp. |
 | `com.apkup.action.INSTALL_UPDATE` | `package_name` *(String, required)* | Master + Install on Command | Validates package syntax and enqueues `AutomationInstallWorker` for that app. |
-| `com.apkup.action.INSTALL_ALL_UPDATES` | — | Master + Install on Command | Enqueues unique `ShizukuAutoUpdateWorker` (with `forceImmediate = true`) to update pending apps. |
+| `com.apkup.action.INSTALL_ALL_UPDATES` | — | Master + Broadcast Automation + Install on Command | Enqueues unique `ShizukuAutoUpdateWorker` (`forceImmediate = true`, `fromAutomation = true`). Respects **Protect open apps** (`autoUpdateDeferMode`), prunes per app, and automatically chains continuation chunks for large batches. |
 
 ### Ordered Broadcast Response (`setResult`)
 When sent as an **ordered broadcast**, `ApkUpAutomationReceiver` returns:

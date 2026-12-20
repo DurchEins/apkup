@@ -37,3 +37,8 @@ Before any installer backend is invoked, `ApkIntegrityVerifier` validates SHA-25
 ---
 
 > 📖 **User-friendly guide:** [Shizuku & Silent Background Installations](https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation)
+
+### Smart Auto-Update Deferral & Chunked Batch Continuation (`v1.52.0+`)
+- **`AppInUseGuard` (`com.apkup.worker.AppInUseGuard`):** Pure-JVM parser for bounded read-only `dumpsys activity activities` / `dumpsys activity recents` probes executed through `SessionInstaller.queryActivityDumpForDeferGuard` (strictly whitelisted subcommands, 3-second timeout, 128 KiB output cap, fail-open if unavailable).
+- **Pre-cached Deferred Retry:** When `autoUpdateDeferMode` (`off`, `foreground`, `foreground_and_recents`) defers a busy app, its verified `.ready` staging cache is preserved and `ShizukuAutoUpdateWorker` schedules a bounded follow-up retry (10-minute delay, max 6 retries) while continuing immediately with all other closed apps.
+- **7-Minute Chunk Continuation:** `ShizukuAutoUpdateRunner` prunes each installed package from `cachedUpdateSnapshot` immediately on success and yields cleanly at a 7-minute chunk budget (safely below Android WorkManager's 10-minute `JobScheduler` limit), chaining an automatic continuation worker (max 8 chunks) until all pending updates complete.

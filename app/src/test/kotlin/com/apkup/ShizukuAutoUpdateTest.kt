@@ -310,6 +310,201 @@ class ShizukuAutoUpdateTest {
         }
     }
 
+    @Test
+    fun `runner pauses after chunk time budget, prunes installed apps immediately, and reports remaining for continuation`() = runBlocking {
+        val tempDir = Files.createTempDirectory("apkup_auto_update_chunk_test").toFile()
+        try {
+            val prefs = Prefs(InMemoryPrefsBackend()).apply {
+                useShizukuInstaller.put(true)
+                autoInstallUpdates.put(true)
+                cachedUpdateSnapshot.put(
+                    CachedUpdateSnapshot(
+                        timestampMillis = 999_000L,
+                        updates = listOf(
+                            CachedAppUpdateDto(name = "App 1", packageName = "org.chunk.one", versionCode = 11L),
+                            CachedAppUpdateDto(name = "App 2", packageName = "org.chunk.two", versionCode = 22L),
+                            CachedAppUpdateDto(name = "App 3", packageName = "org.chunk.three", versionCode = 33L),
+                            CachedAppUpdateDto(name = "App 4", packageName = "org.chunk.four", versionCode = 44L)
+                        )
+                    )
+                )
+            }
+
+            val okHttp = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body("fake-apk".toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                        .build()
+                }
+                .build()
+            val downloader = Downloader(okHttp, okHttp)
+            val apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L)
+            var nowMs = 1_000L
+            val bridge = TestShizukuBridge(
+                ready = true,
+                installHandler = {
+                    // Simulate 4 minutes elapsed per installed app so chunk budget (7m) triggers after 2 apps
+                    nowMs += 4L * 60_000L
+                    true
+                }
+            )
+            val installer = SessionInstaller(
+                context = null,
+                installLog = InstallLog(),
+                prefs = prefs,
+                shizukuBridgeOverride = bridge
+            )
+            val notification = RecordingAutoUpdateNotifier()
+
+            val runner = ShizukuAutoUpdateRunner(
+                storageBaseDir = tempDir,
+                prefs = prefs,
+                downloader = downloader,
+                apkMirrorResolver = apkMirrorResolver,
+                installer = installer,
+                notification = notification,
+                clockMs = { nowMs },
+                maxChunkDurationMs = 7L * 60_000L
+            )
+
+            val updates = listOf(
+                AppUpdate("App 1", "org.chunk.one", "2.0", "1.0", 11L, 10L, GitHubSource, Link.Url("https://releases.example.org/1.apk"), id = 401),
+                AppUpdate("App 2", "org.chunk.two", "2.0", "1.0", 22L, 20L, GitHubSource, Link.Url("https://releases.example.org/2.apk"), id = 402),
+                AppUpdate("App 3", "org.chunk.three", "2.0", "1.0", 33L, 30L, GitHubSource, Link.Url("https://releases.example.org/3.apk"), id = 403),
+                AppUpdate("App 4", "org.chunk.four", "2.0", "1.0", 44L, 40L, GitHubSource, Link.Url("https://releases.example.org/4.apk"), id = 404)
+            )
+
+            val summary = runner.execute(updates)
+            assertEquals(listOf("org.chunk.one", "org.chunk.two"), summary.updatedPackages)
+            assertEquals(listOf("org.chunk.three", "org.chunk.four"), summary.remainingPackagesForContinuation)
+            assertTrue(summary.deferredPackages.isEmpty())
+
+            // Installed apps were pruned immediately from snapshot while remaining apps stay pending
+            val remainingInSnapshot = prefs.readCachedSnapshotSafe().updates.orEmpty().map { it.packageName }
+            assertEquals(listOf("org.chunk.three", "org.chunk.four"), remainingInSnapshot)
+
+            val followUp = ShizukuAutoUpdateWorker.decideFollowUpSchedule(
+                summary = summary,
+                continuationChunk = 0,
+                deferredRetryAttempt = 0
+            )
+            assertEquals(ShizukuAutoUpdateWorker.FollowUpSchedule.Continuation(nextChunk = 1), followUp)
+
+            // Cap prevents infinite continuation loops
+            val capped = ShizukuAutoUpdateWorker.decideFollowUpSchedule(
+                summary = summary,
+                continuationChunk = ShizukuAutoUpdateWorker.MAX_CONTINUATION_CHUNKS,
+                deferredRetryAttempt = 0
+            )
+            assertEquals(ShizukuAutoUpdateWorker.FollowUpSchedule.None, capped)
+        } finally {
+            runCatching { tempDir.deleteRecursively() }
+        }
+    }
+
+    @Test
+    fun `runner defers open or recent app while keeping ready cache and installs closed app immediately`() = runBlocking {
+        val tempDir = Files.createTempDirectory("apkup_auto_update_defer_test").toFile()
+        try {
+            val prefs = Prefs(InMemoryPrefsBackend()).apply {
+                useShizukuInstaller.put(true)
+                autoInstallUpdates.put(true)
+                autoUpdateDeferMode.put(com.apkup.data.ui.AutoUpdateDeferMode.FOREGROUND_AND_RECENTS)
+                cachedUpdateSnapshot.put(
+                    CachedUpdateSnapshot(
+                        timestampMillis = 999_000L,
+                        updates = listOf(
+                            CachedAppUpdateDto(name = "Busy App", packageName = "org.busy.app", versionCode = 50L),
+                            CachedAppUpdateDto(name = "Closed App", packageName = "org.closed.app", versionCode = 60L)
+                        )
+                    )
+                )
+            }
+
+            val okHttp = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body("fake-apk".toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                        .build()
+                }
+                .build()
+            val downloader = Downloader(okHttp, okHttp)
+            val apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L)
+            val installedOrder = mutableListOf<String>()
+            val bridge = TestShizukuBridge(
+                ready = true,
+                installHandler = { pkg ->
+                    installedOrder += pkg
+                    true
+                }
+            )
+            val installer = SessionInstaller(
+                context = null,
+                installLog = InstallLog(),
+                prefs = prefs,
+                shizukuBridgeOverride = bridge
+            )
+            val notification = RecordingAutoUpdateNotifier()
+
+            val runner = ShizukuAutoUpdateRunner(
+                storageBaseDir = tempDir,
+                prefs = prefs,
+                downloader = downloader,
+                apkMirrorResolver = apkMirrorResolver,
+                installer = installer,
+                notification = notification,
+                activityDumpProvider = { sub ->
+                    when (sub) {
+                        com.apkup.worker.AppInUseGuard.SUBCOMMAND_ACTIVITIES -> ""
+                        com.apkup.worker.AppInUseGuard.SUBCOMMAND_RECENTS ->
+                            "* Recent #0: Task{1 #1 type=standard A=10200:org.busy.app}\n  realActivity=org.busy.app/.MainActivity"
+                        else -> null
+                    }
+                }
+            )
+
+            val updates = listOf(
+                AppUpdate("Busy App", "org.busy.app", "5.0", "4.0", 50L, 40L, GitHubSource, Link.Url("https://releases.example.org/busy.apk"), id = 501),
+                AppUpdate("Closed App", "org.closed.app", "6.0", "5.0", 60L, 50L, GitHubSource, Link.Url("https://releases.example.org/closed.apk"), id = 502)
+            )
+
+            val summary = runner.execute(updates)
+            assertEquals(listOf("org.closed.app"), summary.updatedPackages)
+            assertEquals(listOf("org.busy.app"), summary.deferredPackages)
+            assertTrue(summary.manualRequiredPackages.isEmpty())
+            assertEquals(listOf("org.closed.app"), installedOrder)
+
+            // Deferred app keeps its pre-downloaded .ready APK for instant install once dismissed
+            assertTrue(downloader.hasReadyCachedApk(tempDir, 501, 50L))
+            // Installed app staging dir was cleaned up and pruned from snapshot
+            assertFalse(downloader.hasReadyCachedApk(tempDir, 502, 60L))
+            assertEquals(listOf("org.busy.app"), prefs.readCachedSnapshotSafe().updates.orEmpty().map { it.packageName })
+
+            val followUp = ShizukuAutoUpdateWorker.decideFollowUpSchedule(
+                summary = summary,
+                continuationChunk = 0,
+                deferredRetryAttempt = 0
+            )
+            assertEquals(
+                ShizukuAutoUpdateWorker.FollowUpSchedule.DeferredRetry(
+                    nextAttempt = 1,
+                    delayMinutes = ShizukuAutoUpdateWorker.DEFERRED_RETRY_DELAY_MINUTES
+                ),
+                followUp
+            )
+        } finally {
+            runCatching { tempDir.deleteRecursively() }
+        }
+    }
+
     private class RecordingAutoUpdateNotifier : AutoUpdateNotifier {
         var lastStandardUpdateCount: Int? = null
         var lastSummaryUpdated: List<String>? = null

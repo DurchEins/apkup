@@ -110,6 +110,14 @@ Since version **v1.32**, ApkUp includes a dedicated background download service 
 - **With Shizuku:** Apps finish installing silently even while your screen is turned off.
 - **Without Shizuku:** As soon as the background download finishes, ApkUp sends you a notification (*"Ready to install"*) that you simply tap once to confirm.
 
+#### Smart Auto-Updates: Protect Open Apps & Large-Batch Continuation
+Inside **Setup ➔ Automation & Background ➔ Installation**, when **Automatic installation** is enabled, you can configure **Protect open apps**:
+- **Off** *(default)*: Installs updates right away even if an app is currently open.
+- **Foreground**: Defers an app's background install while it is actively visible on screen. The verified APK remains in ApkUp's 24-hour ready cache and is automatically installed via a lightweight follow-up check once you leave the app.
+- **+ Recents**: Also defers installation while the app is still present in Android Recent Apps (via a bounded read-only Shizuku/Root check) and installs once dismissed.
+
+For large update queues (20+ apps), ApkUp also prunes each installed app immediately and automatically chains a continuation worker before Android's 10-minute WorkManager timeout so remaining updates never stall mid-batch.
+
 [⬆️ Back to Table of Contents](#-table-of-contents)
 
 ---

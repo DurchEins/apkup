@@ -187,6 +187,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
@@ -220,6 +222,7 @@ import com.apkup.data.ui.AutomationPreset
 import com.apkup.data.ui.BackgroundCheckInterval
 import com.apkup.data.ui.IgnoredVersionEntry
 import com.apkup.data.ui.ShizukuSetupStatus
+import com.apkup.data.ui.AutoUpdateDeferMode
 import com.apkup.data.ui.SilentInstallMethod
 import com.apkup.data.ui.UpdateWindowEvaluator
 import com.apkup.data.ui.UpdateWindowMode
@@ -3987,6 +3990,7 @@ private fun SettingsPrimaryOverlaySheets(
 		val autoInstallEnabled = remember(configRefreshKey, shizukuEnabled, rootEnabled) { viewModel.getAutoInstallUpdates() }
 		val autoInstallWifiOnly = remember(configRefreshKey) { viewModel.getAutoInstallWifiOnly() }
 		val autoInstallChargingOnly = remember(configRefreshKey) { viewModel.getAutoInstallChargingOnly() }
+		val autoUpdateDeferMode = remember(configRefreshKey) { viewModel.getAutoUpdateDeferMode() }
 
 		AutomationAndInstallBottomSheet(
 			selectedTabIndex = automationTabIndex,
@@ -4007,6 +4011,7 @@ private fun SettingsPrimaryOverlaySheets(
 			autoInstallEnabled = autoInstallEnabled,
 			autoInstallWifiOnly = autoInstallWifiOnly,
 			autoInstallChargingOnly = autoInstallChargingOnly,
+			autoUpdateDeferMode = autoUpdateDeferMode,
 			onApplyPreset = { preset ->
 				if ((preset == AutomationPreset.BALANCED || preset == AutomationPreset.FULL_AUTO) &&
 					Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -4074,6 +4079,10 @@ private fun SettingsPrimaryOverlaySheets(
 			},
 			onAutoInstallChargingOnlyChanged = { enabled ->
 				viewModel.setAutoInstallChargingOnly(enabled)
+				onRefreshConfig()
+			},
+			onAutoUpdateDeferModeChanged = { mode ->
+				viewModel.setAutoUpdateDeferMode(mode)
 				onRefreshConfig()
 			},
 			onDismiss = { onShowAutomationSheetChange(false) }
@@ -6281,6 +6290,7 @@ private fun AutomationAndInstallBottomSheet(
 	autoInstallEnabled: Boolean,
 	autoInstallWifiOnly: Boolean,
 	autoInstallChargingOnly: Boolean,
+	autoUpdateDeferMode: String = AutoUpdateDeferMode.OFF,
 	onApplyPreset: (AutomationPreset) -> Unit,
 	onToggleBackgroundChecks: (Boolean) -> Unit,
 	onSelectIntervalHours: (Int) -> Unit,
@@ -6295,6 +6305,7 @@ private fun AutomationAndInstallBottomSheet(
 	onAutoInstallChanged: (Boolean) -> Unit,
 	onAutoInstallWifiOnlyChanged: (Boolean) -> Unit,
 	onAutoInstallChargingOnlyChanged: (Boolean) -> Unit,
+	onAutoUpdateDeferModeChanged: (String) -> Unit = {},
 	onDismiss: () -> Unit
 ) {
 	val sheetState = rememberExpandedModalSheetState()
@@ -6821,6 +6832,14 @@ private fun AutomationAndInstallBottomSheet(
 										}
 									)
 								}
+								HorizontalDivider(
+									color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+								)
+								AutoUpdateDeferModeSection(
+									selectedMode = autoUpdateDeferMode,
+									isAccessible = isAccessibleSheet,
+									onSelectMode = onAutoUpdateDeferModeChanged
+								)
 							}
 						}
 					}
@@ -6834,6 +6853,67 @@ private fun AutomationAndInstallBottomSheet(
 					shape = CircleShape
 				) {
 					Text(stringResource(R.string.a11y_close_action))
+				}
+			}
+		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AutoUpdateDeferModeSection(
+	selectedMode: String,
+	isAccessible: Boolean,
+	onSelectMode: (String) -> Unit,
+	modifier: Modifier = Modifier
+) {
+	val normalized = AutoUpdateDeferMode.normalize(selectedMode)
+	val deferOptions = listOf(
+		AutoUpdateDeferMode.OFF to stringResource(R.string.settings_auto_install_defer_off),
+		AutoUpdateDeferMode.FOREGROUND_ONLY to stringResource(R.string.settings_auto_install_defer_foreground),
+		AutoUpdateDeferMode.FOREGROUND_AND_RECENTS to stringResource(R.string.settings_auto_install_defer_recents)
+	)
+	val descriptionText = when (normalized) {
+		AutoUpdateDeferMode.FOREGROUND_ONLY -> stringResource(R.string.settings_auto_install_defer_desc_foreground)
+		AutoUpdateDeferMode.FOREGROUND_AND_RECENTS -> stringResource(R.string.settings_auto_install_defer_desc_recents)
+		else -> stringResource(R.string.settings_auto_install_defer_desc_off)
+	}
+	Column(
+		modifier = modifier.fillMaxWidth(),
+		verticalArrangement = Arrangement.spacedBy(6.dp)
+	) {
+		Text(
+			text = stringResource(R.string.settings_auto_install_defer_title),
+			style = MaterialTheme.typography.bodyMedium,
+			fontWeight = FontWeight.SemiBold
+		)
+		Text(
+			text = descriptionText,
+			style = MaterialTheme.typography.bodySmall,
+			color = MaterialTheme.colorScheme.onSurfaceVariant,
+			modifier = Modifier.semantics {
+				liveRegion = LiveRegionMode.Polite
+			}
+		)
+		SingleChoiceSegmentedButtonRow(
+			modifier = Modifier
+				.fillMaxWidth()
+				.heightIn(min = if (isAccessible) 48.dp else 40.dp)
+		) {
+			deferOptions.forEachIndexed { idx, (mode, label) ->
+				SegmentedButton(
+					selected = normalized == mode,
+					onClick = { onSelectMode(mode) },
+					shape = SegmentedButtonDefaults.itemShape(index = idx, count = deferOptions.size),
+					icon = {}
+				) {
+					Text(
+						text = label,
+						style = MaterialTheme.typography.labelMedium,
+						maxLines = 2,
+						overflow = TextOverflow.Ellipsis,
+						textAlign = TextAlign.Center
+					)
 				}
 			}
 		}

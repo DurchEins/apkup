@@ -1311,6 +1311,77 @@ class SessionInstaller internal constructor(
         }
     }
 
+    /**
+     * Runs a strictly whitelisted, bounded read-only `dumpsys activity <subcommand>` probe
+     * via the active privileged installer (Shizuku or Root) to detect foreground / Recent apps
+     * before a silent background auto-update commits.
+     *
+     * Never accepts arbitrary shell strings; only `"activities"` and `"recents"` are permitted.
+     */
+    open fun queryActivityDumpForDeferGuard(subcommand: String): String? {
+        val safeSub = when (subcommand) {
+            "activities", "recents" -> subcommand
+            else -> return null
+        }
+        if (isShizukuReady()) {
+            val binder = runCatching { Shizuku.getBinder() }.getOrNull() ?: return null
+            val service = runCatching { IShizukuService.Stub.asInterface(binder) }.getOrNull() ?: return null
+            val process = runCatching {
+                service.newProcess(arrayOf("dumpsys", "activity", safeSub), null, null)
+            }.getOrNull() ?: return null
+            return try {
+                runCatching { ParcelFileDescriptor.AutoCloseOutputStream(process.outputStream).close() }
+                val outBuf = StringBuilder()
+                val maxChars = 131_072
+                val outThread = thread(start = true, isDaemon = true, name = "shizuku-dump-out") {
+                    runCatching {
+                        ParcelFileDescriptor.AutoCloseInputStream(process.inputStream)
+                            .bufferedReader()
+                            .use { reader ->
+                                val chunk = CharArray(4096)
+                                var remaining = maxChars
+                                while (true) {
+                                    val read = reader.read(chunk)
+                                    if (read <= 0) break
+                                    if (remaining > 0) {
+                                        val toKeep = minOf(read, remaining)
+                                        outBuf.append(chunk, 0, toKeep)
+                                        remaining -= toKeep
+                                    }
+                                }
+                            }
+                    }
+                }
+                val errThread = thread(start = true, isDaemon = true, name = "shizuku-dump-err") {
+                    runCatching {
+                        ParcelFileDescriptor.AutoCloseInputStream(process.errorStream).use { stream ->
+                            val discard = ByteArray(2048)
+                            while (stream.read(discard) > 0) {
+                                // Drain stderr without unbounded allocation
+                            }
+                        }
+                    }
+                }
+                val exit = awaitProcessExitWithTimeout(
+                    timeoutSeconds = 3L,
+                    destroyFn = { process.destroy() },
+                    waitForFn = { process.waitFor() }
+                )
+                outThread.join(1_000L)
+                errThread.join(500L)
+                if (exit == 0 && outBuf.isNotEmpty()) outBuf.toString() else null
+            } catch (_: Throwable) {
+                null
+            } finally {
+                runCatching { process.destroy() }
+            }
+        }
+        if (isRootReady()) {
+            return rootInstaller.runReadOnlyActivityDump(safeSub)
+        }
+        return null
+    }
+
     private fun awaitProcessExitWithTimeout(
         timeoutSeconds: Long,
         destroyFn: () -> Unit,

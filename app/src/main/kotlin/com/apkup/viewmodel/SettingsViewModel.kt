@@ -134,6 +134,7 @@ class SettingsViewModel(
 			"autoInstallUpdates",
 			"autoInstallWifiOnly",
 			"autoInstallChargingOnly",
+			"autoUpdateDeferMode",
 			"downloadWifiOnly",
 			"downloadChargingOnly",
 			"backgroundCheckWifiOnly",
@@ -1016,6 +1017,12 @@ class SettingsViewModel(
 		}
 	}
 
+	fun getAutoUpdateDeferMode(): String = prefs.readAutoUpdateDeferModeSafe()
+
+	fun setAutoUpdateDeferMode(mode: String) {
+		prefs.autoUpdateDeferMode.put(com.apkup.data.ui.AutoUpdateDeferMode.normalize(mode))
+	}
+
 	fun getBackgroundChecksEnabled() = prefs.enableBackgroundChecks.get()
 	fun getBackgroundCheckIntervalHours(): Int =
 		BackgroundCheckInterval.fromHours(prefs.backgroundCheckIntervalHours.get()).hours
@@ -1135,6 +1142,7 @@ class SettingsViewModel(
 			autoInstallUpdates = prefs.autoInstallUpdates.get(),
 			autoInstallWifiOnly = prefs.autoInstallWifiOnly.get(),
 			autoInstallChargingOnly = prefs.autoInstallChargingOnly.get(),
+			autoUpdateDeferMode = prefs.readAutoUpdateDeferModeSafe(),
 			downloadWifiOnly = prefs.downloadWifiOnly.get(),
 			downloadChargingOnly = prefs.downloadChargingOnly.get(),
 			backgroundCheckWifiOnly = prefs.backgroundCheckWifiOnly.get(),
@@ -1650,6 +1658,9 @@ class SettingsViewModel(
 			prefs.autoInstallUpdates.put(autoInstallEnabled)
 			prefs.autoInstallWifiOnly.put(config.autoInstallWifiOnly ?: true)
 			prefs.autoInstallChargingOnly.put(config.autoInstallChargingOnly ?: true)
+			config.autoUpdateDeferMode?.let { mode ->
+				prefs.autoUpdateDeferMode.put(com.apkup.data.ui.AutoUpdateDeferMode.normalize(mode))
+			}
 			if (!autoInstallEnabled) {
 				workManager?.let { ShizukuAutoUpdateWorker.cancel(it) }
 			}

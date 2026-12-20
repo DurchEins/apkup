@@ -336,6 +336,13 @@
     <string name="settings_auto_install_desc">Updates im Hintergrund automatisch herunterladen und lautlos über Shizuku installieren</string>
     <string name="settings_auto_install_wifi_only">Nur im WLAN</string>
     <string name="settings_auto_install_charging_only">Nur beim Laden</string>
+    <string name="settings_auto_install_defer_title">Geöffnete Apps schützen</string>
+    <string name="settings_auto_install_defer_off">Aus</string>
+    <string name="settings_auto_install_defer_foreground">Vordergrund</string>
+    <string name="settings_auto_install_defer_recents">+ Recents</string>
+    <string name="settings_auto_install_defer_desc_off">Installiert Updates sofort, auch wenn eine App gerade geöffnet ist.</string>
+    <string name="settings_auto_install_defer_desc_foreground">Schiebt das Update auf, solange die App aktiv sichtbar ist, und holt es nach dem Schließen automatisch nach.</string>
+    <string name="settings_auto_install_defer_desc_recents">Schiebt zusätzlich auf, solange die App noch in Zuletzt verwendet liegt (über Shizuku/Root), und holt das Update danach nach.</string>
     <string name="about_github_bento_short_subtitle">Code &amp; Releases</string>
     <string name="about_wiki_bento_title">Hilfe &amp; Wiki</string>
     <string name="about_wiki_bento_subtitle">Anleitungen &amp; FAQ</string>
