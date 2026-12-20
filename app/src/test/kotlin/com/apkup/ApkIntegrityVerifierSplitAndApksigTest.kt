@@ -6,6 +6,7 @@ import com.apkup.util.ApkIntegrityException
 import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.ApksigVerifier
 import com.apkup.util.AppJournal
+import com.apkup.util.VerifiedApkSigners
 import com.apkup.util.VerifiedInstalledAppInfo
 import com.apkup.util.toSha256
 import com.apkup.worker.formatSaveOnlyIntegrityErrorMessage
@@ -398,6 +399,142 @@ class ApkIntegrityVerifierSplitAndApksigTest {
             formatSaveOnlyIntegrityErrorMessage(
                 saveError = "Could not save APK file.",
                 causeMessage = null
+            )
+        )
+    }
+
+    @Test
+    fun `isPlatformAndApksigSignerAgreement accepts exact match and single-signer v3 rotation lineage`() {
+        val unrotated = VerifiedApkSigners(
+            activeSignersSha256 = setOf(keyA.sha256),
+            orderedLineageSha256 = emptyList(),
+            hasMultipleSigners = false,
+            schemeUsed = "v2"
+        )
+        assertTrue(ApkIntegrityVerifier.isPlatformAndApksigSignerAgreement(setOf(keyA.sha256), unrotated))
+
+        val rotated = VerifiedApkSigners(
+            activeSignersSha256 = setOf(keyB.sha256),
+            orderedLineageSha256 = listOf(keyA.sha256, keyB.sha256),
+            hasMultipleSigners = false,
+            schemeUsed = "v3.1"
+        )
+        // PM reports older lineage cert A while apksig reports active rotated cert B (PM lineage empty)
+        assertTrue(
+            ApkIntegrityVerifier.isPlatformAndApksigSignerAgreement(
+                pmBaseSigners = setOf(keyA.sha256),
+                apksigSigners = rotated,
+                pmLineageSigners = emptySet()
+            )
+        )
+        // PM also reports lineage containing both A and B
+        assertTrue(
+            ApkIntegrityVerifier.isPlatformAndApksigSignerAgreement(
+                pmBaseSigners = setOf(keyA.sha256),
+                apksigSigners = rotated,
+                pmLineageSigners = setOf(keyA.sha256, keyB.sha256)
+            )
+        )
+    }
+
+    @Test
+    fun `isPlatformAndApksigSignerAgreement rejects unrotated, outside-lineage, multi-signer, and contradictory disagreements`() {
+        val unrotated = VerifiedApkSigners(
+            activeSignersSha256 = setOf(keyA.sha256),
+            orderedLineageSha256 = emptyList(),
+            hasMultipleSigners = false,
+            schemeUsed = "v2"
+        )
+        assertFalse(ApkIntegrityVerifier.isPlatformAndApksigSignerAgreement(emptySet(), unrotated))
+        assertFalse(ApkIntegrityVerifier.isPlatformAndApksigSignerAgreement(setOf(keyB.sha256), unrotated))
+
+        val rotated = VerifiedApkSigners(
+            activeSignersSha256 = setOf(keyB.sha256),
+            orderedLineageSha256 = listOf(keyA.sha256, keyB.sha256),
+            hasMultipleSigners = false,
+            schemeUsed = "v3.1"
+        )
+        // Outside-lineage cert C must be rejected
+        assertFalse(
+            ApkIntegrityVerifier.isPlatformAndApksigSignerAgreement(
+                pmBaseSigners = setOf(keyC.sha256),
+                apksigSigners = rotated
+            )
+        )
+        // Contradictory PM lineage (non-empty PM lineage missing apksig's active signer B) must be rejected
+        assertFalse(
+            ApkIntegrityVerifier.isPlatformAndApksigSignerAgreement(
+                pmBaseSigners = setOf(keyA.sha256),
+                apksigSigners = rotated,
+                pmLineageSigners = setOf(keyA.sha256)
+            )
+        )
+
+        // Multi-signer disagreement must always be rejected
+        val multi = VerifiedApkSigners(
+            activeSignersSha256 = setOf(keyA.sha256, keyB.sha256),
+            orderedLineageSha256 = listOf(keyA.sha256, keyB.sha256),
+            hasMultipleSigners = true,
+            schemeUsed = "v2"
+        )
+        assertFalse(
+            ApkIntegrityVerifier.isPlatformAndApksigSignerAgreement(
+                pmBaseSigners = setOf(keyA.sha256),
+                apksigSigners = multi
+            )
+        )
+    }
+
+    @Test
+    fun `formatPlatformApksigDisagreementDetail includes scheme, signer prefixes, and lineage counts`() {
+        val apksig = VerifiedApkSigners(
+            activeSignersSha256 = setOf(keyB.sha256),
+            orderedLineageSha256 = listOf(keyA.sha256, keyB.sha256),
+            hasMultipleSigners = false,
+            schemeUsed = "v3.1"
+        )
+        val detail = ApkIntegrityVerifier.formatPlatformApksigDisagreementDetail(
+            baseFileName = "base.apk",
+            pmBaseSigners = setOf(keyC.sha256),
+            apksigSigners = apksig,
+            pmLineageSigners = setOf(keyC.sha256)
+        )
+        assertTrue(detail.contains("scheme=v3.1"))
+        assertTrue(detail.contains("pm=[${keyC.sha256.take(8)}]"))
+        assertTrue(detail.contains("apksig=[${keyB.sha256.take(8)}]"))
+        assertTrue(detail.contains("apksigLineage=2"))
+        assertTrue(detail.contains("pmLineage=1"))
+    }
+
+    @Test
+    fun `rotated v3_1 APK verified on Android 17 SDK 37 yields active rotated signer and agrees with lineage PM signer`() {
+        val lineage = SigningCertificateLineage.Builder(
+            SigningCertificateLineage.SignerConfig.Builder(keyA.key, keyA.cert).build(),
+            SigningCertificateLineage.SignerConfig.Builder(keyB.key, keyB.cert).build()
+        ).setMinSdkVersion(29).build()
+
+        val rotatedBaseV31 = buildSignedRotatedApk(
+            fileName = "rotated_sdk37.apk",
+            packageName = "com.example.sdk37",
+            versionCode = 300,
+            oldKey = keyA,
+            newKey = keyB,
+            lineage = lineage,
+            v31TargetSdk = 33
+        )
+
+        val verified = ApkIntegrityVerifier.verifyStagedApkSetOffline(
+            expectedPackageName = "com.example.sdk37",
+            stagedFiles = listOf(rotatedBaseV31 to null),
+            platformSdkVersion = 37
+        )
+        assertEquals(setOf(keyB.sha256), verified.base.signers.activeSignersSha256)
+        assertEquals(listOf(keyA.sha256, keyB.sha256), verified.base.signers.orderedLineageSha256)
+        assertTrue(
+            ApkIntegrityVerifier.isPlatformAndApksigSignerAgreement(
+                pmBaseSigners = setOf(keyA.sha256),
+                apksigSigners = verified.base.signers,
+                pmLineageSigners = setOf(keyA.sha256, keyB.sha256)
             )
         )
     }

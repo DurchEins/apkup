@@ -312,9 +312,15 @@ object ApkIntegrityVerifier {
                 ApkIntegrityException.Reason.SIGNATURE_MISMATCH
             )
         }
-        if (pmBaseSigners != verifiedBundle.base.signers.activeSignersSha256) {
+        val pmLineageSigners = extractLineageSignersSha256(baseArchiveInfo)
+        if (!isPlatformAndApksigSignerAgreement(pmBaseSigners, verifiedBundle.base.signers, pmLineageSigners)) {
             throw ApkIntegrityException(
-                "Base APK '${baseFile.name}' signature disagreement between PackageManager and apksig",
+                formatPlatformApksigDisagreementDetail(
+                    baseFileName = baseFile.name,
+                    pmBaseSigners = pmBaseSigners,
+                    apksigSigners = verifiedBundle.base.signers,
+                    pmLineageSigners = pmLineageSigners
+                ),
                 ApkIntegrityException.Reason.SIGNATURE_MISMATCH
             )
         }
@@ -535,6 +541,52 @@ object ApkIntegrityVerifier {
             ?.toSet()
             .orEmpty()
         return history + extractActiveSignersSha256(info)
+    }
+
+    /**
+     * Cross-checks the active signer(s) reported by Android's `PackageManager.getPackageArchiveInfo`
+     * against the cryptographically verified `apksig` result.
+     *
+     * Exact set equality always passes. For single-signer v3/v3.1 key rotation, some Android/OEM
+     * builds (e.g. Android 17 / HyperOS 4) may surface a different member of the same rotation
+     * lineage than `apksig` selects for the platform SDK; we allow that ONLY when both single
+     * signers belong to the exact same cryptographically verified `apksig` rotation lineage (and
+     * any non-empty PM lineage also contains `apksig`'s active signer).
+     */
+    internal fun isPlatformAndApksigSignerAgreement(
+        pmBaseSigners: Set<String>,
+        apksigSigners: VerifiedApkSigners,
+        pmLineageSigners: Set<String> = emptySet()
+    ): Boolean {
+        if (pmBaseSigners.isEmpty() || apksigSigners.activeSignersSha256.isEmpty()) return false
+        if (pmBaseSigners == apksigSigners.activeSignersSha256) return true
+        if (apksigSigners.hasMultipleSigners ||
+            pmBaseSigners.size != 1 ||
+            apksigSigners.activeSignersSha256.size != 1
+        ) {
+            return false
+        }
+        val verifiedLineage = apksigSigners.orderedLineageSha256.toSet()
+        if (verifiedLineage.size < 2) return false
+        val bothInVerifiedLineage =
+            pmBaseSigners.all { it in verifiedLineage } &&
+                apksigSigners.activeSignersSha256.all { it in verifiedLineage }
+        if (!bothInVerifiedLineage) return false
+        return pmLineageSigners.isEmpty() ||
+            apksigSigners.activeSignersSha256.all { it in pmLineageSigners }
+    }
+
+    internal fun formatPlatformApksigDisagreementDetail(
+        baseFileName: String,
+        pmBaseSigners: Set<String>,
+        apksigSigners: VerifiedApkSigners,
+        pmLineageSigners: Set<String>
+    ): String {
+        val pmSummary = pmBaseSigners.sorted().joinToString(",") { it.take(8) }
+        val apksigSummary = apksigSigners.activeSignersSha256.sorted().joinToString(",") { it.take(8) }
+        return "Base APK '$baseFileName' signature disagreement between PackageManager and apksig " +
+            "(scheme=${apksigSigners.schemeUsed}, pm=[$pmSummary], apksig=[$apksigSummary], " +
+            "apksigLineage=${apksigSigners.orderedLineageSha256.size}, pmLineage=${pmLineageSigners.size})"
     }
 
     private fun getArchivePackageInfoCompat(pm: PackageManager, apkFile: File): PackageInfo? = runCatching {
