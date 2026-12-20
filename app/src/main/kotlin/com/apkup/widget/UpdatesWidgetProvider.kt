@@ -14,7 +14,7 @@ import com.apkup.R
 import com.apkup.data.ui.CachedUpdateSnapshot
 import com.apkup.prefs.Prefs
 import com.apkup.prefs.TinkSecurePrefsBackend
-import com.apkup.ui.activity.MainActivity
+import com.apkup.ui.activity.NotificationActionTrampolineActivity
 import com.apkup.util.UpdatesNotification
 import com.apkup.worker.UpdatesWorker
 import org.koin.java.KoinJavaComponent
@@ -93,13 +93,10 @@ class UpdatesWidgetProvider : AppWidgetProvider() {
                 context.getString(R.string.widget_updates_tap_to_check)
             }
 
-            val openIntent = Intent(context, MainActivity::class.java).apply {
-                setPackage(context.packageName)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            val openIntent = NotificationActionTrampolineActivity.createIntent(
+                context = context,
                 action = UpdatesNotification.UpdateAction
-            }
+            )
             val openPendingIntent = PendingIntent.getActivity(
                 context,
                 10,

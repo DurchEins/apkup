@@ -45,6 +45,12 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay" />
         <activity
+            android:name=".ui.activity.NotificationActionTrampolineActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity
             android:name=".ui.activity.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
