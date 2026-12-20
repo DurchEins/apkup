@@ -195,6 +195,14 @@ class ApkUpAppFunctionExecutor(
             ?: throw ApkUpAgentException.NotFound(
                 "No pending update found for $cleanPkg."
             )
+        val isCurrentlyInstalled = installedApps?.any {
+            it.packageName == cleanPkg && !it.isWatchedOnly && it.versionCode >= 0L
+        } == true
+        if (candidate.isWatchedApp() || !isCurrentlyInstalled) {
+            throw ApkUpAgentException.Denied(
+                "Watchlist or uninstalled apps ($cleanPkg) cannot be installed via automation; open ApkUp to perform the initial installation manually."
+            )
+        }
         if (!candidate.isMeaningfulVersionUpgrade()) {
             throw ApkUpAgentException.InvalidArgument("Cached candidate for $cleanPkg is not a valid upgrade.")
         }
