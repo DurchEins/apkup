@@ -1206,6 +1206,35 @@ fun CheckNotificationIntent(
     }
 }
 
+internal fun handlePackageChangeAction(
+    action: String,
+    packageName: String,
+    isReplacing: Boolean,
+    onInvalidateIconCache: (String) -> Unit,
+    onPackageUninstalled: (String) -> Unit,
+    onPackageExternallyUpdated: (String) -> Unit,
+    onRefreshApps: () -> Unit
+) {
+    when (action) {
+        Intent.ACTION_PACKAGE_REMOVED -> {
+            if (isReplacing) return
+            onInvalidateIconCache(packageName)
+            onPackageUninstalled(packageName)
+            onRefreshApps()
+        }
+        Intent.ACTION_PACKAGE_REPLACED -> {
+            onInvalidateIconCache(packageName)
+            onPackageExternallyUpdated(packageName)
+            onRefreshApps()
+        }
+        Intent.ACTION_PACKAGE_ADDED -> {
+            if (!isReplacing) {
+                onRefreshApps()
+            }
+        }
+    }
+}
+
 @Composable
 private fun PackageChangeListener(
     appsViewModel: AppsViewModel,
@@ -1219,22 +1248,15 @@ private fun PackageChangeListener(
                 val pkg = intent.data?.schemeSpecificPart?.trim().orEmpty()
                 if (pkg.isEmpty()) return
                 val isReplacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
-                when (action) {
-                    Intent.ACTION_PACKAGE_REMOVED -> {
-                        if (isReplacing) return
-                        updatesViewModel.onPackageUninstalled(pkg)
-                        appsViewModel.refresh(false)
-                    }
-                    Intent.ACTION_PACKAGE_REPLACED -> {
-                        updatesViewModel.onPackageExternallyUpdated(pkg)
-                        appsViewModel.refresh(false)
-                    }
-                    Intent.ACTION_PACKAGE_ADDED -> {
-                        if (!isReplacing) {
-                            appsViewModel.refresh(false)
-                        }
-                    }
-                }
+                handlePackageChangeAction(
+                    action = action,
+                    packageName = pkg,
+                    isReplacing = isReplacing,
+                    onInvalidateIconCache = { com.apkup.util.invalidateAppIconCache(context, it) },
+                    onPackageUninstalled = { updatesViewModel.onPackageUninstalled(it) },
+                    onPackageExternallyUpdated = { updatesViewModel.onPackageExternallyUpdated(it) },
+                    onRefreshApps = { appsViewModel.refresh(false) }
+                )
             }
         }
         val filter = android.content.IntentFilter().apply {
