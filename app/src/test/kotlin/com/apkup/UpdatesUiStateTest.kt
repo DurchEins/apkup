@@ -367,6 +367,260 @@ class UpdatesUiStateTest {
     }
 
     @Test
+    fun parseReleaseDateMillisSupportsAllElevenFormatsNumericAndInvalidInputs() {
+        val expectedInstant = java.time.Instant.parse("2026-11-13T18:30:45Z").toEpochMilli()
+        val expectedOffset = java.time.OffsetDateTime.parse("2026-11-13T20:30:45+02:00").toInstant().toEpochMilli()
+        val expectedDateTime = java.time.LocalDateTime.of(2026, 11, 13, 18, 30, 45)
+            .atZone(java.time.ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+        val expectedDate = java.time.LocalDate.of(2026, 11, 13)
+            .atStartOfDay(java.time.ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+
+        // 1. ISO_INSTANT
+        assertEquals(expectedInstant, com.apkup.ui.screen.parseReleaseDateMillis("2026-11-13T18:30:45Z"))
+        // 2. ISO_OFFSET_DATE_TIME
+        assertEquals(expectedOffset, com.apkup.ui.screen.parseReleaseDateMillis("2026-11-13T20:30:45+02:00"))
+        // 3. ISO_LOCAL_DATE_TIME
+        assertEquals(expectedDateTime, com.apkup.ui.screen.parseReleaseDateMillis("2026-11-13T18:30:45"))
+        // 4. yyyy-MM-dd HH:mm:ss
+        assertEquals(expectedDateTime, com.apkup.ui.screen.parseReleaseDateMillis("2026-11-13 18:30:45"))
+        // 5. ISO_LOCAL_DATE
+        assertEquals(expectedDate, com.apkup.ui.screen.parseReleaseDateMillis("2026-11-13"))
+        // 6. MMM d, yyyy (English)
+        assertEquals(expectedDate, com.apkup.ui.screen.parseReleaseDateMillis("Nov 13, 2026"))
+        // 7. MMMM d, yyyy (English)
+        assertEquals(expectedDate, com.apkup.ui.screen.parseReleaseDateMillis("November 13, 2026"))
+        // 8. d MMM yyyy (English)
+        assertEquals(expectedDate, com.apkup.ui.screen.parseReleaseDateMillis("13 Nov 2026"))
+        // 9. d. MMM yyyy (German)
+        assertEquals(expectedDate, com.apkup.ui.screen.parseReleaseDateMillis("13. Nov. 2026"))
+        // 10. d. MMMM yyyy (German)
+        assertEquals(expectedDate, com.apkup.ui.screen.parseReleaseDateMillis("13. November 2026"))
+        // 11. dd.MM.yyyy (German)
+        assertEquals(expectedDate, com.apkup.ui.screen.parseReleaseDateMillis("13.11.2026"))
+
+        // Numeric timestamps (epoch seconds & epoch milliseconds) and surrounding whitespace
+        assertEquals(1_763_058_645_000L, com.apkup.ui.screen.parseReleaseDateMillis(" 1763058645 "))
+        assertEquals(1_763_058_645_123L, com.apkup.ui.screen.parseReleaseDateMillis("1763058645123"))
+
+        // Invalid inputs: empty, blank, trailing characters, calendar-invalid date, garbage
+        assertEquals(0L, com.apkup.ui.screen.parseReleaseDateMillis(""))
+        assertEquals(0L, com.apkup.ui.screen.parseReleaseDateMillis("   "))
+        assertEquals(0L, com.apkup.ui.screen.parseReleaseDateMillis("2026-11-13 extra"))
+        assertEquals(0L, com.apkup.ui.screen.parseReleaseDateMillis("2026-11-13T18:30:45Z trailing"))
+        assertEquals(0L, com.apkup.ui.screen.parseReleaseDateMillis("2026-02-30"))
+        assertEquals(0L, com.apkup.ui.screen.parseReleaseDateMillis("not-a-date"))
+    }
+
+    @Test
+    fun effectiveReleaseDateMillisFallsBackToAlternativeUpdatesAndSortNameBreaksTies() {
+        val expectedNov12 = java.time.LocalDate.of(2026, 11, 12)
+            .atStartOfDay(java.time.ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+
+        val withCalendarInvalidPrimary = update.copy(
+            name = "Fallback App",
+            packageName = "org.example.fallback",
+            updatedOn = "2026-02-30",
+            alternativeUpdates = listOf(
+                update.copy(source = com.apkup.data.ui.GitHubSource, updatedOn = "10.11.2026"),
+                update.copy(source = com.apkup.data.ui.ApkMirrorSource, updatedOn = "Nov 12, 2026")
+            )
+        )
+        assertEquals(expectedNov12, com.apkup.ui.screen.effectiveReleaseDateMillis(withCalendarInvalidPrimary))
+
+        val tieZulu = update.copy(
+            name = "zulu tool",
+            packageName = "org.example.zulu",
+            updatedOn = "12.11.2026"
+        )
+        val tieBlankName = update.copy(
+            name = "   ",
+            packageName = "com.example.alpha",
+            updatedOn = "2026-11-12"
+        )
+        val tieBravo = update.copy(
+            name = "  Bravo App ",
+            packageName = "org.example.bravo",
+            updatedOn = "12 Nov 2026"
+        )
+        val sorted = com.apkup.ui.screen.filterAndSortUpdates(
+            updates = listOf(tieZulu, withCalendarInvalidPrimary, tieBlankName, tieBravo),
+            selectedSourceFilter = null,
+            searchQuery = "",
+            sortOrder = com.apkup.ui.screen.UpdatesSortOrder.RELEASE_DATE
+        )
+        assertEquals(
+            listOf(
+                "org.example.bravo",
+                "com.example.alpha",
+                "org.example.fallback",
+                "org.example.zulu"
+            ),
+            sorted.map { it.packageName }
+        )
+    }
+
+    @Test
+    fun releaseDateSortRegressionAndBeforeAfterBenchmarkWithManyUpdates() {
+        val legacyDateFormatters = listOf(
+            java.time.format.DateTimeFormatter.ISO_LOCAL_DATE,
+            java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("MMMM d, yyyy", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("d. MMM yyyy", java.util.Locale.GERMAN),
+            java.time.format.DateTimeFormatter.ofPattern("d. MMMM yyyy", java.util.Locale.GERMAN),
+            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy", java.util.Locale.GERMAN)
+        )
+        val legacyDateTimeFormatters = listOf(
+            java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME,
+            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+        )
+
+        fun legacyParseReleaseDateMillis(raw: String): Long {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) return 0L
+            trimmed.toLongOrNull()?.let { numeric ->
+                return if (numeric > 1_000_000_000_000L) numeric else numeric * 1_000L
+            }
+            runCatching { java.time.Instant.parse(trimmed).toEpochMilli() }.getOrNull()?.let { return it }
+            runCatching { java.time.OffsetDateTime.parse(trimmed).toInstant().toEpochMilli() }.getOrNull()?.let { return it }
+            for (formatter in legacyDateTimeFormatters) {
+                runCatching {
+                    java.time.LocalDateTime.parse(trimmed, formatter)
+                        .atZone(java.time.ZoneOffset.UTC)
+                        .toInstant()
+                        .toEpochMilli()
+                }.getOrNull()?.let { return it }
+            }
+            for (formatter in legacyDateFormatters) {
+                runCatching {
+                    java.time.LocalDate.parse(trimmed, formatter)
+                        .atStartOfDay(java.time.ZoneOffset.UTC)
+                        .toInstant()
+                        .toEpochMilli()
+                }.getOrNull()?.let { return it }
+            }
+            return 0L
+        }
+
+        fun legacyEffectiveReleaseDateMillis(item: AppUpdate): Long =
+            legacyParseReleaseDateMillis(item.updatedOn).takeIf { it > 0L }
+                ?: item.alternativeUpdates.maxOfOrNull { legacyParseReleaseDateMillis(it.updatedOn) }
+                ?: 0L
+
+        fun legacySortByReleaseDate(items: List<AppUpdate>): List<AppUpdate> =
+            items.sortedWith(
+                compareByDescending<AppUpdate> { legacyEffectiveReleaseDateMillis(it) }
+                    .thenBy { it.name.trim().ifEmpty { it.packageName }.lowercase() }
+            )
+
+        val sampleDates = listOf(
+            "10.11.2026",
+            "13. November 2026",
+            "11. Nov. 2026",
+            "12 Nov 2026",
+            "November 14, 2026",
+            "Nov 15, 2026",
+            "2026-11-16",
+            "2026-11-17 12:00:00",
+            "2026-11-18T08:15:00",
+            "2026-11-19T10:00:00+01:00",
+            "2026-11-20T09:00:00Z",
+            "1763058645",
+            "invalid date",
+            "2026-11-13 extra",
+            "2026-02-30"
+        )
+        val updates = (0 until 80).map { index ->
+            val primaryDate = sampleDates[index % sampleDates.size]
+            val alts = if (index % 5 == 0) {
+                listOf(
+                    update.copy(
+                        source = com.apkup.data.ui.GitHubSource,
+                        updatedOn = sampleDates[(index + 3) % sampleDates.size]
+                    )
+                )
+            } else {
+                emptyList()
+            }
+            AppUpdate(
+                name = if (index % 11 == 0) "" else "App ${(80 - index).toString().padStart(2, '0')}",
+                packageName = "org.example.app${index.toString().padStart(3, '0')}",
+                version = "2.$index",
+                oldVersion = "1.$index",
+                versionCode = 200L + index,
+                oldVersionCode = 100L + index,
+                source = PlaySource,
+                updatedOn = primaryDate,
+                alternativeUpdates = alts
+            )
+        }
+
+        val expectedOrder = legacySortByReleaseDate(updates)
+        val actualOrder = com.apkup.ui.screen.filterAndSortUpdates(
+            updates = updates,
+            selectedSourceFilter = null,
+            searchQuery = "",
+            sortOrder = com.apkup.ui.screen.UpdatesSortOrder.RELEASE_DATE
+        )
+        assertEquals(expectedOrder.map { it.packageName }, actualOrder.map { it.packageName })
+
+        // Verify stability across repeated runs
+        val repeatedOrder = com.apkup.ui.screen.filterAndSortUpdates(
+            updates = updates,
+            selectedSourceFilter = null,
+            searchQuery = "",
+            sortOrder = com.apkup.ui.screen.UpdatesSortOrder.RELEASE_DATE
+        )
+        assertEquals(actualOrder.map { it.packageName }, repeatedOrder.map { it.packageName })
+
+        // Warm-up JVM JIT before timing
+        repeat(10) {
+            legacySortByReleaseDate(updates)
+            com.apkup.ui.screen.filterAndSortUpdates(
+                updates = updates,
+                selectedSourceFilter = null,
+                searchQuery = "",
+                sortOrder = com.apkup.ui.screen.UpdatesSortOrder.RELEASE_DATE
+            )
+        }
+
+        val iterations = 100
+        val legacyStartNanos = System.nanoTime()
+        repeat(iterations) {
+            legacySortByReleaseDate(updates)
+        }
+        val legacyElapsedNanos = System.nanoTime() - legacyStartNanos
+
+        val optimizedStartNanos = System.nanoTime()
+        repeat(iterations) {
+            com.apkup.ui.screen.filterAndSortUpdates(
+                updates = updates,
+                selectedSourceFilter = null,
+                searchQuery = "",
+                sortOrder = com.apkup.ui.screen.UpdatesSortOrder.RELEASE_DATE
+            )
+        }
+        val optimizedElapsedNanos = System.nanoTime() - optimizedStartNanos
+
+        println(
+            "RELEASE_DATE sort benchmark (${updates.size} updates x $iterations iterations): " +
+                "before=${legacyElapsedNanos / 1_000_000.0}ms, " +
+                "after=${optimizedElapsedNanos / 1_000_000.0}ms, " +
+                "speedup=${"%.2f".format(legacyElapsedNanos.toDouble() / optimizedElapsedNanos.coerceAtLeast(1L))}x"
+        )
+        assertTrue(
+            "Expected optimized sort (${optimizedElapsedNanos}ns) to be faster than legacy (${legacyElapsedNanos}ns)",
+            optimizedElapsedNanos < legacyElapsedNanos
+        )
+    }
+
+    @Test
     fun `filterAndSortInstalledApps supports search quick filter and all sort orders`() {
         val playNew = com.apkup.data.ui.AppInstalled(
             name = "Alpha Notes",
