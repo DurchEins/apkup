@@ -4997,9 +4997,24 @@ p {
 
   /* 8b. Table Safe Column Highlight */
   .kao-col-safe-th {
-    cursor: pointer;
     transition-property: color, background-color;
     transition-duration: 150ms;
+  }
+
+  .kao-col-safe-th .dt-col-toggle {
+    display: inline-flex;
+    align-items: center;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+    border-radius: 6px;
   }
 
   .kao-table.is-col-safe-hl th:nth-child(3),

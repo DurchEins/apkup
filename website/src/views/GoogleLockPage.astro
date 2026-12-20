@@ -343,7 +343,7 @@ const lockSchema = {
           columns={[
             { label: gl.compareThScenario },
             { label: gl.compareThLocked },
-            { label: gl.compareThSafe, class: 'kao-col-safe-th', id: 'kao-col-safe-th' },
+            { label: gl.compareThSafe, class: 'kao-col-safe-th', id: 'kao-col-safe-th', toggleButton: true },
           ]}
           rows={gl.compareRows.map((r, i) => ({
             class: i < 2 ? 'kao-row-warn' : 'kao-row-safe',
@@ -780,10 +780,29 @@ const lockSchema = {
       var table = document.getElementById('kao-compare-table');
       var safeHeader = document.getElementById('kao-col-safe-th');
       if (!table || !safeHeader) return;
+      var toggleBtn = safeHeader.querySelector('button.dt-col-toggle') || safeHeader.querySelector('button');
+      if (!toggleBtn) return;
 
-      safeHeader.addEventListener('mouseenter', function () { table.classList.add('is-col-safe-hl'); });
-      safeHeader.addEventListener('mouseleave', function () { table.classList.remove('is-col-safe-hl'); });
-      safeHeader.addEventListener('click', function () { table.classList.toggle('is-col-safe-hl'); });
+      var isPinned = false;
+      var isHovered = false;
+
+      function syncHighlight() {
+        table.classList.toggle('is-col-safe-hl', isPinned || isHovered);
+        toggleBtn.setAttribute('aria-pressed', isPinned ? 'true' : 'false');
+      }
+
+      safeHeader.addEventListener('mouseenter', function () {
+        isHovered = true;
+        syncHighlight();
+      });
+      safeHeader.addEventListener('mouseleave', function () {
+        isHovered = false;
+        syncHighlight();
+      });
+      toggleBtn.addEventListener('click', function () {
+        isPinned = !isPinned;
+        syncHighlight();
+      });
     }
 
     function initAnchorHighlightFlash() {
@@ -1681,9 +1700,24 @@ const lockSchema = {
 
   /* 8b. Table Safe Column Highlight */
   .kao-col-safe-th {
-    cursor: pointer;
     transition-property: color, background-color;
     transition-duration: 150ms;
+  }
+
+  .kao-col-safe-th .dt-col-toggle {
+    display: inline-flex;
+    align-items: center;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+    border-radius: 6px;
   }
 
   .kao-table.is-col-safe-hl th:nth-child(3),
