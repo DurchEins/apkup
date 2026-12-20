@@ -436,6 +436,7 @@ function auditHtmlFiles() {
 
     const btnRegex = /<button\b([^>]*)>([\s\S]*?)<\/button>/gi;
     let bm;
+    let sawSha256CopyBtn = false;
     while ((bm = btnRegex.exec(html)) !== null) {
       const attrs = bm[1];
       const text = stripTags(bm[2]);
@@ -452,6 +453,14 @@ function auditHtmlFiles() {
           );
         }
       }
+      if (/\bid="copy-sha256-btn"/i.test(attrs)) {
+        sawSha256CopyBtn = true;
+        if (!ariaLabelValue || ariaLabelValue.length <= text.length) {
+          errors.push(
+            `${rel}: #copy-sha256-btn must have a descriptive aria-label longer than its visible text ("${text}") (WCAG 2.4.6)`
+          );
+        }
+      }
       if (/\bid="showcase-zoom-btn"/i.test(attrs)) {
         const activeImgMatch =
           bm[2].match(/<span\b[^>]*\bclass="[^"]*\bis-active\b[^"]*"[^>]*>[\s\S]*?<img\b[^>]*\balt="([^"]*)"/i) ||
@@ -463,6 +472,9 @@ function auditHtmlFiles() {
           );
         }
       }
+    }
+    if (/(?:^|\/)downloads\/index\.html$/i.test(rel) && !sawSha256CopyBtn) {
+      errors.push(`${rel}: Downloads page missing #copy-sha256-btn button`);
     }
 
     // Check unlabelled visible inputs/textareas and hidden (.sr-only) labels on visible fields
