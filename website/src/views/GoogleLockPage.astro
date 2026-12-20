@@ -1028,17 +1028,14 @@ const lockSchema = {
     width: 32px;
     height: 32px;
     border-radius: 9px;
-    background: rgba(239, 68, 68, 0.16);
-    color: #f87171;
+    border: 1px solid var(--danger);
+    background: var(--danger-soft);
+    color: var(--danger);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     font-size: 0.78rem;
     font-weight: 700;
-  }
-
-  :global([data-theme='light']) .sl-num-danger {
-    color: #b91c1c;
   }
 
   .sl-step-title {
@@ -1281,9 +1278,13 @@ const lockSchema = {
 
   #kao-steps-list .sl-num {
     position: relative;
-    border: none;
+    border: 1px solid var(--danger);
     cursor: pointer;
     flex-shrink: 0;
+  }
+
+  :global([data-a11y='true']) #kao-steps-list .sl-num {
+    border-width: 1.5px;
   }
 
   #kao-steps-list .sl-num-check {
@@ -1301,12 +1302,9 @@ const lockSchema = {
   }
 
   #kao-steps-list li.is-done .sl-num {
-    background: rgba(34, 197, 94, 0.18);
-    color: #4ade80;
-  }
-
-  :global([data-theme='light']) #kao-steps-list li.is-done .sl-num {
-    color: #166534;
+    border-color: var(--tertiary);
+    background: var(--tertiary-soft);
+    color: var(--tertiary-soft-ink);
   }
 
   #kao-steps-list li.is-done .sl-num-text {
