@@ -352,6 +352,40 @@ class CodebergRepositoryTest {
     }
 
     @Test
+    fun parseRepoUrlStripsGitLabSubpathMarkersAndGitCutoffsWhilePreservingEdgeCases() {
+        val classicSubpaths = listOf(
+            "https://gitlab.com/fdroid/fdroidclient/tree/master" to "fdroid/fdroidclient",
+            "https://gitlab.com/fdroid/fdroidclient/blob/main/README.md" to "fdroid/fdroidclient",
+            "https://gitlab.com/fdroid/fdroidclient/tags" to "fdroid/fdroidclient",
+            "https://gitlab.com/fdroid/fdroidclient/issues" to "fdroid/fdroidclient",
+            "https://gitlab.com/fdroid/fdroidclient/commits" to "fdroid/fdroidclient",
+            "https://gitlab.com/fdroid/fdroidclient/merge_requests" to "fdroid/fdroidclient",
+            "https://gitlab.com/fdroid/fdroidclient/wiki" to "fdroid/fdroidclient",
+            "https://gitlab.com/fdroid/fdroidclient/archive" to "fdroid/fdroidclient",
+            "https://invent.kde.org/group/subgroup/project/tree/main" to "group/subgroup/project",
+            "https://gitlab.com/Owner/App/TREE/main" to "Owner/App",
+            "https://gitlab.com/Owner/App.GIT/tags" to "Owner/App",
+            "https://gitlab.com/group/app.git/tree/master" to "group/app",
+            "https://gitlab.com/group/sub/app.git/custom/path" to "group/sub/app",
+            "https://gitlab.com/org/wiki" to "org/wiki",
+            "https://gitlab.com/org/tags" to "org/tags",
+            "https://gitlab.com/org/releases" to "org/releases",
+            "https://gitlab.com/tree/app" to "tree/app",
+            "https://gitlab.com/org/sub/wiki/app/-/releases" to "org/sub/wiki/app"
+        )
+        for ((url, expectedRepo) in classicSubpaths) {
+            val parsed = RepoMappingManager.parseRepoUrlStatic(url)
+            assertNotNull("Expected valid GitLab binding for $url", parsed)
+            assertEquals("gitlab", parsed!!.type)
+            assertEquals("Unexpected repo for $url", expectedRepo, parsed.repo)
+        }
+
+        // Invalid short or empty-after-.git paths must be rejected
+        assertNull(RepoMappingManager.parseRepoUrlStatic("https://gitlab.com/onlyowner/-/tree/master"))
+        assertNull(RepoMappingManager.parseRepoUrlStatic("https://gitlab.com/org/.git/tree/main"))
+    }
+
+    @Test
     fun parseRepoUrlPreservesAllowedLanPortAndRejectsPortWhenLanDisallowed() {
         val rejected = RepoMappingManager.parseRepoUrlStatic(
             input = "https://git.home.lan:8443/team/app",

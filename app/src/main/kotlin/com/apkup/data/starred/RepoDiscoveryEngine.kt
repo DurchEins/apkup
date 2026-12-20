@@ -1,6 +1,7 @@
 package com.apkup.data.starred
 
 import com.apkup.data.repomapping.RepoBinding
+import com.apkup.repository.RepoHostValidator
 import com.apkup.util.ApkIntegrityVerifier
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
@@ -122,21 +123,6 @@ object RepoDiscoveryEngine {
     )
     private const val MAX_APK_FILENAME_LENGTH = 256
     private val GENERIC_LOCAL_REPO_NAMES = setOf("app", "apps", "android", "mobile", "client", "manager")
-    private val REPO_SUBPATH_MARKERS = setOf(
-        "tree",
-        "blob",
-        "src",
-        "raw",
-        "commits",
-        "commit",
-        "releases",
-        "tags",
-        "issues",
-        "pulls",
-        "merge_requests",
-        "wiki",
-        "archive"
-    )
     private val ANDROID_HINT_KEYWORDS = setOf(
         "android",
         "apk",
@@ -511,7 +497,7 @@ object RepoDiscoveryEngine {
                 dashIndex
             } else {
                 segments.withIndex()
-                    .firstOrNull { (idx, seg) -> idx >= 2 && seg in REPO_SUBPATH_MARKERS }
+                    .firstOrNull { (idx, seg) -> idx >= 2 && seg in RepoHostValidator.REPO_SUBPATH_MARKERS }
                     ?.index
                     ?: segments.size
             }
