@@ -69,7 +69,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -226,6 +225,7 @@ class DownloadCoordinator(
     private val installStateLock = Any()
     private val pendingInstalls = ConcurrentHashMap<Int, PreparedInstallTask>()
     private val installQueueSignal = Channel<Unit>(Channel.CONFLATED)
+    private val downloadQueueSignal = Channel<Unit>(Channel.CONFLATED)
     private var activeInstallJob: Job? = null
     private var activeInstallTaskId: Int? = null
     private val installExecutionMutex = Mutex()
@@ -474,6 +474,9 @@ class DownloadCoordinator(
                 publishFailedUpdates()
             }
             publishActiveTasks()
+            if (newlyScheduled.isNotEmpty()) {
+                downloadQueueSignal.trySend(Unit)
+            }
         }
 
         if (newlyScheduled.isEmpty()) return
@@ -495,6 +498,7 @@ class DownloadCoordinator(
         saveOnlyTaskIds.remove(id)
         removeTask(id)
         installQueueSignal.trySend(Unit)
+        downloadQueueSignal.trySend(Unit)
         refreshNotification(force = true)
 
         scope.launch {
@@ -530,6 +534,7 @@ class DownloadCoordinator(
             copy
         }
         installQueueSignal.trySend(Unit)
+        downloadQueueSignal.trySend(Unit)
         scope.launch {
             downloader.cancelAll()
             for (id in ids) {
@@ -662,6 +667,7 @@ class DownloadCoordinator(
             publishActiveTasks()
         }
         installQueueSignal.trySend(Unit)
+        downloadQueueSignal.trySend(Unit)
         return allIds to failedUpdates.size
     }
 
@@ -731,6 +737,7 @@ class DownloadCoordinator(
             synchronized(enqueueLock) {
                 isDraining.set(true)
             }
+            downloadQueueSignal.tryReceive()
             foregroundPromoterRef.set(onForegroundNotification)
             try {
                 coroutineScope {
@@ -746,43 +753,53 @@ class DownloadCoordinator(
                                 }
                             }
                             for (update in toLaunch) {
-                                val job = launch(Dispatchers.IO) {
+                                val job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
                                     val prepared = executeDownloadAndVerify(update)
                                     if (prepared != null) {
                                         enqueuePreparedInstall(prepared)
                                     }
                                 }
-                                activeDownloadJobs[update.id] = job
-                                job.invokeOnCompletion {
-                                    activeDownloadJobs.remove(update.id, job)
+                                val shouldStart = synchronized(enqueueLock) {
+                                    if (activeTasks.containsKey(update.id)) {
+                                        activeDownloadJobs[update.id] = job
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                if (shouldStart) {
+                                    job.invokeOnCompletion {
+                                        activeDownloadJobs.remove(update.id, job)
+                                        downloadQueueSignal.trySend(Unit)
+                                    }
+                                    job.start()
+                                } else {
+                                    job.cancel()
                                 }
                             }
                             refreshNotification(force = true)
 
-                            val runningJobs = activeDownloadJobs.values.toList()
-                            if (runningJobs.isEmpty()) {
-                                val (activeInstall, hasPending) = synchronized(installStateLock) {
-                                    activeInstallJob to pendingInstalls.isNotEmpty()
-                                }
-                                if (activeTasks.isEmpty() && !hasPending) {
-                                    activeInstall?.join()
-                                    val shouldExit = synchronized(enqueueLock) {
-                                        if (activeTasks.isEmpty() && pendingInstalls.isEmpty()) {
-                                            isDraining.set(false)
-                                            true
-                                        } else {
-                                            false
-                                        }
+                            var shouldExit = false
+                            var hasUndispatchedTasks = false
+                            synchronized(enqueueLock) {
+                                synchronized(installStateLock) {
+                                    hasUndispatchedTasks = taskOrder.any { id ->
+                                        id !in dispatchedTaskIds && knownUpdatesById.containsKey(id)
                                     }
-                                    if (shouldExit) break
-                                } else {
-                                    _activeTasksFlow.first { tasks ->
-                                        tasks.isEmpty() || tasks.keys.any { it !in dispatchedTaskIds }
+                                    val canExit = !hasUndispatchedTasks &&
+                                        activeDownloadJobs.isEmpty() &&
+                                        activeTasks.isEmpty() &&
+                                        pendingInstalls.isEmpty() &&
+                                        activeInstallJob == null
+                                    if (canExit) {
+                                        isDraining.set(false)
+                                        shouldExit = true
                                     }
                                 }
-                            } else {
-                                runningJobs.forEach { it.join() }
                             }
+                            if (shouldExit) break
+                            if (hasUndispatchedTasks) continue
+                            downloadQueueSignal.receive()
                         }
                     } finally {
                         installLoopJob.cancel()
@@ -858,6 +875,7 @@ class DownloadCoordinator(
                         activeInstallTaskId = null
                     }
                 }
+                downloadQueueSignal.trySend(Unit)
             }
         }
     }
@@ -1637,6 +1655,7 @@ class DownloadCoordinator(
             activeTasks.remove(id)
             taskOrder.remove(id)
             publishActiveTasks()
+            downloadQueueSignal.trySend(Unit)
         }
         if (activeTasks.isEmpty()) {
             runCatching { notificationManager.cancel() }
