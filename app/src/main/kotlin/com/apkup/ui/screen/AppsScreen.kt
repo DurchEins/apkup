@@ -197,7 +197,6 @@ import com.apkup.ui.component.LoadingImageApp
 import com.apkup.ui.component.UpdateHistoryBottomSheet
 import com.apkup.ui.component.rememberCollapsibleHeaderState
 import com.apkup.util.SnackBar
-import com.apkup.util.canUninstallPackage
 import com.apkup.util.openAppInPlayStore
 import com.apkup.util.openAppSystemSettings
 import com.apkup.util.openUrl
@@ -2249,7 +2248,7 @@ private fun AppActionsBottomSheet(
 					)
 
 					// 2b. Direct Uninstall (Issue #34)
-					if (!app.isSystemApp && context.canUninstallPackage(app.packageName)) {
+					if (!app.isSystemApp && app.canUninstall) {
 						AppSheetActionRow(
 							title = stringResource(R.string.action_uninstall_app),
 							titleColor = MaterialTheme.colorScheme.error,

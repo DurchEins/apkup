@@ -22,6 +22,7 @@ import com.apkup.data.ui.UpdateCheckResult
 import com.apkup.data.ui.combineSourceResults
 import com.apkup.data.ui.getPackageNames
 import com.apkup.data.ui.isMeaningfulVersionUpgrade
+import com.apkup.data.ui.isWatchedApp
 import com.apkup.data.ui.toAppUpdate
 import com.apkup.data.ui.toCachedDto
 import com.apkup.prefs.Prefs
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class UpdatesRepository(
@@ -190,7 +192,7 @@ class UpdatesRepository(
             val pinnedSources = prefs.readPinnedAppSourcesSafe()
             val normalizedPriorityOrder = SourcePriorityKeys.normalizeOrder(prefs.readSourcePriorityOrderSafe())
             val normalizedPriorityScores = buildSourcePriorityScoreMap(normalizedPriorityOrder)
-            val shortHashesByPackage = appsToCheck.associate { it.packageName to it.shortSha256 }
+            val appsByPackage = appsToCheck.associateBy { it.packageName }
             val prioritySelector: (AppUpdate) -> Int = { candidate ->
                 computeUpdateSourcePriority(
                     update = candidate,
@@ -232,9 +234,37 @@ class UpdatesRepository(
                     allCandidates = filteredResults.flatMap { it.updates },
                     sourcePriority = prioritySelector
                 ).map { update ->
-                    val shortHash = shortHashesByPackage[update.packageName].orEmpty()
-                    if (shortHash.isNotEmpty() && update.installedShortSha256.isEmpty()) {
-                        update.copy(installedShortSha256 = shortHash)
+                    val installed = appsByPackage[update.packageName]
+                    val shortHash = installed?.shortSha256.orEmpty()
+                    val resolvedShortSha = if (shortHash.isNotEmpty() && update.installedShortSha256.isEmpty()) {
+                        shortHash
+                    } else {
+                        update.installedShortSha256
+                    }
+                    val resolvedCanUninstall = resolveUpdateCanUninstall(update, installed)
+                    val resolvedHasLauncherIntent = resolveUpdateHasLauncherIntent(update, installed)
+                    val enrichedAlternatives = if (update.alternativeUpdates.isEmpty()) {
+                        update.alternativeUpdates
+                    } else {
+                        update.alternativeUpdates.map { alt ->
+                            alt.copy(
+                                canUninstall = resolveUpdateCanUninstall(alt, installed),
+                                hasLauncherIntent = resolveUpdateHasLauncherIntent(alt, installed)
+                            )
+                        }
+                    }
+                    if (
+                        resolvedShortSha != update.installedShortSha256 ||
+                        resolvedCanUninstall != update.canUninstall ||
+                        resolvedHasLauncherIntent != update.hasLauncherIntent ||
+                        enrichedAlternatives != update.alternativeUpdates
+                    ) {
+                        update.copy(
+                            installedShortSha256 = resolvedShortSha,
+                            canUninstall = resolvedCanUninstall,
+                            hasLauncherIntent = resolvedHasLauncherIntent,
+                            alternativeUpdates = enrichedAlternatives
+                        )
                     } else {
                         update
                     }
@@ -457,12 +487,16 @@ class UpdatesRepository(
                         ?: return@mapNotNull null
                     if (installed.ignored) return@mapNotNull null
                     val compatibleAlternatives = update.alternativeUpdates.map { alt ->
-                        alt.copy(
+                        val refreshedAlt = alt.copy(
                             name = installed.name.ifBlank { alt.name },
                             oldVersion = installed.version,
                             oldVersionCode = installed.versionCode,
                             installOrigin = installed.installOrigin,
                             installerPackageName = installed.installerPackageName
+                        )
+                        refreshedAlt.copy(
+                            canUninstall = resolveUpdateCanUninstall(refreshedAlt, installed),
+                            hasLauncherIntent = resolveUpdateHasLauncherIntent(refreshedAlt, installed)
                         )
                     }.filter { alt ->
                         preReleasePolicy.isCandidateAllowed(alt.packageName, alt.version) &&
@@ -471,13 +505,17 @@ class UpdatesRepository(
                             isWatchedCandidateEligible(alt)
                     }.sortedWith(alternativeComparator)
 
-                    val primaryRefreshed = update.copy(
+                    val primaryBase = update.copy(
                         name = installed.name.ifBlank { update.name },
                         oldVersion = installed.version,
                         oldVersionCode = installed.versionCode,
                         installOrigin = installed.installOrigin,
                         installerPackageName = installed.installerPackageName,
                         alternativeUpdates = if (compatibleAlternatives.size > 1) compatibleAlternatives else emptyList()
+                    )
+                    val primaryRefreshed = primaryBase.copy(
+                        canUninstall = resolveUpdateCanUninstall(primaryBase, installed),
+                        hasLauncherIntent = resolveUpdateHasLauncherIntent(primaryBase, installed)
                     )
 
                     val primaryEligible = preReleasePolicy.isCandidateAllowed(primaryRefreshed.packageName, primaryRefreshed.version) &&
@@ -507,6 +545,54 @@ class UpdatesRepository(
         return snapshot.timestampMillis to checkResult
     }
 
+    internal suspend fun enrichUpdatesWithCapabilities(
+        updates: List<AppUpdate>
+    ): List<AppUpdate> = withContext(Dispatchers.IO) {
+        if (updates.isEmpty()) return@withContext updates
+        val packageNames = buildSet {
+            for (update in updates) {
+                if (!update.isWatchedApp()) add(update.packageName)
+                for (alt in update.alternativeUpdates) {
+                    if (!alt.isWatchedApp()) add(alt.packageName)
+                }
+            }
+        }
+        val capabilitiesByPackage = appsRepository.resolvePackageCapabilities(packageNames)
+        updates.map { update ->
+            val cap = capabilitiesByPackage[update.packageName]
+            val resolvedCanUninstall = !update.isWatchedApp() &&
+                update.installOrigin != InstallOrigin.SYSTEM &&
+                (cap?.canUninstall == true)
+            val resolvedHasLauncherIntent = !update.isWatchedApp() && (cap?.hasLauncherIntent == true)
+            val enrichedAlternatives = if (update.alternativeUpdates.isEmpty()) {
+                update.alternativeUpdates
+            } else {
+                update.alternativeUpdates.map { alt ->
+                    val altCap = capabilitiesByPackage[alt.packageName]
+                    alt.copy(
+                        canUninstall = !alt.isWatchedApp() &&
+                            alt.installOrigin != InstallOrigin.SYSTEM &&
+                            (altCap?.canUninstall == true),
+                        hasLauncherIntent = !alt.isWatchedApp() && (altCap?.hasLauncherIntent == true)
+                    )
+                }
+            }
+            if (
+                resolvedCanUninstall != update.canUninstall ||
+                resolvedHasLauncherIntent != update.hasLauncherIntent ||
+                enrichedAlternatives != update.alternativeUpdates
+            ) {
+                update.copy(
+                    canUninstall = resolvedCanUninstall,
+                    hasLauncherIntent = resolvedHasLauncherIntent,
+                    alternativeUpdates = enrichedAlternatives
+                )
+            } else {
+                update
+            }
+        }
+    }
+
     private fun buildWatchedAppPlaceholders(installedApps: List<AppInstalled>): List<AppInstalled> {
         val installedPackages = installedApps.mapTo(HashSet()) { it.packageName }
         return prefs.readWatchedAppsSafe()
@@ -533,6 +619,19 @@ class UpdatesRepository(
             ?: return true
         return !manager.isSignatureIncompatible(installed.packageName, binding, installed.signatureSha256)
     }
+}
+
+internal fun resolveUpdateCanUninstall(update: AppUpdate, installed: AppInstalled?): Boolean {
+    if (update.isWatchedApp()) return false
+    if (update.installOrigin == InstallOrigin.SYSTEM) return false
+    if (installed == null || installed.isWatchedOnly || installed.isSystemApp) return false
+    return installed.canUninstall
+}
+
+internal fun resolveUpdateHasLauncherIntent(update: AppUpdate, installed: AppInstalled?): Boolean {
+    if (update.isWatchedApp()) return false
+    if (installed == null || installed.isWatchedOnly) return false
+    return installed.hasLauncherIntent
 }
 
 /**

@@ -21,7 +21,9 @@ data class AppUpdate(
 	val installOrigin: InstallOrigin = InstallOrigin.SYSTEM,
 	val installerPackageName: String = "",
 	val alternativeUpdates: List<AppUpdate> = emptyList(),
-	val installedShortSha256: String = ""
+	val installedShortSha256: String = "",
+	val canUninstall: Boolean = false,
+	val hasLauncherIntent: Boolean = false
 ) {
 	val isDirectInstallable: Boolean
 		get() = isDirectInstallable(directApkMirrorEnabled = false)

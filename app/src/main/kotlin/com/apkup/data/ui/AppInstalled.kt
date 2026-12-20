@@ -56,7 +56,9 @@ data class AppInstalled(
 	val originatingPackageName: String = "",
 	val updateOwnerPackageName: String = "",
 	val persistedOriginalOrigin: String = "",
-	val packageSource: InstallPackageSource = InstallPackageSource.UNSPECIFIED
+	val packageSource: InstallPackageSource = InstallPackageSource.UNSPECIFIED,
+	val canUninstall: Boolean = false,
+	val hasLauncherIntent: Boolean = false
 ) {
 	val installOrigin: InstallOrigin
 		get() = resolveInstallOrigin(

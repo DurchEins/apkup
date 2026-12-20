@@ -951,7 +951,7 @@ fun UpdatesScreenSuccess(
 	val uninstallableSelectedPackages = remember(selectedUpdates) {
 		selectedUpdates
 			.asSequence()
-			.filter { !it.isWatchedApp() && it.installOrigin != InstallOrigin.SYSTEM && context.canUninstallPackage(it.packageName) }
+			.filter { !it.isWatchedApp() && it.installOrigin != InstallOrigin.SYSTEM && it.canUninstall }
 			.map { it.packageName }
 			.distinct()
 			.toList()
@@ -3453,15 +3453,10 @@ private fun UpdatesList(
 				val effQueued = liveTask?.isQueued ?: update.isQueued
 				val isSelectable = !effInstalling && !effQueued
 				val isSelected = update.id in selectedUpdateIds
-				val canUninstall = remember(update.packageName, update.installOrigin, updates.size) {
-					!update.isWatchedApp() &&
-						update.installOrigin != InstallOrigin.SYSTEM &&
-						context.canUninstallPackage(update.packageName)
-				}
-				val hasLauncherIntent = remember(update.packageName) {
-					!update.isWatchedApp() &&
-						context.packageManager.getLaunchIntentForPackage(update.packageName) != null
-				}
+				val canUninstall = !update.isWatchedApp() &&
+					update.installOrigin != InstallOrigin.SYSTEM &&
+					update.canUninstall
+				val hasLauncherIntent = !update.isWatchedApp() && update.hasLauncherIntent
 				val repoBinding = remember(update.packageName, linkRepoTarget) {
 					repoMappingManager.getBinding(update.packageName)
 				}
@@ -3580,11 +3575,9 @@ private fun UpdatesList(
 	selectedUpdate?.let { update ->
 		val detailContext = LocalContext.current
 		val pinnedAppSources by viewModel.pinnedAppSourcesFlow.collectAsStateWithLifecycle()
-		val detailCanUninstall = remember(update.packageName, update.installOrigin) {
-			!update.isWatchedApp() &&
-				update.installOrigin != InstallOrigin.SYSTEM &&
-				detailContext.canUninstallPackage(update.packageName)
-		}
+		val detailCanUninstall = !update.isWatchedApp() &&
+			update.installOrigin != InstallOrigin.SYSTEM &&
+			update.canUninstall
 		UpdateDetailsSheet(
 			update = update,
 			activeTasksMap = activeTasksMap,
