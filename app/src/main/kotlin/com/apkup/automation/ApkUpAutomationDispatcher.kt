@@ -12,7 +12,8 @@ class ApkUpAutomationDispatcher(
     private val onScheduleCheckUpdates: () -> Unit,
     private val onScheduleInstallPackage: (String) -> Unit,
     private val onScheduleInstallAll: () -> Unit,
-    private val onReadCachedStatus: () -> CachedStatusSnapshot
+    private val onReadCachedStatus: () -> CachedStatusSnapshot,
+    private val isSilentInstallerEnabled: () -> Boolean = { policy.isSilentInstallerConfigured() }
 ) {
     fun dispatch(action: String?, packageName: String? = null): AutomationDispatchResult = when (action) {
         ApkUpAutomationContract.ACTION_CHECK_UPDATES -> handleCheckUpdates()
@@ -87,6 +88,9 @@ class ApkUpAutomationDispatcher(
         }
         if (!policy.isInstallOnCommandAllowed()) {
             return denied("Command-triggered update installation is disabled in ApkUp settings.")
+        }
+        if (!isSilentInstallerEnabled()) {
+            return denied("Batch update installation requires Shizuku or Root silent installer to be enabled in ApkUp settings.")
         }
         onScheduleInstallAll()
         return AutomationDispatchResult(
