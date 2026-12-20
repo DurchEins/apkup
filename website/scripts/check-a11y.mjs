@@ -547,6 +547,62 @@ function auditHtmlFiles() {
       }
     }
 
+    // Check semantic <h3> headings in Google Lock page (.kao-danger-item and .kao-trap-alert) (WCAG 1.3.1 / F2)
+    if (/(?:^|\/)sideloading\/google-lock\/index\.html$/i.test(rel)) {
+      const dangerItemRegex = /<div\b[^>]*\bclass="[^"]*\bkao-danger-item\b[^"]*"[^>]*>([\s\S]*?)<\/div>/gi;
+      let dm;
+      let dangerItemCount = 0;
+      while ((dm = dangerItemRegex.exec(html)) !== null) {
+        dangerItemCount++;
+        const inner = dm[1];
+        if (/^\s*<strong\b/i.test(inner)) {
+          errors.push(`${rel}: .kao-danger-item #${dangerItemCount} uses direct <strong> instead of semantic <h3> (WCAG 1.3.1 / F2)`);
+        }
+        const h3Match = inner.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i);
+        if (!h3Match || !stripTags(h3Match[1])) {
+          errors.push(`${rel}: .kao-danger-item #${dangerItemCount} missing non-empty <h3> heading (WCAG 1.3.1 / F2)`);
+        }
+      }
+      if (dangerItemCount < 3) {
+        errors.push(`${rel}: Expected >= 3 .kao-danger-item cards, found ${dangerItemCount}`);
+      }
+
+      const trapAlertMatch = html.match(/<div\b[^>]*\bclass="[^"]*\bkao-trap-alert\b[^"]*"[^>]*>/i);
+      if (!trapAlertMatch) {
+        errors.push(`${rel}: Missing .kao-trap-alert warning box`);
+      } else {
+        const afterTrapOpen = html.slice(trapAlertMatch.index + trapAlertMatch[0].length);
+        if (/^\s*<strong\b/i.test(afterTrapOpen)) {
+          errors.push(`${rel}: .kao-trap-alert uses direct <strong> instead of semantic <h3> (WCAG 1.3.1 / F2)`);
+        }
+        const trapH3Match = afterTrapOpen.match(/^\s*<h3\b([^>]*)>([\s\S]*?)<\/h3>/i);
+        if (!trapH3Match) {
+          errors.push(`${rel}: .kao-trap-alert missing leading semantic <h3> heading (WCAG 1.3.1 / F2)`);
+        } else {
+          const visibleTrapHeading = stripTags(stripAriaHiddenElements(trapH3Match[2]));
+          if (!visibleTrapHeading) {
+            errors.push(`${rel}: .kao-trap-alert <h3> has empty accessible name`);
+          }
+          if (STATUS_GLYPH_RE.test(visibleTrapHeading)) {
+            errors.push(`${rel}: .kao-trap-alert <h3> contains unhidden status glyph outside aria-hidden="true": "${visibleTrapHeading}"`);
+          }
+        }
+
+        const trapTabsMatch = afterTrapOpen.match(/<div\b([^>]*\bclass="[^"]*\bkao-trap-tabs\b[^"]*"[^>]*)>/i);
+        if (trapTabsMatch) {
+          const tabsAttrs = trapTabsMatch[1];
+          const tabsAriaLabel = tabsAttrs.match(/\baria-label="([^"]*)"/i);
+          const tabsAriaLabelledBy = tabsAttrs.match(/\baria-labelledby="([^"]*)"/i);
+          if (tabsAriaLabel && STATUS_GLYPH_RE.test(tabsAriaLabel[1])) {
+            errors.push(`${rel}: .kao-trap-tabs aria-label contains raw warning glyph ("${tabsAriaLabel[1]}")`);
+          }
+          if ((!tabsAriaLabel || !tabsAriaLabel[1].trim()) && (!tabsAriaLabelledBy || !tabsAriaLabelledBy[1].trim())) {
+            errors.push(`${rel}: .kao-trap-tabs missing aria-labelledby or aria-label`);
+          }
+        }
+      }
+    }
+
     // Check that privacy summary grid uses two semantic <h2> headings and hides decorative ✓/✕ glyphs
     const isPrivacyPage = /(?:^|\/)privacy\/index\.html$/i.test(rel);
     if (isPrivacyPage) {

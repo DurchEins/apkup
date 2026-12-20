@@ -18,6 +18,9 @@ interface Props {
 const { lang = DEFAULT_LOCALE } = Astro.props;
 const t = getTranslations(lang);
 const gl = t.googleLockPage;
+const trapTitleRaw = gl.trapTitle;
+const trapTitleHasWarn = /^⚠\uFE0F?\s*/.test(trapTitleRaw);
+const trapTitleClean = trapTitleRaw.replace(/^⚠\uFE0F?\s*/, '') || trapTitleRaw;
 
 const lockSchema = {
   '@context': 'https://schema.org',
@@ -140,7 +143,7 @@ const lockSchema = {
         <div class="kao-danger-list" id="kao-danger-list">
           {gl.whyItems.map((item, idx) => (
             <div class="kao-danger-item" style={`--stagger-i: ${idx};`}>
-              <strong>{item.title}</strong>
+              <h3>{item.title}</h3>
               <p>{item.body}</p>
             </div>
           ))}
@@ -310,10 +313,10 @@ const lockSchema = {
         </ol>
 
         <div class="kao-trap-alert" role="note">
-          <strong>{gl.trapTitle}</strong>
+          <h3 id="kao-trap-heading">{trapTitleHasWarn && <span aria-hidden="true">⚠ </span>}{trapTitleClean}</h3>
           <p>{gl.trapBody}</p>
           <div class="kao-trap-sim" id="kao-trap-sim">
-            <div class="kao-trap-tabs" role="tablist" aria-label={gl.trapTitle}>
+            <div class="kao-trap-tabs" role="tablist" aria-labelledby="kao-trap-heading">
               <button type="button" class="kao-trap-tab is-active" id="kao-trap-tab-7d" data-trap-mode="7d" role="tab" aria-selected="true" aria-controls="kao-trap-result" tabindex="0">
                 {gl.trapTab7d}
               </button>
@@ -976,8 +979,10 @@ const lockSchema = {
     gap: 6px;
   }
 
-  .kao-danger-item strong {
+  .kao-danger-item h3 {
+    margin: 0;
     font-size: 0.94rem;
+    font-weight: 700;
     color: var(--text);
   }
 
@@ -1020,12 +1025,14 @@ const lockSchema = {
     gap: 4px;
   }
 
-  .kao-trap-alert strong {
+  .kao-trap-alert h3 {
+    margin: 0;
     color: #fca5a5;
     font-size: 0.95rem;
+    font-weight: 700;
   }
 
-  :global([data-theme='light']) .kao-trap-alert strong {
+  :global([data-theme='light']) .kao-trap-alert h3 {
     color: #b91c1c;
   }
 
