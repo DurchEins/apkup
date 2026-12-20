@@ -97,6 +97,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -1341,7 +1342,7 @@ fun AccessibleDockedBottomBar(
                                         contentColor = if (isWarning) extendedColors.onWarning else MaterialTheme.colorScheme.onError,
                                         modifier = Modifier
                                             .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
-                                            .semantics { contentDescription = badgeDesc }
+                                            .clearAndSetSemantics { contentDescription = badgeDesc }
                                     ) {
                                         Text(
                                             text = displayText,
@@ -1533,9 +1534,9 @@ private fun NavigationBadgeBox(
                     modifier = if (isAccessibleUi) {
                         Modifier
                             .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
-                            .semantics { contentDescription = badgeDesc }
+                            .clearAndSetSemantics { contentDescription = badgeDesc }
                     } else {
-                        Modifier.semantics { contentDescription = badgeDesc }
+                        Modifier.clearAndSetSemantics { contentDescription = badgeDesc }
                     }
                 ) {
                     AnimatedContent(

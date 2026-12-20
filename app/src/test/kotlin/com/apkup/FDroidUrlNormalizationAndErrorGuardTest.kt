@@ -1,6 +1,9 @@
 package com.apkup
 
 import com.apkup.data.fdroid.FDroidRepoConfig
+import com.apkup.data.fdroid.FDroidRepoError
+import com.apkup.data.fdroid.FDroidRepoValidationException
+import com.apkup.viewmodel.SettingsViewModel
 import com.apkup.data.ui.AppInstalled
 import com.apkup.data.ui.CustomFDroidRepo
 import com.apkup.prefs.InMemoryPrefsBackend
@@ -408,5 +411,90 @@ class FDroidUrlNormalizationAndErrorGuardTest {
         assertTrue(result.failedRequests >= 1)
         assertNotNull(result.failureSummary)
         assertTrue(result.failureSummary!!.contains("BrokenRepo"))
+    }
+
+    @Test
+    fun `parseShareInput and addFDroidRepoConfig return typed FDroidRepoValidationException for all seven errors`() {
+        fun assertValidationError(result: Result<FDroidRepoConfig>, expected: FDroidRepoError) {
+            assertTrue("Expected failure for $expected", result.isFailure)
+            val ex = result.exceptionOrNull()
+            assertTrue("Expected IllegalArgumentException for $expected", ex is IllegalArgumentException)
+            assertTrue("Expected FDroidRepoValidationException for $expected", ex is FDroidRepoValidationException)
+            assertEquals(expected, (ex as FDroidRepoValidationException).error)
+        }
+
+        // 1. INVALID_URL
+        assertValidationError(
+            FDroidRepoConfig.parseShareInput("not a valid url"),
+            FDroidRepoError.INVALID_URL
+        )
+
+        // 2. HTTPS_REQUIRED
+        assertValidationError(
+            FDroidRepoConfig.parseShareInput("http://repo.example.org/fdroid/repo"),
+            FDroidRepoError.HTTPS_REQUIRED
+        )
+
+        // 3. CREDENTIALS_NOT_ALLOWED
+        assertValidationError(
+            FDroidRepoConfig.parseShareInput("https://user:pass@repo.example.org/fdroid/repo"),
+            FDroidRepoError.CREDENTIALS_NOT_ALLOWED
+        )
+
+        // 4. INVALID_FINGERPRINT
+        assertValidationError(
+            FDroidRepoConfig.parseShareInput("https://repo.example.org/fdroid/repo?fingerprint=badhex"),
+            FDroidRepoError.INVALID_FINGERPRINT
+        )
+
+        // 5. FINGERPRINT_REQUIRED
+        assertValidationError(
+            FDroidRepoConfig.parseShareInput(
+                rawUrl = "https://unknown.example.org/fdroid/repo",
+                requireFingerprint = true
+            ),
+            FDroidRepoError.FINGERPRINT_REQUIRED
+        )
+
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val vm = SettingsViewModel(prefs = prefs)
+
+        // 6. DISALLOWED_HOST
+        val disallowedHostResult = vm.addFDroidRepoConfig(
+            rawUrl = "https://127.0.0.1/fdroid/repo",
+            allowLanHosts = false
+        )
+        assertValidationError(disallowedHostResult, FDroidRepoError.DISALLOWED_HOST)
+        assertEquals(
+            "127.0.0.1",
+            (disallowedHostResult.exceptionOrNull() as FDroidRepoValidationException).detail
+        )
+
+        // 7. ALREADY_CONFIGURED
+        val firstAdd = vm.addFDroidRepoConfig(rawUrl = "https://repo.example.org/fdroid/repo")
+        assertTrue(firstAdd.isSuccess)
+        val duplicateAdd = vm.addFDroidRepoConfig(rawUrl = "https://repo.example.org/fdroid/repo")
+        assertValidationError(duplicateAdd, FDroidRepoError.ALREADY_CONFIGURED)
+    }
+
+    @Test
+    fun `every FDroidRepoError maps to a distinct localized string resource`() {
+        val expectedMapping = mapOf(
+            FDroidRepoError.INVALID_URL to R.string.fdroid_repo_error_invalid_url,
+            FDroidRepoError.HTTPS_REQUIRED to R.string.fdroid_repo_error_https_required,
+            FDroidRepoError.CREDENTIALS_NOT_ALLOWED to R.string.fdroid_repo_error_credentials_not_allowed,
+            FDroidRepoError.INVALID_FINGERPRINT to R.string.fdroid_repo_error_invalid_fingerprint,
+            FDroidRepoError.FINGERPRINT_REQUIRED to R.string.fdroid_repo_error_fingerprint_required,
+            FDroidRepoError.DISALLOWED_HOST to R.string.fdroid_repo_error_disallowed_host,
+            FDroidRepoError.ALREADY_CONFIGURED to R.string.fdroid_repo_error_already_configured
+        )
+
+        assertEquals(FDroidRepoError.entries.size, expectedMapping.size)
+        val mappedIds = FDroidRepoError.entries.map { error ->
+            val resId = error.toStringRes()
+            assertEquals("Unexpected string resource for $error", expectedMapping[error], resId)
+            resId
+        }
+        assertEquals("Each FDroidRepoError should map to a unique string resource", mappedIds.size, mappedIds.toSet().size)
     }
 }

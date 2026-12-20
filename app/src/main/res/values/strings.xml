@@ -743,6 +743,12 @@
     <string name="a11y_accessible_ui_subtitle">Single-column lists, large labeled buttons, no animations, and simpler controls.</string>
     <string name="a11y_sun_sunrise_label">Sunrise: %1$s</string>
     <string name="a11y_sun_sunset_label">Sunset: %1$s</string>
+    <string name="a11y_sun_shift_minus_15">-15 min</string>
+    <string name="a11y_sun_shift_plus_15">+15 min</string>
+    <string name="a11y_sun_sunrise_minus_15_cd">Move sunrise 15 minutes earlier</string>
+    <string name="a11y_sun_sunrise_plus_15_cd">Move sunrise 15 minutes later</string>
+    <string name="a11y_sun_sunset_minus_15_cd">Move sunset 15 minutes earlier</string>
+    <string name="a11y_sun_sunset_plus_15_cd">Move sunset 15 minutes later</string>
     <string name="a11y_lists_active_note">Single-column accessible lists are active.</string>
     <string name="a11y_action_expand">Expand</string>
     <string name="a11y_action_collapse">Collapse</string>
@@ -1018,4 +1024,11 @@
     <string name="notification_auto_update_abort_root_unavailable">Root (su) access is unavailable. Check your root manager or open ApkUp.</string>
     <string name="notification_auto_update_abort_low_battery" formatted="false">Battery is below 15% and not charging. Connect a charger and try again.</string>
     <string name="notification_auto_update_abort_low_storage">Free storage is below 500 MB. Free up space before installing updates.</string>
+    <string name="fdroid_repo_error_invalid_url">Invalid HTTPS repository URL</string>
+    <string name="fdroid_repo_error_https_required">Only HTTPS F-Droid repositories are allowed</string>
+    <string name="fdroid_repo_error_credentials_not_allowed">Credentials in repository URL are not allowed</string>
+    <string name="fdroid_repo_error_invalid_fingerprint">Repository fingerprint must be a 64-character SHA-256 hex string</string>
+    <string name="fdroid_repo_error_fingerprint_required">SHA-256 signing certificate fingerprint is required for custom F-Droid repositories</string>
+    <string name="fdroid_repo_error_disallowed_host">This repository host is not allowed</string>
+    <string name="fdroid_repo_error_already_configured">Repository URL is already configured</string>
 </resources>

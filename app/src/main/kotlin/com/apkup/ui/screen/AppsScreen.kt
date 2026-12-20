@@ -37,6 +37,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1303,7 +1304,8 @@ private fun NewlyUpdatedPulseDot(
 @Composable
 private fun rememberRepoLinkGlowBorder(
 	repoBinding: RepoBinding?,
-	isDialogOpen: Boolean
+	isDialogOpen: Boolean,
+	isFocused: Boolean = false
 ): BorderStroke {
 	val haptics = LocalHapticFeedback.current
 	var wasDialogOpen by remember { mutableStateOf(false) }
@@ -1325,6 +1327,7 @@ private fun rememberRepoLinkGlowBorder(
 	val highContrast = ApkUpTheme.isHighContrast
 	val borderColor by androidx.compose.animation.animateColorAsState(
 		targetValue = when {
+			isFocused -> MaterialTheme.colorScheme.primary
 			isGlowing -> MaterialTheme.colorScheme.primary
 			highContrast -> MaterialTheme.colorScheme.outlineVariant
 			else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -1334,6 +1337,7 @@ private fun rememberRepoLinkGlowBorder(
 	)
 	val borderWidth by androidx.compose.animation.core.animateDpAsState(
 		targetValue = when {
+			isFocused -> 2.5.dp
 			isGlowing -> 2.dp
 			highContrast -> 1.5.dp
 			else -> 1.dp
@@ -1368,10 +1372,14 @@ private fun AppListItem(
 	val repoBinding = remember(app.packageName, showLinkRepoDialog) {
 		repoMappingManager.getBinding(app.packageName)
 	}
-	val cardBorder = rememberRepoLinkGlowBorder(repoBinding = repoBinding, isDialogOpen = showLinkRepoDialog)
-
 	val interactionSource = remember { MutableInteractionSource() }
 	val isPressed by interactionSource.collectIsPressedAsState()
+	val isFocused by interactionSource.collectIsFocusedAsState()
+	val cardBorder = rememberRepoLinkGlowBorder(
+		repoBinding = repoBinding,
+		isDialogOpen = showLinkRepoDialog,
+		isFocused = isFocused
+	)
 	val scale by animateFloatAsState(
 		targetValue = if (isPressed && !ApkUpTheme.isReducedMotion) 0.97f else 1f,
 		animationSpec = ApkUpTheme.motion.fastSpatialSpec(),
@@ -1689,10 +1697,14 @@ private fun AppGridItem(
 	val repoBinding = remember(app.packageName, showLinkRepoDialog) {
 		repoMappingManager.getBinding(app.packageName)
 	}
-	val cardBorder = rememberRepoLinkGlowBorder(repoBinding = repoBinding, isDialogOpen = showLinkRepoDialog)
-
 	val interactionSource = remember { MutableInteractionSource() }
 	val isPressed by interactionSource.collectIsPressedAsState()
+	val isFocused by interactionSource.collectIsFocusedAsState()
+	val cardBorder = rememberRepoLinkGlowBorder(
+		repoBinding = repoBinding,
+		isDialogOpen = showLinkRepoDialog,
+		isFocused = isFocused
+	)
 	val scale by animateFloatAsState(
 		targetValue = if (isPressed && !ApkUpTheme.isReducedMotion) 0.97f else 1f,
 		animationSpec = ApkUpTheme.motion.fastSpatialSpec(),
