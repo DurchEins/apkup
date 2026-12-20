@@ -294,6 +294,7 @@ class MainViewModel(
                     reason = capturedStatus?.failureReason ?: InstallFailureReason.GENERIC,
                     userMessage = capturedStatus?.userMessage?.takeIf { it.isNotBlank() },
                     technicalDetail = capturedStatus?.technicalDetail?.takeIf { it.isNotBlank() },
+                    conflictingPackageName = capturedStatus?.conflictingPackageName?.trim()?.takeIf { it.isNotBlank() },
                     isDownloadFailure = false
                 )
             }
@@ -319,6 +320,7 @@ class MainViewModel(
                 userMessage = fallbackUserMessage,
                 technicalDetail = capturedStatus?.technicalDetail?.takeIf { it.isNotBlank() }
                     ?: e.message?.takeIf { it.isNotBlank() },
+                conflictingPackageName = capturedStatus?.conflictingPackageName?.trim()?.takeIf { it.isNotBlank() },
                 isDownloadFailure = !inInstallPhase
             )
         } finally {

@@ -936,11 +936,14 @@
     <string name="install_failure_sheet_title_single">Update fehlgeschlagen</string>
     <string name="install_failure_sheet_title_multi">%1$d Updates fehlgeschlagen</string>
     <string name="install_failure_sheet_security_caution">Die Sicherheits- oder Paketprüfung hat diesen Build blockiert. Ein erneuter Versuch mit derselben Datei schlägt wahrscheinlich erneut fehl.</string>
+    <string name="install_failure_sheet_package_conflict_hint">Eine bereits installierte App verwendet einen kollidierenden Content-Provider, dieselbe Berechtigung oder Paket-ID. Prüfe oder entferne die konfliktverursachende App und versuche es anschließend erneut.</string>
+    <string name="install_failure_conflicting_package">Konflikt mit Paket: %1$s</string>
     <string name="install_failure_reason_signature">Signaturzertifikat stimmt nicht überein</string>
     <string name="install_failure_reason_archive">Ungültiges oder beschädigtes APK-Archiv</string>
     <string name="install_failure_reason_hash">SHA-256-Prüfsumme stimmt nicht überein</string>
     <string name="install_failure_reason_package">Paket-ID stimmt nicht überein</string>
     <string name="install_failure_reason_downgrade">Versions-Downgrade blockiert</string>
+    <string name="install_failure_reason_package_conflict">Paketkonflikt</string>
     <string name="install_failure_reason_compat">Nicht mit diesem Gerät kompatibel</string>
     <string name="install_failure_reason_low_target_sdk">Von Android blockiert (veraltete targetSdk)</string>
     <string name="install_failure_reason_permission">Berechtigung „Unbekannte Apps installieren“ erforderlich</string>
@@ -985,6 +988,8 @@
     <string name="link_repo_auto_detect_undo">Rückgängig</string>
     <string name="link_repo_auto_detect_undone_snack">Repository-Verknüpfung für %1$s wiederhergestellt</string>
     <string name="install_failure_version_downgrade">%1$s konnte nicht aktualisiert werden, da eine ältere Version keine neuere ersetzen darf.</string>
+    <string name="install_failure_package_conflict">%1$s konnte wegen eines Konflikts mit einer bereits installierten App nicht installiert werden.</string>
+    <string name="install_failure_package_conflict_with_package">%1$s konnte nicht installiert werden, da ein Konflikt mit %2$s besteht.</string>
     <string name="install_failure_storage_full">%1$s konnte nicht installiert werden, da der Gerätespeicher voll ist.</string>
     <string name="install_failure_compatibility">%1$s ist nicht mit diesem Gerät kompatibel.</string>
     <string name="install_failure_low_target_sdk">%1$s wurde von Android wegen eines veralteten Target-SDK blockiert.</string>

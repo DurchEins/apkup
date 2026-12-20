@@ -477,7 +477,8 @@ fun SelfUpdateDialog(
                     sourceName = "GitHub",
                     reason = state.reason,
                     userMessage = state.userMessage,
-                    technicalDetail = state.technicalDetail
+                    technicalDetail = state.technicalDetail,
+                    conflictingPackageName = state.conflictingPackageName
                 )
             }
             val wikiUrl = remember(failureRecord) {
@@ -577,6 +578,20 @@ fun SelfUpdateDialog(
                                     modifier = Modifier.padding(12.dp)
                                 )
                             }
+                        } else if (state.reason == InstallFailureReason.PACKAGE_CONFLICT) {
+                            state.conflictingPackageName?.takeIf { it.isNotBlank() }?.let { otherPkg ->
+                                Text(
+                                    text = stringResource(R.string.install_failure_conflicting_package, otherPkg),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.install_failure_sheet_package_conflict_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
 
                         state.technicalDetail?.takeIf { it.isNotBlank() }?.let { detail ->

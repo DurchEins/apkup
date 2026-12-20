@@ -37,6 +37,11 @@ internal object PrivilegedPmErrorParser {
                 InstallFailureReason.SIGNATURE_MISMATCH
             upper.contains("INSTALL_FAILED_VERSION_DOWNGRADE") ->
                 InstallFailureReason.VERSION_DOWNGRADE
+            upper.contains("INSTALL_FAILED_CONFLICTING_PROVIDER") ||
+                upper.contains("INSTALL_FAILED_DUPLICATE_PERMISSION") ||
+                upper.contains("INSTALL_FAILED_DUPLICATE_PACKAGE") ||
+                upper.contains("INSTALL_FAILED_ALREADY_EXISTS") ->
+                InstallFailureReason.PACKAGE_CONFLICT
             upper.contains("INSTALL_FAILED_INSUFFICIENT_STORAGE") ||
                 raw.contains("insufficient storage", ignoreCase = true) ->
                 InstallFailureReason.STORAGE_FULL

@@ -263,6 +263,22 @@ internal fun InstallFailureDetailsSheetContent(
                         )
                     }
 
+                    if (failure.reason == InstallFailureReason.PACKAGE_CONFLICT) {
+                        failure.conflictingPackageName?.takeIf { it.isNotBlank() }?.let { otherPkg ->
+                            Text(
+                                text = stringResource(R.string.install_failure_conflicting_package, otherPkg),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.install_failure_sheet_package_conflict_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
                     failure.technicalDetail?.takeIf { it.isNotBlank() }?.let { detail ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
@@ -405,6 +421,7 @@ internal fun localizedFailureReasonLabel(reason: InstallFailureReason): String =
     InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH -> stringResource(R.string.install_failure_reason_package)
     InstallFailureReason.INTEGRITY_DOWNGRADE,
     InstallFailureReason.VERSION_DOWNGRADE -> stringResource(R.string.install_failure_reason_downgrade)
+    InstallFailureReason.PACKAGE_CONFLICT -> stringResource(R.string.install_failure_reason_package_conflict)
     InstallFailureReason.COMPATIBILITY_ERROR -> stringResource(R.string.install_failure_reason_compat)
     InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> stringResource(R.string.install_failure_reason_low_target_sdk)
     InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> stringResource(R.string.install_failure_reason_permission)
@@ -421,6 +438,7 @@ internal fun localizedFailureReasonLabel(reason: InstallFailureReason): String =
 internal fun buildFailureDiagnosticText(failure: UpdateFailure): String = buildString {
     if (failure.appName.isNotBlank()) appendLine("App: ${failure.appName}")
     if (failure.packageName.isNotBlank()) appendLine("Package: ${failure.packageName}")
+    failure.conflictingPackageName?.takeIf { it.isNotBlank() }?.let { appendLine("Conflicting package: $it") }
     if (failure.sourceName.isNotBlank()) appendLine("Source: ${failure.sourceName}")
     appendLine("Reason: ${failure.reason.name}")
     if (failure.retryCount > 0) appendLine("Retries: ${failure.retryCount}")

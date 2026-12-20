@@ -61,6 +61,7 @@ sealed interface SelfUpdateState {
         val reason: InstallFailureReason,
         val userMessage: String? = null,
         val technicalDetail: String? = null,
+        val conflictingPackageName: String? = null,
         val isDownloadFailure: Boolean = false
     ) : SelfUpdateState
 }

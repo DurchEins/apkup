@@ -363,6 +363,7 @@ class DownloadCoordinator(
             reason = status.failureReason ?: InstallFailureReason.GENERIC,
             userMessage = status.userMessage?.takeIf { it.isNotBlank() },
             technicalDetail = status.technicalDetail?.takeIf { it.isNotBlank() },
+            conflictingPackageName = status.conflictingPackageName?.trim()?.takeIf { it.isNotBlank() },
             isSaveOnly = status.isSaveOnly,
             timestampMs = status.timestampMs,
             retryCount = nextRetryCount
