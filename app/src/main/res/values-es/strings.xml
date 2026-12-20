@@ -23,7 +23,7 @@
     <string name="updates_empty_title">Todo está al día</string>
     <string name="updates_empty_message">No hay actualizaciones pendientes en este momento.</string>
     <string name="updates_error_title">No se pudieron cargar las actualizaciones</string>
-    <string name="updates_error_message">Comprueba tu conexión, después recargue para intentar de nuevo.</string>
+    <string name="updates_error_message">Comprueba tu conexión y recarga para volver a intentarlo.</string>
     <string name="updates_partial_empty_title">Comprobación incompleta</string>
     <string name="apps_error_message">Desliza hacia abajo para recargar la lista de apps instaladas.</string>
     <string name="app_cd">Icono de app</string>
@@ -207,7 +207,7 @@
     <plurals name="notification_update_description">
         <item quantity="zero">No se encontraron actualizaciones.</item>
         <item quantity="one">Se encontró %1$d actualización.</item>
-        <item quantity="many">Se encontraron más de %1$d actualizaciones.</item>
+        <item quantity="many">Se encontraron %1$d actualizaciones.</item>
         <item quantity="other">Se encontraron %1$d actualizaciones.</item>
     </plurals>
     <!-- Permission Dialog -->
@@ -235,7 +235,7 @@
     <string name="notification_auto_update_partial_title">Actualizaciones en segundo plano completadas</string>
     <plurals name="notification_auto_update_complete_desc">
         <item quantity="one">%1$d app se actualizó silenciosamente mediante Shizuku.</item>
-        <item quantity="many">Más de %1$d apps se actualizaron silenciosamente mediante Shizuku.</item>
+        <item quantity="many">%1$d apps se actualizaron silenciosamente mediante Shizuku.</item>
         <item quantity="other">%1$d apps se actualizaron silenciosamente mediante Shizuku.</item>
     </plurals>
     <string name="notification_auto_update_partial_desc">%1$d actualizadas • %2$d listas para instalar manualmente</string>
@@ -252,7 +252,7 @@
     <string name="update_history_filter_empty_title">Sin resultados</string>
     <string name="update_history_filter_empty_desc">Prueba otro término o restablece los filtros.</string>
     <string name="update_history_filter_reset">Restablecer filtros</string>
-    <string name="batch_safety_title">Comprobación del lote de seguridad</string>
+    <string name="batch_safety_title">Comprobación de seguridad</string>
     <string name="batch_safety_low_battery">La batería está al %1$d%% sin cargador. Las actualizaciones por lotes pueden agotarla.</string>
     <string name="batch_safety_low_storage">Solo quedan %1$d MB libres (se recomiendan 500 MB para lotes).</string>
     <string name="batch_safety_continue">Continuar igualmente</string>
@@ -273,7 +273,7 @@
     <string name="updates_recent_history_pill">Historial (%1$d)</string>
     <plurals name="updates_banner_title_count">
         <item quantity="one">%1$d actualización disponible</item>
-        <item quantity="many">Más de %1$d actualizaciones disponibles</item>
+        <item quantity="many">%1$d actualizaciones disponibles</item>
         <item quantity="other">%1$d actualizaciones disponibles</item>
     </plurals>
     <string name="install_failure_signature_mismatch">No se pudo actualizar %1$s porque la firma no coincide (instalada desde otra fuente).</string>
@@ -426,7 +426,7 @@
     <string name="updates_sort_source">Fuente</string>
     <string name="updates_sort_release_date">Más reciente (fecha de lanzamiento)</string>
     <string name="settings_section_diagnostics">Diagnóstico y bitácoras de actualización</string>
-    <string name="settings_diagnostics_description">Guarda o comparte comprobaciones recientes, errores y bitácoras sin contraseñas ni vales.</string>
+    <string name="settings_diagnostics_description">Guarda o comparte comprobaciones recientes, errores y bitácoras sin contraseñas ni tokens.</string>
     <string name="action_save_diagnostic_log">Guardar (.txt)</string>
     <string name="action_share_diagnostic_log">Compartir</string>
     <string name="diagnostic_log_export_success">Registro de diagnóstico guardado correctamente.</string>
@@ -562,7 +562,7 @@
     <string name="rollback_failed_root_hint">Android ha rechazado la degradación de versión sin eliminar datos. Intenta realizar una Reinstalación Limpia (Purgar Datos).</string>
     <string name="rollback_failed_generic">Reversión incorrecta. Si la versión más reciente sigue instalada, desinstálala primero.</string>
     <string name="settings_update_window_title">Tiempo de Actualización en la Ventana en Segundo Plano</string>
-    <string name="settings_update_window_desc">Restringe comprobaciones en segundo plano, las notificaciones y las actualizaciones automáticas a un intervalo de tiempo específico, o bien suspenderlas durante los periodos de inactividad.</string>
+    <string name="settings_update_window_desc">Restringe comprobaciones en segundo plano, las notificaciones y las actualizaciones automáticas a un intervalo de tiempo específico, o bien suspéndelas durante los periodos de inactividad.</string>
     <string name="settings_update_window_mode_quiet">Pausa durante horario de silencio</string>
     <string name="settings_update_window_mode_allow">Ejecutar solo dentro de la ventana de tiempo</string>
     <string name="settings_update_window_from">De %1$s</string>
@@ -623,7 +623,7 @@
     <string name="link_repo_preview_label">Vista previa</string>
     <string name="apps_peek_package">Paquete</string>
     <string name="apps_peek_signature">SHA-256 del firmante</string>
-    <string name="apps_peek_last_updated">Última actualizado</string>
+    <string name="apps_peek_last_updated">Última actualización</string>
     <string name="apps_fingerprint_copied">Huella copiada</string>
     <string name="apps_newly_updated_badge">Actualizado recientemente</string>
     <string name="updates_more_actions_cd">Más acciones de actualización</string>
@@ -651,8 +651,8 @@
     <string name="widget_updates_tap_to_check">Toca para comprobar</string>
     <plurals name="widget_updates_available">
         <item quantity="one">%1$d actualización lista</item>
-        <item quantity="many">%1$d o más actualizaciones listas</item>
-        <item quantity="other">%1$d actualizaciones lastas</item>
+        <item quantity="many">%1$d actualizaciones listas</item>
+        <item quantity="other">%1$d actualizaciones listas</item>
     </plurals>
     <string name="notification_install_all_action">Instalar todo</string>
     <string name="history_export_action">Exportar</string>
@@ -760,13 +760,13 @@
     <string name="starred_import_sheet_title">Importar repositorios con estrella</string>
     <string name="starred_import_sheet_desc">Empareja tus repositorios favoritos de GitHub, GitLab o Codeberg con apps instaladas o añádelos a la lista de seguimiento.</string>
     <string name="starred_import_token_active_hint">Token de %1$s activo — deja el usuario vacío para cargar los tuyos o introduce cualquier usuario público.</string>
-    <string name="starred_import_public_mode_hint">Sin vale de %1$s guardado: introduce un usuario público abajo (o añade un PAT en Fuentes de actualización).</string>
+    <string name="starred_import_public_mode_hint">Sin token de %1$s guardado: introduce un usuario público abajo (o añade un PAT en Fuentes de actualización).</string>
     <string name="starred_import_username_optional_label">Usuario (opcional)</string>
     <string name="starred_import_username_label">Usuario público</string>
     <string name="starred_import_username_placeholder">p. ej. DurchEins</string>
     <string name="starred_import_loading">Cargando…</string>
     <string name="starred_import_btn_load">Cargar repos destacados</string>
-    <string name="starred_import_error_auth">%1$s rechazó el vale guardado (HTTP 401). Actualízalo en Fuentes o usa un usuario público.</string>
+    <string name="starred_import_error_auth">%1$s rechazó el token guardado (HTTP 401). Actualízalo en Fuentes o usa un usuario público.</string>
     <string name="starred_import_error_rate_limit">Límite de API de %1$s alcanzado (HTTP 403/429). Configura un token o espera al reinicio.</string>
     <string name="starred_import_error_not_found">Usuario o lista no encontrada (HTTP 404).</string>
     <string name="starred_import_empty">No se encontraron repositorios con estrella.</string>
@@ -982,6 +982,6 @@
     <string name="notification_auto_update_abort_shizuku_not_running">El servicio Shizuku no se está ejecutando. Inicia Shizuku o actualízalo desde ApkUp.</string>
     <string name="notification_auto_update_abort_shizuku_permission">Falta el permiso de Shizuku. Abre ApkUp para autorizar a Shizuku.</string>
     <string name="notification_auto_update_abort_root_unavailable">El acceso root (su) no está disponible. Revisa tu gestor de acceso root o abre ApkUp.</string>
-    <string name="notification_auto_update_abort_low_battery" formatted="false">El acceso raíz (su) no está disponible. Revisa tu gestor de acceso root o abre ApkUp.</string>
+    <string name="notification_auto_update_abort_low_battery" formatted="false">La batería está por debajo del 15 % y no se está cargando. Conecta un cargador e inténtalo de nuevo.</string>
     <string name="notification_auto_update_abort_low_storage">El espacio de almacenamiento disponible es inferior a 500 MB. Libera espacio antes de instalar actualizaciones.</string>
 </resources>
