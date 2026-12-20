@@ -1,7 +1,12 @@
 package com.apkup.data.obtainium
 
+import com.apkup.data.fdroid.FDroidRepoConfig
 import com.apkup.data.repomapping.RepoBinding
+import com.apkup.data.ui.PreReleaseOverride
+import com.apkup.prefs.InMemoryPrefsBackend
+import com.apkup.prefs.Prefs
 import com.apkup.util.AppWatcherImporter
+import com.apkup.viewmodel.SettingsViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -403,5 +408,309 @@ class ObtainiumManagerTest {
             name = "LAN Repo"
         )
         assertNull(ObtainiumManager.parseFDroidRepoFromEntry(lanRepoEntry))
+    }
+
+    @Test
+    fun parseFDroidRepoFromEntryExcludesOfficialFDroidAndIzzyOnDroidHosts() {
+        val validFp = "a".repeat(64)
+        val officialEntries = listOf(
+            ObtainiumAppEntry(
+                id = "org.fdroid.fdroid",
+                url = "https://f-droid.org/repo",
+                name = "F-Droid Official"
+            ),
+            ObtainiumAppEntry(
+                id = "org.fdroid.fdroid",
+                url = "https://f-droid.org/repo",
+                name = "F-Droid Official Override Repo",
+                overrideSource = "FDroidRepo"
+            ),
+            ObtainiumAppEntry(
+                id = "org.fdroid.fdroid",
+                url = "https://www.f-droid.org/repo",
+                name = "F-Droid WWW ThirdParty",
+                overrideSource = "FDroidThirdPartyRepo"
+            ),
+            ObtainiumAppEntry(
+                id = "de.izzy.app",
+                url = "https://apt.izzysoft.de/fdroid/repo",
+                name = "IzzyOnDroid Official"
+            ),
+            ObtainiumAppEntry(
+                id = "de.izzy.app",
+                url = "https://apt.izzysoft.de/fdroid/repo",
+                name = "IzzyOnDroid Override Repo",
+                overrideSource = "FDroidRepo"
+            ),
+            ObtainiumAppEntry(
+                id = "de.izzy.app",
+                url = "fdroidrepo://apt.izzysoft.de/fdroid/repo?fingerprint=$validFp",
+                name = "IzzyOnDroid Scheme",
+                overrideSource = "FDroidThirdPartyRepo"
+            ),
+            ObtainiumAppEntry(
+                id = "org.fdroid.scheme",
+                url = "fdroidrepo://f-droid.org/repo?fingerprint=$validFp",
+                name = "F-Droid Scheme",
+                overrideSource = "FDroidRepo"
+            )
+        )
+
+        for (entry in officialEntries) {
+            assertNull("Expected null for official host URL: ${entry.url}", ObtainiumManager.parseFDroidRepoFromEntry(entry))
+        }
+    }
+
+    @Test
+    fun officialRepoUrlsRouteToSpecialStoresInPreviewAndImport() {
+        val validFp = "a".repeat(64)
+        val rawJson = """
+            {
+              "apps": [
+                {
+                  "id": "org.fdroid.installed",
+                  "url": "https://f-droid.org/repo",
+                  "name": "F-Droid Installed",
+                  "overrideSource": "FDroidRepo",
+                  "additionalSettings": { "includePrereleases": true }
+                },
+                {
+                  "id": "org.fdroid.uninstalled",
+                  "url": "https://f-droid.org/repo",
+                  "name": "F-Droid Watchlist",
+                  "overrideSource": "FDroidThirdPartyRepo",
+                  "additionalSettings": "{\"includePrereleases\":true}"
+                },
+                {
+                  "id": "de.izzy.installed",
+                  "url": "fdroidrepo://apt.izzysoft.de/fdroid/repo?fingerprint=$validFp",
+                  "name": "Izzy Installed",
+                  "overrideSource": "FDroidThirdPartyRepo",
+                  "additionalSettings": { "includePrereleases": true }
+                },
+                {
+                  "id": "de.izzy.uninstalled",
+                  "url": "https://apt.izzysoft.de/fdroid/repo",
+                  "name": "Izzy Watchlist",
+                  "overrideSource": "FDroidRepo"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val preview = ObtainiumManager.buildImportPreview(
+            rawJson = rawJson,
+            installedPackageNames = setOf("org.fdroid.installed", "de.izzy.installed")
+        )
+
+        assertEquals(4, preview.totalEntries)
+        assertTrue(preview.isReconciliationValid)
+        assertTrue(preview.detectedFDroidRepos.isEmpty())
+        assertTrue(preview.enableOfficialFDroid)
+        assertTrue(preview.enableIzzyOnDroid)
+        assertEquals(listOf("org.fdroid.installed"), preview.matchedFDroidInstalledApps.map { it.packageName })
+        assertEquals(listOf("de.izzy.installed"), preview.matchedIzzyInstalledApps.map { it.packageName })
+        assertEquals(2, preview.uninstalledCandidateApps.size)
+        val watchedByPkg = preview.uninstalledCandidateApps.associateBy { it.packageName }
+        assertEquals(ObtainiumWatchedSourceType.FDROID_OFFICIAL, watchedByPkg["org.fdroid.uninstalled"]?.sourceType)
+        assertEquals(ObtainiumWatchedSourceType.IZZYONDROID, watchedByPkg["de.izzy.uninstalled"]?.sourceType)
+        assertEquals(
+            setOf("org.fdroid.installed", "org.fdroid.uninstalled", "de.izzy.installed"),
+            preview.preReleasePackages
+        )
+
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            useIzzyOnDroid.put(false)
+            setFDroidRepoEnabled(FDroidRepoConfig.ID_FDROID_OFFICIAL, false)
+            setFDroidRepoEnabled(FDroidRepoConfig.ID_IZZYONDROID, false)
+        }
+        val result = ObtainiumManager.importObtainium(rawJson, prefs = prefs)
+
+        assertEquals(4, result.totalEntries)
+        assertEquals(4, result.itemResults.size)
+        assertEquals(2, result.detectedFDroidCount)
+        assertEquals(2, result.detectedIzzyCount)
+        assertEquals(0, result.importedCustomFDroidReposCount)
+        assertEquals(0, result.duplicateConflictsCount)
+        assertTrue(prefs.useIzzyOnDroid.get())
+        assertTrue(prefs.readFDroidReposSafe().first { it.id == FDroidRepoConfig.ID_FDROID_OFFICIAL }.enabled)
+        assertTrue(prefs.readFDroidReposSafe().first { it.id == FDroidRepoConfig.ID_IZZYONDROID }.enabled)
+        assertEquals(PreReleaseOverride.ALLOW, prefs.getAppPreReleaseOverride("org.fdroid.installed"))
+        assertEquals(PreReleaseOverride.ALLOW, prefs.getAppPreReleaseOverride("org.fdroid.uninstalled"))
+        assertEquals(PreReleaseOverride.ALLOW, prefs.getAppPreReleaseOverride("de.izzy.installed"))
+        assertEquals(PreReleaseOverride.DEFAULT, prefs.getAppPreReleaseOverride("de.izzy.uninstalled"))
+    }
+
+    @Test
+    fun trackOnlyCustomFDroidReposAreSkippedAndNotRegistered() {
+        val validFp = "c".repeat(64)
+        val rawJson = """
+            [
+              {
+                "id": "org.example.trackedrepoapp",
+                "url": "fdroidrepo://custom.example.org/fdroid/repo?fingerprint=$validFp",
+                "name": "Tracked Custom Repo App",
+                "overrideSource": "FDroidThirdPartyRepo",
+                "additionalSettings": { "trackOnly": true, "includePrereleases": true }
+              },
+              {
+                "id": "not valid pkg",
+                "url": "https://custom2.example.org/fdroid/repo",
+                "name": "Tracked Pure Repo",
+                "overrideSource": "FDroidRepo",
+                "additionalSettings": "{\"trackOnly\":true}"
+              }
+            ]
+        """.trimIndent()
+
+        val preview = ObtainiumManager.buildImportPreview(rawJson, setOf("org.example.trackedrepoapp"))
+        assertEquals(2, preview.totalEntries)
+        assertTrue(preview.isReconciliationValid)
+        assertTrue(preview.detectedFDroidRepos.isEmpty())
+        assertTrue(preview.preReleasePackages.isEmpty())
+        assertEquals(2, preview.skippedEntriesCount)
+        assertEquals(2, preview.outcomeCounts[ObtainiumItemOutcome.TRACK_ONLY])
+        assertTrue(preview.skippedEntries.all { it.detail == ObtainiumSkipDetail.TRACK_ONLY })
+
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            useIzzyOnDroid.put(false)
+        }
+        val result = ObtainiumManager.importObtainium(rawJson, prefs = prefs)
+        assertEquals(2, result.totalEntries)
+        assertEquals(2, result.skippedCount)
+        assertEquals(2, result.trackOnlyCount)
+        assertEquals(0, result.importedCustomFDroidReposCount)
+        assertEquals(2, result.outcomeCounts[ObtainiumItemOutcome.TRACK_ONLY])
+        assertFalse(prefs.useIzzyOnDroid.get())
+        assertEquals(PreReleaseOverride.DEFAULT, prefs.getAppPreReleaseOverride("org.example.trackedrepoapp"))
+        assertTrue(
+            prefs.readFDroidReposSafe().none {
+                it.normalizedUrl.contains("custom.example.org") || it.normalizedUrl.contains("custom2.example.org")
+            }
+        )
+    }
+
+    @Test
+    fun multipleAppsSharingCustomRepoMergeConflictFreeUpgradeFingerprintAndPreservePrereleases() {
+        val fpA = "a".repeat(64)
+        val fpB = "b".repeat(64)
+        val rawJson = """
+            {
+              "apps": [
+                {
+                  "id": "org.example.repoapp1",
+                  "url": "https://repo.example.org/fdroid/repo",
+                  "name": "Shared Repo App 1",
+                  "overrideSource": "FDroidThirdPartyRepo",
+                  "additionalSettings": { "includePrereleases": true }
+                },
+                {
+                  "id": "org.example.repoapp2",
+                  "url": "fdroidrepo://repo.example.org/fdroid/repo?fingerprint=$fpA",
+                  "name": "Shared Repo App 2",
+                  "overrideSource": "FDroidThirdPartyRepo",
+                  "additionalSettings": "{\"includePrereleases\":true}"
+                },
+                {
+                  "id": "org.example.repoapp3",
+                  "url": "https://repo.example.org/fdroid/repo?fingerprint=${fpA.uppercase()}",
+                  "name": "Shared Repo App 3 Same FP",
+                  "overrideSource": "FDroidThirdPartyRepo"
+                },
+                {
+                  "id": "org.example.repoapp4",
+                  "url": "https://repo.example.org/fdroid/repo",
+                  "name": "Shared Repo App 4 Empty FP",
+                  "overrideSource": "FDroidThirdPartyRepo",
+                  "additionalSettings": { "includePrereleases": true }
+                },
+                {
+                  "id": "not valid pkg",
+                  "url": "https://repo.example.org/fdroid/repo",
+                  "name": "Pure Repo Entry",
+                  "overrideSource": "FDroidThirdPartyRepo",
+                  "additionalSettings": { "includePrereleases": true }
+                },
+                {
+                  "id": "org.example.conflictapp",
+                  "url": "https://repo.example.org/fdroid/repo?fingerprint=$fpB",
+                  "name": "Conflicting FP App",
+                  "overrideSource": "FDroidThirdPartyRepo",
+                  "additionalSettings": { "includePrereleases": true }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val preview = ObtainiumManager.buildImportPreview(rawJson, emptySet())
+        assertEquals(6, preview.totalEntries)
+        assertTrue(preview.isReconciliationValid)
+        assertEquals(1, preview.detectedFDroidRepos.size)
+        assertEquals("https://repo.example.org/fdroid/repo", preview.detectedFDroidRepos.first().baseUrl)
+        // Upgraded from empty (app1) to fpA (app2), preserved across empty (app4) and conflict (app6)
+        assertEquals(fpA, preview.detectedFDroidRepos.first().fingerprint)
+        assertEquals(5, preview.outcomeCounts[ObtainiumItemOutcome.CUSTOM_FDROID_REPO])
+        assertEquals(1, preview.outcomeCounts[ObtainiumItemOutcome.DUPLICATE_CONFLICT])
+        assertEquals(1, preview.duplicateConflicts.size)
+        assertEquals(1, preview.repoFingerprintConflicts.size)
+        assertEquals(fpA, preview.repoFingerprintConflicts.first().primaryFingerprint)
+        assertEquals(fpB, preview.repoFingerprintConflicts.first().conflictingFingerprint)
+        // Valid package IDs with includePrereleases preserved; invalid pkg and conflicting entry excluded
+        assertEquals(
+            setOf("org.example.repoapp1", "org.example.repoapp2", "org.example.repoapp4"),
+            preview.preReleasePackages
+        )
+
+        // Direct importObtainium check
+        val directPrefs = Prefs(InMemoryPrefsBackend()).apply {
+            useIzzyOnDroid.put(false)
+        }
+        val importResult = ObtainiumManager.importObtainium(rawJson, prefs = directPrefs)
+        assertEquals(6, importResult.totalEntries)
+        assertEquals(6, importResult.itemResults.size)
+        assertEquals(1, importResult.importedCustomFDroidReposCount)
+        assertEquals(5, importResult.outcomeCounts[ObtainiumItemOutcome.CUSTOM_FDROID_REPO])
+        assertEquals(1, importResult.outcomeCounts[ObtainiumItemOutcome.DUPLICATE_CONFLICT])
+        assertEquals(1, importResult.duplicateConflictsCount)
+        assertEquals(1, importResult.repoFingerprintConflicts.size)
+        val savedRepo = directPrefs.readFDroidReposSafe()
+            .firstOrNull { it.normalizedUrl == "https://repo.example.org/fdroid/repo" }
+        assertNotNull(savedRepo)
+        assertEquals(fpA.uppercase(), savedRepo!!.normalizedFingerprint)
+        assertEquals(PreReleaseOverride.ALLOW, directPrefs.getAppPreReleaseOverride("org.example.repoapp1"))
+        assertEquals(PreReleaseOverride.ALLOW, directPrefs.getAppPreReleaseOverride("org.example.repoapp2"))
+        assertEquals(PreReleaseOverride.DEFAULT, directPrefs.getAppPreReleaseOverride("org.example.repoapp3"))
+        assertEquals(PreReleaseOverride.ALLOW, directPrefs.getAppPreReleaseOverride("org.example.repoapp4"))
+        assertEquals(PreReleaseOverride.DEFAULT, directPrefs.getAppPreReleaseOverride("not valid pkg"))
+        assertEquals(PreReleaseOverride.DEFAULT, directPrefs.getAppPreReleaseOverride("org.example.conflictapp"))
+
+        // SettingsViewModel.applyObtainiumImport with importFDroidRepos = true
+        val vmPrefsEnabled = Prefs(InMemoryPrefsBackend())
+        val vmEnabled = SettingsViewModel(prefs = vmPrefsEnabled)
+        val (_, importedReposCount, _) = vmEnabled.applyObtainiumImport(
+            preview = preview,
+            importInstalledMappings = true,
+            importFDroidRepos = true,
+            selectedWatchedPackages = emptySet()
+        )
+        assertEquals(1, importedReposCount)
+        assertEquals(PreReleaseOverride.ALLOW, vmPrefsEnabled.getAppPreReleaseOverride("org.example.repoapp1"))
+        assertEquals(PreReleaseOverride.ALLOW, vmPrefsEnabled.getAppPreReleaseOverride("org.example.repoapp2"))
+        assertEquals(PreReleaseOverride.ALLOW, vmPrefsEnabled.getAppPreReleaseOverride("org.example.repoapp4"))
+        assertEquals(PreReleaseOverride.DEFAULT, vmPrefsEnabled.getAppPreReleaseOverride("org.example.conflictapp"))
+
+        // SettingsViewModel.applyObtainiumImport with importFDroidRepos = false must NOT apply custom repo prerelease overrides
+        val vmPrefsDisabled = Prefs(InMemoryPrefsBackend())
+        val vmDisabled = SettingsViewModel(prefs = vmPrefsDisabled)
+        val (_, skippedReposCount, _) = vmDisabled.applyObtainiumImport(
+            preview = preview,
+            importInstalledMappings = true,
+            importFDroidRepos = false,
+            selectedWatchedPackages = emptySet()
+        )
+        assertEquals(0, skippedReposCount)
+        assertEquals(PreReleaseOverride.DEFAULT, vmPrefsDisabled.getAppPreReleaseOverride("org.example.repoapp1"))
+        assertEquals(PreReleaseOverride.DEFAULT, vmPrefsDisabled.getAppPreReleaseOverride("org.example.repoapp2"))
+        assertEquals(PreReleaseOverride.DEFAULT, vmPrefsDisabled.getAppPreReleaseOverride("org.example.repoapp4"))
     }
 }
