@@ -435,8 +435,10 @@
     "communityMirrorsLead": "Harmadik féltől származó platformok és könyvtárak, amelyek indexelik vagy hosztolják az ApkUpot.",
     "mirrorBadges": {
       "Zapstore": "Aláírt Nostr-kiadások",
+      "Obtainium": "1 kattintásos import",
       "GitLab Releases": "Hivatalos tükör",
       "APKPure": "Késleltetett frissítések",
+      "Uptodown": "Késleltetett frissítések",
       "itch.io": "Közvetlen APK-letöltés",
       "Appteka": "Elavult",
       "Komi Store": "FOSS-áruház",
@@ -445,8 +447,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Decentralizált, Nostr-alapú Android áruház kriptográfiai fejlesztői aláírásokkal.",
+      "Obtainium": "1 kattintásos Obtainium importlink, amely közvetlenül a hivatalos GitHub Releases kiadásokat követi.",
       "GitLab Releases": "Teljes forráskód-tükör és automatizált kiadástükör a fő ágból szinkronizálva.",
       "APKPure": "Harmadik féltől származó APK-tükör manuális ellenőrzési sorral; a frissítések késedelemmel érkezhetnek.",
+      "Uptodown": "Harmadik féltől származó áruház manuális ellenőrzéssel; a frissítések késéssel érkezhetnek.",
       "itch.io": "Indie terjesztési oldal közvetlen APK-letöltéssel és verziómegjegyzésekkel.",
       "Appteka": "Örökölt lista — már nem kap aktuális buildeket. Részesítse előnyben a GitHub Releases oldalt.",
       "Komi Store": "Közösség által válogatott FOSS Android áruház.",

@@ -46,12 +46,46 @@ function readRepoVersionProps(): { version: string; build: string } {
   return { version: DEFAULT_FALLBACK_VERSION, build: DEFAULT_FALLBACK_BUILD };
 }
 
+interface ReleaseChannelEntry {
+  id: string;
+  name: string;
+  url: string;
+  repoUrl?: string;
+  category: 'official' | 'community' | 'legacy';
+  status: 'active' | 'delayed' | 'outdated';
+  surfaces: string[];
+  showInMirrors?: boolean;
+  website?: {
+    badgeEn: string;
+    badgeDe: string;
+    color: string;
+  };
+}
+
+function readReleaseChannels(): ReleaseChannelEntry[] {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    resolve(here, '../../../release-channels.json'),
+    resolve(here, '../../../../release-channels.json'),
+    resolve(process.cwd(), '../release-channels.json'),
+    resolve(process.cwd(), 'release-channels.json'),
+  ];
+  const channelsPath = candidates.find((candidate) => existsSync(candidate));
+  if (!channelsPath) {
+    throw new Error('release-channels.json not found in repository root');
+  }
+  const parsed = JSON.parse(readFileSync(channelsPath, 'utf8'));
+  return Array.isArray(parsed?.channels) ? parsed.channels : [];
+}
+
 const REPO_VERSION = readRepoVersionProps();
+const RELEASE_CHANNELS = readReleaseChannels();
+const GITHUB_RELEASES_CHANNEL = RELEASE_CHANNELS.find((ch) => ch.id === 'github-releases');
 
 export const SITE = {
-  repoUrl: 'https://github.com/DurchEins/apkup',
+  repoUrl: GITHUB_RELEASES_CHANNEL?.repoUrl ?? 'https://github.com/DurchEins/apkup',
   sponsorsUrl: 'https://github.com/sponsors/DurchEins',
-  releasesUrl: 'https://github.com/DurchEins/apkup/releases/latest',
+  releasesUrl: GITHUB_RELEASES_CHANNEL?.url ?? 'https://github.com/DurchEins/apkup/releases/latest',
   wikiUrl: 'https://github.com/DurchEins/apkup/wiki',
   issuesUrl: 'https://github.com/DurchEins/apkup/issues',
   securityUrl: 'https://github.com/DurchEins/apkup/blob/main/SECURITY.md',
@@ -233,80 +267,19 @@ export const SHOWCASE_SCREENS = [
   },
 ];
 
-export const MIRRORS = [
-  {
-    name: 'Zapstore',
-    url: 'https://zapstore.dev/apps/com.apkup',
-    badgeEn: 'Signed Nostr Releases',
-    badgeDe: 'Signierte Nostr-Releases',
-    color: '#A855F7',
-    outdated: false,
-  },
-  {
-    name: 'GitLab Releases',
-    url: 'https://gitlab.com/DurchEins1/apkup/-/releases',
-    badgeEn: 'Official Mirror',
-    badgeDe: 'Offizieller Mirror',
-    color: '#FC6D26',
-    outdated: false,
-  },
-  {
-    name: 'itch.io',
-    url: 'https://durcheins.itch.io/apkup',
-    badgeEn: 'Direct APK Download',
-    badgeDe: 'Direkter APK-Download',
-    color: '#FA5C5C',
-    outdated: false,
-  },
-  {
-    name: 'Komi Store',
-    url: 'https://komistore.app',
-    badgeEn: 'FOSS Store',
-    badgeDe: 'FOSS-Store',
-    color: '#6366F1',
-    outdated: false,
-  },
-  {
-    name: 'AlternativeTo',
-    url: 'https://alternativeto.net/software/apkup/about/',
-    badgeEn: 'Reviews & Info',
-    badgeDe: 'Bewertungen & Infos',
-    color: '#38BDF8',
-    outdated: false,
-  },
-  {
-    name: 'APKPure',
-    url: 'https://apkpure.com/apkup/com.apkup',
-    badgeEn: 'Delayed Updates',
-    badgeDe: 'Verzögerte Updates',
-    color: '#D97706',
-    outdated: false,
-  },
-  {
-    name: 'Uptodown',
-    url: 'https://apkup.en.uptodown.com/android',
-    badgeEn: 'Delayed Updates',
-    badgeDe: 'Verzögerte Updates',
-    color: '#D97706',
-    outdated: false,
-  },
-  {
-    name: 'Appteka',
-    url: 'https://appteka.store/app/c0cr341070',
-    badgeEn: 'Outdated',
-    badgeDe: 'Veraltet',
-    color: '#EF4444',
-    outdated: true,
-  },
-  {
-    name: 'Amazon Appstore',
-    url: 'https://www.amazon.com/gp/product/B0HR5TXL8R',
-    badgeEn: 'Outdated',
-    badgeDe: 'Veraltet',
-    color: '#EF4444',
-    outdated: true,
-  },
-];
+export const MIRRORS = RELEASE_CHANNELS.filter(
+  (channel) => channel.surfaces.includes('website') && channel.showInMirrors !== false && channel.website
+).map((channel) => ({
+  id: channel.id,
+  name: channel.name,
+  url: channel.url,
+  category: channel.category,
+  status: channel.status,
+  badgeEn: channel.website!.badgeEn,
+  badgeDe: channel.website!.badgeDe,
+  color: channel.website!.color,
+  outdated: channel.status === 'outdated',
+}));
 
 export const FAQS = [
   {

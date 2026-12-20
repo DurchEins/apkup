@@ -115,14 +115,18 @@ class PerformanceHardeningTest {
         }
 
         val prefs = Prefs(countingBackend)
-        val initialReads = getStringCalls["customRepoBindings"]?.get() ?: 0
+        assertEquals(0, getStringCalls["customRepoBindings"]?.get() ?: 0)
 
-        // 100 repeated hot reads must hit in-memory cache with 0 backend reads
+        // First access lazily loads once; 100 repeated hot reads must hit in-memory cache with 0 extra backend reads
+        assertTrue(prefs.readCustomRepoBindingsSafe().isEmpty())
+        val readsAfterFirstLoad = getStringCalls["customRepoBindings"]?.get() ?: 0
+        assertEquals(1, readsAfterFirstLoad)
+
         repeat(100) {
             assertTrue(prefs.readCustomRepoBindingsSafe().isEmpty())
             assertFalse(prefs.isPreReleaseCandidateAllowed("com.example.app", "1.0.0-beta.1"))
         }
-        assertEquals(initialReads, getStringCalls["customRepoBindings"]?.get() ?: 0)
+        assertEquals(readsAfterFirstLoad, getStringCalls["customRepoBindings"]?.get() ?: 0)
 
         // Mutator immediately updates/invalidates cache
         prefs.putCustomRepoBinding("com.example.app", RepoBinding(type = "github", repo = "org/app"))
@@ -130,7 +134,7 @@ class PerformanceHardeningTest {
 
         assertEquals("org/app", prefs.readCustomRepoBindingsSafe()["com.example.app"]?.repo)
         assertTrue(prefs.isPreReleaseCandidateAllowed("com.example.app", "1.0.0-beta.1"))
-        assertEquals(initialReads, getStringCalls["customRepoBindings"]?.get() ?: 0)
+        assertEquals(readsAfterFirstLoad, getStringCalls["customRepoBindings"]?.get() ?: 0)
 
         prefs.removeCustomRepoBinding("com.example.app")
         assertNull(prefs.readCustomRepoBindingsSafe()["com.example.app"])

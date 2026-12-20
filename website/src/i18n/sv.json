@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Plattformar från tredje part och kataloger som indexerar eller värdar ApkUp.",
     "mirrorBadges": {
       "Zapstore": "Signerde Nostr-utgåvor",
+      "Obtainium": "1-klicksimport",
       "GitLab Releases": "Officiell spegel",
       "APKPure": "Fördröjda uppdateringar",
+      "Uptodown": "Fördröjda uppdateringar",
       "itch.io": "Direkt APK-nedladdning",
       "Appteka": "Föråldrad",
       "Komi Store": "FOSS-butik",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Decentraliserad Nostr-baserad Android-appbutik med kryptografiska utvecklarsignaturer.",
+      "Obtainium": "1-klicksimportlänk för Obtainium som spårar officiella GitHub Releases direkt.",
       "GitLab Releases": "Fullständig källkodsspegel & automatiserad utgåvospegel synkroniserad från main.",
       "APKPure": "APK-spegel från tredje part med manuell granskningskö; uppdateringar kan komma med fördröjning.",
+      "Uptodown": "Tredjepartsbutik med manuell granskning; uppdateringar kan komma med fördröjning.",
       "itch.io": "Indie-distributionssida med direkt APK-nedladdning & versionskommentarer.",
       "Appteka": "Äldre listning — tar inte längre emot aktuella byggen. Föredra GitHub Releases.",
       "Komi Store": "Gemenskapsdriven FOSS Android-appbutik.",

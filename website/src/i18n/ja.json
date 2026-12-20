@@ -436,8 +436,10 @@
     "communityMirrorsLead": "ApkUpを掲載またはホスティングしているサードパーティプラットフォーム。",
     "mirrorBadges": {
       "Zapstore": "署名済みNostrリリース",
+      "Obtainium": "ワンクリックインポート",
       "GitLab Releases": "公式ミラー",
       "APKPure": "更新遅延あり",
+      "Uptodown": "更新遅延あり",
       "itch.io": "直接APKダウンロード",
       "Appteka": "旧バージョン",
       "Komi Store": "FOSSストア",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "暗号署名を備えたNostrベースの分散型Androidアプリストア。",
+      "Obtainium": "公式 GitHub Releases を直接追跡する Obtainium 用ワンクリックインポートリンク。",
       "GitLab Releases": "mainブランチと同期されたソースコードおよびリリースの公式ミラー。",
       "APKPure": "手動審査キューがあるサードパーティAPKミラーのため、更新反映が遅れる場合があります。",
+      "Uptodown": "手動審査のあるサードパーティ製ストア。アップデートが遅れて届く場合があります。",
       "itch.io": "直接APKダウンロードとリリースノートを備えたインディー配布ページ。",
       "Appteka": "旧掲載ページ — 最新ビルドは配信されません。GitHub Releases をご利用ください。",
       "Komi Store": "コミュニティ主導のFOSS Androidアプリストア。",

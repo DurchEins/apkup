@@ -74,6 +74,7 @@ object SupportLinks {
 	const val KOMI_STORE = "https://komistore.app"
 	const val ZAPSTORE = "https://zapstore.dev/apps/com.apkup"
 	const val APKPURE = "https://apkpure.com/apkup/com.apkup"
+	const val UPTODOWN = "https://apkup.en.uptodown.com/android"
 	const val ITCH_IO = "https://durcheins.itch.io/apkup"
 	const val APPTEKA = "https://appteka.store/app/c0cr341070"
 	const val REDDIT = "https://www.reddit.com/r/ApkUp/"
@@ -93,6 +94,7 @@ private val communityPlatforms = listOf(
 	CommunityPlatformLink("🛍️ Komi Store", SupportLinks.KOMI_STORE),
 	CommunityPlatformLink("⚡ Zapstore", SupportLinks.ZAPSTORE),
 	CommunityPlatformLink("▶️ APKPure", SupportLinks.APKPURE),
+	CommunityPlatformLink("⬇️ Uptodown", SupportLinks.UPTODOWN),
 	CommunityPlatformLink("🎮 itch.io", SupportLinks.ITCH_IO),
 	CommunityPlatformLink("💎 Appteka", SupportLinks.APPTEKA)
 )

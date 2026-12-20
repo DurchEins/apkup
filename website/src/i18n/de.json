@@ -442,6 +442,7 @@
     "communityMirrorsLead": "Plattformen und Verzeichnisse von Drittanbietern, die ApkUp listen oder hosten.",
     "mirrorBadges": {
       "Zapstore": "Signierte Nostr-Releases",
+      "Obtainium": "1-Klick-Import",
       "GitLab Releases": "Offizieller Mirror",
       "APKPure": "Verzögerte Updates",
       "Uptodown": "Verzögerte Updates",
@@ -453,6 +454,7 @@
     },
     "mirrorDescs": {
       "Zapstore": "Dezentraler Nostr-App-Store mit kryptografischer Entwickler-Signatur.",
+      "Obtainium": "1-Klick-Import für Obtainium – verfolgt direkt die offiziellen GitHub Releases.",
       "GitLab Releases": "Vollständiger Quellcode- und Release-Mirror, synchronisiert mit main.",
       "APKPure": "Drittanbieter-APK-Mirror mit manueller Prüfwarteschlange; Updates können verzögert erscheinen.",
       "Uptodown": "Drittanbieter-Store mit manueller Prüfung; Updates können verzögert erscheinen.",

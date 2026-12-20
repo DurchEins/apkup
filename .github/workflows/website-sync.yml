@@ -5,6 +5,7 @@ on:
     branches:
       - main
     paths:
+      - 'release-channels.json'
       - 'website/**'
       - 'app/src/main/assets/changelog/**'
       - 'SECURITY.md'
@@ -62,6 +63,9 @@ jobs:
           npm ci
           npm run build
           rm -f ../docs/*.mjs
+
+      - name: Check release channel consistency
+        run: node website/scripts/check-release-channels.mjs
 
       - name: Commit updated docs/ (Verified via GitHub GraphQL)
         env:

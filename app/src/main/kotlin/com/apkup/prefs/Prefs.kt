@@ -43,6 +43,23 @@ class Prefs(
     private val lock = Any()
 
     @Volatile
+    private var legacyCustomFDroidReposMigrated: Boolean = false
+
+    private inner class LazyStateFlow<T>(initializer: () -> T) {
+        private val mutableFlowDelegate = lazy(lock) { MutableStateFlow(initializer()) }
+        private val readOnlyFlowDelegate = lazy(lock) { mutableFlowDelegate.value.asStateFlow() }
+
+        val flow: StateFlow<T>
+            get() = readOnlyFlowDelegate.value
+
+        fun updateIfInitialized(value: T) {
+            if (mutableFlowDelegate.isInitialized()) {
+                mutableFlowDelegate.value.value = value
+            }
+        }
+    }
+
+    @Volatile
     private var cachedCustomFDroidRepos: List<CustomFDroidRepo>? = null
     @Volatile
     private var cachedWatchedApps: List<WatchedAppEntry>? = null
@@ -99,8 +116,8 @@ class Prefs(
                     writeBackend(value)
                     onCacheWrite?.invoke()
                     cachedRef.set(value)
+                    onChanged?.invoke(value)
                 }
-                onChanged?.invoke(value)
             }
         )
     }
@@ -178,18 +195,20 @@ class Prefs(
         key = "ignoredApps",
         type = object : TypeToken<List<String>>() {}.type,
         defProvider = { emptyList() },
-        onChanged = { _ignoredAppsFlow.value = it }
+        onChanged = { _ignoredAppsFlow.updateIfInitialized(it) }
     )
-    private val _ignoredAppsFlow = MutableStateFlow(ignoredApps.get())
-    val ignoredAppsFlow: StateFlow<List<String>> = _ignoredAppsFlow.asStateFlow()
+    private val _ignoredAppsFlow = LazyStateFlow { ignoredApps.get() }
+    val ignoredAppsFlow: StateFlow<List<String>>
+        get() = _ignoredAppsFlow.flow
 
     val showSystemApps: PrefSlot<Boolean> = booleanSlot(
         key = "showSystemApps",
         defValue = false,
-        onChanged = { _showSystemAppsFlow.value = it }
+        onChanged = { _showSystemAppsFlow.updateIfInitialized(it) }
     )
-    private val _showSystemAppsFlow = MutableStateFlow(showSystemApps.get())
-    val showSystemAppsFlow: StateFlow<Boolean> = _showSystemAppsFlow.asStateFlow()
+    private val _showSystemAppsFlow = LazyStateFlow { showSystemApps.get() }
+    val showSystemAppsFlow: StateFlow<Boolean>
+        get() = _showSystemAppsFlow.flow
 
     fun setShowSystemApps(show: Boolean) {
         showSystemApps.put(show)
@@ -201,10 +220,11 @@ class Prefs(
     val hasCompletedOnboarding: PrefSlot<Boolean> = booleanSlot(
         key = "hasCompletedOnboarding",
         defValue = false,
-        onChanged = { _hasCompletedOnboardingFlow.value = it }
+        onChanged = { _hasCompletedOnboardingFlow.updateIfInitialized(it) }
     )
-    private val _hasCompletedOnboardingFlow = MutableStateFlow(hasCompletedOnboarding.get())
-    val hasCompletedOnboardingFlow: StateFlow<Boolean> = _hasCompletedOnboardingFlow.asStateFlow()
+    private val _hasCompletedOnboardingFlow = LazyStateFlow { hasCompletedOnboarding.get() }
+    val hasCompletedOnboardingFlow: StateFlow<Boolean>
+        get() = _hasCompletedOnboardingFlow.flow
 
     val ignoredVersions: PrefSlot<List<Int>> = jsonSlot(
         key = "ignoredVersions",
@@ -216,10 +236,11 @@ class Prefs(
         key = "ignoredVersionEntries",
         type = object : TypeToken<List<IgnoredVersionEntry>>() {}.type,
         defProvider = { emptyList() },
-        onChanged = { _ignoredVersionEntriesFlow.value = it }
+        onChanged = { _ignoredVersionEntriesFlow.updateIfInitialized(it) }
     )
-    private val _ignoredVersionEntriesFlow = MutableStateFlow(ignoredVersionEntries.get())
-    val ignoredVersionEntriesFlow: StateFlow<List<IgnoredVersionEntry>> = _ignoredVersionEntriesFlow.asStateFlow()
+    private val _ignoredVersionEntriesFlow = LazyStateFlow { ignoredVersionEntries.get() }
+    val ignoredVersionEntriesFlow: StateFlow<List<IgnoredVersionEntry>>
+        get() = _ignoredVersionEntriesFlow.flow
 
     val ignoreAppsFilterActive: PrefSlot<Boolean> = booleanSlot("ignoreAppsFilterActive", defValue = true)
     val ignoreVersionsFilterActive: PrefSlot<Boolean> = booleanSlot("ignoreVersionsFilterActive", defValue = true)
@@ -228,10 +249,11 @@ class Prefs(
         key = "snoozedUpdates",
         type = object : TypeToken<List<com.apkup.data.ui.SnoozedUpdateEntry>>() {}.type,
         defProvider = { emptyList() },
-        onChanged = { _snoozedUpdatesFlow.value = it }
+        onChanged = { _snoozedUpdatesFlow.updateIfInitialized(it) }
     )
-    private val _snoozedUpdatesFlow = MutableStateFlow(readSnoozedUpdatesSafe())
-    val snoozedUpdatesFlow: StateFlow<List<com.apkup.data.ui.SnoozedUpdateEntry>> = _snoozedUpdatesFlow.asStateFlow()
+    private val _snoozedUpdatesFlow = LazyStateFlow { readSnoozedUpdatesSafe() }
+    val snoozedUpdatesFlow: StateFlow<List<com.apkup.data.ui.SnoozedUpdateEntry>>
+        get() = _snoozedUpdatesFlow.flow
     val appsViewMode: PrefSlot<String> = stringSlot("appsViewMode", defValue = "list")
     val appsGridColumns: PrefSlot<Int> = intSlot("appsGridColumns", defValue = 2)
     val appsSortOrder: PrefSlot<String> = stringSlot("appsSortOrder", defValue = "NAME_ASC")
@@ -255,20 +277,22 @@ class Prefs(
         type = object : TypeToken<List<CustomFDroidRepo>>() {}.type,
         defProvider = { emptyList() },
         onCacheWrite = { cachedCustomFDroidRepos = null },
-        onChanged = { _customFDroidReposFlow.value = it }
+        onChanged = { _customFDroidReposFlow.updateIfInitialized(it) }
     )
-    private val _customFDroidReposFlow = MutableStateFlow(readCustomFDroidReposSafe())
-    val customFDroidReposFlow: StateFlow<List<CustomFDroidRepo>> = _customFDroidReposFlow.asStateFlow()
+    private val _customFDroidReposFlow = LazyStateFlow { readCustomFDroidReposSafe() }
+    val customFDroidReposFlow: StateFlow<List<CustomFDroidRepo>>
+        get() = _customFDroidReposFlow.flow
 
     val watchedApps: PrefSlot<List<WatchedAppEntry>> = jsonSlot(
         key = "watchedApps",
         type = object : TypeToken<List<WatchedAppEntry>>() {}.type,
         defProvider = { emptyList() },
         onCacheWrite = { cachedWatchedApps = null },
-        onChanged = { _watchedAppsFlow.value = it }
+        onChanged = { _watchedAppsFlow.updateIfInitialized(it) }
     )
-    private val _watchedAppsFlow = MutableStateFlow(readWatchedAppsSafe())
-    val watchedAppsFlow: StateFlow<List<WatchedAppEntry>> = _watchedAppsFlow.asStateFlow()
+    private val _watchedAppsFlow = LazyStateFlow { readWatchedAppsSafe() }
+    val watchedAppsFlow: StateFlow<List<WatchedAppEntry>>
+        get() = _watchedAppsFlow.flow
 
     val incompatibleRepoSignatures: PrefSlot<Map<String, String>> = jsonSlot(
         key = "incompatibleRepoSignatures",
@@ -291,10 +315,11 @@ class Prefs(
         type = object : TypeToken<List<FDroidRepoConfig>>() {}.type,
         defProvider = { FDroidRepoConfig.defaultPresets() },
         onCacheWrite = { cachedFDroidRepos = null },
-        onChanged = { _fdroidReposFlow.value = it }
+        onChanged = { _fdroidReposFlow.updateIfInitialized(it) }
     )
-    private val _fdroidReposFlow = MutableStateFlow(readFDroidReposSafe())
-    val fdroidReposFlow: StateFlow<List<FDroidRepoConfig>> = _fdroidReposFlow.asStateFlow()
+    private val _fdroidReposFlow = LazyStateFlow { readFDroidReposSafe() }
+    val fdroidReposFlow: StateFlow<List<FDroidRepoConfig>>
+        get() = _fdroidReposFlow.flow
 
     val fdroidRepoTimestamps: PrefSlot<Map<String, Long>> = jsonSlot(
         key = "fdroidRepoTimestamps",
@@ -305,26 +330,29 @@ class Prefs(
     val githubToken: PrefSlot<String> = stringSlot(
         "githubToken",
         defValue = "",
-        onChanged = { _githubTokenFlow.value = it }
+        onChanged = { _githubTokenFlow.updateIfInitialized(it) }
     )
-    private val _githubTokenFlow = MutableStateFlow(githubToken.get())
-    val githubTokenFlow: StateFlow<String> = _githubTokenFlow.asStateFlow()
+    private val _githubTokenFlow = LazyStateFlow { githubToken.get() }
+    val githubTokenFlow: StateFlow<String>
+        get() = _githubTokenFlow.flow
 
     val gitlabToken: PrefSlot<String> = stringSlot(
         "gitlabToken",
         defValue = "",
-        onChanged = { _gitlabTokenFlow.value = it }
+        onChanged = { _gitlabTokenFlow.updateIfInitialized(it) }
     )
-    private val _gitlabTokenFlow = MutableStateFlow(gitlabToken.get())
-    val gitlabTokenFlow: StateFlow<String> = _gitlabTokenFlow.asStateFlow()
+    private val _gitlabTokenFlow = LazyStateFlow { gitlabToken.get() }
+    val gitlabTokenFlow: StateFlow<String>
+        get() = _gitlabTokenFlow.flow
 
     val codebergToken: PrefSlot<String> = stringSlot(
         "codebergToken",
         defValue = "",
-        onChanged = { _codebergTokenFlow.value = it }
+        onChanged = { _codebergTokenFlow.updateIfInitialized(it) }
     )
-    private val _codebergTokenFlow = MutableStateFlow(codebergToken.get())
-    val codebergTokenFlow: StateFlow<String> = _codebergTokenFlow.asStateFlow()
+    private val _codebergTokenFlow = LazyStateFlow { codebergToken.get() }
+    val codebergTokenFlow: StateFlow<String>
+        get() = _codebergTokenFlow.flow
 
     val selfUpdateReleasesEtag: PrefSlot<String> = stringSlot("selfUpdateReleasesEtag", defValue = "")
 
@@ -339,59 +367,65 @@ class Prefs(
         key = "lastInstalledUpdateSources",
         type = object : TypeToken<Map<String, String>>() {}.type,
         defProvider = { emptyMap() },
-        onChanged = { _lastInstalledUpdateSourcesFlow.value = it }
+        onChanged = { _lastInstalledUpdateSourcesFlow.updateIfInitialized(it) }
     )
-    private val _lastInstalledUpdateSourcesFlow = MutableStateFlow(readLastInstalledUpdateSourcesSafe())
-    val lastInstalledUpdateSourcesFlow: StateFlow<Map<String, String>> = _lastInstalledUpdateSourcesFlow.asStateFlow()
+    private val _lastInstalledUpdateSourcesFlow = LazyStateFlow { readLastInstalledUpdateSourcesSafe() }
+    val lastInstalledUpdateSourcesFlow: StateFlow<Map<String, String>>
+        get() = _lastInstalledUpdateSourcesFlow.flow
 
     val originalInstallOrigins: PrefSlot<Map<String, String>> = jsonSlot(
         key = "originalInstallOrigins",
         type = object : TypeToken<Map<String, String>>() {}.type,
         defProvider = { emptyMap() },
-        onChanged = { _originalInstallOriginsFlow.value = it }
+        onChanged = { _originalInstallOriginsFlow.updateIfInitialized(it) }
     )
-    private val _originalInstallOriginsFlow = MutableStateFlow(readOriginalInstallOriginsSafe())
-    val originalInstallOriginsFlow: StateFlow<Map<String, String>> = _originalInstallOriginsFlow.asStateFlow()
+    private val _originalInstallOriginsFlow = LazyStateFlow { readOriginalInstallOriginsSafe() }
+    val originalInstallOriginsFlow: StateFlow<Map<String, String>>
+        get() = _originalInstallOriginsFlow.flow
 
     val customRepoBindings: PrefSlot<Map<String, RepoBinding>> = jsonSlot(
         key = "customRepoBindings",
         type = object : TypeToken<Map<String, RepoBinding>>() {}.type,
         defProvider = { emptyMap() },
         onCacheWrite = { cachedCustomRepoBindings = null },
-        onChanged = { _customRepoBindingsFlow.value = it }
+        onChanged = { _customRepoBindingsFlow.updateIfInitialized(it) }
     )
-    private val _customRepoBindingsFlow = MutableStateFlow(customRepoBindings.get())
-    val customRepoBindingsFlow: StateFlow<Map<String, RepoBinding>> = _customRepoBindingsFlow.asStateFlow()
+    private val _customRepoBindingsFlow = LazyStateFlow { customRepoBindings.get() }
+    val customRepoBindingsFlow: StateFlow<Map<String, RepoBinding>>
+        get() = _customRepoBindingsFlow.flow
 
     val sourcePriorityOrder: PrefSlot<List<String>> = jsonSlot(
         key = "sourcePriorityOrder",
         type = object : TypeToken<List<String>>() {}.type,
         defProvider = { com.apkup.data.ui.SourcePriorityKeys.DEFAULT_ORDER },
         onCacheWrite = { cachedSourcePriorityOrder = null },
-        onChanged = { _sourcePriorityOrderFlow.value = com.apkup.data.ui.SourcePriorityKeys.normalizeOrder(it) }
+        onChanged = { _sourcePriorityOrderFlow.updateIfInitialized(com.apkup.data.ui.SourcePriorityKeys.normalizeOrder(it)) }
     )
-    private val _sourcePriorityOrderFlow = MutableStateFlow(readSourcePriorityOrderSafe())
-    val sourcePriorityOrderFlow: StateFlow<List<String>> = _sourcePriorityOrderFlow.asStateFlow()
+    private val _sourcePriorityOrderFlow = LazyStateFlow { readSourcePriorityOrderSafe() }
+    val sourcePriorityOrderFlow: StateFlow<List<String>>
+        get() = _sourcePriorityOrderFlow.flow
 
     val pinnedAppSources: PrefSlot<Map<String, String>> = jsonSlot(
         key = "pinnedAppSources",
         type = object : TypeToken<Map<String, String>>() {}.type,
         defProvider = { emptyMap() },
         onCacheWrite = { cachedPinnedAppSources = null },
-        onChanged = { _pinnedAppSourcesFlow.value = it }
+        onChanged = { _pinnedAppSourcesFlow.updateIfInitialized(it) }
     )
-    private val _pinnedAppSourcesFlow = MutableStateFlow(readPinnedAppSourcesSafe())
-    val pinnedAppSourcesFlow: StateFlow<Map<String, String>> = _pinnedAppSourcesFlow.asStateFlow()
+    private val _pinnedAppSourcesFlow = LazyStateFlow { readPinnedAppSourcesSafe() }
+    val pinnedAppSourcesFlow: StateFlow<Map<String, String>>
+        get() = _pinnedAppSourcesFlow.flow
 
     val manualAppSourceOverrides: PrefSlot<Map<String, String>> = jsonSlot(
         key = "manualAppSourceOverrides",
         type = object : TypeToken<Map<String, String>>() {}.type,
         defProvider = { emptyMap() },
         onCacheWrite = { cachedManualAppSourceOverrides = null },
-        onChanged = { _manualAppSourceOverridesFlow.value = it }
+        onChanged = { _manualAppSourceOverridesFlow.updateIfInitialized(it) }
     )
-    private val _manualAppSourceOverridesFlow = MutableStateFlow(readManualAppSourceOverridesSafe())
-    val manualAppSourceOverridesFlow: StateFlow<Map<String, String>> = _manualAppSourceOverridesFlow.asStateFlow()
+    private val _manualAppSourceOverridesFlow = LazyStateFlow { readManualAppSourceOverridesSafe() }
+    val manualAppSourceOverridesFlow: StateFlow<Map<String, String>>
+        get() = _manualAppSourceOverridesFlow.flow
 
     val includePreReleasesGlobal: PrefSlot<Boolean> = booleanSlot("includePreReleasesGlobal", defValue = false)
     val includeSelfUpdatePreReleases: PrefSlot<Boolean> =
@@ -409,10 +443,11 @@ class Prefs(
         type = object : TypeToken<Map<String, String>>() {}.type,
         defProvider = { emptyMap() },
         onCacheWrite = { cachedAppPreReleaseOverrides = null },
-        onChanged = { _appPreReleaseOverridesFlow.value = it }
+        onChanged = { _appPreReleaseOverridesFlow.updateIfInitialized(it) }
     )
-    private val _appPreReleaseOverridesFlow = MutableStateFlow(readAppPreReleaseOverridesSafe())
-    val appPreReleaseOverridesFlow: StateFlow<Map<String, String>> = _appPreReleaseOverridesFlow.asStateFlow()
+    private val _appPreReleaseOverridesFlow = LazyStateFlow { readAppPreReleaseOverridesSafe() }
+    val appPreReleaseOverridesFlow: StateFlow<Map<String, String>>
+        get() = _appPreReleaseOverridesFlow.flow
 
     val autoUpdateWindowEnabled: PrefSlot<Boolean> = booleanSlot("autoUpdateWindowEnabled", defValue = false)
     val autoUpdateWindowMode: PrefSlot<String> = stringSlot(
@@ -489,8 +524,30 @@ class Prefs(
         type = object : TypeToken<List<UpdateHistoryEntry>>() {}.type,
         defProvider = { emptyList() }
     )
-    private val _updateHistoryFlow = MutableStateFlow(readUpdateHistorySafe())
-    val updateHistoryFlow: StateFlow<List<UpdateHistoryEntry>> = _updateHistoryFlow.asStateFlow()
+    private val _updateHistoryFlow = LazyStateFlow { readUpdateHistorySafe() }
+    val updateHistoryFlow: StateFlow<List<UpdateHistoryEntry>>
+        get() = _updateHistoryFlow.flow
+
+    /**
+     * Preloads frequently accessed first-frame preferences into in-memory slot & backend caches.
+     * Intended to run on [kotlinx.coroutines.Dispatchers.IO] during cold start.
+     */
+    fun prewarmCachedValues() {
+        runCatching { theme.get() }
+        runCatching { dynamicColor.get() }
+        runCatching { a11yThemeSubMode.get() }
+        runCatching { a11ySunriseMinutes.get() }
+        runCatching { a11ySunsetMinutes.get() }
+        runCatching { a11yAccessibleUi.get() }
+        runCatching { appsGridColumns.get() }
+        runCatching { hasCompletedOnboarding.get() }
+        runCatching { showSystemApps.get() }
+        runCatching { appsViewMode.get() }
+        runCatching { appsSortOrder.get() }
+        runCatching { updatesSortOrder.get() }
+        runCatching { useShizukuInstaller.get() }
+        runCatching { useRootInstaller.get() }
+    }
 
     companion object {
         const val MAX_UPDATE_HISTORY_ENTRIES = 50
@@ -641,57 +698,63 @@ class Prefs(
     }
 
     @Suppress("SENSELESS_COMPARISON")
-    fun migrateLegacyCustomFDroidRepos() = synchronized(lock) {
-        val legacy = readCustomFDroidReposSafe()
-        val useLegacy = useCustomFDroidRepos.get()
-        if (legacy.isEmpty()) {
-            if (useLegacy) {
-                useCustomFDroidRepos.put(false)
+    fun migrateLegacyCustomFDroidRepos() {
+        if (legacyCustomFDroidReposMigrated) return
+        synchronized(lock) {
+            if (legacyCustomFDroidReposMigrated) return
+            val legacy = readCustomFDroidReposSafe()
+            val useLegacy = useCustomFDroidRepos.get()
+            if (legacy.isEmpty()) {
+                if (useLegacy) {
+                    useCustomFDroidRepos.put(false)
+                }
+                legacyCustomFDroidReposMigrated = true
+                return
             }
-            return@synchronized
-        }
-        val current = readFDroidReposSafe().toMutableList()
-        var enableFDroidSource = false
-        for (item in legacy) {
-            val normUrl = FDroidRepoConfig.normalizeRepoBaseUrl(item.baseUrl) ?: continue
-            val cleanFp = FDroidRepoConfig.normalizeFingerprint((item.fingerprint as String?).orEmpty())
-            if (cleanFp.isNotEmpty() && !FDroidRepoConfig.isValidSha256Fingerprint(cleanFp)) continue
-            val itemActive = item.enabled && useLegacy
-            val existingIdx = current.indexOfFirst { it.normalizedUrl.equals(normUrl, ignoreCase = true) }
-            if (existingIdx >= 0) {
-                val existing = current[existingIdx]
-                var updated = if (itemActive && !existing.enabled) existing.copy(enabled = true) else existing
-                if (!updated.isBuiltIn && updated.normalizedFingerprint.isEmpty() && cleanFp.isNotEmpty()) {
-                    updated = updated.copy(fingerprint = cleanFp, isTofuPinned = item.isTofuPinned)
-                }
-                current[existingIdx] = updated
-            } else {
-                val safeId = item.id.ifBlank {
-                    "custom_" + normUrl.lowercase(java.util.Locale.ROOT).hashCode().toUInt().toString(16)
-                }
-                val safeName = item.name.trim().ifBlank { normUrl }
-                current.add(
-                    FDroidRepoConfig(
-                        id = safeId,
-                        name = safeName,
-                        url = normUrl,
-                        fingerprint = cleanFp,
-                        enabled = itemActive,
-                        isBuiltIn = false,
-                        isTofuPinned = item.isTofuPinned && cleanFp.isNotEmpty()
+            val current = readFDroidReposSafe().toMutableList()
+            var enableFDroidSource = false
+            for (item in legacy) {
+                val normUrl = FDroidRepoConfig.normalizeRepoBaseUrl(item.baseUrl) ?: continue
+                val cleanFp = FDroidRepoConfig.normalizeFingerprint((item.fingerprint as String?).orEmpty())
+                if (cleanFp.isNotEmpty() && !FDroidRepoConfig.isValidSha256Fingerprint(cleanFp)) continue
+                val itemActive = item.enabled && useLegacy
+                val existingIdx = current.indexOfFirst { it.normalizedUrl.equals(normUrl, ignoreCase = true) }
+                if (existingIdx >= 0) {
+                    val existing = current[existingIdx]
+                    var updated = if (itemActive && !existing.enabled) existing.copy(enabled = true) else existing
+                    if (!updated.isBuiltIn && updated.normalizedFingerprint.isEmpty() && cleanFp.isNotEmpty()) {
+                        updated = updated.copy(fingerprint = cleanFp, isTofuPinned = item.isTofuPinned)
+                    }
+                    current[existingIdx] = updated
+                } else {
+                    val safeId = item.id.ifBlank {
+                        "custom_" + normUrl.lowercase(java.util.Locale.ROOT).hashCode().toUInt().toString(16)
+                    }
+                    val safeName = item.name.trim().ifBlank { normUrl }
+                    current.add(
+                        FDroidRepoConfig(
+                            id = safeId,
+                            name = safeName,
+                            url = normUrl,
+                            fingerprint = cleanFp,
+                            enabled = itemActive,
+                            isBuiltIn = false,
+                            isTofuPinned = item.isTofuPinned && cleanFp.isNotEmpty()
+                        )
                     )
-                )
+                }
+                if (itemActive) {
+                    enableFDroidSource = true
+                }
             }
-            if (itemActive) {
-                enableFDroidSource = true
+            fdroidRepos.put(current)
+            if (enableFDroidSource && !useIzzyOnDroid.get()) {
+                useIzzyOnDroid.put(true)
             }
+            customFDroidRepos.put(emptyList())
+            useCustomFDroidRepos.put(false)
+            legacyCustomFDroidReposMigrated = true
         }
-        fdroidRepos.put(current)
-        if (enableFDroidSource && !useIzzyOnDroid.get()) {
-            useIzzyOnDroid.put(true)
-        }
-        customFDroidRepos.put(emptyList())
-        useCustomFDroidRepos.put(false)
     }
 
     fun removeCustomFDroidRepo(repoId: String) = synchronized(lock) {
@@ -742,7 +805,7 @@ class Prefs(
         val trimmed = current.take(maxEntries.coerceAtLeast(1))
         runCatching { updateHistoryEntries.put(trimmed) }
         runCatching { successfulUpdatesCount.put(successfulUpdatesCount.get() + 1) }
-        _updateHistoryFlow.value = trimmed
+        _updateHistoryFlow.updateIfInitialized(trimmed)
         recordLastInstalledUpdateSource(entry.packageName, entry.sourceName)
     }
 
@@ -832,12 +895,12 @@ class Prefs(
             .sortedByDescending { it.installedAtMillis }
             .take(maxEntries.coerceAtLeast(1))
         runCatching { updateHistoryEntries.put(sanitized) }
-        _updateHistoryFlow.value = sanitized
+        _updateHistoryFlow.updateIfInitialized(sanitized)
     }
 
     fun clearUpdateHistory() = synchronized(lock) {
         runCatching { updateHistoryEntries.put(emptyList()) }
-        _updateHistoryFlow.value = emptyList()
+        _updateHistoryFlow.updateIfInitialized(emptyList())
     }
 
     fun readCachedSnapshotSafe(): CachedUpdateSnapshot = synchronized(lock) {

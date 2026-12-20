@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Trešo pušu platformas un katalogi, kas indeksē vai mitina ApkUp.",
     "mirrorBadges": {
       "Zapstore": "Parakstīti Nostr laidieni",
+      "Obtainium": "Imports ar 1 klikšķi",
       "GitLab Releases": "Oficiālais spogulis",
       "APKPure": "Kavēti atjauninājumi",
+      "Uptodown": "Kavēti atjauninājumi",
       "itch.io": "Tiešā APK lejupielāde",
       "Appteka": "Novecojis",
       "Komi Store": "FOSS veikals",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Decentralizēts Nostr balstīts Android lietotņu veikals ar kriptogrāfiskiem izstrādātāju parakstiem.",
+      "Obtainium": "1 klikšķa importa saite lietotnei Obtainium, kas tieši seko oficiālajiem GitHub Releases laidieniem.",
       "GitLab Releases": "Pilns pirmkoda spogulis un automatizēts laidienu spogulis, sinhronizēts no main.",
       "APKPure": "Trešās puses APK spogulis ar manuālas pārskatīšanas rindu; atjauninājumi var pienākt ar aizkavēšanos.",
+      "Uptodown": "Trešās puses veikals ar manuālu pārbaudi; atjauninājumi var pienākt ar aizkavi.",
       "itch.io": "Neatkarīgās izplatīšanas lapa ar tiešu APK lejupielādi un versijas piezīmēm.",
       "Appteka": "Vecs ieraksts — vairs nesaņem aktuālos būvējumus. Dodiet priekšroku GitHub Releases.",
       "Komi Store": "Kopienas kūrēts FOSS Android lietotņu veikals.",

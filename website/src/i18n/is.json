@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Vettvangar og skrár þriðju aðila sem skrá eða hýsa ApkUp.",
     "mirrorBadges": {
       "Zapstore": "Undirritaðar Nostr útgáfur",
+      "Obtainium": "Innflutningur með 1 smelli",
       "GitLab Releases": "Opinber spegill",
       "APKPure": "Töf á uppfærslum",
+      "Uptodown": "Töf á uppfærslum",
       "itch.io": "Beint APK-niðurhal",
       "Appteka": "Úrelt",
       "Komi Store": "FOSS-verslun",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Dreifð Nostr-byggð Android-forritaverslun með dulritunarlegum undirskriftum þróunaraðila.",
+      "Obtainium": "1-smells innflutningstengill fyrir Obtainium sem fylgist beint með opinberum GitHub útgáfum.",
       "GitLab Releases": "Fullur frumkóðaspegill og sjálfvirkur útgáfuspegill samstilltur frá main.",
       "APKPure": "APK-spegill þriðja aðila með handvirkri yfirferðarröð; uppfærslur geta borist með töf.",
+      "Uptodown": "Verslun þriðja aðila með handvirkri yfirferð; uppfærslur geta borist með töf.",
       "itch.io": "Óháð dreifingarsíða með beinu APK-niðurhali og útgáfuskýringum.",
       "Appteka": "Eldri skráning — fær ekki lengur nýjar smíðar. Notaðu frekar GitHub Releases.",
       "Komi Store": "Samfélagsstýrð FOSS Android-forritaverslun.",

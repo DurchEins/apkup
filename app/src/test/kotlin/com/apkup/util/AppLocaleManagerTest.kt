@@ -2,10 +2,12 @@ package com.apkup.util
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.SharedPreferences
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,7 +18,73 @@ import org.junit.Test
 
 class AppLocaleManagerTest {
 
-    private class FakeContext : ContextWrapper(null)
+    private class FakeContext(
+        private val sharedPrefs: SharedPreferences? = null
+    ) : ContextWrapper(null) {
+        override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences =
+            sharedPrefs ?: super.getSharedPreferences(name, mode)
+    }
+
+    private class InMemorySharedPreferences : SharedPreferences {
+        private val data = LinkedHashMap<String, Any?>()
+
+        override fun getAll(): MutableMap<String, *> = LinkedHashMap(data)
+        override fun getString(key: String?, defValue: String?): String? = data[key] as? String ?: defValue
+        override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? = defValues
+        override fun getInt(key: String?, defValue: Int): Int = data[key] as? Int ?: defValue
+        override fun getLong(key: String?, defValue: Long): Long = data[key] as? Long ?: defValue
+        override fun getFloat(key: String?, defValue: Float): Float = data[key] as? Float ?: defValue
+        override fun getBoolean(key: String?, defValue: Boolean): Boolean = data[key] as? Boolean ?: defValue
+        override fun contains(key: String?): Boolean = data.containsKey(key)
+        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+
+        override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
+            private val pending = LinkedHashMap<String, Any?>()
+            private val removals = HashSet<String>()
+            private var clearAll = false
+
+            override fun putString(key: String?, value: String?): SharedPreferences.Editor = apply {
+                if (key != null) pending[key] = value
+            }
+
+            override fun putStringSet(key: String?, values: MutableSet<String>?): SharedPreferences.Editor = this
+            override fun putInt(key: String?, value: Int): SharedPreferences.Editor = apply {
+                if (key != null) pending[key] = value
+            }
+
+            override fun putLong(key: String?, value: Long): SharedPreferences.Editor = apply {
+                if (key != null) pending[key] = value
+            }
+
+            override fun putFloat(key: String?, value: Float): SharedPreferences.Editor = apply {
+                if (key != null) pending[key] = value
+            }
+
+            override fun putBoolean(key: String?, value: Boolean): SharedPreferences.Editor = apply {
+                if (key != null) pending[key] = value
+            }
+
+            override fun remove(key: String?): SharedPreferences.Editor = apply {
+                if (key != null) removals.add(key)
+            }
+
+            override fun clear(): SharedPreferences.Editor = apply { clearAll = true }
+
+            override fun commit(): Boolean {
+                apply()
+                return true
+            }
+
+            override fun apply() {
+                if (clearAll) data.clear()
+                removals.forEach { data.remove(it) }
+                pending.forEach { (k, v) ->
+                    if (v == null) data.remove(k) else data[k] = v
+                }
+            }
+        }
+    }
 
     private class FakeSystemLocaleStore(initial: String = "") : AppLocaleManager.SystemLocaleStore {
         var tags: String = initial
@@ -214,5 +282,41 @@ class AppLocaleManagerTest {
         val expected = AppLocaleManager.SUPPORTED_LOCALES.map { it.tag }.toSet()
         assertTrue("Expected locales_config.xml to include hu, found: $declared", "hu" in declared)
         assertEquals(expected, declared)
+    }
+
+    @Test
+    fun `syncLegacyMirrorFromPrefs skips prefsProvider on API 33+ and when mirror key already exists`() {
+        val sharedPrefs = InMemorySharedPreferences()
+        val context: Context = FakeContext(sharedPrefs)
+        val providerCalls = AtomicInteger(0)
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            appLanguageTag.put("de")
+        }
+
+        // API 33+: must not resolve prefsProvider at all
+        AppLocaleManager.syncLegacyMirrorFromPrefs(context, sdkInt = 33) {
+            providerCalls.incrementAndGet()
+            prefs
+        }
+        assertEquals(0, providerCalls.get())
+        assertFalse(sharedPrefs.contains(AppLocaleManager.LEGACY_LOCALE_PREF_KEY))
+
+        // API < 33 with mirror already populated: must not resolve prefsProvider
+        sharedPrefs.edit().putString(AppLocaleManager.LEGACY_LOCALE_PREF_KEY, "fr").commit()
+        AppLocaleManager.syncLegacyMirrorFromPrefs(context, sdkInt = 31) {
+            providerCalls.incrementAndGet()
+            prefs
+        }
+        assertEquals(0, providerCalls.get())
+        assertEquals("fr", sharedPrefs.getString(AppLocaleManager.LEGACY_LOCALE_PREF_KEY, null))
+
+        // API < 33 with missing mirror: resolves prefsProvider once and populates mirror
+        sharedPrefs.edit().clear().commit()
+        AppLocaleManager.syncLegacyMirrorFromPrefs(context, sdkInt = 31) {
+            providerCalls.incrementAndGet()
+            prefs
+        }
+        assertEquals(1, providerCalls.get())
+        assertEquals("de", sharedPrefs.getString(AppLocaleManager.LEGACY_LOCALE_PREF_KEY, null))
     }
 }

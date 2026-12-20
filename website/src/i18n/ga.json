@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Ardáin tríú páirtí agus eolairí a innéacsaíonn nó a óstálann ApkUp.",
     "mirrorBadges": {
       "Zapstore": "Eisiúintí Sínithe Nostr",
+      "Obtainium": "Iompórtáil 1 chlic",
       "GitLab Releases": "Scáthán Oifigiúil",
       "APKPure": "Nuashonruithe Moillithe",
+      "Uptodown": "Nuashonruithe Moillithe",
       "itch.io": "Íoslódáil APK Díreach",
       "Appteka": "As Dáta",
       "Komi Store": "Siopa FOSS",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Siopa aipeanna Android díláraithe bunaithe ar Nostr le sínithe cripteagrafacha forbróra.",
+      "Obtainium": "Nasc iompórtála 1 chlic do Obtainium a rianaíonn GitHub Releases oifigiúla go díreach.",
       "GitLab Releases": "Scáthán iomlán cóid fhoinse & scáthán uathoibrithe eisiúna sioncronaithe ó main.",
       "APKPure": "Scáthán APK tríú páirtí le scuaine athbhreithnithe láimhe; d'fhéadfadh moill a bheith ar nuashonruithe.",
+      "Uptodown": "Siopa tríú páirtí le hathbhreithniú láimhe; féadfaidh nuashonruithe teacht le moill.",
       "itch.io": "Leathanach dáilte neamhspleách le íoslódáil APK díreach & nótaí leagain.",
       "Appteka": "Seanliostú — ní fhaigheann sé tógálacha reatha a thuilleadh. Is fearr GitHub Releases.",
       "Komi Store": "Siopa aipeanna Android FOSS coimeádta ag an bpobal.",

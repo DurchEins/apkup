@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Platforme și directoare terțe care indexează sau găzduiesc ApkUp.",
     "mirrorBadges": {
       "Zapstore": "Lansări Nostr semnate",
+      "Obtainium": "Import cu 1 clic",
       "GitLab Releases": "Oglindă oficială",
       "APKPure": "Actualizări întârziate",
+      "Uptodown": "Actualizări întârziate",
       "itch.io": "Descărcare directă APK",
       "Appteka": "Învechit",
       "Komi Store": "Magazin FOSS",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Magazin de aplicații Android descentralizat bazat pe Nostr cu semnături criptografice ale dezvoltatorului.",
+      "Obtainium": "Link de import cu 1 clic pentru Obtainium care urmărește direct versiunile oficiale GitHub Releases.",
       "GitLab Releases": "Oglindă completă a codului sursă și a lansărilor automate sincronizată din main.",
       "APKPure": "Oglindă APK terță cu coadă de revizuire manuală; actualizările pot sosi cu întârziere.",
+      "Uptodown": "Magazin terț cu verificare manuală; actualizările pot sosi cu întârziere.",
       "itch.io": "Pagină de distribuție indie cu descărcare directă APK și note de versiune.",
       "Appteka": "Listare veche — nu mai primește versiuni curente. Preferă GitHub Releases.",
       "Komi Store": "Magazin de aplicații Android FOSS îngrijit de comunitate.",
