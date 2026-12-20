@@ -441,7 +441,7 @@
       "APKPure": "更新存在延迟",
       "Uptodown": "更新存在延迟",
       "itch.io": "APK 直接下载",
-      "Appteka": "已过时",
+      "Appteka": "更新存在延迟",
       "Komi Store": "FOSS 商店",
       "AlternativeTo": "评价与信息",
       "Amazon Appstore": "已过时"
@@ -453,7 +453,7 @@
       "APKPure": "采用人工审核队列的第三方 APK 镜像站，新版本上线可能存在延迟。",
       "Uptodown": "带有人工审核的第三方应用商店；更新可能会延迟发布。",
       "itch.io": "提供直接 APK 下载与版本说明的独立分发页面。",
-      "Appteka": "旧版页面 — 不再接收最新构建，请优先使用 GitHub Releases。",
+      "Appteka": "社区维护的 APK 镜像站；更新可能会延迟发布。",
       "Komi Store": "由社区维护的 FOSS 开源 Android 应用商店。",
       "AlternativeTo": "社区评价、功能标签与开源替代品目录。",
       "Amazon Appstore": "历史旧版页面 —— 不再接收最新构建，请优先使用 GitHub Releases。"

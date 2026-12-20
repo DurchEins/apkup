@@ -447,7 +447,7 @@
       "APKPure": "Delayed Updates",
       "Uptodown": "Delayed Updates",
       "itch.io": "Direct APK Download",
-      "Appteka": "Outdated",
+      "Appteka": "Delayed Updates",
       "Komi Store": "FOSS Store",
       "AlternativeTo": "Reviews & Info",
       "Amazon Appstore": "Outdated"
@@ -459,7 +459,7 @@
       "APKPure": "Third-party APK mirror with manual review queue; updates may arrive with delay.",
       "Uptodown": "Third-party store with manual review; updates may arrive with delay.",
       "itch.io": "Indie distribution page with direct APK download & version notes.",
-      "Appteka": "Legacy listing — no longer receives current builds. Prefer GitHub Releases.",
+      "Appteka": "Community APK mirror; updates may arrive with delay.",
       "Komi Store": "Community-curated FOSS Android app store.",
       "AlternativeTo": "Community reviews, feature tags, and open-source alternatives listing.",
       "Amazon Appstore": "Legacy listing — no longer receives current builds. Prefer GitHub Releases."

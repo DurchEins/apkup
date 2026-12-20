@@ -168,15 +168,15 @@
     {
       "id": "appteka",
       "name": "Appteka",
-      "url": "https://appteka.store/app/c0cr341070",
-      "category": "legacy",
-      "status": "outdated",
+      "url": "https://appteka.store/app/f54r350196",
+      "category": "community",
+      "status": "delayed",
       "surfaces": ["website", "app", "docs"],
       "showInMirrors": true,
       "website": {
-        "badgeEn": "Outdated",
-        "badgeDe": "Veraltet",
-        "color": "#EF4444"
+        "badgeEn": "Delayed Updates",
+        "badgeDe": "Verzögerte Updates",
+        "color": "#D97706"
       }
     },
     {
