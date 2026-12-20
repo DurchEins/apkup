@@ -503,10 +503,10 @@ class SignatureCompatibilityTest {
             """{"org.foss.upstream":"github:foss/upstream-app|$mastodonGitHubSha256"}"""
         )
 
-        // First initialization after upgrade runs the one-time migration and clears legacy entries
+        // First access after upgrade runs the lazy one-time migration and clears legacy entries
         val migratedPrefs = Prefs(backend)
-        assertTrue(migratedPrefs.incompatibleRepoSignaturesMigrationV1Done.get())
         assertTrue(migratedPrefs.readIncompatibleRepoSignaturesSafe().isEmpty())
+        assertTrue(migratedPrefs.incompatibleRepoSignaturesMigrationV1Done.get())
 
         // Verified apksig mismatch written AFTER migration must persist across restarts
         val manager = RepoMappingManager(context = null, prefs = migratedPrefs, gson = Gson())
