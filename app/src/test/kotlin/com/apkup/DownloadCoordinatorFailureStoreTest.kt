@@ -595,4 +595,136 @@ class DownloadCoordinatorFailureStoreTest {
             coordinator.failedUpdatesFlow.value.keys
         )
     }
+
+    @Test
+    fun `observeInstallEvents protects linked repositories on PACKAGE_CONFLICT and VERSION_DOWNGRADE and marks only SIGNATURE_MISMATCH`() = runBlocking {
+        val baseDir = tempFolder.newFolder("conflict_protect_base")
+        val cacheDir = tempFolder.newFolder("conflict_protect_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val okHttp = OkHttpClient.Builder().build()
+        val gson = Gson()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val installLog = InstallLog()
+        val snackBar = SnackBar()
+        val stringer = Stringer(fakeContext)
+        val downloader = Downloader(okHttp, okHttp)
+        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs)
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val resolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L)
+
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = downloader,
+            installer = installer,
+            installLog = installLog,
+            snackBar = snackBar,
+            stringer = stringer,
+            prefs = prefs,
+            apkMirrorResolver = resolver,
+            repoMappingManager = mappingManager,
+            notificationManager = DownloadNotificationManager(fakeContext),
+            workSchedulerOverride = { _, _ -> }
+        )
+        awaitCondition { installLog.statusSubscriberCount() > 0 }
+
+        val conflictUpdate = AppUpdate(
+            id = 901,
+            name = "ConflictApp",
+            packageName = "com.example.conflict",
+            version = "2.0.0",
+            oldVersion = "1.0.0",
+            versionCode = 200L,
+            oldVersionCode = 100L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example-org/conflict-app/releases/download/v2.0.0/app.apk")
+        )
+        val downgradeUpdate = AppUpdate(
+            id = 902,
+            name = "DowngradeApp",
+            packageName = "com.example.downgrade",
+            version = "1.0.0",
+            oldVersion = "2.0.0",
+            versionCode = 100L,
+            oldVersionCode = 200L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example-org/downgrade-app/releases/download/v1.0.0/app.apk")
+        )
+        val sigUpdate = AppUpdate(
+            id = 903,
+            name = "SigApp",
+            packageName = "com.example.sigmismatch",
+            version = "2.0.0",
+            oldVersion = "1.0.0",
+            versionCode = 200L,
+            oldVersionCode = 100L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example-org/sig-app/releases/download/v2.0.0/app.apk")
+        )
+
+        val conflictBinding = mappingManager.parseRepoUrl("https://github.com/example-org/conflict-app")!!
+        val downgradeBinding = mappingManager.parseRepoUrl("https://github.com/example-org/downgrade-app")!!
+        val sigBinding = mappingManager.parseRepoUrl("https://github.com/example-org/sig-app")!!
+
+        val conflictStaging = com.apkup.util.DownloadStorageManager.getStagingDir(fakeContext, 901).apply { mkdirs() }
+        val downgradeStaging = com.apkup.util.DownloadStorageManager.getStagingDir(fakeContext, 902).apply { mkdirs() }
+        val sigStaging = com.apkup.util.DownloadStorageManager.getStagingDir(fakeContext, 903).apply { mkdirs() }
+
+        coordinator.enqueueBatch(listOf(conflictUpdate, downgradeUpdate, sigUpdate))
+
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = false,
+                id = 901,
+                failureReason = InstallFailureReason.PACKAGE_CONFLICT,
+                packageName = conflictUpdate.packageName,
+                appName = conflictUpdate.name,
+                sourceName = conflictUpdate.source.name,
+                technicalDetail = "INSTALL_FAILED_CONFLICTING_PROVIDER",
+                conflictingPackageName = "com.other.provider"
+            )
+        )
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = false,
+                id = 902,
+                failureReason = InstallFailureReason.VERSION_DOWNGRADE,
+                packageName = downgradeUpdate.packageName,
+                appName = downgradeUpdate.name,
+                sourceName = downgradeUpdate.source.name,
+                technicalDetail = "INSTALL_FAILED_VERSION_DOWNGRADE"
+            )
+        )
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = false,
+                id = 903,
+                failureReason = InstallFailureReason.SIGNATURE_MISMATCH,
+                packageName = sigUpdate.packageName,
+                appName = sigUpdate.name,
+                sourceName = sigUpdate.source.name,
+                technicalDetail = "INSTALL_FAILED_UPDATE_INCOMPATIBLE"
+            )
+        )
+
+        awaitCondition { coordinator.failedUpdatesFlow.value.size == 3 }
+
+        val conflictFailure = coordinator.failedUpdatesFlow.value.getValue("com.example.conflict").failure
+        assertEquals(InstallFailureReason.PACKAGE_CONFLICT, conflictFailure.reason)
+        assertEquals("com.other.provider", conflictFailure.conflictingPackageName)
+        assertFalse(conflictFailure.isPermanentSecurityError)
+        assertFalse(conflictFailure.isRetryableInBatch)
+
+        assertTrue("PACKAGE_CONFLICT must NOT enter SIGNATURE_MISMATCH cleanup branch", conflictStaging.exists())
+        assertTrue("VERSION_DOWNGRADE must NOT enter SIGNATURE_MISMATCH cleanup branch", downgradeStaging.exists())
+        assertFalse("SIGNATURE_MISMATCH must clean up staging directory", sigStaging.exists())
+        assertFalse(
+            "PACKAGE_CONFLICT must NOT mark linked repository as signature-incompatible",
+            mappingManager.isSignatureIncompatible(conflictUpdate.packageName, conflictBinding, "a".repeat(64))
+        )
+        assertFalse(
+            "VERSION_DOWNGRADE must NOT mark linked repository as signature-incompatible",
+            mappingManager.isSignatureIncompatible(downgradeUpdate.packageName, downgradeBinding, "a".repeat(64))
+        )
+        assertTrue(prefs.readIncompatibleRepoSignaturesSafe().isEmpty())
+    }
 }

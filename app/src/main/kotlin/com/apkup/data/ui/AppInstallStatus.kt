@@ -11,6 +11,7 @@ enum class InstallFailureReason {
 	INTEGRITY_PACKAGE_MISMATCH,
 	INTEGRITY_DOWNGRADE,
 	VERSION_DOWNGRADE,
+	PACKAGE_CONFLICT,
 	COMPATIBILITY_ERROR,
 	LOW_TARGET_SDK_BLOCKED,
 	INSTALL_PERMISSION_REQUIRED,
@@ -39,6 +40,7 @@ data class AppInstallStatus(
 	val sourceName: String = "",
 	val userMessage: String? = null,
 	val technicalDetail: String? = null,
+	val conflictingPackageName: String? = null,
 	val isSaveOnly: Boolean = false,
 	val timestampMs: Long = System.currentTimeMillis(),
 	val isSelfUpdate: Boolean = false,
@@ -53,6 +55,7 @@ data class UpdateFailure(
 	val reason: InstallFailureReason,
 	val userMessage: String?,
 	val technicalDetail: String?,
+	val conflictingPackageName: String? = null,
 	val isSaveOnly: Boolean = false,
 	val timestampMs: Long = System.currentTimeMillis(),
 	val retryCount: Int = 0
@@ -75,6 +78,7 @@ data class UpdateFailure(
 			InstallFailureReason.COMPATIBILITY_ERROR,
 			InstallFailureReason.ABORTED,
 			InstallFailureReason.VERSION_DOWNGRADE,
+			InstallFailureReason.PACKAGE_CONFLICT,
 			InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> false
 			else -> true
 		}
@@ -102,18 +106,25 @@ internal fun resolveInstallFailureReason(
 ): InstallFailureReason {
 	val msg = message.orEmpty()
 	return when {
+		// Stage 1: Explicit signature / shared-user incompatibility errors
 		msg.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE", ignoreCase = true) ||
 			msg.contains("INSTALL_FAILED_SHARED_USER_INCOMPATIBLE", ignoreCase = true) ||
-			msg.contains("signatures do not match", ignoreCase = true) ||
-			status == PackageInstaller.STATUS_FAILURE_CONFLICT -> InstallFailureReason.SIGNATURE_MISMATCH
+			msg.contains("signatures do not match", ignoreCase = true) -> InstallFailureReason.SIGNATURE_MISMATCH
+		// Stage 2: Specific downgrade, package conflict, SDK, and ABI error codes
 		msg.contains("INSTALL_FAILED_VERSION_DOWNGRADE", ignoreCase = true) -> InstallFailureReason.VERSION_DOWNGRADE
+		msg.contains("INSTALL_FAILED_CONFLICTING_PROVIDER", ignoreCase = true) ||
+			msg.contains("INSTALL_FAILED_DUPLICATE_PERMISSION", ignoreCase = true) ||
+			msg.contains("INSTALL_FAILED_DUPLICATE_PACKAGE", ignoreCase = true) ||
+			msg.contains("INSTALL_FAILED_ALREADY_EXISTS", ignoreCase = true) -> InstallFailureReason.PACKAGE_CONFLICT
 		msg.contains("INSTALL_FAILED_DEPRECATED_SDK_VERSION", ignoreCase = true) ||
 			msg.contains("deprecated target sdk", ignoreCase = true) -> InstallFailureReason.LOW_TARGET_SDK_BLOCKED
 		msg.contains("INSTALL_FAILED_OLDER_SDK", ignoreCase = true) ||
 			msg.contains("INSTALL_FAILED_NEWER_SDK", ignoreCase = true) ||
 			msg.contains("INSTALL_FAILED_CPU_ABI_INCOMPATIBLE", ignoreCase = true) ||
-			msg.contains("INSTALL_FAILED_NO_MATCHING_ABIS", ignoreCase = true) ||
-			status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> InstallFailureReason.COMPATIBILITY_ERROR
+			msg.contains("INSTALL_FAILED_NO_MATCHING_ABIS", ignoreCase = true) -> InstallFailureReason.COMPATIBILITY_ERROR
+		// Stage 3: Coarse PackageInstaller status codes
+		status == PackageInstaller.STATUS_FAILURE_CONFLICT -> InstallFailureReason.PACKAGE_CONFLICT
+		status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> InstallFailureReason.COMPATIBILITY_ERROR
 		status == PackageInstaller.STATUS_FAILURE_BLOCKED -> InstallFailureReason.INSTALL_BLOCKED
 		status == PackageInstaller.STATUS_FAILURE_INVALID -> InstallFailureReason.INVALID_PACKAGE
 		status == PackageInstaller.STATUS_FAILURE_TIMEOUT -> InstallFailureReason.INSTALL_TIMEOUT
@@ -169,6 +180,7 @@ internal fun applyInstallStatusToFailures(
 		reason = status.failureReason ?: InstallFailureReason.GENERIC,
 		userMessage = status.userMessage?.takeIf { it.isNotBlank() },
 		technicalDetail = status.technicalDetail?.takeIf { it.isNotBlank() },
+		conflictingPackageName = status.conflictingPackageName?.trim()?.takeIf { it.isNotBlank() },
 		isSaveOnly = status.isSaveOnly,
 		timestampMs = status.timestampMs,
 		retryCount = nextRetryCount
@@ -231,6 +243,8 @@ internal fun resolveWikiUrlForInstallFailure(failure: UpdateFailure): String? {
 			"https://github.com/DurchEins/apkup/wiki/Installing-Unknown-Apps"
 		InstallFailureReason.SIGNATURE_MISMATCH ->
 			"https://github.com/DurchEins/apkup/wiki/Troubleshooting-Source-Errors#signature-conflicts"
+		InstallFailureReason.PACKAGE_CONFLICT ->
+			"https://github.com/DurchEins/apkup/wiki/Troubleshooting-Source-Errors#diagnostic-checklist"
 		InstallFailureReason.INTEGRITY_INVALID_ARCHIVE,
 		InstallFailureReason.INTEGRITY_HASH_MISMATCH,
 		InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH,
@@ -272,6 +286,7 @@ internal fun shouldShowReportIssueButton(failure: UpdateFailure): Boolean =
 		failure.reason != InstallFailureReason.ABORTED &&
 		failure.reason != InstallFailureReason.STORAGE_FULL &&
 		failure.reason != InstallFailureReason.SIGNATURE_MISMATCH &&
+		failure.reason != InstallFailureReason.PACKAGE_CONFLICT &&
 		failure.reason != InstallFailureReason.VERSION_DOWNGRADE &&
 		failure.reason != InstallFailureReason.LOW_TARGET_SDK_BLOCKED &&
 		failure.reason != InstallFailureReason.INSTALL_PERMISSION_REQUIRED &&
@@ -291,6 +306,9 @@ internal fun buildGitHubIssueUrlForInstallFailure(
 		appendLine("### Failure Summary")
 		appendLine("- **App:** $appLabel")
 		if (failure.packageName.isNotBlank()) appendLine("- **Package:** ${failure.packageName}")
+		failure.conflictingPackageName?.takeIf { it.isNotBlank() }?.let {
+			appendLine("- **Conflicting Package:** $it")
+		}
 		if (failure.sourceName.isNotBlank()) appendLine("- **Source:** ${failure.sourceName}")
 		appendLine("- **Reason:** ${failure.reason.name}")
 		appendLine("- **Retries:** ${failure.retryCount}")

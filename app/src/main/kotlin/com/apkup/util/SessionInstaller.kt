@@ -1497,7 +1497,8 @@ class SessionInstaller internal constructor(
                 success: Boolean,
                 abandonIfFailed: Boolean = false,
                 failureReason: InstallFailureReason? = null,
-                technicalDetail: String? = null
+                technicalDetail: String? = null,
+                conflictingPackageName: String? = null
             ) {
                 if (terminalHandled.compareAndSet(false, true)) {
                     val sessId = createdSessionId
@@ -1521,6 +1522,7 @@ class SessionInstaller internal constructor(
                             failureReason = if (success) null else failureReason,
                             packageName = packageName,
                             technicalDetail = if (success) null else technicalDetail?.takeIf { it.isNotBlank() },
+                            conflictingPackageName = if (success) null else conflictingPackageName?.trim()?.takeIf { it.isNotBlank() },
                             isSelfUpdate = isSelfUpdate
                         )
                     )
@@ -1556,6 +1558,9 @@ class SessionInstaller internal constructor(
 
                     val status = extras.getInt(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
                     val message = extras.getString(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                    val otherPackageName = extras.getString(PackageInstaller.EXTRA_OTHER_PACKAGE_NAME)
+                        ?.trim()
+                        ?.takeIf { it.isNotBlank() }
                     when (status) {
                         PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                             installLog.currentInstallId = id
@@ -1580,12 +1585,22 @@ class SessionInstaller internal constructor(
                             completeOnce(success = true)
                         }
                         else -> {
-                            Log.e("InstallerReceiver", "PackageInstaller failure ($status: $message)")
+                            Log.e(
+                                "InstallerReceiver",
+                                "PackageInstaller failure ($status: $message" +
+                                    if (otherPackageName != null) ", otherPackage=$otherPackageName)" else ")"
+                            )
+                            val fallbackDetail = if (otherPackageName != null) {
+                                "PackageInstaller status=$status ($otherPackageName)"
+                            } else {
+                                "PackageInstaller status=$status"
+                            }
                             completeOnce(
                                 success = false,
                                 abandonIfFailed = true,
                                 failureReason = resolveInstallFailureReason(status, message),
-                                technicalDetail = message?.takeIf { it.isNotBlank() } ?: "PackageInstaller status=$status"
+                                technicalDetail = message?.takeIf { it.isNotBlank() } ?: fallbackDetail,
+                                conflictingPackageName = otherPackageName
                             )
                         }
                     }

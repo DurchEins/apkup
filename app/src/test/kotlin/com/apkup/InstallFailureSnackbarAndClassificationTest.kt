@@ -17,9 +17,11 @@ import com.apkup.data.ui.Link
 import com.apkup.data.ui.OpenFailureDetailsRequest
 import com.apkup.data.ui.UpdateCheckResult
 import com.apkup.data.ui.UpdateFailure
+import com.apkup.data.ui.applyInstallStatusToFailures
 import com.apkup.data.ui.resolveInstallFailureReason
 import com.apkup.data.ui.resolveWikiUrlForInstallFailure
 import com.apkup.data.ui.shouldShowReportIssueButton
+import com.apkup.ui.component.buildFailureDiagnosticText
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.ApkMirrorRepository
@@ -95,8 +97,43 @@ class InstallFailureSnackbarAndClassificationTest {
     @Test
     fun `resolveInstallFailureReason maps every PackageInstaller status code without unexpected GENERIC fallback`() {
         assertEquals(
-            InstallFailureReason.SIGNATURE_MISMATCH,
+            InstallFailureReason.PACKAGE_CONFLICT,
             resolveInstallFailureReason(PackageInstaller.STATUS_FAILURE_CONFLICT, null)
+        )
+        assertEquals(
+            InstallFailureReason.VERSION_DOWNGRADE,
+            resolveInstallFailureReason(PackageInstaller.STATUS_FAILURE_CONFLICT, "INSTALL_FAILED_VERSION_DOWNGRADE")
+        )
+        assertEquals(
+            InstallFailureReason.PACKAGE_CONFLICT,
+            resolveInstallFailureReason(PackageInstaller.STATUS_FAILURE_CONFLICT, "INSTALL_FAILED_CONFLICTING_PROVIDER")
+        )
+        assertEquals(
+            InstallFailureReason.PACKAGE_CONFLICT,
+            resolveInstallFailureReason(PackageInstaller.STATUS_FAILURE_CONFLICT, "INSTALL_FAILED_DUPLICATE_PERMISSION")
+        )
+        assertEquals(
+            InstallFailureReason.PACKAGE_CONFLICT,
+            resolveInstallFailureReason(PackageInstaller.STATUS_FAILURE_CONFLICT, "INSTALL_FAILED_DUPLICATE_PACKAGE")
+        )
+        assertEquals(
+            InstallFailureReason.PACKAGE_CONFLICT,
+            resolveInstallFailureReason(PackageInstaller.STATUS_FAILURE_CONFLICT, "INSTALL_FAILED_ALREADY_EXISTS")
+        )
+        assertEquals(
+            InstallFailureReason.SIGNATURE_MISMATCH,
+            resolveInstallFailureReason(PackageInstaller.STATUS_FAILURE_CONFLICT, "INSTALL_FAILED_UPDATE_INCOMPATIBLE")
+        )
+        assertEquals(
+            InstallFailureReason.SIGNATURE_MISMATCH,
+            resolveInstallFailureReason(PackageInstaller.STATUS_FAILURE_CONFLICT, "INSTALL_FAILED_SHARED_USER_INCOMPATIBLE")
+        )
+        assertEquals(
+            InstallFailureReason.SIGNATURE_MISMATCH,
+            resolveInstallFailureReason(
+                PackageInstaller.STATUS_FAILURE_CONFLICT,
+                "Package signatures do not match previously installed version"
+            )
         )
         assertEquals(
             InstallFailureReason.INSTALL_BLOCKED,
@@ -179,6 +216,36 @@ class InstallFailureSnackbarAndClassificationTest {
             )!!.contains("Installing-Unknown-Apps")
         )
         assertTrue(shouldShowReportIssueButton(failure(InstallFailureReason.CONFIRMATION_FAILED)))
+
+        // PACKAGE_CONFLICT: not a permanent security error, not retryable in batch, wiki available, report issue hidden
+        val conflictFailure = failure(InstallFailureReason.PACKAGE_CONFLICT, detail = "INSTALL_FAILED_CONFLICTING_PROVIDER")
+            .copy(conflictingPackageName = "com.other.app")
+        assertFalse(conflictFailure.isPermanentSecurityError)
+        assertFalse(conflictFailure.isRetryableInBatch)
+        assertTrue(
+            resolveWikiUrlForInstallFailure(conflictFailure)!!
+                .contains("#diagnostic-checklist")
+        )
+        assertFalse(shouldShowReportIssueButton(conflictFailure))
+        assertTrue(buildFailureDiagnosticText(conflictFailure).contains("Conflicting package: com.other.app"))
+        assertFalse(
+            buildFailureDiagnosticText(conflictFailure.copy(conflictingPackageName = null))
+                .contains("Conflicting package:")
+        )
+
+        // applyInstallStatusToFailures preserves optional conflictingPackageName cleanly
+        val mapped = applyInstallStatusToFailures(
+            current = emptyMap(),
+            status = AppInstallStatus(
+                success = false,
+                id = 77,
+                failureReason = InstallFailureReason.PACKAGE_CONFLICT,
+                packageName = "org.example.app",
+                conflictingPackageName = "  com.conflict.partner  "
+            ),
+            updates = emptyList()
+        )
+        assertEquals("com.conflict.partner", mapped["org.example.app"]?.conflictingPackageName)
     }
 
     @Test
@@ -448,7 +515,76 @@ class InstallFailureSnackbarAndClassificationTest {
         }
         assertNull("Must not emit duplicate snackbar when AppInstallStatus.snack is false", noDuplicate)
 
-        // 3. Success status -> Short SUCCESS TextSnack with no action
+        // 3. PACKAGE_CONFLICT with conflictingPackageName -> includes conflicting package and does NOT prune candidate
+        val conflictWithPkgSnackDeferred = async(start = CoroutineStart.UNDISPATCHED) {
+            snackBar.flow().first() as TextSnack
+        }
+        installLog.beginInstall(updateId)
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = false,
+                id = updateId,
+                snack = true,
+                failureReason = InstallFailureReason.PACKAGE_CONFLICT,
+                packageName = "org.thoughtcrime.securesms",
+                conflictingPackageName = "com.conflict.provider"
+            )
+        )
+        val conflictWithPkgSnack = withTimeout(2_000L) { conflictWithPkgSnackDeferred.await() }
+        assertEquals(SnackVisualType.ERROR, conflictWithPkgSnack.visualType)
+        assertTrue(conflictWithPkgSnack.message.contains(R.string.install_failure_package_conflict_with_package.toString()))
+        assertTrue(conflictWithPkgSnack.message.contains("Signal"))
+        assertTrue(conflictWithPkgSnack.message.contains("com.conflict.provider"))
+        assertEquals(
+            "PACKAGE_CONFLICT must NOT prune the update candidate",
+            1,
+            vm.state().value.updates().size
+        )
+
+        // 4. PACKAGE_CONFLICT without conflictingPackageName -> uses generic conflict string without null/empty parens
+        val conflictNoPkgSnackDeferred = async(start = CoroutineStart.UNDISPATCHED) {
+            snackBar.flow().first() as TextSnack
+        }
+        installLog.beginInstall(updateId)
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = false,
+                id = updateId,
+                snack = true,
+                failureReason = InstallFailureReason.PACKAGE_CONFLICT,
+                packageName = "org.thoughtcrime.securesms",
+                conflictingPackageName = null
+            )
+        )
+        val conflictNoPkgSnack = withTimeout(2_000L) { conflictNoPkgSnackDeferred.await() }
+        assertEquals(SnackVisualType.ERROR, conflictNoPkgSnack.visualType)
+        assertTrue(conflictNoPkgSnack.message.contains(R.string.install_failure_package_conflict.toString()))
+        assertFalse(conflictNoPkgSnack.message.contains("null"))
+        assertEquals(1, vm.state().value.updates().size)
+
+        // 5. VERSION_DOWNGRADE -> does NOT prune candidate
+        val downgradeSnackDeferred = async(start = CoroutineStart.UNDISPATCHED) {
+            snackBar.flow().first() as TextSnack
+        }
+        installLog.beginInstall(updateId)
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = false,
+                id = updateId,
+                snack = true,
+                failureReason = InstallFailureReason.VERSION_DOWNGRADE,
+                packageName = "org.thoughtcrime.securesms"
+            )
+        )
+        val downgradeSnack = withTimeout(2_000L) { downgradeSnackDeferred.await() }
+        assertTrue(downgradeSnack.message.contains(R.string.install_failure_version_downgrade.toString()))
+        assertEquals(
+            "VERSION_DOWNGRADE must NOT prune the update candidate",
+            1,
+            vm.state().value.updates().size
+        )
+
+        // 6. Success status -> Short SUCCESS TextSnack with no action
         val successSnackDeferred = async(start = CoroutineStart.UNDISPATCHED) {
             snackBar.flow().first() as TextSnack
         }
@@ -479,6 +615,11 @@ class InstallFailureSnackbarAndClassificationTest {
             "install_failure_reason_invalid_package",
             "install_failure_reason_timeout",
             "install_failure_reason_confirmation_failed",
+            "install_failure_reason_package_conflict",
+            "install_failure_package_conflict",
+            "install_failure_package_conflict_with_package",
+            "install_failure_conflicting_package",
+            "install_failure_sheet_package_conflict_hint",
             "install_failure_invalid_archive",
             "install_failure_hash_mismatch",
             "install_failure_package_mismatch",

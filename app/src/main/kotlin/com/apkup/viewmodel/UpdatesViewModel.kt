@@ -1210,7 +1210,13 @@ class UpdatesViewModel(
 						)
 					)
 				} else {
-					val messageRes = resolveInstallFailureSnackMessageRes(log.failureReason)
+					val conflictingPkg = log.conflictingPackageName?.trim()?.takeIf { it.isNotBlank() }
+					val snackMessage = if (log.failureReason == InstallFailureReason.PACKAGE_CONFLICT && conflictingPkg != null) {
+						stringer.get(R.string.install_failure_package_conflict_with_package, app.name, conflictingPkg)
+					} else {
+						val messageRes = resolveInstallFailureSnackMessageRes(log.failureReason)
+						stringer.get(messageRes, app.name)
+					}
 					val targetPackage = log.packageName.ifBlank { app.packageName }
 					val targetUpdateId = log.id
 					val actionLabel = runCatching {
@@ -1219,7 +1225,7 @@ class UpdatesViewModel(
 					snackBar.snackBar(
 						viewModelScope,
 						TextSnack(
-							message = stringer.get(messageRes, app.name),
+							message = snackMessage,
 							actionLabel = actionLabel,
 							duration = SnackbarDuration.Long,
 							visualType = com.apkup.data.snack.SnackVisualType.ERROR,
@@ -1490,6 +1496,7 @@ internal fun resolveInstallFailureSnackMessageRes(reason: InstallFailureReason?)
 		InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH -> R.string.install_failure_package_mismatch
 		InstallFailureReason.INTEGRITY_DOWNGRADE -> R.string.install_failure_integrity_downgrade
 		InstallFailureReason.VERSION_DOWNGRADE -> R.string.install_failure_version_downgrade
+		InstallFailureReason.PACKAGE_CONFLICT -> R.string.install_failure_package_conflict
 		InstallFailureReason.COMPATIBILITY_ERROR -> R.string.install_failure_compatibility
 		InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> R.string.install_failure_low_target_sdk
 		InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> R.string.install_failure_permission_required

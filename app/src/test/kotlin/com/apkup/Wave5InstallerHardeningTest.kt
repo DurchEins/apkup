@@ -348,6 +348,22 @@ class Wave5InstallerHardeningTest {
             InstallFailureReason.INTEGRITY_INVALID_ARCHIVE,
             PrivilegedPmErrorParser.parse("Failure [INSTALL_PARSE_FAILED_NO_CERTIFICATES]")?.reason
         )
+        assertEquals(
+            InstallFailureReason.PACKAGE_CONFLICT,
+            PrivilegedPmErrorParser.parse("Failure [INSTALL_FAILED_CONFLICTING_PROVIDER: Provider already exists in com.other.app]")?.reason
+        )
+        assertEquals(
+            InstallFailureReason.PACKAGE_CONFLICT,
+            PrivilegedPmErrorParser.parse("Failure [INSTALL_FAILED_DUPLICATE_PERMISSION: Permission already owned by com.other.app]")?.reason
+        )
+        assertEquals(
+            InstallFailureReason.PACKAGE_CONFLICT,
+            PrivilegedPmErrorParser.parse("Failure [INSTALL_FAILED_DUPLICATE_PACKAGE]")?.reason
+        )
+        assertEquals(
+            InstallFailureReason.PACKAGE_CONFLICT,
+            PrivilegedPmErrorParser.parse("Failure [INSTALL_FAILED_ALREADY_EXISTS]")?.reason
+        )
         assertNull(PrivilegedPmErrorParser.parse("Simulated binder death during pm install-write"))
 
         assertEquals(

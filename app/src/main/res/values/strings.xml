@@ -954,11 +954,14 @@
     <string name="install_failure_sheet_title_single">Update failed</string>
     <string name="install_failure_sheet_title_multi">%1$d updates failed</string>
     <string name="install_failure_sheet_security_caution">Security or package verification blocked this build. Retrying the same file may fail unless you switch sources.</string>
+    <string name="install_failure_sheet_package_conflict_hint">Another installed app uses a conflicting content provider, permission, or package ID. Check or uninstall the conflicting app before retrying.</string>
+    <string name="install_failure_conflicting_package">Conflicting package: %1$s</string>
     <string name="install_failure_reason_signature">Signing certificate mismatch</string>
     <string name="install_failure_reason_archive">Invalid or corrupt APK archive</string>
     <string name="install_failure_reason_hash">SHA-256 checksum mismatch</string>
     <string name="install_failure_reason_package">Package ID mismatch</string>
     <string name="install_failure_reason_downgrade">Version downgrade blocked</string>
+    <string name="install_failure_reason_package_conflict">Package conflict</string>
     <string name="install_failure_reason_compat">Incompatible with this device</string>
     <string name="install_failure_reason_low_target_sdk">Blocked by Android (outdated targetSdk)</string>
     <string name="install_failure_reason_permission">Install unknown apps permission required</string>
@@ -1003,6 +1006,8 @@
     <string name="link_repo_auto_detect_undo">Undo</string>
     <string name="link_repo_auto_detect_undone_snack">Repository link restored for %1$s</string>
     <string name="install_failure_version_downgrade">%1$s could not be updated because an older version cannot replace a newer one.</string>
+    <string name="install_failure_package_conflict">%1$s could not be installed due to a conflict with another installed app.</string>
+    <string name="install_failure_package_conflict_with_package">%1$s could not be installed because it conflicts with %2$s.</string>
     <string name="install_failure_storage_full">%1$s could not be installed because device storage is full.</string>
     <string name="install_failure_compatibility">%1$s is not compatible with this device.</string>
     <string name="install_failure_low_target_sdk">%1$s was blocked by Android due to an outdated target SDK.</string>
