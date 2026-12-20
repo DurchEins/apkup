@@ -51,23 +51,25 @@ Zero. ApkUp has no developer backend, no ads, no analytics SDKs, and no telemetr
 
 ## December 2026
 
-### December 15, 2026 | 1.52.0 (270) | Feature Update
+### December 20, 2026 | 1.52.0 (270) | Feature Update
 
 > [Banner] AI Agents, Tasker Automation & App Shortcuts | Open & Secure
 
 > [Section] ✨ New Features
 
 - **Opt-In AI Agents and External Automation** Advanced Settings now includes a dedicated AI Agents & Automation section. Everything stays turned off by default; whenever you choose, four clear permission levels let Android 16+ system assistants and automation tools such as Tasker, MacroDroid, Automate, or Home Assistant read update status, check for updates, open screens, or queue verified installs. Every triggered update still passes full checksum and signature verification, and restoring a backup resets all toggles to off for safety.
-- **Launcher Shortcuts and Direct Navigation Links** Long-pressing the ApkUp app icon now offers four quick shortcuts to check for updates, open pending updates, browse your apps, or jump straight to your watched list — working out of the box even with AI automation turned off. Direct internal links also navigate straight to Updates, Apps, Watched apps, and Setup for automation flows.
+- **Launcher Shortcuts and Direct Navigation Links** Long-pressing the ApkUp app icon now offers four quick shortcuts to check for updates, open Settings, browse your apps, or jump straight to your watched list — working out of the box even with AI automation turned off. Direct internal links also navigate straight to Updates, Apps, Watched apps, and Setup for automation flows.
 
 > [Section] 🛡️ Security & Bug Fixes
 
 - **Clearer Self-Update Error Dialogs** When an in-app self-update runs into trouble, a structured error dialog explains what went wrong clearly and offers helpful next actions.
 - **More Reliable Sources, Parsers, and Offline Queue** Hardened checks across GitHub, GitLab, Codeberg, F-Droid, IzzyOnDroid, Google Play, APKMirror, and Obtainium imports handle malformed feeds, pre-release rules, and asset filters more reliably. Already downloaded updates can also be queued cleanly while offline, paired with stricter pre-install compatibility checks.
+- **Localized F-Droid Errors and Safer Manifest Guard** F-Droid source errors now appear clearly in your chosen app language, and oversized app manifests are safely rejected during inspection.
 
 > [Section] ⚡ Performance & Accessibility
 
 - **Smoother Update Scans and Website Accessibility** Cached source snapshots speed up repeat update checks noticeably, while the companion website brings calmer animations alongside improved keyboard and screen-reader accessibility.
+- **Polished Home Screen Widget and Accessibility** The home screen widget now adapts more cleanly across widget sizes, dark mode, and TalkBack, while keyboard focus indicators on cards are clearer.
 
 > [Section] 🧩 General Improvements
 
