@@ -464,6 +464,7 @@ class Prefs(
 
     // External AI agent & automation integration flags (all disabled by default, never imported from backups)
     val agentAutomationMasterEnabled: PrefSlot<Boolean> = booleanSlot("agentAutomationMasterEnabled", defValue = false)
+    val broadcastAutomationEnabled: PrefSlot<Boolean> = booleanSlot("broadcastAutomationEnabled", defValue = false)
     val agentAutomationReadCheckEnabled: PrefSlot<Boolean> = booleanSlot("agentAutomationReadCheckEnabled", defValue = false)
     val agentAutomationInteractiveAskEnabled: PrefSlot<Boolean> = booleanSlot("agentAutomationInteractiveAskEnabled", defValue = false)
     val agentAutomationInstallOnCommandEnabled: PrefSlot<Boolean> = booleanSlot("agentAutomationInstallOnCommandEnabled", defValue = false)
@@ -1344,6 +1345,7 @@ class Prefs(
      */
     fun resetAgentAutomationDefaults() = synchronized(lock) {
         agentAutomationMasterEnabled.put(false)
+        broadcastAutomationEnabled.put(false)
         agentAutomationReadCheckEnabled.put(false)
         agentAutomationInteractiveAskEnabled.put(false)
         agentAutomationInstallOnCommandEnabled.put(false)

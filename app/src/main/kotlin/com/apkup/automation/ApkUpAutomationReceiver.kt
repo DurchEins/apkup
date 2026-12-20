@@ -19,8 +19,9 @@ import org.koin.core.component.get
 
 /**
  * Explicit BroadcastReceiver for Tasker, MacroDroid, Automate, and Home Assistant Companion.
- * Protected at manifest level by `${applicationId}.permission.AUTOMATION` and disabled until
- * the user enables AI Agents & Automation in Advanced Settings.
+ * Protected at manifest level by the `dangerous` `${applicationId}.permission.AUTOMATION`
+ * runtime permission and disabled until the user explicitly enables Broadcast Automation
+ * in Advanced Settings.
  */
 class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
 

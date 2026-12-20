@@ -17,6 +17,7 @@ private fun AgentAutomationPreviewFrame(
     highContrast: Boolean,
     accessibleUi: Boolean,
     masterEnabled: Boolean,
+    broadcastAutomationEnabled: Boolean,
     readCheckEnabled: Boolean,
     interactiveAskEnabled: Boolean,
     installOnCommandEnabled: Boolean
@@ -38,11 +39,13 @@ private fun AgentAutomationPreviewFrame(
             ) {
                 SettingsAgentAutomationContent(
                     masterEnabled = masterEnabled,
+                    broadcastAutomationEnabled = broadcastAutomationEnabled,
                     readCheckEnabled = readCheckEnabled,
                     interactiveAskEnabled = interactiveAskEnabled,
                     installOnCommandEnabled = installOnCommandEnabled,
                     permissionName = "com.apkup.permission.AUTOMATION",
                     onMasterChanged = {},
+                    onBroadcastAutomationChanged = {},
                     onReadCheckChanged = {},
                     onInteractiveAskChanged = {},
                     onInstallOnCommandChanged = {},
@@ -61,6 +64,7 @@ fun AgentAutomationStandardDarkOffPreview() {
         highContrast = false,
         accessibleUi = false,
         masterEnabled = false,
+        broadcastAutomationEnabled = false,
         readCheckEnabled = false,
         interactiveAskEnabled = false,
         installOnCommandEnabled = false
@@ -75,6 +79,7 @@ fun AgentAutomationStandardDarkAllEnabledPreview() {
         highContrast = false,
         accessibleUi = false,
         masterEnabled = true,
+        broadcastAutomationEnabled = true,
         readCheckEnabled = true,
         interactiveAskEnabled = true,
         installOnCommandEnabled = true
@@ -89,6 +94,7 @@ fun AgentAutomationAccessibleLightPreview() {
         highContrast = true,
         accessibleUi = true,
         masterEnabled = true,
+        broadcastAutomationEnabled = false,
         readCheckEnabled = true,
         interactiveAskEnabled = false,
         installOnCommandEnabled = true

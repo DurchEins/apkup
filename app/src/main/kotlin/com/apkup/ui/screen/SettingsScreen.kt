@@ -320,6 +320,7 @@ fun Settings(
 	val gitlabTokenLive = viewModel.gitlabTokenFlow.collectAsStateWithLifecycle().value
 	val codebergTokenLive = viewModel.codebergTokenFlow.collectAsStateWithLifecycle().value
 	val agentAutomationMasterEnabled = viewModel.agentAutomationMasterEnabledFlow.collectAsStateWithLifecycle().value
+	val broadcastAutomationEnabled = viewModel.broadcastAutomationEnabledFlow.collectAsStateWithLifecycle().value
 	val agentAutomationReadCheckEnabled = viewModel.agentAutomationReadCheckEnabledFlow.collectAsStateWithLifecycle().value
 	val agentAutomationInteractiveAskEnabled = viewModel.agentAutomationInteractiveAskEnabledFlow.collectAsStateWithLifecycle().value
 	val agentAutomationInstallOnCommandEnabled = viewModel.agentAutomationInstallOnCommandEnabledFlow.collectAsStateWithLifecycle().value
@@ -481,6 +482,7 @@ fun Settings(
 		val imported = viewModel.importBackupJson(rawJson, mergeMode = merge)
 		if (imported) {
 			AgentServiceComponentController.syncServiceEnabled(context, false)
+			AgentServiceComponentController.syncAutomationReceiverEnabled(context, false)
 			configRefreshKey++
 			appsViewModel.refresh(false)
 			updatesViewModel.syncIgnoredFromPrefs()
@@ -855,11 +857,15 @@ fun Settings(
 				customDownloadFolderUri = customDownloadFolderUri,
 				exportSuccessWaveTick = exportSuccessWaveTick,
 				agentAutomationMasterEnabled = agentAutomationMasterEnabled,
+				broadcastAutomationEnabled = broadcastAutomationEnabled,
 				agentAutomationReadCheckEnabled = agentAutomationReadCheckEnabled,
 				agentAutomationInteractiveAskEnabled = agentAutomationInteractiveAskEnabled,
 				agentAutomationInstallOnCommandEnabled = agentAutomationInstallOnCommandEnabled,
 				onAgentMasterChanged = { enabled ->
 					viewModel.setAgentAutomationMasterEnabled(context, enabled)
+				},
+				onBroadcastAutomationChanged = { enabled ->
+					viewModel.setBroadcastAutomationEnabled(context, enabled)
 				},
 				onAgentReadCheckChanged = viewModel::setAgentAutomationReadCheckEnabled,
 				onAgentInteractiveAskChanged = viewModel::setAgentAutomationInteractiveAskEnabled,
@@ -2106,10 +2112,12 @@ private fun SettingsAdvancedSection(
 	customDownloadFolderUri: String,
 	exportSuccessWaveTick: Int,
 	agentAutomationMasterEnabled: Boolean,
+	broadcastAutomationEnabled: Boolean,
 	agentAutomationReadCheckEnabled: Boolean,
 	agentAutomationInteractiveAskEnabled: Boolean,
 	agentAutomationInstallOnCommandEnabled: Boolean,
 	onAgentMasterChanged: (Boolean) -> Unit,
+	onBroadcastAutomationChanged: (Boolean) -> Unit,
 	onAgentReadCheckChanged: (Boolean) -> Unit,
 	onAgentInteractiveAskChanged: (Boolean) -> Unit,
 	onAgentInstallOnCommandChanged: (Boolean) -> Unit,
@@ -2280,10 +2288,12 @@ private fun SettingsAdvancedSection(
 
 					SettingsAdvancedAgentAutomationBlock(
 						masterEnabled = agentAutomationMasterEnabled,
+						broadcastAutomationEnabled = broadcastAutomationEnabled,
 						readCheckEnabled = agentAutomationReadCheckEnabled,
 						interactiveAskEnabled = agentAutomationInteractiveAskEnabled,
 						installOnCommandEnabled = agentAutomationInstallOnCommandEnabled,
 						onMasterChanged = onAgentMasterChanged,
+						onBroadcastAutomationChanged = onBroadcastAutomationChanged,
 						onReadCheckChanged = onAgentReadCheckChanged,
 						onInteractiveAskChanged = onAgentInteractiveAskChanged,
 						onInstallOnCommandChanged = onAgentInstallOnCommandChanged,
@@ -2643,10 +2653,12 @@ private fun SettingsAdvancedBackupBlock(
 @Composable
 private fun SettingsAdvancedAgentAutomationBlock(
 	masterEnabled: Boolean,
+	broadcastAutomationEnabled: Boolean,
 	readCheckEnabled: Boolean,
 	interactiveAskEnabled: Boolean,
 	installOnCommandEnabled: Boolean,
 	onMasterChanged: (Boolean) -> Unit,
+	onBroadcastAutomationChanged: (Boolean) -> Unit,
 	onReadCheckChanged: (Boolean) -> Unit,
 	onInteractiveAskChanged: (Boolean) -> Unit,
 	onInstallOnCommandChanged: (Boolean) -> Unit,
@@ -2659,11 +2671,13 @@ private fun SettingsAdvancedAgentAutomationBlock(
 
 	SettingsAgentAutomationContent(
 		masterEnabled = masterEnabled,
+		broadcastAutomationEnabled = broadcastAutomationEnabled,
 		readCheckEnabled = readCheckEnabled,
 		interactiveAskEnabled = interactiveAskEnabled,
 		installOnCommandEnabled = installOnCommandEnabled,
 		permissionName = permissionName,
 		onMasterChanged = onMasterChanged,
+		onBroadcastAutomationChanged = onBroadcastAutomationChanged,
 		onReadCheckChanged = onReadCheckChanged,
 		onInteractiveAskChanged = onInteractiveAskChanged,
 		onInstallOnCommandChanged = onInstallOnCommandChanged,
@@ -2678,11 +2692,13 @@ private fun SettingsAdvancedAgentAutomationBlock(
 @Composable
 internal fun SettingsAgentAutomationContent(
 	masterEnabled: Boolean,
+	broadcastAutomationEnabled: Boolean,
 	readCheckEnabled: Boolean,
 	interactiveAskEnabled: Boolean,
 	installOnCommandEnabled: Boolean,
 	permissionName: String,
 	onMasterChanged: (Boolean) -> Unit,
+	onBroadcastAutomationChanged: (Boolean) -> Unit,
 	onReadCheckChanged: (Boolean) -> Unit,
 	onInteractiveAskChanged: (Boolean) -> Unit,
 	onInstallOnCommandChanged: (Boolean) -> Unit,
@@ -2725,6 +2741,13 @@ internal fun SettingsAgentAutomationContent(
 				modifier = Modifier.fillMaxWidth(),
 				verticalArrangement = Arrangement.spacedBy(8.dp)
 			) {
+				SwitchSetting(
+					getValue = { broadcastAutomationEnabled },
+					setValue = onBroadcastAutomationChanged,
+					text = stringResource(R.string.settings_agent_automation_broadcast_title),
+					icon = R.drawable.ic_system,
+					subtitle = stringResource(R.string.settings_agent_automation_broadcast_desc)
+				)
 				SwitchSetting(
 					getValue = { readCheckEnabled },
 					setValue = onReadCheckChanged,
@@ -2781,52 +2804,68 @@ internal fun SettingsAgentAutomationContent(
 					}
 				}
 
-				Surface(
-					onClick = {
-						copiedRecently = true
-						onCopyPermission()
-					},
-					shape = RoundedCornerShape(12.dp),
-					color = MaterialTheme.colorScheme.surfaceContainerHigh,
-					modifier = Modifier
-						.fillMaxWidth()
-						.heightIn(min = 48.dp)
+				AnimatedVisibility(
+					visible = broadcastAutomationEnabled,
+					enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+					exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
 				) {
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.padding(horizontal = 12.dp, vertical = 10.dp),
-						horizontalArrangement = Arrangement.SpaceBetween,
-						verticalAlignment = CenterVertically
+					Column(
+						modifier = Modifier.fillMaxWidth(),
+						verticalArrangement = Arrangement.spacedBy(8.dp)
 					) {
-						Column(
-							modifier = Modifier
-								.weight(1f)
-								.padding(end = 8.dp),
-							verticalArrangement = Arrangement.spacedBy(2.dp)
-						) {
-							Text(
-								text = stringResource(R.string.settings_agent_automation_permission_label),
-								style = MaterialTheme.typography.labelSmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant
-							)
-							Text(
-								text = permissionName,
-								style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-								color = MaterialTheme.colorScheme.onSurface,
-								maxLines = 1,
-								overflow = TextOverflow.Ellipsis
-							)
-						}
-						Icon(
-							imageVector = if (copiedRecently) Icons.Filled.Check else Icons.Rounded.ContentCopy,
-							contentDescription = null,
-							tint = if (copiedRecently) {
-								MaterialTheme.colorScheme.primary
-							} else {
-								MaterialTheme.colorScheme.onSurfaceVariant
+						Surface(
+							onClick = {
+								copiedRecently = true
+								onCopyPermission()
 							},
-							modifier = Modifier.size(18.dp)
+							shape = RoundedCornerShape(12.dp),
+							color = MaterialTheme.colorScheme.surfaceContainerHigh,
+							modifier = Modifier
+								.fillMaxWidth()
+								.heightIn(min = 48.dp)
+						) {
+							Row(
+								modifier = Modifier
+									.fillMaxWidth()
+									.padding(horizontal = 12.dp, vertical = 10.dp),
+								horizontalArrangement = Arrangement.SpaceBetween,
+								verticalAlignment = CenterVertically
+							) {
+								Column(
+									modifier = Modifier
+										.weight(1f)
+										.padding(end = 8.dp),
+									verticalArrangement = Arrangement.spacedBy(2.dp)
+								) {
+									Text(
+										text = stringResource(R.string.settings_agent_automation_permission_label),
+										style = MaterialTheme.typography.labelSmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+									Text(
+										text = permissionName,
+										style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+										color = MaterialTheme.colorScheme.onSurface,
+										maxLines = 1,
+										overflow = TextOverflow.Ellipsis
+									)
+								}
+								Icon(
+									imageVector = if (copiedRecently) Icons.Filled.Check else Icons.Rounded.ContentCopy,
+									contentDescription = null,
+									tint = if (copiedRecently) {
+										MaterialTheme.colorScheme.primary
+									} else {
+										MaterialTheme.colorScheme.onSurfaceVariant
+									},
+									modifier = Modifier.size(18.dp)
+								)
+							}
+						}
+						Text(
+							text = stringResource(R.string.settings_agent_automation_permission_hint, permissionName),
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onSurfaceVariant
 						)
 					}
 				}

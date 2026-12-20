@@ -11,11 +11,13 @@ class ApkUpAutomationDispatcherTest {
 
     private fun buildPrefs(
         master: Boolean = false,
+        broadcastAutomation: Boolean = false,
         readCheck: Boolean = false,
         interactiveAsk: Boolean = false,
         installOnCommand: Boolean = false
     ): Prefs = Prefs(InMemoryPrefsBackend()).apply {
         agentAutomationMasterEnabled.put(master)
+        broadcastAutomationEnabled.put(broadcastAutomation)
         agentAutomationReadCheckEnabled.put(readCheck)
         agentAutomationInteractiveAskEnabled.put(interactiveAsk)
         agentAutomationInstallOnCommandEnabled.put(installOnCommand)
@@ -23,7 +25,35 @@ class ApkUpAutomationDispatcherTest {
 
     @Test
     fun `all actions fail closed when master switch is disabled`() {
-        val prefs = buildPrefs(master = false, readCheck = true, interactiveAsk = true, installOnCommand = true)
+        val prefs = buildPrefs(master = false, broadcastAutomation = true, readCheck = true, interactiveAsk = true, installOnCommand = true)
+        var checkCalls = 0
+        var installPkgCalls = 0
+        var installAllCalls = 0
+        val dispatcher = ApkUpAutomationDispatcher(
+            policy = AgentAutomationPolicy(prefs),
+            onScheduleCheckUpdates = { checkCalls++ },
+            onScheduleInstallPackage = { installPkgCalls++ },
+            onScheduleInstallAll = { installAllCalls++ },
+            onReadCachedStatus = { CachedStatusSnapshot(5, 1_700_000_000_000L) }
+        )
+
+        val checkRes = dispatcher.dispatch(ApkUpAutomationContract.ACTION_CHECK_UPDATES)
+        val statusRes = dispatcher.dispatch(ApkUpAutomationContract.ACTION_GET_STATUS)
+        val installPkgRes = dispatcher.dispatch(ApkUpAutomationContract.ACTION_INSTALL_UPDATE, "com.example.app")
+        val installAllRes = dispatcher.dispatch(ApkUpAutomationContract.ACTION_INSTALL_ALL_UPDATES)
+
+        assertEquals(ApkUpAutomationContract.RESULT_DENIED, checkRes.resultCode)
+        assertEquals(ApkUpAutomationContract.RESULT_DENIED, statusRes.resultCode)
+        assertEquals(ApkUpAutomationContract.RESULT_DENIED, installPkgRes.resultCode)
+        assertEquals(ApkUpAutomationContract.RESULT_DENIED, installAllRes.resultCode)
+        assertEquals(0, checkCalls)
+        assertEquals(0, installPkgCalls)
+        assertEquals(0, installAllCalls)
+    }
+
+    @Test
+    fun `all actions fail closed when broadcast automation switch is disabled even if master is enabled`() {
+        val prefs = buildPrefs(master = true, broadcastAutomation = false, readCheck = true, interactiveAsk = true, installOnCommand = true)
         var checkCalls = 0
         var installPkgCalls = 0
         var installAllCalls = 0
@@ -51,7 +81,7 @@ class ApkUpAutomationDispatcherTest {
 
     @Test
     fun `check updates and get status require read capability and return expected data`() {
-        val prefs = buildPrefs(master = true, readCheck = true, installOnCommand = false)
+        val prefs = buildPrefs(master = true, broadcastAutomation = true, readCheck = true, installOnCommand = false)
         var checkCalls = 0
         val dispatcher = ApkUpAutomationDispatcher(
             policy = AgentAutomationPolicy(prefs),
@@ -80,7 +110,7 @@ class ApkUpAutomationDispatcherTest {
 
     @Test
     fun `install update validates package name and queues clean package`() {
-        val prefs = buildPrefs(master = true, readCheck = true, installOnCommand = true)
+        val prefs = buildPrefs(master = true, broadcastAutomation = true, readCheck = true, installOnCommand = true)
         val queuedPackages = mutableListOf<String>()
         var installAllCalls = 0
         val dispatcher = ApkUpAutomationDispatcher(
@@ -111,7 +141,7 @@ class ApkUpAutomationDispatcherTest {
 
     @Test
     fun `unknown or null action returns unsupported`() {
-        val prefs = buildPrefs(master = true, readCheck = true, installOnCommand = true)
+        val prefs = buildPrefs(master = true, broadcastAutomation = true, readCheck = true, installOnCommand = true)
         val dispatcher = ApkUpAutomationDispatcher(
             policy = AgentAutomationPolicy(prefs),
             onScheduleCheckUpdates = {},

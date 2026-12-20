@@ -201,6 +201,9 @@ class SettingsViewModel(
 	private val _agentAutomationMasterEnabledFlow = MutableStateFlow(prefs.agentAutomationMasterEnabled.get())
 	val agentAutomationMasterEnabledFlow: StateFlow<Boolean> = _agentAutomationMasterEnabledFlow.asStateFlow()
 
+	private val _broadcastAutomationEnabledFlow = MutableStateFlow(prefs.broadcastAutomationEnabled.get())
+	val broadcastAutomationEnabledFlow: StateFlow<Boolean> = _broadcastAutomationEnabledFlow.asStateFlow()
+
 	private val _agentAutomationReadCheckEnabledFlow = MutableStateFlow(prefs.agentAutomationReadCheckEnabled.get())
 	val agentAutomationReadCheckEnabledFlow: StateFlow<Boolean> = _agentAutomationReadCheckEnabledFlow.asStateFlow()
 
@@ -214,6 +217,19 @@ class SettingsViewModel(
 		prefs.agentAutomationMasterEnabled.put(enabled)
 		_agentAutomationMasterEnabledFlow.value = enabled
 		AgentServiceComponentController.syncServiceEnabled(context, enabled)
+		AgentServiceComponentController.syncAutomationReceiverEnabled(
+			context,
+			enabled && prefs.broadcastAutomationEnabled.get()
+		)
+	}
+
+	fun setBroadcastAutomationEnabled(context: Context, enabled: Boolean) {
+		prefs.broadcastAutomationEnabled.put(enabled)
+		_broadcastAutomationEnabledFlow.value = enabled
+		AgentServiceComponentController.syncAutomationReceiverEnabled(
+			context,
+			prefs.agentAutomationMasterEnabled.get() && enabled
+		)
 	}
 
 	fun setAgentAutomationReadCheckEnabled(enabled: Boolean) {
@@ -1625,6 +1641,7 @@ class SettingsViewModel(
 			)
 			prefs.resetAgentAutomationDefaults()
 			_agentAutomationMasterEnabledFlow.value = false
+			_broadcastAutomationEnabledFlow.value = false
 			_agentAutomationReadCheckEnabledFlow.value = false
 			_agentAutomationInteractiveAskEnabledFlow.value = false
 			_agentAutomationInstallOnCommandEnabledFlow.value = false

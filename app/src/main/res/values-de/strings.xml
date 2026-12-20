@@ -1028,7 +1028,9 @@
     <string name="settings_agent_automation_section">KI-Agenten &amp; Automatisierung</string>
     <string name="settings_agent_automation_subtitle">Optionaler Zugriff für Assistenten (AppFunctions) sowie Automatisierungs-Tools wie Tasker, MacroDroid, Automate oder Home Assistant. Standardmäßig komplett deaktiviert.</string>
     <string name="settings_agent_automation_master_title">Externe Assistenten &amp; Automatisierung erlauben</string>
-    <string name="settings_agent_automation_master_desc">Aktiviert den Assistenten-Dienst und den Automatisierungs-Empfänger von ApkUp auf diesem Gerät.</string>
+    <string name="settings_agent_automation_master_desc">Aktiviert den Android-16+-Assistenten-Dienst (AppFunctions) und die Deep-Link-Richtlinie auf diesem Gerät. Externe Broadcast-Intents bleiben aus, bis sie unten separat aktiviert werden.</string>
+    <string name="settings_agent_automation_broadcast_title">Externe Broadcast-Automatisierung erlauben</string>
+    <string name="settings_agent_automation_broadcast_desc">Aktiviert den Broadcast-Empfänger von ApkUp für Apps wie Tasker, MacroDroid, Automate oder Home Assistant. Aufrufende Apps müssen die Laufzeit-Berechtigung anfordern oder per adb shell pm grant erhalten.</string>
     <string name="settings_agent_automation_read_title">Status lesen &amp; Updates prüfen</string>
     <string name="settings_agent_automation_read_desc">Erlaubt das Abfragen installierter App-Stände, offener Updates und letzter Update-Fehler sowie das Starten einer Update-Suche.</string>
     <string name="settings_agent_automation_ask_title">ApkUp-Bereiche öffnen</string>
@@ -1036,7 +1038,8 @@
     <string name="settings_agent_automation_install_title">Updates per Befehl starten</string>
     <string name="settings_agent_automation_install_desc">Erlaubt Assistenten oder Automatisierungs-Regeln, verfügbare App-Updates einzureihen.</string>
     <string name="settings_agent_automation_security_note">Jedes per Assistent oder Regel angestoßene Update durchläuft weiterhin die vollständige Prüfsummen- und Signaturprüfung von ApkUp. Beim Import eines Backups werden diese Schalter immer aus Sicherheitsgründen zurückgesetzt.</string>
-    <string name="settings_agent_automation_permission_label">Automatisierungs-Berechtigung</string>
+    <string name="settings_agent_automation_permission_label">Automatisierungs-Laufzeitberechtigung (dangerous)</string>
+    <string name="settings_agent_automation_permission_hint">Android erteilt diese Berechtigung nicht automatisch bei der Installation. Automatisierungs-Apps müssen sie zur Laufzeit anfordern oder per adb shell pm grant &lt;Paket&gt; %1$s erhalten.</string>
     <string name="settings_agent_automation_permission_copied">Berechtigungsname kopiert: %1$s</string>
     <string name="fdroid_repo_error_invalid_url">Ungültige HTTPS-Repository-URL</string>
     <string name="fdroid_repo_error_https_required">Es sind nur HTTPS-F-Droid-Repositories zulässig</string>

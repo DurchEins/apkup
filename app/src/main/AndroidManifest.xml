@@ -20,7 +20,7 @@
 
     <permission
         android:name="${applicationId}.permission.AUTOMATION"
-        android:protectionLevel="normal"
+        android:protectionLevel="dangerous"
         android:label="@string/permission_automation_label"
         android:description="@string/permission_automation_desc" />
 
