@@ -659,6 +659,18 @@ function auditHtmlFiles() {
         }
       }
     }
+
+    if (/(?:^|\/)wiki\/index\.html$/i.test(rel)) {
+      const chapterLinkMatches = html.match(/<a\b[^>]*\bdata-wiki-chapter-link=[^>]*>/gi) || [];
+      const currentChapterLinks = chapterLinkMatches.filter((tag) =>
+        /\baria-current=(["'])location\1/i.test(tag)
+      );
+      if (currentChapterLinks.length !== 1) {
+        errors.push(
+          `${rel}: Expected exactly 1 [data-wiki-chapter-link] with aria-current="location", found ${currentChapterLinks.length}`
+        );
+      }
+    }
   }
 
   return htmlFiles.length;
