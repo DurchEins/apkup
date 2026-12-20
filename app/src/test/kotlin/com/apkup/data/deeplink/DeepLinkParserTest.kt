@@ -157,6 +157,21 @@ class DeepLinkParserTest {
         assertEquals("codeberg", httpsAdd.repoBinding.type)
         assertEquals("Freeyourgadget/Gadgetbridge", httpsAdd.repoBinding.repo)
         assertEquals("nodomain.freeyourgadget.gadgetbridge", httpsAdd.packageName)
+
+        // GitLab classic subpath and .git cutoff deep links
+        val gitlabSubpathAdd = DeepLinkParser.parse(
+            "obtainium://add/https://gitlab.com/group/subgroup/project/tree/main"
+        ) as DeepLinkAction.AddAppOrRepo
+        assertEquals("gitlab", gitlabSubpathAdd.repoBinding.type)
+        assertEquals("group/subgroup/project", gitlabSubpathAdd.repoBinding.repo)
+
+        val gitlabGitUrl = URLEncoder.encode("https://invent.kde.org/network/NeoChat.git/blob/main/README.md", "UTF-8")
+        val gitlabGitAdd = DeepLinkParser.parse(
+            "https://durcheins.github.io/apkup/open/add?url=$gitlabGitUrl"
+        ) as DeepLinkAction.AddAppOrRepo
+        assertEquals("gitlab", gitlabGitAdd.repoBinding.type)
+        assertEquals("invent.kde.org", gitlabGitAdd.repoBinding.resolvedHost)
+        assertEquals("network/NeoChat", gitlabGitAdd.repoBinding.repo)
     }
 
     @Test

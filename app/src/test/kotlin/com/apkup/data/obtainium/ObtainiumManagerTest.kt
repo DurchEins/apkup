@@ -137,6 +137,17 @@ class ObtainiumManagerTest {
         assertEquals("network/tokodon", kde.repo)
         assertEquals("invent.kde.org", kde.resolvedHost)
 
+        // GitLab classic subpaths and .git cutoffs
+        val glTree = ObtainiumManager.convertUrlToBinding("https://gitlab.com/fdroid/fdroidclient/tree/master")
+        assertNotNull(glTree)
+        assertEquals("gitlab", glTree!!.type)
+        assertEquals("fdroid/fdroidclient", glTree.repo)
+
+        val glGitSubpath = ObtainiumManager.convertUrlToBinding("https://gitlab.com/group/sub/App.GIT/tags")
+        assertNotNull(glGitSubpath)
+        assertEquals("gitlab", glGitSubpath!!.type)
+        assertEquals("group/sub/App", glGitSubpath.repo)
+
         // Invalid
         assertNull(ObtainiumManager.convertUrlToBinding("not_a_valid_url"))
     }

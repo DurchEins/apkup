@@ -55,6 +55,26 @@ object RepoHostValidator {
         "source.puri.sm"
     )
 
+    /**
+     * Common repository subpath markers stripped from GitLab/generic repository URLs
+     * when no `/-/` separator is present.
+     */
+    internal val REPO_SUBPATH_MARKERS = setOf(
+        "tree",
+        "blob",
+        "src",
+        "raw",
+        "commits",
+        "commit",
+        "releases",
+        "tags",
+        "issues",
+        "pulls",
+        "merge_requests",
+        "wiki",
+        "archive"
+    )
+
     private val NON_FORGE_DOMAINS = setOf(
         "f-droid.org",
         "www.f-droid.org",
@@ -597,15 +617,28 @@ class RepoMappingManager(
 
                 fun buildGitLabBinding(): RepoBinding? {
                     val dashIndex = segments.indexOf("-")
-                    val effectiveSegments = if (dashIndex != -1) {
-                        segments.subList(0, dashIndex)
+                    val gitCutoff = segments.withIndex()
+                        .firstOrNull { (idx, seg) -> idx >= 1 && seg.endsWith(".git", ignoreCase = true) }
+                        ?.let { it.index + 1 }
+                    val baseCutoff = if (dashIndex != -1) {
+                        dashIndex
                     } else {
-                        val releaseIndex = segments.indexOfFirst { it.equals("releases", ignoreCase = true) }
-                        if (releaseIndex > 1) segments.subList(0, releaseIndex) else segments
+                        segments.withIndex()
+                            .firstOrNull { (idx, seg) ->
+                                idx >= 2 && seg.lowercase(Locale.ROOT) in RepoHostValidator.REPO_SUBPATH_MARKERS
+                            }
+                            ?.index
+                            ?: segments.size
                     }
+                    val cutoffIndex = if (gitCutoff != null) minOf(baseCutoff, gitCutoff) else baseCutoff
+                    val effectiveSegments = segments.subList(0, cutoffIndex)
                     if (effectiveSegments.size < 2) return null
                     val cleanedSegments = effectiveSegments.mapIndexed { idx, seg ->
-                        if (idx == effectiveSegments.lastIndex) seg.removeSuffix(".git") else seg
+                        if (idx == effectiveSegments.lastIndex && seg.endsWith(".git", ignoreCase = true)) {
+                            seg.dropLast(4)
+                        } else {
+                            seg
+                        }
                     }
                     if (!RepoHostValidator.isValidRepoSlugSegments(cleanedSegments)) return null
                     val cleanRepo = cleanedSegments.joinToString("/")
