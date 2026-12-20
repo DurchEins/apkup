@@ -14,6 +14,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.apkup.appfunctions.AgentAutomationPolicy
 import com.apkup.data.ui.ApkMirrorSource
 import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.CodebergSource
@@ -420,9 +421,35 @@ class ShizukuAutoUpdateWorker(
     workerParams: WorkerParameters
 ) : CoroutineWorker(context, workerParams), KoinComponent {
 
+    internal enum class BatchInstallPreflight {
+        PROCEED,
+        SKIP_SUCCESS,
+        FAIL_POLICY_DISABLED,
+        FAIL_NO_SILENT_INSTALLER
+    }
+
     companion object {
         const val WORK_NAME = "ShizukuAutoUpdateWorker"
         const val KEY_FORCE_IMMEDIATE = "force_immediate"
+        const val KEY_FROM_AUTOMATION = "from_automation"
+
+        internal fun evaluateBatchInstallPreflight(
+            fromAutomation: Boolean,
+            isInstallOnCommandAllowed: Boolean,
+            isSilentInstallerConfigured: Boolean
+        ): BatchInstallPreflight {
+            if (fromAutomation && !isInstallOnCommandAllowed) {
+                return BatchInstallPreflight.FAIL_POLICY_DISABLED
+            }
+            if (!isSilentInstallerConfigured) {
+                return if (fromAutomation) {
+                    BatchInstallPreflight.FAIL_NO_SILENT_INSTALLER
+                } else {
+                    BatchInstallPreflight.SKIP_SUCCESS
+                }
+            }
+            return BatchInstallPreflight.PROCEED
+        }
 
         fun enqueue(
             workManager: WorkManager,
@@ -457,6 +484,7 @@ class ShizukuAutoUpdateWorker(
     }
 
     private val prefs: Prefs by inject()
+    private val agentAutomationPolicy: AgentAutomationPolicy by inject()
     private val updatesRepository: UpdatesRepository by inject()
     private val downloader: Downloader by inject()
     private val apkMirrorResolver: ApkMirrorResolver by inject()
@@ -466,8 +494,24 @@ class ShizukuAutoUpdateWorker(
 
     override suspend fun doWork(): Result {
         val forceImmediate = inputData.getBoolean(KEY_FORCE_IMMEDIATE, false)
-        if (!prefs.useShizukuInstaller.get() && !prefs.useRootInstaller.get()) {
-            return Result.success()
+        val fromAutomation = inputData.getBoolean(KEY_FROM_AUTOMATION, false)
+        when (
+            evaluateBatchInstallPreflight(
+                fromAutomation = fromAutomation,
+                isInstallOnCommandAllowed = if (fromAutomation) agentAutomationPolicy.isInstallOnCommandAllowed() else true,
+                isSilentInstallerConfigured = prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get()
+            )
+        ) {
+            BatchInstallPreflight.FAIL_POLICY_DISABLED -> {
+                Log.i("ShizukuAutoUpdateWorker", "Skipped automation batch install: policy disabled.")
+                return Result.failure()
+            }
+            BatchInstallPreflight.FAIL_NO_SILENT_INSTALLER -> {
+                Log.i("ShizukuAutoUpdateWorker", "Skipped automation batch install: no silent installer enabled.")
+                return Result.failure()
+            }
+            BatchInstallPreflight.SKIP_SUCCESS -> return Result.success()
+            BatchInstallPreflight.PROCEED -> Unit
         }
         if (!forceImmediate && !prefs.autoInstallUpdates.get()) {
             return Result.success()
