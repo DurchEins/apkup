@@ -118,11 +118,24 @@ class UpdatesWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
+            val rootContentDescription = context.getString(
+                R.string.widget_updates_root_cd,
+                statusText,
+                timeText
+            )
+            val refreshContentDescription = context.getString(
+                if (isChecking) R.string.widget_updates_checking else R.string.widget_updates_refresh_cd
+            )
+
             appWidgetIds.forEach { appWidgetId ->
                 val views = RemoteViews(context.packageName, R.layout.widget_updates).apply {
                     setTextViewText(R.id.widget_status_title, statusText)
                     setTextViewText(R.id.widget_last_checked, timeText)
-                    setViewVisibility(R.id.widget_refresh_button, if (isChecking) View.GONE else View.VISIBLE)
+                    setContentDescription(R.id.widget_root, rootContentDescription)
+                    setViewVisibility(R.id.widget_refresh_button, View.VISIBLE)
+                    setBoolean(R.id.widget_refresh_button, "setEnabled", !isChecking)
+                    setInt(R.id.widget_refresh_button, "setImageAlpha", if (isChecking) 0 else 255)
+                    setContentDescription(R.id.widget_refresh_button, refreshContentDescription)
                     setViewVisibility(R.id.widget_refresh_progress, if (isChecking) View.VISIBLE else View.GONE)
                     setOnClickPendingIntent(R.id.widget_root, openPendingIntent)
                     setOnClickPendingIntent(R.id.widget_refresh_button, refreshPendingIntent)

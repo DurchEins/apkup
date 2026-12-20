@@ -18,4 +18,6 @@
     <issue id="LabelFor" severity="error" />
     <issue id="GetContentDescriptionOverride" severity="error" />
     <issue id="EditableContentDesc" severity="error" />
+    <issue id="SmallSp" severity="error" />
+    <issue id="SpUsage" severity="error" />
 </lint>

@@ -255,11 +255,20 @@ class AccessibilityAuditTest {
             "settings_language_sheet_title",
             "settings_language_sheet_desc",
             "source_badge_open_a11y",
-            "multi_source_badge_open_a11y"
+            "multi_source_badge_open_a11y",
+            "widget_updates_description",
+            "widget_updates_checking",
+            "widget_updates_never_checked",
+            "widget_updates_up_to_date",
+            "widget_updates_last_checked",
+            "widget_updates_tap_to_check",
+            "widget_updates_preview_badge"
         )
-        val resRoot = sequenceOf(File("src/main/res"), File("app/src/main/res"))
-            .firstOrNull { it.isDirectory }
-            ?: error("Could not locate Android res directory")
+        val requiredWidgetEnDeKeys = listOf(
+            "widget_updates_refresh_cd",
+            "widget_updates_root_cd"
+        )
+        val resRoot = locateResRoot()
 
         val factory = DocumentBuilderFactory.newInstance()
         for (dirName in localeDirs) {
@@ -281,7 +290,215 @@ class AccessibilityAuditTest {
                     value.equals("Icon", ignoreCase = true) || value.equals("TODO", ignoreCase = true)
                 )
             }
+
+            val pluralsNodes = doc.getElementsByTagName("plurals")
+            var hasWidgetUpdatesAvailable = false
+            for (i in 0 until pluralsNodes.length) {
+                val el = pluralsNodes.item(i)
+                val key = el.attributes?.getNamedItem("name")?.nodeValue
+                if (key == "widget_updates_available") {
+                    val items = el.childNodes
+                    var nonBlankItemCount = 0
+                    for (j in 0 until items.length) {
+                        val item = items.item(j)
+                        if (item.nodeName == "item" && !item.textContent.isNullOrBlank()) {
+                            nonBlankItemCount++
+                        }
+                    }
+                    hasWidgetUpdatesAvailable = nonBlankItemCount > 0
+                    break
+                }
+            }
+            assertTrue("Missing or empty plurals 'widget_updates_available' in $dirName/strings.xml", hasWidgetUpdatesAvailable)
+
+            if (dirName == "values" || dirName == "values-de") {
+                for (key in requiredWidgetEnDeKeys) {
+                    val value = valuesByName[key]
+                    assertTrue("Missing key '$key' in $dirName/strings.xml", !value.isNullOrBlank())
+                    assertFalse(
+                        "Key '$key' in $dirName/strings.xml still contains generic placeholder",
+                        value.equals("Icon", ignoreCase = true) || value.equals("TODO", ignoreCase = true)
+                    )
+                }
+                val rootCd = valuesByName["widget_updates_root_cd"].orEmpty()
+                assertTrue(
+                    "widget_updates_root_cd in $dirName/strings.xml must format status and time placeholders",
+                    rootCd.contains("%1\$s") && rootCd.contains("%2\$s")
+                )
+            }
+
+            if (dirName == "values-de") {
+                assertEquals("Vorschau", valuesByName["widget_updates_preview_badge"])
+                val desc = valuesByName["widget_updates_description"].orEmpty()
+                assertTrue("Expected German widget_updates_description to contain 'Vorschau'", desc.contains("Vorschau"))
+                assertFalse("German widget_updates_description should not contain untranslated 'Preview'", desc.contains("Preview"))
+            }
         }
+    }
+
+    private fun locateResRoot(): File =
+        sequenceOf(File("src/main/res"), File("app/src/main/res"))
+            .firstOrNull { it.isDirectory }
+            ?: error("Could not locate Android res directory")
+
+    private fun parseColorResources(file: File): Map<String, String> {
+        assertTrue("Missing color resource file ${file.path}", file.isFile)
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        val nodes = doc.getElementsByTagName("color")
+        val colors = mutableMapOf<String, String>()
+        for (i in 0 until nodes.length) {
+            val el = nodes.item(i)
+            val name = el.attributes?.getNamedItem("name")?.nodeValue ?: continue
+            colors[name] = el.textContent.orEmpty().trim()
+        }
+        return colors
+    }
+
+    private fun parseHexColor(hex: String): Color {
+        val clean = hex.removePrefix("#")
+        val argb = when (clean.length) {
+            6 -> (0xFF000000L or clean.toLong(16)).toInt()
+            8 -> clean.toLong(16).toInt()
+            else -> error("Unsupported hex color format: '$hex'")
+        }
+        return Color(argb)
+    }
+
+    private fun parseDimenValue(raw: String?, expectedUnit: String): Float {
+        assertTrue("Expected dimension ending with '$expectedUnit', got '$raw'", raw != null && raw.endsWith(expectedUnit))
+        return raw!!.removeSuffix(expectedUnit).toFloat()
+    }
+
+    @Test
+    fun `Widget light and night colors meet WCAG 2_2 AA contrast and API 31+ palettes define widget_outline`() {
+        val resRoot = locateResRoot()
+        val requiredTokens = listOf(
+            "widget_surface",
+            "widget_on_surface",
+            "widget_on_surface_variant",
+            "widget_primary_container",
+            "widget_on_primary_container",
+            "widget_outline",
+            "widget_ripple"
+        )
+
+        for (qualifiers in listOf("values", "values-night")) {
+            val colors = parseColorResources(File(resRoot, "$qualifiers/colors.xml"))
+            for (token in requiredTokens) {
+                assertTrue("Missing '$token' in $qualifiers/colors.xml", !colors[token].isNullOrBlank())
+            }
+            val surface = parseHexColor(colors.getValue("widget_surface"))
+            val onSurface = parseHexColor(colors.getValue("widget_on_surface"))
+            val onSurfaceVariant = parseHexColor(colors.getValue("widget_on_surface_variant"))
+            val primaryContainer = parseHexColor(colors.getValue("widget_primary_container"))
+            val onPrimaryContainer = parseHexColor(colors.getValue("widget_on_primary_container"))
+            val outline = parseHexColor(colors.getValue("widget_outline"))
+
+            assertContrast("$qualifiers widget_on_surface/widget_surface", onSurface, surface, 4.5)
+            assertContrast("$qualifiers widget_on_surface_variant/widget_surface", onSurfaceVariant, surface, 4.5)
+            assertContrast("$qualifiers widget_on_primary_container/widget_primary_container", onPrimaryContainer, primaryContainer, 4.5)
+            assertContrast("$qualifiers widget_outline/widget_surface", outline, surface, 3.0)
+        }
+
+        for (qualifiers in listOf("values-v31", "values-night-v31")) {
+            val colors = parseColorResources(File(resRoot, "$qualifiers/colors.xml"))
+            for (token in requiredTokens) {
+                assertTrue("Missing '$token' in $qualifiers/colors.xml", !colors[token].isNullOrBlank())
+            }
+        }
+    }
+
+    @Test
+    fun `Homescreen widget XML enforces scaling, touch target, TalkBack semantics, and pill border`() {
+        val resRoot = locateResRoot()
+        val factory = DocumentBuilderFactory.newInstance()
+
+        // 1. Metadata: minResizeHeight >= 110dp
+        val infoDoc = factory.newDocumentBuilder().parse(File(resRoot, "xml/updates_widget_info.xml"))
+        val providerEl = infoDoc.documentElement
+        val minResizeHeight = parseDimenValue(
+            providerEl.attributes?.getNamedItem("android:minResizeHeight")?.nodeValue,
+            "dp"
+        )
+        assertTrue("Expected minResizeHeight >= 110dp, was ${minResizeHeight}dp", minResizeHeight >= 110f)
+
+        // 2. Layout: padding, badge typography, 48dp touch target, live region, autoSize, progress a11y
+        val layoutDoc = factory.newDocumentBuilder().parse(File(resRoot, "layout/widget_updates.xml"))
+        val rootEl = layoutDoc.documentElement
+        val paddingVertical = parseDimenValue(
+            rootEl.attributes?.getNamedItem("android:paddingVertical")?.nodeValue,
+            "dp"
+        )
+        assertTrue("Expected widget_root paddingVertical <= 10dp, was ${paddingVertical}dp", paddingVertical <= 10f)
+
+        val textViews = layoutDoc.getElementsByTagName("TextView")
+        var foundPreviewBadge = false
+        var foundStatusTitle = false
+        for (i in 0 until textViews.length) {
+            val el = textViews.item(i)
+            val attrs = el.attributes ?: continue
+            val id = attrs.getNamedItem("android:id")?.nodeValue
+            val text = attrs.getNamedItem("android:text")?.nodeValue
+            if (text == "@string/widget_updates_preview_badge") {
+                foundPreviewBadge = true
+                val sizeSp = parseDimenValue(attrs.getNamedItem("android:textSize")?.nodeValue, "sp")
+                assertTrue("Preview badge textSize must be >= 12sp, was ${sizeSp}sp", sizeSp >= 12f)
+                assertEquals("1", attrs.getNamedItem("android:maxLines")?.nodeValue)
+                assertEquals("end", attrs.getNamedItem("android:ellipsize")?.nodeValue)
+            }
+            if (id == "@+id/widget_status_title") {
+                foundStatusTitle = true
+                val marginTopDp = parseDimenValue(attrs.getNamedItem("android:layout_marginTop")?.nodeValue, "dp")
+                assertTrue("Expected widget_status_title layout_marginTop <= 4dp, was ${marginTopDp}dp", marginTopDp <= 4f)
+                assertEquals("polite", attrs.getNamedItem("android:accessibilityLiveRegion")?.nodeValue)
+                assertEquals("uniform", attrs.getNamedItem("android:autoSizeTextType")?.nodeValue)
+                assertEquals("12sp", attrs.getNamedItem("android:autoSizeMinTextSize")?.nodeValue)
+                assertEquals("18sp", attrs.getNamedItem("android:autoSizeMaxTextSize")?.nodeValue)
+            }
+        }
+        assertTrue("Preview badge TextView not found in widget_updates.xml", foundPreviewBadge)
+        assertTrue("widget_status_title TextView not found in widget_updates.xml", foundStatusTitle)
+
+        val frameLayouts = layoutDoc.getElementsByTagName("FrameLayout")
+        assertTrue("Expected refresh FrameLayout container in widget_updates.xml", frameLayouts.length >= 1)
+        val refreshContainerAttrs = frameLayouts.item(0).attributes
+        val touchWidthDp = parseDimenValue(refreshContainerAttrs?.getNamedItem("android:layout_width")?.nodeValue, "dp")
+        val touchHeightDp = parseDimenValue(refreshContainerAttrs?.getNamedItem("android:layout_height")?.nodeValue, "dp")
+        assertTrue("Refresh touch target width must be >= 48dp, was ${touchWidthDp}dp", touchWidthDp >= 48f)
+        assertTrue("Refresh touch target height must be >= 48dp, was ${touchHeightDp}dp", touchHeightDp >= 48f)
+
+        val imageButtons = layoutDoc.getElementsByTagName("ImageButton")
+        var foundRefreshButton = false
+        for (i in 0 until imageButtons.length) {
+            val attrs = imageButtons.item(i).attributes ?: continue
+            if (attrs.getNamedItem("android:id")?.nodeValue == "@+id/widget_refresh_button") {
+                foundRefreshButton = true
+                assertEquals(
+                    "@string/widget_updates_refresh_cd",
+                    attrs.getNamedItem("android:contentDescription")?.nodeValue
+                )
+            }
+        }
+        assertTrue("widget_refresh_button not found in widget_updates.xml", foundRefreshButton)
+
+        val progressBars = layoutDoc.getElementsByTagName("ProgressBar")
+        var foundProgressBar = false
+        for (i in 0 until progressBars.length) {
+            val attrs = progressBars.item(i).attributes ?: continue
+            if (attrs.getNamedItem("android:id")?.nodeValue == "@+id/widget_refresh_progress") {
+                foundProgressBar = true
+                assertEquals("no", attrs.getNamedItem("android:importantForAccessibility")?.nodeValue)
+            }
+        }
+        assertTrue("widget_refresh_progress not found in widget_updates.xml", foundProgressBar)
+
+        // 3. Drawable: pill background includes 1dp stroke with @color/widget_outline
+        val pillDoc = factory.newDocumentBuilder().parse(File(resRoot, "drawable/widget_updates_pill_bg.xml"))
+        val strokes = pillDoc.getElementsByTagName("stroke")
+        assertTrue("widget_updates_pill_bg.xml must define a <stroke> for WCAG 3:1 boundary contrast", strokes.length >= 1)
+        val strokeAttrs = strokes.item(0).attributes
+        assertEquals("1dp", strokeAttrs?.getNamedItem("android:width")?.nodeValue)
+        assertEquals("@color/widget_outline", strokeAttrs?.getNamedItem("android:color")?.nodeValue)
     }
 
     @Test
