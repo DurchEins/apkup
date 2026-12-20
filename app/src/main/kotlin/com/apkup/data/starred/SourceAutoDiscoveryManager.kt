@@ -533,7 +533,11 @@ class SourceAutoDiscoveryManager(
                     val repo = gitLabRepository ?: return candidate
                     val release = repo.fetchLatestRelease(candidate.binding, allowLanHost = false) ?: return candidate
                     val tag = release.safeTagName.ifBlank { release.safeName }.takeIf { it.isNotBlank() }
-                    val bestLink = repo.extractBestApkLink(release, expectedHost = candidate.binding.resolvedHost)
+                    val bestLink = repo.extractBestApkLink(
+                        release = release,
+                        expectedHost = candidate.binding.resolvedHost,
+                        repoPath = candidate.binding.repo
+                    )
                     val linkNames = release.safeLinks.map {
                         it.safeName.ifBlank { it.safeUrl.substringBefore('?').substringAfterLast('/') }
                     }.filter { isInstallableApkName(it) }

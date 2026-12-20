@@ -697,4 +697,78 @@ class CodebergRepositoryTest {
         assertTrue(emptyResult.updates.isEmpty())
         assertNull(emptyResult.failureSummary)
     }
+
+    @Test
+    fun gitLabCustomLanPortResolvesProjectRelativeUploadLinks() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val manager = RepoMappingManager(context = null, prefs = prefs, gson = Gson())
+        manager.setCustomBinding(
+            "org.lan.gitlab.relative",
+            RepoBinding(type = "gitlab", repo = "group/sub/app", host = "git.home.lan", port = 8443)
+        )
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val body = """
+                    [
+                      {
+                        "name": "v4.0.0",
+                        "tag_name": "v4.0.0",
+                        "description": "Download [app-4.0.0.apk](/uploads/abcdef9876/app-4.0.0.apk)",
+                        "released_at": "2026-12-15T12:00:00Z",
+                        "assets": {
+                          "count": 0,
+                          "links": []
+                        }
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val gitlabRepo = GitLabRepository(
+            okHttpClient = client,
+            gson = Gson(),
+            prefs = prefs,
+            repoMappingManager = manager
+        )
+
+        assertEquals(
+            "https://git.home.lan:8443/group/sub/app/uploads/abcdef9876/app-4.0.0.apk",
+            gitlabRepo.resolveSafeGitLabAssetUrl(
+                rawUrl = "/uploads/abcdef9876/app-4.0.0.apk",
+                expectedHost = "git.home.lan",
+                allowLanHost = true,
+                expectedPort = 8443,
+                repoPath = "group/sub/app"
+            )
+        )
+
+        val result = gitlabRepo.updates(
+            listOf(
+                AppInstalled(
+                    name = "LanRelativeGL",
+                    packageName = "org.lan.gitlab.relative",
+                    version = "1.0.0",
+                    versionCode = 1L
+                )
+            )
+        ).first()
+
+        assertEquals(0, result.failedRequests)
+        assertEquals(1, result.updates.size)
+        val link = result.updates.single().link as com.apkup.data.ui.Link.Url
+        assertEquals(
+            "https://git.home.lan:8443/group/sub/app/uploads/abcdef9876/app-4.0.0.apk",
+            link.link
+        )
+    }
 }

@@ -1393,7 +1393,9 @@ internal suspend fun runTest(
             val apk = gitLabRepository.extractBestApkLink(
                 release = release,
                 expectedHost = binding.resolvedHost,
-                assetFilterRegex = binding.assetFilterRegex
+                assetFilterRegex = binding.assetFilterRegex,
+                repoPath = binding.repo,
+                expectedPort = binding.resolvedPort
             )
             if (apk != null) {
                 LinkRepoTestResult.Success(context.getString(R.string.link_repo_test_success, tag, apk.safeName))
