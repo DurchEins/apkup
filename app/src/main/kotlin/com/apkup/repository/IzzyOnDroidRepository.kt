@@ -454,8 +454,17 @@ class IzzyOnDroidRepository(
             if (response.code == 304) {
                 if (hasValidLocalFile && !meta.indexSha256.isNullOrBlank()) {
                     val cachedParsed = try {
-                        ApkIntegrityVerifier.verifyFileSha256(targetV2File, meta.indexSha256)
-                        FDroidIndexEngine.streamParseV2IndexFile(targetV2File, installedPackages, gson)
+                        val parsedWithSha = FDroidIndexEngine.streamParseV2IndexFileWithSha256(
+                            targetV2File,
+                            installedPackages,
+                            gson
+                        )
+                        ApkIntegrityVerifier.verifySha256Digest(
+                            parsedWithSha.sha256,
+                            meta.indexSha256,
+                            targetV2File.name
+                        )
+                        parsedWithSha.index
                     } catch (ce: CancellationException) {
                         throw ce
                     } catch (t: Throwable) {
@@ -517,28 +526,31 @@ class IzzyOnDroidRepository(
                 val matchesServerSha = expectedIndexSha.equals(meta.serverIndexSha256 ?: meta.indexSha256, ignoreCase = true)
                 val matchesTimestamp = verifiedEntry.timestamp > 0L && verifiedEntry.timestamp == meta.timestamp
                 if (hasValidLocalFile && !meta.indexSha256.isNullOrBlank() && (matchesServerSha || matchesTimestamp)) {
-                    val diskSha = ApkIntegrityVerifier.computeFileSha256(targetV2File)
-                    if (diskSha.equals(meta.indexSha256, ignoreCase = true)) {
-                        val parsedDisk = runCatching {
-                            FDroidIndexEngine.streamParseV2IndexFile(targetV2File, installedPackages, gson)
-                        }.getOrNull()
-                        if (parsedDisk != null) {
-                            val resolvedTs = verifiedEntry.timestamp.takeIf { it > 0L } ?: meta.timestamp
-                            enforceAntiRollbackTimestamp(repo, resolvedTs)
-                            saveMetadata(
-                                repoDir,
-                                IndexMetadata(
-                                    etag = newEtag,
-                                    lastModified = newLastModified,
-                                    indexSha256 = diskSha,
-                                    format = "v2",
-                                    serverIndexSha256 = expectedIndexSha,
-                                    timestamp = resolvedTs
-                                )
+                    val parsedWithSha = runCatching {
+                        val res = FDroidIndexEngine.streamParseV2IndexFileWithSha256(
+                            targetV2File,
+                            installedPackages,
+                            gson
+                        )
+                        ApkIntegrityVerifier.verifySha256Digest(res.sha256, meta.indexSha256, targetV2File.name)
+                        res
+                    }.getOrNull()
+                    if (parsedWithSha != null) {
+                        val resolvedTs = verifiedEntry.timestamp.takeIf { it > 0L } ?: meta.timestamp
+                        enforceAntiRollbackTimestamp(repo, resolvedTs)
+                        saveMetadata(
+                            repoDir,
+                            IndexMetadata(
+                                etag = newEtag,
+                                lastModified = newLastModified,
+                                indexSha256 = parsedWithSha.sha256,
+                                format = "v2",
+                                serverIndexSha256 = expectedIndexSha,
+                                timestamp = resolvedTs
                             )
-                            recordTofuPinIfUnpinned(repo, verifiedSignerFp)
-                            return parsedDisk
-                        }
+                        )
+                        recordTofuPinIfUnpinned(repo, verifiedSignerFp)
+                        return parsedWithSha.index
                     }
                 }
 
@@ -617,6 +629,7 @@ class IzzyOnDroidRepository(
         if (patchedTempFile.exists()) patchedTempFile.delete()
 
         return try {
+            val diffDigest = MessageDigest.getInstance("SHA-256")
             val req = Request.Builder().url(diffUrl).build()
             okHttpClient.newCall(req).execute().use { diffResponse ->
                 if (!diffResponse.isSuccessful) {
@@ -633,6 +646,7 @@ class IzzyOnDroidRepository(
                             if (totalBytes > MAX_INDEX_DOWNLOAD_BYTES) {
                                 throw IOException("F-Droid V2 diff exceeds maximum size cap")
                             }
+                            diffDigest.update(buffer, 0, r)
                             out.write(buffer, 0, r)
                             r = input.read(buffer)
                         }
@@ -642,7 +656,8 @@ class IzzyOnDroidRepository(
             }
 
             // Fail-Closed: cryptographic SHA-256 verification of diff payload against signed entry.json
-            ApkIntegrityVerifier.verifyFileSha256(diffTempFile, expectedDiffSha)
+            val actualDiffSha = diffDigest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
+            ApkIntegrityVerifier.verifySha256Digest(actualDiffSha, expectedDiffSha, diffTempFile.name)
 
             val patchResult = FDroidIndexEngine.streamApplyV2DiffPatch(
                 baseIndexFile = targetV2File,
@@ -707,6 +722,7 @@ class IzzyOnDroidRepository(
         if (tempFile.exists()) tempFile.delete()
 
         try {
+            val downloadDigest = MessageDigest.getInstance("SHA-256")
             val req = Request.Builder().url(url).build()
             okHttpClient.newCall(req).execute().use { indexResponse ->
                 if (!indexResponse.isSuccessful) {
@@ -722,6 +738,7 @@ class IzzyOnDroidRepository(
                             if (totalBytes > MAX_INDEX_DOWNLOAD_BYTES) {
                                 throw IOException("index-v2.json exceeds maximum size cap ($MAX_INDEX_DOWNLOAD_BYTES bytes)")
                             }
+                            downloadDigest.update(buffer, 0, r)
                             out.write(buffer, 0, r)
                             r = input.read(buffer)
                         }
@@ -731,7 +748,8 @@ class IzzyOnDroidRepository(
             }
 
             // Mandatory cryptographic SHA-256 verification against signed entry.json!
-            ApkIntegrityVerifier.verifyFileSha256(tempFile, expectedSha256)
+            val actualSha256 = downloadDigest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
+            ApkIntegrityVerifier.verifySha256Digest(actualSha256, expectedSha256, tempFile.name)
 
             // Parse and enforce anti-rollback on staged temp file BEFORE replacing previously valid cache
             val parsed = FDroidIndexEngine.streamParseV2IndexFile(tempFile, installedPackages, gson)
@@ -784,8 +802,17 @@ class IzzyOnDroidRepository(
             if (response.code == 304) {
                 if (hasValidLocalFile && !meta.indexSha256.isNullOrBlank()) {
                     val cachedParsed = try {
-                        ApkIntegrityVerifier.verifyFileSha256(targetFile, meta.indexSha256)
-                        FDroidIndexEngine.streamParseV1IndexFile(targetFile, installedPackages, gson)
+                        val parsedWithSha = FDroidIndexEngine.streamParseV1IndexFileWithSha256(
+                            targetFile,
+                            installedPackages,
+                            gson
+                        )
+                        ApkIntegrityVerifier.verifySha256Digest(
+                            parsedWithSha.sha256,
+                            meta.indexSha256,
+                            targetFile.name
+                        )
+                        parsedWithSha.index
                     } catch (ce: CancellationException) {
                         throw ce
                     } catch (t: Throwable) {
@@ -834,9 +861,14 @@ class IzzyOnDroidRepository(
                         allowUnpinnedCert = (repoBaseUrl != null || !repo.isBuiltIn) && repo.normalizedFingerprint.isEmpty()
                     )
 
-                    val parsed = FDroidIndexEngine.streamParseV1IndexFile(tempFile, installedPackages, gson)
+                    val parsedWithSha = FDroidIndexEngine.streamParseV1IndexFileWithSha256(
+                        tempFile,
+                        installedPackages,
+                        gson
+                    )
+                    val parsed = parsedWithSha.index
                     parsed.repo?.timestamp?.takeIf { it > 0L }?.let { enforceAntiRollbackTimestamp(repo, it) }
-                    val sha = ApkIntegrityVerifier.computeFileSha256(tempFile)
+                    val sha = parsedWithSha.sha256
                     atomicReplaceFile(tempFile, targetFile)
                     saveMetadata(repoDir, IndexMetadata(newEtag, newLastModified, sha, "v1"))
                     recordTofuPinIfUnpinned(repo, verifiedSignerFp)
@@ -958,8 +990,13 @@ class IzzyOnDroidRepository(
         if (v2File.isFile && v2File.length() > 0L) {
             if (!meta.indexSha256.isNullOrBlank()) {
                 val verified = runCatching {
-                    ApkIntegrityVerifier.verifyFileSha256(v2File, meta.indexSha256)
-                    FDroidIndexEngine.streamParseV2IndexFile(v2File, installedPackages, gson)
+                    val parsedWithSha = FDroidIndexEngine.streamParseV2IndexFileWithSha256(
+                        v2File,
+                        installedPackages,
+                        gson
+                    )
+                    ApkIntegrityVerifier.verifySha256Digest(parsedWithSha.sha256, meta.indexSha256, v2File.name)
+                    parsedWithSha.index
                 }.getOrNull()
                 if (verified != null) return verified
             } else if (cacheDirectory != null) {
@@ -973,8 +1010,13 @@ class IzzyOnDroidRepository(
         if (v1File.isFile && v1File.length() > 0L) {
             if (!meta.indexSha256.isNullOrBlank()) {
                 val verified = runCatching {
-                    ApkIntegrityVerifier.verifyFileSha256(v1File, meta.indexSha256)
-                    FDroidIndexEngine.streamParseV1IndexFile(v1File, installedPackages, gson)
+                    val parsedWithSha = FDroidIndexEngine.streamParseV1IndexFileWithSha256(
+                        v1File,
+                        installedPackages,
+                        gson
+                    )
+                    ApkIntegrityVerifier.verifySha256Digest(parsedWithSha.sha256, meta.indexSha256, v1File.name)
+                    parsedWithSha.index
                 }.getOrNull()
                 if (verified != null) return verified
             } else if (cacheDirectory != null) {

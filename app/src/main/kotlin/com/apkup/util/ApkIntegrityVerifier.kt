@@ -138,6 +138,29 @@ object ApkIntegrityVerifier {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
+    fun verifySha256Digest(actualSha256Raw: String, expectedSha256Raw: String, fileName: String) {
+        val normalizedExpected = normalizeSha256Hex(expectedSha256Raw)
+            ?: throw ApkIntegrityException(
+                "Malformed expected SHA-256 digest '$expectedSha256Raw' for $fileName",
+                ApkIntegrityException.Reason.HASH_MISMATCH
+            )
+        val normalizedActual = normalizeSha256Hex(actualSha256Raw)
+            ?: throw ApkIntegrityException(
+                "Malformed actual SHA-256 digest '$actualSha256Raw' for $fileName",
+                ApkIntegrityException.Reason.HASH_MISMATCH
+            )
+        if (!MessageDigest.isEqual(
+                normalizedActual.toByteArray(Charsets.US_ASCII),
+                normalizedExpected.toByteArray(Charsets.US_ASCII)
+            )
+        ) {
+            throw ApkIntegrityException(
+                "SHA-256 mismatch for $fileName: expected $normalizedExpected, got $normalizedActual",
+                ApkIntegrityException.Reason.HASH_MISMATCH
+            )
+        }
+    }
+
     fun verifyFileSha256(file: File, expectedSha256Raw: String) {
         val normalizedExpected = normalizeSha256Hex(expectedSha256Raw)
             ?: throw ApkIntegrityException(
@@ -145,16 +168,7 @@ object ApkIntegrityVerifier {
                 ApkIntegrityException.Reason.HASH_MISMATCH
             )
         val actual = computeFileSha256(file)
-        if (!MessageDigest.isEqual(
-                actual.toByteArray(Charsets.US_ASCII),
-                normalizedExpected.toByteArray(Charsets.US_ASCII)
-            )
-        ) {
-            throw ApkIntegrityException(
-                "SHA-256 mismatch for ${file.name}: expected $normalizedExpected, got $actual",
-                ApkIntegrityException.Reason.HASH_MISMATCH
-            )
-        }
+        verifySha256Digest(actual, normalizedExpected, file.name)
     }
 
     /**

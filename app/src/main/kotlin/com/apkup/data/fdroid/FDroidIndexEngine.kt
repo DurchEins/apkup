@@ -51,6 +51,11 @@ object FDroidIndexEngine {
         val outputSha256: String
     )
 
+    data class ParsedIndexWithSha256(
+        val index: IzzyIndexResponse,
+        val sha256: String
+    )
+
     /**
      * Copies a JAR stream to a bounded temp file and verifies [targetEntryName] via `JarFile(..., true)`.
      * Using `JarFile` instead of `JarInputStream` is required because F-Droid servers (e.g. IzzyOnDroid)
@@ -250,9 +255,48 @@ object FDroidIndexEngine {
         installedPackages: Set<String>?,
         gson: Gson,
         preferredLocale: Locale = Locale.getDefault()
+    ): IzzyIndexResponse = streamParseV2IndexInternal(
+        file = file,
+        installedPackages = installedPackages,
+        gson = gson,
+        preferredLocale = preferredLocale,
+        digest = null
+    )
+
+    /**
+     * Single-pass streaming parser for `index-v2.json` that simultaneously computes the full-file
+     * SHA-256 digest via [DigestInputStream] (including draining any trailing bytes after the root
+     * `}` up to EOF) so callers avoid a second full disk read.
+     */
+    fun streamParseV2IndexFileWithSha256(
+        file: File,
+        installedPackages: Set<String>?,
+        gson: Gson,
+        preferredLocale: Locale = Locale.getDefault()
+    ): ParsedIndexWithSha256 {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val index = streamParseV2IndexInternal(
+            file = file,
+            installedPackages = installedPackages,
+            gson = gson,
+            preferredLocale = preferredLocale,
+            digest = digest
+        )
+        val sha256 = digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
+        return ParsedIndexWithSha256(index = index, sha256 = sha256)
+    }
+
+    private fun streamParseV2IndexInternal(
+        file: File,
+        installedPackages: Set<String>?,
+        gson: Gson,
+        preferredLocale: Locale,
+        digest: MessageDigest?
     ): IzzyIndexResponse {
-        FileInputStream(file).buffered(32_768).use { fileIn ->
-            InputStreamReader(fileIn, Charsets.UTF_8).use { isr ->
+        val bufferedIn = FileInputStream(file).buffered(32_768)
+        val streamIn: InputStream = if (digest != null) DigestInputStream(bufferedIn, digest) else bufferedIn
+        streamIn.use { input ->
+            InputStreamReader(input, Charsets.UTF_8).use { isr ->
                 JsonReader(isr).use { reader ->
                     var repoMeta: FDroidV2RepoMetadata? = null
                     val matchedPackages = HashMap<String, FDroidV2PackageEntry>()
@@ -305,6 +349,15 @@ object FDroidIndexEngine {
                     }
                     reader.endObject()
 
+                    if (digest != null) {
+                        // Drain any trailing bytes (e.g., whitespace/newline or tampered bytes after root '}')
+                        // so the computed SHA-256 covers the entire file up to EOF.
+                        val drainBuffer = ByteArray(8_192)
+                        while (input.read(drainBuffer) != -1) {
+                            // DigestInputStream updates digest automatically
+                        }
+                    }
+
                     return FDroidV2Index(
                         repo = repoMeta,
                         _packages = matchedPackages
@@ -321,9 +374,44 @@ object FDroidIndexEngine {
         file: File,
         installedPackages: Set<String>?,
         gson: Gson
+    ): IzzyIndexResponse = streamParseV1IndexInternal(
+        file = file,
+        installedPackages = installedPackages,
+        gson = gson,
+        digest = null
+    )
+
+    /**
+     * Single-pass streaming parser for `index-v1.json` that simultaneously computes the full-file
+     * SHA-256 digest via [DigestInputStream] (including draining any trailing bytes after the root
+     * `}` up to EOF) so callers avoid a second full disk read.
+     */
+    fun streamParseV1IndexFileWithSha256(
+        file: File,
+        installedPackages: Set<String>?,
+        gson: Gson
+    ): ParsedIndexWithSha256 {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val index = streamParseV1IndexInternal(
+            file = file,
+            installedPackages = installedPackages,
+            gson = gson,
+            digest = digest
+        )
+        val sha256 = digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
+        return ParsedIndexWithSha256(index = index, sha256 = sha256)
+    }
+
+    private fun streamParseV1IndexInternal(
+        file: File,
+        installedPackages: Set<String>?,
+        gson: Gson,
+        digest: MessageDigest?
     ): IzzyIndexResponse {
-        FileInputStream(file).buffered(32_768).use { fileIn ->
-            InputStreamReader(fileIn, Charsets.UTF_8).use { isr ->
+        val bufferedIn = FileInputStream(file).buffered(32_768)
+        val streamIn: InputStream = if (digest != null) DigestInputStream(bufferedIn, digest) else bufferedIn
+        streamIn.use { input ->
+            InputStreamReader(input, Charsets.UTF_8).use { isr ->
                 JsonReader(isr).use { reader ->
                     var repoInfo: IzzyRepoInfo? = null
                     val apps = ArrayList<IzzyAppInfo>()
@@ -412,6 +500,15 @@ object FDroidIndexEngine {
                         }
                     }
                     reader.endObject()
+
+                    if (digest != null) {
+                        // Drain any trailing bytes (e.g., whitespace/newline or tampered bytes after root '}')
+                        // so the computed SHA-256 covers the entire file up to EOF.
+                        val drainBuffer = ByteArray(8_192)
+                        while (input.read(drainBuffer) != -1) {
+                            // DigestInputStream updates digest automatically
+                        }
+                    }
 
                     return IzzyIndexResponse(
                         repo = repoInfo,
