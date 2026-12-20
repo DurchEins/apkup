@@ -6,6 +6,7 @@ export interface DataTableColumn {
   label: string;
   class?: string;
   id?: string;
+  toggleButton?: boolean;
 }
 
 export interface DataTableBadge {
@@ -61,7 +62,15 @@ const {
     <thead>
       <tr>
         {columns.map((col) => (
-          <th scope="col" class={col.class} id={col.id}>{col.label}</th>
+          <th scope="col" class={col.class} id={col.id}>
+            {col.toggleButton ? (
+              <button type="button" class="dt-col-toggle" aria-pressed="false">
+                {col.label}
+              </button>
+            ) : (
+              col.label
+            )}
+          </th>
         ))}
       </tr>
     </thead>

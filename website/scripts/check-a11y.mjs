@@ -523,9 +523,34 @@ function auditHtmlFiles() {
 
     // Check that status glyphs (✓, ◐, ✕, ⚠) in <td> cells are hidden with aria-hidden="true"
     // and accompanied by a localized .sr-only label on comparison tables.
+    const isGoogleLockPage = /(?:^|\/)sideloading\/google-lock\/index\.html$/i.test(rel);
     const isComparisonPage =
-      /(?:^|\/)compare\/index\.html$/i.test(rel) ||
-      /(?:^|\/)sideloading\/google-lock\/index\.html$/i.test(rel);
+      /(?:^|\/)compare\/index\.html$/i.test(rel) || isGoogleLockPage;
+
+    // Check that #kao-col-safe-th on Google Lock pages contains a native toggle button (WCAG 2.1.1 / 4.1.2)
+    if (isGoogleLockPage) {
+      const safeThMatch = html.match(/<th\b[^>]*\bid=["']kao-col-safe-th["'][^>]*>([\s\S]*?)<\/th>/i);
+      if (!safeThMatch) {
+        errors.push(`${rel}: Missing #kao-col-safe-th header cell`);
+      } else {
+        const toggleBtnMatch = safeThMatch[1].match(/<button\b([^>]*)>([\s\S]*?)<\/button>/i);
+        if (!toggleBtnMatch) {
+          errors.push(`${rel}: #kao-col-safe-th must contain a native <button type="button" aria-pressed="false"> (WCAG 2.1.1 / 4.1.2)`);
+        } else {
+          const btnAttrs = toggleBtnMatch[1];
+          const btnText = stripTags(toggleBtnMatch[2]);
+          if (!/\btype=["']button["']/i.test(btnAttrs)) {
+            errors.push(`${rel}: #kao-col-safe-th toggle <button> missing type="button"`);
+          }
+          if (!/\baria-pressed=["']false["']/i.test(btnAttrs)) {
+            errors.push(`${rel}: #kao-col-safe-th toggle <button> missing initial aria-pressed="false" (WCAG 4.1.2)`);
+          }
+          if (!btnText) {
+            errors.push(`${rel}: #kao-col-safe-th toggle <button> missing accessible label text (WCAG 4.1.2)`);
+          }
+        }
+      }
+    }
     const tdRegex = /<td\b[^>]*>([\s\S]*?)<\/td>/gi;
     let tdm;
     while ((tdm = tdRegex.exec(html)) !== null) {
