@@ -517,6 +517,10 @@ class UpdatesViewModel(
 	fun retryPackagesByName(packageNames: List<String>) {
 		val targetPackages = packageNames.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 		viewModelScope.launch(Dispatchers.IO) {
+			val failedEntries = failedUpdatesFlow.value.values
+			val hasRetryableFailures = failedEntries.any { it.retryableInBatch && !it.failure.isSaveOnly }
+			if (!hasRetryableFailures) return@launch
+
 			val installedSnapshot = updatesRepository.getInstalledApps()
 			if (state.value.updates().isEmpty()) {
 				restoreCacheImmediately(installedSnapshot)
@@ -526,13 +530,11 @@ class UpdatesViewModel(
 				refresh(load = true, installedAppsSnapshot = installedSnapshot).join()
 				currentUpdates = state.value.updates()
 			}
-			val matching = if (targetPackages.isNotEmpty()) {
-				currentUpdates.filter { it.packageName in targetPackages }
-			} else {
-				failedUpdatesFlow.value.values
-					.filter { it.retryableInBatch && !it.failure.isSaveOnly }
-					.mapNotNull { it.update ?: findMatchingUpdate(it.failure, currentUpdates) }
-			}
+			val matching = selectRetryableFailedUpdates(
+				failedEntries = failedUpdatesFlow.value.values,
+				currentUpdates = currentUpdates,
+				requestedPackages = targetPackages
+			)
 			if (matching.isNotEmpty()) {
 				installBatch(matching)
 			}
@@ -1480,3 +1482,23 @@ internal fun resolveInstallFailureSnackMessageRes(reason: InstallFailureReason?)
 		InstallFailureReason.CONFIRMATION_FAILED -> R.string.install_failure_confirmation_failed
 		InstallFailureReason.GENERIC -> R.string.install_failure
 	}
+
+internal fun selectRetryableFailedUpdates(
+	failedEntries: Collection<TrackedUpdateFailure>,
+	currentUpdates: List<AppUpdate>,
+	requestedPackages: Set<String>
+): List<AppUpdate> {
+	return failedEntries
+		.asSequence()
+		.filter { it.retryableInBatch && !it.failure.isSaveOnly }
+		.mapNotNull { entry ->
+			val matched = entry.update ?: findMatchingUpdate(entry.failure, currentUpdates) ?: return@mapNotNull null
+			if (requestedPackages.isNotEmpty()) {
+				val resolvedPackage = matched.packageName.trim().ifEmpty { entry.failure.packageName.trim() }
+				if (resolvedPackage !in requestedPackages) return@mapNotNull null
+			}
+			matched
+		}
+		.distinctBy { it.id }
+		.toList()
+}

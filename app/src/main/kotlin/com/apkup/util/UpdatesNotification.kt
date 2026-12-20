@@ -10,7 +10,7 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.apkup.R
-import com.apkup.ui.activity.MainActivity
+import com.apkup.ui.activity.NotificationActionTrampolineActivity
 
 internal data class AutoUpdateSummaryContent(
     val title: String,
@@ -98,13 +98,10 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
     private val checkProgressId = CHECK_PROGRESS_NOTIFICATION_ID
 
     private fun openUpdatesPendingIntent(requestCode: Int, action: String = UpdateAction): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).apply {
-            setPackage(context.packageName)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP
-            this.action = action
-        }
+        val intent = NotificationActionTrampolineActivity.createIntent(
+            context = context,
+            action = action
+        )
         return PendingIntent.getActivity(
             context,
             requestCode,
@@ -211,25 +208,12 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
         if (!areNotificationsEnabled()) return
         createNotificationChannel()
 
-        val intent = Intent(context, MainActivity::class.java).apply {
-            setPackage(context.packageName)
-            flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            action = UpdateAction
-        }
-
         val builder = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_install)
             .setContentTitle(context.getString(R.string.notification_update_title))
             .setContentText(context.resources.getQuantityString(R.plurals.notification_update_description, num, num))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setContentIntent(
-                PendingIntent.getActivity(
-                    context,
-                    0,
-                    intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-            )
+            .setContentIntent(openUpdatesPendingIntent(requestCode = 0))
             .setAutoCancel(true)
 
         val koin = runCatching { org.koin.java.KoinJavaComponent.getKoin() }.getOrNull()
@@ -342,26 +326,13 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
 
         createNotificationChannel()
 
-        val intent = Intent(context, MainActivity::class.java).apply {
-            setPackage(context.packageName)
-            flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            action = UpdateAction
-        }
-
         val builder = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_install)
             .setContentTitle(summary.title)
             .setContentText(summary.contentText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(summary.bigText))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setContentIntent(
-                PendingIntent.getActivity(
-                    context,
-                    2,
-                    intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-            )
+            .setContentIntent(openUpdatesPendingIntent(requestCode = 2))
             .setAutoCancel(true)
 
         if (manual.isNotEmpty()) {
@@ -369,14 +340,11 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
                 .distinct()
-            val retryIntent = Intent(context, MainActivity::class.java).apply {
-                setPackage(context.packageName)
-                flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                action = RETRY_FAILED_ACTION
-                if (failedPackages.isNotEmpty()) {
-                    putStringArrayListExtra(EXTRA_FAILED_PACKAGES, ArrayList(failedPackages))
-                }
-            }
+            val retryIntent = NotificationActionTrampolineActivity.createIntent(
+                context = context,
+                action = RETRY_FAILED_ACTION,
+                failedPackages = failedPackages
+            )
             val retryPendingIntent = PendingIntent.getActivity(
                 context,
                 3,

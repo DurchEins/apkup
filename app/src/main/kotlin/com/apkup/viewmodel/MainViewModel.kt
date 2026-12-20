@@ -23,6 +23,9 @@ import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.Screen
 import com.apkup.prefs.Prefs
 import com.apkup.repository.SelfUpdateRepository
+import com.apkup.ui.activity.NotificationActionGate
+import com.apkup.ui.activity.NotificationActionTrampolineActivity
+import com.apkup.ui.activity.VerifiedNotificationAction
 import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.Downloader
 import com.apkup.util.InstallLog
@@ -431,18 +434,41 @@ class MainViewModel(
         appsViewModel: AppsViewModel? = null
     ) {
         if (intent.action == UpdatesNotification.RETRY_FAILED_ACTION) {
-            val failedPackages = intent.getStringArrayListExtra(UpdatesNotification.EXTRA_FAILED_PACKAGES).orEmpty()
+            val isFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+            val token = intent.getStringExtra(NotificationActionGate.EXTRA_ACTION_TOKEN)
+            val verified = consumeVerifiedNotificationAction(
+                action = UpdatesNotification.RETRY_FAILED_ACTION,
+                token = token,
+                isFromHistory = isFromHistory
+            )
             intent.action = null
             intent.removeExtra(UpdatesNotification.EXTRA_FAILED_PACKAGES)
+            intent.removeExtra(NotificationActionGate.EXTRA_ACTION_TOKEN)
+            if (verified == null) {
+                Log.w("MainViewModel", "Ignored unauthenticated RETRY_FAILED_ACTION intent")
+                return
+            }
             navigateTo(navController, Screen.Updates.route)
             if (prefs.hasCompletedOnboarding.get()) {
-                updatesViewModel.retryPackagesByName(failedPackages)
+                updatesViewModel.retryPackagesByName(verified.failedPackages)
             }
             return
         }
 
         if (intent.action == UpdatesNotification.UpdateAction) {
+            val isFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+            val token = intent.getStringExtra(NotificationActionGate.EXTRA_ACTION_TOKEN)
+            val verified = consumeVerifiedNotificationAction(
+                action = UpdatesNotification.UpdateAction,
+                token = token,
+                isFromHistory = isFromHistory
+            )
             intent.action = null
+            intent.removeExtra(NotificationActionGate.EXTRA_ACTION_TOKEN)
+            if (verified == null) {
+                Log.w("MainViewModel", "Ignored unauthenticated UpdateAction intent")
+                return
+            }
             navigateTo(navController, Screen.Updates.route)
             if (prefs.hasCompletedOnboarding.get()) {
                 updatesViewModel.refresh()
@@ -564,6 +590,17 @@ class MainViewModel(
     }
 
     companion object {
+
+        internal fun consumeVerifiedNotificationAction(
+            action: String?,
+            token: String?,
+            isFromHistory: Boolean = false
+        ): VerifiedNotificationAction? {
+            if (isFromHistory || action == null || !NotificationActionTrampolineActivity.isSupportedAction(action)) {
+                return null
+            }
+            return NotificationActionGate.consume(token = token, expectedAction = action)
+        }
 
         internal fun isNavigationDeepLinkAllowed(
             action: DeepLinkAction.NavigateScreen,

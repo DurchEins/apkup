@@ -10,7 +10,7 @@ import android.os.Build
 import android.text.format.Formatter
 import androidx.core.app.NotificationCompat
 import com.apkup.R
-import com.apkup.ui.activity.MainActivity
+import com.apkup.ui.activity.NotificationActionTrampolineActivity
 import com.apkup.worker.DownloadCancelReceiver
 
 class DownloadNotificationManager(private val context: Context) {
@@ -145,11 +145,10 @@ class DownloadNotificationManager(private val context: Context) {
             }
         }
 
-        val tapIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        val tapIntent = NotificationActionTrampolineActivity.createIntent(
+            context = context,
             action = UpdatesNotification.UpdateAction
-            setPackage(context.packageName)
-        }
+        )
         val contentPendingIntent = PendingIntent.getActivity(
             context,
             0,
