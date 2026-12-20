@@ -436,6 +436,7 @@ function auditHtmlFiles() {
 
     const btnRegex = /<button\b([^>]*)>([\s\S]*?)<\/button>/gi;
     let bm;
+    let sawSha256CopyBtn = false;
     while ((bm = btnRegex.exec(html)) !== null) {
       const attrs = bm[1];
       const text = stripTags(bm[2]);
@@ -452,6 +453,14 @@ function auditHtmlFiles() {
           );
         }
       }
+      if (/\bid="copy-sha256-btn"/i.test(attrs)) {
+        sawSha256CopyBtn = true;
+        if (!ariaLabelValue || ariaLabelValue.length <= text.length) {
+          errors.push(
+            `${rel}: #copy-sha256-btn must have a descriptive aria-label longer than its visible text ("${text}") (WCAG 2.4.6)`
+          );
+        }
+      }
       if (/\bid="showcase-zoom-btn"/i.test(attrs)) {
         const activeImgMatch =
           bm[2].match(/<span\b[^>]*\bclass="[^"]*\bis-active\b[^"]*"[^>]*>[\s\S]*?<img\b[^>]*\balt="([^"]*)"/i) ||
@@ -463,6 +472,9 @@ function auditHtmlFiles() {
           );
         }
       }
+    }
+    if (/(?:^|\/)downloads\/index\.html$/i.test(rel) && !sawSha256CopyBtn) {
+      errors.push(`${rel}: Downloads page missing #copy-sha256-btn button`);
     }
 
     // Check unlabelled visible inputs/textareas and hidden (.sr-only) labels on visible fields
@@ -591,6 +603,43 @@ function auditHtmlFiles() {
       }
     }
 
+    // Check that privacy summary grid uses two semantic <h2> headings and hides decorative ✓/✕ glyphs
+    const isPrivacyPage = /(?:^|\/)privacy\/index\.html$/i.test(rel);
+    if (isPrivacyPage) {
+      const summaryGridMatch = html.match(
+        /<article\b[^>]*\bclass="[^"]*\bpriv-summary-grid\b[^"]*"[^>]*>([\s\S]*?)<\/article>/i
+      );
+      if (!summaryGridMatch) {
+        errors.push(`${rel}: Missing .priv-summary-grid <article> on privacy page`);
+      } else {
+        const summaryGridHtml = summaryGridMatch[1];
+        const summaryH2Matches = [...summaryGridHtml.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)];
+        if (summaryH2Matches.length !== 2) {
+          errors.push(
+            `${rel}: Expected exactly 2 <h2> headings in .priv-summary-grid, found ${summaryH2Matches.length} (WCAG 1.3.1)`
+          );
+        }
+        for (const h2m of summaryH2Matches) {
+          const h2Inner = h2m[1];
+          const visibleText = stripTags(stripAriaHiddenElements(h2Inner));
+          if (!visibleText) {
+            errors.push(`${rel}: Empty <h2> heading in .priv-summary-grid (WCAG 1.3.1)`);
+          }
+          if (STATUS_GLYPH_RE.test(stripAriaHiddenElements(h2Inner))) {
+            errors.push(
+              `${rel}: Decorative status glyph outside aria-hidden="true" in .priv-summary-grid <h2>: "${stripTags(h2Inner).slice(0, 80)}"`
+            );
+          }
+        }
+        const visibleSummaryGrid = stripAriaHiddenElements(summaryGridHtml);
+        if (/[✓✕]/.test(visibleSummaryGrid)) {
+          errors.push(
+            `${rel}: Visible ✓/✕ glyph outside aria-hidden="true" in .priv-summary-grid`
+          );
+        }
+      }
+    }
+
     // Check data tables for WCAG 1.3.1 semantics (<caption>, scope="col", <th scope="row">)
     // and WCAG 2.1.1 keyboard-focusable scroll containers (tabindex="0", role="region", aria-label)
     const tableRegex = /<table\b([^>]*)>([\s\S]*?)<\/table>/gi;
@@ -664,6 +713,18 @@ function auditHtmlFiles() {
         if (!hasWrapLabel) {
           errors.push(`${rel}: Table #${tableIndex} scroll wrapper missing non-empty aria-label (WCAG 2.1.1)`);
         }
+      }
+    }
+
+    if (/(?:^|\/)wiki\/index\.html$/i.test(rel)) {
+      const chapterLinkMatches = html.match(/<a\b[^>]*\bdata-wiki-chapter-link=[^>]*>/gi) || [];
+      const currentChapterLinks = chapterLinkMatches.filter((tag) =>
+        /\baria-current=(["'])location\1/i.test(tag)
+      );
+      if (currentChapterLinks.length !== 1) {
+        errors.push(
+          `${rel}: Expected exactly 1 [data-wiki-chapter-link] with aria-current="location", found ${currentChapterLinks.length}`
+        );
       }
     }
   }

@@ -2,6 +2,8 @@ package com.apkup.di
 
 import androidx.work.WorkManager
 import com.apkup.BuildConfig
+import com.apkup.appfunctions.AgentAutomationPolicy
+import com.apkup.appfunctions.ApkUpAppFunctionExecutor
 import com.apkup.data.starred.SourceAutoDiscoveryManager
 import com.apkup.prefs.Prefs
 import com.apkup.prefs.PrefsBackend
@@ -396,6 +398,26 @@ val mainModule = module {
 		)
 	}
 
+	single { AgentAutomationPolicy(prefs = get()) }
+
+	single {
+		ApkUpAppFunctionExecutor(
+			prefs = get(),
+			policy = get(),
+			updatesRepository = get(),
+			appsRepository = get(),
+			downloadCoordinator = get(),
+			appJournal = getOrNull(),
+			pendingIntentFactory = { destination, packageName ->
+				ApkUpAppFunctionExecutor.buildDefaultPendingIntent(
+					context = androidContext(),
+					destination = destination,
+					packageName = packageName
+				)
+			}
+		)
+	}
+
 	viewModel {
 		MainViewModel(
 			prefs = get(),
@@ -405,7 +427,8 @@ val mainModule = module {
 			sessionInstaller = get(),
 			snackBar = get(),
 			stringer = get(),
-			installLog = get()
+			installLog = get(),
+			agentAutomationPolicy = get()
 		)
 	}
 

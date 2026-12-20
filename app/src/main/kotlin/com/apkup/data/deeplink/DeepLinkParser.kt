@@ -47,6 +47,12 @@ sealed interface DeepLinkAction {
     ) : DeepLinkAction
 
     data object OpenApp : DeepLinkAction
+
+    data class NavigateScreen(
+        val destination: String,
+        val triggerCheck: Boolean = false,
+        val packageName: String? = null
+    ) : DeepLinkAction
 }
 
 object DeepLinkParser {
@@ -88,8 +94,62 @@ object DeepLinkParser {
         return when (scheme) {
             "fdroidrepo", "fdroidrepos" -> parseFDroidScheme(trimmed, scheme)
             "obtainium" -> parseObtainiumScheme(trimmed)
+            "apkup" -> parseApkUpScheme(trimmed)
             "https" -> parseAppLinkHttps(trimmed)
             "http" -> DeepLinkAction.Invalid(DeepLinkRejectReason.INSECURE_PROTOCOL)
+            else -> DeepLinkAction.Invalid(DeepLinkRejectReason.UNSUPPORTED_SCHEME_OR_HOST)
+        }
+    }
+
+    private fun parseApkUpScheme(trimmed: String): DeepLinkAction {
+        if (trimmed.length > MAX_TARGET_URL_LENGTH) {
+            return DeepLinkAction.Invalid(DeepLinkRejectReason.PAYLOAD_TOO_LARGE)
+        }
+        if (hasAuthorityAtSign(trimmed)) {
+            return DeepLinkAction.Invalid(DeepLinkRejectReason.EMBEDDED_CREDENTIALS)
+        }
+        if (hasRawPathTraversal(trimmed)) {
+            return DeepLinkAction.Invalid(DeepLinkRejectReason.PATH_TRAVERSAL)
+        }
+        val rest = trimmed.substringAfter("://")
+        if (rest.isBlank()) {
+            return DeepLinkAction.Invalid(DeepLinkRejectReason.EMPTY_OR_MALFORMED)
+        }
+        val fakeHttp = "https://$rest".toHttpUrlOrNull()
+            ?: return DeepLinkAction.Invalid(DeepLinkRejectReason.EMPTY_OR_MALFORMED)
+        if (fakeHttp.username.isNotEmpty() || fakeHttp.password.isNotEmpty()) {
+            return DeepLinkAction.Invalid(DeepLinkRejectReason.EMBEDDED_CREDENTIALS)
+        }
+        if (fakeHttp.port != 443) {
+            return DeepLinkAction.Invalid(DeepLinkRejectReason.UNSUPPORTED_SCHEME_OR_HOST)
+        }
+
+        val host = fakeHttp.host.lowercase(Locale.ROOT)
+        val segments = fakeHttp.pathSegments
+            .filter { it.isNotEmpty() }
+            .map { it.lowercase(Locale.ROOT) }
+
+        return when {
+            host == "updates" && segments.isEmpty() ->
+                DeepLinkAction.NavigateScreen(destination = "updates", triggerCheck = false)
+            host == "updates" && segments == listOf("check") ->
+                DeepLinkAction.NavigateScreen(destination = "updates", triggerCheck = true)
+            host == "apps" && segments.isEmpty() -> {
+                val pkg = fakeHttp.queryParameter("package")?.trim()?.takeIf { it.isNotEmpty() }
+                if (pkg != null && !ApkIntegrityVerifier.isValidPackageName(pkg)) {
+                    DeepLinkAction.Invalid(DeepLinkRejectReason.INVALID_PACKAGE)
+                } else {
+                    DeepLinkAction.NavigateScreen(
+                        destination = "apps",
+                        triggerCheck = false,
+                        packageName = pkg
+                    )
+                }
+            }
+            host == "watchlist" && segments.isEmpty() ->
+                DeepLinkAction.NavigateScreen(destination = "watchlist", triggerCheck = false)
+            host == "settings" && segments.isEmpty() ->
+                DeepLinkAction.NavigateScreen(destination = "settings", triggerCheck = false)
             else -> DeepLinkAction.Invalid(DeepLinkRejectReason.UNSUPPORTED_SCHEME_OR_HOST)
         }
     }

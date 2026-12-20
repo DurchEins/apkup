@@ -1,11 +1,13 @@
 package com.apkup.viewmodel
 
 import androidx.activity.compose.ManagedActivityResultLauncher
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
 import com.apkup.BuildConfig
 import com.apkup.R
+import com.apkup.appfunctions.AgentServiceComponentController
 import com.apkup.data.fdroid.FDroidRepoConfig
 import com.apkup.data.obtainium.ObtainiumImportPreview
 import com.apkup.data.obtainium.ObtainiumManager
@@ -51,6 +53,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.CacheControl
@@ -192,6 +195,39 @@ class SettingsViewModel(
 	val githubTokenFlow: StateFlow<String> = prefs.githubTokenFlow
 	val gitlabTokenFlow: StateFlow<String> = prefs.gitlabTokenFlow
 	val codebergTokenFlow: StateFlow<String> = prefs.codebergTokenFlow
+
+	private val _agentAutomationMasterEnabledFlow = MutableStateFlow(prefs.agentAutomationMasterEnabled.get())
+	val agentAutomationMasterEnabledFlow: StateFlow<Boolean> = _agentAutomationMasterEnabledFlow.asStateFlow()
+
+	private val _agentAutomationReadCheckEnabledFlow = MutableStateFlow(prefs.agentAutomationReadCheckEnabled.get())
+	val agentAutomationReadCheckEnabledFlow: StateFlow<Boolean> = _agentAutomationReadCheckEnabledFlow.asStateFlow()
+
+	private val _agentAutomationInteractiveAskEnabledFlow = MutableStateFlow(prefs.agentAutomationInteractiveAskEnabled.get())
+	val agentAutomationInteractiveAskEnabledFlow: StateFlow<Boolean> = _agentAutomationInteractiveAskEnabledFlow.asStateFlow()
+
+	private val _agentAutomationInstallOnCommandEnabledFlow = MutableStateFlow(prefs.agentAutomationInstallOnCommandEnabled.get())
+	val agentAutomationInstallOnCommandEnabledFlow: StateFlow<Boolean> = _agentAutomationInstallOnCommandEnabledFlow.asStateFlow()
+
+	fun setAgentAutomationMasterEnabled(context: Context, enabled: Boolean) {
+		prefs.agentAutomationMasterEnabled.put(enabled)
+		_agentAutomationMasterEnabledFlow.value = enabled
+		AgentServiceComponentController.syncServiceEnabled(context, enabled)
+	}
+
+	fun setAgentAutomationReadCheckEnabled(enabled: Boolean) {
+		prefs.agentAutomationReadCheckEnabled.put(enabled)
+		_agentAutomationReadCheckEnabledFlow.value = enabled
+	}
+
+	fun setAgentAutomationInteractiveAskEnabled(enabled: Boolean) {
+		prefs.agentAutomationInteractiveAskEnabled.put(enabled)
+		_agentAutomationInteractiveAskEnabledFlow.value = enabled
+	}
+
+	fun setAgentAutomationInstallOnCommandEnabled(enabled: Boolean) {
+		prefs.agentAutomationInstallOnCommandEnabled.put(enabled)
+		_agentAutomationInstallOnCommandEnabledFlow.value = enabled
+	}
 
 	init {
 		val initialMethod = when {
@@ -1563,7 +1599,7 @@ class SettingsViewModel(
 			setTheme((config.theme ?: 0).coerceIn(THEME_SYSTEM, THEME_ACCESSIBILITY))
 			val canEnableShizuku = (config.useShizukuInstaller ?: false) &&
 				(sessionInstaller?.getShizukuSetupStatus()?.isReady == true)
-			// Never auto-enable root installer from imported backup JSON (Q-01d).
+			// Never auto-enable root installer or external agent automation from imported backup JSON (Q-01d).
 			val requestedRootFromBackup = config.useRootInstaller == true
 			val useRoot = false
 			pendingEnableOnReady = false
@@ -1574,6 +1610,11 @@ class SettingsViewModel(
 					else -> SilentInstallMethod.STANDARD
 				}
 			)
+			prefs.resetAgentAutomationDefaults()
+			_agentAutomationMasterEnabledFlow.value = false
+			_agentAutomationReadCheckEnabledFlow.value = false
+			_agentAutomationInteractiveAskEnabledFlow.value = false
+			_agentAutomationInstallOnCommandEnabledFlow.value = false
 			val autoInstallEnabled = (config.autoInstallUpdates ?: false) && (canEnableShizuku || useRoot)
 			prefs.autoInstallUpdates.put(autoInstallEnabled)
 			prefs.autoInstallWifiOnly.put(config.autoInstallWifiOnly ?: true)

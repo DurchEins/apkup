@@ -1,0 +1,444 @@
+package com.apkup.appfunctions
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Resources
+import com.apkup.data.ui.ApkMirrorSource
+import com.apkup.data.ui.AppInstalled
+import com.apkup.data.ui.AppUpdate
+import com.apkup.data.ui.GitHubSource
+import com.apkup.data.ui.Link
+import com.apkup.data.ui.UpdateCheckResult
+import com.apkup.data.ui.toCachedDto
+import com.apkup.data.ui.CachedUpdateSnapshot
+import com.apkup.prefs.InMemoryPrefsBackend
+import com.apkup.prefs.Prefs
+import com.apkup.repository.ApkMirrorRepository
+import com.apkup.repository.ApkMirrorResolver
+import com.apkup.repository.AppsRepository
+import com.apkup.repository.GitHubRepository
+import com.apkup.repository.GitLabRepository
+import com.apkup.repository.IzzyOnDroidRepository
+import com.apkup.repository.PlayRepository
+import com.apkup.repository.RepoMappingManager
+import com.apkup.repository.UpdatesRepository
+import com.apkup.service.ApkMirrorService
+import com.apkup.util.AppJournal
+import com.apkup.util.DownloadNotificationManager
+import com.apkup.util.Downloader
+import com.apkup.util.InstallLog
+import com.apkup.util.SessionInstaller
+import com.apkup.util.SnackBar
+import com.apkup.util.Stringer
+import com.apkup.util.play.PlayHttpClient
+import com.apkup.viewmodel.SettingsViewModel
+import com.apkup.worker.DownloadCoordinator
+import com.google.gson.Gson
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import okhttp3.Cache
+import okhttp3.OkHttpClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import java.io.File
+
+class ApkUpAppFunctionExecutorTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `all agent automation flags default to false and reset cleanly`() {
+        val prefs = Prefs(InMemoryPrefsBackend())
+
+        assertFalse(prefs.agentAutomationMasterEnabled.get())
+        assertFalse(prefs.agentAutomationReadCheckEnabled.get())
+        assertFalse(prefs.agentAutomationInteractiveAskEnabled.get())
+        assertFalse(prefs.agentAutomationInstallOnCommandEnabled.get())
+
+        prefs.agentAutomationMasterEnabled.put(true)
+        prefs.agentAutomationReadCheckEnabled.put(true)
+        prefs.agentAutomationInteractiveAskEnabled.put(true)
+        prefs.agentAutomationInstallOnCommandEnabled.put(true)
+
+        prefs.resetAgentAutomationDefaults()
+
+        assertFalse(prefs.agentAutomationMasterEnabled.get())
+        assertFalse(prefs.agentAutomationReadCheckEnabled.get())
+        assertFalse(prefs.agentAutomationInteractiveAskEnabled.get())
+        assertFalse(prefs.agentAutomationInstallOnCommandEnabled.get())
+    }
+
+    @Test
+    fun `importing backup resets all agent automation flags to false`() {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val viewModel = SettingsViewModel(prefs = prefs)
+
+        prefs.agentAutomationMasterEnabled.put(true)
+        prefs.agentAutomationReadCheckEnabled.put(true)
+        prefs.agentAutomationInteractiveAskEnabled.put(true)
+        prefs.agentAutomationInstallOnCommandEnabled.put(true)
+
+        val backupJson = """
+            {
+              "schemaVersion": 2,
+              "useGitHub": true,
+              "agentAutomationMasterEnabled": true,
+              "agentAutomationInstallOnCommandEnabled": true
+            }
+        """.trimIndent()
+
+        val replaceResult = viewModel.importBackupJsonDetailed(backupJson, mergeMode = false)
+        assertTrue(replaceResult.success)
+        assertFalse(prefs.agentAutomationMasterEnabled.get())
+        assertFalse(prefs.agentAutomationReadCheckEnabled.get())
+        assertFalse(prefs.agentAutomationInteractiveAskEnabled.get())
+        assertFalse(prefs.agentAutomationInstallOnCommandEnabled.get())
+
+        prefs.agentAutomationMasterEnabled.put(true)
+        prefs.agentAutomationInstallOnCommandEnabled.put(true)
+        val mergeResult = viewModel.importBackupJsonDetailed(backupJson, mergeMode = true)
+        assertTrue(mergeResult.success)
+        assertFalse(prefs.agentAutomationMasterEnabled.get())
+        assertFalse(prefs.agentAutomationInstallOnCommandEnabled.get())
+    }
+
+    @Test
+    fun `all six functions fail closed when master or specific capability flags are disabled`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val harness = createHarness(prefs)
+
+        assertThrowsDenied { harness.executor.getPendingUpdates() }
+        assertThrowsDenied { harness.executor.checkForUpdates() }
+        assertThrowsDenied { harness.executor.getInstalledAppsStatus() }
+        assertThrowsDenied { harness.executor.getLastUpdateFailures() }
+        assertThrowsDenied { harness.executor.requestUpdateInstall("org.mozilla.firefox") }
+        assertThrowsDenied { harness.executor.openAppScreen("updates") }
+
+        // Enabling only Master + Read/Check must still block Install and Interactive navigation.
+        prefs.agentAutomationMasterEnabled.put(true)
+        prefs.agentAutomationReadCheckEnabled.put(true)
+        assertThrowsDenied { harness.executor.requestUpdateInstall("org.mozilla.firefox") }
+        assertThrowsDenied { harness.executor.openAppScreen("updates") }
+
+        // Disabling Master must block everything even if sub-flags stay true.
+        prefs.agentAutomationMasterEnabled.put(false)
+        prefs.agentAutomationInteractiveAskEnabled.put(true)
+        prefs.agentAutomationInstallOnCommandEnabled.put(true)
+        assertThrowsDenied { harness.executor.getPendingUpdates() }
+        assertThrowsDenied { harness.executor.openAppScreen("updates") }
+        assertThrowsDenied { harness.executor.requestUpdateInstall("org.mozilla.firefox") }
+    }
+
+    @Test
+    fun `read and check functions filter ignored apps wait for final emission and redact failure tokens`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            agentAutomationMasterEnabled.put(true)
+            agentAutomationReadCheckEnabled.put(true)
+        }
+        val installed = listOf(
+            AppInstalled(
+                name = "Firefox",
+                packageName = "org.mozilla.firefox",
+                version = "132.0",
+                versionCode = 100L,
+                isSystemApp = false
+            ),
+            AppInstalled(
+                name = "Ignored App",
+                packageName = "com.example.ignored",
+                version = "1.0.0",
+                versionCode = 10L,
+                ignored = true,
+                isSystemApp = false
+            ),
+            AppInstalled(
+                name = "System Phone",
+                packageName = "com.android.phone",
+                version = "16",
+                versionCode = 36L,
+                isSystemApp = true
+            )
+        )
+        val firefoxUpdate = AppUpdate(
+            name = "Firefox",
+            packageName = "org.mozilla.firefox",
+            version = "133.0",
+            oldVersion = "132.0",
+            versionCode = 101L,
+            oldVersionCode = 100L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/mozilla/firefox/releases/download/133.0/app.apk", size = 1024L)
+        )
+        val ignoredUpdate = AppUpdate(
+            name = "Ignored App",
+            packageName = "com.example.ignored",
+            version = "2.0.0",
+            oldVersion = "1.0.0",
+            versionCode = 20L,
+            oldVersionCode = 10L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/ignored/releases/download/2.0.0/app.apk", size = 512L)
+        )
+
+        prefs.ignoredApps.put(listOf("com.example.ignored"))
+        prefs.writeCachedSnapshot(
+            CachedUpdateSnapshot(
+                timestampMillis = 123456789L,
+                updates = listOf(firefoxUpdate.toCachedDto(), ignoredUpdate.toCachedDto())
+            )
+        )
+
+        val journal = AppJournal(journalFile = tempFolder.newFile("journal.log"), persistDebounceMs = 5_000L).apply {
+            log("Updates", "Started update check")
+            log("GitHub", "Request failed with token ghp_secret1234567890")
+        }
+
+        val harness = createHarness(
+            prefs = prefs,
+            journal = journal,
+            installedApps = installed,
+            updateFlowItems = listOf(
+                UpdateCheckResult(updates = emptyList(), successfulRequests = 0, failedRequests = 0, isChecking = true),
+                UpdateCheckResult(updates = listOf(firefoxUpdate, ignoredUpdate), successfulRequests = 2, failedRequests = 0, isChecking = false)
+            )
+        )
+
+        val cached = harness.executor.getPendingUpdates()
+        assertEquals(1, cached.totalPendingCount)
+        assertEquals(123456789L, cached.checkedAtEpochMillis)
+        assertEquals("org.mozilla.firefox", cached.updates.single().packageName)
+        assertTrue(cached.updates.single().isDirectInstallable)
+
+        val liveCheck = harness.executor.checkForUpdates()
+        assertEquals(1, liveCheck.totalPendingCount)
+        assertEquals(2, liveCheck.successfulSources)
+        assertEquals("133.0", liveCheck.updates.single().availableVersion)
+
+        val userAppsOnly = harness.executor.getInstalledAppsStatus(query = "fire", includeSystemApps = false)
+        assertEquals(1, userAppsOnly.totalMatchedCount)
+        assertEquals("org.mozilla.firefox", userAppsOnly.apps.single().packageName)
+
+        val withSystem = harness.executor.getInstalledAppsStatus(query = null, includeSystemApps = true)
+        assertEquals(3, withSystem.totalMatchedCount)
+
+        val failures = harness.executor.getLastUpdateFailures()
+        assertEquals(1, failures.totalFailureCount)
+        assertFalse(failures.failures.single().summary.contains("ghp_secret1234567890"))
+
+        val directRedacted = harness.executor.parseJournalFailureEntry(
+            "2026-12-14 | GitHub | Request failed with token ghp_secret1234567890"
+        )
+        assertTrue(directRedacted != null)
+        assertFalse(directRedacted!!.summary.contains("ghp_secret1234567890"))
+        assertTrue(directRedacted.summary.contains("[redacted]"))
+    }
+
+    @Test
+    fun `requestUpdateInstall queues direct updates respects browser-only APKMirror and validates inputs`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            agentAutomationMasterEnabled.put(true)
+            agentAutomationInstallOnCommandEnabled.put(true)
+            directApkMirrorDownloads.put(false)
+        }
+        val installed = listOf(
+            AppInstalled("Direct App", "com.example.direct", "1.0", 1L),
+            AppInstalled("Browser App", "com.example.browser", "1.0", 1L)
+        )
+        val directUpdate = AppUpdate(
+            name = "Direct App",
+            packageName = "com.example.direct",
+            version = "2.0",
+            oldVersion = "1.0",
+            versionCode = 2L,
+            oldVersionCode = 1L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/direct/releases/download/2.0/app.apk", size = 1024L)
+        )
+        val browserOnlyUpdate = AppUpdate(
+            name = "Browser App",
+            packageName = "com.example.browser",
+            version = "2.0",
+            oldVersion = "1.0",
+            versionCode = 2L,
+            oldVersionCode = 1L,
+            source = ApkMirrorSource,
+            link = Link.Url("https://www.apkmirror.com/apk/example/browser/2-0/", size = 0L)
+        )
+        prefs.writeCachedSnapshot(
+            CachedUpdateSnapshot(
+                timestampMillis = 999L,
+                updates = listOf(directUpdate.toCachedDto(), browserOnlyUpdate.toCachedDto())
+            )
+        )
+
+        var scheduledCount = 0
+        val harness = createHarness(
+            prefs = prefs,
+            installedApps = installed,
+            onWorkScheduled = { scheduledCount++ }
+        )
+
+        assertThrowsInvalidArg { harness.executor.requestUpdateInstall("not a package!") }
+        assertThrowsNotFound { harness.executor.requestUpdateInstall("com.example.missing") }
+
+        val queued = harness.executor.requestUpdateInstall("com.example.direct")
+        assertEquals("QUEUED", queued.status)
+        assertTrue(queued.requiresUserConfirmation)
+        assertEquals(1, scheduledCount)
+
+        val browserOnly = harness.executor.requestUpdateInstall("com.example.browser")
+        assertEquals("BROWSER_REQUIRED", browserOnly.status)
+        assertTrue(browserOnly.requiresUserConfirmation)
+        assertEquals(1, scheduledCount)
+    }
+
+    @Test
+    fun `openAppScreen validates destinations and packages when interactive opt-in is enabled`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            agentAutomationMasterEnabled.put(true)
+            agentAutomationInteractiveAskEnabled.put(true)
+        }
+        val recorded = mutableListOf<Pair<String, String?>>()
+        val harness = createHarness(
+            prefs = prefs,
+            onNavigationIntent = { dest, pkg -> recorded.add(dest to pkg) }
+        )
+
+        assertThrowsInvalidArg { harness.executor.openAppScreen("secrets") }
+        assertThrowsInvalidArg { harness.executor.openAppScreen("updates", "bad pkg") }
+
+        val result = harness.executor.openAppScreen("  UPDATES ", " org.mozilla.firefox ")
+        assertEquals("updates", result.destination)
+        assertEquals("updates" to "org.mozilla.firefox", recorded.single())
+    }
+
+    private data class Harness(
+        val executor: ApkUpAppFunctionExecutor
+    )
+
+    private fun createHarness(
+        prefs: Prefs,
+        journal: AppJournal? = null,
+        installedApps: List<AppInstalled> = emptyList(),
+        updateFlowItems: List<UpdateCheckResult<AppUpdate>> = emptyList(),
+        onWorkScheduled: () -> Unit = {},
+        onNavigationIntent: (String, String?) -> Unit = { _, _ -> }
+    ): Harness {
+        val baseDir = tempFolder.newFolder("af_base_${System.nanoTime()}")
+        val cacheDir = tempFolder.newFolder("af_cache_${System.nanoTime()}")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val httpClient = OkHttpClient.Builder().build()
+        val gson = Gson()
+        val downloader = Downloader(httpClient, httpClient)
+        val installLog = InstallLog()
+        val snackBar = SnackBar()
+        val stringer = Stringer(fakeContext)
+        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs)
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val resolver = ApkMirrorResolver(client = httpClient, minDelayMs = 0L)
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = downloader,
+            installer = installer,
+            installLog = installLog,
+            snackBar = snackBar,
+            stringer = stringer,
+            prefs = prefs,
+            apkMirrorResolver = resolver,
+            repoMappingManager = mappingManager,
+            notificationManager = DownloadNotificationManager(fakeContext),
+            workSchedulerOverride = { _, _ -> onWorkScheduled() }
+        )
+        val appsRepo = AppsRepository(context = fakeContext, prefs = prefs)
+        val apkMirrorService = Retrofit.Builder()
+            .client(httpClient)
+            .baseUrl("https://www.apkmirror.com")
+            .addConverterFactory(GsonConverterFactory.create(gson))
+            .build()
+            .create(ApkMirrorService::class.java)
+        val updatesRepo = UpdatesRepository(
+            appsRepository = appsRepo,
+            apkMirrorRepository = ApkMirrorRepository(apkMirrorService, fakeContext.packageManager, httpClient),
+            playRepository = PlayRepository(
+                fakeContext,
+                PlayHttpClient(Cache(tempFolder.newFolder("af_play_${System.nanoTime()}"), 1024L * 1024L)),
+                gson,
+                prefs
+            ),
+            izzyOnDroidRepository = IzzyOnDroidRepository(fakeContext, httpClient, gson, prefs, mappingManager),
+            gitHubRepository = GitHubRepository(fakeContext, httpClient, gson, prefs, mappingManager),
+            gitLabRepository = GitLabRepository(fakeContext, httpClient, gson, prefs, mappingManager),
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+        val executor = ApkUpAppFunctionExecutor(
+            prefs = prefs,
+            policy = AgentAutomationPolicy(prefs),
+            updatesRepository = updatesRepo,
+            appsRepository = appsRepo,
+            downloadCoordinator = coordinator,
+            appJournal = journal,
+            pendingIntentFactory = { dest, pkg ->
+                onNavigationIntent(dest, pkg)
+                null
+            },
+            installedAppsOverride = { Result.success(installedApps) },
+            updateCheckFlowOverride = { flowOf(*updateFlowItems.toTypedArray()) }
+        )
+        return Harness(executor)
+    }
+
+    private fun createFakeContext(baseDir: File, cacheDir: File): Context {
+        @Suppress("DEPRECATION")
+        val stubResources = object : Resources(null, null, null) {
+            override fun getString(id: Int): String = "stub"
+            override fun getString(id: Int, vararg formatArgs: Any?): String = "stub"
+        }
+        return object : ContextWrapper(null) {
+            override fun getApplicationContext(): Context = this
+            override fun getPackageName(): String = "com.apkup"
+            override fun getFilesDir(): File = baseDir
+            override fun getNoBackupFilesDir(): File = baseDir
+            override fun getCacheDir(): File = cacheDir
+            override fun getSystemService(name: String): Any? = null
+            override fun getResources(): Resources = stubResources
+        }
+    }
+
+    private suspend fun assertThrowsDenied(block: suspend () -> Unit) {
+        val thrown = try {
+            block()
+            null
+        } catch (e: ApkUpAgentException.Denied) {
+            e
+        }
+        assertTrue("Expected ApkUpAgentException.Denied, got $thrown", thrown is ApkUpAgentException.Denied)
+    }
+
+    private suspend fun assertThrowsInvalidArg(block: suspend () -> Unit) {
+        val thrown = try {
+            block()
+            null
+        } catch (e: ApkUpAgentException.InvalidArgument) {
+            e
+        }
+        assertTrue("Expected ApkUpAgentException.InvalidArgument, got $thrown", thrown is ApkUpAgentException.InvalidArgument)
+    }
+
+    private suspend fun assertThrowsNotFound(block: suspend () -> Unit) {
+        val thrown = try {
+            block()
+            null
+        } catch (e: ApkUpAgentException.NotFound) {
+            e
+        }
+        assertTrue("Expected ApkUpAgentException.NotFound, got $thrown", thrown is ApkUpAgentException.NotFound)
+    }
+}

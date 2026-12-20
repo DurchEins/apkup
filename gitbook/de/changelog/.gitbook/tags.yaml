@@ -1,9 +1,0 @@
-- tag: feature
-  label: Feature-Update
-  color: purple
-- tag: patch
-  label: Patch & Fix
-  color: blue
-- tag: major
-  label: Major-Update
-  color: orange
