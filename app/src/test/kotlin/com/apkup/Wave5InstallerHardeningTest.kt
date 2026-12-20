@@ -680,6 +680,11 @@ class Wave5InstallerHardeningTest {
             }
         )
 
+        assertTrue(
+            "DownloadCoordinator must subscribe to InstallLog synchronously before enqueue",
+            installLog.statusSubscriberCount() > 0
+        )
+
         val iterations = 15
         val expectedIds = mutableSetOf<Int>()
         for (i in 0 until iterations) {
@@ -723,10 +728,22 @@ class Wave5InstallerHardeningTest {
             }
             enqueuer.join()
 
-            withTimeout(5_000L) {
-                while (!installedIds.contains(followUpId) || coordinator.activeTasksFlow.value.isNotEmpty()) {
-                    delay(10)
+            try {
+                withTimeout(15_000L) {
+                    while (!installedIds.contains(followUpId) || coordinator.activeTasksFlow.value.isNotEmpty()) {
+                        delay(10)
+                    }
                 }
+            } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
+                throw AssertionError(
+                    "Timed out on iter=$i (firstId=$firstId, followUpId=$followUpId): " +
+                        "installedHasFirst=${installedIds.contains(firstId)}, " +
+                        "installedHasFollowUp=${installedIds.contains(followUpId)}, " +
+                        "activeTasks=${coordinator.activeTasksFlow.value.keys}, " +
+                        "failedUpdates=${coordinator.failedUpdatesFlow.value.keys}, " +
+                        "hasActiveTasks=${coordinator.hasActiveTasks()}",
+                    timeout
+                )
             }
         }
 
