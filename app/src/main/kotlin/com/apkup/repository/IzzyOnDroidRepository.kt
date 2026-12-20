@@ -199,34 +199,6 @@ class IzzyOnDroidRepository(
                     val appsByPackage = idx.apps.associateBy { it.packageName }
                     repoIndexes.add(Triple(repoConfig, idx, appsByPackage))
                     succeededRepos++
-
-                    // Signature-gated passive harvesting restricted to installed apps & trusted hosts (F-04a)
-                    repoMappingManager?.let { manager ->
-                        for (installedApp in apps) {
-                            if (installedApp.isWatchedOnly || installedApp.versionCode < 0L) continue
-                            val appInfo = appsByPackage[installedApp.packageName] ?: continue
-                            val sourceUrl = appInfo.source?.takeIf { it.isNotBlank() } ?: continue
-                            val packageList = idx.packages[installedApp.packageName].orEmpty()
-                            val repoSigners = packageList.flatMap { parseSignerSet(it.signer).orEmpty() }
-                            val installedSigners = parseSignerSet(installedApp.signatureSha256)
-                            val parsedBinding = manager.parseRepoUrl(sourceUrl)
-
-                            if (repoSigners.isNotEmpty() && !installedSigners.isNullOrEmpty()) {
-                                val installedPrimarySigner = installedSigners.first()
-                                if (packageList.any { isSignatureMatching(installedApp.signatureSha256, it.signer) }) {
-                                    manager.registerHarvestedRepo(installedApp.packageName, sourceUrl)
-                                    if (parsedBinding != null && manager.isSignatureIncompatible(installedApp.packageName, parsedBinding, installedPrimarySigner)) {
-                                        manager.clearSignatureIncompatible(installedApp.packageName)
-                                    }
-                                } else {
-                                    manager.removeHarvestedRepo(installedApp.packageName)
-                                    if (parsedBinding != null) {
-                                        manager.markSignatureIncompatible(installedApp.packageName, parsedBinding, installedPrimarySigner)
-                                    }
-                                }
-                            }
-                        }
-                    }
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (error: Throwable) {
@@ -239,6 +211,41 @@ class IzzyOnDroidRepository(
                         else -> "${repoConfig.name}: ${error.javaClass.simpleName}"
                     }
                     repoFailures.add(summary)
+                }
+            }
+
+            // Signature-gated passive harvesting aggregated across all active repos,
+            // restricted to installed apps & trusted hosts (F-04a).
+            // Never mutates the global incompatibleRepoSignatures blacklist — only verified
+            // apksig/PackageInstaller conflicts in DownloadCoordinator and ShizukuAutoUpdateWorker do.
+            repoMappingManager?.let { manager ->
+                for (installedApp in apps) {
+                    if (installedApp.isWatchedOnly || installedApp.versionCode < 0L) continue
+                    val installedSigners = parseSignerSet(installedApp.signatureSha256)
+                    if (installedSigners.isNullOrEmpty()) continue
+
+                    var sawSignedRepoEntry = false
+                    val matchedSourceUrls = ArrayList<String>(repoIndexes.size)
+                    for ((_, idx, appsByPackage) in repoIndexes) {
+                        val appInfo = appsByPackage[installedApp.packageName] ?: continue
+                        val sourceUrl = appInfo.source?.takeIf { it.isNotBlank() } ?: continue
+                        val packageList = idx.packages[installedApp.packageName].orEmpty()
+                        val repoSigners = packageList.flatMap { parseSignerSet(it.signer).orEmpty() }
+                        if (repoSigners.isEmpty()) continue
+
+                        sawSignedRepoEntry = true
+                        if (packageList.any { isSignatureMatching(installedApp.signatureSha256, it.signer) }) {
+                            matchedSourceUrls.add(sourceUrl)
+                        }
+                    }
+
+                    if (matchedSourceUrls.isNotEmpty()) {
+                        for (url in matchedSourceUrls.asReversed()) {
+                            manager.registerHarvestedRepo(installedApp.packageName, url)
+                        }
+                    } else if (sawSignedRepoEntry && repoFailures.isEmpty()) {
+                        manager.removeHarvestedRepo(installedApp.packageName)
+                    }
                 }
             }
             notifyHarvestOnce()

@@ -301,6 +301,14 @@ class Prefs(
         onCacheWrite = { cachedIncompatibleRepoSignatures = null }
     )
 
+    val incompatibleRepoSignaturesMigrationV1Done: PrefSlot<Boolean> = booleanSlot(
+        key = "incompatibleRepoSignaturesMigrationV1Done",
+        defValue = false
+    )
+
+    @Volatile
+    private var incompatibleRepoSignaturesMigrationChecked: Boolean = false
+
     val fdroidRepos: PrefSlot<List<FDroidRepoConfig>> = jsonSlot(
         key = "fdroidRepos",
         type = object : TypeToken<List<FDroidRepoConfig>>() {}.type,
@@ -954,8 +962,14 @@ class Prefs(
     }
 
     fun readIncompatibleRepoSignaturesSafe(): Map<String, String> {
+        if (!incompatibleRepoSignaturesMigrationChecked) {
+            migrateLegacyIncompatibleRepoSignatures()
+        }
         cachedIncompatibleRepoSignatures?.let { return it }
         return synchronized(lock) {
+            if (!incompatibleRepoSignaturesMigrationChecked) {
+                migrateLegacyIncompatibleRepoSignatures()
+            }
             cachedIncompatibleRepoSignatures?.let { return@synchronized it }
             val resolved = runCatching { incompatibleRepoSignatures.get() }
                 .getOrDefault(emptyMap())
@@ -966,7 +980,32 @@ class Prefs(
     }
 
     fun writeIncompatibleRepoSignatures(entries: Map<String, String>) = synchronized(lock) {
+        if (!incompatibleRepoSignaturesMigrationChecked) {
+            migrateLegacyIncompatibleRepoSignatures()
+        }
         incompatibleRepoSignatures.put(entries.filter { (k, v) -> k.isNotBlank() && v.isNotBlank() })
+    }
+
+    /**
+     * One-time migration clearing historical unattributed `incompatibleRepoSignatures` entries
+     * that may have been written by F-Droid index harvesting in earlier versions.
+     * Runs lazily on first access (avoiding cold-start Main-Thread prefs I/O) and at most once
+     * per installation so future verified `apksig` blocks are preserved.
+     */
+    fun migrateLegacyIncompatibleRepoSignatures() = synchronized(lock) {
+        if (incompatibleRepoSignaturesMigrationChecked) return@synchronized
+        if (incompatibleRepoSignaturesMigrationV1Done.get()) {
+            incompatibleRepoSignaturesMigrationChecked = true
+            return@synchronized
+        }
+        val existing = runCatching { incompatibleRepoSignatures.get() }
+            .getOrDefault(emptyMap())
+            .filter { (k, v) -> k.isNotBlank() && v.isNotBlank() }
+        if (existing.isNotEmpty()) {
+            incompatibleRepoSignatures.put(emptyMap())
+        }
+        incompatibleRepoSignaturesMigrationV1Done.put(true)
+        incompatibleRepoSignaturesMigrationChecked = true
     }
 
     @Suppress("SENSELESS_COMPARISON")
