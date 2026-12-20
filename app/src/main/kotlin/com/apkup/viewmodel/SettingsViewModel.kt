@@ -12,6 +12,7 @@ import com.apkup.data.fdroid.FDroidRepoConfig
 import com.apkup.data.fdroid.FDroidRepoError
 import com.apkup.data.fdroid.FDroidRepoValidationException
 import com.apkup.data.obtainium.ObtainiumImportPreview
+import com.apkup.data.obtainium.ObtainiumItemOutcome
 import com.apkup.data.obtainium.ObtainiumManager
 import com.apkup.data.obtainium.ObtainiumWatchedSourceType
 import com.apkup.data.repomapping.ReleaseAssetFilter
@@ -1814,6 +1815,11 @@ class SettingsViewModel(
 			addAll(preview.matchedFDroidInstalledApps.map { it.packageName })
 			addAll(preview.matchedIzzyInstalledApps.map { it.packageName })
 			addAll(selectedWatched.map { it.packageName })
+			if (importFDroidRepos) {
+				preview.itemResults
+					.filter { it.outcome == ObtainiumItemOutcome.CUSTOM_FDROID_REPO && it.packageName.isNotBlank() }
+					.forEach { add(it.packageName) }
+			}
 		}
 		preview.preReleasePackages
 			.filter { it in importedPreReleasePkgs }
