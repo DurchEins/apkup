@@ -91,6 +91,7 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
         const val UPDATE_CHANNEL_ID = "update_notification_channel"
         const val CHECK_PROGRESS_NOTIFICATION_ID = 43
         private const val CHECK_PROGRESS_CHANNEL_ID = "update_check_progress_channel"
+        private const val AUTOMATION_FAILURE_NOTIFICATION_BASE_ID = 6100
     }
 
     private val notificationManager get() = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -268,6 +269,42 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
             .setContentIntent(openUpdatesPendingIntent(requestCode = 7))
             .setAutoCancel(true)
         NotificationManagerCompat.from(context).notify(updateId, builder.build())
+    }
+
+    @SuppressLint("MissingPermission")
+    open fun showAutomationInstallFailureNotification(
+        packageName: String,
+        appName: String?,
+        status: String,
+        message: String
+    ) {
+        if (!areNotificationsEnabled()) return
+        createNotificationChannel()
+
+        val displayName = appName?.takeIf { it.isNotBlank() }
+            ?: packageName.ifBlank { context.getString(R.string.app_name) }
+        val title = if (status == "BROWSER_REQUIRED") {
+            context.getString(R.string.notification_automation_browser_required_title, displayName)
+        } else {
+            context.getString(R.string.notification_automation_install_failed_title, displayName)
+        }
+        val contentText = message.ifBlank {
+            if (status == "BROWSER_REQUIRED") {
+                context.getString(R.string.notification_automation_browser_required_text)
+            } else {
+                context.getString(R.string.notification_automation_install_failed_text)
+            }
+        }
+        val notificationId = AUTOMATION_FAILURE_NOTIFICATION_BASE_ID + (packageName.hashCode() and 0x0FFF)
+        val builder = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_install)
+            .setContentTitle(title)
+            .setContentText(contentText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(openUpdatesPendingIntent(requestCode = 8))
+            .setAutoCancel(true)
+        NotificationManagerCompat.from(context).notify(notificationId, builder.build())
     }
 
     @SuppressLint("MissingPermission")

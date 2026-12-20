@@ -21,6 +21,11 @@ object ApkUpAutomationContract {
     const val RESULT_DENIED = 1
     const val RESULT_INVALID_ARGUMENT = 2
     const val RESULT_UNSUPPORTED_ACTION = 3
+    const val RESULT_PERMISSION_REQUIRED = 4
+    const val RESULT_INSTALLER_NOT_READY = 5
+
+    const val STATUS_PERMISSION_REQUIRED = "PERMISSION_REQUIRED"
+    const val STATUS_INSTALLER_NOT_READY = "INSTALLER_NOT_READY"
 }
 
 data class CachedStatusSnapshot(

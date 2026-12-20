@@ -3,6 +3,8 @@ package com.apkup.appfunctions
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import com.apkup.automation.AutomationInstallPreflight
 import com.apkup.data.ui.AppInstalled
 import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.UpdateCheckResult
@@ -14,6 +16,7 @@ import com.apkup.repository.UpdatesRepository
 import com.apkup.ui.activity.MainActivity
 import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.AppJournal
+import com.apkup.util.SessionInstaller
 import com.apkup.worker.DownloadCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +34,13 @@ class ApkUpAppFunctionExecutor(
     private val updatesRepository: UpdatesRepository,
     private val appsRepository: AppsRepository,
     private val downloadCoordinator: DownloadCoordinator,
+    private val installPreflight: AutomationInstallPreflight = AutomationInstallPreflight(
+        canRequestPackageInstallsProvider = { true },
+        isSilentInstallerConfiguredProvider = {
+            runCatching { prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get() }.getOrDefault(false)
+        },
+        isSilentInstallerReadyProvider = { false }
+    ),
     private val appJournal: AppJournal? = null,
     private val pendingIntentFactory: (destination: String, packageName: String?) -> PendingIntent? = { _, _ -> null },
     private val installedAppsOverride: (suspend () -> Result<List<AppInstalled>>)? = null,
@@ -62,7 +72,25 @@ class ApkUpAppFunctionExecutor(
             context: Context,
             destination: String,
             packageName: String?
-        ): PendingIntent {
+        ): PendingIntent = requireNotNull(
+            buildDefaultPendingIntent(
+                context = context,
+                destination = destination,
+                packageName = packageName,
+                balOptionsProvider = SessionInstaller::buildBackgroundActivityLaunchOptions,
+                pendingIntentCreator = { ctx, requestCode, intent, flags, options ->
+                    PendingIntent.getActivity(ctx, requestCode, intent, flags, options)
+                }
+            )
+        )
+
+        internal fun buildDefaultPendingIntent(
+            context: Context,
+            destination: String,
+            packageName: String?,
+            balOptionsProvider: () -> Bundle?,
+            pendingIntentCreator: (Context, Int, Intent, Int, Bundle?) -> PendingIntent?
+        ): PendingIntent? {
             val appContext = context.applicationContext
             val launchIntent = Intent(appContext, MainActivity::class.java).apply {
                 action = Intent.ACTION_MAIN
@@ -74,11 +102,13 @@ class ApkUpAppFunctionExecutor(
                 }
             }
             val requestCode = (destination.hashCode() * 31) + (packageName?.hashCode() ?: 0)
-            return PendingIntent.getActivity(
+            val balOptions = balOptionsProvider()
+            return pendingIntentCreator(
                 appContext,
                 requestCode,
                 launchIntent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                balOptions
             )
         }
     }
@@ -226,11 +256,13 @@ class ApkUpAppFunctionExecutor(
             )
         }
 
+        val preflight = installPreflight.checkSingleInstall()
+        if (!preflight.isReady) {
+            throw ApkUpAgentException.Denied(preflight.message)
+        }
+
         downloadCoordinator.enqueue(candidate, saveOnly = false)
-        val silentInstallerEnabled = runCatching {
-            prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get()
-        }.getOrDefault(false)
-        val requiresConfirmation = !silentInstallerEnabled
+        val requiresConfirmation = preflight.requiresUserConfirmation
         InstallRequestResult(
             packageName = candidate.packageName,
             appName = candidate.name.ifBlank { candidate.packageName },

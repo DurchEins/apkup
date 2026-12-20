@@ -201,6 +201,56 @@ class ApkUpAutomationDispatcherTest {
     }
 
     @Test
+    fun `install update returns RESULT_PERMISSION_REQUIRED without scheduling worker when preflight reports missing permission`() {
+        val prefs = buildPrefs(
+            master = true,
+            broadcastAutomation = true,
+            readCheck = true,
+            installOnCommand = true,
+            useShizukuInstaller = true
+        )
+        var checkCalls = 0
+        var installPkgCalls = 0
+        var installAllCalls = 0
+        val dispatcher = ApkUpAutomationDispatcher(
+            policy = AgentAutomationPolicy(prefs),
+            onScheduleCheckUpdates = { checkCalls++ },
+            onScheduleInstallPackage = { installPkgCalls++ },
+            onScheduleInstallAll = { installAllCalls++ },
+            onReadCachedStatus = { CachedStatusSnapshot(2, 555L) },
+            onSingleInstallPreflight = {
+                InstallPreflightResult.PermissionRequired("Install unknown apps permission missing.")
+            },
+            onBatchInstallPreflight = {
+                InstallPreflightResult.SilentInstallerNotReady("Shizuku is disconnected.")
+            }
+        )
+
+        val singleRes = dispatcher.dispatch(ApkUpAutomationContract.ACTION_INSTALL_UPDATE, "org.mozilla.firefox")
+        val batchRes = dispatcher.dispatch(ApkUpAutomationContract.ACTION_INSTALL_ALL_UPDATES)
+        val checkRes = dispatcher.dispatch(ApkUpAutomationContract.ACTION_CHECK_UPDATES)
+        val statusRes = dispatcher.dispatch(ApkUpAutomationContract.ACTION_GET_STATUS)
+
+        assertEquals(ApkUpAutomationContract.RESULT_PERMISSION_REQUIRED, singleRes.resultCode)
+        assertEquals(ApkUpAutomationContract.STATUS_PERMISSION_REQUIRED, singleRes.status)
+        assertEquals(0, installPkgCalls)
+
+        assertEquals(ApkUpAutomationContract.RESULT_INSTALLER_NOT_READY, batchRes.resultCode)
+        assertEquals(ApkUpAutomationContract.STATUS_INSTALLER_NOT_READY, batchRes.status)
+        assertEquals(0, installAllCalls)
+
+        // Read/check actions must remain unaffected by install preflight status
+        assertEquals(ApkUpAutomationContract.RESULT_OK, checkRes.resultCode)
+        assertEquals("ACCEPTED", checkRes.status)
+        assertEquals(1, checkCalls)
+
+        assertEquals(ApkUpAutomationContract.RESULT_OK, statusRes.resultCode)
+        assertEquals("OK", statusRes.status)
+        assertEquals(2, statusRes.pendingUpdatesCount)
+        assertEquals(555L, statusRes.lastCheckEpochMillis)
+    }
+
+    @Test
     fun `install all updates is denied when neither Shizuku nor Root silent installer is enabled`() {
         val prefs = buildPrefs(
             master = true,

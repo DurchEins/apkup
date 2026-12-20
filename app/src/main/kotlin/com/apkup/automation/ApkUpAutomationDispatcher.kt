@@ -13,6 +13,12 @@ class ApkUpAutomationDispatcher(
     private val onScheduleInstallPackage: (String) -> Unit,
     private val onScheduleInstallAll: () -> Unit,
     private val onReadCachedStatus: () -> CachedStatusSnapshot,
+    private val onSingleInstallPreflight: () -> InstallPreflightResult = {
+        InstallPreflightResult.ReadyWithUserConfirmation()
+    },
+    private val onBatchInstallPreflight: () -> InstallPreflightResult = {
+        InstallPreflightResult.ReadySilent()
+    },
     private val isSilentInstallerEnabled: () -> Boolean = { policy.isSilentInstallerConfigured() }
 ) {
     fun dispatch(action: String?, packageName: String? = null): AutomationDispatchResult = when (action) {
@@ -74,6 +80,20 @@ class ApkUpAutomationDispatcher(
                 message = "Missing or invalid Android package_name extra."
             )
         }
+        when (val preflight = onSingleInstallPreflight()) {
+            is InstallPreflightResult.PermissionRequired -> return AutomationDispatchResult(
+                resultCode = ApkUpAutomationContract.RESULT_PERMISSION_REQUIRED,
+                status = ApkUpAutomationContract.STATUS_PERMISSION_REQUIRED,
+                message = preflight.message
+            )
+            is InstallPreflightResult.SilentInstallerNotReady -> return AutomationDispatchResult(
+                resultCode = ApkUpAutomationContract.RESULT_INSTALLER_NOT_READY,
+                status = ApkUpAutomationContract.STATUS_INSTALLER_NOT_READY,
+                message = preflight.message
+            )
+            is InstallPreflightResult.ReadySilent,
+            is InstallPreflightResult.ReadyWithUserConfirmation -> Unit
+        }
         onScheduleInstallPackage(cleanPackage)
         return AutomationDispatchResult(
             resultCode = ApkUpAutomationContract.RESULT_OK,
@@ -91,6 +111,20 @@ class ApkUpAutomationDispatcher(
         }
         if (!isSilentInstallerEnabled()) {
             return denied("Batch update installation requires Shizuku or Root silent installer to be enabled in ApkUp settings.")
+        }
+        when (val preflight = onBatchInstallPreflight()) {
+            is InstallPreflightResult.PermissionRequired -> return AutomationDispatchResult(
+                resultCode = ApkUpAutomationContract.RESULT_PERMISSION_REQUIRED,
+                status = ApkUpAutomationContract.STATUS_PERMISSION_REQUIRED,
+                message = preflight.message
+            )
+            is InstallPreflightResult.SilentInstallerNotReady -> return AutomationDispatchResult(
+                resultCode = ApkUpAutomationContract.RESULT_INSTALLER_NOT_READY,
+                status = ApkUpAutomationContract.STATUS_INSTALLER_NOT_READY,
+                message = preflight.message
+            )
+            is InstallPreflightResult.ReadySilent,
+            is InstallPreflightResult.ReadyWithUserConfirmation -> Unit
         }
         onScheduleInstallAll()
         return AutomationDispatchResult(

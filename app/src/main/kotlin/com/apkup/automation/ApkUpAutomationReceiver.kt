@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -14,12 +15,14 @@ import com.apkup.data.ui.AppInstalled
 import com.apkup.data.ui.isWatchedApp
 import com.apkup.prefs.Prefs
 import com.apkup.repository.UpdatesRepository
+import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.worker.ShizukuAutoUpdateWorker
 import com.apkup.worker.UpdatesWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
@@ -32,6 +35,11 @@ import org.koin.core.component.get
  */
 class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
 
+    companion object {
+        private const val TAG = "ApkUpAutomationReceiver"
+        internal const val PREFLIGHT_TIMEOUT_MS = 2_500L
+    }
+
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent == null) return
         val appContext = context.applicationContext
@@ -43,6 +51,12 @@ class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
         val packageName = intent.getStringExtra(ApkUpAutomationContract.EXTRA_PACKAGE_NAME)
         val ordered = isOrderedBroadcast
         val pendingResult = goAsync()
+
+        val isInstallAction = action == ApkUpAutomationContract.ACTION_INSTALL_UPDATE ||
+            action == ApkUpAutomationContract.ACTION_INSTALL_ALL_UPDATES
+        val policyAllowsInstall = policy.isBroadcastAutomationEnabled() && policy.isInstallOnCommandAllowed()
+        val hasValidPackageArg = action != ApkUpAutomationContract.ACTION_INSTALL_UPDATE ||
+            ApkIntegrityVerifier.isValidPackageName(packageName?.trim().orEmpty())
 
         if (pendingResult == null) {
             val result = buildDispatcher(
@@ -59,6 +73,12 @@ class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
             return
         }
 
+        val preflight = if (isInstallAction) {
+            runCatching { get<AutomationInstallPreflight>() }.getOrNull()
+        } else {
+            null
+        }
+
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val installedApps = if (
@@ -69,16 +89,59 @@ class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
                 } else {
                     null
                 }
+
+                val shouldRunPreflight = isInstallAction &&
+                    policyAllowsInstall &&
+                    hasValidPackageArg &&
+                    (action != ApkUpAutomationContract.ACTION_INSTALL_ALL_UPDATES || policy.isSilentInstallerConfigured())
+
+                val preflightResult = if (shouldRunPreflight) {
+                    withTimeoutOrNull(PREFLIGHT_TIMEOUT_MS) {
+                        if (action == ApkUpAutomationContract.ACTION_INSTALL_ALL_UPDATES) {
+                            preflight?.checkBatchInstall()
+                                ?: InstallPreflightResult.SilentInstallerNotReady(
+                                    "Install preflight component is unavailable."
+                                )
+                        } else {
+                            preflight?.checkSingleInstall()
+                                ?: InstallPreflightResult.PermissionRequired(
+                                    "Install preflight component is unavailable."
+                                )
+                        }
+                    } ?: InstallPreflightResult.SilentInstallerNotReady(
+                        "Timed out checking installer readiness."
+                    )
+                } else {
+                    null
+                }
+
                 val result = buildDispatcher(
                     appContext = appContext,
                     policy = policy,
                     updatesRepository = updatesRepository,
                     prefs = prefs,
-                    installedApps = installedApps
+                    installedApps = installedApps,
+                    onSingleInstallPreflight = {
+                        preflightResult ?: InstallPreflightResult.ReadyWithUserConfirmation()
+                    },
+                    onBatchInstallPreflight = {
+                        preflightResult ?: InstallPreflightResult.ReadySilent()
+                    }
                 ).dispatch(action, packageName)
                 if (ordered) {
                     val (payloadJson, extras) = buildResultPayload(result)
                     pendingResult.setResult(result.resultCode, payloadJson, extras)
+                }
+            } catch (t: Throwable) {
+                runCatching { Log.w(TAG, "Async automation broadcast failed: ${t.message}") }
+                if (ordered) {
+                    val fallback = AutomationDispatchResult(
+                        resultCode = ApkUpAutomationContract.RESULT_INSTALLER_NOT_READY,
+                        status = ApkUpAutomationContract.STATUS_INSTALLER_NOT_READY,
+                        message = "Failed to verify installer readiness."
+                    )
+                    val (payloadJson, extras) = buildResultPayload(fallback)
+                    pendingResult.setResult(fallback.resultCode, payloadJson, extras)
                 }
             } finally {
                 pendingResult.finish()
@@ -91,7 +154,13 @@ class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
         policy: AgentAutomationPolicy,
         updatesRepository: UpdatesRepository,
         prefs: Prefs,
-        installedApps: List<AppInstalled>?
+        installedApps: List<AppInstalled>?,
+        onSingleInstallPreflight: () -> InstallPreflightResult = {
+            InstallPreflightResult.ReadyWithUserConfirmation()
+        },
+        onBatchInstallPreflight: () -> InstallPreflightResult = {
+            InstallPreflightResult.ReadySilent()
+        }
     ): ApkUpAutomationDispatcher = ApkUpAutomationDispatcher(
         policy = policy,
         onScheduleCheckUpdates = {
@@ -121,7 +190,9 @@ class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
                 prefs = prefs,
                 installedApps = installedApps
             )
-        }
+        },
+        onSingleInstallPreflight = onSingleInstallPreflight,
+        onBatchInstallPreflight = onBatchInstallPreflight
     )
 
     private fun buildResultPayload(result: AutomationDispatchResult): Pair<String, Bundle> {
