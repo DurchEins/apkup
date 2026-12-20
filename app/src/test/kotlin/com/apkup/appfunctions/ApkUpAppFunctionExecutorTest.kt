@@ -1,8 +1,12 @@
 package com.apkup.appfunctions
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.content.res.Resources
+import android.os.Bundle
+import com.apkup.automation.AutomationInstallPreflight
 import com.apkup.data.ui.ApkMirrorSource
 import com.apkup.data.ui.AppInstalled
 import com.apkup.data.ui.AppUpdate
@@ -329,6 +333,157 @@ class ApkUpAppFunctionExecutorTest {
         assertEquals("updates" to "org.mozilla.firefox", recorded.single())
     }
 
+    @Test
+    fun `requestUpdateInstall aborts before download when install permission is missing and no silent installer is ready`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            agentAutomationMasterEnabled.put(true)
+            agentAutomationInstallOnCommandEnabled.put(true)
+            useShizukuInstaller.put(true)
+        }
+        val installed = listOf(AppInstalled("Direct App", "com.example.direct", "1.0", 1L))
+        val directUpdate = AppUpdate(
+            name = "Direct App",
+            packageName = "com.example.direct",
+            version = "2.0",
+            oldVersion = "1.0",
+            versionCode = 2L,
+            oldVersionCode = 1L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/direct/releases/download/2.0/app.apk", size = 1024L)
+        )
+        prefs.writeCachedSnapshot(
+            CachedUpdateSnapshot(
+                timestampMillis = 999L,
+                updates = listOf(directUpdate.toCachedDto())
+            )
+        )
+
+        var scheduledCount = 0
+        val harness = createHarness(
+            prefs = prefs,
+            installedApps = installed,
+            onWorkScheduled = { scheduledCount++ },
+            installPreflight = AutomationInstallPreflight(
+                canRequestPackageInstallsProvider = { false },
+                isSilentInstallerConfiguredProvider = { true },
+                isSilentInstallerReadyProvider = { false }
+            )
+        )
+
+        assertThrowsDenied { harness.executor.requestUpdateInstall("com.example.direct") }
+        assertEquals("Download must not be enqueued when preflight fails", 0, scheduledCount)
+    }
+
+    @Test
+    fun `requestUpdateInstall reports requiresUserConfirmation from actual silent installer runtime readiness`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            agentAutomationMasterEnabled.put(true)
+            agentAutomationInstallOnCommandEnabled.put(true)
+            useShizukuInstaller.put(true)
+            useRootInstaller.put(false)
+        }
+        val installed = listOf(AppInstalled("Direct App", "com.example.direct", "1.0", 1L))
+        val directUpdate = AppUpdate(
+            name = "Direct App",
+            packageName = "com.example.direct",
+            version = "2.0",
+            oldVersion = "1.0",
+            versionCode = 2L,
+            oldVersionCode = 1L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/direct/releases/download/2.0/app.apk", size = 1024L)
+        )
+        prefs.writeCachedSnapshot(
+            CachedUpdateSnapshot(
+                timestampMillis = 999L,
+                updates = listOf(directUpdate.toCachedDto())
+            )
+        )
+
+        // 1. Shizuku enabled in prefs, disconnected at runtime, unknown-apps permission granted -> requiresUserConfirmation = true
+        var scheduledDisconnected = 0
+        val disconnectedHarness = createHarness(
+            prefs = prefs,
+            installedApps = installed,
+            onWorkScheduled = { scheduledDisconnected++ },
+            installPreflight = AutomationInstallPreflight(
+                canRequestPackageInstallsProvider = { true },
+                isSilentInstallerConfiguredProvider = { true },
+                isSilentInstallerReadyProvider = { false }
+            )
+        )
+        val disconnectedResult = disconnectedHarness.executor.requestUpdateInstall("com.example.direct")
+        assertEquals("QUEUED", disconnectedResult.status)
+        assertTrue(
+            "requiresUserConfirmation must be true when silent installer is not ready at runtime",
+            disconnectedResult.requiresUserConfirmation
+        )
+        assertEquals(1, scheduledDisconnected)
+
+        // 2. Shizuku enabled in prefs AND ready at runtime (even without unknown-apps permission) -> requiresUserConfirmation = false
+        var scheduledReady = 0
+        val readyHarness = createHarness(
+            prefs = prefs,
+            installedApps = installed,
+            onWorkScheduled = { scheduledReady++ },
+            installPreflight = AutomationInstallPreflight(
+                canRequestPackageInstallsProvider = { false },
+                isSilentInstallerConfiguredProvider = { true },
+                isSilentInstallerReadyProvider = { true }
+            )
+        )
+        val readyResult = readyHarness.executor.requestUpdateInstall("com.example.direct")
+        assertEquals("QUEUED", readyResult.status)
+        assertFalse(
+            "requiresUserConfirmation must be false when silent installer is ready at runtime",
+            readyResult.requiresUserConfirmation
+        )
+        assertEquals(1, scheduledReady)
+    }
+
+    @Test
+    fun `buildDefaultPendingIntent forwards BAL ActivityOptions bundle to 5-arg PendingIntent getActivity`() {
+        val fakeContext = createFakeContext(
+            tempFolder.newFolder("bal_base"),
+            tempFolder.newFolder("bal_cache")
+        )
+        val expectedBalBundle = Bundle()
+        var capturedFlags = 0
+        var capturedOptions: Bundle? = null
+        var capturedIntent: Intent? = null
+        var balProviderCalled = false
+
+        ApkUpAppFunctionExecutor.buildDefaultPendingIntent(
+            context = fakeContext,
+            destination = "updates",
+            packageName = "org.mozilla.firefox",
+            balOptionsProvider = {
+                balProviderCalled = true
+                expectedBalBundle
+            },
+            pendingIntentCreator = { _, _, intent, flags, options ->
+                capturedIntent = intent
+                capturedFlags = flags
+                capturedOptions = options
+                null
+            }
+        )
+
+        assertTrue("BAL options provider must be invoked", balProviderCalled)
+        assertTrue("Exact BAL options bundle must be forwarded to 5-arg PendingIntent.getActivity", capturedOptions === expectedBalBundle)
+        assertEquals(PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, capturedFlags)
+        assertTrue("Launch intent must be constructed", capturedIntent != null)
+
+        // Also verify production wiring uses SessionInstaller.buildBackgroundActivityLaunchOptions() and 5-arg PendingIntent.getActivity
+        val executorFile = File("src/main/kotlin/com/apkup/appfunctions/ApkUpAppFunctionExecutor.kt")
+            .takeIf { it.exists() }
+            ?: File("app/src/main/kotlin/com/apkup/appfunctions/ApkUpAppFunctionExecutor.kt")
+        assertTrue("ApkUpAppFunctionExecutor.kt must exist", executorFile.exists())
+        val source = executorFile.readText()
+        assertTrue(source.contains("SessionInstaller::buildBackgroundActivityLaunchOptions"))
+        assertTrue(source.contains("PendingIntent.getActivity(ctx, requestCode, intent, flags, options)"))
+    }
+
     private data class Harness(
         val executor: ApkUpAppFunctionExecutor
     )
@@ -339,7 +494,8 @@ class ApkUpAppFunctionExecutorTest {
         installedApps: List<AppInstalled> = emptyList(),
         updateFlowItems: List<UpdateCheckResult<AppUpdate>> = emptyList(),
         onWorkScheduled: () -> Unit = {},
-        onNavigationIntent: (String, String?) -> Unit = { _, _ -> }
+        onNavigationIntent: (String, String?) -> Unit = { _, _ -> },
+        installPreflight: AutomationInstallPreflight? = null
     ): Harness {
         val baseDir = tempFolder.newFolder("af_base_${System.nanoTime()}")
         val cacheDir = tempFolder.newFolder("af_cache_${System.nanoTime()}")
@@ -394,6 +550,7 @@ class ApkUpAppFunctionExecutorTest {
             updatesRepository = updatesRepo,
             appsRepository = appsRepo,
             downloadCoordinator = coordinator,
+            installPreflight = installPreflight ?: AutomationInstallPreflight(installer, prefs),
             appJournal = journal,
             pendingIntentFactory = { dest, pkg ->
                 onNavigationIntent(dest, pkg)

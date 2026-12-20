@@ -1015,6 +1015,10 @@
     <string name="notification_auto_update_abort_root_unavailable">Root-Zugriff (su) ist nicht verfügbar. Prüfe deinen Root-Manager oder öffne ApkUp.</string>
     <string name="notification_auto_update_abort_low_battery" formatted="false">Akkustand unter 15 % und Gerät lädt nicht. Ladegerät anschließen und erneut versuchen.</string>
     <string name="notification_auto_update_abort_low_storage">Weniger als 500 MB freier Speicher. Bitte erst Speicherplatz freigeben.</string>
+    <string name="notification_automation_browser_required_title">Browser-Download erforderlich für %1$s</string>
+    <string name="notification_automation_browser_required_text">Öffne ApkUp, um dieses Update im Browser herunterzuladen und zu installieren.</string>
+    <string name="notification_automation_install_failed_title">Automatisches Update fehlgeschlagen für %1$s</string>
+    <string name="notification_automation_install_failed_text">Öffne ApkUp, um Details anzuzeigen oder das Update erneut zu versuchen.</string>
     <string name="shortcut_check_updates_short">Updates prüfen</string>
     <string name="shortcut_check_updates_long">Nach App-Updates suchen</string>
     <string name="shortcut_settings_short">Einstellungen</string>
