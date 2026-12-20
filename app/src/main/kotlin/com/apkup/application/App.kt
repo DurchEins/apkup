@@ -2,6 +2,7 @@ package com.apkup.application
 
 import android.app.Application
 import android.content.Context
+import android.os.Build
 import androidx.work.WorkManager
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -11,6 +12,7 @@ import com.apkup.BuildConfig
 import com.apkup.appfunctions.AgentServiceComponentController
 import com.apkup.di.mainModule
 import com.apkup.prefs.Prefs
+import com.apkup.prefs.PrefsBackend
 import com.apkup.util.AppLifecycleTracker
 import com.apkup.util.AppLocaleManager
 import com.apkup.util.DownloadStorageManager
@@ -20,6 +22,7 @@ import com.apkup.util.addUserAgentInterceptor
 import com.apkup.worker.DownloadCleanupWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.Cache
@@ -63,38 +66,68 @@ class App : Application(), SingletonImageLoader.Factory, KoinComponent {
             modules(mainModule)
         }
 
-        runCatching { AppLocaleManager.syncLegacyMirrorFromPrefs(this@App, get()) }
-
-        // Run filesystem & orphaned session cleanup off the main thread to avoid cold-start ANRs (HIGH-18, LOW-01)
-        appStartupScope.launch {
-            runCatching { DownloadStorageManager.cleanExpiredDownloads(this@App) }
-            runCatching {
-                val prefs = get<Prefs>()
-                val masterEnabled = prefs.agentAutomationMasterEnabled.get()
-                AgentServiceComponentController.syncServiceEnabled(
-                    this@App,
-                    masterEnabled
-                )
-                AgentServiceComponentController.syncAutomationReceiverEnabled(
-                    this@App,
-                    masterEnabled && prefs.broadcastAutomationEnabled.get()
-                )
-                get<RollbackBackupManager>().cleanExpiredBackups(
-                    maxAgeDays = RollbackBackupManager.normalizeMaxAgeDays(prefs.rollbackMaxAgeDays.get()),
-                    maxTotalBytes = RollbackBackupManager.budgetMbToBytes(prefs.rollbackMaxBudgetMb.get())
-                )
-            }
-            runCatching { get<SessionInstaller>().cleanOrphanedSessions() }
-            runCatching {
-                WorkManager.getInstance(this@App).let { wm ->
-                    DownloadCleanupWorker.schedule(wm)
+        // Prewarm encrypted preferences backend and run startup migrations/cleanups off the main thread
+        launchAsyncStartupTasks(
+            scope = appStartupScope,
+            context = this@App,
+            backendProvider = { get<PrefsBackend>() },
+            prefsProvider = { get<Prefs>() },
+            onCleanupTasks = { prefs ->
+                runCatching { DownloadStorageManager.cleanExpiredDownloads(this@App) }
+                runCatching {
+                    val masterEnabled = prefs.agentAutomationMasterEnabled.get()
+                    AgentServiceComponentController.syncServiceEnabled(
+                        this@App,
+                        masterEnabled
+                    )
+                    AgentServiceComponentController.syncAutomationReceiverEnabled(
+                        this@App,
+                        masterEnabled && prefs.broadcastAutomationEnabled.get()
+                    )
+                    get<RollbackBackupManager>().cleanExpiredBackups(
+                        maxAgeDays = RollbackBackupManager.normalizeMaxAgeDays(prefs.rollbackMaxAgeDays.get()),
+                        maxTotalBytes = RollbackBackupManager.budgetMbToBytes(prefs.rollbackMaxBudgetMb.get())
+                    )
+                }
+                runCatching { get<SessionInstaller>().cleanOrphanedSessions() }
+                runCatching {
+                    WorkManager.getInstance(this@App).let { wm ->
+                        DownloadCleanupWorker.schedule(wm)
+                    }
                 }
             }
-        }
+        )
     }
 
     override fun newImageLoader(context: PlatformContext) = ImageLoader
         .Builder(this)
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient })) }
         .build()
+
+    internal companion object {
+        fun launchAsyncStartupTasks(
+            scope: CoroutineScope,
+            context: Context,
+            backendProvider: () -> PrefsBackend,
+            prefsProvider: () -> Prefs,
+            sdkInt: Int = Build.VERSION.SDK_INT,
+            onCleanupTasks: (Prefs) -> Unit = {}
+        ): Job = scope.launch {
+            runCatching { backendProvider() }
+            val prefs = runCatching {
+                prefsProvider().also { resolved ->
+                    resolved.migrateLegacyCustomFDroidRepos()
+                    resolved.prewarmCachedValues()
+                }
+            }.getOrNull()
+            runCatching {
+                AppLocaleManager.syncLegacyMirrorFromPrefs(context, sdkInt) {
+                    prefs ?: prefsProvider()
+                }
+            }
+            if (prefs != null) {
+                onCleanupTasks(prefs)
+            }
+        }
+    }
 }

@@ -237,7 +237,7 @@ val mainModule = module {
 
 	single<PrefsBackend> { TinkSecurePrefsBackend.create(androidContext()) }
 
-	single { Prefs(get()).apply { migrateLegacyCustomFDroidRepos() } }
+	single { Prefs(get()) }
 
 	single { createProductionSsrfSafeDns(get()) }
 

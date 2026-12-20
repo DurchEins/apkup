@@ -173,11 +173,19 @@ object AppLocaleManager {
 	}
 
 	fun syncLegacyMirrorFromPrefs(context: Context, prefs: Prefs) {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
+		syncLegacyMirrorFromPrefs(context) { prefs }
+	}
+
+	fun syncLegacyMirrorFromPrefs(
+		context: Context,
+		sdkInt: Int = Build.VERSION.SDK_INT,
+		prefsProvider: () -> Prefs
+	) {
+		if (sdkInt >= Build.VERSION_CODES.TIRAMISU) return
 		runCatching {
 			val fastPrefs = context.getSharedPreferences(LEGACY_LOCALE_PREFS_NAME, Context.MODE_PRIVATE)
 			if (!fastPrefs.contains(LEGACY_LOCALE_PREF_KEY)) {
-				val fromPrefs = normalizeLanguageTag(prefs.appLanguageTag.get())
+				val fromPrefs = normalizeLanguageTag(prefsProvider().appLanguageTag.get())
 				if (fromPrefs.isNotEmpty()) {
 					fastPrefs.edit().putString(LEGACY_LOCALE_PREF_KEY, fromPrefs).commit()
 				}
