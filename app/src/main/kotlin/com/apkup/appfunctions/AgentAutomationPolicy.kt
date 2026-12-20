@@ -45,6 +45,9 @@ class AgentAutomationPolicy(
     fun isBroadcastInstallOnCommandAllowed(): Boolean =
         isBroadcastAutomationEnabled() && runCatching { prefs.agentAutomationInstallOnCommandEnabled.get() }.getOrDefault(false)
 
+    fun isSilentInstallerConfigured(): Boolean =
+        runCatching { prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get() }.getOrDefault(false)
+
     fun requireReadCheck() {
         if (!isMasterEnabled()) {
             throw ApkUpAgentException.Denied(

@@ -97,6 +97,59 @@ class ShizukuAutoUpdateTest {
     }
 
     @Test
+    fun `evaluateBatchInstallPreflight enforces automation policy and silent installer without blocking manual runs`() {
+        // Automation trigger fails closed when install-on-command policy was disabled after enqueue
+        assertEquals(
+            ShizukuAutoUpdateWorker.BatchInstallPreflight.FAIL_POLICY_DISABLED,
+            ShizukuAutoUpdateWorker.evaluateBatchInstallPreflight(
+                fromAutomation = true,
+                isInstallOnCommandAllowed = false,
+                isSilentInstallerConfigured = true
+            )
+        )
+
+        // Automation trigger fails cleanly when neither Shizuku nor Root is configured
+        assertEquals(
+            ShizukuAutoUpdateWorker.BatchInstallPreflight.FAIL_NO_SILENT_INSTALLER,
+            ShizukuAutoUpdateWorker.evaluateBatchInstallPreflight(
+                fromAutomation = true,
+                isInstallOnCommandAllowed = true,
+                isSilentInstallerConfigured = false
+            )
+        )
+
+        // Automation trigger proceeds when both policy and silent installer are enabled
+        assertEquals(
+            ShizukuAutoUpdateWorker.BatchInstallPreflight.PROCEED,
+            ShizukuAutoUpdateWorker.evaluateBatchInstallPreflight(
+                fromAutomation = true,
+                isInstallOnCommandAllowed = true,
+                isSilentInstallerConfigured = true
+            )
+        )
+
+        // Manual notification trigger (NotificationInstallAllReceiver) is not blocked by automation policy
+        assertEquals(
+            ShizukuAutoUpdateWorker.BatchInstallPreflight.PROCEED,
+            ShizukuAutoUpdateWorker.evaluateBatchInstallPreflight(
+                fromAutomation = false,
+                isInstallOnCommandAllowed = false,
+                isSilentInstallerConfigured = true
+            )
+        )
+
+        // Non-automation trigger without silent installer preserves existing silent-skip behavior
+        assertEquals(
+            ShizukuAutoUpdateWorker.BatchInstallPreflight.SKIP_SUCCESS,
+            ShizukuAutoUpdateWorker.evaluateBatchInstallPreflight(
+                fromAutomation = false,
+                isInstallOnCommandAllowed = false,
+                isSilentInstallerConfigured = false
+            )
+        )
+    }
+
+    @Test
     fun `runner deletes staging on silent success, preserves 24h ready cache on failure, and prunes snapshot`() = runBlocking {
         val tempDir = Files.createTempDirectory("apkup_auto_update_test").toFile()
         try {

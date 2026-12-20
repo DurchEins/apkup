@@ -121,7 +121,7 @@ class ApkUpAppFunctionExecutor(
         val directApkMirror = runCatching { prefs.directApkMirrorDownloads.get() }.getOrDefault(false)
         val visibleUpdates = restored?.second?.updates
             .orEmpty()
-            .filterVisibleUpdates()
+            .filterVisibleUpdates(prefs)
         PendingUpdatesSummary(
             totalPendingCount = visibleUpdates.size,
             checkedAtEpochMillis = restored?.first ?: 0L,
@@ -141,7 +141,7 @@ class ApkUpAppFunctionExecutor(
             throw ApkUpAgentException.ExecutionFailed("Unable to inspect installed applications on this device.")
         }
         val directApkMirror = runCatching { prefs.directApkMirrorDownloads.get() }.getOrDefault(false)
-        val visibleUpdates = result.updates.filterVisibleUpdates()
+        val visibleUpdates = result.updates.filterVisibleUpdates(prefs)
         UpdateCheckSummary(
             totalPendingCount = visibleUpdates.size,
             successfulSources = result.successfulRequests,
@@ -225,6 +225,14 @@ class ApkUpAppFunctionExecutor(
             ?: throw ApkUpAgentException.NotFound(
                 "No pending update found for $cleanPkg."
             )
+        val isCurrentlyInstalled = installedApps?.any {
+            it.packageName == cleanPkg && !it.isWatchedOnly && it.versionCode >= 0L
+        } == true
+        if (candidate.isWatchedApp() || !isCurrentlyInstalled) {
+            throw ApkUpAgentException.Denied(
+                "Watchlist or uninstalled apps ($cleanPkg) cannot be installed via automation; open ApkUp to perform the initial installation manually."
+            )
+        }
         if (!candidate.isMeaningfulVersionUpgrade()) {
             throw ApkUpAgentException.InvalidArgument("Cached candidate for $cleanPkg is not a valid upgrade.")
         }
@@ -296,19 +304,6 @@ class ApkUpAppFunctionExecutor(
         )
     }
 
-    private fun List<AppUpdate>.filterVisibleUpdates(): List<AppUpdate> {
-        val ignoredApps = runCatching { prefs.ignoredApps.get() }.getOrDefault(emptyList()).toHashSet()
-        val ignoredVersions = runCatching { prefs.ignoredVersions.get() }.getOrDefault(emptyList()).toHashSet()
-        val ignoredEntries = runCatching { prefs.readIgnoredVersionEntriesSafe() }.getOrDefault(emptyList())
-        return filter { update ->
-            update.packageName !in ignoredApps &&
-                update.id !in ignoredVersions &&
-                ignoredEntries.none {
-                    it.matchesUpdate(update.packageName, update.versionCode, update.version, update.id)
-                }
-        }
-    }
-
     private fun AppUpdate.toPendingItem(directApkMirrorEnabled: Boolean): PendingUpdateItem = PendingUpdateItem(
         packageName = packageName,
         appName = name.ifBlank { packageName },
@@ -335,4 +330,17 @@ class ApkUpAppFunctionExecutor(
 
     private fun normalizeLimit(raw: Int, default: Int, max: Int): Int =
         if (raw <= 0) default else raw.coerceIn(1, max)
+}
+
+internal fun List<AppUpdate>.filterVisibleUpdates(prefs: Prefs): List<AppUpdate> {
+    val ignoredApps = runCatching { prefs.ignoredApps.get() }.getOrDefault(emptyList()).toHashSet()
+    val ignoredVersions = runCatching { prefs.ignoredVersions.get() }.getOrDefault(emptyList()).toHashSet()
+    val ignoredEntries = runCatching { prefs.readIgnoredVersionEntriesSafe() }.getOrDefault(emptyList())
+    return filter { update ->
+        update.packageName !in ignoredApps &&
+            update.id !in ignoredVersions &&
+            ignoredEntries.none {
+                it.matchesUpdate(update.packageName, update.versionCode, update.version, update.id)
+            }
+    }
 }

@@ -18,7 +18,8 @@ class ApkUpAutomationDispatcher(
     },
     private val onBatchInstallPreflight: () -> InstallPreflightResult = {
         InstallPreflightResult.ReadySilent()
-    }
+    },
+    private val isSilentInstallerEnabled: () -> Boolean = { policy.isSilentInstallerConfigured() }
 ) {
     fun dispatch(action: String?, packageName: String? = null): AutomationDispatchResult = when (action) {
         ApkUpAutomationContract.ACTION_CHECK_UPDATES -> handleCheckUpdates()
@@ -107,6 +108,9 @@ class ApkUpAutomationDispatcher(
         }
         if (!policy.isInstallOnCommandAllowed()) {
             return denied("Command-triggered update installation is disabled in ApkUp settings.")
+        }
+        if (!isSilentInstallerEnabled()) {
+            return denied("Batch update installation requires Shizuku or Root silent installer to be enabled in ApkUp settings.")
         }
         when (val preflight = onBatchInstallPreflight()) {
             is InstallPreflightResult.PermissionRequired -> return AutomationDispatchResult(

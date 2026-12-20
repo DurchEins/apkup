@@ -13,6 +13,7 @@ import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.Link
 import com.apkup.data.ui.UpdateCheckResult
+import com.apkup.data.ui.WatchedAppEntry
 import com.apkup.data.ui.toCachedDto
 import com.apkup.data.ui.CachedUpdateSnapshot
 import com.apkup.prefs.InMemoryPrefsBackend
@@ -314,6 +315,107 @@ class ApkUpAppFunctionExecutorTest {
     }
 
     @Test
+    fun `requestUpdateInstall rejects watchlist apps and still queues installed app updates`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            agentAutomationMasterEnabled.put(true)
+            agentAutomationReadCheckEnabled.put(true)
+            agentAutomationInstallOnCommandEnabled.put(true)
+        }
+        prefs.writeWatchedApps(
+            listOf(
+                WatchedAppEntry(
+                    packageName = "com.example.watched",
+                    appName = "Watched App"
+                )
+            )
+        )
+        val installed = listOf(
+            AppInstalled("Installed App", "com.example.installed", "1.0.0", 10L)
+        )
+        val watchedUpdate = AppUpdate(
+            name = "Watched App",
+            packageName = "com.example.watched",
+            version = "1.0.0",
+            oldVersion = "",
+            versionCode = 100L,
+            oldVersionCode = -1L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/watched/releases/download/1.0.0/app.apk", size = 1024L)
+        )
+        val installedUpdate = AppUpdate(
+            name = "Installed App",
+            packageName = "com.example.installed",
+            version = "2.0.0",
+            oldVersion = "1.0.0",
+            versionCode = 20L,
+            oldVersionCode = 10L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/installed/releases/download/2.0.0/app.apk", size = 1024L)
+        )
+        prefs.writeCachedSnapshot(
+            CachedUpdateSnapshot(
+                timestampMillis = 999L,
+                updates = listOf(watchedUpdate.toCachedDto(), installedUpdate.toCachedDto())
+            )
+        )
+
+        var scheduledCount = 0
+        val harness = createHarness(
+            prefs = prefs,
+            installedApps = installed,
+            onWorkScheduled = { scheduledCount++ }
+        )
+
+        // Read path still exposes watchlist items with isWatchedOnly = true.
+        val pending = harness.executor.getPendingUpdates()
+        assertEquals(2, pending.totalPendingCount)
+        assertTrue(pending.updates.first { it.packageName == "com.example.watched" }.isWatchedOnly)
+
+        // Install path must deny watchlist apps without scheduling a download.
+        assertThrowsDenied { harness.executor.requestUpdateInstall("com.example.watched") }
+        assertEquals(0, scheduledCount)
+
+        // Regular installed app updates continue to queue normally.
+        val queued = harness.executor.requestUpdateInstall("com.example.installed")
+        assertEquals("QUEUED", queued.status)
+        assertEquals(1, scheduledCount)
+    }
+
+    @Test
+    fun `requestUpdateInstall rejects stale cached entries when installed apps cannot be verified`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            agentAutomationMasterEnabled.put(true)
+            agentAutomationInstallOnCommandEnabled.put(true)
+        }
+        val staleUpdate = AppUpdate(
+            name = "Uninstalled App",
+            packageName = "com.example.uninstalled",
+            version = "2.0.0",
+            oldVersion = "1.0.0",
+            versionCode = 20L,
+            oldVersionCode = 10L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/uninstalled/releases/download/2.0.0/app.apk", size = 1024L)
+        )
+        prefs.writeCachedSnapshot(
+            CachedUpdateSnapshot(
+                timestampMillis = 999L,
+                updates = listOf(staleUpdate.toCachedDto())
+            )
+        )
+
+        var scheduledCount = 0
+        val harness = createHarness(
+            prefs = prefs,
+            installedAppsResult = Result.failure(IllegalStateException("PackageManager unavailable")),
+            onWorkScheduled = { scheduledCount++ }
+        )
+
+        assertThrowsDenied { harness.executor.requestUpdateInstall("com.example.uninstalled") }
+        assertEquals(0, scheduledCount)
+    }
+
+    @Test
     fun `openAppScreen validates destinations and packages when interactive opt-in is enabled`() = runBlocking {
         val prefs = Prefs(InMemoryPrefsBackend()).apply {
             agentAutomationMasterEnabled.put(true)
@@ -492,6 +594,7 @@ class ApkUpAppFunctionExecutorTest {
         prefs: Prefs,
         journal: AppJournal? = null,
         installedApps: List<AppInstalled> = emptyList(),
+        installedAppsResult: Result<List<AppInstalled>>? = null,
         updateFlowItems: List<UpdateCheckResult<AppUpdate>> = emptyList(),
         onWorkScheduled: () -> Unit = {},
         onNavigationIntent: (String, String?) -> Unit = { _, _ -> },
@@ -556,7 +659,7 @@ class ApkUpAppFunctionExecutorTest {
                 onNavigationIntent(dest, pkg)
                 null
             },
-            installedAppsOverride = { Result.success(installedApps) },
+            installedAppsOverride = { installedAppsResult ?: Result.success(installedApps) },
             updateCheckFlowOverride = { flowOf(*updateFlowItems.toTypedArray()) }
         )
         return Harness(executor)
