@@ -389,6 +389,7 @@ function auditHtmlFiles() {
   if (htmlFiles.length < 90) {
     errors.push(`Expected >= 90 built HTML files in docs/, found ${htmlFiles.length}`);
   }
+  let googleLockPageCount = 0;
 
   for (const file of htmlFiles) {
     const rel = relative(docsDir, file).replace(/\\/g, '/');
@@ -610,6 +611,67 @@ function auditHtmlFiles() {
         }
       }
     }
+    // Check Google Lock checklist progressbar semantics (WCAG 4.1.2 / 1.3.1) and narrowed live region
+    if (/(?:^|\/)sideloading\/google-lock\/index\.html$/i.test(rel)) {
+      googleLockPageCount++;
+
+      const progressWrapMatch = html.match(/<div\b([^>]*\bclass="[^"]*\bkao-progress-wrap\b[^"]*"[^>]*)>/i);
+      if (!progressWrapMatch) {
+        errors.push(`${rel}: Missing .kao-progress-wrap container`);
+      } else if (/\baria-live=/i.test(progressWrapMatch[1])) {
+        errors.push(`${rel}: .kao-progress-wrap must not have aria-live (would wrap interactive #kao-steps-reset button)`);
+      }
+
+      const progressLabelMatch = html.match(/<span\b[^>]*\bid="kao-progress-label"[^>]*>([\s\S]*?)<\/span>/i);
+      if (!progressLabelMatch || stripTags(progressLabelMatch[1]).length === 0) {
+        errors.push(`${rel}: Missing non-empty #kao-progress-label element for progressbar aria-labelledby (WCAG 4.1.2)`);
+      }
+
+      const stepsCountMatch = html.match(/<span\b([^>]*\bid="kao-steps-count"[^>]*)>/i);
+      if (!stepsCountMatch) {
+        errors.push(`${rel}: Missing #kao-steps-count status element`);
+      } else {
+        const countAttrs = stepsCountMatch[1];
+        if (!/\baria-live="polite"/i.test(countAttrs)) {
+          errors.push(`${rel}: #kao-steps-count missing aria-live="polite"`);
+        }
+        if (!/\baria-atomic="true"/i.test(countAttrs)) {
+          errors.push(`${rel}: #kao-steps-count missing aria-atomic="true"`);
+        }
+      }
+
+      const progressTrackMatch = html.match(/<div\b([^>]*\bclass="[^"]*\bkao-progress-track\b[^"]*"[^>]*)>/i);
+      if (!progressTrackMatch) {
+        errors.push(`${rel}: Missing .kao-progress-track progressbar element`);
+      } else {
+        const trackAttrs = progressTrackMatch[1];
+        if (!/\bid="kao-steps-progress"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing id="kao-steps-progress"`);
+        }
+        if (!/\brole="progressbar"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing role="progressbar" (WCAG 4.1.2 / F59)`);
+        }
+        if (!/\baria-valuemin="0"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing aria-valuemin="0" (WCAG 4.1.2)`);
+        }
+        if (!/\baria-valuemax="4"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing aria-valuemax="4" (WCAG 4.1.2)`);
+        }
+        if (!/\baria-valuenow="[0-4]"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing valid aria-valuenow (0-4) (WCAG 4.1.2)`);
+        }
+        if (!/\baria-labelledby="kao-progress-label"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing aria-labelledby="kao-progress-label" (WCAG 4.1.2 / ARIA16)`);
+        }
+        if (!/\baria-valuetext="[^"]+"/i.test(trackAttrs)) {
+          errors.push(`${rel}: .kao-progress-track missing non-empty aria-valuetext (WCAG 4.1.2)`);
+        }
+      }
+    }
+  }
+
+  if (googleLockPageCount < 34) {
+    errors.push(`Expected >= 34 built sideloading/google-lock/index.html pages, found ${googleLockPageCount}`);
   }
 
   return htmlFiles.length;

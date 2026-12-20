@@ -195,17 +195,26 @@ const lockSchema = {
           <span class="pill-badge pill-danger mono">{gl.unlockBadge}</span>
           <h2 id="sl-lock-steps">{gl.unlockHeading}</h2>
           <p class="sl-lead">{gl.unlockLead}</p>
-          <div class="kao-progress-wrap" aria-live="polite">
+          <div class="kao-progress-wrap">
             <div class="kao-progress-head mono">
-              <span>{gl.checklistProgress}</span>
+              <span id="kao-progress-label">{gl.checklistProgress}</span>
               <span class="kao-progress-right">
-                <span id="kao-steps-count">0 / 4</span>
+                <span id="kao-steps-count" aria-live="polite" aria-atomic="true">0 / 4</span>
                 <button type="button" class="kao-reset-btn" id="kao-steps-reset" hidden>
                   {gl.resetBtn}
                 </button>
               </span>
             </div>
-            <div class="kao-progress-track">
+            <div
+              class="kao-progress-track"
+              id="kao-steps-progress"
+              role="progressbar"
+              aria-labelledby="kao-progress-label"
+              aria-valuemin="0"
+              aria-valuemax="4"
+              aria-valuenow="0"
+              aria-valuetext="0 / 4"
+            >
               <div class="kao-progress-fill" id="kao-steps-fill"></div>
             </div>
           </div>
@@ -480,6 +489,7 @@ const lockSchema = {
 
       var countEl = document.getElementById('kao-steps-count');
       var fillEl = document.getElementById('kao-steps-fill');
+      var progressEl = document.getElementById('kao-steps-progress');
       var resetBtn = document.getElementById('kao-steps-reset');
       var stepItems = stepsList.querySelectorAll('li[data-step-idx]');
       var stepState = loadSavedSteps();
@@ -495,6 +505,10 @@ const lockSchema = {
         });
         if (countEl) countEl.textContent = doneCount + ' / 4';
         if (fillEl) fillEl.style.width = (doneCount * 25) + '%';
+        if (progressEl) {
+          progressEl.setAttribute('aria-valuenow', String(doneCount));
+          progressEl.setAttribute('aria-valuetext', doneCount + ' / 4');
+        }
         if (resetBtn) {
           if (doneCount < 4) {
             if (window.__apkupHideWithFocus) {
