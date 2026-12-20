@@ -302,6 +302,7 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
 <script is:inline define:vars={{ wikiSynonyms: WIKI_SYNONYMS, copiedLabel: t.downloadsPage.copied }}>
   (function () {
     var tabLinks = Array.prototype.slice.call(document.querySelectorAll('[data-wiki-tab]'));
+    var chapterLinks = Array.prototype.slice.call(document.querySelectorAll('[data-wiki-chapter-link]'));
     var navGroups = Array.prototype.slice.call(document.querySelectorAll('[data-wiki-group]'));
     var superGroups = Array.prototype.slice.call(document.querySelectorAll('[data-wiki-super]'));
     var articles = Array.prototype.slice.call(document.querySelectorAll('[data-wiki-article]'));
@@ -309,16 +310,38 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     var searchCount = document.getElementById('wiki-search-count');
     var searchLive = document.getElementById('wiki-search-live');
 
+    function containsActiveFocus(el) {
+      var active = document.activeElement;
+      return !!(el && active && active !== document.body && el.contains(active));
+    }
+
     function setActiveNav(slug, autoExpand) {
       tabLinks.forEach(function (link) {
         link.classList.toggle('is-active', link.getAttribute('data-wiki-tab') === slug);
       });
+      chapterLinks.forEach(function (link) {
+        if (link.getAttribute('data-wiki-chapter-link') === slug) {
+          link.setAttribute('aria-current', 'location');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      });
       if (autoExpand) {
         navGroups.forEach(function (grp) {
-          grp.open = grp.getAttribute('data-wiki-group') === slug;
+          var shouldOpen = grp.getAttribute('data-wiki-group') === slug;
+          if (shouldOpen) {
+            grp.open = true;
+          } else if (!containsActiveFocus(grp)) {
+            grp.open = false;
+          }
         });
         superGroups.forEach(function (sg) {
-          sg.open = !!sg.querySelector('[data-wiki-group="' + slug + '"]');
+          var shouldOpen = !!sg.querySelector('[data-wiki-group="' + slug + '"]');
+          if (shouldOpen) {
+            sg.open = true;
+          } else if (!containsActiveFocus(sg)) {
+            sg.open = false;
+          }
         });
       }
     }
@@ -514,7 +537,9 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
           }
         } else {
           grp.classList.add('no-search-hits');
-          grp.open = false;
+          if (!containsActiveFocus(grp)) {
+            grp.open = false;
+          }
         }
       });
 
@@ -535,7 +560,9 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
           }
         } else {
           sg.classList.add('no-search-hits');
-          sg.open = false;
+          if (!containsActiveFocus(sg)) {
+            sg.open = false;
+          }
         }
       });
 
