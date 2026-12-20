@@ -12,7 +12,7 @@
 ## Main Pages
 
 - [Home & Feature Overview](https://durcheins.github.io/apkup/): Overview of all 8 update sources, 10 app screenshots, Shizuku/Root silent updates, signed APK download, SHA-256 verification, and Android permissions matrix.
-- [Downloads, Mirrors & SHA-256 Verification](https://durcheins.github.io/apkup/downloads/): Canonical signed APK download, live SHA256SUMS checksums, ABI/Android requirements, and all 8 official & community mirrors.
+- [Downloads, Mirrors & SHA-256 Verification](https://durcheins.github.io/apkup/downloads/): Canonical signed APK download, live SHA256SUMS checksums, ABI/Android requirements, and all 10 official & community mirrors.
 - [Install Unknown Apps (APK Sideloading Guide)](https://durcheins.github.io/apkup/sideloading/): Step-by-step Android 10–17 sideloading instructions and power-user paths via Shizuku, ADB, and Root.
 - [Google's 24h Sideloading Lock & Keep Android Open](https://durcheins.github.io/apkup/sideloading/google-lock/): Permanent unlock guide for Google's 2026/2027 24-hour Developer Options cooldown, user impact, and Keep Android Open campaign.
 - [Wiki & Reference Guides](https://durcheins.github.io/apkup/wiki/): Complete 12-chapter documentation covering source priority, F-Droid Index V2, PAT tokens, Shizuku & Root setup, Obtainium JSON import, sideloading, Google's 24h lock, and error troubleshooting.
@@ -24,5 +24,7 @@
 ## Direct Downloads & Mirrors
 
 - [GitHub Releases (Canonical Signed APK + SHA256SUMS)](https://github.com/DurchEins/apkup/releases/latest)
-- [GitLab Mirror](https://gitlab.com/DurchEins/apkup)
+- [Zapstore (Signed Nostr Releases)](https://zapstore.dev/apps/com.apkup)
+- [Obtainium (1-Click Import)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.apkup%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FDurchEins%2Fapkup%22%2C%22author%22%3A%22DurchEins%22%2C%22name%22%3A%22ApkUp%22%7D)
+- [GitLab Mirror](https://gitlab.com/DurchEins1/apkup)
 - [GitHub Wiki](https://github.com/DurchEins/apkup/wiki)

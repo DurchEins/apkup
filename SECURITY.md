@@ -24,7 +24,7 @@ We actively provide security patches for the following versions of ApkUp:
 
 ## 🔐 Official APK Signing Verification & Single-Artifact Principle
 
-All official **ApkUp** releases follow the **Single-Artifact Principle**: only the release APK built, signed, and published by automated GitHub Actions (`release.yml`) is canonical. All official mirrors (**GitLab Releases**, **Zapstore**, **itch.io**, **APKPure**, **Appteka**, **Komi Store**) and VirusTotal scans distribute and verify this exact same binary.
+All official **ApkUp** releases follow the **Single-Artifact Principle**: only the release APK built, signed, and published by automated GitHub Actions (`release.yml`) is canonical. All official mirrors (**GitLab Releases**, **Zapstore**, **itch.io**, **APKPure**, **Uptodown**, **Appteka**, **Komi Store**) and VirusTotal scans distribute and verify this exact same binary.
 
 Always verify that the signing certificate SHA-256 fingerprint matches ApkUp's official key before trusting an APK:
 

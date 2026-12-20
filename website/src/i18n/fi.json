@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Kolmannen osapuolen alustat ja hakemistot, jotka indeksoivat tai isännöivät ApkUpia.",
     "mirrorBadges": {
       "Zapstore": "Allekirjoitetut Nostr-julkaisut",
+      "Obtainium": "1 klikkauksen tuonti",
       "GitLab Releases": "Virallinen peili",
       "APKPure": "Viivästyneet päivitykset",
+      "Uptodown": "Viivästyneet päivitykset",
       "itch.io": "Suora APK-lataus",
       "Appteka": "Vanhentunut",
       "Komi Store": "FOSS-kauppa",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Hajautettu Nostr-pohjainen Android-sovelluskauppa kryptografisilla kehittäjäallekirjoituksilla.",
+      "Obtainium": "Yhden klikkauksen tuontilinkki Obtainiumiin, joka seuraa suoraan virallisia GitHub-julkaisuja.",
       "GitLab Releases": "Täydellinen lähdekoodipeili & automatisoitu julkaisupeili synkronoituna main-haarasta.",
       "APKPure": "Kolmannen osapuolen APK-peili manuaalisella tarkistusjonolla; päivitykset voivat saapua viiveellä.",
+      "Uptodown": "Kolmannen osapuolen kauppa manuaalisella tarkistuksella; päivitykset voivat saapua viiveellä.",
       "itch.io": "Itsenäinen jakelusivu suoralla APK-latauksella & versiotiedoilla.",
       "Appteka": "Vanha listaus — ei saa enää ajantasaisia koosteita. Suosi GitHub Releasesiä.",
       "Komi Store": "Yhteisön kuratoima FOSS Android -sovelluskauppa.",

@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Platforms en overzichten van derden die ApkUp indexeren of hosten.",
     "mirrorBadges": {
       "Zapstore": "Ondertekende Nostr-releases",
+      "Obtainium": "1-klik-import",
       "GitLab Releases": "Officiële mirror",
       "APKPure": "Vertraagde updates",
+      "Uptodown": "Vertraagde updates",
       "itch.io": "Directe APK-download",
       "Appteka": "Verouderd",
       "Komi Store": "FOSS-winkel",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Gedecentraliseerde op Nostr gebaseerde Android-appwinkel met cryptografische ontwikkelaarshandtekeningen.",
+      "Obtainium": "1-klik-importlink voor Obtainium die officiële GitHub Releases rechtstreeks volgt.",
       "GitLab Releases": "Volledige broncode-mirror & geautomatiseerde release-mirror gesynchroniseerd vanaf main.",
       "APKPure": "APK-mirror van derden met handmatige beoordelingswachtrij; updates kunnen vertraagd verschijnen.",
+      "Uptodown": "Winkel van derden met handmatige beoordeling; updates kunnen met vertraging verschijnen.",
       "itch.io": "Indie-distributiepagina met directe APK-download & versieopmerkingen.",
       "Appteka": "Verouderde vermelding — ontvangt geen actuele builds meer. Gebruik bij voorkeur GitHub Releases.",
       "Komi Store": "Door de community samengestelde FOSS Android-appwinkel.",

@@ -23,9 +23,9 @@ const t = getTranslations(lang);
 const d = t.downloadsPage;
 type MirrorKey = keyof typeof d.mirrorBadges;
 
-const officialNames = new Set(['Zapstore', 'GitLab Releases']);
-const officialMirrors = MIRRORS.filter((m) => officialNames.has(m.name));
-const communityMirrors = MIRRORS.filter((m) => !officialNames.has(m.name));
+const officialMirrors = MIRRORS.filter((m) => m.category === 'official');
+const communityMirrors = MIRRORS.filter((m) => m.category !== 'official');
+const svgIconNames = new Set(['itch.io', 'Obtainium']);
 
 const downloadSchema = {
   '@context': 'https://schema.org',
@@ -230,8 +230,8 @@ const downloadSchema = {
                   <div class="dl-mirror-head">
                     <div class="dl-mirror-brand">
                       <span
-                        class={`dl-mirror-icon ${m.name === 'itch.io' ? 'is-svg' : ''}`}
-                        style={m.name === 'itch.io' ? `background: ${m.color};` : 'background: #fff;'}
+                        class={`dl-mirror-icon ${svgIconNames.has(m.name) ? 'is-svg' : ''}`}
+                        style={svgIconNames.has(m.name) ? `background: ${m.color};` : 'background: #fff;'}
                       >
                         <MirrorIcon name={m.name} size={24} />
                       </span>
@@ -274,8 +274,8 @@ const downloadSchema = {
                   <div class="dl-mirror-head">
                     <div class="dl-mirror-brand">
                       <span
-                        class={`dl-mirror-icon ${m.name === 'itch.io' ? 'is-svg' : ''}`}
-                        style={m.name === 'itch.io' ? `background: ${m.color};` : 'background: #fff;'}
+                        class={`dl-mirror-icon ${svgIconNames.has(m.name) ? 'is-svg' : ''}`}
+                        style={svgIconNames.has(m.name) ? `background: ${m.color};` : 'background: #fff;'}
                       >
                         <MirrorIcon name={m.name} size={24} />
                       </span>

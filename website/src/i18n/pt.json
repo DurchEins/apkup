@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Plataformas de terceiros e diretórios que indexam ou hospedam o ApkUp.",
     "mirrorBadges": {
       "Zapstore": "Releases Nostr assinados",
+      "Obtainium": "Importação em 1 clique",
       "GitLab Releases": "Mirror oficial",
       "APKPure": "Atualizações atrasadas",
+      "Uptodown": "Atualizações atrasadas",
       "itch.io": "Download APK direto",
       "Appteka": "Desatualizado",
       "Komi Store": "Loja FOSS",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Loja Android descentralizada baseada em Nostr com assinaturas criptográficas.",
+      "Obtainium": "Link de importação em 1 clique para o Obtainium acompanhando diretamente os GitHub Releases oficiais.",
       "GitLab Releases": "Mirror completo do código-fonte e lançamentos sincronizado de main.",
       "APKPure": "Mirror APK de terceiros com fila de revisão manual; atualizações podem chegar com atraso.",
+      "Uptodown": "Loja de terceiros com revisão manual; as atualizações podem chegar com atraso.",
       "itch.io": "Página indie com download direto do APK e notas de versão.",
       "Appteka": "Listagem legada — não recebe mais compilações atuais. Prefira o GitHub Releases.",
       "Komi Store": "Loja de apps Android FOSS mantida pela comunidade.",

@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Platforme trećih strana i imenici koji indeksiraju ili udomljuju ApkUp.",
     "mirrorBadges": {
       "Zapstore": "Potpisana Nostr izdanja",
+      "Obtainium": "Uvoz jednim klikom",
       "GitLab Releases": "Službeno zrcalo",
       "APKPure": "Zakašnjela ažuriranja",
+      "Uptodown": "Zakašnjela ažuriranja",
       "itch.io": "Izravno preuzimanje APK-a",
       "Appteka": "Zastarjelo",
       "Komi Store": "FOSS trgovina",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Decentralizirana Android trgovina aplikacija temeljena na Nostru s kriptografskim potpisima razvojnih programera.",
+      "Obtainium": "Poveznica za uvoz jednim klikom u Obtainium koja izravno prati službena GitHub izdanja.",
       "GitLab Releases": "Potpuno zrcalo izvornog koda i automatizirano zrcalo izdanja sinkronizirano s grane main.",
       "APKPure": "APK zrcalo treće strane s redom za ručni pregled; ažuriranja mogu stizati sa zakašnjenjem.",
+      "Uptodown": "Trgovina treće strane s ručnom provjerom; ažuriranja mogu kasniti.",
       "itch.io": "Indie stranica za distribuciju s izravnim preuzimanjem APK-a i bilješkama o verziji.",
       "Appteka": "Zastarjeli unos — više ne prima aktualne verzije. Prednost dajte GitHub Releases.",
       "Komi Store": "FOSS trgovina Android aplikacija koju uređuje zajednica.",

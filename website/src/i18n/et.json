@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Kolmandate osapoolte platvormid ja kataloogid, mis indekseerivad või majutavad ApkUpi.",
     "mirrorBadges": {
       "Zapstore": "Allkirjastatud Nostr-väljalasked",
+      "Obtainium": "1-kliki import",
       "GitLab Releases": "Ametlik peegel",
       "APKPure": "Viivitusega värskendused",
+      "Uptodown": "Viivitusega värskendused",
       "itch.io": "Otsene APK allalaadimine",
       "Appteka": "Aegunud",
       "Komi Store": "FOSS pood",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Detsentraliseeritud Nostr-põhine Androidi rakendustepood krüptograafiliste arendajaallkirjadega.",
+      "Obtainium": "1-kliki impordilink Obtainiumile, mis jälgib otse ametlikke GitHub Releases väljalaskeid.",
       "GitLab Releases": "Täielik lähtekoodi peegel & automatiseeritud väljalaskepeegel, sünkroonitud main-harust.",
       "APKPure": "Kolmanda osapoole APK-peegel käsitsi ülevaatuse järjekorraga; värskendused võivad saabuda viivitusega.",
+      "Uptodown": "Kolmanda osapoole pood käsitsi ülevaatusega; värskendused võivad saabuda viivitusega.",
       "itch.io": "Sõltumatu levitamisleht otsese APK allalaadimise & versioonimärkmetega.",
       "Appteka": "Pärandkirje — ei saa enam praeguseid järke. Eelistage GitHub Releasesi.",
       "Komi Store": "Kogukonna kureeritud FOSS Androidi rakendustepood.",

@@ -7,7 +7,8 @@
     "dev": "node scripts/build-css.mjs && node scripts/build-llms.mjs && astro dev",
     "build": "node scripts/build-css.mjs && node scripts/build-llms.mjs && astro build",
     "preview": "astro preview",
-    "check:a11y": "node scripts/check-a11y.mjs"
+    "check:a11y": "node scripts/check-a11y.mjs",
+    "check:channels": "node scripts/check-release-channels.mjs"
   },
   "dependencies": {
     "astro": "^7.5.0",

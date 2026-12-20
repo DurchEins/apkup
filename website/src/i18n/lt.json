@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Trečiųjų šalių platformos ir katalogai, indeksuojantys arba talpinantys ApkUp.",
     "mirrorBadges": {
       "Zapstore": "Pasirašyti Nostr leidimai",
+      "Obtainium": "Importas 1 paspaudimu",
       "GitLab Releases": "Oficialus veidrodis",
       "APKPure": "Vėluojantys atnaujinimai",
+      "Uptodown": "Vėluojantys atnaujinimai",
       "itch.io": "Tiesioginis APK atsisiuntimas",
       "Appteka": "Pasenęs",
       "Komi Store": "FOSS parduotuvė",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Decentralizuota Nostr pagrįsta Android programų parduotuvė su kriptografiniais kūrėjų parašais.",
+      "Obtainium": "1 paspaudimo importo nuoroda į „Obtainium“, tiesiogiai sekanti oficialius „GitHub Releases“ leidimus.",
       "GitLab Releases": "Visiškas šaltinio kodo veidrodis ir automatizuotas leidimų veidrodis, sinchronizuojamas iš main.",
       "APKPure": "Trečiosios šalies APK veidrodis su rankinės peržiūros eile; atnaujinimai gali vėluoti.",
+      "Uptodown": "Trečiosios šalies parduotuvė su rankine peržiūra; atnaujinimai gali vėluoti.",
       "itch.io": "Nepriklausomo platinimo puslapis su tiesioginiu APK atsisiuntimu ir versijos pastabomis.",
       "Appteka": "Senas įrašas — nebegalioja ir nebegauna naujų rinkinių. Pirmenybę teikite GitHub Releases.",
       "Komi Store": "Bendruomenės kuruojama FOSS Android programų parduotuvė.",

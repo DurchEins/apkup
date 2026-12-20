@@ -436,8 +436,10 @@
     "communityMirrorsLead": "Plataformes i directoris de tercers que indexen o allotgen ApkUp.",
     "mirrorBadges": {
       "Zapstore": "Llançaments Nostr signats",
+      "Obtainium": "Importació en 1 clic",
       "GitLab Releases": "Mirall oficial",
       "APKPure": "Actualitzacions retardades",
+      "Uptodown": "Actualitzacions retardades",
       "itch.io": "Descàrrega directa d'APK",
       "Appteka": "Obsolet",
       "Komi Store": "Botiga FOSS",
@@ -446,8 +448,10 @@
     },
     "mirrorDescs": {
       "Zapstore": "Botiga d'aplicacions Android descentralitzada basada en Nostr amb signatures criptogràfiques del desenvolupador.",
+      "Obtainium": "Enllaç d’importació en 1 clic per a Obtainium que segueix directament els llançaments oficials de GitHub.",
       "GitLab Releases": "Mirall complet de codi font i de llançaments automatitzat sincronitzat des de main.",
       "APKPure": "Mirall APK de tercers amb cua de revisió manual; les actualitzacions poden arribar amb retard.",
+      "Uptodown": "Botiga de tercers amb revisió manual; les actualitzacions poden arribar amb retard.",
       "itch.io": "Pàgina de distribució independent amb descàrrega directa d'APK i notes de versió.",
       "Appteka": "Fitxa heretada — ja no rep compilacions actuals. Preferiu GitHub Releases.",
       "Komi Store": "Botiga d'aplicacions Android FOSS curada per la comunitat.",
