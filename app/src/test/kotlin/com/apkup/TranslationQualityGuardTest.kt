@@ -106,7 +106,7 @@ class TranslationQualityGuardTest {
         assertEquals("Coindrop", esMap["support_coindrop_title"]?.second)
         assertTrue(esMap["about_copyright"]?.second?.contains("DurchEins") == true)
 
-        val forbiddenWordRegex = Regex("""\b(Apls|apls|bichos|Pinchado|Enfriarse)\b""")
+        val forbiddenWordRegex = Regex("""\b(Apls|apls|bichos|Pinchado|Enfriarse|vale|vales|lastas)\b""", RegexOption.IGNORE_CASE)
         for ((key, pair) in esMap) {
             val text = pair.second
             assertFalse(
@@ -115,6 +115,43 @@ class TranslationQualityGuardTest {
             )
             assertFalse("Forbidden 'Espejo APK' in '$key'", text.contains("Espejo APK"))
             assertFalse("Forbidden 'Lanzamiento monetario' in '$key'", text.contains("Lanzamiento monetario"))
+            assertFalse("Forbidden 'Última actualizado' in '$key'", text.contains("Última actualizado"))
+        }
+
+        val lowBatteryText = esMap["notification_auto_update_abort_low_battery"]?.second.orEmpty()
+        assertTrue(
+            "Spanish low-battery abort text must refer to battery: $lowBatteryText",
+            lowBatteryText.contains("batería", ignoreCase = true)
+        )
+        assertFalse(
+            "Spanish low-battery abort text must not refer to root access: $lowBatteryText",
+            lowBatteryText.contains("root", ignoreCase = true) || lowBatteryText.contains("(su)", ignoreCase = true)
+        )
+
+        val dbf = DocumentBuilderFactory.newInstance().apply {
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        }
+        val esDoc = dbf.newDocumentBuilder().parse(esFile)
+        val pluralNodes = esDoc.getElementsByTagName("plurals")
+        for (i in 0 until pluralNodes.length) {
+            val pluralEl = pluralNodes.item(i) as? Element ?: continue
+            val pluralName = pluralEl.getAttribute("name").trim()
+            val items = pluralEl.getElementsByTagName("item")
+            for (j in 0 until items.length) {
+                val itemEl = items.item(j) as? Element ?: continue
+                val quantity = itemEl.getAttribute("quantity").trim()
+                val text = itemEl.textContent.orEmpty()
+                assertFalse(
+                    "Forbidden Spanish regression in plural '$pluralName' ($quantity): $text",
+                    forbiddenWordRegex.containsMatchIn(text)
+                )
+                if (quantity == "many") {
+                    assertFalse(
+                        "Spanish 'many' plural '$pluralName' must not alter meaning with 'más de' / 'o más': $text",
+                        Regex("""\b(más de|o más)\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)
+                    )
+                }
+            }
         }
     }
 
