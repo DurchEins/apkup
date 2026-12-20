@@ -35,8 +35,9 @@ data class ParsedApkManifest(
  */
 object BinaryAndroidManifestParser {
 
-    internal const val MAX_MANIFEST_UNCOMPRESSED_BYTES = 512 * 1024 // 512 KiB
+    internal const val MAX_MANIFEST_UNCOMPRESSED_BYTES = 4 * 1024 * 1024 // 4 MiB
     private const val MAX_ZIP_ENTRIES = 65_536
+    // 65,536 strings remains ample for 4 MiB manifests (entries are decoded lazily via LazyStringPool).
     private const val MAX_STRING_POOL_COUNT = 65_536
     private const val MAX_POOL_STRING_CHARS = 2048
 
