@@ -76,6 +76,24 @@ class TranslationQualityGuardTest {
     }
 
     @Test
+    fun `German Android strings define every translatable English key`() {
+        val resDir = resolveResDir()
+        val enFile = File(resDir, "values/strings.xml")
+        val deFile = File(resDir, "values-de/strings.xml")
+        assertTrue("English strings.xml must exist", enFile.isFile)
+        assertTrue("German strings.xml must exist", deFile.isFile)
+
+        val enMap = parseStringsXml(enFile)
+        val deMap = parseStringsXml(deFile)
+
+        val missingInDe = enMap.keys.filter { key -> deMap[key]?.second.isNullOrBlank() }
+        assertTrue(
+            "Missing or blank German translations in values-de/strings.xml: $missingInDe",
+            missingInDe.isEmpty()
+        )
+    }
+
+    @Test
     fun `Spanish Android strings preserve brands and block Weblate machine-translation regressions`() {
         val resDir = resolveResDir()
         val esFile = File(resDir, "values-es/strings.xml")

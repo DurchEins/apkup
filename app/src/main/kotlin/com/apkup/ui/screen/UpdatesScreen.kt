@@ -3230,6 +3230,7 @@ private fun LiveInstallStepperPill(
 @Composable
 private fun TrustShieldBadge(
 	isVerified: Boolean,
+	contentDescription: String? = null,
 	modifier: Modifier = Modifier
 ) {
 	val isReducedMotion = ApkUpTheme.isReducedMotion
@@ -3253,7 +3254,7 @@ private fun TrustShieldBadge(
 	)
 	Icon(
 		imageVector = if (showVerified) Icons.Rounded.VerifiedUser else Icons.Outlined.Shield,
-		contentDescription = null,
+		contentDescription = contentDescription,
 		tint = tint,
 		modifier = modifier
 			.size(14.dp)
@@ -3961,7 +3962,7 @@ internal fun UpdateCard(
 							)
 							Icon(
 								imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-								contentDescription = if (isAccessibleUi) stringResource(R.string.a11y_version_to) else null,
+								contentDescription = stringResource(R.string.a11y_version_to),
 								tint = MaterialTheme.colorScheme.primary,
 								modifier = Modifier.size(12.dp)
 							)
@@ -4013,7 +4014,14 @@ internal fun UpdateCard(
 										color = MaterialTheme.colorScheme.onSurfaceVariant
 									)
 									val isVerifiedReady = isCachedReady || (liveTask != null && liveTask.total > 0L && liveTask.progress >= liveTask.total)
-									TrustShieldBadge(isVerified = isVerifiedReady)
+									TrustShieldBadge(
+										isVerified = isVerifiedReady,
+										contentDescription = if (!isAccessibleUi && isVerifiedReady) {
+											stringResource(R.string.a11y_updates_verified)
+										} else {
+											null
+										}
+									)
 									if (isAccessibleUi && isVerifiedReady) {
 										Text(
 											text = stringResource(R.string.a11y_updates_verified),

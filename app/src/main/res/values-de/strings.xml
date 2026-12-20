@@ -301,6 +301,8 @@
     <string name="notification_install_channel_desc">Hinweise zum Bestätigen von App-Installationen, wenn ApkUp im Hintergrund läuft.</string>
     <string name="notification_install_confirm_title">Installation bereit: %1$s</string>
     <string name="notification_install_confirm_text">Antippen, um die Installation abzuschließen</string>
+    <string name="notification_install_permission_title">Installationsberechtigung erforderlich</string>
+    <string name="notification_install_permission_text">Antippen, um ApkUp das Installieren unbekannter Apps zu erlauben</string>
 
     <!-- Background Update Check Progress Notification -->
     <string name="notification_check_channel_name">Update-Prüfung</string>
@@ -730,6 +732,12 @@
     <string name="a11y_accessible_ui_subtitle">1-Spalten-Listen, große beschriftete Schaltflächen, keine Animationen und einfachere Bedienung.</string>
     <string name="a11y_sun_sunrise_label">Sonnenaufgang: %1$s</string>
     <string name="a11y_sun_sunset_label">Sonnenuntergang: %1$s</string>
+    <string name="a11y_sun_shift_minus_15">-15 Min.</string>
+    <string name="a11y_sun_shift_plus_15">+15 Min.</string>
+    <string name="a11y_sun_sunrise_minus_15_cd">Sonnenaufgang 15 Minuten früher</string>
+    <string name="a11y_sun_sunrise_plus_15_cd">Sonnenaufgang 15 Minuten später</string>
+    <string name="a11y_sun_sunset_minus_15_cd">Sonnenuntergang 15 Minuten früher</string>
+    <string name="a11y_sun_sunset_plus_15_cd">Sonnenuntergang 15 Minuten später</string>
     <string name="a11y_lists_active_note">Barrierefreie 1-Spalten-Listen sind aktiv.</string>
     <string name="a11y_action_expand">Aufklappen</string>
     <string name="a11y_action_collapse">Zuklappen</string>
@@ -933,6 +941,7 @@
     <string name="install_failure_reason_downgrade">Versions-Downgrade blockiert</string>
     <string name="install_failure_reason_compat">Nicht mit diesem Gerät kompatibel</string>
     <string name="install_failure_reason_low_target_sdk">Von Android blockiert (veraltete targetSdk)</string>
+    <string name="install_failure_reason_permission">Berechtigung „Unbekannte Apps installieren“ erforderlich</string>
     <string name="install_failure_reason_save">APK-Export fehlgeschlagen</string>
     <string name="install_failure_reason_aborted">Installation abgebrochen</string>
     <string name="install_failure_reason_storage">Nicht genügend Speicherplatz</string>
@@ -977,6 +986,7 @@
     <string name="install_failure_storage_full">%1$s konnte nicht installiert werden, da der Gerätespeicher voll ist.</string>
     <string name="install_failure_compatibility">%1$s ist nicht mit diesem Gerät kompatibel.</string>
     <string name="install_failure_low_target_sdk">%1$s wurde von Android wegen eines veralteten Target-SDK blockiert.</string>
+    <string name="install_failure_permission_required">%1$s konnte nicht installiert werden, da die Berechtigung „Unbekannte Apps installieren“ nicht aktiviert ist.</string>
     <string name="install_failure_invalid_archive">%1$s konnte nicht installiert werden, da das APK-Archiv ungültig oder beschädigt ist.</string>
     <string name="install_failure_hash_mismatch">%1$s wurde blockiert, da die SHA-256-Prüfsumme nicht übereinstimmt.</string>
     <string name="install_failure_package_mismatch">%1$s wurde blockiert, da die Paket-ID nicht übereinstimmt.</string>
@@ -995,6 +1005,7 @@
     <string name="download_worker_foreground_blocked">Hintergrund-Download von Android blockiert – halte ApkUp geöffnet oder tippe auf Erneut versuchen.</string>
     <string name="download_worker_enqueue_failed">Download-Worker konnte nicht gestartet werden. Bitte erneut versuchen.</string>
     <string name="download_worker_interrupted">Hintergrund-Download wurde vom System unterbrochen. Du kannst fehlgeschlagene Updates erneut starten.</string>
+    <string name="download_error_offline">Keine Internetverbindung verfügbar. Verbinde dich mit einem Netzwerk und versuche es erneut.</string>
     <string name="notification_auto_update_aborted_title">Hintergrund-Update gestoppt</string>
     <string name="notification_auto_update_paused_title">Hintergrund-Update pausiert</string>
     <string name="notification_auto_update_abort_shizuku_not_running">Der Shizuku-Dienst läuft nicht. Starte Shizuku oder aktualisiere direkt in ApkUp.</string>
@@ -1025,4 +1036,11 @@
     <string name="settings_agent_automation_security_note">Jedes per Assistent oder Regel angestoßene Update durchläuft weiterhin die vollständige Prüfsummen- und Signaturprüfung von ApkUp. Beim Import eines Backups werden diese Schalter immer aus Sicherheitsgründen zurückgesetzt.</string>
     <string name="settings_agent_automation_permission_label">Automatisierungs-Berechtigung</string>
     <string name="settings_agent_automation_permission_copied">Berechtigungsname kopiert: %1$s</string>
+    <string name="fdroid_repo_error_invalid_url">Ungültige HTTPS-Repository-URL</string>
+    <string name="fdroid_repo_error_https_required">Es sind nur HTTPS-F-Droid-Repositories zulässig</string>
+    <string name="fdroid_repo_error_credentials_not_allowed">Zugangsdaten in der Repository-URL sind nicht zulässig</string>
+    <string name="fdroid_repo_error_invalid_fingerprint">Der Repository-Fingerprint muss ein 64-stelliger SHA-256-Hex-String sein</string>
+    <string name="fdroid_repo_error_fingerprint_required">Für eigene F-Droid-Repositories ist ein SHA-256-Signatur-Fingerprint erforderlich</string>
+    <string name="fdroid_repo_error_disallowed_host">Dieser Repository-Host ist nicht zulässig</string>
+    <string name="fdroid_repo_error_already_configured">Diese Repository-URL ist bereits eingerichtet</string>
 </resources>

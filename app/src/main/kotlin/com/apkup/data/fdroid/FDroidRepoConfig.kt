@@ -1,8 +1,37 @@
 package com.apkup.data.fdroid
 
+import androidx.annotation.StringRes
+import com.apkup.R
 import com.google.gson.annotations.SerializedName
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.Locale
+
+enum class FDroidRepoError {
+    INVALID_URL,
+    HTTPS_REQUIRED,
+    CREDENTIALS_NOT_ALLOWED,
+    INVALID_FINGERPRINT,
+    FINGERPRINT_REQUIRED,
+    DISALLOWED_HOST,
+    ALREADY_CONFIGURED;
+
+    @StringRes
+    fun toStringRes(): Int = when (this) {
+        INVALID_URL -> R.string.fdroid_repo_error_invalid_url
+        HTTPS_REQUIRED -> R.string.fdroid_repo_error_https_required
+        CREDENTIALS_NOT_ALLOWED -> R.string.fdroid_repo_error_credentials_not_allowed
+        INVALID_FINGERPRINT -> R.string.fdroid_repo_error_invalid_fingerprint
+        FINGERPRINT_REQUIRED -> R.string.fdroid_repo_error_fingerprint_required
+        DISALLOWED_HOST -> R.string.fdroid_repo_error_disallowed_host
+        ALREADY_CONFIGURED -> R.string.fdroid_repo_error_already_configured
+    }
+}
+
+class FDroidRepoValidationException(
+    val error: FDroidRepoError,
+    message: String,
+    val detail: String? = null
+) : IllegalArgumentException(message)
 
 data class FDroidRepoConfig(
     @SerializedName("id")
@@ -128,23 +157,48 @@ data class FDroidRepoConfig(
         ): Result<FDroidRepoConfig> {
             val candidateUrl = rewriteFDroidSchemeToHttps(rawUrl)
             val parsed = candidateUrl.toHttpUrlOrNull()
-                ?: return Result.failure(IllegalArgumentException("Invalid HTTPS repository URL"))
+                ?: return Result.failure(
+                    FDroidRepoValidationException(
+                        FDroidRepoError.INVALID_URL,
+                        "Invalid HTTPS repository URL"
+                    )
+                )
             if (!parsed.scheme.equals("https", ignoreCase = true)) {
-                return Result.failure(IllegalArgumentException("Only HTTPS F-Droid repositories are allowed"))
+                return Result.failure(
+                    FDroidRepoValidationException(
+                        FDroidRepoError.HTTPS_REQUIRED,
+                        "Only HTTPS F-Droid repositories are allowed"
+                    )
+                )
             }
             if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) {
-                return Result.failure(IllegalArgumentException("Credentials in repository URL are not allowed"))
+                return Result.failure(
+                    FDroidRepoValidationException(
+                        FDroidRepoError.CREDENTIALS_NOT_ALLOWED,
+                        "Credentials in repository URL are not allowed"
+                    )
+                )
             }
 
             val queryFp = parsed.queryParameter("fingerprint")
                 ?: parsed.queryParameter("FINGERPRINT")
             val chosenFp = normalizeFingerprint(explicitFingerprint.ifBlank { queryFp.orEmpty() })
             if (chosenFp.isNotEmpty() && !isValidSha256Fingerprint(chosenFp)) {
-                return Result.failure(IllegalArgumentException("Repository fingerprint must be a 64-character SHA-256 hex string"))
+                return Result.failure(
+                    FDroidRepoValidationException(
+                        FDroidRepoError.INVALID_FINGERPRINT,
+                        "Repository fingerprint must be a 64-character SHA-256 hex string"
+                    )
+                )
             }
 
             val baseUrl = normalizeRepoBaseUrl(candidateUrl)
-                ?: return Result.failure(IllegalArgumentException("Invalid HTTPS repository URL"))
+                ?: return Result.failure(
+                    FDroidRepoValidationException(
+                        FDroidRepoError.INVALID_URL,
+                        "Invalid HTTPS repository URL"
+                    )
+                )
             val normalizedParsed = baseUrl.toHttpUrlOrNull() ?: parsed
             val cleanPathSegments = normalizedParsed.pathSegments.filter { it.isNotEmpty() }
 
@@ -156,7 +210,10 @@ data class FDroidRepoConfig(
             }
             if (requireFingerprint && resolvedFp.isEmpty()) {
                 return Result.failure(
-                    IllegalArgumentException("SHA-256 signing certificate fingerprint is required for custom F-Droid repositories")
+                    FDroidRepoValidationException(
+                        FDroidRepoError.FINGERPRINT_REQUIRED,
+                        "SHA-256 signing certificate fingerprint is required for custom F-Droid repositories"
+                    )
                 )
             }
 

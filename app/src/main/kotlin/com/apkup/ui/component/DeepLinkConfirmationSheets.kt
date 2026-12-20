@@ -55,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.apkup.R
 import com.apkup.data.deeplink.DeepLinkAction
 import com.apkup.data.fdroid.FDroidRepoConfig
+import com.apkup.data.fdroid.FDroidRepoError
+import com.apkup.data.fdroid.FDroidRepoValidationException
 import com.apkup.data.obtainium.ObtainiumManager
 import com.apkup.data.snack.SnackVisualType
 import com.apkup.data.snack.TextSnack
@@ -309,15 +311,17 @@ fun FDroidRepoDeepLinkSheet(
                                 )
                             )
                         } else {
-                            val isDuplicate = result.exceptionOrNull()?.message
-                                ?.contains("already", ignoreCase = true) == true
+                            val validationError = (result.exceptionOrNull() as? FDroidRepoValidationException)?.error
+                            val isDuplicate = validationError == FDroidRepoError.ALREADY_CONFIGURED
+                            val message = when {
+                                isDuplicate -> resources.getString(R.string.deeplink_fdroid_duplicate_snack)
+                                validationError != null -> resources.getString(validationError.toStringRes())
+                                else -> resources.getString(R.string.deeplink_error_generic)
+                            }
                             snackBar.snackBar(
                                 coroutineScope,
                                 TextSnack(
-                                    resources.getString(
-                                        if (isDuplicate) R.string.deeplink_fdroid_duplicate_snack
-                                        else R.string.deeplink_error_generic
-                                    ),
+                                    message,
                                     visualType = if (isDuplicate) SnackVisualType.INFO else SnackVisualType.ERROR
                                 )
                             )

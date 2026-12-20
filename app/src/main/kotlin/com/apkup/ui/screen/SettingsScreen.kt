@@ -177,6 +177,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -206,6 +207,7 @@ import kotlin.math.roundToInt
 import com.apkup.BuildConfig
 import com.apkup.appfunctions.AgentServiceComponentController
 import com.apkup.data.fdroid.FDroidRepoConfig
+import com.apkup.data.fdroid.FDroidRepoValidationException
 import com.apkup.data.obtainium.ObtainiumImportPreview
 import com.apkup.data.ui.AppsUiState
 import com.apkup.R
@@ -1443,6 +1445,12 @@ private fun SettingsAppearanceSection(
 									currentSunsetMinutes = newSunset
 									viewModel.setA11ySunTimes(newSunrise, newSunset)
 								}
+								val shiftMinus15Label = stringResource(R.string.a11y_sun_shift_minus_15)
+								val shiftPlus15Label = stringResource(R.string.a11y_sun_shift_plus_15)
+								val sunriseMinus15Cd = stringResource(R.string.a11y_sun_sunrise_minus_15_cd)
+								val sunrisePlus15Cd = stringResource(R.string.a11y_sun_sunrise_plus_15_cd)
+								val sunsetMinus15Cd = stringResource(R.string.a11y_sun_sunset_minus_15_cd)
+								val sunsetPlus15Cd = stringResource(R.string.a11y_sun_sunset_plus_15_cd)
 								Row(
 									modifier = Modifier.fillMaxWidth(),
 									horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1455,15 +1463,25 @@ private fun SettingsAppearanceSection(
 									)
 									OutlinedButton(
 										onClick = { shiftTime(-15, 0) },
-										modifier = Modifier.heightIn(min = 48.dp)
+										modifier = Modifier
+											.heightIn(min = 48.dp)
+											.semantics { contentDescription = sunriseMinus15Cd }
 									) {
-										Text("-15 Min.")
+										Text(
+											text = shiftMinus15Label,
+											modifier = Modifier.clearAndSetSemantics {}
+										)
 									}
 									OutlinedButton(
 										onClick = { shiftTime(15, 0) },
-										modifier = Modifier.heightIn(min = 48.dp)
+										modifier = Modifier
+											.heightIn(min = 48.dp)
+											.semantics { contentDescription = sunrisePlus15Cd }
 									) {
-										Text("+15 Min.")
+										Text(
+											text = shiftPlus15Label,
+											modifier = Modifier.clearAndSetSemantics {}
+										)
 									}
 								}
 								Row(
@@ -1478,15 +1496,25 @@ private fun SettingsAppearanceSection(
 									)
 									OutlinedButton(
 										onClick = { shiftTime(0, -15) },
-										modifier = Modifier.heightIn(min = 48.dp)
+										modifier = Modifier
+											.heightIn(min = 48.dp)
+											.semantics { contentDescription = sunsetMinus15Cd }
 									) {
-										Text("-15 Min.")
+										Text(
+											text = shiftMinus15Label,
+											modifier = Modifier.clearAndSetSemantics {}
+										)
 									}
 									OutlinedButton(
 										onClick = { shiftTime(0, 15) },
-										modifier = Modifier.heightIn(min = 48.dp)
+										modifier = Modifier
+											.heightIn(min = 48.dp)
+											.semantics { contentDescription = sunsetPlus15Cd }
 									) {
-										Text("+15 Min.")
+										Text(
+											text = shiftPlus15Label,
+											modifier = Modifier.clearAndSetSemantics {}
+										)
 									}
 								}
 							}
@@ -7243,7 +7271,7 @@ internal fun FDroidReposBottomSheet(
 		var rawUrl by remember { mutableStateOf("") }
 		var customName by remember { mutableStateOf("") }
 		var customFingerprint by remember { mutableStateOf("") }
-		var errorMessage by remember { mutableStateOf<String?>(null) }
+		var errorThrowable by remember { mutableStateOf<Throwable?>(null) }
 
 		AlertDialog(
 			onDismissRequest = { showAddDialog = false },
@@ -7261,7 +7289,7 @@ internal fun FDroidReposBottomSheet(
 						value = rawUrl,
 						onValueChange = {
 							rawUrl = it
-							errorMessage = null
+							errorThrowable = null
 						},
 						label = { Text(stringResource(R.string.fdroid_repo_url_label)) },
 						placeholder = { Text(stringResource(R.string.fdroid_repo_url_hint)) },
@@ -7279,15 +7307,19 @@ internal fun FDroidReposBottomSheet(
 						value = customFingerprint,
 						onValueChange = {
 							customFingerprint = it
-							errorMessage = null
+							errorThrowable = null
 						},
 						label = { Text(stringResource(R.string.fdroid_repo_fingerprint_label)) },
 						singleLine = true,
 						modifier = Modifier.fillMaxWidth()
 					)
-					errorMessage?.let { err ->
+					errorThrowable?.let { err ->
+						val localizedError = when (err) {
+							is FDroidRepoValidationException -> stringResource(err.error.toStringRes())
+							else -> err.message ?: stringResource(R.string.deeplink_error_generic)
+						}
 						Text(
-							text = err,
+							text = localizedError,
 							style = MaterialTheme.typography.bodySmall,
 							color = MaterialTheme.colorScheme.error
 						)
@@ -7301,7 +7333,7 @@ internal fun FDroidReposBottomSheet(
 						if (res.isSuccess) {
 							showAddDialog = false
 						} else {
-							errorMessage = res.exceptionOrNull()?.message
+							errorThrowable = res.exceptionOrNull()
 						}
 					},
 					enabled = rawUrl.isNotBlank(),

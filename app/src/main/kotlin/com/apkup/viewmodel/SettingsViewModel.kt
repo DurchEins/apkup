@@ -9,6 +9,8 @@ import com.apkup.BuildConfig
 import com.apkup.R
 import com.apkup.appfunctions.AgentServiceComponentController
 import com.apkup.data.fdroid.FDroidRepoConfig
+import com.apkup.data.fdroid.FDroidRepoError
+import com.apkup.data.fdroid.FDroidRepoValidationException
 import com.apkup.data.obtainium.ObtainiumImportPreview
 import com.apkup.data.obtainium.ObtainiumManager
 import com.apkup.data.obtainium.ObtainiumWatchedSourceType
@@ -654,10 +656,21 @@ class SettingsViewModel(
 		val repo = parsedResult.getOrElse { return Result.failure(it) }
 		val host = repo.url.toHttpUrlOrNull()?.host.orEmpty()
 		if (!RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = allowLanHosts)) {
-			return Result.failure(IllegalArgumentException("Disallowed repository host: $host"))
+			return Result.failure(
+				FDroidRepoValidationException(
+					error = FDroidRepoError.DISALLOWED_HOST,
+					message = "Disallowed repository host: $host",
+					detail = host
+				)
+			)
 		}
 		if (!prefs.addCustomFDroidRepo(repo)) {
-			return Result.failure(IllegalArgumentException("Repository URL is already configured"))
+			return Result.failure(
+				FDroidRepoValidationException(
+					error = FDroidRepoError.ALREADY_CONFIGURED,
+					message = "Repository URL is already configured"
+				)
+			)
 		}
 		if (!prefs.useIzzyOnDroid.get()) {
 			prefs.useIzzyOnDroid.put(true)
