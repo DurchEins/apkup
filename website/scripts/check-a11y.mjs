@@ -436,6 +436,7 @@ function auditHtmlFiles() {
 
     const btnRegex = /<button\b([^>]*)>([\s\S]*?)<\/button>/gi;
     let bm;
+    let sawSha256CopyBtn = false;
     while ((bm = btnRegex.exec(html)) !== null) {
       const attrs = bm[1];
       const text = stripTags(bm[2]);
@@ -452,6 +453,14 @@ function auditHtmlFiles() {
           );
         }
       }
+      if (/\bid="copy-sha256-btn"/i.test(attrs)) {
+        sawSha256CopyBtn = true;
+        if (!ariaLabelValue || ariaLabelValue.length <= text.length) {
+          errors.push(
+            `${rel}: #copy-sha256-btn must have a descriptive aria-label longer than its visible text ("${text}") (WCAG 2.4.6)`
+          );
+        }
+      }
       if (/\bid="showcase-zoom-btn"/i.test(attrs)) {
         const activeImgMatch =
           bm[2].match(/<span\b[^>]*\bclass="[^"]*\bis-active\b[^"]*"[^>]*>[\s\S]*?<img\b[^>]*\balt="([^"]*)"/i) ||
@@ -463,6 +472,9 @@ function auditHtmlFiles() {
           );
         }
       }
+    }
+    if (/(?:^|\/)downloads\/index\.html$/i.test(rel) && !sawSha256CopyBtn) {
+      errors.push(`${rel}: Downloads page missing #copy-sha256-btn button`);
     }
 
     // Check unlabelled visible inputs/textareas and hidden (.sr-only) labels on visible fields
@@ -530,6 +542,99 @@ function auditHtmlFiles() {
         if (!srMatch || !stripTags(srMatch[1])) {
           errors.push(
             `${rel}: Status glyph in <td> missing non-empty .sr-only label: "${stripTags(tdInner).slice(0, 80)}"`
+          );
+        }
+      }
+    }
+
+    // Check semantic <h3> headings in Google Lock page (.kao-danger-item and .kao-trap-alert) (WCAG 1.3.1 / F2)
+    if (/(?:^|\/)sideloading\/google-lock\/index\.html$/i.test(rel)) {
+      const dangerItemRegex = /<div\b[^>]*\bclass="[^"]*\bkao-danger-item\b[^"]*"[^>]*>([\s\S]*?)<\/div>/gi;
+      let dm;
+      let dangerItemCount = 0;
+      while ((dm = dangerItemRegex.exec(html)) !== null) {
+        dangerItemCount++;
+        const inner = dm[1];
+        if (/^\s*<strong\b/i.test(inner)) {
+          errors.push(`${rel}: .kao-danger-item #${dangerItemCount} uses direct <strong> instead of semantic <h3> (WCAG 1.3.1 / F2)`);
+        }
+        const h3Match = inner.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i);
+        if (!h3Match || !stripTags(h3Match[1])) {
+          errors.push(`${rel}: .kao-danger-item #${dangerItemCount} missing non-empty <h3> heading (WCAG 1.3.1 / F2)`);
+        }
+      }
+      if (dangerItemCount < 3) {
+        errors.push(`${rel}: Expected >= 3 .kao-danger-item cards, found ${dangerItemCount}`);
+      }
+
+      const trapAlertMatch = html.match(/<div\b[^>]*\bclass="[^"]*\bkao-trap-alert\b[^"]*"[^>]*>/i);
+      if (!trapAlertMatch) {
+        errors.push(`${rel}: Missing .kao-trap-alert warning box`);
+      } else {
+        const afterTrapOpen = html.slice(trapAlertMatch.index + trapAlertMatch[0].length);
+        if (/^\s*<strong\b/i.test(afterTrapOpen)) {
+          errors.push(`${rel}: .kao-trap-alert uses direct <strong> instead of semantic <h3> (WCAG 1.3.1 / F2)`);
+        }
+        const trapH3Match = afterTrapOpen.match(/^\s*<h3\b([^>]*)>([\s\S]*?)<\/h3>/i);
+        if (!trapH3Match) {
+          errors.push(`${rel}: .kao-trap-alert missing leading semantic <h3> heading (WCAG 1.3.1 / F2)`);
+        } else {
+          const visibleTrapHeading = stripTags(stripAriaHiddenElements(trapH3Match[2]));
+          if (!visibleTrapHeading) {
+            errors.push(`${rel}: .kao-trap-alert <h3> has empty accessible name`);
+          }
+          if (STATUS_GLYPH_RE.test(visibleTrapHeading)) {
+            errors.push(`${rel}: .kao-trap-alert <h3> contains unhidden status glyph outside aria-hidden="true": "${visibleTrapHeading}"`);
+          }
+        }
+
+        const trapTabsMatch = afterTrapOpen.match(/<div\b([^>]*\bclass="[^"]*\bkao-trap-tabs\b[^"]*"[^>]*)>/i);
+        if (trapTabsMatch) {
+          const tabsAttrs = trapTabsMatch[1];
+          const tabsAriaLabel = tabsAttrs.match(/\baria-label="([^"]*)"/i);
+          const tabsAriaLabelledBy = tabsAttrs.match(/\baria-labelledby="([^"]*)"/i);
+          if (tabsAriaLabel && STATUS_GLYPH_RE.test(tabsAriaLabel[1])) {
+            errors.push(`${rel}: .kao-trap-tabs aria-label contains raw warning glyph ("${tabsAriaLabel[1]}")`);
+          }
+          if ((!tabsAriaLabel || !tabsAriaLabel[1].trim()) && (!tabsAriaLabelledBy || !tabsAriaLabelledBy[1].trim())) {
+            errors.push(`${rel}: .kao-trap-tabs missing aria-labelledby or aria-label`);
+          }
+        }
+      }
+    }
+
+    // Check that privacy summary grid uses two semantic <h2> headings and hides decorative ✓/✕ glyphs
+    const isPrivacyPage = /(?:^|\/)privacy\/index\.html$/i.test(rel);
+    if (isPrivacyPage) {
+      const summaryGridMatch = html.match(
+        /<article\b[^>]*\bclass="[^"]*\bpriv-summary-grid\b[^"]*"[^>]*>([\s\S]*?)<\/article>/i
+      );
+      if (!summaryGridMatch) {
+        errors.push(`${rel}: Missing .priv-summary-grid <article> on privacy page`);
+      } else {
+        const summaryGridHtml = summaryGridMatch[1];
+        const summaryH2Matches = [...summaryGridHtml.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)];
+        if (summaryH2Matches.length !== 2) {
+          errors.push(
+            `${rel}: Expected exactly 2 <h2> headings in .priv-summary-grid, found ${summaryH2Matches.length} (WCAG 1.3.1)`
+          );
+        }
+        for (const h2m of summaryH2Matches) {
+          const h2Inner = h2m[1];
+          const visibleText = stripTags(stripAriaHiddenElements(h2Inner));
+          if (!visibleText) {
+            errors.push(`${rel}: Empty <h2> heading in .priv-summary-grid (WCAG 1.3.1)`);
+          }
+          if (STATUS_GLYPH_RE.test(stripAriaHiddenElements(h2Inner))) {
+            errors.push(
+              `${rel}: Decorative status glyph outside aria-hidden="true" in .priv-summary-grid <h2>: "${stripTags(h2Inner).slice(0, 80)}"`
+            );
+          }
+        }
+        const visibleSummaryGrid = stripAriaHiddenElements(summaryGridHtml);
+        if (/[✓✕]/.test(visibleSummaryGrid)) {
+          errors.push(
+            `${rel}: Visible ✓/✕ glyph outside aria-hidden="true" in .priv-summary-grid`
           );
         }
       }
@@ -608,6 +713,18 @@ function auditHtmlFiles() {
         if (!hasWrapLabel) {
           errors.push(`${rel}: Table #${tableIndex} scroll wrapper missing non-empty aria-label (WCAG 2.1.1)`);
         }
+      }
+    }
+
+    if (/(?:^|\/)wiki\/index\.html$/i.test(rel)) {
+      const chapterLinkMatches = html.match(/<a\b[^>]*\bdata-wiki-chapter-link=[^>]*>/gi) || [];
+      const currentChapterLinks = chapterLinkMatches.filter((tag) =>
+        /\baria-current=(["'])location\1/i.test(tag)
+      );
+      if (currentChapterLinks.length !== 1) {
+        errors.push(
+          `${rel}: Expected exactly 1 [data-wiki-chapter-link] with aria-current="location", found ${currentChapterLinks.length}`
+        );
       }
     }
   }

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppFunctionAppMetadata
+    xmlns:appfn="http://schemas.android.com/apk/androidx.appfunctions"
+    appfn:instructions="ApkUp tracks Android app updates across Google Play, F-Droid, IzzyOnDroid, GitHub, GitLab, Codeberg, and APKMirror. Operational Patterns: Call getPendingUpdates for quick cached results before triggering a network scan with checkForUpdates. Call getPendingUpdates or checkForUpdates before requestUpdateInstall so updates exist in cache. Use openAppScreen to direct the user into ApkUp when interactive confirmation or browser steps are needed. Constraints: External access and command-triggered installations require explicit user opt-in in ApkUp settings; browser-only APKMirror updates require interactive confirmation via the app." />

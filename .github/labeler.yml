@@ -15,7 +15,6 @@ documentation:
   - changed-files:
       - any-glob-to-any-file:
           - '*.md'
-          - 'gitbook/**'
           - 'fastlane/**'
 
 translation:

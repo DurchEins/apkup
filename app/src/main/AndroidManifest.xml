@@ -18,6 +18,12 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
 
+    <permission
+        android:name="${applicationId}.permission.AUTOMATION"
+        android:protectionLevel="normal"
+        android:label="@string/permission_automation_label"
+        android:description="@string/permission_automation_desc" />
+
     <application
         android:name=".application.App"
         android:allowBackup="false"
@@ -32,6 +38,12 @@
         android:localeConfig="@xml/locales_config"
         tools:targetApi="37"
     >
+        <activity
+            android:name=".ui.activity.LauncherShortcutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
         <activity
             android:name=".ui.activity.MainActivity"
             android:exported="true"
@@ -67,6 +79,18 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="obtainium" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="apkup" android:host="updates" />
+                <data android:scheme="apkup" android:host="apps" />
+                <data android:scheme="apkup" android:host="watchlist" />
+                <data android:scheme="apkup" android:host="settings" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <provider
@@ -92,6 +116,37 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+
+        <property
+            android:name="android.app.appfunctions.app_metadata"
+            android:resource="@xml/app_metadata" />
+
+        <service
+            android:name="com.apkup.appfunctions.ApkUpAppFunctionService"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
+            tools:targetApi="36">
+            <property
+                android:name="android.app.appfunctions.v2"
+                android:value="app_functions_v2.xml" />
+            <intent-filter>
+                <action android:name="android.app.appfunctions.AppFunctionService" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".automation.ApkUpAutomationReceiver"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="${applicationId}.permission.AUTOMATION">
+            <intent-filter>
+                <action android:name="com.apkup.action.CHECK_UPDATES" />
+                <action android:name="com.apkup.action.INSTALL_UPDATE" />
+                <action android:name="com.apkup.action.INSTALL_ALL_UPDATES" />
+                <action android:name="com.apkup.action.GET_STATUS" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".worker.DownloadCancelReceiver"

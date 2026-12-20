@@ -4292,8 +4292,10 @@ p {
     gap: 6px;
   }
 
-  .kao-danger-item strong {
+  .kao-danger-item h3 {
+    margin: 0;
     font-size: 0.94rem;
+    font-weight: 700;
     color: var(--text);
   }
 
@@ -4336,12 +4338,14 @@ p {
     gap: 4px;
   }
 
-  .kao-trap-alert strong {
+  .kao-trap-alert h3 {
+    margin: 0;
     color: #fca5a5;
     font-size: 0.95rem;
+    font-weight: 700;
   }
 
-  [data-theme='light'] .kao-trap-alert strong {
+  [data-theme='light'] .kao-trap-alert h3 {
     color: #b91c1c;
   }
 
@@ -5087,10 +5091,14 @@ p {
     word-break: break-word;
   }
 
-  .priv-card h2 {
+  .priv-card:not(.priv-summary-grid) h2 {
     margin: 0 0 12px;
     font-size: 1.25rem;
     font-weight: 800;
+  }
+
+  .priv-summary-grid h2.pill-badge {
+    margin: 0;
   }
 
   .priv-card ul {

@@ -258,8 +258,8 @@ fun MainScreen(
         }
     }
 
-    CheckNotificationIntent(mainViewModel, updatesViewModel, navController)
-    IntentListener(mainViewModel, updatesViewModel, navController)
+    CheckNotificationIntent(mainViewModel, updatesViewModel, navController, appsViewModel)
+    IntentListener(mainViewModel, updatesViewModel, navController, appsViewModel)
     PackageChangeListener(appsViewModel, updatesViewModel)
 
     val theme = themer.flow().collectAsStateWithLifecycle().value
@@ -1178,13 +1178,14 @@ fun <T> Flow<T>.CollectAsEffect(
 fun IntentListener(
     mainViewModel: MainViewModel,
     updatesViewModel: UpdatesViewModel,
-    navController: NavController
+    navController: NavController,
+    appsViewModel: AppsViewModel? = null
 ) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val context = LocalContext.current
     DisposableEffect(Unit) {
         val listener = Consumer<Intent> {
-            mainViewModel.processIntent(it, updatesViewModel, navController, context)
+            mainViewModel.processIntent(it, updatesViewModel, navController, context, appsViewModel)
         }
         activity.addOnNewIntentListener(listener)
         onDispose { activity.removeOnNewIntentListener(listener) }
@@ -1195,12 +1196,13 @@ fun IntentListener(
 fun CheckNotificationIntent(
     mainViewModel: MainViewModel,
     updatesViewModel: UpdatesViewModel,
-    navController: NavController
+    navController: NavController,
+    appsViewModel: AppsViewModel? = null
 ) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val context = LocalContext.current
     LaunchedEffect(Unit) {
-        mainViewModel.processIntent(activity.intent, updatesViewModel, navController, context)
+        mainViewModel.processIntent(activity.intent, updatesViewModel, navController, context, appsViewModel)
     }
 }
 

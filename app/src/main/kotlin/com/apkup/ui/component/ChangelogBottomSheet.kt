@@ -93,7 +93,8 @@ data class ChangelogBanner(
 data class ChangelogEntry(
     val icon: String,
     val title: String,
-    val description: String
+    val description: String,
+    val sectionTitle: String? = null
 )
 
 data class ChangelogRelease(
@@ -426,7 +427,24 @@ private fun ChangelogReleaseBlock(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            release.entries.forEach { entry ->
+            var lastSectionTitle: String? = null
+            release.entries.forEachIndexed { entryIndex, entry ->
+                val section = entry.sectionTitle?.takeIf { it.isNotBlank() }
+                if (section != null && section != lastSectionTitle) {
+                    if (entryIndex > 0) {
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    Text(
+                        text = section,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { heading() }
+                    )
+                    lastSectionTitle = section
+                }
                 ChangelogBulletRow(entry = entry, onLinkClick = onLinkClick)
             }
         }
@@ -896,6 +914,7 @@ private fun parseMonthlyChangelogDocument(
     var currentReleaseBadgeLabel: String = ""
     var currentReleaseBadgeType: ChangelogBadgeType = resolveBadgeType(defaultVersionName)
     var currentReleaseBanner: ChangelogBanner? = null
+    var currentSectionTitle: String? = null
     var currentReleaseEntries = mutableListOf<ChangelogEntry>()
 
     fun flushCurrentRelease() {
@@ -918,6 +937,7 @@ private fun parseMonthlyChangelogDocument(
         }
         currentReleaseDate = null
         currentReleaseBanner = null
+        currentSectionTitle = null
         currentReleaseEntries = mutableListOf()
     }
 
@@ -977,7 +997,15 @@ private fun parseMonthlyChangelogDocument(
                     )
                 }
             }
-            trimmed.startsWith("> [Section]", ignoreCase = true) -> Unit
+            trimmed.startsWith("> [Section]", ignoreCase = true) -> {
+                val rawSection = trimmed
+                    .removePrefix(">")
+                    .trim()
+                    .removePrefix("[Section]")
+                    .removePrefix("[section]")
+                    .trim()
+                currentSectionTitle = cleanInlineMarkdown(rawSection).takeIf { it.isNotBlank() }
+            }
             trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
                 val itemText = trimmed.substring(2).trim()
                 val match = boldRegex.find(itemText)
@@ -992,9 +1020,19 @@ private fun parseMonthlyChangelogDocument(
                         .removePrefix("–")
                         .removePrefix("-")
                         .trim()
-                    ChangelogEntry(icon = icon, title = title, description = description)
+                    ChangelogEntry(
+                        icon = icon,
+                        title = title,
+                        description = description,
+                        sectionTitle = currentSectionTitle
+                    )
                 } else {
-                    ChangelogEntry(icon = "•", title = "", description = cleanInlineMarkdown(itemText))
+                    ChangelogEntry(
+                        icon = "•",
+                        title = "",
+                        description = cleanInlineMarkdown(itemText),
+                        sectionTitle = currentSectionTitle
+                    )
                 }
                 currentReleaseEntries.add(entry)
             }

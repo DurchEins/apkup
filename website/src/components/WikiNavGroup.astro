@@ -29,7 +29,11 @@ const { ch, open = false, active = false } = Astro.props;
   </summary>
   <ul class="wiki-subnav">
     <li class="is-l2">
-      <a href={`#doc-${ch.slug}`} data-wiki-chapter-link={ch.slug}>
+      <a
+        href={`#doc-${ch.slug}`}
+        data-wiki-chapter-link={ch.slug}
+        aria-current={active ? 'location' : undefined}
+      >
         {ch.title}
       </a>
     </li>
