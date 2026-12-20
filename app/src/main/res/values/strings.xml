@@ -713,6 +713,8 @@
     <string name="widget_updates_up_to_date">All apps up to date</string>
     <string name="widget_updates_last_checked">Last check: %1$s</string>
     <string name="widget_updates_tap_to_check">Tap refresh to check</string>
+    <string name="widget_updates_refresh_cd">Check for updates now</string>
+    <string name="widget_updates_root_cd">ApkUp updates: %1$s. %2$s. Open app</string>
     <plurals name="widget_updates_available">
         <item quantity="one">%1$d update ready</item>
         <item quantity="other">%1$d updates ready</item>
