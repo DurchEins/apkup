@@ -16,40 +16,178 @@ import com.apkup.prefs.Prefs
 import com.apkup.prefs.TinkSecurePrefsBackend
 import com.apkup.ui.activity.NotificationActionTrampolineActivity
 import com.apkup.util.UpdatesNotification
+import com.apkup.worker.PendingBroadcastHandle
 import com.apkup.worker.UpdatesWorker
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.java.KoinJavaComponent
 import java.text.DateFormat
 import java.util.Date
 
+private const val WIDGET_BROADCAST_TIMEOUT_MS = 8_000L
+private val widgetCoroutineExceptionHandler = CoroutineExceptionHandler { _, _ -> }
+
+private fun BroadcastReceiver.goAsyncHandle(): PendingBroadcastHandle? {
+    val pending = goAsync() ?: return null
+    return object : PendingBroadcastHandle {
+        override fun finish() {
+            pending.finish()
+        }
+    }
+}
+
 class WidgetRefreshReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == UpdatesWidgetProvider.ACTION_REFRESH_WIDGET) {
-            UpdatesWidgetProvider.notifyWidgetDataChanged(context, isChecking = true)
-            runCatching {
-                UpdatesWorker.launchImmediate(WorkManager.getInstance(context.applicationContext))
-            }.onFailure {
-                UpdatesWidgetProvider.notifyWidgetDataChanged(context, isChecking = false)
+    private val defaultScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + widgetCoroutineExceptionHandler)
+
+    internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    internal var ioScopeOverride: CoroutineScope? = null
+    internal var broadcastTimeoutMs: Long = WIDGET_BROADCAST_TIMEOUT_MS
+    internal var goAsyncFactory: () -> PendingBroadcastHandle? = { goAsyncHandle() }
+    internal var updateWidgetDataExecutor: (Context, Boolean) -> Unit = { appContext, isChecking ->
+        UpdatesWidgetProvider.updateWidgetDataSync(appContext, isChecking = isChecking)
+    }
+    internal var launchImmediateExecutor: (Context) -> Unit = { appContext ->
+        UpdatesWorker.launchImmediate(WorkManager.getInstance(appContext))
+    }
+
+    override fun onReceive(context: Context, intent: Intent?) {
+        handleRefresh(context, intent?.action)
+    }
+
+    internal fun handleRefresh(context: Context, action: String?): Job? {
+        if (action != UpdatesWidgetProvider.ACTION_REFRESH_WIDGET) return null
+
+        val appContext = context.applicationContext ?: context
+        val pendingResult = goAsyncFactory()
+        val targetScope = ioScopeOverride ?: defaultScope
+        return try {
+            targetScope.launch(ioDispatcher) {
+                try {
+                    withTimeoutOrNull(broadcastTimeoutMs) {
+                        try {
+                            updateWidgetDataExecutor(appContext, true)
+                            val launchResult = runCatching {
+                                launchImmediateExecutor(appContext)
+                            }
+                            if (launchResult.isFailure) {
+                                val failure = launchResult.exceptionOrNull()
+                                if (failure is CancellationException) throw failure
+                                updateWidgetDataExecutor(appContext, false)
+                            }
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (_: Throwable) {
+                            // Keep broadcast completion safe if background work fails.
+                        }
+                    }
+                } finally {
+                    runCatching { pendingResult?.finish() }
+                }
             }
+        } catch (_: Throwable) {
+            runCatching { pendingResult?.finish() }
+            null
         }
     }
 }
 
 class UpdatesWidgetProvider : AppWidgetProvider() {
+    private val defaultScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + widgetCoroutineExceptionHandler)
+
+    internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    internal var ioScopeOverride: CoroutineScope? = null
+    internal var broadcastTimeoutMs: Long = WIDGET_BROADCAST_TIMEOUT_MS
+    internal var goAsyncFactory: () -> PendingBroadcastHandle? = { goAsyncHandle() }
+    internal var updateWidgetsExecutor: (Context, AppWidgetManager, IntArray, Boolean) -> Unit =
+        { appContext, appWidgetManager, appWidgetIds, isChecking ->
+            updateWidgets(appContext, appWidgetManager, appWidgetIds, isChecking = isChecking)
+        }
 
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        updateWidgets(context, appWidgetManager, appWidgetIds, isChecking = false)
+        handleUpdate(context, appWidgetManager, appWidgetIds)
+    }
+
+    internal fun handleUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ): Job? {
+        if (appWidgetIds.isEmpty()) return null
+
+        val appContext = context.applicationContext ?: context
+        val idsCopy = appWidgetIds.copyOf()
+        val pendingResult = goAsyncFactory()
+        val targetScope = ioScopeOverride ?: defaultScope
+        return try {
+            targetScope.launch(ioDispatcher) {
+                try {
+                    withTimeoutOrNull(broadcastTimeoutMs) {
+                        try {
+                            updateWidgetsExecutor(appContext, appWidgetManager, idsCopy, false)
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (_: Throwable) {
+                            // Keep broadcast completion safe if background work fails.
+                        }
+                    }
+                } finally {
+                    runCatching { pendingResult?.finish() }
+                }
+            }
+        } catch (_: Throwable) {
+            runCatching { pendingResult?.finish() }
+            null
+        }
     }
 
     companion object {
         const val ACTION_REFRESH_WIDGET = "com.apkup.action.WIDGET_REFRESH"
 
+        private val defaultNotifyScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + widgetCoroutineExceptionHandler)
+        internal val defaultNotifyDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
+
+        internal var notifyDispatcher: CoroutineDispatcher = defaultNotifyDispatcher
+        internal var notifyScopeOverride: CoroutineScope? = null
+        internal var notifyExecutor: (Context, Boolean) -> Unit = { appContext, isChecking ->
+            updateWidgetDataSync(appContext, isChecking = isChecking)
+        }
+
         fun notifyWidgetDataChanged(context: Context, isChecking: Boolean = false) {
+            notifyWidgetDataChangedAsync(context, isChecking = isChecking)
+        }
+
+        internal fun notifyWidgetDataChangedAsync(context: Context, isChecking: Boolean = false): Job? {
+            val appContext = context.applicationContext ?: context
+            val targetScope = notifyScopeOverride ?: defaultNotifyScope
+            return try {
+                targetScope.launch(notifyDispatcher) {
+                    try {
+                        notifyExecutor(appContext, isChecking)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Throwable) {
+                        // Preserve resilient runCatching semantics of notifyWidgetDataChanged.
+                    }
+                }
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        internal fun updateWidgetDataSync(context: Context, isChecking: Boolean = false) {
             runCatching {
-                val appContext = context.applicationContext
+                val appContext = context.applicationContext ?: context
                 val manager = AppWidgetManager.getInstance(appContext)
                 val ids = manager.getAppWidgetIds(ComponentName(appContext, UpdatesWidgetProvider::class.java))
                 if (ids.isNotEmpty()) {
