@@ -277,6 +277,15 @@ class Prefs(
         onCacheWrite = { cachedIncompatibleRepoSignatures = null }
     )
 
+    val incompatibleRepoSignaturesMigrationV1Done: PrefSlot<Boolean> = booleanSlot(
+        key = "incompatibleRepoSignaturesMigrationV1Done",
+        defValue = false
+    )
+
+    init {
+        migrateLegacyIncompatibleRepoSignatures()
+    }
+
     val fdroidRepos: PrefSlot<List<FDroidRepoConfig>> = jsonSlot(
         key = "fdroidRepos",
         type = object : TypeToken<List<FDroidRepoConfig>>() {}.type,
@@ -904,6 +913,19 @@ class Prefs(
 
     fun writeIncompatibleRepoSignatures(entries: Map<String, String>) = synchronized(lock) {
         incompatibleRepoSignatures.put(entries.filter { (k, v) -> k.isNotBlank() && v.isNotBlank() })
+    }
+
+    /**
+     * One-time migration clearing historical unattributed `incompatibleRepoSignatures` entries
+     * that may have been written by F-Droid index harvesting in earlier versions.
+     * Runs at most once per installation so future verified `apksig` blocks are preserved.
+     */
+    fun migrateLegacyIncompatibleRepoSignatures() = synchronized(lock) {
+        if (incompatibleRepoSignaturesMigrationV1Done.get()) return@synchronized
+        if (readIncompatibleRepoSignaturesSafe().isNotEmpty()) {
+            writeIncompatibleRepoSignatures(emptyMap())
+        }
+        incompatibleRepoSignaturesMigrationV1Done.put(true)
     }
 
     @Suppress("SENSELESS_COMPARISON")

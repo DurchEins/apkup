@@ -1,6 +1,7 @@
 package com.apkup
 
 import android.content.pm.PackageInstaller
+import com.apkup.data.fdroid.FDroidRepoConfig
 import com.apkup.data.repomapping.RepoBinding
 import com.apkup.data.ui.AppInstalled
 import com.apkup.data.ui.AppUpdate
@@ -123,8 +124,10 @@ class SignatureCompatibilityTest {
         )
     }
 
+    private val fdroidOfficialResignedSha256 = "c5b39d48fc5bf34d24a7807b8aee63737a8c1cfe7752d69e17f069efc06c9a0b"
+
     @Test
-    fun izzyOnDroidHarvestsOnlySignatureMatchingAppsAndMarksMismatchedMastodonIncompatible() = runBlocking {
+    fun izzyOnDroidHarvestsOnlySignatureMatchingAppsWithoutBlacklistingMismatches() = runBlocking {
         val tempDir = Files.createTempDirectory("izzy_harvest_test").toFile()
         try {
             val gson = Gson()
@@ -213,23 +216,30 @@ class SignatureCompatibilityTest {
 
             assertTrue(harvestCallbackFired.get())
 
-            // Play-Store-signed Mastodon must NOT be harvested and must be recorded as incompatible
+            val mastodonBinding = RepoBinding(type = "github", repo = "mastodon/mastodon-android")
+
+            // Play-Store-signed Mastodon is NOT passively harvested, and F-Droid harvesting
+            // must NOT write into the global incompatibleRepoSignatures blacklist.
             assertNull(repoManager.getBinding("org.joinmastodon.android"))
-            assertNull(repoManager.getCompatibleBinding("org.joinmastodon.android", mastodonPlaySha256))
-            assertTrue(
+            assertFalse(
                 repoManager.isSignatureIncompatible(
                     "org.joinmastodon.android",
-                    RepoBinding(type = "github", repo = "mastodon/mastodon-android"),
+                    mastodonBinding,
                     mastodonPlaySha256
                 )
             )
+            assertTrue(prefs.readIncompatibleRepoSignaturesSafe().isEmpty())
 
-            // Even if Mastodon were in built-in known_repos, getCompatibleBinding blocks Play-Store cert
-            // while allowing GitHub cert if the user reinstalls Mastodon from GitHub!
-            repoManager.putKnownRepoForTest(
-                "org.joinmastodon.android",
-                RepoBinding(type = "github", repo = "mastodon/mastodon-android")
+            // Curated known_repos binding remains retrievable until a verified apksig/install mismatch occurs
+            repoManager.putKnownRepoForTest("org.joinmastodon.android", mastodonBinding)
+            assertEquals(
+                "mastodon/mastodon-android",
+                repoManager.getCompatibleBinding("org.joinmastodon.android", mastodonPlaySha256)?.repo
             )
+
+            // Once DownloadCoordinator / ShizukuAutoUpdateWorker records a verified mismatch,
+            // Play-Store cert is blocked while GitHub cert remains compatible after reinstall.
+            repoManager.markSignatureIncompatible("org.joinmastodon.android", mastodonBinding, mastodonPlaySha256)
             assertNull(repoManager.getCompatibleBinding("org.joinmastodon.android", mastodonPlaySha256))
             val compatibleAfterReinstall = repoManager.getCompatibleBinding(
                 "org.joinmastodon.android",
@@ -237,6 +247,16 @@ class SignatureCompatibilityTest {
             )
             assertNotNull(compatibleAfterReinstall)
             assertEquals("mastodon/mastodon-android", compatibleAfterReinstall?.repo)
+
+            // Saving a manual custom binding still clears the signature incompatibility entry
+            repoManager.setCustomBinding("org.joinmastodon.android", mastodonBinding)
+            assertFalse(
+                repoManager.isSignatureIncompatible(
+                    "org.joinmastodon.android",
+                    mastodonBinding,
+                    mastodonPlaySha256
+                )
+            )
 
             // Matching FOSS app IS harvested; uninstalled IzzyOnDroid apps are ignored
             val matchingBinding = repoManager.getCompatibleBinding("org.foss.matching", mastodonGitHubSha256)
@@ -246,6 +266,264 @@ class SignatureCompatibilityTest {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun multiRepoHarvestPreservesUpstreamBindingWhenOfficialFDroidReSignsInAnyOrder() = runBlocking {
+        val tempDir = Files.createTempDirectory("multi_repo_harvest_test").toFile()
+        try {
+            val gson = Gson()
+            val offlineClient = OkHttpClient.Builder()
+                .addInterceptor { throw IOException("offline unit test uses cached index-v1.json") }
+                .build()
+
+            val upstreamIndexJson = """
+                {
+                  "repo": { "name": "IzzyOnDroid", "timestamp": 1731490000 },
+                  "apps": [
+                    {
+                      "packageName": "org.foss.upstream",
+                      "name": "Upstream App",
+                      "source": "https://github.com/foss/upstream-app"
+                    }
+                  ],
+                  "packages": {
+                    "org.foss.upstream": [
+                      {
+                        "versionName": "2.0.0",
+                        "versionCode": 20,
+                        "apkName": "upstream_20.apk",
+                        "signer": "$mastodonGitHubSha256"
+                      }
+                    ]
+                  }
+                }
+            """.trimIndent()
+
+            val resignedFDroidIndexJson = """
+                {
+                  "repo": { "name": "F-Droid", "timestamp": 1731490000 },
+                  "apps": [
+                    {
+                      "packageName": "org.foss.upstream",
+                      "name": "Upstream App",
+                      "source": "https://github.com/foss/upstream-app"
+                    },
+                    {
+                      "packageName": "org.foss.custom",
+                      "name": "Custom Bound App",
+                      "source": "https://gitlab.com/foss/custom-app"
+                    },
+                    {
+                      "packageName": "org.foss.known",
+                      "name": "Known Bound App",
+                      "source": "https://codeberg.org/foss/known-app"
+                    }
+                  ],
+                  "packages": {
+                    "org.foss.upstream": [
+                      {
+                        "versionName": "2.0.0",
+                        "versionCode": 20,
+                        "apkName": "upstream_20_fdroid.apk",
+                        "signer": "$fdroidOfficialResignedSha256"
+                      }
+                    ],
+                    "org.foss.custom": [
+                      {
+                        "versionName": "1.2.0",
+                        "versionCode": 12,
+                        "apkName": "custom_12_fdroid.apk",
+                        "signer": "$fdroidOfficialResignedSha256"
+                      }
+                    ],
+                    "org.foss.known": [
+                      {
+                        "versionName": "3.0.0",
+                        "versionCode": 30,
+                        "apkName": "known_30_fdroid.apk",
+                        "signer": "$fdroidOfficialResignedSha256"
+                      }
+                    ]
+                  }
+                }
+            """.trimIndent()
+
+            val installedApps = listOf(
+                AppInstalled(
+                    name = "Upstream App",
+                    packageName = "org.foss.upstream",
+                    version = "1.0.0",
+                    versionCode = 10L,
+                    signatureSha256 = mastodonGitHubSha256
+                ),
+                AppInstalled(
+                    name = "Custom Bound App",
+                    packageName = "org.foss.custom",
+                    version = "1.0.0",
+                    versionCode = 10L,
+                    signatureSha256 = mastodonGitHubSha256
+                ),
+                AppInstalled(
+                    name = "Known Bound App",
+                    packageName = "org.foss.known",
+                    version = "2.0.0",
+                    versionCode = 20L,
+                    signatureSha256 = mastodonGitHubSha256
+                )
+            )
+
+            // Case 1: IzzyOnDroid runs BEFORE Official F-Droid (built-in preset order)
+            val dirOrderA = File(tempDir, "order_izzy_then_fdroid").apply { mkdirs() }
+            File(dirOrderA, "index-v1.json").writeText(upstreamIndexJson, Charsets.UTF_8)
+            File(dirOrderA, FDroidRepoConfig.ID_FDROID_OFFICIAL).apply { mkdirs() }
+                .let { File(it, "index-v1.json").writeText(resignedFDroidIndexJson, Charsets.UTF_8) }
+
+            val prefsA = Prefs(InMemoryPrefsBackend())
+            prefsA.setFDroidRepoEnabled(FDroidRepoConfig.ID_IZZYONDROID, true)
+            prefsA.setFDroidRepoEnabled(FDroidRepoConfig.ID_FDROID_OFFICIAL, true)
+            val managerA = RepoMappingManager(context = null, prefs = prefsA, gson = gson)
+            managerA.setCustomBinding("org.foss.custom", RepoBinding(type = "gitlab", repo = "foss/custom-app"))
+            managerA.putKnownRepoForTest("org.foss.known", RepoBinding(type = "codeberg", repo = "foss/known-app"))
+
+            val repoA = IzzyOnDroidRepository(
+                context = null,
+                okHttpClient = offlineClient,
+                gson = gson,
+                prefs = prefsA,
+                repoMappingManager = managerA,
+                cacheDirectory = dirOrderA
+            )
+            assertEquals(
+                listOf(FDroidRepoConfig.ID_IZZYONDROID, FDroidRepoConfig.ID_FDROID_OFFICIAL),
+                repoA.resolveActiveRepos().map { it.id }
+            )
+            repoA.updates(installedApps).first()
+
+            assertEquals(
+                "foss/upstream-app",
+                managerA.getCompatibleBinding("org.foss.upstream", mastodonGitHubSha256)?.repo
+            )
+            assertEquals(
+                "foss/custom-app",
+                managerA.getCompatibleBinding("org.foss.custom", mastodonGitHubSha256)?.repo
+            )
+            assertEquals(
+                "foss/known-app",
+                managerA.getCompatibleBinding("org.foss.known", mastodonGitHubSha256)?.repo
+            )
+            assertTrue(prefsA.readIncompatibleRepoSignaturesSafe().isEmpty())
+
+            // Case 2: Official F-Droid runs BEFORE a matching upstream-signed repo
+            val dirOrderB = File(tempDir, "order_fdroid_then_custom").apply { mkdirs() }
+            File(dirOrderB, FDroidRepoConfig.ID_FDROID_OFFICIAL).apply { mkdirs() }
+                .let { File(it, "index-v1.json").writeText(resignedFDroidIndexJson, Charsets.UTF_8) }
+            File(dirOrderB, "custom_upstream").apply { mkdirs() }
+                .let { File(it, "index-v1.json").writeText(upstreamIndexJson, Charsets.UTF_8) }
+
+            val prefsB = Prefs(InMemoryPrefsBackend())
+            prefsB.setFDroidRepoEnabled(FDroidRepoConfig.ID_IZZYONDROID, false)
+            prefsB.setFDroidRepoEnabled(FDroidRepoConfig.ID_FDROID_OFFICIAL, true)
+            prefsB.addCustomFDroidRepo(
+                FDroidRepoConfig(
+                    id = "custom_upstream",
+                    name = "Upstream Mirror",
+                    url = "https://example.org/fdroid/repo",
+                    fingerprint = FDroidRepoConfig.IZZY_FINGERPRINT,
+                    enabled = true,
+                    isBuiltIn = false
+                )
+            )
+            val managerB = RepoMappingManager(context = null, prefs = prefsB, gson = gson)
+            val repoB = IzzyOnDroidRepository(
+                context = null,
+                okHttpClient = offlineClient,
+                gson = gson,
+                prefs = prefsB,
+                repoMappingManager = managerB,
+                cacheDirectory = dirOrderB
+            )
+            assertEquals(
+                listOf(FDroidRepoConfig.ID_FDROID_OFFICIAL, "custom_upstream"),
+                repoB.resolveActiveRepos().map { it.id }
+            )
+            repoB.updates(installedApps).first()
+
+            assertEquals(
+                "foss/upstream-app",
+                managerB.getCompatibleBinding("org.foss.upstream", mastodonGitHubSha256)?.repo
+            )
+            assertTrue(prefsB.readIncompatibleRepoSignaturesSafe().isEmpty())
+
+            // Case 3: When NO active F-Droid repo matches, stale harvested binding is removed
+            // without blacklisting custom or known_repos bindings.
+            val dirOrderC = File(tempDir, "order_fdroid_only").apply { mkdirs() }
+            File(dirOrderC, FDroidRepoConfig.ID_FDROID_OFFICIAL).apply { mkdirs() }
+                .let { File(it, "index-v1.json").writeText(resignedFDroidIndexJson, Charsets.UTF_8) }
+
+            val prefsC = Prefs(InMemoryPrefsBackend())
+            prefsC.setFDroidRepoEnabled(FDroidRepoConfig.ID_IZZYONDROID, false)
+            prefsC.setFDroidRepoEnabled(FDroidRepoConfig.ID_FDROID_OFFICIAL, true)
+            val managerC = RepoMappingManager(context = null, prefs = prefsC, gson = gson)
+            managerC.registerHarvestedRepo("org.foss.upstream", "https://github.com/foss/upstream-app")
+            managerC.setCustomBinding("org.foss.custom", RepoBinding(type = "gitlab", repo = "foss/custom-app"))
+            managerC.putKnownRepoForTest("org.foss.known", RepoBinding(type = "codeberg", repo = "foss/known-app"))
+
+            val repoC = IzzyOnDroidRepository(
+                context = null,
+                okHttpClient = offlineClient,
+                gson = gson,
+                prefs = prefsC,
+                repoMappingManager = managerC,
+                cacheDirectory = dirOrderC
+            )
+            repoC.updates(installedApps).first()
+
+            assertNull(managerC.getBinding("org.foss.upstream"))
+            assertEquals(
+                "foss/custom-app",
+                managerC.getCompatibleBinding("org.foss.custom", mastodonGitHubSha256)?.repo
+            )
+            assertEquals(
+                "foss/known-app",
+                managerC.getCompatibleBinding("org.foss.known", mastodonGitHubSha256)?.repo
+            )
+            assertTrue(prefsC.readIncompatibleRepoSignaturesSafe().isEmpty())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun prefsMigratesHistoricalIncompatibleRepoSignaturesExactlyOnce() {
+        val backend = InMemoryPrefsBackend()
+        // Simulate legacy app version having persisted unattributed blacklist entries
+        backend.putString(
+            "incompatibleRepoSignatures",
+            """{"org.foss.upstream":"github:foss/upstream-app|$mastodonGitHubSha256"}"""
+        )
+
+        // First initialization after upgrade runs the one-time migration and clears legacy entries
+        val migratedPrefs = Prefs(backend)
+        assertTrue(migratedPrefs.incompatibleRepoSignaturesMigrationV1Done.get())
+        assertTrue(migratedPrefs.readIncompatibleRepoSignaturesSafe().isEmpty())
+
+        // Verified apksig mismatch written AFTER migration must persist across restarts
+        val manager = RepoMappingManager(context = null, prefs = migratedPrefs, gson = Gson())
+        val mastodonBinding = RepoBinding(type = "github", repo = "mastodon/mastodon-android")
+        manager.markSignatureIncompatible("org.joinmastodon.android", mastodonBinding, mastodonPlaySha256)
+
+        // Simulate app restart with same persisted backend
+        val restartedPrefs = Prefs(backend)
+        val restartedManager = RepoMappingManager(context = null, prefs = restartedPrefs, gson = Gson())
+        assertTrue(
+            restartedManager.isSignatureIncompatible(
+                "org.joinmastodon.android",
+                mastodonBinding,
+                mastodonPlaySha256
+            )
+        )
+        assertEquals(1, restartedPrefs.readIncompatibleRepoSignaturesSafe().size)
     }
 
     @Test
