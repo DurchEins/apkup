@@ -1744,4 +1744,203 @@ class GitHubGitLabTest {
         val blockedResult = betaRepo.updates(listOf(app)).first()
         assertEquals("2.0.5", blockedResult.updates.single().version)
     }
+
+    @Test
+    fun testGitLabRelativeUploadLinksResolutionAndSecurity() {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val repo = GitLabRepository(
+            context = null,
+            okHttpClient = OkHttpClient(),
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        // 1. resolveSafeGitLabAssetUrl with repoPath (standard and nested subgroup)
+        assertEquals(
+            "https://gitlab.com/org/app/uploads/abc123/app-release.apk",
+            repo.resolveSafeGitLabAssetUrl(
+                rawUrl = "/uploads/abc123/app-release.apk",
+                expectedHost = "gitlab.com",
+                repoPath = "org/app"
+            )
+        )
+        assertEquals(
+            "https://gitlab.com/group/sub/app/uploads/abc123/app-release.apk?inline=false",
+            repo.resolveSafeGitLabAssetUrl(
+                rawUrl = "/uploads/abc123/app-release.apk?inline=false",
+                expectedHost = "gitlab.com",
+                repoPath = "/group/sub/app/"
+            )
+        )
+        // Must not double-prepend repoPath if path already starts with /<repoPath>/uploads/
+        assertEquals(
+            "https://gitlab.com/group/sub/app/uploads/abc123/app-release.apk",
+            repo.resolveSafeGitLabAssetUrl(
+                rawUrl = "/group/sub/app/uploads/abc123/app-release.apk",
+                expectedHost = "gitlab.com",
+                repoPath = "group/sub/app"
+            )
+        )
+        // IPv6 host with brackets and repoPath
+        assertEquals(
+            "https://[fd00::1]:8443/group/sub/app/uploads/abc123/app-release.apk",
+            repo.resolveSafeGitLabAssetUrl(
+                rawUrl = "/uploads/abc123/app-release.apk",
+                expectedHost = "[fd00::1]",
+                allowLanHost = true,
+                expectedPort = 8443,
+                repoPath = "group/sub/app"
+            )
+        )
+
+        // Security rejections in resolveSafeGitLabAssetUrl
+        assertNull(repo.resolveSafeGitLabAssetUrl("/uploads/../../evil.apk", expectedHost = "gitlab.com", repoPath = "org/app"))
+        assertNull(repo.resolveSafeGitLabAssetUrl("/uploads/%2e%2e/evil.apk", expectedHost = "gitlab.com", repoPath = "org/app"))
+        assertNull(repo.resolveSafeGitLabAssetUrl("/uploads/abc\\evil.apk", expectedHost = "gitlab.com", repoPath = "org/app"))
+        assertNull(repo.resolveSafeGitLabAssetUrl("/uploads/abc/app.apk", expectedHost = "gitlab.com", repoPath = "org/../evil"))
+        assertNull(repo.resolveSafeGitLabAssetUrl("//evil.com/uploads/abc/app.apk", expectedHost = "gitlab.com", repoPath = "org/app"))
+        assertNull(repo.resolveSafeGitLabAssetUrl("http://gitlab.com/org/app/uploads/abc/app.apk", expectedHost = "gitlab.com", repoPath = "org/app"))
+
+        // 2. extractBestApkLink with project-relative Markdown upload links, nested subgroup, and ABI selection
+        val multiAbiRelativeRelease = GitLabReleaseDto(
+            tag_name = "v3.0.0",
+            description = """
+                Release assets:
+                - [app-armeabi-v7a.apk](/uploads/1111/app-armeabi-v7a.apk)
+                - [app-arm64-v8a.apk](/uploads/2222/app-arm64-v8a.apk?inline=false)
+                - [app-x86_64.apk](/group/sub/app/uploads/3333/app-x86_64.apk)
+            """.trimIndent(),
+            assets = GitLabAssetsDto(count = 0, links = emptyList())
+        )
+        val bestArm64 = repo.extractBestApkLink(
+            release = multiAbiRelativeRelease,
+            expectedHost = "gitlab.com",
+            supportedAbis = arrayOf("arm64-v8a", "armeabi-v7a"),
+            repoPath = "group/sub/app"
+        )
+        assertNotNull(bestArm64)
+        assertEquals("app-arm64-v8a.apk", bestArm64?.name)
+        assertEquals(
+            "https://gitlab.com/group/sub/app/uploads/2222/app-arm64-v8a.apk?inline=false",
+            bestArm64?.direct_asset_url
+        )
+
+        // Missing repoPath must NOT produce an invalid host-root URL for relative /uploads/ links
+        assertNull(
+            repo.extractBestApkLink(
+                release = multiAbiRelativeRelease,
+                expectedHost = "gitlab.com",
+                supportedAbis = arrayOf("arm64-v8a"),
+                repoPath = null
+            )
+        )
+
+        // Deduplication when both absolute and relative links reference the exact same upload
+        val duplicateRelease = GitLabReleaseDto(
+            tag_name = "v3.0.1",
+            description = """
+                - [app-arm64-v8a.apk](https://gitlab.com/org/app/uploads/hash/app-arm64-v8a.apk)
+                - [app-arm64-v8a.apk](/uploads/hash/app-arm64-v8a.apk)
+            """.trimIndent(),
+            assets = GitLabAssetsDto(count = 0, links = emptyList())
+        )
+        val deduped = repo.extractBestApkLink(
+            release = duplicateRelease,
+            expectedHost = "gitlab.com",
+            supportedAbis = arrayOf("arm64-v8a"),
+            repoPath = "org/app"
+        )
+        assertNotNull(deduped)
+        assertEquals("https://gitlab.com/org/app/uploads/hash/app-arm64-v8a.apk", deduped?.direct_asset_url)
+
+        // Unsafe Markdown links must all be rejected (traversal, scheme-relative, http downgrade, foreign host HIGH-05)
+        val unsafeMarkdownRelease = GitLabReleaseDto(
+            tag_name = "v3.0.2",
+            description = """
+                - [traversal1.apk](/uploads/../../evil.apk)
+                - [traversal2.apk](/uploads/%2e%2e/evil.apk)
+                - [backslash.apk](/uploads/abc\evil.apk)
+                - [scheme-rel.apk](//evil.com/uploads/abc/app.apk)
+                - [http.apk](http://gitlab.com/org/app/uploads/abc/app.apk)
+                - [foreign.apk](https://evil.example.org/org/app/uploads/abc/app.apk)
+                - [other-project.apk](/other/project/uploads/abc/app.apk)
+            """.trimIndent(),
+            assets = GitLabAssetsDto(count = 0, links = emptyList())
+        )
+        assertNull(
+            repo.extractBestApkLink(
+                release = unsafeMarkdownRelease,
+                expectedHost = "gitlab.com",
+                supportedAbis = arrayOf("arm64-v8a"),
+                repoPath = "org/app"
+            )
+        )
+    }
+
+    @Test
+    fun testGitLabUpdatesEndToEndWithRelativeMarkdownUploadLink() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding(
+            "org.gl.relative",
+            RepoBinding(type = "gitlab", repo = "group/sub/app", host = "gitlab.com")
+        )
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val body = """
+                    [
+                      {
+                        "name": "v2.5.0",
+                        "tag_name": "v2.5.0",
+                        "description": "Drag-and-drop APK upload: [app-universal-release.apk](/uploads/deadbeef1234/app-universal-release.apk)",
+                        "released_at": "2026-12-10T10:00:00Z",
+                        "assets": {
+                          "count": 0,
+                          "links": []
+                        }
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val repo = GitLabRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+        val result = repo.updates(
+            listOf(
+                AppInstalled(
+                    name = "RelativeGL",
+                    packageName = "org.gl.relative",
+                    version = "1.0.0",
+                    versionCode = 1L
+                )
+            )
+        ).first()
+
+        assertEquals(0, result.failedRequests)
+        assertEquals(1, result.successfulRequests)
+        assertEquals(1, result.updates.size)
+        val update = result.updates.single()
+        assertEquals("2.5.0", update.version)
+        val link = update.link as Link.Url
+        assertEquals(
+            "https://gitlab.com/group/sub/app/uploads/deadbeef1234/app-universal-release.apk",
+            link.link
+        )
+    }
 }
