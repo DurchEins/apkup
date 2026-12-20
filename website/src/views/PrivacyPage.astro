@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import StatusCell from '../components/StatusCell.astro';
 import { SITE } from '../data/content';
 import { DEFAULT_LOCALE, getTranslations, type Locale } from '../i18n';
 
@@ -26,13 +27,17 @@ const p = t.privacyPage;
       <div class="privacy-cards">
         <article class="priv-card priv-summary-grid">
           <div>
-            <span class="pill-badge pill-green mono">{p.onDeviceBadge}</span>
+            <h2 class="pill-badge pill-green mono">
+              <StatusCell text={p.onDeviceBadge} lang={lang} decorativeOnly />
+            </h2>
             <ul>
               {p.onDeviceItems.map((item) => <li>{item}</li>)}
             </ul>
           </div>
           <div>
-            <span class="pill-badge pill-amber mono">{p.neverSentBadge}</span>
+            <h2 class="pill-badge pill-amber mono">
+              <StatusCell text={p.neverSentBadge} lang={lang} decorativeOnly />
+            </h2>
             <ul>
               {p.neverSentItems.map((item) => <li>{item}</li>)}
             </ul>
@@ -97,10 +102,14 @@ const p = t.privacyPage;
     word-break: break-word;
   }
 
-  .priv-card h2 {
+  .priv-card:not(.priv-summary-grid) h2 {
     margin: 0 0 12px;
     font-size: 1.25rem;
     font-weight: 800;
+  }
+
+  .priv-summary-grid h2.pill-badge {
+    margin: 0;
   }
 
   .priv-card ul {
