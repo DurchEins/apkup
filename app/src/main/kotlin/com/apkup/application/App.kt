@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import androidx.work.WorkManager
+import coil3.ComponentRegistry
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -13,6 +14,8 @@ import com.apkup.appfunctions.AgentServiceComponentController
 import com.apkup.di.mainModule
 import com.apkup.prefs.Prefs
 import com.apkup.prefs.PrefsBackend
+import com.apkup.util.AppIconFetcher
+import com.apkup.util.AppIconKeyer
 import com.apkup.util.AppLifecycleTracker
 import com.apkup.util.AppLocaleManager
 import com.apkup.util.DownloadStorageManager
@@ -101,10 +104,23 @@ class App : Application(), SingletonImageLoader.Factory, KoinComponent {
 
     override fun newImageLoader(context: PlatformContext) = ImageLoader
         .Builder(this)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient })) }
+        .components {
+            registerImageLoaderComponents(
+                callFactory = { imageHttpClient }
+            )
+        }
         .build()
 
     internal companion object {
+        fun ComponentRegistry.Builder.registerImageLoaderComponents(
+            callFactory: () -> okhttp3.Call.Factory,
+            appIconKeyer: AppIconKeyer = AppIconKeyer(),
+            appIconFetcherFactory: AppIconFetcher.Factory = AppIconFetcher.Factory()
+        ) {
+            add(OkHttpNetworkFetcherFactory(callFactory = callFactory))
+            add(appIconKeyer)
+            add(appIconFetcherFactory)
+        }
         fun launchAsyncStartupTasks(
             scope: CoroutineScope,
             context: Context,
