@@ -24,7 +24,6 @@ run('git', [
   'docs/',
   'website/src/data/wiki/',
   'website/public/',
-  'gitbook/',
   '.github/assets/github-sponsors-button.svg',
   'README.md',
 ]);

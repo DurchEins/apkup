@@ -1,9 +1,0 @@
-- tag: feature
-  label: Feature
-  color: purple
-- tag: patch
-  label: Patch
-  color: blue
-- tag: major
-  label: Major
-  color: orange
