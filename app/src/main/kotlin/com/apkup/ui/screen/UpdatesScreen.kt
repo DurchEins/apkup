@@ -312,15 +312,36 @@ private val RELEASE_DATE_TIME_FORMATTERS = listOf(
 	java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
 )
 
+private data class ReleaseDateSortEntry(
+	val update: AppUpdate,
+	val releaseDateMillis: Long,
+	val sortName: String
+)
+
+private fun matchesReleaseDateFormatter(
+	formatter: java.time.format.DateTimeFormatter,
+	text: String
+): Boolean {
+	val position = java.text.ParsePosition(0)
+	return formatter.parseUnresolved(text, position) != null &&
+		position.errorIndex < 0 &&
+		position.index == text.length
+}
+
 internal fun parseReleaseDateMillis(raw: String): Long {
 	val trimmed = raw.trim()
 	if (trimmed.isEmpty()) return 0L
 	trimmed.toLongOrNull()?.let { numeric ->
 		return if (numeric > 1_000_000_000_000L) numeric else numeric * 1_000L
 	}
-	runCatching { return java.time.Instant.parse(trimmed).toEpochMilli() }
-	runCatching { return java.time.OffsetDateTime.parse(trimmed).toInstant().toEpochMilli() }
+	if (matchesReleaseDateFormatter(java.time.format.DateTimeFormatter.ISO_INSTANT, trimmed)) {
+		runCatching { return java.time.Instant.parse(trimmed).toEpochMilli() }
+	}
+	if (matchesReleaseDateFormatter(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME, trimmed)) {
+		runCatching { return java.time.OffsetDateTime.parse(trimmed).toInstant().toEpochMilli() }
+	}
 	for (formatter in RELEASE_DATE_TIME_FORMATTERS) {
+		if (!matchesReleaseDateFormatter(formatter, trimmed)) continue
 		runCatching {
 			return java.time.LocalDateTime.parse(trimmed, formatter)
 				.atZone(java.time.ZoneOffset.UTC)
@@ -329,6 +350,7 @@ internal fun parseReleaseDateMillis(raw: String): Long {
 		}
 	}
 	for (formatter in RELEASE_DATE_FORMATTERS) {
+		if (!matchesReleaseDateFormatter(formatter, trimmed)) continue
 		runCatching {
 			return java.time.LocalDate.parse(trimmed, formatter)
 				.atStartOfDay(java.time.ZoneOffset.UTC)
@@ -389,10 +411,19 @@ internal fun filterAndSortUpdates(
 			compareBy<AppUpdate> { it.source.name.lowercase() }
 				.thenBy { sortName(it) }
 		)
-		UpdatesSortOrder.RELEASE_DATE -> byQuery.sortedWith(
-			compareByDescending<AppUpdate> { effectiveReleaseDateMillis(it) }
-				.thenBy { sortName(it) }
-		)
+		UpdatesSortOrder.RELEASE_DATE -> byQuery
+			.map { update ->
+				ReleaseDateSortEntry(
+					update = update,
+					releaseDateMillis = effectiveReleaseDateMillis(update),
+					sortName = sortName(update)
+				)
+			}
+			.sortedWith(
+				compareByDescending<ReleaseDateSortEntry> { it.releaseDateMillis }
+					.thenBy { it.sortName }
+			)
+			.map { it.update }
 	}
 }
 
