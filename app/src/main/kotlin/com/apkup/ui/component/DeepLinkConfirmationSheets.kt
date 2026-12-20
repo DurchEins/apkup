@@ -107,6 +107,7 @@ fun DeepLinkActionSheetHost(
             )
         }
         is DeepLinkAction.Invalid,
+        is DeepLinkAction.NavigateScreen,
         DeepLinkAction.OpenApp -> Unit
     }
 }
