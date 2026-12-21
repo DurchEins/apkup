@@ -69,7 +69,9 @@ class AutomationInstallPreflight(
     suspend fun checkSingleInstall(): InstallPreflightResult {
         val silentConfigured = runCatching { isSilentInstallerConfiguredProvider() }.getOrDefault(false)
         val silentReady = if (silentConfigured) {
-            runCatching { isSilentInstallerReadyProvider() }.getOrDefault(false)
+            runCatching { isSilentInstallerReadyProvider() }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                .getOrDefault(false)
         } else {
             false
         }
@@ -108,7 +110,9 @@ class AutomationInstallPreflight(
                 message = "Batch installation requires Shizuku or Root installer to be enabled in ApkUp settings."
             )
         }
-        val silentReady = runCatching { isSilentInstallerReadyProvider() }.getOrDefault(false)
+        val silentReady = runCatching { isSilentInstallerReadyProvider() }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            .getOrDefault(false)
         return if (silentReady) {
             InstallPreflightResult.ReadySilent()
         } else {

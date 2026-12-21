@@ -126,9 +126,11 @@ class UpdatesViewModel(
 		val onSkipProtected: (() -> Unit)? = null
 	)
 
-	private val _pendingPlayIntegrityGuard = MutableStateFlow<PendingPlayIntegrityGuard?>(null)
+	private val playIntegrityGuardLock = Any()
+	private var pendingPlayIntegrityGuard: PendingPlayIntegrityGuard? = null
 	private val _playIntegrityGuardPrompt = MutableStateFlow<PlayIntegrityGuardPrompt?>(null)
 	val playIntegrityGuardPrompt: StateFlow<PlayIntegrityGuardPrompt?> = _playIntegrityGuardPrompt.asStateFlow()
+	private val refreshJobLock = Any()
 
 	private val _readyUpdateIds = MutableStateFlow<Set<Int>>(emptySet())
 	val readyUpdateIds: StateFlow<Set<Int>> = _readyUpdateIds.asStateFlow()
@@ -513,21 +515,21 @@ class UpdatesViewModel(
 		_batchSafetyWarning.value = null
 	}
 
-	private fun showPlayIntegrityGuardIfIdle(pending: PendingPlayIntegrityGuard): Boolean {
-		if (!_pendingPlayIntegrityGuard.compareAndSet(null, pending)) return false
-		_playIntegrityGuardPrompt.value = pending.prompt
-		return true
-	}
-
-	private fun consumePendingPlayIntegrityGuard(): PendingPlayIntegrityGuard? {
-		while (true) {
-			val current = _pendingPlayIntegrityGuard.value ?: return null
-			if (_pendingPlayIntegrityGuard.compareAndSet(current, null)) {
-				_playIntegrityGuardPrompt.value = null
-				return current
-			}
+	private fun showPlayIntegrityGuardIfIdle(pending: PendingPlayIntegrityGuard): Boolean =
+		synchronized(playIntegrityGuardLock) {
+			if (pendingPlayIntegrityGuard != null) return false
+			pendingPlayIntegrityGuard = pending
+			_playIntegrityGuardPrompt.value = pending.prompt
+			true
 		}
-	}
+
+	private fun consumePendingPlayIntegrityGuard(): PendingPlayIntegrityGuard? =
+		synchronized(playIntegrityGuardLock) {
+			val current = pendingPlayIntegrityGuard ?: return null
+			pendingPlayIntegrityGuard = null
+			_playIntegrityGuardPrompt.value = null
+			current
+		}
 
 	fun confirmPlayIntegrityProceedAll() {
 		val pending = consumePendingPlayIntegrityGuard() ?: return
@@ -670,17 +672,17 @@ class UpdatesViewModel(
 
 	fun state(): StateFlow<UpdatesUiState> = state
 
-	@Synchronized
 	fun beginRefresh() {
-		updateCheckJob?.cancel()
-		updateCheckJob = null
+		synchronized(refreshJobLock) {
+			updateCheckJob?.cancel()
+			updateCheckJob = null
+		}
 		resetCheckEmissionTracking()
 		retainedUpdatesDuringCheck = rawLatestUpdates.ifEmpty { state.value.updates() }
 		state.value = updateCheckLoadingState(state.value)
 		appContext?.let { com.apkup.widget.UpdatesWidgetProvider.notifyWidgetDataChanged(it, isChecking = true) }
 	}
 
-	@Synchronized
 	fun restoreCacheImmediately(
 		installedAppsSnapshot: Result<List<AppInstalled>>? = null
 	): Boolean {
@@ -700,7 +702,6 @@ class UpdatesViewModel(
 		return true
 	}
 
-	@Synchronized
 	fun loadCachedOrRefresh(
 		installedAppsSnapshot: Result<List<AppInstalled>>? = null
 	): Job {
@@ -746,7 +747,6 @@ class UpdatesViewModel(
 		return refresh(load = true, installedAppsSnapshot = installedAppsSnapshot)
 	}
 
-	@Synchronized
 	fun refresh(
 		load: Boolean = true,
 		installedAppsSnapshot: Result<List<AppInstalled>>? = null,
@@ -775,7 +775,10 @@ class UpdatesViewModel(
 			}
 		}
 		if (load) beginRefresh() else {
-			updateCheckJob?.cancel()
+			synchronized(refreshJobLock) {
+				updateCheckJob?.cancel()
+				updateCheckJob = null
+			}
 			resetCheckEmissionTracking()
 			retainedUpdatesDuringCheck = rawLatestUpdates.ifEmpty { state.value.updates() }
 		}
@@ -793,7 +796,11 @@ class UpdatesViewModel(
 					}
 				}
 			}
-		}.also { updateCheckJob = it }
+		}.also { job ->
+			synchronized(refreshJobLock) {
+				updateCheckJob = job
+			}
+		}
 	}
 
 	fun refreshReadyUpdateIds() {

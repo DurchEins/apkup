@@ -937,14 +937,20 @@ class SessionInstaller internal constructor(
         onBinderChanged: () -> Unit
     ): () -> Unit = shizukuBridge.observeEvents(onPermissionResult, onBinderChanged)
 
-    private suspend fun ensureShizukuReadyAndAuthorized(): ShizukuAvailability = runCatching {
-        if (!shizukuBridge.pingBinder()) return@runCatching ShizukuAvailability.NOT_RUNNING
-        if (shizukuBridge.isPermissionGranted()) {
-            return@runCatching ShizukuAvailability.READY
+    private suspend fun ensureShizukuReadyAndAuthorized(): ShizukuAvailability = try {
+        if (!shizukuBridge.pingBinder()) {
+            ShizukuAvailability.NOT_RUNNING
+        } else if (shizukuBridge.isPermissionGranted()) {
+            ShizukuAvailability.READY
+        } else {
+            val granted = shizukuBridge.awaitPermissionResult(12_000L)
+            if (granted) ShizukuAvailability.READY else ShizukuAvailability.PERMISSION_DENIED
         }
-        val granted = shizukuBridge.awaitPermissionResult(12_000L)
-        if (granted) ShizukuAvailability.READY else ShizukuAvailability.PERMISSION_DENIED
-    }.getOrDefault(ShizukuAvailability.NOT_RUNNING)
+    } catch (ce: kotlinx.coroutines.CancellationException) {
+        throw ce
+    } catch (_: Throwable) {
+        ShizukuAvailability.NOT_RUNNING
+    }
 
     private inner class AndroidShizukuBridge : ShizukuBridge {
         override fun isPackageInstalled(): Boolean {

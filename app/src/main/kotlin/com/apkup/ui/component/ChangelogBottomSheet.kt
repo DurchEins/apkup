@@ -49,8 +49,13 @@ import androidx.compose.material3.Text
 import com.apkup.ui.component.rememberExpandedModalSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -139,38 +144,46 @@ fun ChangelogBottomSheet(
     val context = LocalContext.current
     val fallbackTitle = stringResource(R.string.changelog_title)
     val fallbackSubtitle = stringResource(R.string.changelog_menu_subtitle)
-    val changelogDoc = remember(context, fallbackTitle, fallbackSubtitle) {
-        val rawContent = loadChangelogContent(context)
-        val parsed = parseChangelogDocument(rawContent)
-        if (parsed.monthSections.isEmpty() && parsed.patchEntries.isEmpty() && parsed.featureEntries.isEmpty()) {
-            val isGerman = Locale.getDefault().language.lowercase(Locale.ROOT) == "de"
-            val defaultType = resolveBadgeType(BuildConfig.VERSION_NAME)
-            val fallbackEntry = ChangelogEntry(
-                icon = "•",
-                title = fallbackTitle,
-                description = fallbackSubtitle
-            )
-            ChangelogDocument(
-                featureEntries = listOf(fallbackEntry),
-                monthSections = listOf(
-                    ChangelogMonthSection(
-                        monthTitle = if (isGerman) "Aktuell" else "Current",
-                        releases = listOf(
-                            ChangelogRelease(
-                                date = "",
-                                version = BuildConfig.VERSION_NAME,
-                                badgeLabel = defaultBadgeLabel(defaultType, isGerman),
-                                badgeType = defaultType,
-                                entries = listOf(fallbackEntry)
+    val loadedDoc by produceState<ChangelogDocument?>(
+        initialValue = null,
+        context,
+        fallbackTitle,
+        fallbackSubtitle
+    ) {
+        value = withContext(Dispatchers.IO) {
+            val rawContent = loadChangelogContent(context)
+            val parsed = parseChangelogDocument(rawContent)
+            if (parsed.monthSections.isEmpty() && parsed.patchEntries.isEmpty() && parsed.featureEntries.isEmpty()) {
+                val isGerman = Locale.getDefault().language.lowercase(Locale.ROOT) == "de"
+                val defaultType = resolveBadgeType(BuildConfig.VERSION_NAME)
+                val fallbackEntry = ChangelogEntry(
+                    icon = "•",
+                    title = fallbackTitle,
+                    description = fallbackSubtitle
+                )
+                ChangelogDocument(
+                    featureEntries = listOf(fallbackEntry),
+                    monthSections = listOf(
+                        ChangelogMonthSection(
+                            monthTitle = if (isGerman) "Aktuell" else "Current",
+                            releases = listOf(
+                                ChangelogRelease(
+                                    date = "",
+                                    version = BuildConfig.VERSION_NAME,
+                                    badgeLabel = defaultBadgeLabel(defaultType, isGerman),
+                                    badgeType = defaultType,
+                                    entries = listOf(fallbackEntry)
+                                )
                             )
                         )
                     )
                 )
-            )
-        } else {
-            parsed
+            } else {
+                parsed
+            }
         }
     }
+    val changelogDoc = loadedDoc ?: ChangelogDocument()
 
     val expandedMonths = remember(changelogDoc.monthSections.size) {
         mutableStateMapOf<Int, Boolean>().apply {
@@ -465,7 +478,7 @@ private fun ChangelogPillBadge(
     val isReducedMotion = ApkUpTheme.isReducedMotion
     val isAccessibleBadge = ApkUpTheme.isAccessibleUi
     val animateBadgeSheen = !isReducedMotion && !isAccessibleBadge
-    val sheenProgress = if (animateBadgeSheen) {
+    val sheenProgressState = if (animateBadgeSheen) {
         val infiniteTransition = rememberInfiniteTransition(label = "changelog_badge_shimmer")
         infiniteTransition.animateFloat(
             initialValue = -0.6f,
@@ -479,9 +492,9 @@ private fun ChangelogPillBadge(
                 repeatMode = RepeatMode.Restart
             ),
             label = "shimmer_sweep"
-        ).value
+        )
     } else {
-        -1f
+        null
     }
 
     val peakAlpha = if (isLatest) 0.42f else 0.26f
@@ -489,23 +502,26 @@ private fun ChangelogPillBadge(
         shape = CircleShape,
         color = containerColor,
         border = if (isAccessibleBadge) BorderStroke(1.5.dp, contentColor.copy(alpha = 0.5f)) else null,
-        modifier = if (animateBadgeSheen && sheenProgress in -0.5f..1.5f) {
+        modifier = if (sheenProgressState != null) {
             Modifier
                 .clip(CircleShape)
                 .drawWithContent {
                     drawContent()
-                    val startX = size.width * sheenProgress
-                    drawRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = peakAlpha),
-                                Color.Transparent
-                            ),
-                            start = Offset(startX, 0f),
-                            end = Offset(startX + size.width * 0.48f, size.height)
+                    val sheenProgress = sheenProgressState.value
+                    if (sheenProgress in -0.5f..1.5f) {
+                        val startX = size.width * sheenProgress
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = peakAlpha),
+                                    Color.Transparent
+                                ),
+                                start = Offset(startX, 0f),
+                                end = Offset(startX + size.width * 0.48f, size.height)
+                            )
                         )
-                    )
+                    }
                 }
         } else {
             Modifier
@@ -521,6 +537,24 @@ private fun ChangelogPillBadge(
         )
     }
 }
+
+private val CHANGELOG_BANNER_BG_BRUSH = Brush.verticalGradient(
+    colors = listOf(
+        Color(0xFF11131A),
+        Color(0xFF151C30),
+        Color(0xFF1D2B53)
+    )
+)
+
+private val CHANGELOG_BANNER_GLOW_BRUSH = Brush.horizontalGradient(
+    colors = listOf(
+        Color(0xFF3B82F6).copy(alpha = 0.45f),
+        Color(0xFF10B981).copy(alpha = 0.65f),
+        Color(0xFFF59E0B).copy(alpha = 0.8f),
+        Color(0xFFEF4444).copy(alpha = 0.8f),
+        Color(0xFFA855F7).copy(alpha = 0.85f)
+    )
+)
 
 @Composable
 private fun ChangelogFeatureBannerCard(banner: ChangelogBanner) {
@@ -573,22 +607,8 @@ private fun ChangelogFeatureBannerCard(banner: ChangelogBanner) {
         }
         return
     }
-    val bgBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color(0xFF11131A),
-            Color(0xFF151C30),
-            Color(0xFF1D2B53)
-        )
-    )
-    val glowBorderBrush = Brush.horizontalGradient(
-        colors = listOf(
-            Color(0xFF3B82F6).copy(alpha = 0.45f),
-            Color(0xFF10B981).copy(alpha = 0.65f),
-            Color(0xFFF59E0B).copy(alpha = 0.8f),
-            Color(0xFFEF4444).copy(alpha = 0.8f),
-            Color(0xFFA855F7).copy(alpha = 0.85f)
-        )
-    )
+    val bgBrush = CHANGELOG_BANNER_BG_BRUSH
+    val glowBorderBrush = CHANGELOG_BANNER_GLOW_BRUSH
 
     Box(
         modifier = Modifier
@@ -735,8 +755,9 @@ private fun ChangelogBulletRow(
                     isSideNote -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f)
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
-                Text(
-                    text = buildAnnotatedString {
+                val currentOnLinkClick by rememberUpdatedState(onLinkClick)
+                val annotatedDescription = remember(entry.description, baseBodyColor, linkStyle) {
+                    buildAnnotatedString {
                         val desc = entry.description
                         var cursor = 0
                         for (match in CHANGELOG_LINK_REGEX.findAll(desc)) {
@@ -751,7 +772,7 @@ private fun ChangelogBulletRow(
                                 androidx.compose.ui.text.LinkAnnotation.Clickable(
                                     tag = target,
                                     styles = linkStyle
-                                ) { onLinkClick(target) }
+                                ) { currentOnLinkClick(target) }
                             )
                             append(label)
                             pop()
@@ -762,7 +783,10 @@ private fun ChangelogBulletRow(
                                 append(desc.substring(cursor))
                             }
                         }
-                    },
+                    }
+                }
+                Text(
+                    text = annotatedDescription,
                     style = if (isSideNote) {
                         MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp)
                     } else {

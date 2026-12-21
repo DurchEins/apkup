@@ -121,6 +121,7 @@ fun Context.openAppInPlayStore(packageName: String) {
     if (!ApkIntegrityVerifier.isValidPackageName(packageName)) return
     runCatching {
         val intent = Intent(Intent.ACTION_VIEW, "market://details?id=$packageName".toUri()).apply {
+            setPackage("com.android.vending")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         startActivity(intent)

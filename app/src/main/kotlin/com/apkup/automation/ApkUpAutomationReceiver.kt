@@ -18,14 +18,17 @@ import com.apkup.repository.UpdatesRepository
 import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.worker.ShizukuAutoUpdateWorker
 import com.apkup.worker.UpdatesWorker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Explicit BroadcastReceiver for Tasker, MacroDroid, Automate, and Home Assistant Companion.
@@ -38,27 +41,21 @@ class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
     companion object {
         private const val TAG = "ApkUpAutomationReceiver"
         internal const val PREFLIGHT_TIMEOUT_MS = 2_500L
+        private const val BROADCAST_FINISH_TIMEOUT_MS = 8_000L
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent == null) return
         val appContext = context.applicationContext
-        val policy = runCatching { get<AgentAutomationPolicy>() }.getOrNull() ?: return
-        val updatesRepository = runCatching { get<UpdatesRepository>() }.getOrNull() ?: return
-        val prefs = runCatching { get<Prefs>() }.getOrNull() ?: return
-
         val action = intent.action
         val packageName = intent.getStringExtra(ApkUpAutomationContract.EXTRA_PACKAGE_NAME)
         val ordered = isOrderedBroadcast
         val pendingResult = goAsync()
 
-        val isInstallAction = action == ApkUpAutomationContract.ACTION_INSTALL_UPDATE ||
-            action == ApkUpAutomationContract.ACTION_INSTALL_ALL_UPDATES
-        val policyAllowsInstall = policy.isBroadcastAutomationEnabled() && policy.isInstallOnCommandAllowed()
-        val hasValidPackageArg = action != ApkUpAutomationContract.ACTION_INSTALL_UPDATE ||
-            ApkIntegrityVerifier.isValidPackageName(packageName?.trim().orEmpty())
-
         if (pendingResult == null) {
+            val policy = runCatching { get<AgentAutomationPolicy>() }.getOrNull() ?: return
+            val updatesRepository = runCatching { get<UpdatesRepository>() }.getOrNull() ?: return
+            val prefs = runCatching { get<Prefs>() }.getOrNull() ?: return
             val result = buildDispatcher(
                 appContext = appContext,
                 policy = policy,
@@ -73,14 +70,49 @@ class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
             return
         }
 
-        val preflight = if (isInstallAction) {
-            runCatching { get<AutomationInstallPreflight>() }.getOrNull()
-        } else {
-            null
+        val finished = AtomicBoolean(false)
+        fun finishOnce() {
+            if (finished.compareAndSet(false, true)) {
+                runCatching { pendingResult.finish() }
+            }
         }
 
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        val broadcastScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val timeoutJob = broadcastScope.launch {
+            delay(BROADCAST_FINISH_TIMEOUT_MS)
+            if (finished.compareAndSet(false, true)) {
+                runCatching { Log.w(TAG, "Automation broadcast timed out before completion") }
+                if (ordered) {
+                    val fallback = AutomationDispatchResult(
+                        resultCode = ApkUpAutomationContract.RESULT_INSTALLER_NOT_READY,
+                        status = ApkUpAutomationContract.STATUS_INSTALLER_NOT_READY,
+                        message = "Timed out processing automation broadcast."
+                    )
+                    val (payloadJson, extras) = buildResultPayload(fallback)
+                    runCatching { pendingResult.setResult(fallback.resultCode, payloadJson, extras) }
+                }
+                runCatching { pendingResult.finish() }
+            }
+        }
+
+        broadcastScope.launch {
             try {
+                val policy = runCatching { get<AgentAutomationPolicy>() }.getOrNull() ?: return@launch
+                val updatesRepository = runCatching { get<UpdatesRepository>() }.getOrNull() ?: return@launch
+                val prefs = runCatching { get<Prefs>() }.getOrNull() ?: return@launch
+
+                val isInstallAction = action == ApkUpAutomationContract.ACTION_INSTALL_UPDATE ||
+                    action == ApkUpAutomationContract.ACTION_INSTALL_ALL_UPDATES
+                val policyAllowsInstall = policy.isBroadcastAutomationEnabled() && policy.isInstallOnCommandAllowed()
+                val hasValidPackageArg = action != ApkUpAutomationContract.ACTION_INSTALL_UPDATE ||
+                    ApkIntegrityVerifier.isValidPackageName(packageName?.trim().orEmpty())
+
+                val preflight = if (isInstallAction) {
+                    runCatching { get<AutomationInstallPreflight>() }.getOrNull()
+                } else {
+                    null
+                }
+
                 val installedApps = if (
                     action == ApkUpAutomationContract.ACTION_GET_STATUS &&
                     policy.isBroadcastReadCheckAllowed()
@@ -132,13 +164,15 @@ class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
                         )
                     }
                 ).dispatch(action, packageName)
-                if (ordered) {
+                if (ordered && !finished.get()) {
                     val (payloadJson, extras) = buildResultPayload(result)
                     pendingResult.setResult(result.resultCode, payloadJson, extras)
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (t: Throwable) {
                 runCatching { Log.w(TAG, "Async automation broadcast failed: ${t.message}") }
-                if (ordered) {
+                if (ordered && !finished.get()) {
                     val fallback = AutomationDispatchResult(
                         resultCode = ApkUpAutomationContract.RESULT_INSTALLER_NOT_READY,
                         status = ApkUpAutomationContract.STATUS_INSTALLER_NOT_READY,
@@ -148,7 +182,8 @@ class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
                     pendingResult.setResult(fallback.resultCode, payloadJson, extras)
                 }
             } finally {
-                pendingResult.finish()
+                timeoutJob.cancel()
+                finishOnce()
             }
         }
     }
