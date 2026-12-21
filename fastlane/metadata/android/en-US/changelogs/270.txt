@@ -1,4 +1,4 @@
 New in ApkUp v1.52.0:
-✨ Opt-in AI Agents (AppFunctions), Tasker/MacroDroid automation, 4 launcher shortcuts & Smart Auto-Updates (protect open/recent apps + chunked 20+ app batches)
-🛡️ Structured package-conflict & self-update error UI, v3/v3.1 key-rotation fix, 4 MiB manifest support & hardened forge/F-Droid parsers
-⚡ Cached app icons, single-pass F-Droid hashing, event-driven download queue, async widget refreshes & accessible website improvements
+✨ Open-App & Recents deferral for Smart Auto-Updates (plus chunked 20+ app batches), 4 launcher shortcuts & opt-in AI Agents / Tasker automation
+🛡️ Play Integrity (Pairip) & Shizuku-offline safeguard, structured conflict & self-update error dialogs, v3/v3.1 key-rotation fix & 4 MiB manifest support
+⚡ Cached app icons, single-pass F-Droid hashing, event-driven download queue, async widget & changelog loading, plus WCAG & reduced-motion upgrades
