@@ -1419,6 +1419,27 @@ class Prefs(
         }
     }
 
+    fun clearIncompatibleVersion(packageName: String, versionCode: Long) {
+        if (!isVersionMarkedIncompatible(packageName, versionCode)) return
+        synchronized(lock) {
+            val pkg = packageName.trim()
+            if (pkg.isBlank() || versionCode <= 0L) return@synchronized
+            val key = "$pkg:$versionCode"
+            val current = runCatching { incompatibleVersionKeys.get() }.getOrDefault(emptyList())
+            val updated = current.filterNot { it == key }
+            if (updated.size != current.size) {
+                incompatibleVersionKeys.put(updated)
+            }
+        }
+    }
+
+    fun clearAllIncompatibleVersions() = synchronized(lock) {
+        val current = runCatching { incompatibleVersionKeys.get() }.getOrDefault(emptyList())
+        if (current.isNotEmpty()) {
+            incompatibleVersionKeys.put(emptyList())
+        }
+    }
+
     fun readPendingExternalUpdatesSafe(): Map<String, com.apkup.util.ExternalUpdateTracker.PendingExternalUpdate> {
         cachedPendingExternalUpdates?.let { return it }
         return synchronized(lock) {

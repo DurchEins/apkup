@@ -75,7 +75,8 @@ internal class ShizukuAutoUpdateRunner(
     private val pairipProtectedChecker: (String, List<File>) -> Boolean = { pkg, staged ->
         (context != null && com.apkup.util.PlayIntegrityProtectionDetector.isInstalledAppPairipProtected(context, pkg)) ||
             com.apkup.util.PlayIntegrityProtectionDetector.hasPairipProtection(staged)
-    }
+    },
+    private val compatibilityCheckerOverride: ((File) -> com.apkup.util.ApkCompatibilityResult)? = null
 ) {
     companion object {
         private const val TAG = "ShizukuAutoUpdateRunner"
@@ -208,21 +209,33 @@ internal class ShizukuAutoUpdateRunner(
                     continue
                 }
 
-                if (context != null) {
-                    val compat = com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
-                        context = context,
-                        target = if (readyFiles.size == 1) readyFiles.first() else stagingDir
-                    )
-                    if (!compat.isCompatible) {
-                        prefs.markVersionIncompatible(update.packageName, update.versionCode)
-                        AppJournal.record(
-                            "Compatibility",
-                            "Auto-update blocked incompatible APK for ${update.packageName} v${update.version}: ${compat.failureReason}"
+                val compatTarget = if (readyFiles.size == 1) readyFiles.first() else stagingDir
+                val compat = compatibilityCheckerOverride?.invoke(compatTarget)
+                    ?: context?.let {
+                        com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
+                            context = it,
+                            target = compatTarget
                         )
-                        runCatching { stagingDir.deleteRecursively() }
-                        continue
                     }
+                if (compat != null && !compat.isCompatible) {
+                    if (compat.isPermanentDeviceIncompatibility) {
+                        prefs.markVersionIncompatible(update.packageName, update.versionCode)
+                    }
+                    val isUnreadableArchive =
+                        compat.failureReason == com.apkup.util.ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE
+                    AppJournal.record(
+                        if (isUnreadableArchive) "Security" else "Compatibility",
+                        if (isUnreadableArchive) {
+                            "Auto-update skipped unreadable APK archive for ${update.packageName} v${update.version}: ${compat.failureReason}"
+                        } else {
+                            "Auto-update blocked incompatible APK for ${update.packageName} v${update.version}: ${compat.failureReason}"
+                        }
+                    )
+                    runCatching { stagingDir.deleteRecursively() }
+                    continue
+                }
 
+                if (context != null) {
                     val sigCheck = ApkSignatureVerifier.verifyApkFilesAgainstInstalled(
                         context = context,
                         packageName = update.packageName,

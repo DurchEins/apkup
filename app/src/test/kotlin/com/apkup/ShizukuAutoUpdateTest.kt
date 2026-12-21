@@ -505,6 +505,115 @@ class ShizukuAutoUpdateTest {
         }
     }
 
+    @Test
+    fun `runner skips UNREADABLE_ARCHIVE without permanent lock while permanently locking MIN_SDK_TOO_HIGH and NO_MATCHING_ABI`() = runBlocking {
+        val tempDir = Files.createTempDirectory("apkup_auto_update_compat_test").toFile()
+        try {
+            val prefs = Prefs(InMemoryPrefsBackend()).apply {
+                useShizukuInstaller.put(true)
+                autoInstallUpdates.put(true)
+            }
+            val okHttp = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body("fake-apk".toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                        .build()
+                }
+                .build()
+            val downloader = Downloader(okHttp, okHttp)
+            val apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L)
+            val installedPackages = mutableListOf<String>()
+            val bridge = TestShizukuBridge(
+                ready = true,
+                installHandler = { pkg ->
+                    installedPackages += pkg
+                    true
+                }
+            )
+            val installer = SessionInstaller(
+                context = null,
+                installLog = InstallLog(),
+                prefs = prefs,
+                shizukuBridgeOverride = bridge
+            )
+            val notification = RecordingAutoUpdateNotifier()
+
+            val unreadableUpdate = AppUpdate(
+                "Unreadable App", "org.compat.unreadable", "2.0", "1.0", 20L, 10L,
+                GitHubSource, Link.Url("https://releases.example.org/unreadable.apk"), id = 601
+            )
+            val minSdkUpdate = AppUpdate(
+                "MinSdk App", "org.compat.minsdk", "2.0", "1.0", 21L, 10L,
+                GitHubSource, Link.Url("https://releases.example.org/minsdk.apk"), id = 602
+            )
+            val abiUpdate = AppUpdate(
+                "Abi App", "org.compat.abi", "2.0", "1.0", 22L, 10L,
+                GitHubSource, Link.Url("https://releases.example.org/abi.apk"), id = 603
+            )
+
+            var unreadableShouldPass = false
+            val runner = ShizukuAutoUpdateRunner(
+                storageBaseDir = tempDir,
+                prefs = prefs,
+                downloader = downloader,
+                apkMirrorResolver = apkMirrorResolver,
+                installer = installer,
+                notification = notification,
+                compatibilityCheckerOverride = { target ->
+                    val path = target.absolutePath
+                    when {
+                        path.contains("download_staging_601") -> if (unreadableShouldPass) {
+                            com.apkup.util.ApkCompatibilityResult(isCompatible = true)
+                        } else {
+                            com.apkup.util.ApkCompatibilityResult(
+                                isCompatible = false,
+                                failureReason = com.apkup.util.ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE
+                            )
+                        }
+                        path.contains("download_staging_602") -> com.apkup.util.ApkCompatibilityResult(
+                            isCompatible = false,
+                            failureReason = com.apkup.util.ApkCompatibilityResult.FailureReason.MIN_SDK_TOO_HIGH,
+                            requiredMinSdk = 36
+                        )
+                        else -> com.apkup.util.ApkCompatibilityResult(
+                            isCompatible = false,
+                            failureReason = com.apkup.util.ApkCompatibilityResult.FailureReason.NO_MATCHING_ABI,
+                            apkAbis = setOf("x86_64")
+                        )
+                    }
+                }
+            )
+
+            val firstSummary = runner.execute(listOf(unreadableUpdate, minSdkUpdate, abiUpdate))
+            assertTrue(firstSummary.updatedPackages.isEmpty())
+            assertTrue(firstSummary.manualRequiredPackages.isEmpty())
+            assertTrue(installedPackages.isEmpty())
+
+            // Staging directories were deleted for all failed compatibility checks
+            assertFalse(downloader.hasReadyCachedApk(tempDir, 601, 20L))
+            assertFalse(downloader.hasReadyCachedApk(tempDir, 602, 21L))
+            assertFalse(downloader.hasReadyCachedApk(tempDir, 603, 22L))
+
+            // Only MIN_SDK_TOO_HIGH and NO_MATCHING_ABI are permanently locked; UNREADABLE_ARCHIVE is not
+            assertFalse(prefs.isVersionMarkedIncompatible("org.compat.unreadable", 20L))
+            assertTrue(prefs.isVersionMarkedIncompatible("org.compat.minsdk", 21L))
+            assertTrue(prefs.isVersionMarkedIncompatible("org.compat.abi", 22L))
+
+            // On a subsequent run, UNREADABLE_ARCHIVE is retried and succeeds once the archive is readable,
+            // while permanently locked versions remain skipped
+            unreadableShouldPass = true
+            val secondSummary = runner.execute(listOf(unreadableUpdate, minSdkUpdate, abiUpdate))
+            assertEquals(listOf("org.compat.unreadable"), secondSummary.updatedPackages)
+            assertEquals(listOf("org.compat.unreadable"), installedPackages)
+        } finally {
+            runCatching { tempDir.deleteRecursively() }
+        }
+    }
+
     private class RecordingAutoUpdateNotifier : AutoUpdateNotifier {
         var lastStandardUpdateCount: Int? = null
         var lastSummaryUpdated: List<String>? = null
