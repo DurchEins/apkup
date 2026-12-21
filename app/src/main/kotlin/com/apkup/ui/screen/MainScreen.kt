@@ -52,7 +52,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -128,6 +127,7 @@ import com.apkup.BuildConfig
 import com.apkup.R
 import com.apkup.data.ui.Screen
 import com.apkup.data.ui.UpdatesUiState
+import com.apkup.ui.component.ApkUpAlertDialog
 import com.apkup.ui.component.ChangelogBottomSheet
 import com.apkup.ui.component.DeepLinkActionSheetHost
 import com.apkup.ui.component.InstallPermissionDialog
@@ -135,6 +135,7 @@ import com.apkup.ui.component.SelfUpdateDialog
 import com.apkup.ui.component.SupportCommunityBottomSheet
 import com.apkup.ui.component.SupportLinks
 import com.apkup.ui.component.SupportReminderDialog
+import com.apkup.ui.component.apkUpPaneTitle
 import com.apkup.ui.theme.ApkUpTheme
 import com.apkup.ui.theme.AppTheme
 import com.apkup.ui.theme.THEME_ACCESSIBILITY
@@ -642,8 +643,9 @@ private fun OnboardingSourceConsentDialog(
         else -> stringResource(R.string.onboarding_step_permissions_title)
     }
 
-    AlertDialog(
+    ApkUpAlertDialog(
         onDismissRequest = { /* Mandatory setup wizard before first package scan */ },
+        paneTitle = stepTitle,
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
         shape = RoundedCornerShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1856,6 +1858,7 @@ fun NavHost(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
+                .apkUpPaneTitle(stringResource(R.string.tab_apps))
         ) {
             AppsScreen(appsViewModel, updatesViewModel, settingsViewModel)
         }
@@ -1865,6 +1868,7 @@ fun NavHost(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
+                .apkUpPaneTitle(stringResource(R.string.tab_updates))
         ) {
             UpdatesScreen(updatesViewModel, appsViewModel, settingsViewModel)
         }
@@ -1874,6 +1878,7 @@ fun NavHost(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
+                .apkUpPaneTitle(stringResource(R.string.tab_settings))
         ) {
             SettingsScreen(settingsViewModel, appsViewModel, updatesViewModel, mainViewModel)
         }

@@ -11,9 +11,21 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.apkup.ui.theme.ApkUpTheme
 import com.apkup.ui.theme.statusBarColor
+
+/**
+ * Attaches an accessibility [paneTitle] to this composable so TalkBack and other
+ * accessibility services automatically announce screen, dialog, or bottom-sheet
+ * transitions (WCAG 2.4.2).
+ */
+fun Modifier.apkUpPaneTitle(title: String): Modifier {
+    val normalized = title.trim()
+    require(normalized.isNotEmpty()) { "apkUpPaneTitle requires a non-blank title" }
+    return semantics { paneTitle = normalized }
+}
 
 fun Modifier.semanticsError(errorMessage: String?): Modifier =
     if (errorMessage.isNullOrBlank()) {

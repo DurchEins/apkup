@@ -28,7 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -131,8 +130,9 @@ fun FDroidRepoDeepLinkSheet(
     var nameInput by remember(config) { mutableStateOf(config.name) }
     val normalizedFp = config.normalizedFingerprint
 
-    ModalBottomSheet(
+    ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
+        paneTitle = stringResource(R.string.deeplink_fdroid_sheet_title),
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -416,8 +416,9 @@ fun AddAppDeepLinkSheet(
         else -> R.drawable.ic_github
     }
 
-    ModalBottomSheet(
+    ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
+        paneTitle = stringResource(R.string.deeplink_add_app_sheet_title),
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,

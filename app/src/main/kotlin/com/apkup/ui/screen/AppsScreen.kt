@@ -100,7 +100,6 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -113,7 +112,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -188,6 +186,8 @@ import com.apkup.data.ui.formatUpdatedViaSourceLabel
 import com.apkup.data.ui.resolveAppSourceSubFilter
 import com.apkup.data.ui.shouldShowUpdatedViaPill
 import com.apkup.repository.RepoMappingManager
+import com.apkup.ui.component.ApkUpAlertDialog
+import com.apkup.ui.component.ApkUpModalBottomSheet
 import com.apkup.ui.component.ApkUpSearchField
 import com.apkup.ui.component.ApkUpSearchFieldVariant
 import com.apkup.ui.component.ApkUpValidatedOutlinedTextField
@@ -1023,8 +1023,9 @@ fun AppsScreenSuccess(
 			AppsViewModel.ShareAppsScope.SYSTEM to stringResource(R.string.apps_filter_system),
 			AppsViewModel.ShareAppsScope.ALL to stringResource(R.string.apps_filter_all)
 		)
-		AlertDialog(
+		ApkUpAlertDialog(
 			onDismissRequest = { showShareScopeDialog = false },
+			paneTitle = stringResource(R.string.apps_share_list_action),
 			title = {
 				Text(
 					text = stringResource(R.string.apps_share_list_action),
@@ -1990,8 +1991,9 @@ private fun AppActionsBottomSheet(
 	}
 
 	val isAccessibleSheet = ApkUpTheme.isAccessibleUi
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = onDismiss,
+		paneTitle = app.name.ifBlank { app.packageName }.ifBlank { stringResource(R.string.tab_apps) },
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 		contentColor = MaterialTheme.colorScheme.onSurface,
@@ -3488,8 +3490,9 @@ private fun WatchAppBottomSheet(
 	var showInvalidPkgError by remember { mutableStateOf(false) }
 	var showInvalidRepoError by remember { mutableStateOf(false) }
 
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = onDismiss,
+		paneTitle = stringResource(R.string.watch_sheet_title),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 		contentColor = MaterialTheme.colorScheme.onSurface,

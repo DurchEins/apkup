@@ -36,7 +36,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -108,8 +107,9 @@ fun SourcePriorityAndHealthBottomSheet(
         mutableIntStateOf(initialTabIndex.coerceIn(0, 1))
     }
 
-    ModalBottomSheet(
+    ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
+        paneTitle = stringResource(R.string.settings_source_priority_status_title),
         sheetState = sheetState,
         dragHandle = if (isAccessibleSheet) null else {
             { androidx.compose.material3.BottomSheetDefaults.DragHandle() }
@@ -203,8 +203,9 @@ fun SourcePriorityBottomSheet(
 ) {
     val sheetState = rememberExpandedModalSheetState()
     val isAccessibleSheet = ApkUpTheme.isAccessibleUi
-    ModalBottomSheet(
+    ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
+        paneTitle = stringResource(R.string.settings_source_priority_title),
         sheetState = sheetState,
         dragHandle = if (isAccessibleSheet) null else {
             { androidx.compose.material3.BottomSheetDefaults.DragHandle() }
@@ -478,8 +479,9 @@ fun PinAppSourceBottomSheet(
 ) {
     val sheetState = rememberExpandedModalSheetState()
     var selectedPreRelease by remember(currentPreReleaseOverride) { mutableStateOf(currentPreReleaseOverride) }
-    ModalBottomSheet(
+    ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
+        paneTitle = stringResource(R.string.pin_source_title),
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
@@ -674,8 +676,9 @@ fun SourceHealthBottomSheet(
 ) {
     val sheetState = rememberExpandedModalSheetState()
 
-    ModalBottomSheet(
+    ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
+        paneTitle = stringResource(R.string.settings_source_health_title),
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
@@ -857,8 +860,9 @@ fun PreReleaseBottomSheet(
 ) {
     val sheetState = rememberExpandedModalSheetState()
     val isAccessibleSheet = ApkUpTheme.isAccessibleUi
-    ModalBottomSheet(
+    ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
+        paneTitle = stringResource(R.string.prerelease_sheet_title),
         sheetState = sheetState,
         dragHandle = if (isAccessibleSheet) null else {
             { androidx.compose.material3.BottomSheetDefaults.DragHandle() }
@@ -1003,8 +1007,9 @@ fun UpdateWindowBottomSheet(
     val sheetState = rememberExpandedModalSheetState()
     val context = androidx.compose.ui.platform.LocalContext.current
 
-    ModalBottomSheet(
+    ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
+        paneTitle = stringResource(R.string.settings_update_window_title),
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
@@ -1183,8 +1188,9 @@ fun RollbackSettingsBottomSheet(
 ) {
     val sheetState = rememberExpandedModalSheetState()
 
-    ModalBottomSheet(
+    ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
+        paneTitle = stringResource(R.string.settings_rollback_backups_title),
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {

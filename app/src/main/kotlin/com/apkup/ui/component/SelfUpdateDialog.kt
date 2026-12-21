@@ -28,7 +28,6 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -62,7 +61,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.apkup.R
 import com.apkup.data.selfupdate.SelfUpdateInfo
@@ -165,8 +163,9 @@ fun SelfUpdateDialog(
     when (state) {
         is SelfUpdateState.Available -> {
             val info = state.info
-            Dialog(
+            ApkUpDialog(
                 onDismissRequest = onDismiss,
+                paneTitle = stringResource(R.string.self_update_dialog_title),
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 Surface(
@@ -399,8 +398,9 @@ fun SelfUpdateDialog(
             }
         }
         is SelfUpdateState.Downloading -> {
-            AlertDialog(
+            ApkUpAlertDialog(
                 onDismissRequest = {},
+                paneTitle = stringResource(R.string.self_update_dialog_title),
                 shape = MaterialTheme.shapes.extraLarge,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = {
@@ -435,8 +435,9 @@ fun SelfUpdateDialog(
             )
         }
         is SelfUpdateState.Installing -> {
-            AlertDialog(
+            ApkUpAlertDialog(
                 onDismissRequest = {},
+                paneTitle = stringResource(R.string.self_update_dialog_title),
                 shape = MaterialTheme.shapes.extraLarge,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = {
@@ -490,8 +491,9 @@ fun SelfUpdateDialog(
                 resolveWikiUrlForInstallFailure(failureRecord)
             }
 
-            Dialog(
+            ApkUpDialog(
                 onDismissRequest = onDismiss,
+                paneTitle = stringResource(R.string.install_failure_sheet_title_single),
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 Surface(

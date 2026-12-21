@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +42,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -51,10 +55,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetDefaults
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
@@ -71,6 +79,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -88,7 +97,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.apkup.R
 import com.apkup.ui.theme.ApkUpTheme
 import kotlinx.coroutines.launch
@@ -633,3 +645,106 @@ fun rememberExpandedModalSheetState(
 		enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
 		confirmValueChange = confirmValueChange
 	)
+
+/**
+ * Accessibility-enforced wrapper around Material 3 [ModalBottomSheet] that requires a non-blank
+ * localized [paneTitle] and applies [Modifier.apkUpPaneTitle] to the modal sheet root container
+ * so TalkBack announces the sheet title immediately on open (WCAG 2.4.2).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ApkUpModalBottomSheet(
+	onDismissRequest: () -> Unit,
+	paneTitle: String,
+	modifier: Modifier = Modifier,
+	sheetState: SheetState = rememberExpandedModalSheetState(),
+	sheetMaxWidth: Dp = BottomSheetDefaults.SheetMaxWidth,
+	shape: Shape = BottomSheetDefaults.ExpandedShape,
+	containerColor: Color = BottomSheetDefaults.ContainerColor,
+	contentColor: Color = contentColorFor(containerColor),
+	tonalElevation: Dp = 0.dp,
+	scrimColor: Color = BottomSheetDefaults.ScrimColor,
+	dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
+	contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.modalWindowInsets },
+	properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
+	content: @Composable ColumnScope.() -> Unit
+) {
+	ModalBottomSheet(
+		onDismissRequest = onDismissRequest,
+		modifier = modifier.apkUpPaneTitle(paneTitle),
+		sheetState = sheetState,
+		sheetMaxWidth = sheetMaxWidth,
+		shape = shape,
+		containerColor = containerColor,
+		contentColor = contentColor,
+		tonalElevation = tonalElevation,
+		scrimColor = scrimColor,
+		dragHandle = dragHandle,
+		contentWindowInsets = contentWindowInsets,
+		properties = properties,
+		content = content
+	)
+}
+
+/**
+ * Accessibility-enforced wrapper around Material 3 [AlertDialog] that requires a non-blank
+ * localized [paneTitle] and applies [Modifier.apkUpPaneTitle] to the dialog root container
+ * so TalkBack announces the dialog title immediately on open (WCAG 2.4.2).
+ */
+@Composable
+fun ApkUpAlertDialog(
+	onDismissRequest: () -> Unit,
+	paneTitle: String,
+	confirmButton: @Composable () -> Unit,
+	modifier: Modifier = Modifier,
+	dismissButton: @Composable (() -> Unit)? = null,
+	icon: @Composable (() -> Unit)? = null,
+	title: @Composable (() -> Unit)? = null,
+	text: @Composable (() -> Unit)? = null,
+	shape: Shape = AlertDialogDefaults.shape,
+	containerColor: Color = AlertDialogDefaults.containerColor,
+	iconContentColor: Color = AlertDialogDefaults.iconContentColor,
+	titleContentColor: Color = AlertDialogDefaults.titleContentColor,
+	textContentColor: Color = AlertDialogDefaults.textContentColor,
+	tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
+	properties: DialogProperties = DialogProperties()
+) {
+	AlertDialog(
+		onDismissRequest = onDismissRequest,
+		confirmButton = confirmButton,
+		modifier = modifier.apkUpPaneTitle(paneTitle),
+		dismissButton = dismissButton,
+		icon = icon,
+		title = title,
+		text = text,
+		shape = shape,
+		containerColor = containerColor,
+		iconContentColor = iconContentColor,
+		titleContentColor = titleContentColor,
+		textContentColor = textContentColor,
+		tonalElevation = tonalElevation,
+		properties = properties
+	)
+}
+
+/**
+ * Accessibility-enforced wrapper around Compose [Dialog] that requires a non-blank localized
+ * [paneTitle] and attaches [Modifier.apkUpPaneTitle] to the dialog root container so TalkBack
+ * announces custom dialogs immediately on open (WCAG 2.4.2).
+ */
+@Composable
+fun ApkUpDialog(
+	onDismissRequest: () -> Unit,
+	paneTitle: String,
+	properties: DialogProperties = DialogProperties(),
+	content: @Composable () -> Unit
+) {
+	Dialog(
+		onDismissRequest = onDismissRequest,
+		properties = properties
+	) {
+		Box(modifier = Modifier.apkUpPaneTitle(paneTitle)) {
+			content()
+		}
+	}
+}

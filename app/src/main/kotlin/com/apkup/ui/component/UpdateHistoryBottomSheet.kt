@@ -37,7 +37,6 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -45,7 +44,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
@@ -236,8 +234,9 @@ fun UpdateHistoryBottomSheet(
 
     val openCustomTab = rememberCustomTabOpener()
 
-    ModalBottomSheet(
+    ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
+        paneTitle = stringResource(R.string.update_history_title),
         sheetState = sheetState,
         dragHandle = if (ApkUpTheme.isAccessibleUi) null else {
             { androidx.compose.material3.BottomSheetDefaults.DragHandle() }
@@ -590,8 +589,9 @@ fun UpdateHistoryBottomSheet(
                 )
             }
         }
-        AlertDialog(
+        ApkUpAlertDialog(
             onDismissRequest = { selectedRollbackPair = null },
+            paneTitle = stringResource(R.string.rollback_dialog_title, appLabel, meta.versionName),
             title = {
                 Text(
                     text = stringResource(R.string.rollback_dialog_title, appLabel, meta.versionName),
