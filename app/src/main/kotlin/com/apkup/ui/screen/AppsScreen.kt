@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.text.format.DateUtils
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.FileProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -130,6 +131,7 @@ import com.apkup.ui.component.rememberExpandedModalSheetState
 import com.apkup.util.Themer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -1248,8 +1250,9 @@ internal fun CopyableFingerprintPill(
 	}
 }
 
+@VisibleForTesting
 @Composable
-private fun NewlyUpdatedPulseDot(
+internal fun NewlyUpdatedPulseDot(
 	lastUpdateTime: Long,
 	modifier: Modifier = Modifier
 ) {
@@ -1257,40 +1260,47 @@ private fun NewlyUpdatedPulseDot(
 		lastUpdateTime > 0L && (System.currentTimeMillis() - lastUpdateTime) <= 24L * 60L * 60L * 1000L
 	}
 	if (!isRecent) return
-	val isReducedMotion = ApkUpTheme.isReducedMotion
-	val pulseScale: Float
-	val pulseAlpha: Float
-	if (isReducedMotion) {
-		pulseScale = 1f
-		pulseAlpha = 0.9f
-	} else {
-		val transition = rememberInfiniteTransition(label = "NewDotPulse")
-		pulseScale = transition.animateFloat(
-			initialValue = 0.85f,
-			targetValue = 1.15f,
-			animationSpec = infiniteRepeatable(
-				animation = tween(durationMillis = 1200, easing = LinearEasing),
-				repeatMode = RepeatMode.Reverse
-			),
-			label = "NewDotScale"
-		).value
-		pulseAlpha = transition.animateFloat(
-			initialValue = 0.55f,
-			targetValue = 1f,
-			animationSpec = infiniteRepeatable(
-				animation = tween(durationMillis = 1200, easing = LinearEasing),
-				repeatMode = RepeatMode.Reverse
-			),
-			label = "NewDotAlpha"
-		).value
+	if (ApkUpTheme.isReducedMotion) {
+		Box(
+			modifier = modifier
+				.size(7.dp)
+				.graphicsLayer {
+					scaleX = 1f
+					scaleY = 1f
+					alpha = 0.9f
+				}
+				.clip(CircleShape)
+				.background(Color(0xFFF59E0B))
+		)
+		return
 	}
+	val transition = rememberInfiniteTransition(label = "NewDotPulse")
+	val pulseScaleState: State<Float> = transition.animateFloat(
+		initialValue = 0.85f,
+		targetValue = 1.15f,
+		animationSpec = infiniteRepeatable(
+			animation = tween(durationMillis = 1200, easing = LinearEasing),
+			repeatMode = RepeatMode.Reverse
+		),
+		label = "NewDotScale"
+	)
+	val pulseAlphaState: State<Float> = transition.animateFloat(
+		initialValue = 0.55f,
+		targetValue = 1f,
+		animationSpec = infiniteRepeatable(
+			animation = tween(durationMillis = 1200, easing = LinearEasing),
+			repeatMode = RepeatMode.Reverse
+		),
+		label = "NewDotAlpha"
+	)
 	Box(
 		modifier = modifier
 			.size(7.dp)
 			.graphicsLayer {
+				val pulseScale = pulseScaleState.value
 				scaleX = pulseScale
 				scaleY = pulseScale
-				alpha = pulseAlpha
+				alpha = pulseAlphaState.value
 			}
 			.clip(CircleShape)
 			.background(Color(0xFFF59E0B))
