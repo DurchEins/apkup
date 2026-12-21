@@ -291,4 +291,53 @@ class ApkCompatibilityCheckerTest {
         assertNull(splitResult.failureReason)
         assertEquals(setOf("arm64-v8a"), splitResult.apkAbis)
     }
+
+    @Test
+    fun `isPermanentDeviceIncompatibility is true only for deterministic device incompatibilities`() {
+        val minSdkResult = ApkCompatibilityChecker.evaluate(
+            minSdkVersion = 36,
+            targetSdkVersion = 36,
+            bundledAbis = setOf("arm64-v8a"),
+            deviceSdkInt = 35,
+            deviceSupportedAbis = listOf("arm64-v8a")
+        )
+        assertFalse(minSdkResult.isCompatible)
+        assertEquals(ApkCompatibilityResult.FailureReason.MIN_SDK_TOO_HIGH, minSdkResult.failureReason)
+        assertTrue(minSdkResult.isPermanentDeviceIncompatibility)
+
+        val abiMismatchResult = ApkCompatibilityChecker.evaluate(
+            minSdkVersion = 24,
+            targetSdkVersion = 35,
+            bundledAbis = setOf("x86_64"),
+            deviceSdkInt = 35,
+            deviceSupportedAbis = listOf("arm64-v8a")
+        )
+        assertFalse(abiMismatchResult.isCompatible)
+        assertEquals(ApkCompatibilityResult.FailureReason.NO_MATCHING_ABI, abiMismatchResult.failureReason)
+        assertTrue(abiMismatchResult.isPermanentDeviceIncompatibility)
+
+        val unreadableResult = ApkCompatibilityChecker.evaluate(
+            minSdkVersion = 0,
+            targetSdkVersion = 35,
+            bundledAbis = setOf("arm64-v8a"),
+            deviceSdkInt = 35,
+            deviceSupportedAbis = listOf("arm64-v8a")
+        )
+        assertFalse(unreadableResult.isCompatible)
+        assertEquals(ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE, unreadableResult.failureReason)
+        assertFalse(unreadableResult.isPermanentDeviceIncompatibility)
+
+        val compatibleResult = ApkCompatibilityChecker.evaluate(
+            minSdkVersion = 24,
+            targetSdkVersion = 35,
+            bundledAbis = setOf("arm64-v8a"),
+            deviceSdkInt = 35,
+            deviceSupportedAbis = listOf("arm64-v8a")
+        )
+        assertTrue(compatibleResult.isCompatible)
+        assertFalse(compatibleResult.isPermanentDeviceIncompatibility)
+
+        val nullReasonFailClosed = ApkCompatibilityResult(isCompatible = false, failureReason = null)
+        assertFalse(nullReasonFailClosed.isPermanentDeviceIncompatibility)
+    }
 }
