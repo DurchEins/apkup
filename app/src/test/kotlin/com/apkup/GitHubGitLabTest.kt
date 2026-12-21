@@ -1943,4 +1943,600 @@ class GitHubGitLabTest {
             link.link
         )
     }
+
+    @Test
+    fun testGitHubStableAssetFilterFallsBackToOlderMatchingReleaseAndSkipsDraftAndPrerelease() = runBlocking {
+        SourceHealthTracker.clear()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding(
+            "com.fsck.k9",
+            RepoBinding(type = "github", repo = "org/mail-suite", assetFilter = "k9mail")
+        )
+        mappingManager.setCustomBinding(
+            "net.thunderbird.android",
+            RepoBinding(type = "github", repo = "org/mail-suite", assetFilter = "thunderbird")
+        )
+
+        val requestedUrls = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val url = req.url.toString()
+                requestedUrls.add(url)
+                val body = """
+                    [
+                      {
+                        "tag_name": "v9.2.0",
+                        "name": "K-9 Mail Draft 9.2.0",
+                        "draft": true,
+                        "prerelease": false,
+                        "published_at": "2026-12-12T10:00:00Z",
+                        "assets": [
+                          { "name": "k9mail-9.2.0-universal.apk", "browser_download_url": "https://github.com/org/mail-suite/releases/download/v9.2.0/k9mail-9.2.0-universal.apk", "size": 4800 }
+                        ]
+                      },
+                      {
+                        "tag_name": "v9.1.0-beta.1",
+                        "name": "K-9 Mail Beta 9.1.0-beta.1",
+                        "draft": false,
+                        "prerelease": true,
+                        "published_at": "2026-12-11T10:00:00Z",
+                        "assets": [
+                          { "name": "k9mail-9.1.0-beta.1-universal.apk", "browser_download_url": "https://github.com/org/mail-suite/releases/download/v9.1.0-beta.1/k9mail-9.1.0-beta.1-universal.apk", "size": 4700 }
+                        ]
+                      },
+                      {
+                        "tag_name": "v9.0.0",
+                        "name": "Thunderbird 9.0.0",
+                        "draft": false,
+                        "prerelease": false,
+                        "published_at": "2026-12-10T10:00:00Z",
+                        "assets": [
+                          { "name": "thunderbird-9.0.0-universal.apk", "browser_download_url": "https://github.com/org/mail-suite/releases/download/v9.0.0/thunderbird-9.0.0-universal.apk", "size": 5000 }
+                        ]
+                      },
+                      {
+                        "tag_name": "v8.5.0",
+                        "name": "K-9 Mail 8.5.0",
+                        "draft": false,
+                        "prerelease": false,
+                        "published_at": "2026-12-09T10:00:00Z",
+                        "assets": [
+                          { "name": "k9mail-8.5.0-universal.apk", "browser_download_url": "https://github.com/org/mail-suite/releases/download/v8.5.0/k9mail-8.5.0-universal.apk", "size": 4500 }
+                        ]
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header("ETag", "\"etag-mail-list\"")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val repo = GitHubRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        val apps = listOf(
+            AppInstalled(name = "K-9 Mail", packageName = "com.fsck.k9", version = "8.0.0", versionCode = 80L),
+            AppInstalled(name = "Thunderbird", packageName = "net.thunderbird.android", version = "8.0.0", versionCode = 80L)
+        )
+
+        val result = repo.updates(apps).first()
+        assertEquals(0, result.failedRequests)
+        assertEquals(2, result.updates.size)
+        assertTrue(
+            "Expected stable assetFilter to query /releases?per_page=20, got $requestedUrls",
+            requestedUrls.all { it.contains("/repos/org/mail-suite/releases?per_page=20") }
+        )
+
+        val k9Update = result.updates.firstOrNull { it.packageName == "com.fsck.k9" }
+        assertNotNull(k9Update)
+        assertEquals("8.5.0", k9Update?.version)
+        assertTrue((k9Update?.link as Link.Url).link.contains("k9mail-8.5.0-universal.apk"))
+
+        val tbUpdate = result.updates.firstOrNull { it.packageName == "net.thunderbird.android" }
+        assertNotNull(tbUpdate)
+        assertEquals("9.0.0", tbUpdate?.version)
+        assertTrue((tbUpdate?.link as Link.Url).link.contains("thunderbird-9.0.0-universal.apk"))
+    }
+
+    @Test
+    fun testGitHubStableAssetFilterRegexAndServerOnlyReleaseFallbackToOlderAndroidApk() = runBlocking {
+        SourceHealthTracker.clear()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding(
+            "com.kunzisoft.keepass.libre",
+            RepoBinding(type = "github", repo = "org/keepass-suite", assetFilterRegex = ".*-libre\\.apk$")
+        )
+        mappingManager.setCustomBinding(
+            "app.alextran.immich",
+            RepoBinding(type = "github", repo = "org/immich-mono")
+        )
+
+        val requestedUrls = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val url = req.url.toString()
+                requestedUrls.add(url)
+                val body = when {
+                    url.contains("/repos/org/keepass-suite/releases?per_page=20") -> """
+                        [
+                          {
+                            "tag_name": "4.1.0",
+                            "name": "KeePassDX Pro 4.1.0",
+                            "draft": false,
+                            "prerelease": false,
+                            "published_at": "2026-12-10T10:00:00Z",
+                            "assets": [
+                              { "name": "KeePassDX-4.1.0-pro.apk", "browser_download_url": "https://github.com/org/keepass-suite/releases/download/4.1.0/KeePassDX-4.1.0-pro.apk", "size": 6000 }
+                            ]
+                          },
+                          {
+                            "tag_name": "4.0.9",
+                            "name": "KeePassDX Libre 4.0.9",
+                            "draft": false,
+                            "prerelease": false,
+                            "published_at": "2026-12-08T10:00:00Z",
+                            "assets": [
+                              { "name": "KeePassDX-4.0.9-libre.apk", "browser_download_url": "https://github.com/org/keepass-suite/releases/download/4.0.9/KeePassDX-4.0.9-libre.apk", "size": 5800 }
+                            ]
+                          }
+                        ]
+                    """.trimIndent()
+                    url.endsWith("/repos/org/immich-mono/releases/latest") -> """
+                        {
+                          "tag_name": "v1.121.0",
+                          "name": "Server v1.121.0",
+                          "draft": false,
+                          "prerelease": false,
+                          "published_at": "2026-12-11T10:00:00Z",
+                          "assets": [
+                            { "name": "immich-server-1.121.0.tar.gz", "browser_download_url": "https://github.com/org/immich-mono/releases/download/v1.121.0/immich-server-1.121.0.tar.gz", "size": 9000 }
+                          ]
+                        }
+                    """.trimIndent()
+                    url.contains("/repos/org/immich-mono/releases?per_page=20") -> """
+                        [
+                          {
+                            "tag_name": "v1.121.0",
+                            "name": "Server v1.121.0",
+                            "draft": false,
+                            "prerelease": false,
+                            "published_at": "2026-12-11T10:00:00Z",
+                            "assets": [
+                              { "name": "immich-server-1.121.0.tar.gz", "browser_download_url": "https://github.com/org/immich-mono/releases/download/v1.121.0/immich-server-1.121.0.tar.gz", "size": 9000 }
+                            ]
+                          },
+                          {
+                            "tag_name": "v1.120.5-rc.1",
+                            "name": "Mobile RC",
+                            "draft": false,
+                            "prerelease": true,
+                            "published_at": "2026-12-10T10:00:00Z",
+                            "assets": [
+                              { "name": "immich-1.120.5-rc.1-universal.apk", "browser_download_url": "https://github.com/org/immich-mono/releases/download/v1.120.5-rc.1/immich-1.120.5-rc.1-universal.apk", "size": 7000 }
+                            ]
+                          },
+                          {
+                            "tag_name": "v1.120.0",
+                            "name": "Mobile v1.120.0",
+                            "draft": false,
+                            "prerelease": false,
+                            "published_at": "2026-12-09T10:00:00Z",
+                            "assets": [
+                              { "name": "immich-1.120.0-universal.apk", "browser_download_url": "https://github.com/org/immich-mono/releases/download/v1.120.0/immich-1.120.0-universal.apk", "size": 7100 }
+                            ]
+                          }
+                        ]
+                    """.trimIndent()
+                    else -> "{}"
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val repo = GitHubRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        val apps = listOf(
+            AppInstalled(name = "KeePassDX", packageName = "com.kunzisoft.keepass.libre", version = "4.0.0", versionCode = 40L),
+            AppInstalled(name = "Immich", packageName = "app.alextran.immich", version = "1.119.0", versionCode = 119L)
+        )
+
+        val result = repo.updates(apps).first()
+        assertEquals(0, result.failedRequests)
+        assertEquals(2, result.updates.size)
+
+        val keepassUpdate = result.updates.firstOrNull { it.packageName == "com.kunzisoft.keepass.libre" }
+        assertNotNull(keepassUpdate)
+        assertEquals("4.0.9", keepassUpdate?.version)
+        assertTrue((keepassUpdate?.link as Link.Url).link.contains("KeePassDX-4.0.9-libre.apk"))
+
+        val immichUpdate = result.updates.firstOrNull { it.packageName == "app.alextran.immich" }
+        assertNotNull(immichUpdate)
+        assertEquals("1.120.0", immichUpdate?.version)
+        assertTrue((immichUpdate?.link as Link.Url).link.contains("immich-1.120.0-universal.apk"))
+        assertTrue(
+            "Unfiltered monorepo should try /releases/latest first then fall back to /releases?per_page=20",
+            requestedUrls.any { it.endsWith("/repos/org/immich-mono/releases/latest") } &&
+                requestedUrls.any { it.contains("/repos/org/immich-mono/releases?per_page=20") }
+        )
+    }
+
+    @Test
+    fun testGitHubGraphQlMismatchAndTruncatedAssetsTriggerStableRestListFallback() = runBlocking {
+        SourceHealthTracker.clear()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.githubToken.put("ghp_test_token_123456")
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding("com.example.normal", RepoBinding(type = "github", repo = "org/normal-app"))
+        mappingManager.setCustomBinding(
+            "com.fsck.k9",
+            RepoBinding(type = "github", repo = "org/mail-suite", assetFilter = "k9mail")
+        )
+        mappingManager.setCustomBinding("com.example.huge", RepoBinding(type = "github", repo = "org/huge-mono"))
+
+        var graphQlQueryText = ""
+        val restUrls = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val url = req.url.toString()
+                if (url == "https://api.github.com/graphql") {
+                    val buf = okio.Buffer()
+                    req.body?.writeTo(buf)
+                    graphQlQueryText = buf.readUtf8()
+                    val bodyJson = """
+                        {
+                          "data": {
+                            "r0": {
+                              "latestRelease": {
+                                "tagName": "v2.0.0",
+                                "name": "v2.0.0",
+                                "description": "Normal",
+                                "isDraft": false,
+                                "isPrerelease": false,
+                                "publishedAt": "2026-12-10T10:00:00Z",
+                                "releaseAssets": {
+                                  "pageInfo": { "hasNextPage": false },
+                                  "nodes": [
+                                    { "name": "normal-app-universal.apk", "downloadUrl": "https://github.com/org/normal-app/releases/download/v2.0.0/normal-app-universal.apk", "size": 2048 }
+                                  ]
+                                }
+                              }
+                            },
+                            "r1": {
+                              "latestRelease": {
+                                "tagName": "v9.0.0",
+                                "name": "Thunderbird 9.0.0",
+                                "description": "Thunderbird only",
+                                "isDraft": false,
+                                "isPrerelease": false,
+                                "publishedAt": "2026-12-10T10:00:00Z",
+                                "releaseAssets": {
+                                  "pageInfo": { "hasNextPage": false },
+                                  "nodes": [
+                                    { "name": "thunderbird-9.0.0-universal.apk", "downloadUrl": "https://github.com/org/mail-suite/releases/download/v9.0.0/thunderbird-9.0.0-universal.apk", "size": 5000 }
+                                  ]
+                                }
+                              }
+                            },
+                            "r2": {
+                              "latestRelease": {
+                                "tagName": "v5.0.0",
+                                "name": "Huge Release 5.0.0",
+                                "description": "Many assets",
+                                "isDraft": false,
+                                "isPrerelease": false,
+                                "publishedAt": "2026-12-10T10:00:00Z",
+                                "releaseAssets": {
+                                  "pageInfo": { "hasNextPage": true },
+                                  "nodes": [
+                                    { "name": "desktop-linux.AppImage", "downloadUrl": "https://github.com/org/huge-mono/releases/download/v5.0.0/desktop-linux.AppImage", "size": 9000 }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                    """.trimIndent()
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(bodyJson.toResponseBody("application/json".toMediaType()))
+                        .build()
+                } else {
+                    restUrls.add(url)
+                    val bodyJson = when {
+                        url.contains("/repos/org/mail-suite/releases?per_page=20") -> """
+                            [
+                              {
+                                "tag_name": "v9.0.0",
+                                "name": "Thunderbird 9.0.0",
+                                "draft": false,
+                                "prerelease": false,
+                                "published_at": "2026-12-10T10:00:00Z",
+                                "assets": [
+                                  { "name": "thunderbird-9.0.0-universal.apk", "browser_download_url": "https://github.com/org/mail-suite/releases/download/v9.0.0/thunderbird-9.0.0-universal.apk", "size": 5000 }
+                                ]
+                              },
+                              {
+                                "tag_name": "v8.5.0",
+                                "name": "K-9 Mail 8.5.0",
+                                "draft": false,
+                                "prerelease": false,
+                                "published_at": "2026-12-09T10:00:00Z",
+                                "assets": [
+                                  { "name": "k9mail-8.5.0-universal.apk", "browser_download_url": "https://github.com/org/mail-suite/releases/download/v8.5.0/k9mail-8.5.0-universal.apk", "size": 4500 }
+                                ]
+                              }
+                            ]
+                        """.trimIndent()
+                        url.contains("/repos/org/huge-mono/releases?per_page=20") -> """
+                            [
+                              {
+                                "tag_name": "v5.0.0",
+                                "name": "Huge Release 5.0.0",
+                                "draft": false,
+                                "prerelease": false,
+                                "published_at": "2026-12-10T10:00:00Z",
+                                "assets": [
+                                  { "name": "desktop-linux.AppImage", "browser_download_url": "https://github.com/org/huge-mono/releases/download/v5.0.0/desktop-linux.AppImage", "size": 9000 },
+                                  { "name": "huge-mono-5.0.0-universal.apk", "browser_download_url": "https://github.com/org/huge-mono/releases/download/v5.0.0/huge-mono-5.0.0-universal.apk", "size": 3200 }
+                                ]
+                              }
+                            ]
+                        """.trimIndent()
+                        else -> "[]"
+                    }
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(bodyJson.toResponseBody("application/json".toMediaType()))
+                        .build()
+                }
+            }
+            .build()
+
+        val repo = GitHubRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        val apps = listOf(
+            AppInstalled(name = "Normal", packageName = "com.example.normal", version = "1.0.0", versionCode = 10L),
+            AppInstalled(name = "K-9 Mail", packageName = "com.fsck.k9", version = "8.0.0", versionCode = 80L),
+            AppInstalled(name = "Huge", packageName = "com.example.huge", version = "4.0.0", versionCode = 40L)
+        )
+
+        val result = repo.updates(apps).first()
+        assertEquals(0, result.failedRequests)
+        assertEquals(3, result.updates.size)
+        assertTrue("GraphQL query must request pageInfo { hasNextPage }", graphQlQueryText.contains("hasNextPage"))
+        assertTrue(
+            "Normal single-app repo must not trigger any REST fallback, got $restUrls",
+            restUrls.none { it.contains("org/normal-app") }
+        )
+        assertTrue(restUrls.any { it.contains("/repos/org/mail-suite/releases?per_page=20") })
+        assertTrue(restUrls.any { it.contains("/repos/org/huge-mono/releases?per_page=20") })
+
+        assertEquals("2.0.0", result.updates.first { it.packageName == "com.example.normal" }.version)
+        assertEquals("8.5.0", result.updates.first { it.packageName == "com.fsck.k9" }.version)
+        assertEquals("5.0.0", result.updates.first { it.packageName == "com.example.huge" }.version)
+    }
+
+    @Test
+    fun testGitHubAtomFallbackProbesBoundedStableTagsForMatchingAssetAndStopsOnRateLimit() = runBlocking {
+        SourceHealthTracker.clear()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding(
+            "com.fsck.k9",
+            RepoBinding(type = "github", repo = "org/mail-suite", assetFilter = "k9mail")
+        )
+
+        // Case 1: Multi-step Atom probe skips prerelease, probes non-matching v9.0.0, finds matching v8.5.0
+        val probedExpandedTags = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val multiStepClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val url = req.url.toString()
+                when {
+                    url.startsWith("https://api.github.com/") -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(403)
+                        .message("Forbidden")
+                        .header("x-ratelimit-remaining", "0")
+                        .body("{\"message\":\"API rate limit exceeded\"}".toResponseBody("application/json".toMediaType()))
+                        .build()
+                    url.endsWith("/releases.atom") -> {
+                        val atomXml = """
+                            <?xml version="1.0" encoding="UTF-8"?>
+                            <feed xmlns="http://www.w3.org/2005/Atom">
+                              <entry>
+                                <id>tag:github.com,2008:Repository/1/v9.1.0-beta.1</id>
+                                <link rel="alternate" href="https://github.com/org/mail-suite/releases/tag/v9.1.0-beta.1"/>
+                                <title>v9.1.0-beta.1</title>
+                                <updated>2026-12-11T10:00:00Z</updated>
+                              </entry>
+                              <entry>
+                                <id>tag:github.com,2008:Repository/1/v9.0.0</id>
+                                <link rel="alternate" href="https://github.com/org/mail-suite/releases/tag/v9.0.0"/>
+                                <title>Thunderbird 9.0.0</title>
+                                <updated>2026-12-10T10:00:00Z</updated>
+                              </entry>
+                              <entry>
+                                <id>tag:github.com,2008:Repository/1/v8.5.0</id>
+                                <link rel="alternate" href="https://github.com/org/mail-suite/releases/tag/v8.5.0"/>
+                                <title>K-9 Mail 8.5.0</title>
+                                <updated>2026-12-09T10:00:00Z</updated>
+                              </entry>
+                            </feed>
+                        """.trimIndent()
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(atomXml.toResponseBody("application/atom+xml".toMediaType()))
+                            .build()
+                    }
+                    url.contains("/releases/expanded_assets/") -> {
+                        val tag = url.substringAfter("/releases/expanded_assets/")
+                        probedExpandedTags.add(tag)
+                        val html = when (tag) {
+                            "v9.0.0" -> """<html><body><a href="/org/mail-suite/releases/download/v9.0.0/thunderbird-9.0.0-universal.apk">tb</a></body></html>"""
+                            "v8.5.0" -> """<html><body><a href="/org/mail-suite/releases/download/v8.5.0/k9mail-8.5.0-universal.apk">k9</a></body></html>"""
+                            else -> "<html><body></body></html>"
+                        }
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(html.toResponseBody("text/html".toMediaType()))
+                            .build()
+                    }
+                    else -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(404)
+                        .message("Not Found")
+                        .body("".toResponseBody("text/plain".toMediaType()))
+                        .build()
+                }
+            }
+            .build()
+
+        val repo = GitHubRepository(
+            context = null,
+            okHttpClient = multiStepClient,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+        val result = repo.updates(
+            listOf(AppInstalled(name = "K-9 Mail", packageName = "com.fsck.k9", version = "8.0.0", versionCode = 80L))
+        ).first()
+        assertEquals(0, result.failedRequests)
+        assertEquals(1, result.updates.size)
+        assertEquals("8.5.0", result.updates.single().version)
+        assertEquals(listOf("v9.0.0", "v8.5.0"), probedExpandedTags)
+
+        // Case 2: HTTP 429 during expanded_assets immediately blocks subsequent Atom fallbacks in the same scan
+        val prefs2 = Prefs(InMemoryPrefsBackend())
+        val mappingManager2 = RepoMappingManager(context = null, prefs = prefs2, gson = gson)
+        mappingManager2.setCustomBinding("com.example.a", RepoBinding(type = "github", repo = "org/app-a"))
+        mappingManager2.setCustomBinding("com.example.b", RepoBinding(type = "github", repo = "org/app-b"))
+
+        val atomFeedCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        val expandedCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        val rateLimitedExpandedClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val url = req.url.toString()
+                when {
+                    url.startsWith("https://api.github.com/") -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(429)
+                        .message("Too Many Requests")
+                        .header("x-ratelimit-remaining", "0")
+                        .body("{\"message\":\"API rate limit exceeded\"}".toResponseBody("application/json".toMediaType()))
+                        .build()
+                    url.endsWith("/releases.atom") -> {
+                        atomFeedCalls.incrementAndGet()
+                        val atomXml = """
+                            <?xml version="1.0" encoding="UTF-8"?>
+                            <feed xmlns="http://www.w3.org/2005/Atom">
+                              <entry>
+                                <link rel="alternate" href="https://github.com/org/app/releases/tag/v2.0.0"/>
+                                <title>v2.0.0</title>
+                                <updated>2026-12-10T10:00:00Z</updated>
+                              </entry>
+                              <entry>
+                                <link rel="alternate" href="https://github.com/org/app/releases/tag/v1.9.0"/>
+                                <title>v1.9.0</title>
+                                <updated>2026-12-09T10:00:00Z</updated>
+                              </entry>
+                            </feed>
+                        """.trimIndent()
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(atomXml.toResponseBody("application/atom+xml".toMediaType()))
+                            .build()
+                    }
+                    url.contains("/releases/expanded_assets/") -> {
+                        expandedCalls.incrementAndGet()
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(429)
+                            .message("Too Many Requests")
+                            .body("rate limited".toResponseBody("text/plain".toMediaType()))
+                            .build()
+                    }
+                    else -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(404)
+                        .message("Not Found")
+                        .body("".toResponseBody("text/plain".toMediaType()))
+                        .build()
+                }
+            }
+            .build()
+
+        val repo2 = GitHubRepository(
+            context = null,
+            okHttpClient = rateLimitedExpandedClient,
+            gson = gson,
+            prefs = prefs2,
+            repoMappingManager = mappingManager2
+        )
+        val blockedResult = repo2.updates(
+            listOf(
+                AppInstalled(name = "A", packageName = "com.example.a", version = "1.0.0", versionCode = 1L),
+                AppInstalled(name = "B", packageName = "com.example.b", version = "1.0.0", versionCode = 1L)
+            )
+        ).first()
+        assertEquals(2, blockedResult.failedRequests)
+        assertEquals("Second app must not fetch releases.atom after expanded_assets HTTP 429", 1, atomFeedCalls.get())
+        assertEquals("Must abort expanded_assets probing immediately on HTTP 429", 1, expandedCalls.get())
+    }
 }

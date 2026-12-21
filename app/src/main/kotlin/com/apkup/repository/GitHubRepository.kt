@@ -69,6 +69,7 @@ class GitHubRepository(
         private const val MAX_SIDECAR_SHA256_BYTES = 4096
         private const val MAX_PERSISTENT_CACHE_ENTRIES = 200
         private const val MAX_ATOM_FALLBACK_PER_SCAN = 20
+        private const val MAX_ATOM_TAG_PROBES = 5
         private const val ATOM_FALLBACK_STAGGER_MS = 250L
         private const val MAX_ATOM_OR_HTML_BYTES = 512 * 1024
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
@@ -84,7 +85,8 @@ class GitHubRepository(
         val etag: String?,
         val release: GitHubReleaseDto? = null,
         val timestamp: Long = 0L,
-        val releases: List<GitHubReleaseDto>? = null
+        val releases: List<GitHubReleaseDto>? = null,
+        val assetsTruncated: Boolean = false
     ) {
         fun resolvedReleases(): List<GitHubReleaseDto> {
             val nonDraftList = releases?.filter { !it.draft }.orEmpty()
@@ -280,7 +282,15 @@ class GitHubRepository(
                                                 if (atomFallbackCount > 0) delay(ATOM_FALLBACK_STAGGER_MS)
                                                 atomFallbackCount++
                                                 val allowPre = prefs.shouldAllowPreReleases(app.packageName)
-                                                val atomRes = fetchReleaseViaAtomFallback(slugPair.first, slugPair.second, allowPre)
+                                                val atomRes = fetchReleaseViaAtomFallback(
+                                                    owner = slugPair.first,
+                                                    repoName = slugPair.second,
+                                                    includePreReleases = allowPre,
+                                                    packageName = app.packageName,
+                                                    assetFilter = binding.assetFilter,
+                                                    assetFilterRegex = binding.assetFilterRegex,
+                                                    preferFossFlavor = app.installOrigin == InstallOrigin.FDROID
+                                                )
                                                 if (atomRes.rateLimited) atomFallbackBlocked = true
                                                 atomRes.release
                                             } else {
@@ -462,6 +472,26 @@ class GitHubRepository(
         return parts[0] to parts[1].removeSuffix(".git")
     }
 
+    private fun findMatchingApk(
+        release: GitHubReleaseDto,
+        packageName: String?,
+        assetFilter: String?,
+        assetFilterRegex: String?,
+        preferFossFlavor: Boolean
+    ): GitHubAssetDto? {
+        val bestApk = ReleaseAssetFilter.findBestApk(
+            assets = release.safeAssets,
+            getFilename = { it.safeName },
+            requiredSubstring = assetFilter,
+            assetFilterRegex = assetFilterRegex,
+            preferFossFlavor = preferFossFlavor
+        ) ?: return null
+        if (packageName != null && !isAllowedGitHubAssetUrl(bestApk.safeDownloadUrl)) {
+            return null
+        }
+        return bestApk
+    }
+
     private fun buildAppUpdate(
         app: AppInstalled,
         binding: RepoBinding,
@@ -471,15 +501,14 @@ class GitHubRepository(
         val cleanCandidate = ReleaseAssetFilter.cleanVersionString(candidateTag)
         if (!ReleaseAssetFilter.isNewer(app.version, cleanCandidate)) return null
 
-        val bestApk = ReleaseAssetFilter.findBestApk(
-            assets = release.safeAssets,
-            getFilename = { it.safeName },
-            requiredSubstring = binding.assetFilter,
+        val bestApk = findMatchingApk(
+            release = release,
+            packageName = app.packageName,
+            assetFilter = binding.assetFilter,
             assetFilterRegex = binding.assetFilterRegex,
             preferFossFlavor = app.installOrigin == InstallOrigin.FDROID
-        )
-        val downloadUrl = bestApk?.safeDownloadUrl.orEmpty()
-        if (bestApk == null || !isAllowedGitHubAssetUrl(downloadUrl)) return null
+        ) ?: return null
+        val downloadUrl = bestApk.safeDownloadUrl
 
         val expectedSha256 = resolveGitHubAssetSha256(release, bestApk)
         val update = AppUpdate(
@@ -522,6 +551,9 @@ class GitHubRepository(
                 isPrerelease
                 publishedAt
                 releaseAssets(first: 50) {
+                  pageInfo {
+                    hasNextPage
+                  }
                   nodes {
                     name
                     downloadUrl
@@ -650,7 +682,8 @@ class GitHubRepository(
                         noStableReleaseSlugs.add(slugKey)
                         resolved++
                     } else if (latestElem.isJsonObject) {
-                        val relDto = parseGraphQlRelease(latestElem.asJsonObject)
+                        val parsed = parseGraphQlRelease(latestElem.asJsonObject)
+                        val relDto = parsed?.release
                         if (relDto != null && !relDto.draft) {
                             val existing = releaseCache[slugKey]
                             val preservedEtag = if (
@@ -665,7 +698,8 @@ class GitHubRepository(
                             releaseCache[slugKey] = CachedRelease(
                                 etag = preservedEtag,
                                 release = relDto,
-                                timestamp = now
+                                timestamp = now,
+                                assetsTruncated = parsed.assetsTruncated
                             )
                             cacheDirty = true
                             resolved++
@@ -687,16 +721,23 @@ class GitHubRepository(
         }
     }
 
-    private fun parseGraphQlRelease(relObj: JsonObject): GitHubReleaseDto? {
+    private data class ParsedGraphQlRelease(
+        val release: GitHubReleaseDto,
+        val assetsTruncated: Boolean
+    )
+
+    private fun parseGraphQlRelease(relObj: JsonObject): ParsedGraphQlRelease? {
         val tagName = relObj.get("tagName")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
         val name = relObj.get("name")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
         val body = relObj.get("description")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
         val draft = relObj.get("isDraft")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
         val prerelease = relObj.get("isPrerelease")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
         val publishedAt = relObj.get("publishedAt")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-        val assetNodes = relObj.get("releaseAssets")
-            ?.takeIf { it.isJsonObject }?.asJsonObject
-            ?.get("nodes")?.takeIf { it.isJsonArray }?.asJsonArray
+        val releaseAssetsObj = relObj.get("releaseAssets")?.takeIf { it.isJsonObject }?.asJsonObject
+        val assetsTruncated = releaseAssetsObj
+            ?.get("pageInfo")?.takeIf { it.isJsonObject }?.asJsonObject
+            ?.get("hasNextPage")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
+        val assetNodes = releaseAssetsObj?.get("nodes")?.takeIf { it.isJsonArray }?.asJsonArray
 
         val assets = mutableListOf<GitHubAssetDto>()
         assetNodes?.forEach { nodeElem ->
@@ -719,19 +760,23 @@ class GitHubRepository(
             }
         }
 
-        return GitHubReleaseDto(
-            tag_name = tagName,
-            name = name,
-            body = body,
-            draft = draft,
-            prerelease = prerelease,
-            published_at = publishedAt,
-            assets = assets
+        return ParsedGraphQlRelease(
+            release = GitHubReleaseDto(
+                tag_name = tagName,
+                name = name,
+                body = body,
+                draft = draft,
+                prerelease = prerelease,
+                published_at = publishedAt,
+                assets = assets
+            ),
+            assetsTruncated = assetsTruncated
         )
     }
 
-    private fun selectPreReleaseCandidate(
+    private fun selectReleaseCandidate(
         candidates: List<GitHubReleaseDto>,
+        includePreReleases: Boolean,
         packageName: String?,
         assetFilter: String?,
         assetFilterRegex: String?,
@@ -739,7 +784,9 @@ class GitHubRepository(
     ): GitHubReleaseDto? {
         val channelAllowed = candidates.filter { release ->
             if (release.draft) return@filter false
-            if (packageName != null) {
+            if (!includePreReleases) {
+                !release.prerelease
+            } else if (packageName != null) {
                 val candidateTag = release.safeTagName.ifBlank { release.safeName }
                 prefs.isPreReleaseCandidateAllowed(
                     packageName = packageName,
@@ -751,14 +798,13 @@ class GitHubRepository(
             }
         }
         val matched = channelAllowed.firstOrNull { release ->
-            val bestApk = ReleaseAssetFilter.findBestApk(
-                assets = release.safeAssets,
-                getFilename = { it.safeName },
-                requiredSubstring = assetFilter,
+            findMatchingApk(
+                release = release,
+                packageName = packageName,
+                assetFilter = assetFilter,
                 assetFilterRegex = assetFilterRegex,
                 preferFossFlavor = preferFossFlavor
-            )
-            bestApk != null && (packageName == null || isAllowedGitHubAssetUrl(bestApk.safeDownloadUrl))
+            ) != null
         }
         if (matched != null) return matched
         if (packageName == null && assetFilter.isNullOrBlank() && assetFilterRegex.isNullOrBlank()) {
@@ -769,44 +815,37 @@ class GitHubRepository(
         return null
     }
 
-    internal suspend fun fetchLatestRelease(
-        repo: String,
-        includePreReleases: Boolean = false,
-        packageName: String? = null,
-        assetFilter: String? = null,
-        assetFilterRegex: String? = null,
-        preferFossFlavor: Boolean = false
-    ): GitHubReleaseDto? = withContext(Dispatchers.IO) {
-        val (owner, repoName) = parseOwnerAndRepo(repo) ?: return@withContext null
-        val normalizedKey = if (includePreReleases) "$owner/$repoName#pre" else "$owner/$repoName"
-
-        val cached = releaseCache[normalizedKey]
+    private fun fetchReleaseList(
+        owner: String,
+        repoName: String,
+        includePreReleases: Boolean,
+        packageName: String?,
+        assetFilter: String?,
+        assetFilterRegex: String?,
+        preferFossFlavor: Boolean
+    ): GitHubReleaseDto? {
+        val listCacheKey = "$owner/$repoName#pre"
+        val cached = releaseCache[listCacheKey]
         if (cached != null && System.currentTimeMillis() - cached.timestamp < WARM_CACHE_WINDOW_MS) {
-            return@withContext if (includePreReleases) {
-                selectPreReleaseCandidate(
-                    candidates = cached.resolvedReleases(),
-                    packageName = packageName,
-                    assetFilter = assetFilter,
-                    assetFilterRegex = assetFilterRegex,
-                    preferFossFlavor = preferFossFlavor
-                )
-            } else {
-                cached.primaryRelease()
-            }
+            return selectReleaseCandidate(
+                candidates = cached.resolvedReleases(),
+                includePreReleases = includePreReleases,
+                packageName = packageName,
+                assetFilter = assetFilter,
+                assetFilterRegex = assetFilterRegex,
+                preferFossFlavor = preferFossFlavor
+            )
         }
 
-        val urlBuilder = HttpUrl.Builder()
+        val url = HttpUrl.Builder()
             .scheme("https")
             .host("api.github.com")
             .addPathSegment("repos")
             .addPathSegment(owner)
             .addPathSegment(repoName)
             .addPathSegment("releases")
-        val url = if (includePreReleases) {
-            urlBuilder.addQueryParameter("per_page", PRE_RELEASE_PAGE_SIZE.toString()).build()
-        } else {
-            urlBuilder.addPathSegment("latest").build()
-        }
+            .addQueryParameter("per_page", PRE_RELEASE_PAGE_SIZE.toString())
+            .build()
 
         val requestBuilder = Request.Builder()
             .url(url)
@@ -830,19 +869,168 @@ class GitHubRepository(
                 resetEpochSecondsRaw = response.header("x-ratelimit-reset")
             )
             if (response.code == 304 && cached != null) {
+                releaseCache[listCacheKey] = cached.copy(timestamp = System.currentTimeMillis())
+                cacheDirty = true
+                return selectReleaseCandidate(
+                    candidates = cached.resolvedReleases(),
+                    includePreReleases = includePreReleases,
+                    packageName = packageName,
+                    assetFilter = assetFilter,
+                    assetFilterRegex = assetFilterRegex,
+                    preferFossFlavor = preferFossFlavor
+                )
+            }
+
+            if (response.code == 403 || response.code == 429) {
+                val remaining = response.header("x-ratelimit-remaining")
+                Log.w("GitHubRepository", "GitHub rate limit / HTTP ${response.code} for $listCacheKey (remaining=$remaining)")
+                SourceHealthTracker.recordError(
+                    sourceName = GitHubSource.name,
+                    message = "HTTP ${response.code} (GitHub API rate limit)",
+                    cooldownDurationMillis = cooldownMs
+                )
+                throw IOException("HTTP ${response.code} (GitHub API rate limit)")
+            }
+
+            if (response.code == 401) {
+                throw IOException("HTTP 401 (Invalid GitHub Personal Access Token)")
+            }
+
+            if (response.code == 404) {
+                return null
+            }
+
+            if (!response.isSuccessful) {
+                throw IOException("HTTP ${response.code}")
+            }
+
+            val etag = response.header("ETag")
+            val now = System.currentTimeMillis()
+            val listType = object : TypeToken<List<GitHubReleaseDto>>() {}.type
+            val nonDraftList: List<GitHubReleaseDto> = runCatching {
+                gson.fromJson<List<GitHubReleaseDto>>(response.body.charStream(), listType)
+            }.getOrNull().orEmpty().filter { !it.draft }
+            if (nonDraftList.isNotEmpty()) {
+                releaseCache[listCacheKey] = CachedRelease(
+                    etag = etag,
+                    release = nonDraftList.firstOrNull(),
+                    timestamp = now,
+                    releases = nonDraftList
+                )
+                cacheDirty = true
+            }
+            return selectReleaseCandidate(
+                candidates = nonDraftList,
+                includePreReleases = includePreReleases,
+                packageName = packageName,
+                assetFilter = assetFilter,
+                assetFilterRegex = assetFilterRegex,
+                preferFossFlavor = preferFossFlavor
+            )
+        }
+    }
+
+    internal suspend fun fetchLatestRelease(
+        repo: String,
+        includePreReleases: Boolean = false,
+        packageName: String? = null,
+        assetFilter: String? = null,
+        assetFilterRegex: String? = null,
+        preferFossFlavor: Boolean = false
+    ): GitHubReleaseDto? = withContext(Dispatchers.IO) {
+        val (owner, repoName) = parseOwnerAndRepo(repo) ?: return@withContext null
+        if (includePreReleases) {
+            return@withContext fetchReleaseList(
+                owner = owner,
+                repoName = repoName,
+                includePreReleases = true,
+                packageName = packageName,
+                assetFilter = assetFilter,
+                assetFilterRegex = assetFilterRegex,
+                preferFossFlavor = preferFossFlavor
+            )
+        }
+
+        val normalizedKey = "$owner/$repoName"
+        val hasAssetFilter = !assetFilter.isNullOrBlank() || !assetFilterRegex.isNullOrBlank()
+        val cached = releaseCache[normalizedKey]
+        if (cached != null && System.currentTimeMillis() - cached.timestamp < WARM_CACHE_WINDOW_MS) {
+            val primary = cached.primaryRelease()
+            if (primary != null &&
+                !primary.draft &&
+                !primary.prerelease &&
+                !cached.assetsTruncated &&
+                findMatchingApk(
+                    release = primary,
+                    packageName = packageName,
+                    assetFilter = assetFilter,
+                    assetFilterRegex = assetFilterRegex,
+                    preferFossFlavor = preferFossFlavor
+                ) != null
+            ) {
+                return@withContext primary
+            }
+            val listCandidate = fetchReleaseList(
+                owner = owner,
+                repoName = repoName,
+                includePreReleases = false,
+                packageName = packageName,
+                assetFilter = assetFilter,
+                assetFilterRegex = assetFilterRegex,
+                preferFossFlavor = preferFossFlavor
+            )
+            return@withContext listCandidate ?: primary?.takeIf {
+                packageName == null && !hasAssetFilter && !it.draft && !it.prerelease
+            }
+        }
+
+        if (hasAssetFilter) {
+            return@withContext fetchReleaseList(
+                owner = owner,
+                repoName = repoName,
+                includePreReleases = false,
+                packageName = packageName,
+                assetFilter = assetFilter,
+                assetFilterRegex = assetFilterRegex,
+                preferFossFlavor = preferFossFlavor
+            )
+        }
+
+        val url = HttpUrl.Builder()
+            .scheme("https")
+            .host("api.github.com")
+            .addPathSegment("repos")
+            .addPathSegment(owner)
+            .addPathSegment(repoName)
+            .addPathSegment("releases")
+            .addPathSegment("latest")
+            .build()
+
+        val requestBuilder = Request.Builder()
+            .url(url)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "ApkUp/${BuildConfig.VERSION_NAME}")
+
+        val token = getSanitizedToken()
+        if (token.isNotBlank()) {
+            requestBuilder.header("Authorization", "Bearer $token")
+        }
+
+        if (cached?.etag != null && System.currentTimeMillis() - cached.timestamp <= CACHE_TTL_MS * 12) {
+            requestBuilder.header("If-None-Match", cached.etag)
+        }
+
+        val singleReleaseResult = okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
+            val cooldownMs = SourceHealthTracker.recordRateLimitHeaders(
+                sourceName = GitHubSource.name,
+                remainingRaw = response.header("x-ratelimit-remaining"),
+                totalRaw = response.header("x-ratelimit-limit"),
+                resetEpochSecondsRaw = response.header("x-ratelimit-reset")
+            )
+            if (response.code == 304 && cached != null) {
                 releaseCache[normalizedKey] = cached.copy(timestamp = System.currentTimeMillis())
                 cacheDirty = true
-                return@withContext if (includePreReleases) {
-                    selectPreReleaseCandidate(
-                        candidates = cached.resolvedReleases(),
-                        packageName = packageName,
-                        assetFilter = assetFilter,
-                        assetFilterRegex = assetFilterRegex,
-                        preferFossFlavor = preferFossFlavor
-                    )
-                } else {
-                    cached.primaryRelease()
-                }
+                return@use cached.primaryRelease() to cached.assetsTruncated
             }
 
             if (response.code == 403 || response.code == 429) {
@@ -870,40 +1058,45 @@ class GitHubRepository(
 
             val etag = response.header("ETag")
             val now = System.currentTimeMillis()
-            if (includePreReleases) {
-                val listType = object : TypeToken<List<GitHubReleaseDto>>() {}.type
-                val nonDraftList: List<GitHubReleaseDto> = runCatching {
-                    gson.fromJson<List<GitHubReleaseDto>>(response.body.charStream(), listType)
-                }.getOrNull().orEmpty().filter { !it.draft }
-                if (nonDraftList.isNotEmpty()) {
-                    releaseCache[normalizedKey] = CachedRelease(
-                        etag = etag,
-                        release = nonDraftList.firstOrNull(),
-                        timestamp = now,
-                        releases = nonDraftList
-                    )
-                    cacheDirty = true
-                }
-                selectPreReleaseCandidate(
-                    candidates = nonDraftList,
-                    packageName = packageName,
-                    assetFilter = assetFilter,
-                    assetFilterRegex = assetFilterRegex,
-                    preferFossFlavor = preferFossFlavor
+            val release = gson.fromJson(response.body.charStream(), GitHubReleaseDto::class.java)
+            if (release != null) {
+                releaseCache[normalizedKey] = CachedRelease(
+                    etag = etag,
+                    release = release,
+                    timestamp = now,
+                    assetsTruncated = false
                 )
-            } else {
-                val release = gson.fromJson(response.body.charStream(), GitHubReleaseDto::class.java)
-                if (release != null) {
-                    releaseCache[normalizedKey] = CachedRelease(
-                        etag = etag,
-                        release = release,
-                        timestamp = now
-                    )
-                    cacheDirty = true
-                }
-                release
+                cacheDirty = true
             }
+            release to false
         }
+
+        val (release, assetsTruncated) = singleReleaseResult
+        if (release != null &&
+            !release.draft &&
+            !release.prerelease &&
+            !assetsTruncated &&
+            findMatchingApk(
+                release = release,
+                packageName = packageName,
+                assetFilter = assetFilter,
+                assetFilterRegex = assetFilterRegex,
+                preferFossFlavor = preferFossFlavor
+            ) != null
+        ) {
+            return@withContext release
+        }
+
+        val listCandidate = fetchReleaseList(
+            owner = owner,
+            repoName = repoName,
+            includePreReleases = false,
+            packageName = packageName,
+            assetFilter = assetFilter,
+            assetFilterRegex = assetFilterRegex,
+            preferFossFlavor = preferFossFlavor
+        )
+        listCandidate ?: release?.takeIf { packageName == null && !it.draft && !it.prerelease }
     }
 
     private data class AtomFallbackResult(
@@ -946,7 +1139,11 @@ class GitHubRepository(
     private suspend fun fetchReleaseViaAtomFallback(
         owner: String,
         repoName: String,
-        includePreReleases: Boolean
+        includePreReleases: Boolean,
+        packageName: String? = null,
+        assetFilter: String? = null,
+        assetFilterRegex: String? = null,
+        preferFossFlavor: Boolean = false
     ): AtomFallbackResult = withContext(Dispatchers.IO) {
         return@withContext runCatching {
             val atomHttpUrl = HttpUrl.Builder()
@@ -973,10 +1170,8 @@ class GitHubRepository(
             val entries = feed.select("entry")
             if (entries.isEmpty()) return@runCatching AtomFallbackResult()
 
-            var selectedTag: String? = null
-            var selectedTitle = ""
-            var selectedUpdated = ""
-            var selectedIsPre = false
+            val seenTags = HashSet<String>()
+            var probedTags = 0
             for (entry in entries) {
                 val linkHref = entry.selectFirst("link[href]")?.attr("href").orEmpty()
                 val rawTag = linkHref.substringAfter("/releases/tag/", "")
@@ -987,62 +1182,79 @@ class GitHubRepository(
                     }.trim()
                 if (rawTag.isBlank()) continue
                 val decodedTag = decodeRfc3986Tag(rawTag) ?: continue
+                if (!seenTags.add(decodedTag)) continue
                 val clean = ReleaseAssetFilter.cleanVersionString(decodedTag)
                 val isPre = ReleaseAssetFilter.isPreReleaseVersion(decodedTag) ||
                     ReleaseAssetFilter.isPreReleaseVersion(clean)
                 if (isPre && !includePreReleases) continue
-                selectedTag = decodedTag
-                selectedTitle = entry.selectFirst("title")?.text()?.trim().orEmpty().ifBlank { decodedTag }
-                selectedUpdated = entry.selectFirst("updated")?.text()?.trim().orEmpty()
-                selectedIsPre = isPre
-                break
-            }
-            val tag = selectedTag ?: return@runCatching AtomFallbackResult()
-
-            val expandedHttpUrl = HttpUrl.Builder()
-                .scheme("https")
-                .host("github.com")
-                .addPathSegment(owner)
-                .addPathSegment(repoName)
-                .addPathSegment("releases")
-                .addPathSegment("expanded_assets")
-                .addPathSegment(tag)
-                .build()
-            val assetsReq = Request.Builder()
-                .url(expandedHttpUrl)
-                .header("User-Agent", "ApkUp/${BuildConfig.VERSION_NAME}")
-                .build()
-            val html = okHttpClient.newCall(assetsReq).execute().use { resp ->
-                if (resp.code == 403 || resp.code == 429) {
-                    return@runCatching AtomFallbackResult(rateLimited = true)
+                if (includePreReleases && packageName != null && !prefs.isPreReleaseCandidateAllowed(
+                        packageName = packageName,
+                        versionOrTag = decodedTag,
+                        isPrereleaseFlag = isPre
+                    )
+                ) {
+                    continue
                 }
-                if (!resp.isSuccessful) return@runCatching AtomFallbackResult()
-                resp.body.byteStream().use { readUtf8Bounded(it, MAX_ATOM_OR_HTML_BYTES) }
-            }
+                if (probedTags >= MAX_ATOM_TAG_PROBES) break
+                probedTags++
 
-            val htmlDoc = Jsoup.parse(html, "https://github.com")
-            val assets = htmlDoc.select("a[href]").mapNotNull { el ->
-                val absUrl = el.absUrl("href").trim()
-                if (!isAllowedGitHubAssetUrl(absUrl)) return@mapNotNull null
-                val fileName = absUrl.substringAfterLast('/').substringBefore('?')
-                if (fileName.isBlank()) return@mapNotNull null
-                GitHubAssetDto(
-                    name = fileName,
-                    size = 0L,
-                    browser_download_url = absUrl
-                )
-            }
-            if (assets.isEmpty()) return@runCatching AtomFallbackResult()
+                val title = entry.selectFirst("title")?.text()?.trim().orEmpty().ifBlank { decodedTag }
+                val updated = entry.selectFirst("updated")?.text()?.trim().orEmpty()
 
-            AtomFallbackResult(
-                release = GitHubReleaseDto(
-                    tag_name = tag,
-                    name = selectedTitle,
-                    published_at = selectedUpdated,
-                    prerelease = selectedIsPre,
+                val expandedHttpUrl = HttpUrl.Builder()
+                    .scheme("https")
+                    .host("github.com")
+                    .addPathSegment(owner)
+                    .addPathSegment(repoName)
+                    .addPathSegment("releases")
+                    .addPathSegment("expanded_assets")
+                    .addPathSegment(decodedTag)
+                    .build()
+                val assetsReq = Request.Builder()
+                    .url(expandedHttpUrl)
+                    .header("User-Agent", "ApkUp/${BuildConfig.VERSION_NAME}")
+                    .build()
+                val html = okHttpClient.newCall(assetsReq).execute().use { resp ->
+                    if (resp.code == 403 || resp.code == 429) {
+                        return@runCatching AtomFallbackResult(rateLimited = true)
+                    }
+                    if (!resp.isSuccessful) return@use null
+                    resp.body.byteStream().use { readUtf8Bounded(it, MAX_ATOM_OR_HTML_BYTES) }
+                } ?: continue
+
+                val htmlDoc = Jsoup.parse(html, "https://github.com")
+                val assets = htmlDoc.select("a[href]").mapNotNull { el ->
+                    val absUrl = el.absUrl("href").trim()
+                    if (!isAllowedGitHubAssetUrl(absUrl)) return@mapNotNull null
+                    val fileName = absUrl.substringAfterLast('/').substringBefore('?')
+                    if (fileName.isBlank()) return@mapNotNull null
+                    GitHubAssetDto(
+                        name = fileName,
+                        size = 0L,
+                        browser_download_url = absUrl
+                    )
+                }
+                if (assets.isEmpty()) continue
+
+                val candidate = GitHubReleaseDto(
+                    tag_name = decodedTag,
+                    name = title,
+                    published_at = updated,
+                    prerelease = isPre,
                     assets = assets
                 )
-            )
+                if (findMatchingApk(
+                        release = candidate,
+                        packageName = packageName,
+                        assetFilter = assetFilter,
+                        assetFilterRegex = assetFilterRegex,
+                        preferFossFlavor = preferFossFlavor
+                    ) != null
+                ) {
+                    return@runCatching AtomFallbackResult(release = candidate)
+                }
+            }
+            AtomFallbackResult()
         }.getOrElse { ce ->
             if (ce is CancellationException) throw ce
             AtomFallbackResult()
