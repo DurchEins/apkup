@@ -57,7 +57,8 @@ internal data class AutoUpdateExecutionSummary(
     val manualRequiredPackages: List<String>,
     val shizukuWasReady: Boolean,
     val deferredPackages: List<String> = emptyList(),
-    val remainingPackagesForContinuation: List<String> = emptyList()
+    val remainingPackagesForContinuation: List<String> = emptyList(),
+    val pairipSkippedPackages: List<String> = emptyList()
 )
 
 internal class ShizukuAutoUpdateRunner(
@@ -125,8 +126,10 @@ internal class ShizukuAutoUpdateRunner(
 
         val updatedAppNames = mutableListOf<String>()
         val manualRequiredAppNames = mutableListOf<String>()
+        val pairipSkippedAppNames = mutableListOf<String>()
         val updatedPackages = mutableSetOf<String>()
         val manualRequiredPackages = mutableListOf<String>()
+        val pairipSkippedPackages = mutableListOf<String>()
         val deferredPackages = mutableListOf<String>()
         val remainingPackagesForContinuation = mutableListOf<String>()
 
@@ -155,8 +158,8 @@ internal class ShizukuAutoUpdateRunner(
                     "Security",
                     "Skipped background auto-update for ${update.packageName}: protected by Google Play Automatic Integrity Protection (Pairip). Update via Google Play Store."
                 )
-                manualRequiredAppNames += appLabel
-                manualRequiredPackages += update.packageName
+                pairipSkippedAppNames += appLabel
+                pairipSkippedPackages += update.packageName
                 continue
             }
 
@@ -203,8 +206,8 @@ internal class ShizukuAutoUpdateRunner(
                         "Skipped background auto-update for ${update.packageName}: downloaded APK contains Google Play Automatic Integrity Protection (Pairip). Update via Google Play Store."
                     )
                     runCatching { stagingDir.deleteRecursively() }
-                    manualRequiredAppNames += appLabel
-                    manualRequiredPackages += update.packageName
+                    pairipSkippedAppNames += appLabel
+                    pairipSkippedPackages += update.packageName
                     continue
                 }
 
@@ -349,11 +352,12 @@ internal class ShizukuAutoUpdateRunner(
             }
         }
 
-        if (updatedPackages.isNotEmpty() || manualRequiredAppNames.isNotEmpty()) {
+        if (updatedPackages.isNotEmpty() || manualRequiredAppNames.isNotEmpty() || pairipSkippedAppNames.isNotEmpty()) {
             notification.showAutoUpdateSummaryNotification(
                 updatedAppNames = updatedAppNames,
                 manualRequiredAppNames = manualRequiredAppNames,
-                manualRequiredPackageNames = manualRequiredPackages
+                manualRequiredPackageNames = manualRequiredPackages,
+                pairipSkippedAppNames = pairipSkippedAppNames
             )
         }
 
@@ -362,7 +366,8 @@ internal class ShizukuAutoUpdateRunner(
             manualRequiredPackages = manualRequiredPackages,
             shizukuWasReady = true,
             deferredPackages = deferredPackages.toList(),
-            remainingPackagesForContinuation = remainingPackagesForContinuation.toList()
+            remainingPackagesForContinuation = remainingPackagesForContinuation.toList(),
+            pairipSkippedPackages = pairipSkippedPackages.toList()
         )
     }
 

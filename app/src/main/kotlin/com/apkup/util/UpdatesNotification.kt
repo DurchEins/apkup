@@ -26,35 +26,83 @@ internal fun formatAutoUpdateSummary(
     completeDescProvider: (Int) -> String,
     partialDescProvider: (Int, Int) -> String,
     updatedListProvider: (String) -> String,
-    manualReadyListProvider: (String) -> String
+    manualReadyListProvider: (String) -> String,
+    pairipSkippedAppNames: List<String> = emptyList(),
+    pairipOnlyTitle: String = partialTitle,
+    pairipOnlyDescProvider: (Int) -> String = { count -> "$count skipped (Play Integrity)" },
+    partialPairipDescProvider: (Int, Int) -> String = { updatedCount, pairipCount ->
+        "${completeDescProvider(updatedCount)} • ${pairipOnlyDescProvider(pairipCount)}"
+    },
+    pairipSkippedListProvider: (String) -> String = { names ->
+        "Skipped (Play Integrity — update via Google Play): $names"
+    }
 ): AutoUpdateSummaryContent? {
     val updated = updatedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     val manual = manualRequiredAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-    if (updated.isEmpty()) return null
+    val pairip = pairipSkippedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    if (updated.isEmpty() && pairip.isEmpty()) return null
 
-    return if (manual.isEmpty()) {
-        val contentText = completeDescProvider(updated.size)
+    if (updated.isEmpty()) {
+        val contentText = pairipOnlyDescProvider(pairip.size)
         val bigText = buildString {
             appendLine(contentText)
-            append(updatedListProvider(updated.joinToString(", ")))
+            append(pairipSkippedListProvider(pairip.joinToString(", ")))
+            if (manual.isNotEmpty()) {
+                appendLine()
+                append(manualReadyListProvider(manual.joinToString(", ")))
+            }
         }
-        AutoUpdateSummaryContent(
-            title = completeTitle,
+        return AutoUpdateSummaryContent(
+            title = pairipOnlyTitle,
             contentText = contentText,
             bigText = bigText
         )
-    } else {
-        val contentText = partialDescProvider(updated.size, manual.size)
-        val bigText = buildString {
-            appendLine(contentText)
-            appendLine(updatedListProvider(updated.joinToString(", ")))
-            append(manualReadyListProvider(manual.joinToString(", ")))
+    }
+
+    return when {
+        manual.isEmpty() && pairip.isEmpty() -> {
+            val contentText = completeDescProvider(updated.size)
+            val bigText = buildString {
+                appendLine(contentText)
+                append(updatedListProvider(updated.joinToString(", ")))
+            }
+            AutoUpdateSummaryContent(
+                title = completeTitle,
+                contentText = contentText,
+                bigText = bigText
+            )
         }
-        AutoUpdateSummaryContent(
-            title = partialTitle,
-            contentText = contentText,
-            bigText = bigText
-        )
+        manual.isEmpty() -> {
+            val contentText = partialPairipDescProvider(updated.size, pairip.size)
+            val bigText = buildString {
+                appendLine(contentText)
+                appendLine(updatedListProvider(updated.joinToString(", ")))
+                append(pairipSkippedListProvider(pairip.joinToString(", ")))
+            }
+            AutoUpdateSummaryContent(
+                title = partialTitle,
+                contentText = contentText,
+                bigText = bigText
+            )
+        }
+        else -> {
+            val contentText = partialDescProvider(updated.size, manual.size)
+            val bigText = buildString {
+                appendLine(contentText)
+                appendLine(updatedListProvider(updated.joinToString(", ")))
+                if (pairip.isNotEmpty()) {
+                    appendLine(manualReadyListProvider(manual.joinToString(", ")))
+                    append(pairipSkippedListProvider(pairip.joinToString(", ")))
+                } else {
+                    append(manualReadyListProvider(manual.joinToString(", ")))
+                }
+            }
+            AutoUpdateSummaryContent(
+                title = partialTitle,
+                contentText = contentText,
+                bigText = bigText
+            )
+        }
     }
 }
 
@@ -78,6 +126,18 @@ interface AutoUpdateNotifier {
         manualRequiredPackageNames: List<String>
     ) {
         showAutoUpdateSummaryNotification(updatedAppNames, manualRequiredAppNames)
+    }
+    fun showAutoUpdateSummaryNotification(
+        updatedAppNames: List<String>,
+        manualRequiredAppNames: List<String>,
+        manualRequiredPackageNames: List<String>,
+        pairipSkippedAppNames: List<String> = emptyList()
+    ) {
+        showAutoUpdateSummaryNotification(
+            updatedAppNames = updatedAppNames,
+            manualRequiredAppNames = manualRequiredAppNames,
+            manualRequiredPackageNames = manualRequiredPackageNames
+        )
     }
     fun showAutoUpdateAbortedNotification(reason: AutoUpdateAbortReason) {}
 }
@@ -325,10 +385,26 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
         manualRequiredAppNames: List<String>,
         manualRequiredPackageNames: List<String>
     ) {
+        showAutoUpdateSummaryNotification(
+            updatedAppNames = updatedAppNames,
+            manualRequiredAppNames = manualRequiredAppNames,
+            manualRequiredPackageNames = manualRequiredPackageNames,
+            pairipSkippedAppNames = emptyList()
+        )
+    }
+
+    @SuppressLint("MissingPermission")
+    override fun showAutoUpdateSummaryNotification(
+        updatedAppNames: List<String>,
+        manualRequiredAppNames: List<String>,
+        manualRequiredPackageNames: List<String>,
+        pairipSkippedAppNames: List<String>
+    ) {
         val updated = updatedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val manual = manualRequiredAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        if (updated.isEmpty() && manual.isEmpty()) return
-        if (updated.isEmpty()) {
+        val pairip = pairipSkippedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (updated.isEmpty() && manual.isEmpty() && pairip.isEmpty()) return
+        if (updated.isEmpty() && pairip.isEmpty()) {
             showUpdateNotification(manual.size)
             return
         }
@@ -358,6 +434,21 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
             },
             manualReadyListProvider = { names ->
                 context.getString(R.string.notification_auto_update_manual_ready_list, names)
+            },
+            pairipSkippedAppNames = pairip,
+            pairipOnlyTitle = context.getString(R.string.notification_auto_update_pairip_only_title),
+            pairipOnlyDescProvider = { count ->
+                context.getString(R.string.notification_auto_update_pairip_only_desc, count)
+            },
+            partialPairipDescProvider = { updatedCount, pairipCount ->
+                context.getString(
+                    R.string.notification_auto_update_partial_pairip_desc,
+                    updatedCount,
+                    pairipCount
+                )
+            },
+            pairipSkippedListProvider = { names ->
+                context.getString(R.string.notification_auto_update_pairip_skipped_list, names)
             }
         ) ?: return
 

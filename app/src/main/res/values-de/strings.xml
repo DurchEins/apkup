@@ -1074,4 +1074,17 @@
     <string name="dialog_play_integrity_ignore_app">App ignorieren</string>
     <string name="dialog_play_integrity_skip_protected">Geschützte überspringen &amp; Rest updaten</string>
     <string name="dialog_play_integrity_install_anyway">Trotzdem installieren</string>
+    <string name="dialog_root_offline_origin_title">Root ist nicht verfügbar</string>
+    <string name="dialog_silent_installer_offline_origin_title">Shizuku &amp; Root sind offline</string>
+    <string name="dialog_root_offline_single_message">Die Root-Installation ist in den Einstellungen aktiviert, aber Root-Zugriff ist aktuell nicht verfügbar. Ein Update von %1$s über den normalen Android-Installer überschreibt die Play-Store-Herkunft und kann „Diese App über Google Play herunterladen“ auslösen.</string>
+    <string name="dialog_root_offline_batch_message">Die Root-Installation ist in den Einstellungen aktiviert, aber Root-Zugriff ist aktuell nicht verfügbar. Ein Update von %1$d Play-Store-App(s) (%2$s) über den normalen Android-Installer überschreibt die Play-Store-Herkunft und kann Play-Store-Sperren auslösen.</string>
+    <string name="dialog_silent_installer_offline_single_message">Shizuku und Root sind in den Einstellungen aktiviert, aber keiner der Dienste ist aktuell bereit. Ein Update von %1$s über den normalen Android-Installer überschreibt die Play-Store-Herkunft und kann „Diese App über Google Play herunterladen“ auslösen.</string>
+    <string name="dialog_silent_installer_offline_batch_message">Shizuku und Root sind in den Einstellungen aktiviert, aber keiner der Dienste ist aktuell bereit. Ein Update von %1$d Play-Store-App(s) (%2$s) über den normalen Android-Installer überschreibt die Play-Store-Herkunft und kann Play-Store-Sperren auslösen.</string>
+    <string name="dialog_shizuku_offline_open_shizuku">Shizuku öffnen</string>
+    <string name="install_failure_play_integrity_protected">%1$s nutzt den Google-Play-Integritätsschutz (Pairip) und wurde blockiert, um eine Play-Store-Sperre zu verhindern. Bitte über den Google Play Store aktualisieren.</string>
+    <string name="install_failure_reason_play_integrity">Google Play Integritätsschutz (Pairip)</string>
+    <string name="notification_auto_update_pairip_only_title">Update über Google Play erforderlich</string>
+    <string name="notification_auto_update_pairip_only_desc">%1$d App(s) wegen Google-Play-Integritätsschutz (Pairip) übersprungen.</string>
+    <string name="notification_auto_update_partial_pairip_desc">%1$d aktualisiert • %2$d erfordern Google Play</string>
+    <string name="notification_auto_update_pairip_skipped_list">Übersprungen (Play Integrity – über Google Play aktualisieren): %1$s</string>
 </resources>
