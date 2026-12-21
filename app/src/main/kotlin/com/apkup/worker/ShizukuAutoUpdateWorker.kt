@@ -78,7 +78,8 @@ internal class ShizukuAutoUpdateRunner(
         (context != null && com.apkup.util.PlayIntegrityProtectionDetector.isInstalledAppPairipProtected(context, pkg)) ||
             com.apkup.util.PlayIntegrityProtectionDetector.hasPairipProtection(staged)
     },
-    private val compatibilityCheckerOverride: ((File) -> com.apkup.util.ApkCompatibilityResult)? = null
+    private val compatibilityCheckerOverride: ((File) -> com.apkup.util.ApkCompatibilityResult)? = null,
+    private val rollbackBackupManager: com.apkup.util.RollbackBackupManager? = null
 ) {
     companion object {
         private const val TAG = "ShizukuAutoUpdateRunner"
@@ -289,14 +290,15 @@ internal class ShizukuAutoUpdateRunner(
                     )
                     continue
                 }
-                if (context != null && prefs.enableRollbackBackups.get()) {
+                val activeRollbackManager = rollbackBackupManager ?: context?.let { com.apkup.util.RollbackBackupManager(it) }
+                if (activeRollbackManager != null && prefs.enableRollbackBackups.get()) {
                     val maxBudgetBytes = com.apkup.util.RollbackBackupManager.budgetMbToBytes(
                         prefs.rollbackMaxBudgetMb.get()
                     )
                     val maxAgeDays = com.apkup.util.RollbackBackupManager.normalizeMaxAgeDays(
                         prefs.rollbackMaxAgeDays.get()
                     )
-                    com.apkup.util.RollbackBackupManager(context)
+                    activeRollbackManager
                         .backupInstalledPackageBeforeUpdate(
                             packageName = update.packageName,
                             maxTotalBytes = maxBudgetBytes,
@@ -751,6 +753,7 @@ class ShizukuAutoUpdateWorker(
     private val installer: SessionInstaller by inject()
     private val notification: UpdatesNotification by inject()
     private val repoMappingManager: RepoMappingManager by inject()
+    private val rollbackBackupManager: com.apkup.util.RollbackBackupManager by inject()
 
     override suspend fun doWork(): Result {
         val forceImmediate = inputData.getBoolean(KEY_FORCE_IMMEDIATE, false)
@@ -868,7 +871,8 @@ class ShizukuAutoUpdateWorker(
             installer = installer,
             notification = notification,
             repoMappingManager = repoMappingManager,
-            context = applicationContext
+            context = applicationContext,
+            rollbackBackupManager = rollbackBackupManager
         )
         val summary = runner.execute(
             updates = notifiableUpdates,

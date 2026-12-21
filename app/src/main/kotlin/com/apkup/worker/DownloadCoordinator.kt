@@ -172,7 +172,8 @@ class DownloadCoordinator(
     private val notificationManager: DownloadNotificationManager,
     private val workSchedulerOverride: ((ExistingWorkPolicy, OneTimeWorkRequest) -> Unit)? = null,
     private val isNetworkAvailableOverride: (() -> Boolean)? = null,
-    private val compatibilityCheckerOverride: ((File) -> com.apkup.util.ApkCompatibilityResult)? = null
+    private val compatibilityCheckerOverride: ((File) -> com.apkup.util.ApkCompatibilityResult)? = null,
+    private val rollbackBackupManager: com.apkup.util.RollbackBackupManager? = null
 ) {
     companion object {
         private const val TAG = "DownloadCoordinator"
@@ -181,6 +182,9 @@ class DownloadCoordinator(
     }
 
     private val appContext = context.applicationContext
+    private val effectiveRollbackBackupManager: com.apkup.util.RollbackBackupManager by lazy {
+        rollbackBackupManager ?: com.apkup.util.RollbackBackupManager(appContext ?: context)
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val downloadSemaphore = Semaphore(MAX_CONCURRENT_DOWNLOADS)
     private val enqueueLock = Any()
@@ -1388,7 +1392,7 @@ class DownloadCoordinator(
                 val maxAgeDays = com.apkup.util.RollbackBackupManager.normalizeMaxAgeDays(
                     prefs.rollbackMaxAgeDays.get()
                 )
-                com.apkup.util.RollbackBackupManager(appContext)
+                effectiveRollbackBackupManager
                     .backupInstalledPackageBeforeUpdate(
                         packageName = update.packageName,
                         maxTotalBytes = maxBudgetBytes,

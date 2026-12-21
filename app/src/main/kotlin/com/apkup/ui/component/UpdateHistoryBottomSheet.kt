@@ -108,7 +108,8 @@ import java.util.Date
 fun UpdateHistoryBottomSheet(
     onDismiss: () -> Unit,
     updatesViewModel: UpdatesViewModel = koinViewModel(),
-    repoMappingManager: RepoMappingManager = koinInject()
+    repoMappingManager: RepoMappingManager = koinInject(),
+    rollbackManager: com.apkup.util.RollbackBackupManager = koinInject()
 ) {
     val entries by updatesViewModel.updateHistoryFlow.collectAsStateWithLifecycle()
     val sheetState = rememberExpandedModalSheetState()
@@ -129,7 +130,6 @@ fun UpdateHistoryBottomSheet(
             )
         }
     }
-    val rollbackManager = remember(context) { com.apkup.util.RollbackBackupManager(context) }
     var selectedRollbackPair by remember { mutableStateOf<Pair<String, com.apkup.util.RollbackBackupMeta>?>(null) }
     var rollbackStatusHint by remember { mutableStateOf<String?>(null) }
     var pendingExportPkg by remember { mutableStateOf<String?>(null) }
