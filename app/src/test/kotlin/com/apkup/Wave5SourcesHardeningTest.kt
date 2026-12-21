@@ -944,6 +944,126 @@ class Wave5SourcesHardeningTest {
     }
 
     @Test
+    fun `streamParseV1IndexFile streams apps with arbitrary field order, malformed types, numeric suggestedVersionCode, and null installedPackages`() {
+        val dir = tempFolder.newFolder("v1_apps_streaming_edge_cases")
+        val v1File = File(dir, "index-v1.json")
+        v1File.writeText(
+            """
+            {
+              "repo": {"timestamp": 1700000000000, "name": "Edge Case Repo"},
+              "apps": [
+                null,
+                "not-an-object",
+                12345,
+                true,
+                ["nested", "array"],
+                {"name": "Missing Package Name", "summary": "Should be ignored"},
+                {"packageName": "   ", "name": "Blank Package Name"},
+                {
+                  "packageName": "com.example.uninstalled",
+                  "name": "Uninstalled App",
+                  "localized": {
+                    "en-US": {"description": "${"X".repeat(2048)}", "whatsNew": "Ignored"},
+                    "de-DE": {"description": "${"Y".repeat(2048)}"}
+                  },
+                  "categories": ["Games"]
+                },
+                {
+                  "localized": {
+                    "en-US": {"name": "Localized Name", "description": "${"Z".repeat(4096)}", "phoneScreenshots": ["1.png", "2.png"]},
+                    "fr-FR": {"description": "Bonjour"}
+                  },
+                  "name": "Late Package App",
+                  "summary": "Summary before packageName",
+                  "description": "Full description",
+                  "icon": "late.png",
+                  "authorName": "Author A",
+                  "categories": [null, "Tools", {"bad": true}, "Utilities", 42],
+                  "sourceCode": "  https://example.org/late-src  ",
+                  "suggestedVersionCode": 20250101,
+                  "unknownNested": {"a": [1, 2, {"b": "c"}]},
+                  "packageName": "com.example.latepkg"
+                },
+                {
+                  "packageName": "com.example.malformedfields",
+                  "name": {"unexpected": "object"},
+                  "summary": ["unexpected", "array"],
+                  "description": null,
+                  "icon": 123,
+                  "authorName": true,
+                  "categories": "not-an-array",
+                  "source": "https://example.org/alt-source",
+                  "suggestedVersionCode": "  99  "
+                },
+                {
+                  "packageName": "com.example.nullsuggested",
+                  "name": "Null Suggested",
+                  "categories": null,
+                  "sourceCode": "   ",
+                  "suggestedVersionCode": {"bad": 1}
+                }
+              ],
+              "packages": {
+                "com.example.latepkg": [
+                  {"versionName": "1.0", "apkName": "late.apk", "hash": "${"a".repeat(64)}", "signer": "${"b".repeat(64)}", "versionCode": 20250101}
+                ]
+              }
+            }
+            """.trimIndent()
+        )
+
+        // Filtered query: should match latepkg (with packageName at the end) and malformedfields
+        val filtered = FDroidIndexEngine.streamParseV1IndexFile(
+            file = v1File,
+            installedPackages = setOf("com.example.latepkg", "com.example.malformedfields", "com.example.nullsuggested"),
+            gson = gson
+        )
+        assertEquals(3, filtered.apps.size)
+
+        val lateApp = filtered.apps.first { it.packageName == "com.example.latepkg" }
+        assertEquals("Late Package App", lateApp.name)
+        assertEquals("Summary before packageName", lateApp.summary)
+        assertEquals("Full description", lateApp.description)
+        assertEquals("late.png", lateApp.icon)
+        assertEquals("Author A", lateApp.authorName)
+        assertEquals(listOf("Tools", "Utilities", "42"), lateApp.categories)
+        assertEquals("https://example.org/late-src", lateApp.source)
+        assertEquals("20250101", lateApp.suggestedVersionCode)
+
+        val malformedApp = filtered.apps.first { it.packageName == "com.example.malformedfields" }
+        assertEquals("", malformedApp.name)
+        assertEquals("", malformedApp.summary)
+        assertEquals("", malformedApp.description)
+        assertEquals("123", malformedApp.icon)
+        assertEquals("true", malformedApp.authorName)
+        assertEquals(emptyList<String>(), malformedApp.categories)
+        assertEquals("https://example.org/alt-source", malformedApp.source)
+        assertEquals("99", malformedApp.suggestedVersionCode)
+
+        val nullSuggestedApp = filtered.apps.first { it.packageName == "com.example.nullsuggested" }
+        assertEquals("Null Suggested", nullSuggestedApp.name)
+        assertEquals(emptyList<String>(), nullSuggestedApp.categories)
+        assertNull(nullSuggestedApp.source)
+        assertNull(nullSuggestedApp.suggestedVersionCode)
+
+        // Unfiltered query (installedPackages == null): should include all 4 valid apps including com.example.uninstalled
+        val unfiltered = FDroidIndexEngine.streamParseV1IndexFile(
+            file = v1File,
+            installedPackages = null,
+            gson = gson
+        )
+        assertEquals(
+            setOf(
+                "com.example.uninstalled",
+                "com.example.latepkg",
+                "com.example.malformedfields",
+                "com.example.nullsuggested"
+            ),
+            unfiltered.apps.map { it.packageName }.toSet()
+        )
+    }
+
+    @Test
     fun `HTTP 304 self-heals corrupt V2 cache with one unconditional retry and preserves prior cache on rollback`() = runBlocking {
         val workDir = tempFolder.newFolder("v2_304_heal")
         val certKp = generateSigningCert("v2heal", workDir)

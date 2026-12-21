@@ -526,6 +526,153 @@ class FDroidSinglePassHashingTest {
         )
     }
 
+    @Test
+    fun `benchmark synthetic V1 index with localized blocks shows direct JsonReader streaming speedup and SHA-256 parity`() {
+        val dir = tempFolder.newFolder("benchmark_v1_apps_streaming")
+        val indexFile = File(dir, "index-v1-large.json")
+
+        val targetPackage = "com.example.targetv1"
+        val localizedDesc = "L".repeat(1_500)
+        val localizedChangelog = "C".repeat(500)
+        val totalApps = 2_500
+
+        indexFile.bufferedWriter(Charsets.UTF_8).use { w ->
+            w.write("""{"repo":{"timestamp":1730761200000,"version":21,"name":"V1 Bench Repo"},"apps":[""")
+            for (i in 0 until totalApps) {
+                if (i > 0) w.write(",")
+                val pkg = if (i == totalApps / 2) targetPackage else "com.example.v1filler$i"
+                if (i == totalApps / 2) {
+                    // Place packageName at the end for the matched app to exercise late-packageName streaming
+                    w.write(
+                        """{"localized":{"en-US":{"name":"App $i","summary":"Sum $i","description":"$localizedDesc","whatsNew":"$localizedChangelog"},"de-DE":{"description":"$localizedDesc"}},"name":"Target V1 App","summary":"Target summary","description":"Target desc","icon":"target.png","authorName":"Target Author","categories":["Tools","System"],"sourceCode":"https://example.org/target","suggestedVersionCode":42,"packageName":"$pkg"}"""
+                    )
+                } else {
+                    w.write(
+                        """{"packageName":"$pkg","name":"Filler App $i","summary":"Summary $i","categories":["Utilities"],"localized":{"en-US":{"name":"App $i","description":"$localizedDesc","whatsNew":"$localizedChangelog"},"de-DE":{"description":"$localizedDesc"}}}"""
+                    )
+                }
+            }
+            w.write("""],"packages":{"$targetPackage":[{"versionName":"4.2.0","versionCode":42,"size":2048,"apkName":"target_42.apk","hash":"$apkHashHex","hashType":"sha256","signer":"$signerHex"}]}}""")
+            w.write("\n" + " ".repeat(16_384) + "\n")
+        }
+
+        val fileSizeBytes = indexFile.length()
+        assertTrue("Synthetic V1 benchmark index should be >= 8 MB, was $fileSizeBytes bytes", fileSizeBytes >= 8L * 1024L * 1024L)
+
+        val expectedSha = ApkIntegrityVerifier.computeFileSha256(indexFile)
+        val installed = setOf(targetPackage)
+
+        // Legacy DOM-based apps parser for exact before-vs-after comparison
+        fun parseV1AppsLegacyDom(file: File, installedSet: Set<String>): List<com.apkup.data.izzy.IzzyAppInfo> {
+            val matched = ArrayList<com.apkup.data.izzy.IzzyAppInfo>()
+            file.inputStream().buffered(32_768).use { input ->
+                input.reader(Charsets.UTF_8).use { isr ->
+                    com.google.gson.stream.JsonReader(isr).use { reader ->
+                        reader.beginObject()
+                        while (reader.hasNext()) {
+                            when (reader.nextName()) {
+                                "apps" -> {
+                                    reader.beginArray()
+                                    while (reader.hasNext()) {
+                                        val appElem = com.google.gson.JsonParser.parseReader(reader)
+                                        if (appElem != null && appElem.isJsonObject) {
+                                            val pkgPrim = appElem.asJsonObject.get("packageName")
+                                            val pkgName = if (pkgPrim != null && pkgPrim.isJsonPrimitive) {
+                                                runCatching { pkgPrim.asString.trim() }.getOrDefault("")
+                                            } else {
+                                                ""
+                                            }
+                                            if (pkgName.isNotBlank() && pkgName in installedSet) {
+                                                val app = gson.fromJson(appElem, com.apkup.data.izzy.IzzyAppInfo::class.java)
+                                                if (app != null && app.packageName.isNotBlank()) {
+                                                    matched.add(app)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    reader.endArray()
+                                }
+                                else -> reader.skipValue()
+                            }
+                        }
+                        reader.endObject()
+                    }
+                }
+            }
+            return matched
+        }
+
+        // Warmup JIT
+        repeat(2) {
+            parseV1AppsLegacyDom(indexFile, installed)
+            FDroidIndexEngine.streamParseV1IndexFile(indexFile, installed, gson)
+        }
+
+        val iterations = 5
+        val threadMxBean = java.lang.management.ManagementFactory.getThreadMXBean() as? com.sun.management.ThreadMXBean
+        val currentThreadId = Thread.currentThread().id
+
+        var legacyApps = emptyList<com.apkup.data.izzy.IzzyAppInfo>()
+        val legacyAllocBefore = threadMxBean?.getThreadAllocatedBytes(currentThreadId) ?: -1L
+        val legacyStartNs = System.nanoTime()
+        repeat(iterations) {
+            legacyApps = parseV1AppsLegacyDom(indexFile, installed)
+        }
+        val legacyElapsedMs = (System.nanoTime() - legacyStartNs) / 1_000_000.0
+        val legacyAllocBytes = if (legacyAllocBefore >= 0L) {
+            (threadMxBean!!.getThreadAllocatedBytes(currentThreadId) - legacyAllocBefore) / iterations
+        } else {
+            -1L
+        }
+
+        var streamingIndex = FDroidIndexEngine.streamParseV1IndexFile(indexFile, installed, gson)
+        val streamAllocBefore = threadMxBean?.getThreadAllocatedBytes(currentThreadId) ?: -1L
+        val streamStartNs = System.nanoTime()
+        repeat(iterations) {
+            streamingIndex = FDroidIndexEngine.streamParseV1IndexFile(indexFile, installed, gson)
+        }
+        val streamElapsedMs = (System.nanoTime() - streamStartNs) / 1_000_000.0
+        val streamAllocBytes = if (streamAllocBefore >= 0L) {
+            (threadMxBean!!.getThreadAllocatedBytes(currentThreadId) - streamAllocBefore) / iterations
+        } else {
+            -1L
+        }
+
+        // Exact functional & SHA-256 parity (including streamParseV1IndexFileWithSha256)
+        val streamingWithSha = FDroidIndexEngine.streamParseV1IndexFileWithSha256(indexFile, installed, gson)
+        assertEquals(expectedSha, streamingWithSha.sha256)
+        assertEquals(streamingIndex, streamingWithSha.index)
+        assertEquals(legacyApps, streamingIndex.apps)
+        assertEquals(1, streamingIndex.apps.size)
+        assertEquals("42", streamingIndex.apps.single().suggestedVersionCode)
+        assertEquals("https://example.org/target", streamingIndex.apps.single().source)
+        assertEquals(1, streamingIndex.packages[targetPackage]?.size)
+
+        // Trailing tampered byte must still be detected via EOF drain
+        val tamperedFile = File(dir, "index-v1-large-tampered.json")
+        tamperedFile.writeBytes(indexFile.readBytes() + byteArrayOf('!'.code.toByte()))
+        val tamperedRes = FDroidIndexEngine.streamParseV1IndexFileWithSha256(tamperedFile, installed, gson)
+        assertEquals(ApkIntegrityVerifier.computeFileSha256(tamperedFile), tamperedRes.sha256)
+        assertNotEquals(expectedSha, tamperedRes.sha256)
+
+        val speedup = legacyElapsedMs / streamElapsedMs.coerceAtLeast(0.001)
+        println(
+            "FDroid V1 Apps Streaming Benchmark (file=${"%.2f".format(Locale.ROOT, fileSizeBytes / (1024.0 * 1024.0))} MB, $totalApps apps, $iterations runs): " +
+                "legacy-DOM=${"%.1f".format(Locale.ROOT, legacyElapsedMs)} ms " +
+                "(alloc=${if (legacyAllocBytes >= 0) "${"%.2f".format(Locale.ROOT, legacyAllocBytes / (1024.0 * 1024.0))} MB/run" else "n/a"}) vs " +
+                "streaming=${"%.1f".format(Locale.ROOT, streamElapsedMs)} ms " +
+                "(alloc=${if (streamAllocBytes >= 0) "${"%.2f".format(Locale.ROOT, streamAllocBytes / (1024.0 * 1024.0))} MB/run" else "n/a"}), " +
+                "speedup=${"%.2f".format(Locale.ROOT, speedup)}x"
+        )
+
+        if (legacyAllocBytes > 0L && streamAllocBytes > 0L) {
+            assertTrue(
+                "Streaming parser should allocate significantly less memory than legacy DOM (legacy=$legacyAllocBytes, stream=$streamAllocBytes)",
+                streamAllocBytes < legacyAllocBytes / 2
+            )
+        }
+    }
+
     // =========================================================================
     // Helpers
     // =========================================================================
