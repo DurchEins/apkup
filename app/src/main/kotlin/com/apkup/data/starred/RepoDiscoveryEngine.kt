@@ -430,12 +430,16 @@ object RepoDiscoveryEngine {
         }
         for (dir in candidateDirs) {
             val v2 = File(dir, "index-v2.json")
-            if (v2.isFile && v2.length() > 0L) {
-                runCatching { streamIndexV2RepoMappings(v2, collector) }
+            val v2Succeeded = if (v2.isFile && v2.length() > 0L) {
+                runCatching { streamIndexV2RepoMappings(v2, collector) }.isSuccess
+            } else {
+                false
             }
-            val v1 = File(dir, "index-v1.json")
-            if (v1.isFile && v1.length() > 0L) {
-                runCatching { streamIndexV1RepoMappings(v1, collector) }
+            if (!v2Succeeded) {
+                val v1 = File(dir, "index-v1.json")
+                if (v1.isFile && v1.length() > 0L) {
+                    runCatching { streamIndexV1RepoMappings(v1, collector) }
+                }
             }
         }
         return index

@@ -6,6 +6,7 @@ import com.apkup.data.snack.TextSnack
 import com.apkup.data.starred.AutoDetectCandidate
 import com.apkup.data.starred.AutoDetectForgeWarningKind
 import com.apkup.data.starred.DiscoveryEvidenceTier
+import com.apkup.data.starred.RepoDiscoveryEngine
 import com.apkup.data.starred.SourceAutoDiscoveryManager
 import com.apkup.data.starred.StarredForge
 import com.apkup.data.ui.CodebergSource
@@ -21,6 +22,9 @@ import com.apkup.ui.component.performOneTapSaveWithUndo
 import com.apkup.util.SnackBar
 import com.apkup.util.SourceHealthTracker
 import com.google.gson.Gson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -41,6 +45,8 @@ import org.junit.Test
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class SourceAutoDiscoveryTest {
@@ -944,5 +950,317 @@ class SourceAutoDiscoveryTest {
         assertTrue(
             (SourceHealthTracker.entriesFlow.value[manager.forgeSearchSourceName(StarredForge.CODEBERG)]?.cooldownUntilMillis ?: 0L) > 0L
         )
+    }
+
+    @Test
+    fun `F-Droid index cache reuses index across packages and forceRefresh, invalidates on change, and clears on clearCache`() = runBlocking {
+        val tempDir = Files.createTempDirectory("autodetect_fdroid_index_cache").toFile()
+        try {
+            val fdroidRepoDir = File(tempDir, "fdroid").apply { mkdirs() }
+            val indexFile = File(fdroidRepoDir, "index-v2.json")
+            indexFile.writeText(
+                """
+                {
+                  "packages": {
+                    "org.schabi.newpipe": {
+                      "metadata": {
+                        "sourceCode": "https://github.com/TeamNewPipe/NewPipe"
+                      }
+                    },
+                    "org.fdroid.fdroid": {
+                      "metadata": {
+                        "sourceCode": "https://gitlab.com/fdroid/fdroidclient"
+                      }
+                    }
+                  }
+                }
+                """.trimIndent()
+            )
+
+            val emptyOnlineClient = OkHttpClient.Builder()
+                .addInterceptor(Interceptor { chain ->
+                    val req = chain.request()
+                    val body = when (req.url.host) {
+                        "gitlab.com" -> "[]"
+                        "codeberg.org" -> """{"data":[]}"""
+                        else -> """{"items":[]}"""
+                    }
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(body.toResponseBody("application/json".toMediaType()))
+                        .build()
+                })
+                .build()
+
+            val parseCount = AtomicInteger(0)
+            val manager = SourceAutoDiscoveryManager(
+                okHttpClient = emptyOnlineClient,
+                prefs = Prefs(InMemoryPrefsBackend())
+            ).apply {
+                fdroidIndexBuilder = { dir ->
+                    parseCount.incrementAndGet()
+                    RepoDiscoveryEngine.buildFDroidPackageToRepoIndex(dir)
+                }
+            }
+
+            // First lookup parses index once
+            val firstHits = manager.discoverFromFDroidCache("org.schabi.newpipe", tempDir)
+            assertEquals(1, firstHits.size)
+            assertEquals("teamnewpipe/newpipe", firstHits.first().binding.repo)
+            assertEquals(1, parseCount.get())
+
+            // Lookup for a different package reuses the cached index
+            val secondHits = manager.discoverFromFDroidCache("org.fdroid.fdroid", tempDir)
+            assertEquals(1, secondHits.size)
+            assertEquals("fdroid/fdroidclient", secondHits.first().binding.repo)
+            assertEquals(1, parseCount.get())
+
+            // forceRefresh bypasses resultCache but still reuses the unchanged F-Droid index cache
+            val refreshed = manager.discoverSources(
+                packageName = "org.schabi.newpipe",
+                appName = "NewPipe",
+                fdroidCacheDir = tempDir,
+                forceRefresh = true
+            )
+            assertEquals(1, refreshed.candidates.size)
+            assertTrue(refreshed.candidates.first().isFDroidMatch)
+            assertEquals(1, parseCount.get())
+
+            // Updating index-v2.json content/length invalidates fingerprint and triggers rebuild
+            indexFile.writeText(
+                """
+                {
+                  "packages": {
+                    "org.schabi.newpipe": {
+                      "metadata": {
+                        "sourceCode": "https://github.com/TeamNewPipe/NewPipe"
+                      }
+                    },
+                    "org.example.updated": {
+                      "metadata": {
+                        "sourceCode": "https://codeberg.org/exampleorg/updated-app"
+                      }
+                    }
+                  }
+                }
+                """.trimIndent()
+            )
+            val updatedHits = manager.discoverFromFDroidCache("org.example.updated", tempDir)
+            assertEquals(1, updatedHits.size)
+            assertEquals("exampleorg/updated-app", updatedHits.first().binding.repo)
+            assertEquals(2, parseCount.get())
+
+            // Changing only lastModified also invalidates the cached index
+            assertTrue(indexFile.setLastModified(indexFile.lastModified() + 5_000L))
+            val touchedHits = manager.discoverFromFDroidCache("org.example.updated", tempDir)
+            assertEquals(1, touchedHits.size)
+            assertEquals(3, parseCount.get())
+
+            // clearCache() also clears the F-Droid index cache
+            manager.clearCache()
+            val afterClearHits = manager.discoverFromFDroidCache("org.schabi.newpipe", tempDir)
+            assertEquals(1, afterClearHits.size)
+            assertEquals(4, parseCount.get())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `concurrent discoverFromFDroidCache calls on same directory parse index only once`() = runBlocking {
+        val tempDir = Files.createTempDirectory("autodetect_fdroid_concurrent").toFile()
+        try {
+            val fdroidRepoDir = File(tempDir, "fdroid").apply { mkdirs() }
+            File(fdroidRepoDir, "index-v2.json").writeText(
+                """
+                {
+                  "packages": {
+                    "org.example.one": {
+                      "metadata": {
+                        "sourceCode": "https://github.com/example/one"
+                      }
+                    },
+                    "org.example.two": {
+                      "metadata": {
+                        "sourceCode": "https://github.com/example/two"
+                      }
+                    }
+                  }
+                }
+                """.trimIndent()
+            )
+
+            val parseCount = AtomicInteger(0)
+            val manager = SourceAutoDiscoveryManager(
+                okHttpClient = OkHttpClient(),
+                prefs = Prefs(InMemoryPrefsBackend())
+            ).apply {
+                fdroidIndexBuilder = { dir ->
+                    parseCount.incrementAndGet()
+                    Thread.sleep(80)
+                    RepoDiscoveryEngine.buildFDroidPackageToRepoIndex(dir)
+                }
+            }
+
+            val results = listOf("org.example.one", "org.example.two").map { pkg ->
+                async(Dispatchers.IO) {
+                    manager.discoverFromFDroidCache(pkg, tempDir)
+                }
+            }.awaitAll()
+
+            assertEquals(1, parseCount.get())
+            assertEquals("example/one", results[0].first().binding.repo)
+            assertEquals("example/two", results[1].first().binding.repo)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `Stage 0 and Stage 1 execute in parallel and preserve merge precedence`() = runBlocking {
+        val tempDir = Files.createTempDirectory("autodetect_parallel_stage0_stage1").toFile()
+        try {
+            val fdroidRepoDir = File(tempDir, "fdroid").apply { mkdirs() }
+            File(fdroidRepoDir, "index-v2.json").writeText(
+                """
+                {
+                  "packages": {
+                    "org.thoughtcrime.securesms": {
+                      "metadata": {
+                        "sourceCode": "https://github.com/signalapp/Signal-Android"
+                      }
+                    }
+                  }
+                }
+                """.trimIndent()
+            )
+
+            val stage0Entered = CountDownLatch(1)
+            val stage1Started = CountDownLatch(1)
+            val stage1OverlapObserved = AtomicInteger(0)
+
+            val client = OkHttpClient.Builder()
+                .addInterceptor(Interceptor { chain ->
+                    val req = chain.request()
+                    stage1Started.countDown()
+                    val body = when (req.url.host) {
+                        "api.github.com" -> """
+                            {
+                              "items": [
+                                {
+                                  "full_name": "signalapp/Signal-Android",
+                                  "name": "Signal-Android",
+                                  "description": "Private messenger for Android (org.thoughtcrime.securesms)",
+                                  "html_url": "https://github.com/signalapp/Signal-Android",
+                                  "language": "Kotlin",
+                                  "topics": ["android"],
+                                  "stargazers_count": 26800,
+                                  "fork": false,
+                                  "archived": false
+                                }
+                              ]
+                            }
+                        """.trimIndent()
+                        "gitlab.com" -> "[]"
+                        "codeberg.org" -> """{"data":[]}"""
+                        else -> error("Unexpected host: ${req.url.host}")
+                    }
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(body.toResponseBody("application/json".toMediaType()))
+                        .build()
+                })
+                .build()
+
+            val manager = SourceAutoDiscoveryManager(
+                okHttpClient = client,
+                prefs = Prefs(InMemoryPrefsBackend())
+            ).apply {
+                fdroidIndexBuilder = { dir ->
+                    stage0Entered.countDown()
+                    if (stage1Started.await(5, TimeUnit.SECONDS)) {
+                        stage1OverlapObserved.incrementAndGet()
+                    }
+                    RepoDiscoveryEngine.buildFDroidPackageToRepoIndex(dir)
+                }
+            }
+
+            val result = manager.discoverSources(
+                packageName = "org.thoughtcrime.securesms",
+                appName = "Signal",
+                fdroidCacheDir = tempDir
+            )
+
+            assertEquals("Stage 0 must have run", 0L, stage0Entered.count)
+            assertEquals("Stage 1 must start while Stage 0 is still running", 1, stage1OverlapObserved.get())
+            assertTrue(result.warnings.isEmpty())
+            assertEquals(1, result.candidates.size)
+            val merged = result.candidates.first()
+            assertEquals("signalapp/Signal-Android", merged.binding.repo)
+            assertTrue(merged.isFDroidMatch)
+            assertEquals(DiscoveryEvidenceTier.FDROID_INDEX_CACHE, merged.evidenceTier)
+            assertEquals(26_800, merged.starsCount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `benchmark repeated uncached discoverFromFDroidCache lookups on 5000-package index-v2 fixture`() {
+        val tempDir = Files.createTempDirectory("autodetect_bench").toFile()
+        try {
+            val fdroidRepoDir = File(tempDir, "fdroid").apply { mkdirs() }
+            val indexFile = File(fdroidRepoDir, "index-v2.json")
+            val packageCount = 5_000
+            indexFile.bufferedWriter().use { writer ->
+                writer.write("{\"packages\":{")
+                for (i in 0 until packageCount) {
+                    if (i > 0) writer.write(",")
+                    writer.write(
+                        "\"com.example.bench.app$i\":{\"metadata\":{\"name\":{\"en-US\":\"Bench App $i\"}," +
+                            "\"summary\":{\"en-US\":\"Synthetic package $i for benchmark\"}," +
+                            "\"sourceCode\":\"https://github.com/benchorg/app$i\"}}"
+                    )
+                }
+                writer.write("}}")
+            }
+
+            val manager = SourceAutoDiscoveryManager(
+                okHttpClient = OkHttpClient(),
+                prefs = Prefs(InMemoryPrefsBackend())
+            )
+
+            val lookupCount = 25
+            val startAll = System.nanoTime()
+            val firstStart = System.nanoTime()
+            val firstHits = manager.discoverFromFDroidCache("com.example.bench.app0", tempDir)
+            val firstMs = (System.nanoTime() - firstStart) / 1_000_000.0
+            assertEquals(1, firstHits.size)
+            assertEquals("benchorg/app0", firstHits.first().binding.repo)
+
+            val subStart = System.nanoTime()
+            for (i in 1 until lookupCount) {
+                val idx = (i * 199) % packageCount
+                val hits = manager.discoverFromFDroidCache("com.example.bench.app$idx", tempDir)
+                assertEquals(1, hits.size)
+                assertEquals("benchorg/app$idx", hits.first().binding.repo)
+            }
+            val subsequentMs = (System.nanoTime() - subStart) / 1_000_000.0
+            val totalMs = (System.nanoTime() - startAll) / 1_000_000.0
+
+            println(
+                "[BENCHMARK] $lookupCount uncached discoverFromFDroidCache lookups over $packageCount-package index-v2.json " +
+                    "(${indexFile.length()} bytes): totalMs=${"%.2f".format(totalMs)}, " +
+                    "firstMs=${"%.2f".format(firstMs)}, subsequent${lookupCount - 1}Ms=${"%.2f".format(subsequentMs)}"
+            )
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

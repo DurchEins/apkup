@@ -141,6 +141,74 @@ class RepoDiscoveryEngineTest {
     }
 
     @Test
+    fun `buildFDroidPackageToRepoIndex skips index-v1 when valid index-v2 exists in same directory`() {
+        val cacheDir = Files.createTempDirectory("repo_discovery_v2_skip_v1").toFile()
+        try {
+            val repoDir = File(cacheDir, "fdroid").apply { mkdirs() }
+            File(repoDir, "index-v2.json").writeText(
+                """
+                {
+                  "packages": {
+                    "org.example.fromv2": {
+                      "metadata": {
+                        "sourceCode": "https://github.com/exampleorg/v2app"
+                      }
+                    }
+                  }
+                }
+                """.trimIndent()
+            )
+            File(repoDir, "index-v1.json").writeText(
+                """
+                {
+                  "apps": [
+                    {
+                      "packageName": "org.example.fromv1only",
+                      "sourceCode": "https://github.com/exampleorg/v1app"
+                    }
+                  ]
+                }
+                """.trimIndent()
+            )
+
+            val pkgToRepo = RepoDiscoveryEngine.buildFDroidPackageToRepoIndex(cacheDir)
+            assertEquals(listOf("github.com/exampleorg/v2app"), pkgToRepo["org.example.fromv2"])
+            assertNull(
+                "index-v1.json must be skipped when index-v2.json in the same directory succeeds",
+                pkgToRepo["org.example.fromv1only"]
+            )
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `buildFDroidPackageToRepoIndex falls back to index-v1 when index-v2 is corrupt`() {
+        val cacheDir = Files.createTempDirectory("repo_discovery_v2_corrupt_fallback").toFile()
+        try {
+            val repoDir = File(cacheDir, "izzy").apply { mkdirs() }
+            File(repoDir, "index-v2.json").writeText("""{"packages": {"org.broken.app": {"metadata": {""")
+            File(repoDir, "index-v1.json").writeText(
+                """
+                {
+                  "apps": [
+                    {
+                      "packageName": "org.example.fallback",
+                      "sourceCode": "https://gitlab.com/exampleorg/fallback-app"
+                    }
+                  ]
+                }
+                """.trimIndent()
+            )
+
+            val pkgToRepo = RepoDiscoveryEngine.buildFDroidPackageToRepoIndex(cacheDir)
+            assertEquals(listOf("gitlab.com/exampleorg/fallback-app"), pkgToRepo["org.example.fallback"])
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `discoverStarredRepoMatches assigns deterministic tiers and preserves StarredReposManager compatibility`() {
         val repos = listOf(
             StarredRepoItem(
