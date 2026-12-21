@@ -21,6 +21,8 @@ import com.apkup.data.snack.TextSnack
 import com.apkup.data.ui.AppInstallStatus
 import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.Screen
+import com.apkup.data.ui.classifyThrowableFailureReason
+import com.apkup.data.ui.resolveFailureGuidanceRes
 import com.apkup.prefs.Prefs
 import com.apkup.repository.SelfUpdateRepository
 import com.apkup.ui.activity.NotificationActionGate
@@ -245,14 +247,14 @@ class MainViewModel(
             var statusDeferred: CompletableDeferred<AppInstallStatus>? = null
 
             try {
-            val success = dl.downloadToFile(info.downloadUrl, targetFile, callTag = "self_update") { chunk ->
+            dl.downloadToFileOrThrow(
+                url = info.downloadUrl,
+                targetFile = targetFile,
+                callTag = "self_update"
+            ) { chunk ->
                 downloadedBytes += chunk
                 val percent = if (totalBytes > 0) ((downloadedBytes * 100) / totalBytes).toInt().coerceIn(0, 100) else 0
                 _selfUpdateState.value = SelfUpdateState.Downloading(info, percent)
-            }
-
-            if (!success || targetFile.length() <= 0L) {
-                throw IOException("Self-update APK download failed or resulted in empty file.")
             }
 
             inInstallPhase = true
@@ -292,10 +294,15 @@ class MainViewModel(
                 val capturedStatus = statusDeferred?.let { deferred ->
                     if (deferred.isCompleted) deferred.getCompleted() else withTimeoutOrNull(200L) { deferred.await() }
                 }
+                val reason = capturedStatus?.failureReason ?: InstallFailureReason.SESSION_ERROR
+                val guidanceRes = resolveFailureGuidanceRes(reason)
+                val localizedGuidance = runCatching {
+                    stringer?.get(guidanceRes) ?: appCtx.getString(guidanceRes)
+                }.getOrNull()?.takeIf { it.isNotBlank() }
                 _selfUpdateState.value = SelfUpdateState.InstallFailed(
                     info = info,
-                    reason = capturedStatus?.failureReason ?: InstallFailureReason.GENERIC,
-                    userMessage = capturedStatus?.userMessage?.takeIf { it.isNotBlank() },
+                    reason = reason,
+                    userMessage = capturedStatus?.userMessage?.takeIf { it.isNotBlank() } ?: localizedGuidance,
                     technicalDetail = capturedStatus?.technicalDetail?.takeIf { it.isNotBlank() },
                     conflictingPackageName = capturedStatus?.conflictingPackageName?.trim()?.takeIf { it.isNotBlank() },
                     isDownloadFailure = false
@@ -311,18 +318,24 @@ class MainViewModel(
             } else {
                 null
             }
-            val fallbackUserMessage = if (!inInstallPhase) {
-                stringer?.get(R.string.self_update_error)
-                    ?: runCatching { appCtx.getString(R.string.self_update_error) }.getOrNull()
-            } else {
-                capturedStatus?.userMessage?.takeIf { it.isNotBlank() }
-            }
+            val classifiedReason = capturedStatus?.failureReason
+                ?: classifyThrowableFailureReason(e, isInstallPhase = inInstallPhase)
+            val guidanceRes = resolveFailureGuidanceRes(classifiedReason)
+            val localizedGuidance = runCatching {
+                stringer?.get(guidanceRes) ?: appCtx.getString(guidanceRes)
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+            val fallbackUserMessage = capturedStatus?.userMessage?.takeIf { it.isNotBlank() }
+                ?: localizedGuidance
+                ?: runCatching {
+                    stringer?.get(R.string.self_update_error) ?: appCtx.getString(R.string.self_update_error)
+                }.getOrNull()
             _selfUpdateState.value = SelfUpdateState.InstallFailed(
                 info = info,
-                reason = capturedStatus?.failureReason ?: InstallFailureReason.GENERIC,
+                reason = classifiedReason,
                 userMessage = fallbackUserMessage,
                 technicalDetail = capturedStatus?.technicalDetail?.takeIf { it.isNotBlank() }
-                    ?: e.message?.takeIf { it.isNotBlank() },
+                    ?: e.message?.takeIf { it.isNotBlank() }
+                    ?: e.javaClass.simpleName,
                 conflictingPackageName = capturedStatus?.conflictingPackageName?.trim()?.takeIf { it.isNotBlank() },
                 isDownloadFailure = !inInstallPhase
             )
@@ -459,6 +472,30 @@ class MainViewModel(
             navigateTo(navController, Screen.Updates.route)
             if (prefs.hasCompletedOnboarding.get()) {
                 updatesViewModel.retryPackagesByName(verified.failedPackages)
+            }
+            return
+        }
+
+        if (intent.action == UpdatesNotification.OPEN_FAILURE_DETAILS_ACTION) {
+            val isFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+            val token = intent.getStringExtra(NotificationActionGate.EXTRA_ACTION_TOKEN)
+            val verified = consumeVerifiedNotificationAction(
+                action = UpdatesNotification.OPEN_FAILURE_DETAILS_ACTION,
+                token = token,
+                isFromHistory = isFromHistory
+            )
+            intent.action = null
+            intent.removeExtra(UpdatesNotification.EXTRA_FAILURE_PACKAGE)
+            intent.removeExtra(NotificationActionGate.EXTRA_ACTION_TOKEN)
+            if (verified == null) {
+                Log.w("MainViewModel", "Ignored unauthenticated OPEN_FAILURE_DETAILS_ACTION intent")
+                return
+            }
+            navigateTo(navController, Screen.Updates.route)
+            if (prefs.hasCompletedOnboarding.get()) {
+                updatesViewModel.requestOpenFailureDetails(
+                    packageName = verified.failurePackageName.orEmpty()
+                )
             }
             return
         }

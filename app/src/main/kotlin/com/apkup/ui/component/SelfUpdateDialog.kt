@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -67,8 +68,11 @@ import com.apkup.R
 import com.apkup.data.selfupdate.SelfUpdateInfo
 import com.apkup.data.selfupdate.SelfUpdateState
 import com.apkup.data.ui.InstallFailureReason
+import com.apkup.data.ui.InstallRecoveryAction
 import com.apkup.data.ui.UpdateFailure
+import com.apkup.data.ui.resolveDirectRecoveryActions
 import com.apkup.data.ui.resolveWikiUrlForInstallFailure
+import com.apkup.util.SessionInstaller
 import kotlinx.coroutines.launch
 
 /**
@@ -150,7 +154,8 @@ fun SelfUpdateDialog(
     state: SelfUpdateState,
     onDismiss: () -> Unit,
     onConfirmUpdate: (SelfUpdateInfo) -> Unit,
-    onCopiedDetails: () -> Unit = {}
+    onCopiedDetails: () -> Unit = {},
+    onRecoveryActionFailed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -624,11 +629,50 @@ fun SelfUpdateDialog(
                             }
                         }
 
+                        val recoveryActions = remember(state.reason, state.conflictingPackageName) {
+                            resolveDirectRecoveryActions(
+                                reason = state.reason,
+                                conflictingPackageName = state.conflictingPackageName
+                            )
+                        }
+
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            for (action in recoveryActions) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        val launched = when (action) {
+                                            InstallRecoveryAction.OPEN_INSTALL_SETTINGS ->
+                                                SessionInstaller.openInstallPermissionSettings(context)
+                                            InstallRecoveryAction.OPEN_APP_INFO ->
+                                                SessionInstaller.openAppInfoSettings(context)
+                                            InstallRecoveryAction.OPEN_STORAGE_SETTINGS ->
+                                                SessionInstaller.openStorageSettings(context)
+                                            InstallRecoveryAction.OPEN_NETWORK_SETTINGS ->
+                                                SessionInstaller.openNetworkSettings(context)
+                                            InstallRecoveryAction.UNINSTALL_CONFLICTING_PACKAGE -> {
+                                                val conflictPkg = state.conflictingPackageName?.trim().orEmpty()
+                                                if (conflictPkg.isNotEmpty()) {
+                                                    SessionInstaller.openUninstallPackage(context, conflictPkg)
+                                                } else {
+                                                    false
+                                                }
+                                            }
+                                        }
+                                        if (!launched) {
+                                            onRecoveryActionFailed()
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text(text = localizedRecoveryActionLabel(action))
+                                }
+                            }
+
                             OutlinedButton(
                                 onClick = {
                                     val text = buildFailureDiagnosticText(failureRecord)

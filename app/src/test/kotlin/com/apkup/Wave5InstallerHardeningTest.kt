@@ -126,7 +126,7 @@ class Wave5InstallerHardeningTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun `RootInstaller caches probe within TTL, uses short probe timeout, and invalidates explicitly`() {
+    fun `RootInstaller caches positive probe within TTL, never caches negative results, and invalidates explicitly`() {
         var nowMs = 1_000L
         var probeCount = 0
         var lastProbeTimeout = -1L
@@ -134,7 +134,7 @@ class Wave5InstallerHardeningTest {
 
         val executor = object : RootShellExecutor {
             override fun runCommand(command: String): RootCommandOutput =
-                error("isRootAvailable must use runProbeCommand with short timeout")
+                error("isRootAvailable must use runProbeCommand with bounded timeout")
 
             override fun pipeToCommand(command: String, input: InputStream): RootCommandOutput =
                 RootCommandOutput(0, "Success")
@@ -153,26 +153,35 @@ class Wave5InstallerHardeningTest {
             clockMs = { nowMs }
         )
 
+        // Negative result is not cached: subsequent probe re-runs immediately
         assertFalse(rootInstaller.isRootAvailable())
         assertEquals(1, probeCount)
         assertTrue(lastProbeTimeout in 1L..5L)
 
-        // Cached within TTL even if root state changes underneath
         rootGranted = true
-        nowMs += 5_000L
-        assertFalse(rootInstaller.isRootAvailable())
-        assertEquals(1, probeCount)
-
-        // Explicit invalidation forces a fresh probe
-        rootInstaller.invalidateRootAvailabilityCache()
+        nowMs += 1_000L
         assertTrue(rootInstaller.isRootAvailable())
         assertEquals(2, probeCount)
 
-        // TTL expiration triggers re-probe
+        // Positive result IS cached within TTL
+        rootGranted = false
+        nowMs += 5_000L
+        assertTrue(rootInstaller.isRootAvailable())
+        assertEquals(2, probeCount)
+
+        // Explicit invalidation forces a fresh probe
+        rootInstaller.invalidateRootAvailabilityCache()
+        assertFalse(rootInstaller.isRootAvailable())
+        assertEquals(3, probeCount)
+
+        // Positive cache expires after TTL
+        rootGranted = true
+        assertTrue(rootInstaller.isRootAvailable())
+        assertEquals(4, probeCount)
         rootGranted = false
         nowMs += 15_000L
         assertFalse(rootInstaller.isRootAvailable())
-        assertEquals(3, probeCount)
+        assertEquals(5, probeCount)
     }
 
     @Test
@@ -1437,7 +1446,7 @@ class Wave5InstallerHardeningTest {
             val state = mainVm.selfUpdateState.value
             assertTrue("Expected InstallFailed, got $state", state is SelfUpdateState.InstallFailed)
             state as SelfUpdateState.InstallFailed
-            assertEquals(InstallFailureReason.GENERIC, state.reason)
+            assertEquals(InstallFailureReason.NETWORK_OFFLINE, state.reason)
             assertTrue(state.isDownloadFailure)
             assertNotNull(state.technicalDetail)
         }

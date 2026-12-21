@@ -215,10 +215,13 @@ fun MainScreen(
                     updatesViewModel.setAppInForeground(true)
                     settingsViewModel.refreshShizukuStatus()
                     if (settingsViewModel.rootEnabled().value) {
-                        settingsViewModel.refreshRootStatus()
+                        settingsViewModel.refreshRootStatus(interactive = false)
                     }
-                    if (event == Lifecycle.Event.ON_RESUME && com.apkup.util.ExternalUpdateTracker.hasPending(prefs)) {
-                        appsViewModel.refresh(load = false)
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        updatesViewModel.resumePendingInstallAfterPermissionReturn()
+                        if (com.apkup.util.ExternalUpdateTracker.hasPending(prefs)) {
+                            appsViewModel.refresh(load = false)
+                        }
                     }
                     settingsBadgeRefreshTick++
                 }
@@ -389,6 +392,8 @@ fun MainScreen(
             }
         }
 
+        val openSettingsErrorText = stringResource(R.string.permission_open_settings_failed)
+
         if (showOnboardingConsent) {
             val initial = remember { mainViewModel.getInitialSourceSelection() }
             OnboardingSourceConsentDialog(
@@ -413,8 +418,19 @@ fun MainScreen(
                 onSelectA11ySubMode = { subMode ->
                     settingsViewModel.setA11yThemeSubMode(subMode)
                 },
+                onSettingsLaunchFailed = {
+                    settingsViewModel.notifyTextSnack(
+                        openSettingsErrorText,
+                        SnackVisualType.ERROR
+                    )
+                },
                 onConfirm = { play, apkMirror, izzy, gitHub, gitLab ->
-                    mainViewModel.markInstallPermissionPromptSeen()
+                    val hasInstallPermission = runCatching {
+                        context.packageManager.canRequestPackageInstalls()
+                    }.getOrDefault(false)
+                    if (hasInstallPermission) {
+                        mainViewModel.markInstallPermissionPromptSeen()
+                    }
                     mainViewModel.confirmOnboardingConsent(
                         usePlay = play,
                         useApkMirror = apkMirror,
@@ -429,11 +445,15 @@ fun MainScreen(
         }
 
         if (showPermissionDialog && !showOnboardingConsent) {
-            val openSettingsErrorText = stringResource(R.string.permission_open_settings_failed)
             InstallPermissionDialog(
-                onDismiss = { updatesViewModel.dismissInstallPermissionDialog() },
+                onDismiss = {
+                    updatesViewModel.dismissInstallPermissionDialog(clearPendingAction = true)
+                },
                 onOpenSettings = {
-                    updatesViewModel.dismissInstallPermissionDialog()
+                    updatesViewModel.dismissInstallPermissionDialog(
+                        clearPendingAction = false,
+                        reopenOnReturnIfStillMissing = false
+                    )
                     if (!SessionInstaller.openInstallPermissionSettings(context)) {
                         settingsViewModel.notifyTextSnack(
                             openSettingsErrorText,
@@ -442,7 +462,10 @@ fun MainScreen(
                     }
                 },
                 onOpenAppInfo = {
-                    updatesViewModel.dismissInstallPermissionDialog()
+                    updatesViewModel.dismissInstallPermissionDialog(
+                        clearPendingAction = false,
+                        reopenOnReturnIfStillMissing = true
+                    )
                     if (!SessionInstaller.openAppInfoSettings(context)) {
                         settingsViewModel.notifyTextSnack(
                             openSettingsErrorText,
@@ -499,10 +522,18 @@ fun MainScreen(
             state = selfUpdateState,
             onDismiss = { mainViewModel.dismissSelfUpdate() },
             onConfirmUpdate = { info ->
+                val appCtx = context.applicationContext ?: context
                 mainViewModel.startSelfUpdate(
                     info = info,
-                    context = context,
-                    onPermissionMissing = { updatesViewModel.triggerInstallPermissionPrompt() }
+                    context = appCtx,
+                    onPermissionMissing = {
+                        updatesViewModel.triggerInstallPermissionPrompt {
+                            mainViewModel.startSelfUpdate(
+                                info = info,
+                                context = appCtx
+                            )
+                        }
+                    }
                 )
             },
             onCopiedDetails = {
@@ -514,6 +545,12 @@ fun MainScreen(
                         )
                     )
                 }
+            },
+            onRecoveryActionFailed = {
+                settingsViewModel.notifyTextSnack(
+                    openSettingsErrorText,
+                    SnackVisualType.ERROR
+                )
             }
         )
 
@@ -544,6 +581,7 @@ private fun OnboardingSourceConsentDialog(
     onSelectAccessibleMode: (Boolean, Int) -> Unit,
     onSelectStandardTheme: (Int) -> Unit,
     onSelectA11ySubMode: (Int) -> Unit,
+    onSettingsLaunchFailed: () -> Unit = {},
     onConfirm: (Boolean, Boolean, Boolean, Boolean, Boolean) -> Unit
 ) {
     val context = LocalContext.current
@@ -583,10 +621,14 @@ private fun OnboardingSourceConsentDialog(
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
 
+    var hasRequestedNotificationPermission by rememberSaveable { mutableStateOf(false) }
     val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-    ) {
+    ) { granted ->
         permStates = readPermissionStates()
+        if (!granted && !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            hasRequestedNotificationPermission = true
+        }
     }
 
     val stepTitle = when (currentStep) {
@@ -810,22 +852,65 @@ private fun OnboardingSourceConsentDialog(
                             subtitle = stringResource(R.string.onboarding_perm_install_desc),
                             granted = canInstall,
                             onRequest = {
-                                runCatching {
-                                    val intent = Intent(
-                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                        Uri.parse("package:${context.packageName}")
-                                    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                                    context.startActivity(intent)
+                                if (!SessionInstaller.openInstallPermissionSettings(context)) {
+                                    onSettingsLaunchFailed()
                                 }
                             }
                         )
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU && !canInstall) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.permission_install_restricted_settings_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                    androidx.compose.material3.OutlinedButton(
+                                        onClick = {
+                                            if (!SessionInstaller.openAppInfoSettings(context)) {
+                                                onSettingsLaunchFailed()
+                                            }
+                                        },
+                                        shape = CircleShape,
+                                        modifier = Modifier.heightIn(min = 40.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.permission_open_app_info_button),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                             OnboardingPermissionRow(
                                 title = stringResource(R.string.onboarding_perm_notifications_title),
                                 subtitle = stringResource(R.string.onboarding_perm_notifications_desc),
                                 granted = notifGranted,
                                 onRequest = {
-                                    notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    if (hasRequestedNotificationPermission) {
+                                        if (!SessionInstaller.openNotificationSettings(context)) {
+                                            onSettingsLaunchFailed()
+                                        }
+                                    } else {
+                                        hasRequestedNotificationPermission = true
+                                        val launched = runCatching {
+                                            notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                        }.isSuccess
+                                        if (!launched && !SessionInstaller.openNotificationSettings(context)) {
+                                            onSettingsLaunchFailed()
+                                        }
+                                    }
                                 }
                             )
                         }
@@ -834,12 +919,8 @@ private fun OnboardingSourceConsentDialog(
                             subtitle = stringResource(R.string.onboarding_perm_battery_desc),
                             granted = batteryIgnored,
                             onRequest = {
-                                runCatching {
-                                    val intent = Intent(
-                                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                        Uri.parse("package:${context.packageName}")
-                                    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                                    context.startActivity(intent)
+                                if (!SessionInstaller.openBatteryOptimizationSettings(context)) {
+                                    onSettingsLaunchFailed()
                                 }
                             }
                         )

@@ -3901,6 +3901,9 @@ private fun SettingsPrimaryOverlaySheets(
 	openCustomTab: (String) -> Unit
 ) {
 	val context = LocalContext.current
+	val isCheckingRoot by viewModel.isCheckingRoot().collectAsStateWithLifecycle()
+	val shizukuPermissionDenied by viewModel.shizukuPermissionDenied().collectAsStateWithLifecycle()
+	val openSettingsFailedText = stringResource(R.string.permission_open_settings_failed)
 
 	if (showIgnoredAppsAndVersionsSheet) {
 		val installedApps = appsViewModel.state().collectAsStateWithLifecycle().value.apps()
@@ -3927,6 +3930,12 @@ private fun SettingsPrimaryOverlaySheets(
 	}
 
 	var wasShizukuSheetVisible by remember { mutableStateOf(false) }
+	LaunchedEffect(showShizukuSheet, showAutomationSheet) {
+		if (showShizukuSheet && showAutomationSheet) {
+			onReturnToAutomationSheetChange(true)
+			onShowAutomationSheetChange(false)
+		}
+	}
 	LaunchedEffect(showShizukuSheet) {
 		if (showShizukuSheet) {
 			wasShizukuSheetVisible = true
@@ -3934,6 +3943,7 @@ private fun SettingsPrimaryOverlaySheets(
 			wasShizukuSheetVisible = false
 			if (returnToAutomationSheet) {
 				onReturnToAutomationSheetChange(false)
+				onRefreshConfig()
 				onShowAutomationSheetChange(true)
 			}
 		}
@@ -3942,6 +3952,7 @@ private fun SettingsPrimaryOverlaySheets(
 	if (showShizukuSheet) {
 		ShizukuSetupBottomSheet(
 			status = shizukuStatus,
+			isPermissionDenied = shizukuPermissionDenied,
 			onDismiss = { viewModel.dismissShizukuSetupSheet() },
 			onOpenPlayStore = {
 				val marketIntent = Intent(
@@ -3954,12 +3965,18 @@ private fun SettingsPrimaryOverlaySheets(
 					}
 			},
 			onOpenShizukuApp = {
-				context.packageManager
+				val launched = context.packageManager
 					.getLaunchIntentForPackage(SessionInstaller.SHIZUKU_PACKAGE_NAME)
 					?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 					?.let { launchIntent ->
-						runCatching { context.startActivity(launchIntent) }
-					}
+						runCatching { context.startActivity(launchIntent) }.isSuccess
+					} == true
+				if (!launched) {
+					viewModel.notifyTextSnack(
+						openSettingsFailedText,
+						com.apkup.data.snack.SnackVisualType.ERROR
+					)
+				}
 			},
 			onRequestPermission = { viewModel.requestShizukuPermissionFromSheet() },
 			onRecheck = { viewModel.refreshShizukuStatus() }
@@ -3970,7 +3987,8 @@ private fun SettingsPrimaryOverlaySheets(
 		RootSetupBottomSheet(
 			rootEnabled = rootEnabled,
 			rootAvailable = rootAvailable,
-			onRecheck = { viewModel.refreshRootStatus() },
+			isChecking = isCheckingRoot,
+			onRecheck = { viewModel.refreshRootStatus(interactive = true) },
 			onToggleRoot = { enable ->
 				viewModel.selectInstallMethod(
 					if (enable) SilentInstallMethod.ROOT else SilentInstallMethod.STANDARD
@@ -3980,6 +3998,7 @@ private fun SettingsPrimaryOverlaySheets(
 				onShowRootSetupSheetChange(false)
 				if (returnToAutomationSheet) {
 					onReturnToAutomationSheetChange(false)
+					onRefreshConfig()
 					onShowAutomationSheetChange(true)
 				}
 			}
@@ -4066,6 +4085,10 @@ private fun SettingsPrimaryOverlaySheets(
 				onRefreshConfig()
 			},
 			onSelectInstallMethod = { method ->
+				if (method == SilentInstallMethod.SHIZUKU && !shizukuStatus.isReady) {
+					onReturnToAutomationSheetChange(true)
+					onShowAutomationSheetChange(false)
+				}
 				viewModel.selectInstallMethod(method) { onRefreshConfig() }
 			},
 			onOpenShizukuSetup = {
@@ -4964,6 +4987,7 @@ private fun ApiTokenBottomSheet(
 @Composable
 private fun ShizukuSetupBottomSheet(
 	status: ShizukuSetupStatus,
+	isPermissionDenied: Boolean = false,
 	onDismiss: () -> Unit,
 	onOpenPlayStore: () -> Unit,
 	onOpenShizukuApp: () -> Unit,
@@ -5094,7 +5118,11 @@ private fun ShizukuSetupBottomSheet(
 				stepNumber = 3,
 				title = stringResource(R.string.shizuku_step3_title),
 				description = stringResource(
-					if (status.isPermissionGranted) R.string.shizuku_step3_desc_ok else R.string.shizuku_step3_desc_missing
+					when {
+						status.isPermissionGranted -> R.string.shizuku_step3_desc_ok
+						isPermissionDenied -> R.string.shizuku_step3_desc_denied
+						else -> R.string.shizuku_step3_desc_missing
+					}
 				),
 				statusBadgeText = stringResource(
 					if (status.isPermissionGranted) R.string.shizuku_status_granted else R.string.shizuku_status_missing_permission
@@ -5103,7 +5131,11 @@ private fun ShizukuSetupBottomSheet(
 				actionLabel = if (status.isBinderRunning && !status.isPermissionGranted) {
 					stringResource(R.string.shizuku_step3_action)
 				} else null,
-				onActionClick = onRequestPermission
+				onActionClick = onRequestPermission,
+				secondaryActionLabel = if (isPermissionDenied && status.isInstalled && !status.isPermissionGranted) {
+					stringResource(R.string.shizuku_step2_action)
+				} else null,
+				onSecondaryActionClick = onOpenShizukuApp
 			)
 
 			Row(
@@ -5146,6 +5178,7 @@ private fun ShizukuSetupBottomSheet(
 private fun RootSetupBottomSheet(
 	rootEnabled: Boolean,
 	rootAvailable: Boolean?,
+	isChecking: Boolean = false,
 	onRecheck: () -> Unit,
 	onToggleRoot: (Boolean) -> Unit,
 	onDismiss: () -> Unit
@@ -5153,21 +5186,34 @@ private fun RootSetupBottomSheet(
 	val sheetState = rememberExpandedModalSheetState()
 	var recheckPulseCount by remember { mutableIntStateOf(0) }
 	var showRecheckedFeedback by remember { mutableStateOf(false) }
+	var awaitingRecheckCompletion by remember { mutableStateOf(false) }
+	var previousIsChecking by remember { mutableStateOf(isChecking) }
+
+	LaunchedEffect(isChecking) {
+		if (isChecking) {
+			showRecheckedFeedback = false
+		} else if (previousIsChecking && awaitingRecheckCompletion) {
+			awaitingRecheckCompletion = false
+			recheckPulseCount++
+		}
+		previousIsChecking = isChecking
+	}
 
 	LaunchedEffect(recheckPulseCount) {
-		if (recheckPulseCount > 0) {
+		if (recheckPulseCount > 0 && !isChecking) {
 			showRecheckedFeedback = true
 			delay(1600L)
 			showRecheckedFeedback = false
 		}
 	}
 
-	val statusTitle = when (rootAvailable) {
+	val effectiveRootAvailable = if (isChecking) null else rootAvailable
+	val statusTitle = when (effectiveRootAvailable) {
 		true -> stringResource(R.string.root_setup_status_granted)
 		false -> stringResource(R.string.root_setup_status_denied)
 		null -> stringResource(R.string.root_setup_status_checking)
 	}
-	val statusDesc = when (rootAvailable) {
+	val statusDesc = when (effectiveRootAvailable) {
 		true -> stringResource(R.string.root_setup_status_desc_granted)
 		false -> stringResource(R.string.root_setup_status_desc_denied)
 		null -> stringResource(R.string.root_setup_status_desc_checking)
@@ -5218,11 +5264,11 @@ private fun RootSetupBottomSheet(
 				}
 			}
 
-			val isGranted = rootAvailable == true
+			val isGranted = effectiveRootAvailable == true
 			Surface(
 				modifier = Modifier.fillMaxWidth(),
 				shape = RoundedCornerShape(20.dp),
-				color = when (rootAvailable) {
+				color = when (effectiveRootAvailable) {
 					true -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
 					false -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
 					null -> MaterialTheme.colorScheme.surfaceContainerHigh
@@ -5240,7 +5286,7 @@ private fun RootSetupBottomSheet(
 							.size(30.dp)
 							.clip(CircleShape)
 							.background(
-								when (rootAvailable) {
+								when (effectiveRootAvailable) {
 									true -> Color(0xFF2E7D32)
 									false -> MaterialTheme.colorScheme.error
 									null -> MaterialTheme.colorScheme.surfaceContainerHighest
@@ -5248,16 +5294,24 @@ private fun RootSetupBottomSheet(
 							),
 						contentAlignment = Alignment.Center
 					) {
-						Icon(
-							imageVector = when (rootAvailable) {
-								true -> Icons.Default.Check
-								false -> Icons.Default.Close
-								null -> Icons.Default.Refresh
-							},
-							contentDescription = null,
-							tint = if (rootAvailable == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
-							modifier = Modifier.size(18.dp)
-						)
+						if (isChecking) {
+							CircularProgressIndicator(
+								modifier = Modifier.size(16.dp),
+								strokeWidth = 2.dp,
+								color = MaterialTheme.colorScheme.primary
+							)
+						} else {
+							Icon(
+								imageVector = when (effectiveRootAvailable) {
+									true -> Icons.Default.Check
+									false -> Icons.Default.Close
+									null -> Icons.Default.Refresh
+								},
+								contentDescription = null,
+								tint = if (effectiveRootAvailable == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
+								modifier = Modifier.size(18.dp)
+							)
+						}
 					}
 					Column(
 						modifier = Modifier.weight(1f),
@@ -5283,7 +5337,7 @@ private fun RootSetupBottomSheet(
 				}
 			}
 
-			if (!isGranted) {
+			if (!isChecking && effectiveRootAvailable == false) {
 				Surface(
 					modifier = Modifier.fillMaxWidth(),
 					shape = RoundedCornerShape(18.dp),
@@ -5337,21 +5391,34 @@ private fun RootSetupBottomSheet(
 			) {
 				OutlinedButton(
 					onClick = {
+						awaitingRecheckCompletion = true
+						showRecheckedFeedback = false
 						onRecheck()
-						recheckPulseCount++
 					},
+					enabled = !isChecking,
 					shape = CircleShape,
 					modifier = Modifier.heightIn(min = 48.dp)
 				) {
-					Icon(
-						imageVector = if (showRecheckedFeedback) Icons.Default.Check else Icons.Default.Refresh,
-						contentDescription = null,
-						modifier = Modifier.size(18.dp)
-					)
+					if (isChecking) {
+						CircularProgressIndicator(
+							modifier = Modifier.size(16.dp),
+							strokeWidth = 2.dp
+						)
+					} else {
+						Icon(
+							imageVector = if (showRecheckedFeedback) Icons.Default.Check else Icons.Default.Refresh,
+							contentDescription = null,
+							modifier = Modifier.size(18.dp)
+						)
+					}
 					Spacer(modifier = Modifier.width(6.dp))
 					Text(
 						text = stringResource(
-							if (showRecheckedFeedback) R.string.shizuku_setup_rechecked_feedback else R.string.shizuku_setup_recheck
+							when {
+								isChecking -> R.string.root_setup_rechecking
+								showRecheckedFeedback -> R.string.shizuku_setup_rechecked_feedback
+								else -> R.string.shizuku_setup_recheck
+							}
 						)
 					)
 				}
@@ -5374,7 +5441,9 @@ private fun ShizukuStepCard(
 	statusBadgeText: String,
 	isCompleted: Boolean,
 	actionLabel: String?,
-	onActionClick: () -> Unit
+	onActionClick: () -> Unit,
+	secondaryActionLabel: String? = null,
+	onSecondaryActionClick: () -> Unit = {}
 ) {
 	val successGreen = Color(0xFF2E7D32)
 	val successGreenContainer = Color(0xFFE8F5E9)
@@ -5483,6 +5552,15 @@ private fun ShizukuStepCard(
 					shape = CircleShape
 				) {
 					Text(text = actionLabel)
+				}
+			}
+			if (!secondaryActionLabel.isNullOrBlank()) {
+				OutlinedButton(
+					onClick = onSecondaryActionClick,
+					modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+					shape = CircleShape
+				) {
+					Text(text = secondaryActionLabel)
 				}
 			}
 		}

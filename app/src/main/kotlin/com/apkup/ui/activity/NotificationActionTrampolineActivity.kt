@@ -9,7 +9,8 @@ import java.util.UUID
 
 internal data class VerifiedNotificationAction(
     val action: String,
-    val failedPackages: List<String> = emptyList()
+    val failedPackages: List<String> = emptyList(),
+    val failurePackageName: String? = null
 )
 
 /**
@@ -27,11 +28,16 @@ internal object NotificationActionGate {
     private val lock = Any()
     private val pending = LinkedHashMap<String, VerifiedNotificationAction>()
 
-    fun mark(action: String, failedPackages: List<String> = emptyList()): String {
+    fun mark(
+        action: String,
+        failedPackages: List<String> = emptyList(),
+        failurePackageName: String? = null
+    ): String {
         val normalizedPackages = failedPackages
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
+        val normalizedFailurePackage = failurePackageName?.trim()?.takeIf { it.isNotEmpty() }
         val token = UUID.randomUUID().toString()
         synchronized(lock) {
             while (pending.size >= MAX_PENDING_TOKENS) {
@@ -40,7 +46,8 @@ internal object NotificationActionGate {
             }
             pending[token] = VerifiedNotificationAction(
                 action = action,
-                failedPackages = normalizedPackages
+                failedPackages = normalizedPackages,
+                failurePackageName = normalizedFailurePackage
             )
         }
         return token
@@ -87,9 +94,15 @@ class NotificationActionTrampolineActivity : Activity() {
             } else {
                 emptyList()
             }
+            val failurePackageName = if (action == UpdatesNotification.OPEN_FAILURE_DETAILS_ACTION) {
+                incoming.getStringExtra(UpdatesNotification.EXTRA_FAILURE_PACKAGE)?.trim()?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
             val token = NotificationActionGate.mark(
                 action = action,
-                failedPackages = failedPackages
+                failedPackages = failedPackages,
+                failurePackageName = failurePackageName
             )
             startActivity(
                 Intent(this, MainActivity::class.java).apply {
@@ -101,6 +114,9 @@ class NotificationActionTrampolineActivity : Activity() {
                             UpdatesNotification.EXTRA_FAILED_PACKAGES,
                             ArrayList(failedPackages)
                         )
+                    }
+                    if (action == UpdatesNotification.OPEN_FAILURE_DETAILS_ACTION && failurePackageName != null) {
+                        putExtra(UpdatesNotification.EXTRA_FAILURE_PACKAGE, failurePackageName)
                     }
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -116,12 +132,14 @@ class NotificationActionTrampolineActivity : Activity() {
     companion object {
         internal fun isSupportedAction(action: String?): Boolean =
             action == UpdatesNotification.UpdateAction ||
-                action == UpdatesNotification.RETRY_FAILED_ACTION
+                action == UpdatesNotification.RETRY_FAILED_ACTION ||
+                action == UpdatesNotification.OPEN_FAILURE_DETAILS_ACTION
 
         fun createIntent(
             context: Context,
             action: String,
-            failedPackages: List<String> = emptyList()
+            failedPackages: List<String> = emptyList(),
+            failurePackageName: String? = null
         ): Intent = Intent(context, NotificationActionTrampolineActivity::class.java).apply {
             setPackage(context.packageName)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -133,6 +151,11 @@ class NotificationActionTrampolineActivity : Activity() {
                         UpdatesNotification.EXTRA_FAILED_PACKAGES,
                         ArrayList(normalized)
                     )
+                }
+            }
+            if (action == UpdatesNotification.OPEN_FAILURE_DETAILS_ACTION) {
+                failurePackageName?.trim()?.takeIf { it.isNotEmpty() }?.let { pkg ->
+                    putExtra(UpdatesNotification.EXTRA_FAILURE_PACKAGE, pkg)
                 }
             }
         }

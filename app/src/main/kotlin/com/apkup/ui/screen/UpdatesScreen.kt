@@ -1488,6 +1488,7 @@ fun UpdatesScreenSuccess(
 					.thenByDescending { it.timestampMs }
 			)
 		}
+		val openSettingsFailedMsg = stringResource(R.string.permission_open_settings_failed)
 		InstallFailureDetailsSheet(
 			failures = orderedFailures,
 			displayedUpdates = displayedUpdates,
@@ -1544,6 +1545,31 @@ fun UpdatesScreenSuccess(
 					sdkInt = Build.VERSION.SDK_INT
 				)
 				handler.openSafeHttpsUri(issueUrl)
+			},
+			onRecoveryAction = { action, failure ->
+				val launched = when (action) {
+					com.apkup.data.ui.InstallRecoveryAction.OPEN_INSTALL_SETTINGS ->
+						com.apkup.util.SessionInstaller.openInstallPermissionSettings(context)
+					com.apkup.data.ui.InstallRecoveryAction.OPEN_APP_INFO ->
+						com.apkup.util.SessionInstaller.openAppInfoSettings(context)
+					com.apkup.data.ui.InstallRecoveryAction.OPEN_STORAGE_SETTINGS ->
+						com.apkup.util.SessionInstaller.openStorageSettings(context)
+					com.apkup.data.ui.InstallRecoveryAction.OPEN_NETWORK_SETTINGS ->
+						com.apkup.util.SessionInstaller.openNetworkSettings(context)
+					com.apkup.data.ui.InstallRecoveryAction.UNINSTALL_CONFLICTING_PACKAGE -> {
+						val conflictPkg = failure.conflictingPackageName?.trim().orEmpty()
+						if (conflictPkg.isNotEmpty()) {
+							com.apkup.util.SessionInstaller.openUninstallPackage(context, conflictPkg)
+						} else {
+							false
+						}
+					}
+				}
+				if (!launched) {
+					snackScope.launch {
+						snackBar.emit(TextSnack(openSettingsFailedMsg, visualType = SnackVisualType.ERROR))
+					}
+				}
 			}
 		)
 	}

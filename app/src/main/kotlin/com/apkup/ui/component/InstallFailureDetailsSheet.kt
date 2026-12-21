@@ -54,8 +54,10 @@ import androidx.compose.ui.unit.dp
 import com.apkup.R
 import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.InstallFailureReason
+import com.apkup.data.ui.InstallRecoveryAction
 import com.apkup.data.ui.UpdateFailure
 import com.apkup.data.ui.findMatchingUpdate
+import com.apkup.data.ui.resolveDirectRecoveryActions
 import com.apkup.data.ui.resolveWikiUrlForInstallFailure
 import com.apkup.data.ui.shouldShowReportIssueButton
 import com.apkup.ui.theme.ApkUpTheme
@@ -75,7 +77,8 @@ fun InstallFailureDetailsSheet(
     onRetry: (AppUpdate) -> Unit,
     onCopiedDetails: () -> Unit,
     onOpenWiki: (String) -> Unit = {},
-    onReportIssue: (UpdateFailure) -> Unit = {}
+    onReportIssue: (UpdateFailure) -> Unit = {},
+    onRecoveryAction: (InstallRecoveryAction, UpdateFailure) -> Unit = { _, _ -> }
 ) {
     val sheetState = rememberExpandedModalSheetState()
     val clipboard = LocalClipboard.current
@@ -120,7 +123,8 @@ fun InstallFailureDetailsSheet(
                 }
                 onCopiedDetails()
                 onReportIssue(failure)
-            }
+            },
+            onRecoveryAction = onRecoveryAction
         )
     }
 }
@@ -137,7 +141,8 @@ internal fun InstallFailureDetailsSheetContent(
     onShowInList: (AppUpdate) -> Unit,
     onRetry: (AppUpdate) -> Unit,
     onOpenWiki: (String) -> Unit = {},
-    onReportIssue: (UpdateFailure) -> Unit = {}
+    onReportIssue: (UpdateFailure) -> Unit = {},
+    onRecoveryAction: (InstallRecoveryAction, UpdateFailure) -> Unit = { _, _ -> }
 ) {
     val highContrast = ApkUpTheme.isHighContrast
 
@@ -305,11 +310,26 @@ internal fun InstallFailureDetailsSheetContent(
                         }
                     }
 
+                    val recoveryActions = resolveDirectRecoveryActions(
+                        reason = failure.reason,
+                        conflictingPackageName = failure.conflictingPackageName
+                    )
+
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        for (action in recoveryActions) {
+                            FilledTonalButton(
+                                onClick = { onRecoveryAction(action, failure) },
+                                shape = CircleShape,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(text = localizedRecoveryActionLabel(action))
+                            }
+                        }
+
                         OutlinedButton(
                             onClick = { onCopyDetails(failure) },
                             shape = CircleShape,
@@ -433,7 +453,21 @@ internal fun localizedFailureReasonLabel(reason: InstallFailureReason): String =
     InstallFailureReason.INVALID_PACKAGE -> stringResource(R.string.install_failure_reason_invalid_package)
     InstallFailureReason.INSTALL_TIMEOUT -> stringResource(R.string.install_failure_reason_timeout)
     InstallFailureReason.CONFIRMATION_FAILED -> stringResource(R.string.install_failure_reason_confirmation_failed)
+    InstallFailureReason.NETWORK_OFFLINE -> stringResource(R.string.install_failure_reason_network_offline)
+    InstallFailureReason.DOWNLOAD_HTTP_ERROR -> stringResource(R.string.install_failure_reason_http_error)
+    InstallFailureReason.DOWNLOAD_TRUNCATED -> stringResource(R.string.install_failure_reason_truncated)
+    InstallFailureReason.DOWNLOAD_OVERSIZED -> stringResource(R.string.install_failure_reason_oversized)
+    InstallFailureReason.SESSION_ERROR -> stringResource(R.string.install_failure_reason_session_error)
     InstallFailureReason.GENERIC -> stringResource(R.string.install_failure_reason_generic)
+}
+
+@Composable
+internal fun localizedRecoveryActionLabel(action: InstallRecoveryAction): String = when (action) {
+    InstallRecoveryAction.OPEN_INSTALL_SETTINGS -> stringResource(R.string.install_failure_action_install_settings)
+    InstallRecoveryAction.OPEN_APP_INFO -> stringResource(R.string.install_failure_action_app_info)
+    InstallRecoveryAction.OPEN_STORAGE_SETTINGS -> stringResource(R.string.install_failure_action_storage_settings)
+    InstallRecoveryAction.OPEN_NETWORK_SETTINGS -> stringResource(R.string.install_failure_action_network_settings)
+    InstallRecoveryAction.UNINSTALL_CONFLICTING_PACKAGE -> stringResource(R.string.install_failure_action_uninstall_conflict)
 }
 
 internal fun buildFailureDiagnosticText(failure: UpdateFailure): String = buildString {

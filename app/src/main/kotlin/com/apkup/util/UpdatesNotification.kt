@@ -147,7 +147,9 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
     companion object {
         const val UpdateAction = "com.apkup.action.OPEN_UPDATES"
         const val RETRY_FAILED_ACTION = "com.apkup.action.RETRY_FAILED_UPDATES"
+        const val OPEN_FAILURE_DETAILS_ACTION = "com.apkup.action.OPEN_FAILURE_DETAILS"
         const val EXTRA_FAILED_PACKAGES = "com.apkup.extra.FAILED_PACKAGES"
+        const val EXTRA_FAILURE_PACKAGE = "com.apkup.extra.FAILURE_PACKAGE"
         const val UPDATE_CHANNEL_ID = "update_notification_channel"
         const val CHECK_PROGRESS_NOTIFICATION_ID = 43
         private const val CHECK_PROGRESS_CHANNEL_ID = "update_check_progress_channel"
@@ -328,6 +330,20 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(openUpdatesPendingIntent(requestCode = 7))
             .setAutoCancel(true)
+        if (reason == AutoUpdateAbortReason.LOW_STORAGE) {
+            val storageIntent = SessionInstaller.buildStorageSettingsIntent(context)
+            val storagePendingIntent = PendingIntent.getActivity(
+                context,
+                9,
+                storageIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(
+                R.drawable.ic_install,
+                context.getString(R.string.install_failure_action_storage_settings),
+                storagePendingIntent
+            )
+        }
         NotificationManagerCompat.from(context).notify(updateId, builder.build())
     }
 
@@ -356,6 +372,17 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
             }
         }
         val notificationId = AUTOMATION_FAILURE_NOTIFICATION_BASE_ID + (packageName.hashCode() and 0x0FFF)
+        val detailsIntent = NotificationActionTrampolineActivity.createIntent(
+            context = context,
+            action = OPEN_FAILURE_DETAILS_ACTION,
+            failurePackageName = packageName
+        )
+        val detailsPendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            detailsIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val builder = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_install)
             .setContentTitle(title)
@@ -363,6 +390,11 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
             .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(openUpdatesPendingIntent(requestCode = 8))
+            .addAction(
+                R.drawable.ic_install,
+                context.getString(R.string.install_failure_action_error_details),
+                detailsPendingIntent
+            )
             .setAutoCancel(true)
         NotificationManagerCompat.from(context).notify(notificationId, builder.build())
     }
