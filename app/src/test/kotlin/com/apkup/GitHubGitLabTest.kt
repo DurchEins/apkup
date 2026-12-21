@@ -2679,4 +2679,557 @@ class GitHubGitLabTest {
         assertEquals("Second app must not fetch releases.atom after expanded_assets HTTP 429", 1, atomFeedCalls.get())
         assertEquals("Must abort expanded_assets probing immediately on HTTP 429", 1, expandedCalls.get())
     }
+
+    @Test
+    fun testGitHubCacheHttp304FollowUpDoesNotRewriteCacheFile() = runBlocking {
+        SourceHealthTracker.clear()
+        val cacheDir = Files.createTempDirectory("gh_304_noop_write").toFile()
+        try {
+            val staleTimestamp = System.currentTimeMillis() - 120_000L
+            val seedJson = """
+                {
+                  "org/stable-304": {
+                    "etag": "\"etag-stable-304\"",
+                    "timestamp": $staleTimestamp,
+                    "release": {
+                      "tag_name": "v2.0.0",
+                      "name": "v2.0.0",
+                      "body": "Stable release notes",
+                      "published_at": "2026-12-10T10:00:00Z",
+                      "draft": false,
+                      "prerelease": false,
+                      "assets": [
+                        {
+                          "name": "stable-universal.apk",
+                          "size": 2048,
+                          "browser_download_url": "https://github.com/org/stable-304/releases/download/v2.0.0/stable-universal.apk"
+                        }
+                      ]
+                    }
+                  },
+                  "org/pre-304#pre": {
+                    "etag": "\"etag-pre-304\"",
+                    "timestamp": $staleTimestamp,
+                    "releases": [
+                      {
+                        "tag_name": "v2.1.0-beta.1",
+                        "name": "v2.1.0-beta.1",
+                        "body": "Beta release notes",
+                        "published_at": "2026-12-11T10:00:00Z",
+                        "draft": false,
+                        "prerelease": true,
+                        "assets": [
+                          {
+                            "name": "pre-universal.apk",
+                            "size": 3072,
+                            "browser_download_url": "https://github.com/org/pre-304/releases/download/v2.1.0-beta.1/pre-universal.apk"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+            """.trimIndent()
+            val cacheFile = File(cacheDir, "github_etag_cache.json")
+            cacheFile.writeText(seedJson, Charsets.UTF_8)
+            val sentinelMtime = System.currentTimeMillis() - 60_000L
+            assertTrue(cacheFile.setLastModified(sentinelMtime))
+            val expectedMtime = cacheFile.lastModified()
+            val initialBytes = cacheFile.readBytes()
+
+            val prefs = Prefs(InMemoryPrefsBackend())
+            prefs.setAppPreReleaseOverride("com.example.pre304", PreReleaseOverride.ALLOW)
+            val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            mappingManager.setCustomBinding("com.example.stable304", RepoBinding(type = "github", repo = "org/stable-304"))
+            mappingManager.setCustomBinding("com.example.pre304", RepoBinding(type = "github", repo = "org/pre-304"))
+
+            var stable304Calls = 0
+            var pre304Calls = 0
+            val client = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    val req = chain.request()
+                    val url = req.url.toString()
+                    val inm = req.header("If-None-Match")
+                    when {
+                        url.endsWith("/repos/org/stable-304/releases/latest") && inm == "\"etag-stable-304\"" -> {
+                            stable304Calls++
+                            Response.Builder()
+                                .request(req)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(304)
+                                .message("Not Modified")
+                                .body("".toResponseBody("application/json".toMediaType()))
+                                .build()
+                        }
+                        url.contains("/repos/org/pre-304/releases") && inm == "\"etag-pre-304\"" -> {
+                            pre304Calls++
+                            Response.Builder()
+                                .request(req)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(304)
+                                .message("Not Modified")
+                                .body("".toResponseBody("application/json".toMediaType()))
+                                .build()
+                        }
+                        else -> Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(500)
+                            .message("Unexpected request: $url (If-None-Match=$inm)")
+                            .body("".toResponseBody("text/plain".toMediaType()))
+                            .build()
+                    }
+                }
+                .build()
+
+            val repo = GitHubRepository(
+                context = null,
+                okHttpClient = client,
+                gson = gson,
+                prefs = prefs,
+                repoMappingManager = mappingManager,
+                cacheDirectory = cacheDir
+            )
+            val apps = listOf(
+                AppInstalled(name = "Stable304", packageName = "com.example.stable304", version = "1.0.0", versionCode = 10L),
+                AppInstalled(name = "Pre304", packageName = "com.example.pre304", version = "1.0.0", versionCode = 10L)
+            )
+
+            val firstResult = repo.updates(apps).first()
+            assertEquals(1, stable304Calls)
+            assertEquals(1, pre304Calls)
+            assertEquals(0, firstResult.failedRequests)
+            assertEquals(2, firstResult.updates.size)
+            assertEquals(
+                "HTTP 304 must not rewrite github_etag_cache.json",
+                expectedMtime,
+                cacheFile.lastModified()
+            )
+            assertTrue(
+                "Cache file contents must remain untouched on HTTP 304",
+                initialBytes.contentEquals(cacheFile.readBytes())
+            )
+
+            // Immediate follow-up within WARM_CACHE_WINDOW_MS must reuse in-memory updated timestamp
+            val warmResult = repo.updates(apps).first()
+            assertEquals(1, stable304Calls)
+            assertEquals(1, pre304Calls)
+            assertEquals(2, warmResult.updates.size)
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testGitHubCacheUnchangedGraphQlFollowUpDoesNotRewriteCacheFile() = runBlocking {
+        SourceHealthTracker.clear()
+        val cacheDir = Files.createTempDirectory("gh_graphql_noop_write").toFile()
+        try {
+            val expectedHex = "b".repeat(64)
+            val staleTimestamp = System.currentTimeMillis() - 120_000L
+            val seedJson = """
+                {
+                  "org/gql-same": {
+                    "etag": "\"etag-gql-same\"",
+                    "timestamp": $staleTimestamp,
+                    "release": {
+                      "tag_name": "v2.0.0",
+                      "name": "v2.0.0",
+                      "body": "Unchanged notes",
+                      "published_at": "2026-12-10T10:00:00Z",
+                      "draft": false,
+                      "prerelease": false,
+                      "assets": [
+                        {
+                          "name": "app-universal.apk",
+                          "size": 4096,
+                          "browser_download_url": "https://github.com/org/gql-same/releases/download/v2.0.0/app-universal.apk",
+                          "digest": "sha256:$expectedHex"
+                        }
+                      ]
+                    },
+                    "assetsTruncated": false
+                  }
+                }
+            """.trimIndent()
+            val cacheFile = File(cacheDir, "github_etag_cache.json")
+            cacheFile.writeText(seedJson, Charsets.UTF_8)
+            val sentinelMtime = System.currentTimeMillis() - 60_000L
+            assertTrue(cacheFile.setLastModified(sentinelMtime))
+            val expectedMtime = cacheFile.lastModified()
+
+            val prefs = Prefs(InMemoryPrefsBackend())
+            prefs.githubToken.put("ghp_test_token_noop")
+            val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            mappingManager.setCustomBinding("com.example.gqlsame", RepoBinding(type = "github", repo = "org/gql-same"))
+
+            var graphQlCalls = 0
+            var responseTag = "v2.0.0"
+            val client = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    val req = chain.request()
+                    if (req.url.toString() == "https://api.github.com/graphql") {
+                        graphQlCalls++
+                        val body = """
+                            {
+                              "data": {
+                                "r0": {
+                                  "latestRelease": {
+                                    "tagName": "$responseTag",
+                                    "name": "$responseTag",
+                                    "description": "Unchanged notes",
+                                    "isDraft": false,
+                                    "isPrerelease": false,
+                                    "publishedAt": "2026-12-10T10:00:00Z",
+                                    "releaseAssets": {
+                                      "pageInfo": { "hasNextPage": false },
+                                      "nodes": [
+                                        {
+                                          "name": "app-universal.apk",
+                                          "downloadUrl": "https://github.com/org/gql-same/releases/download/$responseTag/app-universal.apk",
+                                          "size": 4096,
+                                          "digest": "sha256:$expectedHex"
+                                        },
+                                        {
+                                          "name": "source-code.tar.gz",
+                                          "downloadUrl": "https://github.com/org/gql-same/releases/download/$responseTag/source-code.tar.gz",
+                                          "size": 999999
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                        """.trimIndent()
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(body.toResponseBody("application/json".toMediaType()))
+                            .build()
+                    } else {
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(500)
+                            .message("Unexpected REST call: ${req.url}")
+                            .body("".toResponseBody("text/plain".toMediaType()))
+                            .build()
+                    }
+                }
+                .build()
+
+            val repo = GitHubRepository(
+                context = null,
+                okHttpClient = client,
+                gson = gson,
+                prefs = prefs,
+                repoMappingManager = mappingManager,
+                cacheDirectory = cacheDir
+            )
+            val apps = listOf(
+                AppInstalled(name = "GqlSame", packageName = "com.example.gqlsame", version = "1.0.0", versionCode = 10L)
+            )
+
+            // Unchanged GraphQL response (even with non-APK asset filtered out) must NOT rewrite disk cache
+            val firstResult = repo.updates(apps).first()
+            assertEquals(1, graphQlCalls)
+            assertEquals(0, firstResult.failedRequests)
+            assertEquals(1, firstResult.updates.size)
+            assertEquals(
+                "Unchanged GraphQL response must not rewrite github_etag_cache.json",
+                expectedMtime,
+                cacheFile.lastModified()
+            )
+
+            // Immediate follow-up within WARM_CACHE_WINDOW_MS must skip GraphQL via refreshed in-memory timestamp
+            val warmResult = repo.updates(apps).first()
+            assertEquals(1, graphQlCalls)
+            assertEquals(1, warmResult.updates.size)
+
+            // Changed GraphQL response on a fresh repository instance MUST rewrite disk cache
+            responseTag = "v2.1.0"
+            val freshRepo = GitHubRepository(
+                context = null,
+                okHttpClient = client,
+                gson = gson,
+                prefs = prefs,
+                repoMappingManager = mappingManager,
+                cacheDirectory = cacheDir
+            )
+            val changedResult = freshRepo.updates(apps).first()
+            assertEquals(2, graphQlCalls)
+            assertEquals("2.1.0", changedResult.updates.first().version)
+            assertTrue(
+                "Changed GraphQL release must persist updated cache to disk",
+                cacheFile.lastModified() != expectedMtime
+            )
+            val persisted = JsonParser.parseString(cacheFile.readText(Charsets.UTF_8)).asJsonObject
+            assertEquals(
+                "v2.1.0",
+                persisted.getAsJsonObject("org/gql-same").getAsJsonObject("release").get("tag_name").asString
+            )
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testGitHubPreReleaseCacheCompactsBodyFiltersAssetsPreservesSidecarsAndAvoidsDuplication() = runBlocking {
+        SourceHealthTracker.clear()
+        val cacheDir = Files.createTempDirectory("gh_pre_compact").toFile()
+        try {
+            val expectedHex = "c".repeat(64)
+            val hugeChangelog = "Changelog entry line.\n".repeat(500) // 11,000 chars
+            val nonApkChangelog = "Desktop-only release notes.\n".repeat(300) // 8,400 chars
+
+            val releasesJson = buildString {
+                append("[")
+                // Release 0: pre-release with APK, .apk.sha256, .apk.sha256sum, and several non-APK assets
+                append(
+                    """
+                    {
+                      "tag_name": "v3.0.0-beta.1",
+                      "name": "v3.0.0-beta.1",
+                      "body": ${gson.toJson(hugeChangelog)},
+                      "published_at": "2026-12-12T10:00:00Z",
+                      "draft": false,
+                      "prerelease": true,
+                      "assets": [
+                        {
+                          "name": "app-3.0.0-beta.1-universal.apk",
+                          "size": 5242880,
+                          "browser_download_url": "https://github.com/org/compact-app/releases/download/v3.0.0-beta.1/app-3.0.0-beta.1-universal.apk",
+                          "content_type": "application/vnd.android.package-archive"
+                        },
+                        {
+                          "name": "app-3.0.0-beta.1-universal.apk.sha256",
+                          "size": 96,
+                          "browser_download_url": "https://github.com/org/compact-app/releases/download/v3.0.0-beta.1/app-3.0.0-beta.1-universal.apk.sha256",
+                          "content_type": "text/plain"
+                        },
+                        {
+                          "name": "app-3.0.0-beta.1-universal.apk.sha256sum",
+                          "size": 96,
+                          "browser_download_url": "https://github.com/org/compact-app/releases/download/v3.0.0-beta.1/app-3.0.0-beta.1-universal.apk.sha256sum",
+                          "content_type": "text/plain"
+                        },
+                        {
+                          "name": "desktop-linux-x86_64.AppImage",
+                          "size": 45000000,
+                          "browser_download_url": "https://github.com/org/compact-app/releases/download/v3.0.0-beta.1/desktop-linux-x86_64.AppImage",
+                          "content_type": "application/octet-stream"
+                        },
+                        {
+                          "name": "checksums.txt",
+                          "size": 512,
+                          "browser_download_url": "https://github.com/org/compact-app/releases/download/v3.0.0-beta.1/checksums.txt",
+                          "content_type": "text/plain"
+                        }
+                      ]
+                    }
+                    """.trimIndent()
+                )
+                // Releases 1..5: non-APK releases that should be dropped from cache
+                for (i in 1..5) {
+                    append(",")
+                    append(
+                        """
+                        {
+                          "tag_name": "v2.9.$i",
+                          "name": "v2.9.$i",
+                          "body": ${gson.toJson(nonApkChangelog)},
+                          "published_at": "2026-12-0${i}T10:00:00Z",
+                          "draft": false,
+                          "prerelease": false,
+                          "assets": [
+                            {
+                              "name": "desktop-v2.9.$i.zip",
+                              "size": 20000000,
+                              "browser_download_url": "https://github.com/org/compact-app/releases/download/v2.9.$i/desktop-v2.9.$i.zip",
+                              "content_type": "application/zip"
+                            }
+                          ]
+                        }
+                        """.trimIndent()
+                    )
+                }
+                // Release 6: older stable release with an APK
+                append(",")
+                append(
+                    """
+                    {
+                      "tag_name": "v2.8.0",
+                      "name": "v2.8.0",
+                      "body": ${gson.toJson(hugeChangelog)},
+                      "published_at": "2026-11-20T10:00:00Z",
+                      "draft": false,
+                      "prerelease": false,
+                      "assets": [
+                        {
+                          "name": "app-2.8.0-universal.apk",
+                          "size": 5000000,
+                          "browser_download_url": "https://github.com/org/compact-app/releases/download/v2.8.0/app-2.8.0-universal.apk",
+                          "content_type": "application/vnd.android.package-archive"
+                        }
+                      ]
+                    }
+                    """.trimIndent()
+                )
+                append("]")
+            }
+
+            val noApkReleasesJson = """
+                [
+                  {
+                    "tag_name": "v1.0.0-beta.1",
+                    "name": "v1.0.0-beta.1",
+                    "body": ${gson.toJson(nonApkChangelog)},
+                    "published_at": "2026-12-10T10:00:00Z",
+                    "draft": false,
+                    "prerelease": true,
+                    "assets": [
+                      {
+                        "name": "source.tar.gz",
+                        "size": 10000,
+                        "browser_download_url": "https://github.com/org/no-apk-app/releases/download/v1.0.0-beta.1/source.tar.gz",
+                        "content_type": "application/gzip"
+                      }
+                    ]
+                  },
+                  {
+                    "tag_name": "v0.9.0",
+                    "name": "v0.9.0",
+                    "body": "Older release",
+                    "published_at": "2026-12-01T10:00:00Z",
+                    "draft": false,
+                    "prerelease": false,
+                    "assets": []
+                  }
+                ]
+            """.trimIndent()
+
+            val prefs = Prefs(InMemoryPrefsBackend())
+            prefs.setAppPreReleaseOverride("com.example.compact", PreReleaseOverride.ALLOW)
+            prefs.setAppPreReleaseOverride("com.example.noapk", PreReleaseOverride.ALLOW)
+            val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            mappingManager.setCustomBinding("com.example.compact", RepoBinding(type = "github", repo = "org/compact-app"))
+            mappingManager.setCustomBinding("com.example.noapk", RepoBinding(type = "github", repo = "org/no-apk-app"))
+
+            val client = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    val req = chain.request()
+                    val url = req.url.toString()
+                    when {
+                        url.contains("/repos/org/compact-app/releases") -> Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .header("ETag", "\"etag-compact\"")
+                            .body(releasesJson.toResponseBody("application/json".toMediaType()))
+                            .build()
+                        url.endsWith("/app-3.0.0-beta.1-universal.apk.sha256") -> Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body("$expectedHex  app-3.0.0-beta.1-universal.apk\n".toResponseBody("text/plain".toMediaType()))
+                            .build()
+                        url.contains("/repos/org/no-apk-app/releases") -> Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .header("ETag", "\"etag-noapk\"")
+                            .body(noApkReleasesJson.toResponseBody("application/json".toMediaType()))
+                            .build()
+                        else -> Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(404)
+                            .message("Not Found")
+                            .body("".toResponseBody("text/plain".toMediaType()))
+                            .build()
+                    }
+                }
+                .build()
+
+            val repo = GitHubRepository(
+                context = null,
+                okHttpClient = client,
+                gson = gson,
+                prefs = prefs,
+                repoMappingManager = mappingManager,
+                cacheDirectory = cacheDir
+            )
+            val apps = listOf(
+                AppInstalled(name = "Compact", packageName = "com.example.compact", version = "1.0.0", versionCode = 10L),
+                AppInstalled(name = "NoApk", packageName = "com.example.noapk", version = "1.0.0", versionCode = 10L)
+            )
+
+            val result = repo.updates(apps).first()
+            assertEquals(0, result.failedRequests)
+            assertEquals(1, result.updates.size)
+            val update = result.updates.first()
+            assertEquals("3.0.0-beta.1", update.version)
+            assertEquals(expectedHex, (update.link as Link.Url).expectedSha256)
+            assertTrue("whatsNew should remain populated and capped", update.whatsNew.length in 1..2_048)
+
+            val cacheFile = File(cacheDir, "github_etag_cache.json")
+            assertTrue(cacheFile.isFile)
+            val persistedBytes = cacheFile.length()
+            val persistedJson = cacheFile.readText(Charsets.UTF_8)
+            val persistedObj = JsonParser.parseString(persistedJson).asJsonObject
+
+            val compactEntry = persistedObj.getAsJsonObject("org/compact-app#pre")
+            assertNotNull(compactEntry)
+            val duplicatedRelease = compactEntry.get("release")
+            assertTrue(
+                "Pre-release cache entry must not duplicate first release in 'release' field",
+                duplicatedRelease == null || duplicatedRelease.isJsonNull
+            )
+            val cachedReleases = compactEntry.getAsJsonArray("releases")
+            assertEquals("Only releases with APK assets should be cached", 2, cachedReleases.size())
+
+            val firstCached = cachedReleases[0].asJsonObject
+            assertEquals(2_048, firstCached.get("body").asString.length)
+            val firstAssets = firstCached.getAsJsonArray("assets")
+            val assetNames = firstAssets.map { it.asJsonObject.get("name").asString }
+            assertEquals(
+                listOf(
+                    "app-3.0.0-beta.1-universal.apk",
+                    "app-3.0.0-beta.1-universal.apk.sha256",
+                    "app-3.0.0-beta.1-universal.apk.sha256sum"
+                ),
+                assetNames
+            )
+            firstAssets.forEach { elem ->
+                assertFalse(
+                    "content_type must be omitted from cached assets",
+                    elem.asJsonObject.has("content_type")
+                )
+            }
+
+            // Fallback when no release has APK assets: keep first compacted non-draft release only
+            val noApkEntry = persistedObj.getAsJsonObject("org/no-apk-app#pre")
+            assertNotNull(noApkEntry)
+            val noApkDup = noApkEntry.get("release")
+            assertTrue(noApkDup == null || noApkDup.isJsonNull)
+            val noApkList = noApkEntry.getAsJsonArray("releases")
+            assertEquals("Fallback should retain first non-draft release when none has APKs", 1, noApkList.size())
+            assertEquals("v1.0.0-beta.1", noApkList[0].asJsonObject.get("tag_name").asString)
+            assertEquals(2_048, noApkList[0].asJsonObject.get("body").asString.length)
+            assertEquals(0, noApkList[0].asJsonObject.getAsJsonArray("assets").size())
+
+            assertTrue(
+                "Compacted cache file should be drastically smaller than raw responses (was $persistedBytes bytes)",
+                persistedBytes < 10_000L
+            )
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
 }
