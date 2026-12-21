@@ -25,11 +25,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.java.KoinJavaComponent
 import java.text.DateFormat
 import java.util.Date
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val WIDGET_BROADCAST_TIMEOUT_MS = 8_000L
 private val widgetCoroutineExceptionHandler = CoroutineExceptionHandler { _, _ -> }
@@ -66,33 +67,42 @@ class WidgetRefreshReceiver : BroadcastReceiver() {
 
         val appContext = context.applicationContext ?: context
         val pendingResult = goAsyncFactory()
+        val finished = AtomicBoolean(false)
+        val finishOnce: () -> Unit = {
+            if (finished.compareAndSet(false, true)) {
+                runCatching { pendingResult?.finish() }
+            }
+        }
         val targetScope = ioScopeOverride ?: defaultScope
         return try {
+            val timeoutJob = targetScope.launch {
+                delay(broadcastTimeoutMs)
+                finishOnce()
+            }
             targetScope.launch(ioDispatcher) {
                 try {
-                    withTimeoutOrNull(broadcastTimeoutMs) {
-                        try {
-                            updateWidgetDataExecutor(appContext, true)
-                            val launchResult = runCatching {
-                                launchImmediateExecutor(appContext)
-                            }
-                            if (launchResult.isFailure) {
-                                val failure = launchResult.exceptionOrNull()
-                                if (failure is CancellationException) throw failure
-                                updateWidgetDataExecutor(appContext, false)
-                            }
-                        } catch (ce: CancellationException) {
-                            throw ce
-                        } catch (_: Throwable) {
-                            // Keep broadcast completion safe if background work fails.
+                    try {
+                        updateWidgetDataExecutor(appContext, true)
+                        val launchResult = runCatching {
+                            launchImmediateExecutor(appContext)
                         }
+                        if (launchResult.isFailure) {
+                            val failure = launchResult.exceptionOrNull()
+                            if (failure is CancellationException) throw failure
+                            updateWidgetDataExecutor(appContext, false)
+                        }
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Throwable) {
+                        // Keep broadcast completion safe if background work fails.
                     }
                 } finally {
-                    runCatching { pendingResult?.finish() }
+                    timeoutJob.cancel()
+                    finishOnce()
                 }
             }
         } catch (_: Throwable) {
-            runCatching { pendingResult?.finish() }
+            finishOnce()
             null
         }
     }
@@ -128,25 +138,34 @@ class UpdatesWidgetProvider : AppWidgetProvider() {
         val appContext = context.applicationContext ?: context
         val idsCopy = appWidgetIds.copyOf()
         val pendingResult = goAsyncFactory()
+        val finished = AtomicBoolean(false)
+        val finishOnce: () -> Unit = {
+            if (finished.compareAndSet(false, true)) {
+                runCatching { pendingResult?.finish() }
+            }
+        }
         val targetScope = ioScopeOverride ?: defaultScope
         return try {
+            val timeoutJob = targetScope.launch {
+                delay(broadcastTimeoutMs)
+                finishOnce()
+            }
             targetScope.launch(ioDispatcher) {
                 try {
-                    withTimeoutOrNull(broadcastTimeoutMs) {
-                        try {
-                            updateWidgetsExecutor(appContext, appWidgetManager, idsCopy, false)
-                        } catch (ce: CancellationException) {
-                            throw ce
-                        } catch (_: Throwable) {
-                            // Keep broadcast completion safe if background work fails.
-                        }
+                    try {
+                        updateWidgetsExecutor(appContext, appWidgetManager, idsCopy, false)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Throwable) {
+                        // Keep broadcast completion safe if background work fails.
                     }
                 } finally {
-                    runCatching { pendingResult?.finish() }
+                    timeoutJob.cancel()
+                    finishOnce()
                 }
             }
         } catch (_: Throwable) {
-            runCatching { pendingResult?.finish() }
+            finishOnce()
             null
         }
     }

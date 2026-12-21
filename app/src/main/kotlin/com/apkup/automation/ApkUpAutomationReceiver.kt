@@ -122,10 +122,14 @@ class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
                     prefs = prefs,
                     installedApps = installedApps,
                     onSingleInstallPreflight = {
-                        preflightResult ?: InstallPreflightResult.ReadyWithUserConfirmation()
+                        preflightResult ?: InstallPreflightResult.PermissionRequired(
+                            "Install preflight did not complete."
+                        )
                     },
                     onBatchInstallPreflight = {
-                        preflightResult ?: InstallPreflightResult.ReadySilent()
+                        preflightResult ?: InstallPreflightResult.SilentInstallerNotReady(
+                            "Install preflight did not complete."
+                        )
                     }
                 ).dispatch(action, packageName)
                 if (ordered) {

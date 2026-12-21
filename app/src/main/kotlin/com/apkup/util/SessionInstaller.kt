@@ -1332,22 +1332,25 @@ class SessionInstaller internal constructor(
             return try {
                 runCatching { ParcelFileDescriptor.AutoCloseOutputStream(process.outputStream).close() }
                 val outBuf = StringBuilder()
-                val maxChars = 131_072
+                val maxChars = 65_536
                 val outThread = thread(start = true, isDaemon = true, name = "shizuku-dump-out") {
                     runCatching {
                         ParcelFileDescriptor.AutoCloseInputStream(process.inputStream)
                             .bufferedReader()
                             .use { reader ->
-                                val chunk = CharArray(4096)
-                                var remaining = maxChars
-                                while (true) {
-                                    val read = reader.read(chunk)
-                                    if (read <= 0) break
-                                    if (remaining > 0) {
-                                        val toKeep = minOf(read, remaining)
-                                        outBuf.append(chunk, 0, toKeep)
-                                        remaining -= toKeep
+                                var line = reader.readLine()
+                                while (line != null) {
+                                    if (com.apkup.worker.AppInUseGuard.isRelevantDumpLine(safeSub, line) &&
+                                        outBuf.length < maxChars
+                                    ) {
+                                        val remaining = maxChars - outBuf.length
+                                        val trimmedLine = if (line.length <= remaining) line else line.substring(0, remaining)
+                                        outBuf.append(trimmedLine)
+                                        if (outBuf.length < maxChars) {
+                                            outBuf.append('\n')
+                                        }
                                     }
+                                    line = reader.readLine()
                                 }
                             }
                     }

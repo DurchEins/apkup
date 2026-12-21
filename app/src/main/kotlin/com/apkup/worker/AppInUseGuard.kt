@@ -29,6 +29,23 @@ internal object AppInUseGuard {
         """\bA=(?:u\d+|\d+):([a-zA-Z0-9._]+)\b"""
     )
 
+    /**
+     * Streaming line filter applied while reading `dumpsys activity <subcommand>` output so
+     * relevant focus/recents lines near the end of large dumps are never lost to raw-byte truncation.
+     */
+    fun isRelevantDumpLine(subcommand: String, line: String): Boolean = when (subcommand) {
+        SUBCOMMAND_ACTIVITIES ->
+            line.contains("ResumedActivity") || line.contains("mFocusedApp")
+        SUBCOMMAND_RECENTS ->
+            RECENT_HEADER_REGEX.containsMatchIn(line) ||
+                line.contains("realActivity=") ||
+                line.contains("origActivity=") ||
+                line.contains("cmp=") ||
+                line.contains("A=") ||
+                (line.isNotBlank() && !line.startsWith(" ") && !line.startsWith("\t"))
+        else -> false
+    }
+
     fun parseForegroundPackages(dumpsysActivitiesOutput: String): Set<String> {
         if (dumpsysActivitiesOutput.isBlank()) return emptySet()
         val found = LinkedHashSet<String>()

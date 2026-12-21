@@ -434,7 +434,9 @@ class DownloadCoordinator(
             }
             var failuresModified = false
             for (update in updates) {
-                if (activeDownloadJobs[update.id]?.isActive == true ||
+                if (activeTasks.containsKey(update.id) ||
+                    dispatchedTaskIds.contains(update.id) ||
+                    activeDownloadJobs[update.id]?.isActive == true ||
                     activeTasks[update.id]?.isInstalling == true ||
                     activeTasks[update.id]?.isWaitingForInstall == true ||
                     pendingInstalls.containsKey(update.id)

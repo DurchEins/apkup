@@ -73,12 +73,12 @@ object FDroidIndexEngine {
         tempJarFile: File,
         crossinline consumeTarget: (InputStream) -> Unit
     ): String {
-        val expectedNorm = FDroidRepoConfig.normalizeFingerprint(expectedCertSha256)
-        if (!FDroidRepoConfig.isValidSha256Fingerprint(expectedNorm) && !(allowUnpinnedCert && expectedNorm.isEmpty())) {
-            throw SecurityException("Invalid expected F-Droid repository fingerprint")
-        }
-
         try {
+            val expectedNorm = FDroidRepoConfig.normalizeFingerprint(expectedCertSha256)
+            if (!FDroidRepoConfig.isValidSha256Fingerprint(expectedNorm) && !(allowUnpinnedCert && expectedNorm.isEmpty())) {
+                throw SecurityException("Invalid expected F-Droid repository fingerprint")
+            }
+
             val buffer = ByteArray(16_384)
             var jarTotal = 0L
             FileOutputStream(tempJarFile).use { out ->

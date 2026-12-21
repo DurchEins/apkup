@@ -311,7 +311,9 @@ class TinkSecurePrefsBackend internal constructor(
                 val targetPrefs = appContext.getSharedPreferences(PREFS_FILE_NAME, Context.MODE_PRIVATE)
                 val aead = initOrRecoverTinkAead(appContext, targetPrefs)
                 val backend = TinkSecurePrefsBackend(targetPrefs, aead)
-                migrateLegacyKryptoPrefsIfNeeded(appContext, targetPrefs, backend)
+                if (aead != null) {
+                    migrateLegacyKryptoPrefsIfNeeded(appContext, targetPrefs, backend)
+                }
                 backend
             }
 

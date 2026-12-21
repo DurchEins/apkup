@@ -297,7 +297,9 @@ jobs:
           APK_NAME=$(basename "$APK_PATH")
           SHA_NAME=$(basename "$SHA_PATH")
 
-          AUTH_HEADER="Authorization: Basic $(printf 'oauth2:%s' "$GITLAB_TOKEN" | base64 -w0)"
+          BASIC_AUTH="$(printf 'oauth2:%s' "$GITLAB_TOKEN" | base64 -w0)"
+          echo "::add-mask::${BASIC_AUTH}"
+          AUTH_HEADER="Authorization: Basic ${BASIC_AUTH}"
           git -c "http.https://gitlab.com/.extraHeader=${AUTH_HEADER}" push "https://gitlab.com/DurchEins1/apkup.git" "${GITHUB_SHA}:refs/tags/${SAFE_TAG}" || echo "::warning::GitLab tag push skipped or already exists."
 
           PKG_BASE="https://gitlab.com/api/v4/projects/${PROJECT_ID}/packages/generic/apkup/${SAFE_TAG}"
