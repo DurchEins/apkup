@@ -14,6 +14,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -110,6 +111,34 @@ class UpdatesWorker(
             )
         }
 
+        internal fun scheduleAutoUpdateFollowUp(
+            workManager: WorkManager,
+            summary: AutoUpdateExecutionSummary,
+            wifiOnly: Boolean,
+            chargingOnly: Boolean
+        ): ShizukuAutoUpdateWorker.FollowUpSchedule = ShizukuAutoUpdateWorker.enqueueFollowUp(
+            workManager = workManager,
+            summary = summary,
+            wifiOnly = wifiOnly,
+            chargingOnly = chargingOnly,
+            continuationChunk = 0,
+            deferredRetryAttempt = 0
+        )
+
+        internal fun scheduleAutoUpdateFollowUp(
+            summary: AutoUpdateExecutionSummary,
+            wifiOnly: Boolean,
+            chargingOnly: Boolean,
+            enqueueWork: (workName: String, policy: ExistingWorkPolicy, request: OneTimeWorkRequest) -> Unit
+        ): ShizukuAutoUpdateWorker.FollowUpSchedule = ShizukuAutoUpdateWorker.enqueueFollowUp(
+            summary = summary,
+            wifiOnly = wifiOnly,
+            chargingOnly = chargingOnly,
+            continuationChunk = 0,
+            deferredRetryAttempt = 0,
+            enqueueWork = enqueueWork
+        )
+
         private fun randomDelayMillis(): Long = if (prefs.useApkMirror.get()) {
             Random.nextLong(0L, 45L * 60L * 1_000L)
         } else {
@@ -200,7 +229,13 @@ class UpdatesWorker(
                             repoMappingManager = repoMappingManager,
                             context = applicationContext
                         )
-                        runner.execute(notifiableUpdates)
+                        val summary = runner.execute(notifiableUpdates)
+                        scheduleAutoUpdateFollowUp(
+                            workManager = WorkManager.getInstance(applicationContext),
+                            summary = summary,
+                            wifiOnly = wifiOnly,
+                            chargingOnly = chargingOnly
+                        )
                     } else if (safetyStatus.hasAnyWarning) {
                         notification.showUpdateNotification(notifiableUpdates.size)
                     } else {

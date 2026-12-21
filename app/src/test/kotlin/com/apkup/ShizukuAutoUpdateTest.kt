@@ -1,6 +1,8 @@
 package com.apkup
 
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.CachedAppUpdateDto
 import com.apkup.data.ui.CachedUpdateSnapshot
@@ -10,6 +12,7 @@ import com.apkup.data.ui.UpdateInstallMode
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.ApkMirrorResolver
+import com.apkup.util.AppJournal
 import com.apkup.util.AutoUpdateAbortReason
 import com.apkup.util.AutoUpdateNotifier
 import com.apkup.util.Downloader
@@ -18,8 +21,10 @@ import com.apkup.util.InstallPart
 import com.apkup.util.SessionInstaller
 import com.apkup.util.ShizukuBridge
 import com.apkup.util.formatAutoUpdateSummary
+import com.apkup.worker.AutoUpdateExecutionSummary
 import com.apkup.worker.ShizukuAutoUpdateRunner
 import com.apkup.worker.ShizukuAutoUpdateWorker
+import com.apkup.worker.UpdatesWorker
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -503,6 +508,272 @@ class ShizukuAutoUpdateTest {
         } finally {
             runCatching { tempDir.deleteRecursively() }
         }
+    }
+
+    @Test
+    fun `enqueueFollowUp builds continuation request with 15s delay, constraints, skip packages, and journal entry`() {
+        val journal = AppJournal.registerShared(AppJournal())
+        val summary = AutoUpdateExecutionSummary(
+            updatedPackages = listOf("org.done"),
+            manualRequiredPackages = listOf("org.manual"),
+            shizukuWasReady = true,
+            deferredPackages = listOf("org.deferred"),
+            remainingPackagesForContinuation = listOf("org.next.one", "org.next.two")
+        )
+        val enqueued = mutableListOf<Triple<String, ExistingWorkPolicy, OneTimeWorkRequest>>()
+
+        val schedule = ShizukuAutoUpdateWorker.enqueueFollowUp(
+            summary = summary,
+            wifiOnly = true,
+            chargingOnly = true,
+            continuationChunk = 1,
+            deferredRetryAttempt = 2,
+            forceImmediate = false,
+            fromAutomation = true,
+            skipPackages = setOf("org.prior.skip"),
+            hadPriorDeferred = false,
+            enqueueWork = { workName, policy, request ->
+                enqueued += Triple(workName, policy, request)
+            }
+        )
+
+        assertEquals(ShizukuAutoUpdateWorker.FollowUpSchedule.Continuation(nextChunk = 2), schedule)
+        assertEquals(1, enqueued.size)
+        val (workName, policy, request) = enqueued.single()
+        assertEquals(ShizukuAutoUpdateWorker.WORK_NAME, workName)
+        assertEquals(ExistingWorkPolicy.REPLACE, policy)
+        assertEquals(
+            ShizukuAutoUpdateWorker.CONTINUATION_DELAY_SECONDS * 1_000L,
+            request.workSpec.initialDelay
+        )
+        assertEquals(NetworkType.UNMETERED, request.workSpec.constraints.requiredNetworkType)
+        assertTrue(request.workSpec.constraints.requiresCharging())
+        assertFalse(request.workSpec.constraints.requiresBatteryNotLow())
+
+        val input = request.workSpec.input
+        assertEquals(2, input.getInt(ShizukuAutoUpdateWorker.KEY_CONTINUATION_CHUNK, -1))
+        assertEquals(2, input.getInt(ShizukuAutoUpdateWorker.KEY_DEFERRED_RETRY_ATTEMPT, -1))
+        assertFalse(input.getBoolean(ShizukuAutoUpdateWorker.KEY_FORCE_IMMEDIATE, true))
+        assertTrue(input.getBoolean(ShizukuAutoUpdateWorker.KEY_FROM_AUTOMATION, false))
+        assertTrue(input.getBoolean(ShizukuAutoUpdateWorker.KEY_HAD_DEFERRED, false))
+        assertEquals(
+            setOf("org.prior.skip", "org.manual", "org.deferred"),
+            input.getNullableStringArray(ShizukuAutoUpdateWorker.KEY_SKIP_PACKAGES)?.filterNotNull()?.toSet()
+        )
+
+        val entries = journal.entries()
+        assertEquals(1, entries.size)
+        assertTrue(entries.single().contains("| AutoUpdate |"))
+        assertTrue(entries.single().contains("continuation chunk #2"))
+        assertTrue(entries.single().contains("15s"))
+        assertTrue(entries.single().contains("2 remaining"))
+
+        // forceImmediate continuation omits background constraints
+        val immediateRequest = ShizukuAutoUpdateWorker.buildFollowUpWorkRequest(
+            followUp = ShizukuAutoUpdateWorker.FollowUpSchedule.Continuation(nextChunk = 1),
+            summary = summary,
+            wifiOnly = true,
+            chargingOnly = true,
+            forceImmediate = true
+        )
+        assertNotNull(immediateRequest)
+        assertEquals(NetworkType.NOT_REQUIRED, immediateRequest!!.workSpec.constraints.requiredNetworkType)
+        assertFalse(immediateRequest.workSpec.constraints.requiresCharging())
+    }
+
+    @Test
+    fun `enqueueFollowUp builds deferred retry request with 10m delay, constraints, and journal entry`() {
+        val journal = AppJournal.registerShared(AppJournal())
+        val summary = AutoUpdateExecutionSummary(
+            updatedPackages = listOf("org.done"),
+            manualRequiredPackages = emptyList(),
+            shizukuWasReady = true,
+            deferredPackages = listOf("org.busy.one", "org.busy.two"),
+            remainingPackagesForContinuation = emptyList()
+        )
+        val enqueued = mutableListOf<Triple<String, ExistingWorkPolicy, OneTimeWorkRequest>>()
+
+        val schedule = ShizukuAutoUpdateWorker.enqueueFollowUp(
+            summary = summary,
+            wifiOnly = false,
+            chargingOnly = false,
+            continuationChunk = 2,
+            deferredRetryAttempt = 0,
+            enqueueWork = { workName, policy, request ->
+                enqueued += Triple(workName, policy, request)
+            }
+        )
+
+        assertEquals(
+            ShizukuAutoUpdateWorker.FollowUpSchedule.DeferredRetry(
+                nextAttempt = 1,
+                delayMinutes = ShizukuAutoUpdateWorker.DEFERRED_RETRY_DELAY_MINUTES
+            ),
+            schedule
+        )
+        assertEquals(1, enqueued.size)
+        val (workName, policy, request) = enqueued.single()
+        assertEquals(ShizukuAutoUpdateWorker.WORK_NAME, workName)
+        assertEquals(ExistingWorkPolicy.REPLACE, policy)
+        assertEquals(
+            ShizukuAutoUpdateWorker.DEFERRED_RETRY_DELAY_MINUTES * 60_000L,
+            request.workSpec.initialDelay
+        )
+        assertEquals(NetworkType.CONNECTED, request.workSpec.constraints.requiredNetworkType)
+        assertFalse(request.workSpec.constraints.requiresCharging())
+        assertTrue(request.workSpec.constraints.requiresBatteryNotLow())
+
+        val input = request.workSpec.input
+        assertEquals(0, input.getInt(ShizukuAutoUpdateWorker.KEY_CONTINUATION_CHUNK, -1))
+        assertEquals(1, input.getInt(ShizukuAutoUpdateWorker.KEY_DEFERRED_RETRY_ATTEMPT, -1))
+        assertFalse(input.getBoolean(ShizukuAutoUpdateWorker.KEY_FORCE_IMMEDIATE, true))
+        assertFalse(input.getBoolean(ShizukuAutoUpdateWorker.KEY_FROM_AUTOMATION, true))
+
+        val entries = journal.entries()
+        assertEquals(1, entries.size)
+        assertTrue(entries.single().contains("| AutoUpdate |"))
+        assertTrue(entries.single().contains("deferred retry #1"))
+        assertTrue(entries.single().contains("10m"))
+        assertTrue(entries.single().contains("2 deferred"))
+    }
+
+    @Test
+    fun `enqueueFollowUp skips scheduling and journal logging for None and shizukuWasReady false`() {
+        val journal = AppJournal.registerShared(AppJournal())
+        val enqueued = mutableListOf<Triple<String, ExistingWorkPolicy, OneTimeWorkRequest>>()
+
+        val noneSummary = AutoUpdateExecutionSummary(
+            updatedPackages = listOf("org.done"),
+            manualRequiredPackages = emptyList(),
+            shizukuWasReady = true
+        )
+        assertNull(
+            ShizukuAutoUpdateWorker.buildFollowUpWorkRequest(
+                followUp = ShizukuAutoUpdateWorker.FollowUpSchedule.None,
+                summary = noneSummary,
+                wifiOnly = true,
+                chargingOnly = false
+            )
+        )
+        val noneSchedule = ShizukuAutoUpdateWorker.enqueueFollowUp(
+            summary = noneSummary,
+            wifiOnly = true,
+            chargingOnly = false,
+            enqueueWork = { workName, policy, request ->
+                enqueued += Triple(workName, policy, request)
+            }
+        )
+        assertEquals(ShizukuAutoUpdateWorker.FollowUpSchedule.None, noneSchedule)
+
+        val notReadySummary = AutoUpdateExecutionSummary(
+            updatedPackages = emptyList(),
+            manualRequiredPackages = listOf("org.one"),
+            shizukuWasReady = false,
+            deferredPackages = listOf("org.deferred"),
+            remainingPackagesForContinuation = listOf("org.remaining")
+        )
+        val notReadySchedule = ShizukuAutoUpdateWorker.enqueueFollowUp(
+            summary = notReadySummary,
+            wifiOnly = false,
+            chargingOnly = false,
+            enqueueWork = { workName, policy, request ->
+                enqueued += Triple(workName, policy, request)
+            }
+        )
+        assertEquals(ShizukuAutoUpdateWorker.FollowUpSchedule.None, notReadySchedule)
+        assertTrue(enqueued.isEmpty())
+        assertTrue(journal.entries().isEmpty())
+    }
+
+    @Test
+    fun `UpdatesWorker scheduleAutoUpdateFollowUp delegates Continuation, DeferredRetry, None, and shizukuWasReady false`() {
+        val journal = AppJournal.registerShared(AppJournal())
+        val enqueued = mutableListOf<Triple<String, ExistingWorkPolicy, OneTimeWorkRequest>>()
+        val recorder: (String, ExistingWorkPolicy, OneTimeWorkRequest) -> Unit = { name, policy, req ->
+            enqueued += Triple(name, policy, req)
+        }
+
+        // 1. Continuation (15s) takes priority when both remaining and deferred are present
+        val continuationSchedule = UpdatesWorker.scheduleAutoUpdateFollowUp(
+            summary = AutoUpdateExecutionSummary(
+                updatedPackages = listOf("org.one"),
+                manualRequiredPackages = emptyList(),
+                shizukuWasReady = true,
+                deferredPackages = listOf("org.busy"),
+                remainingPackagesForContinuation = listOf("org.rest")
+            ),
+            wifiOnly = true,
+            chargingOnly = false,
+            enqueueWork = recorder
+        )
+        assertEquals(ShizukuAutoUpdateWorker.FollowUpSchedule.Continuation(nextChunk = 1), continuationSchedule)
+        assertEquals(1, enqueued.size)
+        val contReq = enqueued[0].third
+        assertEquals(ShizukuAutoUpdateWorker.WORK_NAME, enqueued[0].first)
+        assertEquals(ExistingWorkPolicy.REPLACE, enqueued[0].second)
+        assertEquals(15_000L, contReq.workSpec.initialDelay)
+        assertEquals(1, contReq.workSpec.input.getInt(ShizukuAutoUpdateWorker.KEY_CONTINUATION_CHUNK, -1))
+        assertEquals(0, contReq.workSpec.input.getInt(ShizukuAutoUpdateWorker.KEY_DEFERRED_RETRY_ATTEMPT, -1))
+        assertTrue(contReq.workSpec.input.getBoolean(ShizukuAutoUpdateWorker.KEY_HAD_DEFERRED, false))
+        assertEquals(NetworkType.UNMETERED, contReq.workSpec.constraints.requiredNetworkType)
+
+        // 2. DeferredRetry (10m) when only deferredPackages are present
+        val deferredSchedule = UpdatesWorker.scheduleAutoUpdateFollowUp(
+            summary = AutoUpdateExecutionSummary(
+                updatedPackages = emptyList(),
+                manualRequiredPackages = emptyList(),
+                shizukuWasReady = true,
+                deferredPackages = listOf("org.busy")
+            ),
+            wifiOnly = false,
+            chargingOnly = true,
+            enqueueWork = recorder
+        )
+        assertEquals(
+            ShizukuAutoUpdateWorker.FollowUpSchedule.DeferredRetry(
+                nextAttempt = 1,
+                delayMinutes = ShizukuAutoUpdateWorker.DEFERRED_RETRY_DELAY_MINUTES
+            ),
+            deferredSchedule
+        )
+        assertEquals(2, enqueued.size)
+        val retryReq = enqueued[1].third
+        assertEquals(ShizukuAutoUpdateWorker.WORK_NAME, enqueued[1].first)
+        assertEquals(ExistingWorkPolicy.REPLACE, enqueued[1].second)
+        assertEquals(10L * 60_000L, retryReq.workSpec.initialDelay)
+        assertEquals(0, retryReq.workSpec.input.getInt(ShizukuAutoUpdateWorker.KEY_CONTINUATION_CHUNK, -1))
+        assertEquals(1, retryReq.workSpec.input.getInt(ShizukuAutoUpdateWorker.KEY_DEFERRED_RETRY_ATTEMPT, -1))
+        assertEquals(NetworkType.CONNECTED, retryReq.workSpec.constraints.requiredNetworkType)
+        assertTrue(retryReq.workSpec.constraints.requiresCharging())
+
+        // 3. None when nothing left to follow up
+        val noneSchedule = UpdatesWorker.scheduleAutoUpdateFollowUp(
+            summary = AutoUpdateExecutionSummary(
+                updatedPackages = listOf("org.done"),
+                manualRequiredPackages = emptyList(),
+                shizukuWasReady = true
+            ),
+            wifiOnly = false,
+            chargingOnly = false,
+            enqueueWork = recorder
+        )
+        assertEquals(ShizukuAutoUpdateWorker.FollowUpSchedule.None, noneSchedule)
+        assertEquals(2, enqueued.size)
+
+        // 4. shizukuWasReady == false schedules nothing
+        val notReadySchedule = UpdatesWorker.scheduleAutoUpdateFollowUp(
+            summary = AutoUpdateExecutionSummary(
+                updatedPackages = emptyList(),
+                manualRequiredPackages = listOf("org.one"),
+                shizukuWasReady = false
+            ),
+            wifiOnly = false,
+            chargingOnly = false,
+            enqueueWork = recorder
+        )
+        assertEquals(ShizukuAutoUpdateWorker.FollowUpSchedule.None, notReadySchedule)
+        assertEquals(2, enqueued.size)
+        assertEquals(2, journal.entries().size)
     }
 
     @Test
