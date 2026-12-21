@@ -438,23 +438,7 @@ object FDroidIndexEngine {
                                 } else if (reader.peek() == JsonToken.BEGIN_ARRAY) {
                                     reader.beginArray()
                                     while (reader.hasNext()) {
-                                        val appElem = JsonParser.parseReader(reader)
-                                        if (appElem != null && appElem.isJsonObject) {
-                                            val pkgPrim = appElem.asJsonObject.get("packageName")
-                                            val pkgName = if (pkgPrim != null && pkgPrim.isJsonPrimitive) {
-                                                runCatching { pkgPrim.asString.trim() }.getOrDefault("")
-                                            } else {
-                                                ""
-                                            }
-                                            if (pkgName.isNotBlank() && (installedPackages == null || pkgName in installedPackages)) {
-                                                val app = runCatching {
-                                                    gson.fromJson(appElem, IzzyAppInfo::class.java)?.sanitized()
-                                                }.getOrNull()
-                                                if (app != null && app.packageName.isNotBlank()) {
-                                                    apps.add(app)
-                                                }
-                                            }
-                                        }
+                                        readV1AppIfMatched(reader, installedPackages)?.let(apps::add)
                                     }
                                     reader.endArray()
                                 } else {
@@ -517,6 +501,120 @@ object FDroidIndexEngine {
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Streams a single element of the F-Droid V1 `apps` array directly via [JsonReader] without
+     * materializing a Gson DOM tree. Unknown/nested fields (such as `localized`) are skipped
+     * immediately, and once a non-matching or blank `packageName` is observed, all remaining fields
+     * in the object are skipped directly via [JsonReader.skipValue].
+     */
+    private fun readV1AppIfMatched(
+        reader: JsonReader,
+        installedPackages: Set<String>?
+    ): IzzyAppInfo? {
+        when (reader.peek()) {
+            JsonToken.NULL -> {
+                reader.nextNull()
+                return null
+            }
+            JsonToken.BEGIN_OBJECT -> Unit
+            else -> {
+                reader.skipValue()
+                return null
+            }
+        }
+
+        var packageName: String? = null
+        var name: String? = null
+        var summary: String? = null
+        var description: String? = null
+        var icon: String? = null
+        var authorName: String? = null
+        var categories: List<String>? = null
+        var source: String? = null
+        var suggestedVersionCode: String? = null
+        var skipRemaining = false
+
+        reader.beginObject()
+        while (reader.hasNext()) {
+            if (skipRemaining) {
+                reader.nextName()
+                reader.skipValue()
+                continue
+            }
+            when (reader.nextName()) {
+                "packageName" -> {
+                    val rawPkg = readScalarAsString(reader)
+                    packageName = rawPkg
+                    val trimmedPkg = rawPkg?.trim().orEmpty()
+                    if (trimmedPkg.isBlank() || (installedPackages != null && trimmedPkg !in installedPackages)) {
+                        skipRemaining = true
+                    }
+                }
+                "name" -> name = readScalarAsString(reader)
+                "summary" -> summary = readScalarAsString(reader)
+                "description" -> description = readScalarAsString(reader)
+                "icon" -> icon = readScalarAsString(reader)
+                "authorName" -> authorName = readScalarAsString(reader)
+                "categories" -> categories = readStringList(reader)
+                "sourceCode", "source" -> source = readScalarAsString(reader)
+                "suggestedVersionCode" -> suggestedVersionCode = readScalarAsString(reader)
+                else -> reader.skipValue()
+            }
+        }
+        reader.endObject()
+
+        val rawPkg = packageName ?: return null
+        val trimmedPkg = rawPkg.trim()
+        if (trimmedPkg.isBlank() || (installedPackages != null && trimmedPkg !in installedPackages)) {
+            return null
+        }
+
+        return IzzyAppInfo(
+            packageName = rawPkg,
+            name = name.orEmpty(),
+            summary = summary.orEmpty(),
+            description = description.orEmpty(),
+            icon = icon.orEmpty(),
+            authorName = authorName.orEmpty(),
+            categories = categories.orEmpty(),
+            source = source,
+            suggestedVersionCode = suggestedVersionCode
+        ).sanitized()
+    }
+
+    private fun readScalarAsString(reader: JsonReader): String? = when (reader.peek()) {
+        JsonToken.NULL -> {
+            reader.nextNull()
+            null
+        }
+        JsonToken.STRING, JsonToken.NUMBER -> reader.nextString()
+        JsonToken.BOOLEAN -> reader.nextBoolean().toString()
+        else -> {
+            reader.skipValue()
+            null
+        }
+    }
+
+    private fun readStringList(reader: JsonReader): List<String>? = when (reader.peek()) {
+        JsonToken.NULL -> {
+            reader.nextNull()
+            null
+        }
+        JsonToken.BEGIN_ARRAY -> {
+            val result = ArrayList<String>()
+            reader.beginArray()
+            while (reader.hasNext()) {
+                readScalarAsString(reader)?.let(result::add)
+            }
+            reader.endArray()
+            result
+        }
+        else -> {
+            reader.skipValue()
+            null
         }
     }
 
