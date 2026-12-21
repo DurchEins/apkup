@@ -106,6 +106,30 @@ class UpdatesViewModel(
 	private val _batchSafetyWarning = MutableStateFlow<com.apkup.util.BatchSafetyStatus?>(null)
 	val batchSafetyWarning: StateFlow<com.apkup.util.BatchSafetyStatus?> = _batchSafetyWarning.asStateFlow()
 
+	data class PlayIntegrityGuardPrompt(
+		val pairipApps: List<AppUpdate>,
+		val shizukuOfflinePlayApps: List<AppUpdate>,
+		val totalCandidates: Int
+	) {
+		val isBatch: Boolean get() = totalCandidates > 1
+		val hasPairip: Boolean get() = pairipApps.isNotEmpty()
+		val hasShizukuOffline: Boolean get() = shizukuOfflinePlayApps.isNotEmpty()
+		val protectedPackages: Set<String>
+			get() = (pairipApps + shizukuOfflinePlayApps).map { it.packageName }.toSet()
+		val hasSafeRemaining: Boolean
+			get() = totalCandidates > protectedPackages.size
+	}
+
+	private data class PendingPlayIntegrityGuard(
+		val prompt: PlayIntegrityGuardPrompt,
+		val onProceedAll: () -> Unit,
+		val onSkipProtected: (() -> Unit)? = null
+	)
+
+	private val _pendingPlayIntegrityGuard = MutableStateFlow<PendingPlayIntegrityGuard?>(null)
+	private val _playIntegrityGuardPrompt = MutableStateFlow<PlayIntegrityGuardPrompt?>(null)
+	val playIntegrityGuardPrompt: StateFlow<PlayIntegrityGuardPrompt?> = _playIntegrityGuardPrompt.asStateFlow()
+
 	private val _readyUpdateIds = MutableStateFlow<Set<Int>>(emptySet())
 	val readyUpdateIds: StateFlow<Set<Int>> = _readyUpdateIds.asStateFlow()
 
@@ -489,6 +513,71 @@ class UpdatesViewModel(
 		_batchSafetyWarning.value = null
 	}
 
+	private fun showPlayIntegrityGuardIfIdle(pending: PendingPlayIntegrityGuard): Boolean {
+		if (!_pendingPlayIntegrityGuard.compareAndSet(null, pending)) return false
+		_playIntegrityGuardPrompt.value = pending.prompt
+		return true
+	}
+
+	private fun consumePendingPlayIntegrityGuard(): PendingPlayIntegrityGuard? {
+		while (true) {
+			val current = _pendingPlayIntegrityGuard.value ?: return null
+			if (_pendingPlayIntegrityGuard.compareAndSet(current, null)) {
+				_playIntegrityGuardPrompt.value = null
+				return current
+			}
+		}
+	}
+
+	fun confirmPlayIntegrityProceedAll() {
+		val pending = consumePendingPlayIntegrityGuard() ?: return
+		viewModelScope.launch(Dispatchers.IO) {
+			pending.onProceedAll()
+		}
+	}
+
+	fun confirmPlayIntegritySkipProtected() {
+		val pending = consumePendingPlayIntegrityGuard() ?: return
+		val action = pending.onSkipProtected ?: return
+		viewModelScope.launch(Dispatchers.IO) {
+			action()
+		}
+	}
+
+	fun dismissPlayIntegrityGuard() {
+		consumePendingPlayIntegrityGuard()
+	}
+
+	internal suspend fun evaluatePlayIntegrityGuard(candidates: List<AppUpdate>): PlayIntegrityGuardPrompt? =
+		withContext(Dispatchers.IO) {
+			val ctx = appContext ?: return@withContext null
+			if (candidates.isEmpty()) return@withContext null
+			val installedCandidates = candidates.filter { it.oldVersionCode >= 0L }
+			if (installedCandidates.isEmpty()) return@withContext null
+
+			val pairipApps = installedCandidates.filter { candidate ->
+				com.apkup.util.PlayIntegrityProtectionDetector.isInstalledAppPairipProtected(ctx, candidate.packageName)
+			}
+			val pairipPkgs = pairipApps.map { it.packageName }.toSet()
+
+			val shizukuOffline = prefs.useShizukuInstaller.get() && !installer.isSilentInstallerReadyAsync()
+			val shizukuOfflinePlayApps = if (shizukuOffline) {
+				installedCandidates.filter { candidate ->
+					candidate.packageName !in pairipPkgs &&
+						com.apkup.util.PlayIntegrityProtectionDetector.isPlayStoreOriginApp(ctx, prefs, candidate.packageName)
+				}
+			} else {
+				emptyList()
+			}
+
+			if (pairipApps.isEmpty() && shizukuOfflinePlayApps.isEmpty()) return@withContext null
+			PlayIntegrityGuardPrompt(
+				pairipApps = pairipApps,
+				shizukuOfflinePlayApps = shizukuOfflinePlayApps,
+				totalCandidates = candidates.size
+			)
+		}
+
 	fun retryFailedBatchUpdates() {
 		val currentUpdates = state.value.updates()
 		val retryableEntries = failedUpdatesFlow.value.values.filter { it.retryableInBatch }
@@ -762,9 +851,23 @@ class UpdatesViewModel(
 				triggerInstallPermissionPrompt()
 				return@launch
 			}
-			runWithDownloadGuards(isCachedReady = isCachedReady) {
-				super.install(update, uriHandler)
+			val proceedSingle = {
+				runWithDownloadGuards(isCachedReady = isCachedReady) {
+					super.install(update, uriHandler)
+				}
 			}
+			val integrityPrompt = evaluatePlayIntegrityGuard(listOf(update))
+			if (integrityPrompt != null) {
+				showPlayIntegrityGuardIfIdle(
+					PendingPlayIntegrityGuard(
+						prompt = integrityPrompt,
+						onProceedAll = proceedSingle,
+						onSkipProtected = null
+					)
+				)
+				return@launch
+			}
+			proceedSingle()
 		}
 	}
 
@@ -836,34 +939,57 @@ class UpdatesViewModel(
 			return
 		}
 
-		val allCachedReady = directInstallable.all { candidate ->
-			downloader.hasReadyCachedApkMetadata(getCacheDir(), candidate.id, candidate.versionCode)
-		}
-
-		val proceedInstall = {
-			runWithDownloadGuards(isCachedReady = allCachedReady) {
-				viewModelScope.launch(Dispatchers.IO) {
-					if (browserOnly.isNotEmpty()) {
-						snackBar.snackBar(
-							viewModelScope,
-							TextSnack(stringer.get(R.string.install_all_skipped_browser_hint, browserOnly.size))
-						)
+		val launchBatchWithSafety: (List<AppUpdate>) -> Unit = { selectedDirect ->
+			if (selectedDirect.isNotEmpty()) {
+				val batchCachedReady = selectedDirect.all { candidate ->
+					downloader.hasReadyCachedApkMetadata(getCacheDir(), candidate.id, candidate.versionCode)
+				}
+				val proceedInstall = {
+					runWithDownloadGuards(isCachedReady = batchCachedReady) {
+						viewModelScope.launch(Dispatchers.IO) {
+							if (browserOnly.isNotEmpty()) {
+								snackBar.snackBar(
+									viewModelScope,
+									TextSnack(stringer.get(R.string.install_all_skipped_browser_hint, browserOnly.size))
+								)
+							}
+							enqueueInstallations(selectedDirect)
+						}
 					}
-					enqueueInstallations(directInstallable)
+				}
+				val ctx = appContext
+				if (ctx != null && selectedDirect.size > 1) {
+					val safetyStatus = com.apkup.util.checkBatchSafetyStatus(ctx, getCacheDir())
+					if (safetyStatus.hasAnyWarning) {
+						pendingBatchSafetyAction = proceedInstall
+						_batchSafetyWarning.value = safetyStatus
+					} else {
+						proceedInstall()
+					}
+				} else {
+					proceedInstall()
 				}
 			}
 		}
 
-		val ctx = appContext
-		if (ctx != null && directInstallable.size > 1) {
-			val safetyStatus = com.apkup.util.checkBatchSafetyStatus(ctx, getCacheDir())
-			if (safetyStatus.hasAnyWarning) {
-				pendingBatchSafetyAction = proceedInstall
-				_batchSafetyWarning.value = safetyStatus
-				return
-			}
+		val integrityPrompt = evaluatePlayIntegrityGuard(directInstallable)
+		if (integrityPrompt != null) {
+			val protectedPkgs = integrityPrompt.protectedPackages
+			val safeRemaining = directInstallable.filterNot { it.packageName in protectedPkgs }
+			showPlayIntegrityGuardIfIdle(
+				PendingPlayIntegrityGuard(
+					prompt = integrityPrompt,
+					onProceedAll = { launchBatchWithSafety(directInstallable) },
+					onSkipProtected = if (safeRemaining.isNotEmpty()) {
+						{ launchBatchWithSafety(safeRemaining) }
+					} else {
+						null
+					}
+				)
+			)
+			return
 		}
-		proceedInstall()
+		launchBatchWithSafety(directInstallable)
 	}
 
 	private suspend fun enqueueInstallations(candidates: List<AppUpdate>) {

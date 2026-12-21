@@ -787,6 +787,7 @@ fun UpdatesScreenSuccess(
 	val showMobileDataDialog by viewModel.showMobileDataDialog.collectAsStateWithLifecycle()
 	val showBatteryPromptDialog by viewModel.showBatteryPromptDialog.collectAsStateWithLifecycle()
 	val batchSafetyWarning by viewModel.batchSafetyWarning.collectAsStateWithLifecycle()
+	val playIntegrityGuardPrompt by viewModel.playIntegrityGuardPrompt.collectAsStateWithLifecycle()
 
 	var selectedSourceFilter by rememberSaveable { mutableStateOf<String?>(null) }
 	var searchExpanded by rememberSaveable { mutableStateOf(false) }
@@ -1555,6 +1556,135 @@ fun UpdatesScreenSuccess(
 			},
 			onDismiss = { showQueueSheet = false }
 		)
+	}
+
+	playIntegrityGuardPrompt?.let { prompt ->
+		val singlePairipApp = if (!prompt.isBatch && prompt.pairipApps.size == 1) prompt.pairipApps.first() else null
+		val singleShizukuApp = if (!prompt.isBatch && prompt.shizukuOfflinePlayApps.size == 1) prompt.shizukuOfflinePlayApps.first() else null
+		val titleText = if (prompt.hasPairip) {
+			stringResource(R.string.dialog_play_integrity_title)
+		} else {
+			stringResource(R.string.dialog_shizuku_offline_origin_title)
+		}
+		val bodyParts = buildList {
+			if (prompt.hasPairip) {
+				if (singlePairipApp != null) {
+					add(
+						stringResource(
+							R.string.dialog_play_integrity_single_message,
+							singlePairipApp.name.ifBlank { singlePairipApp.packageName }
+						)
+					)
+				} else {
+					val previewNames = prompt.pairipApps.take(4).joinToString(", ") { it.name.ifBlank { it.packageName } } +
+						if (prompt.pairipApps.size > 4) " +${prompt.pairipApps.size - 4}" else ""
+					add(
+						stringResource(
+							R.string.dialog_play_integrity_batch_message,
+							prompt.pairipApps.size,
+							previewNames
+						)
+					)
+				}
+			}
+			if (prompt.hasShizukuOffline) {
+				if (singleShizukuApp != null) {
+					add(
+						stringResource(
+							R.string.dialog_shizuku_offline_single_message,
+							singleShizukuApp.name.ifBlank { singleShizukuApp.packageName }
+						)
+					)
+				} else {
+					val previewNames = prompt.shizukuOfflinePlayApps.take(4).joinToString(", ") { it.name.ifBlank { it.packageName } } +
+						if (prompt.shizukuOfflinePlayApps.size > 4) " +${prompt.shizukuOfflinePlayApps.size - 4}" else ""
+					add(
+						stringResource(
+							R.string.dialog_shizuku_offline_batch_message,
+							prompt.shizukuOfflinePlayApps.size,
+							previewNames
+						)
+					)
+				}
+			}
+		}.joinToString("\n\n")
+
+		androidx.compose.material3.BasicAlertDialog(
+			onDismissRequest = { viewModel.dismissPlayIntegrityGuard() }
+		) {
+			Surface(
+				shape = MaterialTheme.shapes.extraLarge,
+				tonalElevation = 6.dp,
+				color = MaterialTheme.colorScheme.surfaceContainerHigh,
+				contentColor = MaterialTheme.colorScheme.onSurface
+			) {
+				Column(
+					modifier = Modifier
+						.fillMaxWidth()
+						.verticalScroll(rememberScrollState())
+						.padding(24.dp),
+					verticalArrangement = Arrangement.spacedBy(12.dp)
+				) {
+					Text(
+						text = titleText,
+						style = MaterialTheme.typography.titleLarge,
+						fontWeight = FontWeight.Bold
+					)
+					Text(
+						text = bodyParts,
+						style = MaterialTheme.typography.bodyMedium,
+						color = MaterialTheme.colorScheme.onSurfaceVariant
+					)
+					Spacer(modifier = Modifier.height(4.dp))
+					Column(
+						modifier = Modifier.fillMaxWidth(),
+						verticalArrangement = Arrangement.spacedBy(8.dp)
+					) {
+						if (singlePairipApp != null) {
+							Button(
+								onClick = {
+									val pkg = singlePairipApp.packageName
+									viewModel.dismissPlayIntegrityGuard()
+									context.openAppInPlayStore(pkg)
+								},
+								modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+							) {
+								Text(text = stringResource(R.string.dialog_play_integrity_open_play))
+							}
+							OutlinedButton(
+								onClick = {
+									val pkg = singlePairipApp.packageName
+									viewModel.dismissPlayIntegrityGuard()
+									viewModel.ignoreAppPermanently(pkg)
+								},
+								modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+							) {
+								Text(text = stringResource(R.string.dialog_play_integrity_ignore_app))
+							}
+						} else if (prompt.isBatch && prompt.hasSafeRemaining) {
+							Button(
+								onClick = { viewModel.confirmPlayIntegritySkipProtected() },
+								modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+							) {
+								Text(text = stringResource(R.string.dialog_play_integrity_skip_protected))
+							}
+						}
+						OutlinedButton(
+							onClick = { viewModel.confirmPlayIntegrityProceedAll() },
+							modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+						) {
+							Text(text = stringResource(R.string.dialog_play_integrity_install_anyway))
+						}
+						TextButton(
+							onClick = { viewModel.dismissPlayIntegrityGuard() },
+							modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+						) {
+							Text(text = stringResource(R.string.action_cancel))
+						}
+					}
+				}
+			}
+		}
 	}
 
 	if (showMobileDataDialog) {

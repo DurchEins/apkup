@@ -1075,4 +1075,14 @@
     <string name="fdroid_repo_error_fingerprint_required">SHA-256 signing certificate fingerprint is required for custom F-Droid repositories</string>
     <string name="fdroid_repo_error_disallowed_host">This repository host is not allowed</string>
     <string name="fdroid_repo_error_already_configured">Repository URL is already configured</string>
+    <string name="dialog_play_integrity_title">Play Store Integrity Protection</string>
+    <string name="dialog_shizuku_offline_origin_title">Shizuku Is Offline</string>
+    <string name="dialog_play_integrity_single_message">%1$s uses Google Play Automatic Integrity Protection (Pairip). Updating it outside Google Play may cause a "Get this app from Play" lock screen until reinstalled from the Play Store.</string>
+    <string name="dialog_play_integrity_batch_message">%1$d selected app(s) (%2$s) use Google Play Automatic Integrity Protection (Pairip) and may lock with "Get this app from Play" if updated outside the Play Store.</string>
+    <string name="dialog_shizuku_offline_single_message">Shizuku is enabled in Settings, but currently stopped. Updating %1$s with the standard Android installer will overwrite its Google Play installer origin and may trigger a "Get this app from Play" warning.</string>
+    <string name="dialog_shizuku_offline_batch_message">Shizuku is enabled in Settings, but currently stopped. Updating %1$d Play Store app(s) (%2$s) with the standard Android installer will overwrite their Play Store installer origin and may trigger "Get this app from Play" warnings.</string>
+    <string name="dialog_play_integrity_open_play">Open in Play Store</string>
+    <string name="dialog_play_integrity_ignore_app">Ignore app</string>
+    <string name="dialog_play_integrity_skip_protected">Skip protected &amp; update rest</string>
+    <string name="dialog_play_integrity_install_anyway">Install anyway</string>
 </resources>

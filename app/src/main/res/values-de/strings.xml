@@ -1064,4 +1064,14 @@
     <string name="fdroid_repo_error_fingerprint_required">Für eigene F-Droid-Repositories ist ein SHA-256-Signatur-Fingerprint erforderlich</string>
     <string name="fdroid_repo_error_disallowed_host">Dieser Repository-Host ist nicht zulässig</string>
     <string name="fdroid_repo_error_already_configured">Diese Repository-URL ist bereits eingerichtet</string>
+    <string name="dialog_play_integrity_title">Google Play Integritätsschutz</string>
+    <string name="dialog_shizuku_offline_origin_title">Shizuku ist offline</string>
+    <string name="dialog_play_integrity_single_message">%1$s nutzt den automatischen Google-Play-Integritätsschutz (Pairip). Ein Update außerhalb des Play Stores kann dazu führen, dass die App „Diese App über Google Play herunterladen“ anzeigt, bis sie über den Play Store neu installiert wird.</string>
+    <string name="dialog_play_integrity_batch_message">%1$d ausgewählte App(s) (%2$s) nutzen den automatischen Google-Play-Integritätsschutz (Pairip) und könnten nach einem Update außerhalb des Play Stores gesperrt werden.</string>
+    <string name="dialog_shizuku_offline_single_message">Shizuku ist in den Einstellungen aktiviert, läuft aber gerade nicht. Ein Update von %1$s über den normalen Android-Installer überschreibt die Play-Store-Herkunft und kann „Diese App über Google Play herunterladen“ auslösen.</string>
+    <string name="dialog_shizuku_offline_batch_message">Shizuku ist in den Einstellungen aktiviert, läuft aber gerade nicht. Ein Update von %1$d Play-Store-App(s) (%2$s) über den normalen Android-Installer überschreibt die Play-Store-Herkunft und kann Play-Store-Sperren auslösen.</string>
+    <string name="dialog_play_integrity_open_play">Im Play Store öffnen</string>
+    <string name="dialog_play_integrity_ignore_app">App ignorieren</string>
+    <string name="dialog_play_integrity_skip_protected">Geschützte überspringen &amp; Rest updaten</string>
+    <string name="dialog_play_integrity_install_anyway">Trotzdem installieren</string>
 </resources>

@@ -71,7 +71,11 @@ internal class ShizukuAutoUpdateRunner(
     private val context: Context? = null,
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val maxChunkDurationMs: Long = DEFAULT_MAX_CHUNK_DURATION_MS,
-    private val activityDumpProvider: (String) -> String? = { sub -> installer.queryActivityDumpForDeferGuard(sub) }
+    private val activityDumpProvider: (String) -> String? = { sub -> installer.queryActivityDumpForDeferGuard(sub) },
+    private val pairipProtectedChecker: (String, List<File>) -> Boolean = { pkg, staged ->
+        (context != null && com.apkup.util.PlayIntegrityProtectionDetector.isInstalledAppPairipProtected(context, pkg)) ||
+            com.apkup.util.PlayIntegrityProtectionDetector.hasPairipProtection(staged)
+    }
 ) {
     companion object {
         private const val TAG = "ShizukuAutoUpdateRunner"
@@ -145,6 +149,17 @@ internal class ShizukuAutoUpdateRunner(
             }
             processedCount++
             val appLabel = update.name.ifBlank { update.packageName }
+
+            if (pairipProtectedChecker(update.packageName, emptyList())) {
+                AppJournal.record(
+                    "Security",
+                    "Skipped background auto-update for ${update.packageName}: protected by Google Play Automatic Integrity Protection (Pairip). Update via Google Play Store."
+                )
+                manualRequiredAppNames += appLabel
+                manualRequiredPackages += update.packageName
+                continue
+            }
+
             val stagingDir = File(storageBaseDir, "download_staging_${update.id}").apply { mkdirs() }
 
             if (update.source == ApkMirrorSource && !prefs.directApkMirrorDownloads.get()) {
@@ -180,6 +195,17 @@ internal class ShizukuAutoUpdateRunner(
                 )
                 if (!wasCached) {
                     downloader.markStagingReady(stagingDir, update.versionCode)
+                }
+
+                if (pairipProtectedChecker(update.packageName, readyFiles)) {
+                    AppJournal.record(
+                        "Security",
+                        "Skipped background auto-update for ${update.packageName}: downloaded APK contains Google Play Automatic Integrity Protection (Pairip). Update via Google Play Store."
+                    )
+                    runCatching { stagingDir.deleteRecursively() }
+                    manualRequiredAppNames += appLabel
+                    manualRequiredPackages += update.packageName
+                    continue
                 }
 
                 if (context != null) {
