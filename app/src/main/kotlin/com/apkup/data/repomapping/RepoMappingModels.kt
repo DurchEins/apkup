@@ -182,6 +182,16 @@ object ReleaseAssetFilter {
         }
         .sortedByDescending { it.alias.length }
 
+    private fun flavorTokenRegex(token: String): Regex =
+        Regex("(^|[._-])${Regex.escape(token)}([._-]|\\.apk$)")
+
+    private val DEBUG_FLAVOR_REGEX: Regex = flavorTokenRegex("debug")
+    private val HUAWEI_FLAVOR_REGEX: Regex = flavorTokenRegex("huawei")
+    private val FOSS_FLAVOR_REGEXES: List<Regex> =
+        listOf("foss", "libre", "fdroid", "nogms").map(::flavorTokenRegex)
+    private val PROPRIETARY_FLAVOR_REGEXES: List<Regex> =
+        listOf("gplay", "gms", "playstore", "proprietary").map(::flavorTokenRegex)
+
     private data class RegexGroupState(
         var hasQuantifier: Boolean = false,
         var hasAlternation: Boolean = false
@@ -499,23 +509,18 @@ object ReleaseAssetFilter {
 
     private fun computeFlavorAdjustment(lowercaseFilename: String, preferFossFlavor: Boolean): Int {
         var adjustment = 0
-        if (hasFlavorToken(lowercaseFilename, "debug")) adjustment -= 60
-        if (hasFlavorToken(lowercaseFilename, "huawei")) adjustment -= 25
+        if (DEBUG_FLAVOR_REGEX.containsMatchIn(lowercaseFilename)) adjustment -= 60
+        if (HUAWEI_FLAVOR_REGEX.containsMatchIn(lowercaseFilename)) adjustment -= 25
 
         if (preferFossFlavor) {
-            if (listOf("foss", "libre", "fdroid", "nogms").any { hasFlavorToken(lowercaseFilename, it) }) {
+            if (FOSS_FLAVOR_REGEXES.any { it.containsMatchIn(lowercaseFilename) }) {
                 adjustment += 15
             }
-            if (listOf("gplay", "gms", "playstore", "proprietary").any { hasFlavorToken(lowercaseFilename, it) }) {
+            if (PROPRIETARY_FLAVOR_REGEXES.any { it.containsMatchIn(lowercaseFilename) }) {
                 adjustment -= 30
             }
         }
         return adjustment
-    }
-
-    private fun hasFlavorToken(lowercaseFilename: String, token: String): Boolean {
-        val escaped = Regex.escape(token)
-        return lowercaseFilename.contains(Regex("(^|[._-])$escaped([._-]|\\.apk$)"))
     }
 
     data class ParsedSemVer(

@@ -261,6 +261,146 @@ class GitHubGitLabTest {
     }
 
     @Test
+    fun testFlavorHeuristicAllTokensAndBoundaries() {
+        fun asset(name: String) = GitHubAssetDto(
+            name = name,
+            browser_download_url = "https://example.com/$name",
+            size = 1000
+        )
+
+        // All 4 FOSS tokens should be preferred (+15) over a neutral APK when preferFossFlavor = true
+        for (fossToken in listOf("foss", "libre", "fdroid", "nogms")) {
+            val selected = ReleaseAssetFilter.findBestApk(
+                assets = listOf(
+                    asset("App-1.0-arm64-v8a.apk"),
+                    asset("App-1.0-arm64-v8a-$fossToken.apk")
+                ),
+                getFilename = { it.name },
+                supportedAbis = arrayOf("arm64-v8a"),
+                preferFossFlavor = true
+            )
+            assertEquals("Expected FOSS token '$fossToken' to win", "App-1.0-arm64-v8a-$fossToken.apk", selected?.name)
+        }
+
+        // All 4 proprietary tokens should be penalized (-30) compared to a neutral APK when preferFossFlavor = true
+        for (propToken in listOf("gplay", "gms", "playstore", "proprietary")) {
+            val selected = ReleaseAssetFilter.findBestApk(
+                assets = listOf(
+                    asset("App-1.0-arm64-v8a-$propToken.apk"),
+                    asset("App-1.0-arm64-v8a.apk")
+                ),
+                getFilename = { it.name },
+                supportedAbis = arrayOf("arm64-v8a"),
+                preferFossFlavor = true
+            )
+            assertEquals("Expected neutral APK to beat proprietary token '$propToken'", "App-1.0-arm64-v8a.apk", selected?.name)
+        }
+
+        // Debug token not excluded by early -debug/-debug.apk/_debug.apk filter still gets -60 penalty
+        // (100 - 60 = 40 < universal 50, and < huawei 100 - 25 = 75)
+        val debugVsHuawei = ReleaseAssetFilter.findBestApk(
+            assets = listOf(
+                asset("app.debug.arm64-v8a.apk"),
+                asset("app-huawei-arm64-v8a.apk")
+            ),
+            getFilename = { it.name },
+            supportedAbis = arrayOf("arm64-v8a"),
+            preferFossFlavor = false
+        )
+        assertEquals("app-huawei-arm64-v8a.apk", debugVsHuawei?.name)
+
+        // Delimiter boundaries: start of string (^), '.', '_', '-', and before '.apk$'
+        val boundaryCases = listOf(
+            "foss-arm64-v8a.apk",
+            "app.libre.arm64-v8a.apk",
+            "app_fdroid_arm64-v8a.apk",
+            "app-nogms-arm64-v8a.apk",
+            "app-arm64-v8a.foss.apk"
+        )
+        for (candidate in boundaryCases) {
+            val selected = ReleaseAssetFilter.findBestApk(
+                assets = listOf(
+                    asset("app-arm64-v8a.apk"),
+                    asset(candidate)
+                ),
+                getFilename = { it.name },
+                supportedAbis = arrayOf("arm64-v8a"),
+                preferFossFlavor = true
+            )
+            assertEquals("Expected delimiter boundary match for '$candidate'", candidate, selected?.name)
+        }
+
+        // Non-matching partial words must not trigger flavor bonuses or penalties
+        val fossilsNotBoosted = ReleaseAssetFilter.findBestApk(
+            assets = listOf(
+                asset("app-arm64-v8a.apk"),
+                asset("fossils-arm64-v8a.apk")
+            ),
+            getFilename = { it.name },
+            supportedAbis = arrayOf("arm64-v8a"),
+            preferFossFlavor = true
+        )
+        assertEquals("app-arm64-v8a.apk", fossilsNotBoosted?.name)
+
+        val programsNotPenalized = ReleaseAssetFilter.findBestApk(
+            assets = listOf(
+                asset("programs-arm64-v8a.apk"),
+                asset("app-arm64-v8a.apk")
+            ),
+            getFilename = { it.name },
+            supportedAbis = arrayOf("arm64-v8a"),
+            preferFossFlavor = true
+        )
+        assertEquals("programs-arm64-v8a.apk", programsNotPenalized?.name)
+
+        val debuggableNotPenalized = ReleaseAssetFilter.findBestApk(
+            assets = listOf(
+                asset("debuggable-arm64-v8a.apk"),
+                asset("app-arm64-v8a.apk")
+            ),
+            getFilename = { it.name },
+            supportedAbis = arrayOf("arm64-v8a"),
+            preferFossFlavor = false
+        )
+        assertEquals("debuggable-arm64-v8a.apk", debuggableNotPenalized?.name)
+
+        // Combined tokens are scored cumulatively: foss (+15) + gplay (-30) = -15 (loses to neutral 0, beats pure gplay -30)
+        val combinedVsNeutral = ReleaseAssetFilter.findBestApk(
+            assets = listOf(
+                asset("app-foss-gplay-arm64-v8a.apk"),
+                asset("app-arm64-v8a.apk")
+            ),
+            getFilename = { it.name },
+            supportedAbis = arrayOf("arm64-v8a"),
+            preferFossFlavor = true
+        )
+        assertEquals("app-arm64-v8a.apk", combinedVsNeutral?.name)
+
+        val combinedVsProprietary = ReleaseAssetFilter.findBestApk(
+            assets = listOf(
+                asset("app-gplay-arm64-v8a.apk"),
+                asset("app-foss-gplay-arm64-v8a.apk")
+            ),
+            getFilename = { it.name },
+            supportedAbis = arrayOf("arm64-v8a"),
+            preferFossFlavor = true
+        )
+        assertEquals("app-foss-gplay-arm64-v8a.apk", combinedVsProprietary?.name)
+
+        // When preferFossFlavor = false, FOSS and proprietary tokens have no score effect
+        val gplayTieWhenNotPreferFoss = ReleaseAssetFilter.findBestApk(
+            assets = listOf(
+                asset("app-gplay-arm64-v8a.apk"),
+                asset("app-foss-arm64-v8a.apk")
+            ),
+            getFilename = { it.name },
+            supportedAbis = arrayOf("arm64-v8a"),
+            preferFossFlavor = false
+        )
+        assertEquals("app-gplay-arm64-v8a.apk", gplayTieWhenNotPreferFoss?.name)
+    }
+
+    @Test
     fun testGitHubRepositoryBatchesChecksIntoSingleGraphQlPostWhenTokenConfigured() = runBlocking {
         val prefs = Prefs(InMemoryPrefsBackend())
         prefs.githubToken.put("ghp_test_token_123456")
