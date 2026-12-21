@@ -11,7 +11,33 @@ import java.util.Locale
  * strictly scoped to HTTPS APKMirror domains (`apkmirror.com` / `apkmirror.net`) so
  * WebView clearance cookies are never leaked across cross-host redirects.
  */
-class WebKitCookieJar : CookieJar {
+class WebKitCookieJar internal constructor(
+    private val storeProvider: () -> CookieStore?
+) : CookieJar {
+
+    internal interface CookieStore {
+        fun setCookie(url: String, value: String)
+        fun getCookie(url: String): String?
+        fun flush()
+    }
+
+    constructor() : this(
+        storeProvider = {
+            runCatching { CookieManager.getInstance() }.getOrNull()?.let { manager ->
+                object : CookieStore {
+                    override fun setCookie(url: String, value: String) {
+                        manager.setCookie(url, value)
+                    }
+
+                    override fun getCookie(url: String): String? = manager.getCookie(url)
+
+                    override fun flush() {
+                        manager.flush()
+                    }
+                }
+            }
+        }
+    )
 
     companion object {
         fun isTrustedApkMirrorHost(host: String?): Boolean {
@@ -28,18 +54,18 @@ class WebKitCookieJar : CookieJar {
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         if (!isTrustedApkMirrorHttpUrl(url)) return
-        val manager = runCatching { CookieManager.getInstance() }.getOrNull() ?: return
+        val store = runCatching { storeProvider() }.getOrNull() ?: return
         val urlString = url.toString()
         for (cookie in cookies) {
-            runCatching { manager.setCookie(urlString, cookie.toString()) }
+            runCatching { store.setCookie(urlString, cookie.toString()) }
         }
-        runCatching { manager.flush() }
+        runCatching { store.flush() }
     }
 
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
         if (!isTrustedApkMirrorHttpUrl(url)) return emptyList()
-        val manager = runCatching { CookieManager.getInstance() }.getOrNull() ?: return emptyList()
-        val cookieString = runCatching { manager.getCookie(url.toString()) }.getOrNull().orEmpty()
+        val store = runCatching { storeProvider() }.getOrNull() ?: return emptyList()
+        val cookieString = runCatching { store.getCookie(url.toString()) }.getOrNull().orEmpty()
         if (cookieString.isBlank()) return emptyList()
 
         return cookieString.split(";").mapNotNull { part ->
