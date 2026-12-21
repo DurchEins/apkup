@@ -10,6 +10,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.apkup.ui.theme.ApkUpTheme
@@ -25,6 +26,13 @@ fun Modifier.apkUpPaneTitle(title: String): Modifier {
     require(normalized.isNotEmpty()) { "apkUpPaneTitle requires a non-blank title" }
     return semantics { paneTitle = normalized }
 }
+
+fun Modifier.semanticsError(errorMessage: String?): Modifier =
+    if (errorMessage.isNullOrBlank()) {
+        this
+    } else {
+        semantics { error(errorMessage) }
+    }
 
 
 fun Modifier.shimmering(enabled: Boolean): Modifier = composed {
