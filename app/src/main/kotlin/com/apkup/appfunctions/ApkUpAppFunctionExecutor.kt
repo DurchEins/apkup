@@ -44,7 +44,8 @@ class ApkUpAppFunctionExecutor(
     private val appJournal: AppJournal? = null,
     private val pendingIntentFactory: (destination: String, packageName: String?) -> PendingIntent? = { _, _ -> null },
     private val installedAppsOverride: (suspend () -> Result<List<AppInstalled>>)? = null,
-    private val updateCheckFlowOverride: (() -> Flow<UpdateCheckResult<AppUpdate>>)? = null
+    private val updateCheckFlowOverride: (() -> Flow<UpdateCheckResult<AppUpdate>>)? = null,
+    private val pairipProtectedChecker: (String) -> Boolean = { false }
 ) {
     companion object {
         const val EXTRA_DESTINATION = "com.apkup.extra.APPFUNCTION_DESTINATION"
@@ -231,6 +232,11 @@ class ApkUpAppFunctionExecutor(
         if (candidate.isWatchedApp() || !isCurrentlyInstalled) {
             throw ApkUpAgentException.Denied(
                 "Watchlist or uninstalled apps ($cleanPkg) cannot be installed via automation; open ApkUp to perform the initial installation manually."
+            )
+        }
+        if (pairipProtectedChecker(cleanPkg)) {
+            throw ApkUpAgentException.Denied(
+                "Updates for $cleanPkg are protected by Google Play Integrity (Pairip) and must be installed via Google Play Store."
             )
         }
         if (!candidate.isMeaningfulVersionUpgrade()) {

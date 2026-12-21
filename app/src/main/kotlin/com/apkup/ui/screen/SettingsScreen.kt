@@ -180,6 +180,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -790,7 +791,7 @@ fun Settings(
 			}
 
 			// Sektion 1: Erscheinungsbild & Layout
-			item(key = "section_appearance_$configRefreshKey") {
+			item(key = "section_appearance", contentType = "settings_section") {
 				SettingsAppearanceSection(
 					viewModel = viewModel,
 					configRefreshKey = configRefreshKey,
@@ -800,7 +801,7 @@ fun Settings(
 			}
 
 		// Sektion 2: Update-Quellen
-		item(key = "section_sources_${configRefreshKey}_${fdroidRepos.hashCode()}") {
+		item(key = "section_sources", contentType = "settings_section") {
 			SettingsSourcesSection(
 				viewModel = viewModel,
 				configRefreshKey = configRefreshKey,
@@ -823,7 +824,7 @@ fun Settings(
 		}
 
 		// Sektion 3+4 (Lösung 6): Automatisierung & Installation als 1 Master-Zeile + 2-Tab Sheet
-		item(key = "section_automation_install_${configRefreshKey}_${shizukuEnabled}_${rootEnabled}_$hasInstallPermission") {
+		item(key = "section_automation_install", contentType = "settings_section") {
 			SettingsAutomationInstallSection(
 				viewModel = viewModel,
 				configRefreshKey = configRefreshKey,
@@ -2735,10 +2736,11 @@ internal fun SettingsAgentAutomationContent(
 			icon = R.drawable.ic_system,
 			subtitle = stringResource(R.string.settings_agent_automation_master_desc)
 		)
+		val isReducedMotion = ApkUpTheme.isReducedMotion
 		AnimatedVisibility(
 			visible = masterEnabled,
-			enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-			exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+			enter = if (isReducedMotion) androidx.compose.animation.EnterTransition.None else expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+			exit = if (isReducedMotion) androidx.compose.animation.ExitTransition.None else shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
 		) {
 			Column(
 				modifier = Modifier.fillMaxWidth(),
@@ -2809,9 +2811,11 @@ internal fun SettingsAgentAutomationContent(
 
 				AnimatedVisibility(
 					visible = broadcastAutomationEnabled,
-					enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-					exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+					enter = if (isReducedMotion) androidx.compose.animation.EnterTransition.None else expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+					exit = if (isReducedMotion) androidx.compose.animation.ExitTransition.None else shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
 				) {
+					val copyPermissionActionLabel = stringResource(R.string.settings_agent_automation_permission_label)
+					val copiedPermissionStateDesc = stringResource(R.string.settings_agent_automation_permission_copied, permissionName)
 					Column(
 						modifier = Modifier.fillMaxWidth(),
 						verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2826,6 +2830,12 @@ internal fun SettingsAgentAutomationContent(
 							modifier = Modifier
 								.fillMaxWidth()
 								.heightIn(min = 48.dp)
+								.semantics {
+									onClick(label = copyPermissionActionLabel, action = null)
+									if (copiedRecently) {
+										stateDescription = copiedPermissionStateDesc
+									}
+								}
 						) {
 							Row(
 								modifier = Modifier

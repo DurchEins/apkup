@@ -423,6 +423,12 @@ val mainModule = module {
 					destination = destination,
 					packageName = packageName
 				)
+			},
+			pairipProtectedChecker = { pkg ->
+				com.apkup.util.PlayIntegrityProtectionDetector.isInstalledAppPairipProtected(
+					androidContext(),
+					pkg
+				)
 			}
 		)
 	}

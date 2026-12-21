@@ -66,6 +66,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PushPin
 import com.apkup.data.ui.SourcePriorityKeys
@@ -707,6 +708,7 @@ fun UpdatesScreenSuccess(
 	val copiedDetailsMsg = stringResource(R.string.install_failure_copied_snack)
 	val trackedFailures by viewModel.failedUpdatesFlow.collectAsStateWithLifecycle()
 	val failedUpdates = remember(trackedFailures) { trackedFailures.mapValues { it.value.failure } }
+	val currentFailedUpdates by androidx.compose.runtime.rememberUpdatedState(failedUpdates)
 	val hasRetryableFailures = remember(trackedFailures) { trackedFailures.values.any { it.retryableInBatch } }
 	var jumpToErrorTick by remember { mutableIntStateOf(0) }
 	var jumpTargetPackage by remember { mutableStateOf<String?>(null) }
@@ -721,7 +723,8 @@ fun UpdatesScreenSuccess(
 	}
 	LaunchedEffect(viewModel) {
 		viewModel.openFailureDetailsEvents.collect { request ->
-			val targetFailure = failedUpdates.values.firstOrNull { failure ->
+			val latestFailures = currentFailedUpdates
+			val targetFailure = latestFailures.values.firstOrNull { failure ->
 				(request.packageName.isNotBlank() && failure.packageName == request.packageName) ||
 					(request.updateId != 0 && failure.updateId == request.updateId)
 			}
@@ -733,7 +736,7 @@ fun UpdatesScreenSuccess(
 					jumpToErrorTick++
 				}
 				showFailureSheet = true
-			} else if (failedUpdates.isNotEmpty()) {
+			} else if (latestFailures.isNotEmpty()) {
 				focusedFailureKey = null
 				showFailureSheet = true
 			}
@@ -1628,7 +1631,8 @@ fun UpdatesScreenSuccess(
 					Text(
 						text = titleText,
 						style = MaterialTheme.typography.titleLarge,
-						fontWeight = FontWeight.Bold
+						fontWeight = FontWeight.Bold,
+						modifier = Modifier.semantics { heading() }
 					)
 					Text(
 						text = bodyParts,
@@ -3260,6 +3264,8 @@ private fun DownloadSpeedSparkline(
 	if (samples.size < 2) return
 	val lineColor = MaterialTheme.colorScheme.primary
 	val fillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+	val linePath = remember { Path() }
+	val fillPath = remember { Path() }
 	Canvas(
 		modifier = modifier
 			.fillMaxWidth()
@@ -3267,8 +3273,8 @@ private fun DownloadSpeedSparkline(
 	) {
 		val maxVal = (samples.maxOrNull() ?: 1f).coerceAtLeast(1f)
 		val stepX = if (samples.size > 1) size.width / (samples.size - 1).toFloat() else size.width
-		val linePath = Path()
-		val fillPath = Path()
+		linePath.rewind()
+		fillPath.rewind()
 		samples.forEachIndexed { idx, value ->
 			val x = idx * stepX
 			val norm = (value / maxVal).coerceIn(0f, 1f)
@@ -3407,7 +3413,7 @@ private fun TrustShieldBadge(
 			)
 		}
 	}
-	val showVerified = flipAngle.value >= 90f
+	val showVerified by remember { androidx.compose.runtime.derivedStateOf { flipAngle.value >= 90f } }
 	val tint by animateColorAsState(
 		targetValue = if (showVerified) ApkUpTheme.colors.success else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
 		animationSpec = tween(if (isReducedMotion) 60 else 200),
@@ -3445,7 +3451,7 @@ private fun MissingPreDownloadHashBadge(
 	) {
 		Box(
 			modifier = Modifier
-				.then(if (ApkUpTheme.isAccessibleUi) Modifier.minimumInteractiveComponentSize() else Modifier)
+				.then(if (ApkUpTheme.isAccessibleUi) Modifier.minimumInteractiveComponentSize() else Modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp))
 				.clip(CircleShape)
 				.clickable(role = Role.Button, onClickLabel = hint) {
 					scope.launch { tooltipState.show() }
@@ -3463,65 +3469,65 @@ private fun MissingPreDownloadHashBadge(
 	}
 }
 
+private fun sourceTrackerKey(source: Source): String? = when (source) {
+	ApkMirrorSource -> "ApkMirror"
+	GitHubSource -> GitHubSource.name
+	GitLabSource -> GitLabSource.name
+	CodebergSource -> CodebergSource.name
+	else -> null
+}
+
+private fun computeSourceCooldownSeconds(
+	source: Source,
+	healthEntries: Map<String, com.apkup.util.SourceHealthEntry>,
+	nowMillis: Long
+): Int {
+	val trackerKey = sourceTrackerKey(source) ?: return 0
+	val trackedEntry = healthEntries[trackerKey] ?: return 0
+	val cooldownSec = trackedEntry.remainingCooldownSeconds(nowMillis).toInt()
+	val resetSec = if (trackedEntry.rateLimitRemaining == 0) {
+		trackedEntry.remainingRateLimitResetSeconds(nowMillis).toInt()
+	} else 0
+	return maxOf(cooldownSec, resetSec)
+}
+
 @Composable
 private fun SourceIconWithCooldown(
 	source: Source,
+	remainingSeconds: Int = 0,
 	modifier: Modifier = Modifier
 ) {
-	val isMonitoredSource = source == ApkMirrorSource ||
-		source == GitHubSource ||
-		source == GitLabSource ||
-		source == CodebergSource
-	val healthEntries by SourceHealthTracker.entriesFlow.collectAsStateWithLifecycle()
-	val trackerKey = when (source) {
-		ApkMirrorSource -> "ApkMirror"
-		GitHubSource -> GitHubSource.name
-		GitLabSource -> GitLabSource.name
-		CodebergSource -> CodebergSource.name
-		else -> null
-	}
-	val trackedEntry = if (isMonitoredSource && trackerKey != null) healthEntries[trackerKey] else null
-	val rawActive = trackedEntry != null && (
-		trackedEntry.isCooldownActive() ||
-			(trackedEntry.rateLimitRemaining == 0 && trackedEntry.remainingRateLimitResetSeconds() > 0L)
-		)
-	val nowMillis = com.apkup.ui.component.rememberLiveClockMillis(highFrequency = rawActive)
-	val remainingSeconds = remember(trackedEntry, nowMillis, source) {
-		if (trackedEntry == null) {
-			0
-		} else {
-			val cooldownSec = trackedEntry.remainingCooldownSeconds(nowMillis).toInt()
-			val resetSec = if (trackedEntry.rateLimitRemaining == 0) {
-				trackedEntry.remainingRateLimitResetSeconds(nowMillis).toInt()
-			} else 0
-			maxOf(cooldownSec, resetSec)
-		}
-	}
 	val maxWindowSeconds = if (source == ApkMirrorSource) 600f else 3600f
 	val ringColor = MaterialTheme.colorScheme.primary
+	val ringModifier = if (remainingSeconds > 0) {
+		val fraction = (remainingSeconds / maxWindowSeconds).coerceIn(0.05f, 1f)
+		modifier
+			.size(15.dp)
+			.then(
+				Modifier.drawBehind {
+					drawArc(
+						color = ringColor.copy(alpha = 0.2f),
+						startAngle = 0f,
+						sweepAngle = 360f,
+						useCenter = false,
+						style = Stroke(width = 1.4.dp.toPx())
+					)
+					drawArc(
+						color = ringColor,
+						startAngle = -90f,
+						sweepAngle = 360f * fraction,
+						useCenter = false,
+						style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+					)
+				}
+			)
+	} else {
+		modifier.size(11.dp)
+	}
 	Box(
-		modifier = modifier.size(if (remainingSeconds > 0) 15.dp else 11.dp),
+		modifier = ringModifier,
 		contentAlignment = Alignment.Center
 	) {
-		if (remainingSeconds > 0) {
-			val fraction = (remainingSeconds / maxWindowSeconds).coerceIn(0.05f, 1f)
-			Canvas(modifier = Modifier.fillMaxSize()) {
-				drawArc(
-					color = ringColor.copy(alpha = 0.2f),
-					startAngle = 0f,
-					sweepAngle = 360f,
-					useCenter = false,
-					style = Stroke(width = 1.4.dp.toPx())
-				)
-				drawArc(
-					color = ringColor,
-					startAngle = -90f,
-					sweepAngle = 360f * fraction,
-					useCenter = false,
-					style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
-				)
-			}
-		}
 		Icon(
 			painter = painterResource(source.resourceId),
 			contentDescription = null,
@@ -3590,6 +3596,15 @@ private fun UpdatesList(
 			compact = false,
 			forceAccessibleSingleColumn = isAccessibleList
 		)
+		val healthEntries by SourceHealthTracker.entriesFlow.collectAsStateWithLifecycle()
+		val anySourceCooldownActive = remember(healthEntries) {
+			healthEntries.values.any { entry ->
+				entry.isCooldownActive() ||
+					(entry.rateLimitRemaining == 0 && entry.remainingRateLimitResetSeconds() > 0L)
+			}
+		}
+		val sharedClockMillis = com.apkup.ui.component.rememberLiveClockMillis(highFrequency = anySourceCooldownActive)
+		val listContext = LocalContext.current
 		LazyVerticalGrid(
 			columns = GridCells.Fixed(columns),
 			state = gridState,
@@ -3603,8 +3618,13 @@ private fun UpdatesList(
 			verticalArrangement = Arrangement.spacedBy(if (isAccessibleList) 12.dp else NormalUpdateCardLayout.gridSpacingDp.dp),
 			horizontalArrangement = Arrangement.spacedBy(NormalUpdateCardLayout.gridSpacingDp.dp)
 		) {
-			gridItemsIndexed(items = updates, key = { _, u -> u.id }) { index, update ->
-				val context = LocalContext.current
+			gridItemsIndexed(
+				items = updates,
+				key = { _, u -> u.id },
+				contentType = { _, _ -> "update_card" }
+			) { index, update ->
+				val context = listContext
+				val cooldownSeconds = computeSourceCooldownSeconds(update.source, healthEntries, sharedClockMillis)
 				val liveTask = activeTasksMap[update.id]
 					?: activeTasksMap.values.firstOrNull { it.packageName == update.packageName }
 				val isCachedReady = update.id in readyUpdateIds || update.alternativeUpdates.any { it.id in readyUpdateIds }
@@ -3658,6 +3678,7 @@ private fun UpdatesList(
 					UpdateCard(
 						update = update,
 						liveTask = liveTask,
+						cooldownRemainingSeconds = cooldownSeconds,
 						isCachedReady = isCachedReady,
 						isFailed = isFailed,
 						isFailureHighlighted = isFailureHighlighted,
@@ -3892,6 +3913,7 @@ internal fun buildUpdateCardMenuActions(
 internal fun UpdateCard(
 	update: AppUpdate,
 	liveTask: DownloadTaskState? = null,
+	cooldownRemainingSeconds: Int = 0,
 	isCachedReady: Boolean = false,
 	isFailed: Boolean = false,
 	isFailureHighlighted: Boolean = false,
@@ -4144,7 +4166,7 @@ internal fun UpdateCard(
 						val sourceBadgeModifier = if (!isSelectionMode && onSourceBadgeClick != null) {
 							Modifier
 								.clip(sourceBadgeShape)
-								.then(if (isAccessibleUi) Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp) else Modifier)
+								.then(if (isAccessibleUi) Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp) else Modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp))
 								.clickable(role = Role.Button, onClick = onSourceBadgeClick)
 								.semantics { contentDescription = sourceBadgeA11y }
 						} else {
@@ -4161,7 +4183,7 @@ internal fun UpdateCard(
 									verticalAlignment = Alignment.CenterVertically,
 									horizontalArrangement = Arrangement.spacedBy(4.dp)
 								) {
-									SourceIconWithCooldown(source = card.source)
+									SourceIconWithCooldown(source = card.source, remainingSeconds = cooldownRemainingSeconds)
 									Text(
 										text = sourceName,
 										style = if (isAccessibleUi) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
@@ -4205,7 +4227,7 @@ internal fun UpdateCard(
 							val multiBadgeModifier = if (!isSelectionMode && onMultiSourceBadgeClick != null) {
 								Modifier
 									.clip(multiBadgeShape)
-									.then(if (isAccessibleUi) Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp) else Modifier)
+									.then(if (isAccessibleUi) Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp) else Modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp))
 									.clickable(role = Role.Button, onClick = onMultiSourceBadgeClick)
 									.semantics { contentDescription = multiBadgeA11y }
 							} else {

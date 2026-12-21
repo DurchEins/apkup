@@ -81,6 +81,7 @@ class AutomationInstallWorker(
             }
 
             val outcome = runCatching { requestInstall(cleanPackage) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             return outcome.fold(
                 onSuccess = { result ->
                     if (result.status == "QUEUED") {
