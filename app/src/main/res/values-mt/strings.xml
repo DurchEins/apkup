@@ -921,4 +921,7 @@
     <string name="deeplink_add_app_confirm_watch">Segwi app</string>
     <string name="deeplink_add_app_linked_snack">%1$s marbuta ma\' %2$s</string>
     <string name="deeplink_add_app_watched_snack">%1$s miżjuda mal-apps segwiti tiegħek</string>
+    <string name="a11y_error_banner_previous">Żball preċedenti tas-sors</string>
+    <string name="a11y_error_banner_next">Żball li jmiss tas-sors</string>
+    <string name="apps_refresh_action">Aġġorna l-apps</string>
 </resources>

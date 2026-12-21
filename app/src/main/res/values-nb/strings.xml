@@ -909,4 +909,7 @@
     <string name="deeplink_add_app_confirm_watch">Overvåk app</string>
     <string name="deeplink_add_app_linked_snack">Koblet %1$s til %2$s</string>
     <string name="deeplink_add_app_watched_snack">La til %1$s i overvåkede apper</string>
+    <string name="a11y_error_banner_previous">Forrige kildefeil</string>
+    <string name="a11y_error_banner_next">Neste kildefeil</string>
+    <string name="apps_refresh_action">Oppdater apper</string>
 </resources>

@@ -909,4 +909,7 @@
     <string name="deeplink_add_app_confirm_watch">Vëzhgo aplikacionin</string>
     <string name="deeplink_add_app_linked_snack">U lidh %1$s me %2$s</string>
     <string name="deeplink_add_app_watched_snack">U shtua %1$s te aplikacionet e vëzhguara</string>
+    <string name="a11y_error_banner_previous">Gabimi i mëparshëm i burimit</string>
+    <string name="a11y_error_banner_next">Gabimi tjetër i burimit</string>
+    <string name="apps_refresh_action">Rifresko aplikacionet</string>
 </resources>

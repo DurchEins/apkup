@@ -902,4 +902,7 @@
     <string name="deeplink_add_app_confirm_watch">Отслеживать</string>
     <string name="deeplink_add_app_linked_snack">%1$s связано с %2$s</string>
     <string name="deeplink_add_app_watched_snack">%1$s добавлено в отслеживаемые</string>
+    <string name="a11y_error_banner_previous">Предыдущая ошибка источника</string>
+    <string name="a11y_error_banner_next">Следующая ошибка источника</string>
+    <string name="apps_refresh_action">Обновить приложения</string>
 </resources>

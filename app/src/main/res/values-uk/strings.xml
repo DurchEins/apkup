@@ -917,4 +917,7 @@
     <string name="deeplink_add_app_confirm_watch">Відстежувати застосунок</string>
     <string name="deeplink_add_app_linked_snack">Пов\'язано %1$s із %2$s</string>
     <string name="deeplink_add_app_watched_snack">Додано %1$s до ваших відстежуваних застосунків</string>
+    <string name="a11y_error_banner_previous">Попередня помилка джерела</string>
+    <string name="a11y_error_banner_next">Наступна помилка джерела</string>
+    <string name="apps_refresh_action">Оновити застосунки</string>
 </resources>

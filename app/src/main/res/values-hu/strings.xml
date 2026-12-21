@@ -871,4 +871,7 @@
     <string name="deeplink_add_app_confirm_watch">Figyelés</string>
     <string name="deeplink_add_app_linked_snack">%1$s összekapcsolva ezzel: %2$s</string>
     <string name="deeplink_add_app_watched_snack">%1$s hozzáadva a figyelt alkalmazásokhoz</string>
+    <string name="a11y_error_banner_previous">Előző forráshiba</string>
+    <string name="a11y_error_banner_next">Következő forráshiba</string>
+    <string name="apps_refresh_action">Alkalmazások frissítése</string>
 </resources>

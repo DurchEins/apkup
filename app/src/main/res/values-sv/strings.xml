@@ -1015,4 +1015,7 @@
     <string name="install_failure_reason_package_conflict">Paketkonflikt</string>
     <string name="install_failure_package_conflict">%1$s kunde inte installeras på grund av en konflikt med en annan installerad app.</string>
     <string name="install_failure_package_conflict_with_package">%1$s kunde inte installeras eftersom det står i konflikt med %2$s.</string>
+    <string name="a11y_error_banner_previous">Föregående källfel</string>
+    <string name="a11y_error_banner_next">Nästa källfel</string>
+    <string name="apps_refresh_action">Uppdatera appar</string>
 </resources>

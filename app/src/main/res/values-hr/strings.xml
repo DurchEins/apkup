@@ -913,4 +913,7 @@
     <string name="deeplink_add_app_confirm_watch">Prati aplikaciju</string>
     <string name="deeplink_add_app_linked_snack">Povezano %1$s s %2$s</string>
     <string name="deeplink_add_app_watched_snack">Dodano %1$s u vaše praćene aplikacije</string>
+    <string name="a11y_error_banner_previous">Prethodna pogreška izvora</string>
+    <string name="a11y_error_banner_next">Sljedeća pogreška izvora</string>
+    <string name="apps_refresh_action">Osvježi aplikacije</string>
 </resources>

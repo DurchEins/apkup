@@ -909,4 +909,7 @@
     <string name="deeplink_add_app_confirm_watch">App volgen</string>
     <string name="deeplink_add_app_linked_snack">%1$s gekoppeld aan %2$s</string>
     <string name="deeplink_add_app_watched_snack">%1$s toegevoegd aan gevolgde apps</string>
+    <string name="a11y_error_banner_previous">Vorige bronfout</string>
+    <string name="a11y_error_banner_next">Volgende bronfout</string>
+    <string name="apps_refresh_action">Apps vernieuwen</string>
 </resources>

@@ -893,4 +893,7 @@
     <string name="deeplink_add_app_confirm_watch">关注应用</string>
     <string name="deeplink_add_app_linked_snack">已将 %1$s 关联到 %2$s</string>
     <string name="deeplink_add_app_watched_snack">已将 %1$s 添加到关注应用</string>
+    <string name="a11y_error_banner_previous">上一个来源错误</string>
+    <string name="a11y_error_banner_next">下一个来源错误</string>
+    <string name="apps_refresh_action">刷新应用</string>
 </resources>
