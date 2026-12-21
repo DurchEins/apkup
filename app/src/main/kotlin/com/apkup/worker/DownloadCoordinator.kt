@@ -1043,10 +1043,18 @@ class DownloadCoordinator(
                     target = compatTarget
                 )
             if (!compat.isCompatible) {
-                prefs.markVersionIncompatible(update.packageName, update.versionCode)
+                if (compat.isPermanentDeviceIncompatibility) {
+                    prefs.markVersionIncompatible(update.packageName, update.versionCode)
+                }
+                val isUnreadableArchive =
+                    compat.failureReason == com.apkup.util.ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE
                 AppJournal.record(
-                    "Compatibility",
-                    "Blocked incompatible APK for ${update.packageName} v${update.version} (${compat.failureReason})"
+                    if (isUnreadableArchive) "Security" else "Compatibility",
+                    if (isUnreadableArchive) {
+                        "Blocked unreadable APK archive for ${update.packageName} v${update.version} (${compat.failureReason})"
+                    } else {
+                        "Blocked incompatible APK for ${update.packageName} v${update.version} (${compat.failureReason})"
+                    }
                 )
                 runCatching { stagingDir.deleteRecursively() }
                 knownUpdatesById.remove(update.id)
@@ -1061,12 +1069,19 @@ class DownloadCoordinator(
                             .getOrDefault("Incompatible CPU architecture (${compat.apkAbis.joinToString(", ")})")
                     else -> runCatching { stringer.get(R.string.install_error_integrity_failed) }.getOrDefault("Incompatible APK")
                 }
+                val failureReason = when (compat.failureReason) {
+                    com.apkup.util.ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE ->
+                        InstallFailureReason.INTEGRITY_INVALID_ARCHIVE
+                    com.apkup.util.ApkCompatibilityResult.FailureReason.MIN_SDK_TOO_HIGH,
+                    com.apkup.util.ApkCompatibilityResult.FailureReason.NO_MATCHING_ABI,
+                    null -> InstallFailureReason.COMPATIBILITY_ERROR
+                }
                 snackBar.emit(TextSnack(errMsg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
                 val compatFailStatus = AppInstallStatus(
                     success = false,
                     id = update.id,
                     snack = false,
-                    failureReason = InstallFailureReason.COMPATIBILITY_ERROR,
+                    failureReason = failureReason,
                     packageName = update.packageName,
                     appName = update.name,
                     sourceName = update.source.name,
@@ -1077,6 +1092,8 @@ class DownloadCoordinator(
                 installLog.emitStatus(compatFailStatus)
                 refreshNotification(force = true)
                 return null
+            } else {
+                prefs.clearIncompatibleVersion(update.packageName, update.versionCode)
             }
 
             val sigCheck = ApkSignatureVerifier.verifyApkFilesAgainstInstalled(

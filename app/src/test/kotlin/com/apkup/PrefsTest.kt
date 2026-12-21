@@ -88,4 +88,35 @@ class PrefsTest {
         prefs.hasSeenInstallPermissionPrompt.put(true)
         assertTrue(prefs.hasSeenInstallPermissionPrompt.get())
     }
+
+    @Test
+    fun clearIncompatibleVersionAndClearAllIncompatibleVersionsUpdateStorageAndCache() {
+        val storage = InMemoryPrefsBackend()
+        val prefs = Prefs(storage)
+
+        assertFalse(prefs.isVersionMarkedIncompatible("com.example.a", 10L))
+        // Clearing an unmarked version is a safe no-op
+        prefs.clearIncompatibleVersion("com.example.a", 10L)
+        assertTrue(prefs.incompatibleVersionKeys.get().isEmpty())
+
+        prefs.markVersionIncompatible("com.example.a", 10L)
+        prefs.markVersionIncompatible("com.example.b", 20L)
+        assertTrue(prefs.isVersionMarkedIncompatible("com.example.a", 10L))
+        assertTrue(prefs.isVersionMarkedIncompatible("com.example.b", 20L))
+
+        // Clearing a single version removes only that entry and invalidates the cache
+        prefs.clearIncompatibleVersion("com.example.a", 10L)
+        assertFalse(prefs.isVersionMarkedIncompatible("com.example.a", 10L))
+        assertTrue(prefs.isVersionMarkedIncompatible("com.example.b", 20L))
+
+        // Reopening against the same backend confirms persistence
+        val reopened = Prefs(storage)
+        assertFalse(reopened.isVersionMarkedIncompatible("com.example.a", 10L))
+        assertTrue(reopened.isVersionMarkedIncompatible("com.example.b", 20L))
+
+        // Clearing all removes remaining entries
+        reopened.clearAllIncompatibleVersions()
+        assertFalse(reopened.isVersionMarkedIncompatible("com.example.b", 20L))
+        assertTrue(reopened.incompatibleVersionKeys.get().isEmpty())
+    }
 }

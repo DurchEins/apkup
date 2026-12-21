@@ -24,6 +24,12 @@ data class ApkCompatibilityResult(
         NO_MATCHING_ABI,
         UNREADABLE_ARCHIVE
     }
+
+    val isPermanentDeviceIncompatibility: Boolean
+        get() = !isCompatible && (
+            failureReason == FailureReason.MIN_SDK_TOO_HIGH ||
+                failureReason == FailureReason.NO_MATCHING_ABI
+            )
 }
 
 data class StandardInstallerTargetSdkBlock(

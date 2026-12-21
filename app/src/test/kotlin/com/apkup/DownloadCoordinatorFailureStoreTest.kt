@@ -727,4 +727,122 @@ class DownloadCoordinatorFailureStoreTest {
         )
         assertTrue(prefs.readIncompatibleRepoSignaturesSafe().isEmpty())
     }
+
+    @Test
+    fun `compatibility check does not lock UNREADABLE_ARCHIVE, emits INTEGRITY_INVALID_ARCHIVE, locks permanent incompatibilities, and clears stale lock on success`() = runBlocking {
+        val baseDir = tempFolder.newFolder("compat_sep_base")
+        val cacheDir = tempFolder.newFolder("compat_sep_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+
+        val validZipBytes = ByteArrayOutputStream().apply {
+            ZipOutputStream(this).use { zos ->
+                zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
+                zos.write("manifest".toByteArray())
+                zos.closeEntry()
+            }
+        }.toByteArray()
+
+        val httpClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(validZipBytes.toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val installLog = InstallLog()
+        val installer = SessionInstaller(
+            context = null,
+            installLog = installLog,
+            prefs = prefs,
+            packageInstallerFallbackOverride = { id, _, _ ->
+                installLog.emitStatus(AppInstallStatus(success = true, id = id, snack = false))
+                true
+            }
+        )
+        var nextCompatResult = com.apkup.util.ApkCompatibilityResult(
+            isCompatible = false,
+            failureReason = com.apkup.util.ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE
+        )
+
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = Downloader(httpClient, httpClient),
+            installer = installer,
+            installLog = installLog,
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeContext),
+            prefs = prefs,
+            apkMirrorResolver = ApkMirrorResolver(client = httpClient, minDelayMs = 0L),
+            repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
+            notificationManager = DownloadNotificationManager(fakeContext),
+            workSchedulerOverride = { _, _ -> },
+            isNetworkAvailableOverride = { true },
+            compatibilityCheckerOverride = { nextCompatResult }
+        )
+
+        // 1. UNREADABLE_ARCHIVE emits INTEGRITY_INVALID_ARCHIVE and does NOT lock version
+        val unreadableUpdate = sampleUpdate(1001, "com.example.unreadable", "Unreadable App")
+        coordinator.executeDownloadAndInstall(unreadableUpdate)
+
+        val unreadableTracked = coordinator.failedUpdatesFlow.value["com.example.unreadable"]
+        assertNotNull(unreadableTracked)
+        assertEquals(InstallFailureReason.INTEGRITY_INVALID_ARCHIVE, unreadableTracked!!.failure.reason)
+        assertFalse(
+            "UNREADABLE_ARCHIVE must NOT permanently mark version incompatible",
+            prefs.isVersionMarkedIncompatible(unreadableUpdate.packageName, unreadableUpdate.versionCode)
+        )
+
+        // 2. MIN_SDK_TOO_HIGH emits COMPATIBILITY_ERROR and permanently marks version incompatible
+        nextCompatResult = com.apkup.util.ApkCompatibilityResult(
+            isCompatible = false,
+            failureReason = com.apkup.util.ApkCompatibilityResult.FailureReason.MIN_SDK_TOO_HIGH,
+            requiredMinSdk = 36
+        )
+        val minSdkUpdate = sampleUpdate(1002, "com.example.minsdk", "MinSdk App")
+        coordinator.executeDownloadAndInstall(minSdkUpdate)
+
+        val minSdkTracked = coordinator.failedUpdatesFlow.value["com.example.minsdk"]
+        assertNotNull(minSdkTracked)
+        assertEquals(InstallFailureReason.COMPATIBILITY_ERROR, minSdkTracked!!.failure.reason)
+        assertTrue(
+            "MIN_SDK_TOO_HIGH must permanently mark version incompatible",
+            prefs.isVersionMarkedIncompatible(minSdkUpdate.packageName, minSdkUpdate.versionCode)
+        )
+
+        // 3. NO_MATCHING_ABI emits COMPATIBILITY_ERROR and permanently marks version incompatible
+        nextCompatResult = com.apkup.util.ApkCompatibilityResult(
+            isCompatible = false,
+            failureReason = com.apkup.util.ApkCompatibilityResult.FailureReason.NO_MATCHING_ABI,
+            apkAbis = setOf("x86_64")
+        )
+        val abiUpdate = sampleUpdate(1003, "com.example.abi", "Abi App")
+        coordinator.executeDownloadAndInstall(abiUpdate)
+
+        val abiTracked = coordinator.failedUpdatesFlow.value["com.example.abi"]
+        assertNotNull(abiTracked)
+        assertEquals(InstallFailureReason.COMPATIBILITY_ERROR, abiTracked!!.failure.reason)
+        assertTrue(
+            "NO_MATCHING_ABI must permanently mark version incompatible",
+            prefs.isVersionMarkedIncompatible(abiUpdate.packageName, abiUpdate.versionCode)
+        )
+
+        // 4. Compatible manual attempt self-heals a previously stored stale lock
+        val healedUpdate = sampleUpdate(1004, "com.example.healed", "Healed App")
+        prefs.markVersionIncompatible(healedUpdate.packageName, healedUpdate.versionCode)
+        assertTrue(prefs.isVersionMarkedIncompatible(healedUpdate.packageName, healedUpdate.versionCode))
+
+        nextCompatResult = com.apkup.util.ApkCompatibilityResult(isCompatible = true)
+        coordinator.executeDownloadAndInstall(healedUpdate)
+
+        assertFalse(
+            "Passing compatibility check must clear stale incompatible version lock",
+            prefs.isVersionMarkedIncompatible(healedUpdate.packageName, healedUpdate.versionCode)
+        )
+    }
 }
