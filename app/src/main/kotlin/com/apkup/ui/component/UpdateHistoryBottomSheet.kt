@@ -722,40 +722,45 @@ fun UpdateHistoryBottomSheet(
                         }
                         Button(
                             onClick = {
-                                scope.launch {
-                                    runNonRootRollbackWithPreflight(
-                                        canProceedWithInstall = {
-                                            withContext(Dispatchers.IO) {
-                                                updatesViewModel.canProceedWithInstall()
+                                fun startNonRootRollback() {
+                                    scope.launch {
+                                        runNonRootRollbackWithPreflight(
+                                            canProceedWithInstall = {
+                                                withContext(Dispatchers.IO) {
+                                                    updatesViewModel.canProceedWithInstall()
+                                                }
+                                            },
+                                            onMissingInstallPermission = {
+                                                updatesViewModel.triggerInstallPermissionPrompt {
+                                                    startNonRootRollback()
+                                                }
+                                            },
+                                            resolveBackupTarget = {
+                                                rollbackManager.getBackupTargetFileOrDirAsync(meta.packageName)
+                                            },
+                                            executeRollback = { target ->
+                                                updatesViewModel.executeRollback(
+                                                    meta.packageName,
+                                                    target,
+                                                    cleanReinstallWithRoot = false
+                                                )
+                                            },
+                                            onSuccess = {
+                                                Toast.makeText(
+                                                    context,
+                                                    resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                                selectedRollbackPair = null
+                                            },
+                                            onFailure = { details ->
+                                                rollbackStatusHint = details
+                                                    ?: resources.getString(R.string.rollback_failed_generic)
                                             }
-                                        },
-                                        onMissingInstallPermission = {
-                                            updatesViewModel.triggerInstallPermissionPrompt()
-                                        },
-                                        resolveBackupTarget = {
-                                            rollbackManager.getBackupTargetFileOrDirAsync(meta.packageName)
-                                        },
-                                        executeRollback = { target ->
-                                            updatesViewModel.executeRollback(
-                                                meta.packageName,
-                                                target,
-                                                cleanReinstallWithRoot = false
-                                            )
-                                        },
-                                        onSuccess = {
-                                            Toast.makeText(
-                                                context,
-                                                resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                            selectedRollbackPair = null
-                                        },
-                                        onFailure = { details ->
-                                            rollbackStatusHint = details
-                                                ?: resources.getString(R.string.rollback_failed_generic)
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
+                                startNonRootRollback()
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {

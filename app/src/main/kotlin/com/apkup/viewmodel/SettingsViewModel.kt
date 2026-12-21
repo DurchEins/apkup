@@ -190,6 +190,8 @@ class SettingsViewModel(
 		prefs.writeSourcePriorityOrder(SourcePriorityKeys.DEFAULT_ORDER)
 	}
 	private val rootAvailableFlow = MutableStateFlow<Boolean?>(null)
+	private val isCheckingRootFlow = MutableStateFlow(false)
+	private val shizukuPermissionDeniedFlow = MutableStateFlow(false)
 	private val customDownloadFolderUriFlow = MutableStateFlow(prefs.customDownloadFolderUri.get())
 	private val showShizukuSetupSheetFlow = MutableStateFlow(false)
 	private var pendingEnableOnReady = false
@@ -261,16 +263,23 @@ class SettingsViewModel(
 				val latest = sessionInstaller.getShizukuSetupStatus()
 				shizukuSetupStatusFlow.value = latest
 				if (granted && latest.isReady) {
+					shizukuPermissionDeniedFlow.value = false
 					applySilentInstallMethod(SilentInstallMethod.SHIZUKU)
 					pendingEnableOnReady = false
 					showShizukuSetupSheetFlow.value = false
-				} else if (!latest.isReady && (prefs.useShizukuInstaller.get() || shizukuEnabledFlow.value)) {
-					val fallbackMethod = if (prefs.useRootInstaller.get()) {
-						SilentInstallMethod.ROOT
-					} else {
-						SilentInstallMethod.STANDARD
+				} else {
+					if (!granted) {
+						pendingEnableOnReady = false
+						shizukuPermissionDeniedFlow.value = true
 					}
-					applySilentInstallMethod(fallbackMethod)
+					if (!latest.isReady && (prefs.useShizukuInstaller.get() || shizukuEnabledFlow.value)) {
+						val fallbackMethod = if (prefs.useRootInstaller.get()) {
+							SilentInstallMethod.ROOT
+						} else {
+							SilentInstallMethod.STANDARD
+						}
+						applySilentInstallMethod(fallbackMethod)
+					}
 				}
 			},
 			onBinderChanged = {
@@ -314,6 +323,8 @@ class SettingsViewModel(
 	fun shizukuEnabled(): StateFlow<Boolean> = shizukuEnabledFlow
 	fun rootEnabled(): StateFlow<Boolean> = rootEnabledFlow
 	fun rootAvailable(): StateFlow<Boolean?> = rootAvailableFlow
+	fun isCheckingRoot(): StateFlow<Boolean> = isCheckingRootFlow
+	fun shizukuPermissionDenied(): StateFlow<Boolean> = shizukuPermissionDeniedFlow
 	fun customDownloadFolderUri(): StateFlow<String> = customDownloadFolderUriFlow
 	fun shizukuSetupStatus(): StateFlow<ShizukuSetupStatus> = shizukuSetupStatusFlow
 	fun showShizukuSetupSheet(): StateFlow<Boolean> = showShizukuSetupSheetFlow
@@ -334,11 +345,21 @@ class SettingsViewModel(
 		selectInstallMethod(SilentInstallMethod.ROOT)
 	}
 
-	fun refreshRootStatus() {
+	fun refreshRootStatus(interactive: Boolean = true) {
+		if (isCheckingRootFlow.value) return
 		sessionInstaller?.invalidateRootCache()
+		isCheckingRootFlow.value = true
+		rootAvailableFlow.value = null
 		viewModelScope.launch(Dispatchers.IO) {
-			val available = sessionInstaller?.testRootAvailability(forceRefresh = true) ?: false
-			rootAvailableFlow.value = available
+			try {
+				val available = sessionInstaller?.testRootAvailability(
+					forceRefresh = true,
+					interactive = interactive
+				) ?: false
+				rootAvailableFlow.value = available
+			} finally {
+				isCheckingRootFlow.value = false
+			}
 		}
 	}
 
@@ -353,6 +374,9 @@ class SettingsViewModel(
 	fun refreshShizukuStatus() {
 		val status = sessionInstaller?.getShizukuSetupStatus() ?: ShizukuSetupStatus()
 		shizukuSetupStatusFlow.value = status
+		if (status.isReady) {
+			shizukuPermissionDeniedFlow.value = false
+		}
 		if (pendingEnableOnReady && status.isReady) {
 			applySilentInstallMethod(SilentInstallMethod.SHIZUKU)
 			pendingEnableOnReady = false
@@ -416,27 +440,37 @@ class SettingsViewModel(
 				}
 			}
 			SilentInstallMethod.ROOT -> {
+				if (isCheckingRootFlow.value) return
 				sessionInstaller?.invalidateRootCache()
+				isCheckingRootFlow.value = true
+				rootAvailableFlow.value = null
 				viewModelScope.launch(Dispatchers.IO) {
-					val available = sessionInstaller?.testRootAvailability(forceRefresh = true) ?: false
-					rootAvailableFlow.value = available
-					if (available) {
-						pendingEnableOnReady = false
-						applySilentInstallMethod(SilentInstallMethod.ROOT)
-						notifySnack(R.string.root_installer_enabled_ok)
-					} else {
-						val fallbackMethod = if (getUseShizukuInstaller()) {
-							SilentInstallMethod.SHIZUKU
+					try {
+						val available = sessionInstaller?.testRootAvailability(
+							forceRefresh = true,
+							interactive = true
+						) ?: false
+						rootAvailableFlow.value = available
+						if (available) {
+							pendingEnableOnReady = false
+							applySilentInstallMethod(SilentInstallMethod.ROOT)
+							notifySnack(R.string.root_installer_enabled_ok)
 						} else {
-							SilentInstallMethod.STANDARD
+							val fallbackMethod = if (getUseShizukuInstaller()) {
+								SilentInstallMethod.SHIZUKU
+							} else {
+								SilentInstallMethod.STANDARD
+							}
+							applySilentInstallMethod(fallbackMethod)
+							notifySnack(R.string.root_installer_unavailable)
 						}
-						applySilentInstallMethod(fallbackMethod)
-						notifySnack(R.string.root_installer_unavailable)
-					}
-					if (onApplied != null) {
-						withContext(Dispatchers.Main) {
-							onApplied.invoke()
+						if (onApplied != null) {
+							withContext(Dispatchers.Main) {
+								onApplied.invoke()
+							}
 						}
+					} finally {
+						isCheckingRootFlow.value = false
 					}
 				}
 			}
@@ -511,6 +545,7 @@ class SettingsViewModel(
 	}
 
 	fun requestShizukuPermissionFromSheet() {
+		shizukuPermissionDeniedFlow.value = false
 		pendingEnableOnReady = true
 		val alreadyGranted = sessionInstaller?.requestShizukuPermission() == true
 		if (alreadyGranted) {
@@ -519,10 +554,13 @@ class SettingsViewModel(
 	}
 
 	fun openShizukuSetupSheet() {
+		shizukuPermissionDeniedFlow.value = false
 		showShizukuSetupSheetFlow.value = true
 	}
 
 	fun dismissShizukuSetupSheet() {
+		pendingEnableOnReady = false
+		shizukuPermissionDeniedFlow.value = false
 		showShizukuSetupSheetFlow.value = false
 	}
 

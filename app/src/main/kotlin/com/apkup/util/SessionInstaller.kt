@@ -192,16 +192,123 @@ class SessionInstaller internal constructor(
             }
         }
 
-        fun openAppInfoSettings(context: Context): Boolean {
-            val pkgName = runCatching { context.packageName }.getOrNull()?.takeIf { it.isNotBlank() }
+        fun openAppInfoSettings(context: Context, targetPackageName: String? = null): Boolean {
+            val pkgName = targetPackageName?.trim()?.takeIf { it.isNotBlank() && ApkIntegrityVerifier.isValidPackageName(it) }
+                ?: runCatching { context.packageName }.getOrNull()?.takeIf { it.isNotBlank() }
                 ?: BuildConfig.APPLICATION_ID
             return runCatching {
-                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                context.startActivity(buildAppInfoSettingsIntent(context, pkgName))
+            }.isSuccess
+        }
+
+        internal fun buildAppInfoSettingsIntent(context: Context, targetPackageName: String? = null): Intent {
+            val pkgName = targetPackageName?.trim()?.takeIf { it.isNotBlank() && ApkIntegrityVerifier.isValidPackageName(it) }
+                ?: runCatching { context.packageName }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: BuildConfig.APPLICATION_ID
+            return Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                runCatching { "package:$pkgName".toUri() }.getOrNull()?.let { data = it }
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+
+        fun openNotificationSettings(context: Context): Boolean {
+            val pkgName = runCatching { context.packageName }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: BuildConfig.APPLICATION_ID
+            val openedPrimary = runCatching {
+                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, pkgName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            }.isSuccess
+            return openedPrimary || openAppInfoSettings(context, pkgName)
+        }
+
+        fun openBatteryOptimizationSettings(context: Context): Boolean {
+            val pkgName = runCatching { context.packageName }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: BuildConfig.APPLICATION_ID
+            val openedDirect = runCatching {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                     runCatching { "package:$pkgName".toUri() }.getOrNull()?.let { data = it }
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(intent)
             }.isSuccess
+            if (openedDirect) return true
+            val openedList = runCatching {
+                val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            }.isSuccess
+            return openedList || openAppInfoSettings(context, pkgName)
+        }
+
+        internal fun buildStorageSettingsIntent(context: Context): Intent {
+            val actions = listOf(
+                Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
+                Settings.ACTION_MEMORY_CARD_SETTINGS,
+                Settings.ACTION_SETTINGS
+            )
+            for (action in actions) {
+                val intent = Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                if (runCatching { context.packageManager?.resolveActivity(intent, 0) != null }.getOrDefault(false)) {
+                    return intent
+                }
+            }
+            return Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+
+        fun openStorageSettings(context: Context): Boolean {
+            val actions = listOf(
+                Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
+                Settings.ACTION_MEMORY_CARD_SETTINGS,
+                Settings.ACTION_SETTINGS
+            )
+            for (action in actions) {
+                if (runCatching {
+                        context.startActivity(Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+                    }.isSuccess
+                ) {
+                    return true
+                }
+            }
+            return false
+        }
+
+        fun openNetworkSettings(context: Context): Boolean {
+            val actions = buildList {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    add(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+                }
+                add(Settings.ACTION_WIRELESS_SETTINGS)
+                add(Settings.ACTION_WIFI_SETTINGS)
+                add(Settings.ACTION_SETTINGS)
+            }
+            for (action in actions) {
+                if (runCatching {
+                        context.startActivity(Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+                    }.isSuccess
+                ) {
+                    return true
+                }
+            }
+            return false
+        }
+
+        fun openUninstallPackage(context: Context, targetPackageName: String): Boolean {
+            val pkgName = targetPackageName.trim()
+            if (!ApkIntegrityVerifier.isValidPackageName(pkgName)) return false
+            val openedDelete = runCatching {
+                val intent = Intent(Intent.ACTION_DELETE).apply {
+                    runCatching { "package:$pkgName".toUri() }.getOrNull()?.let { data = it }
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            }.isSuccess
+            return openedDelete || openAppInfoSettings(context, pkgName)
         }
 
         internal fun buildBackgroundActivityLaunchOptions(): Bundle? {
@@ -896,8 +1003,8 @@ class SessionInstaller internal constructor(
         prefs.useShizukuInstaller.get() && getShizukuSetupStatus().isReady
 
     @JvmOverloads
-    fun testRootAvailability(forceRefresh: Boolean = false): Boolean =
-        rootInstaller.isRootAvailable(forceRefresh = forceRefresh)
+    fun testRootAvailability(forceRefresh: Boolean = false, interactive: Boolean = false): Boolean =
+        rootInstaller.isRootAvailable(forceRefresh = forceRefresh, interactive = interactive)
 
     fun invalidateRootCache() {
         rootInstaller.invalidateRootAvailabilityCache()
@@ -1627,7 +1734,14 @@ class SessionInstaller internal constructor(
                             completeOnce(true)
                         } else {
                             mainHandler.postDelayed(
-                                { completeOnce(false, abandonIfFailed = false, failureReason = InstallFailureReason.GENERIC) },
+                                {
+                                    completeOnce(
+                                        success = false,
+                                        abandonIfFailed = false,
+                                        failureReason = InstallFailureReason.SESSION_ERROR,
+                                        technicalDetail = "PackageInstaller session finished unsuccessfully (sessionId=$sessionId)"
+                                    )
+                                },
                                 600L
                             )
                         }
@@ -1906,7 +2020,7 @@ class SessionInstaller internal constructor(
             )
         }
 
-        val notification = NotificationCompat.Builder(context, CONFIRM_NOTIFICATION_CHANNEL_ID)
+        val notificationBuilder = NotificationCompat.Builder(context, CONFIRM_NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_install)
             .setContentTitle(context.getString(R.string.notification_install_permission_title))
             .setContentText(context.getString(R.string.notification_install_permission_text))
@@ -1915,7 +2029,55 @@ class SessionInstaller internal constructor(
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)
-            .build()
+            .addAction(
+                R.drawable.ic_install,
+                context.getString(R.string.install_failure_action_install_settings),
+                pendingIntent
+            )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val appInfoIntent = buildAppInfoSettingsIntent(context)
+            val appInfoPendingIntent = if (balOptions != null) {
+                PendingIntent.getActivity(
+                    context,
+                    NOTIFICATION_ID_INSTALL_PERMISSION + 1,
+                    appInfoIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    balOptions
+                )
+            } else {
+                PendingIntent.getActivity(
+                    context,
+                    NOTIFICATION_ID_INSTALL_PERMISSION + 1,
+                    appInfoIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
+            notificationBuilder.addAction(
+                R.drawable.ic_install,
+                context.getString(R.string.install_failure_action_app_info),
+                appInfoPendingIntent
+            )
+        }
+
+        val detailsIntent = com.apkup.ui.activity.NotificationActionTrampolineActivity.createIntent(
+            context = context,
+            action = UpdatesNotification.OPEN_FAILURE_DETAILS_ACTION,
+            failurePackageName = packageName
+        )
+        val detailsPendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID_INSTALL_PERMISSION + 2,
+            detailsIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        notificationBuilder.addAction(
+            R.drawable.ic_install,
+            context.getString(R.string.install_failure_action_error_details),
+            detailsPendingIntent
+        )
+
+        val notification = notificationBuilder.build()
 
         notificationManager.notify(NOTIFICATION_ID_INSTALL_PERMISSION, notification)
         return true

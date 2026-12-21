@@ -26,6 +26,8 @@ import com.apkup.data.ui.Link
 import com.apkup.data.ui.TrackedUpdateFailure
 import com.apkup.data.ui.UpdateFailure
 import com.apkup.data.ui.UpdateInstallMode
+import com.apkup.data.ui.classifyThrowableFailureReason
+import com.apkup.data.ui.resolveFailureGuidanceRes
 import com.apkup.prefs.Prefs
 import com.apkup.repository.ApkMirrorResolutionResult
 import com.apkup.repository.ApkMirrorResolver
@@ -1323,15 +1325,19 @@ class DownloadCoordinator(
                 runCatching { stagingDir.deleteRecursively() }
             }
             val wasSaveOnly = saveOnlyTaskIds.remove(update.id) || activeTasks[update.id]?.isSaveOnly == true
+            val classifiedReason = classifyThrowableFailureReason(error, isInstallPhase = false)
+            val localizedGuidance = runCatching {
+                stringer.get(resolveFailureGuidanceRes(classifiedReason))
+            }.getOrNull()
             val genericFailStatus = AppInstallStatus(
                 success = false,
                 id = update.id,
                 snack = true,
-                failureReason = InstallFailureReason.GENERIC,
+                failureReason = classifiedReason,
                 packageName = update.packageName,
                 appName = update.name,
                 sourceName = update.source.name,
-                userMessage = error.localizedMessage ?: error.message,
+                userMessage = localizedGuidance,
                 technicalDetail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}",
                 isSaveOnly = wasSaveOnly
             )
@@ -1410,15 +1416,19 @@ class DownloadCoordinator(
             if (error is SecurityException || !File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
                 runCatching { stagingDir.deleteRecursively() }
             }
+            val classifiedReason = classifyThrowableFailureReason(error, isInstallPhase = true)
+            val localizedGuidance = runCatching {
+                stringer.get(resolveFailureGuidanceRes(classifiedReason))
+            }.getOrNull()
             val installFailStatus = AppInstallStatus(
                 success = false,
                 id = update.id,
                 snack = true,
-                failureReason = InstallFailureReason.GENERIC,
+                failureReason = classifiedReason,
                 packageName = update.packageName,
                 appName = update.name,
                 sourceName = update.source.name,
-                userMessage = error.localizedMessage ?: error.message,
+                userMessage = localizedGuidance,
                 technicalDetail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}"
             )
             recordFailure(installFailStatus, update)
@@ -1461,7 +1471,7 @@ class DownloadCoordinator(
                         ApkIntegrityVerifier.sanitizePartFileName(playFile.name, index.coerceAtLeast(1))
                     }
                     val targetFile = File(stagingDir, partName)
-                    val ok = downloader.downloadToFile(
+                    downloader.downloadToFileOrThrow(
                         url = playFile.url,
                         targetFile = targetFile,
                         callTag = callTag,
@@ -1475,9 +1485,6 @@ class DownloadCoordinator(
                             onProgress(downloadedBytes, totalBytes)
                         }
                     )
-                    if (!ok || targetFile.length() <= 0L) {
-                        throw IOException("Failed downloading Play split $partName for ${update.packageName}")
-                    }
                     targetFile
                 }
             }
@@ -1503,7 +1510,7 @@ class DownloadCoordinator(
                             var downloadedBytes = 0L
                             onProgress(0L, totalBytes)
 
-                            val ok = downloader.downloadToFile(
+                            downloader.downloadToFileOrThrow(
                                 url = resolution.directUrl,
                                 targetFile = tempPayload,
                                 callTag = callTag,
@@ -1515,9 +1522,6 @@ class DownloadCoordinator(
                                     onProgress(downloadedBytes, totalBytes)
                                 }
                             )
-                            if (!ok || tempPayload.length() <= 0L) {
-                                throw IOException("Failed downloading APKMirror payload for ${update.packageName}")
-                            }
                             (update.link as? Link.Url)?.expectedSha256?.takeIf { it.isNotBlank() }?.let { expectedBundleSha ->
                                 try {
                                     ApkIntegrityVerifier.verifyFileSha256(tempPayload, expectedBundleSha)
@@ -1546,21 +1550,22 @@ class DownloadCoordinator(
                     onProgress(0L, totalBytes)
                     val tempFile = File(stagingDir, "base.apk.part")
                     val targetFile = File(stagingDir, "base.apk")
-                    val ok = downloader.downloadToFile(
-                        url = link.link,
-                        targetFile = tempFile,
-                        callTag = callTag,
-                        onContentLength = { cl ->
-                            if (cl > 0L) totalBytes = cl
-                        },
-                        onBytesRead = { chunk ->
-                            downloadedBytes += chunk
-                            onProgress(downloadedBytes, totalBytes)
-                        }
-                    )
-                    if (!ok || tempFile.length() <= 0L) {
+                    try {
+                        downloader.downloadToFileOrThrow(
+                            url = link.link,
+                            targetFile = tempFile,
+                            callTag = callTag,
+                            onContentLength = { cl ->
+                                if (cl > 0L) totalBytes = cl
+                            },
+                            onBytesRead = { chunk ->
+                                downloadedBytes += chunk
+                                onProgress(downloadedBytes, totalBytes)
+                            }
+                        )
+                    } catch (e: Throwable) {
                         runCatching { tempFile.delete() }
-                        throw IOException("Failed downloading URL APK for ${update.packageName}")
+                        throw e
                     }
                     if (targetFile.exists()) targetFile.delete()
                     if (!tempFile.renameTo(targetFile)) {

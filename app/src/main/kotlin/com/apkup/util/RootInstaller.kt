@@ -95,7 +95,8 @@ class ProcessRootShellExecutor(
 ) : RootShellExecutor {
     companion object {
         const val DEFAULT_PROBE_TIMEOUT_SECONDS = 4L
-        private const val MAX_PROBE_TIMEOUT_SECONDS = 5L
+        const val DEFAULT_INTERACTIVE_PROBE_TIMEOUT_SECONDS = 25L
+        private const val MAX_PROBE_TIMEOUT_SECONDS = 30L
         private const val MAX_OUTPUT_CHARS = 65_536
 
         internal fun executeProcess(
@@ -187,7 +188,7 @@ class ProcessRootShellExecutor(
     }
 
     override fun runProbeCommand(command: String, timeoutSeconds: Long): RootCommandOutput {
-        val boundedTimeout = minOf(timeoutSeconds, probeTimeoutSeconds).coerceIn(1L, MAX_PROBE_TIMEOUT_SECONDS)
+        val boundedTimeout = timeoutSeconds.coerceIn(1L, MAX_PROBE_TIMEOUT_SECONDS)
         val process = ProcessBuilder("su", "-c", command)
             .redirectErrorStream(true)
             .start()
@@ -204,7 +205,7 @@ class ProcessRootShellExecutor(
         timeoutSeconds: Long,
         lineFilter: (String) -> Boolean
     ): RootCommandOutput {
-        val boundedTimeout = minOf(timeoutSeconds, probeTimeoutSeconds).coerceIn(1L, MAX_PROBE_TIMEOUT_SECONDS)
+        val boundedTimeout = timeoutSeconds.coerceIn(1L, MAX_PROBE_TIMEOUT_SECONDS)
         val process = ProcessBuilder("su", "-c", command)
             .redirectErrorStream(true)
             .start()
@@ -246,6 +247,7 @@ class RootInstaller(
     },
     private val rootCacheTtlMs: Long = DEFAULT_ROOT_CACHE_TTL_MS,
     private val probeTimeoutSeconds: Long = ProcessRootShellExecutor.DEFAULT_PROBE_TIMEOUT_SECONDS,
+    private val interactiveProbeTimeoutSeconds: Long = ProcessRootShellExecutor.DEFAULT_INTERACTIVE_PROBE_TIMEOUT_SECONDS,
     private val clockMs: () -> Long = System::currentTimeMillis
 ) {
     companion object {
@@ -286,29 +288,35 @@ class RootInstaller(
     }
 
     @JvmOverloads
-    fun isRootAvailable(forceRefresh: Boolean = false): Boolean {
-        val boundedTimeout = probeTimeoutSeconds.coerceIn(1L, 5L)
+    fun isRootAvailable(forceRefresh: Boolean = false, interactive: Boolean = false): Boolean {
+        val boundedTimeout = (if (interactive) interactiveProbeTimeoutSeconds else probeTimeoutSeconds).coerceIn(1L, 30L)
         if (!forceRefresh && rootCacheTtlMs > 0L) {
             val cached = cachedRootAvailable
             val age = clockMs() - cachedRootCheckedAtMs
-            if (cached != null && age in 0L until rootCacheTtlMs) {
-                return cached
+            if (cached == true && age in 0L until rootCacheTtlMs) {
+                return true
             }
         }
         return synchronized(rootProbeLock) {
             if (!forceRefresh && rootCacheTtlMs > 0L) {
                 val cached = cachedRootAvailable
                 val age = clockMs() - cachedRootCheckedAtMs
-                if (cached != null && age in 0L until rootCacheTtlMs) {
-                    return@synchronized cached
+                if (cached == true && age in 0L until rootCacheTtlMs) {
+                    return@synchronized true
                 }
             }
             val result = runCatching {
                 val res = shellExecutor.runProbeCommand("id", boundedTimeout)
                 res.exitCode == 0 && res.output.contains("uid=0")
             }.getOrDefault(false)
-            cachedRootAvailable = result
-            cachedRootCheckedAtMs = clockMs()
+            if (result) {
+                cachedRootAvailable = true
+                cachedRootCheckedAtMs = clockMs()
+            } else {
+                // Never negative-cache failed/denied/timed-out root probes so approval takes effect immediately.
+                cachedRootAvailable = null
+                cachedRootCheckedAtMs = 0L
+            }
             result
         }
     }

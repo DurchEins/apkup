@@ -2,6 +2,8 @@ package com.apkup.util
 
 import android.util.Log
 import com.apkup.BuildConfig
+import com.apkup.data.ui.InstallFailureReason
+import com.apkup.data.ui.classifyThrowableFailureReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -19,6 +21,13 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.zip.GZIPInputStream
+
+class DownloadFailureException(
+    val reason: InstallFailureReason,
+    message: String,
+    val httpCode: Int? = null,
+    cause: Throwable? = null
+) : IOException(message, cause)
 
 internal fun wrapStreamIfGzip(raw: InputStream): InputStream {
     val pushback = PushbackInputStream(raw, 2)
@@ -291,7 +300,30 @@ class Downloader(
         callTag: String? = null,
         onContentLength: ((contentLength: Long) -> Unit)? = null,
         onBytesRead: ((bytesReadInChunk: Int) -> Unit)? = null
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): Boolean = try {
+        downloadToFileOrThrow(
+            url = url,
+            targetFile = targetFile,
+            callTag = callTag,
+            onContentLength = onContentLength,
+            onBytesRead = onBytesRead
+        )
+        true
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (_: DownloadFailureException) {
+        false
+    } catch (_: Exception) {
+        false
+    }
+
+    suspend fun downloadToFileOrThrow(
+        url: String,
+        targetFile: File,
+        callTag: String? = null,
+        onContentLength: ((contentLength: Long) -> Unit)? = null,
+        onBytesRead: ((bytesReadInChunk: Int) -> Unit)? = null
+    ): Unit = withContext(Dispatchers.IO) {
         var call: Call? = null
         var downloadCompletedSuccessfully = false
 
@@ -309,16 +341,25 @@ class Downloader(
             currentCoroutineContext().ensureActive()
             val response = newCall.execute()
             if (!response.isSuccessful) {
+                val code = response.code
+                val msg = response.message.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
                 response.close()
-                Log.w("Downloader", "Download failed with HTTP ${response.code}")
-                return@withContext false
+                Log.w("Downloader", "Download failed with HTTP $code")
+                throw DownloadFailureException(
+                    reason = InstallFailureReason.DOWNLOAD_HTTP_ERROR,
+                    message = "HTTP $code$msg",
+                    httpCode = code
+                )
             }
 
             val body = response.body
             val contentLength = body.contentLength()
             if (contentLength > MAX_APK_DOWNLOAD_BYTES) {
                 response.close()
-                throw SecurityException("Rejected oversized download ($contentLength bytes > $MAX_APK_DOWNLOAD_BYTES)")
+                throw DownloadFailureException(
+                    reason = InstallFailureReason.DOWNLOAD_OVERSIZED,
+                    message = "Rejected oversized download ($contentLength bytes > $MAX_APK_DOWNLOAD_BYTES)"
+                )
             }
 
             val parentDir = targetFile.parentFile
@@ -327,7 +368,10 @@ class Downloader(
                 val usableSpace = parentDir.usableSpace
                 if (usableSpace > 0L && usableSpace < contentLength + MIN_FREE_DISK_HEADROOM_BYTES) {
                     response.close()
-                    throw IOException("Insufficient storage space: need $contentLength bytes, available $usableSpace bytes")
+                    throw DownloadFailureException(
+                        reason = InstallFailureReason.STORAGE_FULL,
+                        message = "Insufficient storage space: need $contentLength bytes, available $usableSpace bytes"
+                    )
                 }
             }
 
@@ -351,7 +395,10 @@ class Downloader(
                             if (read > 0) {
                                 totalBytesWritten += read
                                 if (totalBytesWritten > MAX_APK_DOWNLOAD_BYTES) {
-                                    throw SecurityException("Download exceeded maximum allowed size ($MAX_APK_DOWNLOAD_BYTES bytes)")
+                                    throw DownloadFailureException(
+                                        reason = InstallFailureReason.DOWNLOAD_OVERSIZED,
+                                        message = "Download exceeded maximum allowed size ($MAX_APK_DOWNLOAD_BYTES bytes)"
+                                    )
                                 }
                                 output.write(buffer, 0, read)
                                 onBytesRead?.invoke(read)
@@ -362,10 +409,18 @@ class Downloader(
                     }
                 }
                 if (!isGzipStream && contentLength > 0L && totalBytesWritten != contentLength) {
-                    throw IOException("Truncated download: expected $contentLength bytes, received $totalBytesWritten bytes")
+                    throw DownloadFailureException(
+                        reason = InstallFailureReason.DOWNLOAD_TRUNCATED,
+                        message = "Truncated download: expected $contentLength bytes, received $totalBytesWritten bytes"
+                    )
                 }
-                downloadCompletedSuccessfully = targetFile.length() > 0L
-                downloadCompletedSuccessfully
+                if (targetFile.length() <= 0L) {
+                    throw DownloadFailureException(
+                        reason = InstallFailureReason.DOWNLOAD_TRUNCATED,
+                        message = "Downloaded empty file (${targetFile.name})"
+                    )
+                }
+                downloadCompletedSuccessfully = true
             } finally {
                 runCatching { stream.close() }
                 runCatching { body.close() }
@@ -373,15 +428,28 @@ class Downloader(
             }
         } catch (cancellation: CancellationException) {
             throw cancellation
+        } catch (dfe: DownloadFailureException) {
+            Log.w("Downloader", "Download failed for ${targetFile.name} (${dfe.reason}): ${dfe.message}")
+            throw dfe
         } catch (ioe: IOException) {
             if (call?.isCanceled() == true || ioe.message?.contains("Canceled", ignoreCase = true) == true) {
                 throw CancellationException("Download aborted via OkHttp cancellation: ${ioe.message}", ioe)
             }
-            Log.w("Downloader", "Failed to download ${targetFile.name} (${ioe.javaClass.simpleName})")
-            false
+            val reason = classifyThrowableFailureReason(ioe, isInstallPhase = false)
+            Log.w("Downloader", "Failed to download ${targetFile.name} (${ioe.javaClass.simpleName} -> $reason)")
+            throw DownloadFailureException(
+                reason = reason,
+                message = "${ioe.javaClass.simpleName}: ${ioe.message.orEmpty()}",
+                cause = ioe
+            )
         } catch (e: Exception) {
-            Log.w("Downloader", "Unexpected failure downloading ${targetFile.name} (${e.javaClass.simpleName})")
-            false
+            val reason = classifyThrowableFailureReason(e, isInstallPhase = false)
+            Log.w("Downloader", "Unexpected failure downloading ${targetFile.name} (${e.javaClass.simpleName} -> $reason)")
+            throw DownloadFailureException(
+                reason = reason,
+                message = "${e.javaClass.simpleName}: ${e.message.orEmpty()}",
+                cause = e
+            )
         } finally {
             if (callTag != null && call != null) {
                 unregisterCall(callTag, call)

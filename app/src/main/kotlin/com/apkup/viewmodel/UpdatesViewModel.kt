@@ -97,6 +97,10 @@ class UpdatesViewModel(
 	private val _showInstallPermissionDialog = MutableStateFlow(false)
 	val showInstallPermissionDialog: StateFlow<Boolean> = _showInstallPermissionDialog.asStateFlow()
 
+	private val installPermissionContinuationLock = Any()
+	private var pendingInstallPermissionAction: (() -> Unit)? = null
+	private var reopenInstallPermissionDialogIfStillMissing: Boolean = false
+
 	private val _showMobileDataDialog = MutableStateFlow(false)
 	val showMobileDataDialog: StateFlow<Boolean> = _showMobileDataDialog.asStateFlow()
 
@@ -425,12 +429,55 @@ class UpdatesViewModel(
 		installer.isSilentInstallerReadyAsync() || installer.canRequestPackageInstalls()
 	}
 
-	fun triggerInstallPermissionPrompt() {
+	fun triggerInstallPermissionPrompt(onPermissionGranted: (() -> Unit)? = null) {
+		synchronized(installPermissionContinuationLock) {
+			if (onPermissionGranted != null) {
+				pendingInstallPermissionAction = onPermissionGranted
+			}
+			reopenInstallPermissionDialogIfStillMissing = false
+		}
 		_showInstallPermissionDialog.value = true
 	}
 
-	fun dismissInstallPermissionDialog() {
+	fun dismissInstallPermissionDialog(
+		clearPendingAction: Boolean = true,
+		reopenOnReturnIfStillMissing: Boolean = false
+	) {
+		synchronized(installPermissionContinuationLock) {
+			if (clearPendingAction) {
+				pendingInstallPermissionAction = null
+				reopenInstallPermissionDialogIfStillMissing = false
+			} else {
+				reopenInstallPermissionDialogIfStillMissing = reopenOnReturnIfStillMissing
+			}
+		}
 		_showInstallPermissionDialog.value = false
+	}
+
+	fun resumePendingInstallAfterPermissionReturn(): Job = viewModelScope.launch(Dispatchers.IO) {
+		val hasPending = synchronized(installPermissionContinuationLock) {
+			pendingInstallPermissionAction != null || reopenInstallPermissionDialogIfStillMissing
+		}
+		if (!hasPending) return@launch
+		if (canProceedWithInstallAsync()) {
+			val action = synchronized(installPermissionContinuationLock) {
+				val next = pendingInstallPermissionAction
+				pendingInstallPermissionAction = null
+				reopenInstallPermissionDialogIfStillMissing = false
+				next
+			}
+			_showInstallPermissionDialog.value = false
+			action?.invoke()
+		} else {
+			val shouldReopen = synchronized(installPermissionContinuationLock) {
+				val reopen = reopenInstallPermissionDialogIfStillMissing
+				reopenInstallPermissionDialogIfStillMissing = false
+				reopen
+			}
+			if (shouldReopen) {
+				_showInstallPermissionDialog.value = true
+			}
+		}
 	}
 
 	fun setAppInForeground(inForeground: Boolean) {
@@ -890,7 +937,9 @@ class UpdatesViewModel(
 		viewModelScope.launch(Dispatchers.IO) {
 			val isCachedReady = downloader.hasReadyCachedApkMetadata(getCacheDir(), update.id, update.versionCode)
 			if (!canProceedWithInstallAsync()) {
-				triggerInstallPermissionPrompt()
+				triggerInstallPermissionPrompt {
+					install(update, uriHandler)
+				}
 				return@launch
 			}
 			val proceedSingle: (Boolean) -> Unit = { bypassPairipGuard ->
@@ -981,7 +1030,9 @@ class UpdatesViewModel(
 			return
 		}
 		if (!canProceedWithInstallAsync()) {
-			triggerInstallPermissionPrompt()
+			triggerInstallPermissionPrompt {
+				installBatchAsync(candidates)
+			}
 			return
 		}
 
@@ -1198,7 +1249,23 @@ class UpdatesViewModel(
 
 	override fun onInstallFailed(status: AppInstallStatus): Job {
 		if (status.failureReason == InstallFailureReason.INSTALL_PERMISSION_REQUIRED && isAppInForeground) {
-			triggerInstallPermissionPrompt()
+			val findCandidate: (List<AppUpdate>) -> AppUpdate? = { list ->
+				list.firstNotNullOfOrNull { candidate ->
+					when {
+						candidate.id == status.id -> candidate
+						status.packageName.isNotBlank() && candidate.packageName.equals(status.packageName, ignoreCase = true) -> candidate
+						else -> candidate.alternativeUpdates.firstOrNull { alt -> alt.id == status.id }
+					}
+				}
+			}
+			val retryCandidate = findCandidate(state.value.updates()) ?: findCandidate(rawLatestUpdates)
+			if (retryCandidate != null) {
+				triggerInstallPermissionPrompt {
+					installBatchAsync(listOf(retryCandidate))
+				}
+			} else {
+				triggerInstallPermissionPrompt()
+			}
 		}
 		if (status.failureReason == InstallFailureReason.SIGNATURE_MISMATCH &&
 			!status.isSaveOnly &&
@@ -1685,6 +1752,11 @@ internal fun resolveInstallFailureSnackMessageRes(reason: InstallFailureReason?)
 		InstallFailureReason.INVALID_PACKAGE -> R.string.install_failure_invalid_package
 		InstallFailureReason.INSTALL_TIMEOUT -> R.string.install_failure_timeout
 		InstallFailureReason.CONFIRMATION_FAILED -> R.string.install_failure_confirmation_failed
+		InstallFailureReason.NETWORK_OFFLINE -> R.string.install_failure_network_offline
+		InstallFailureReason.DOWNLOAD_HTTP_ERROR -> R.string.install_failure_http_error
+		InstallFailureReason.DOWNLOAD_TRUNCATED -> R.string.install_failure_truncated
+		InstallFailureReason.DOWNLOAD_OVERSIZED -> R.string.install_failure_oversized
+		InstallFailureReason.SESSION_ERROR -> R.string.install_failure_session_error
 		InstallFailureReason.GENERIC -> R.string.install_failure
 	}
 

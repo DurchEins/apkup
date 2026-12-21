@@ -1,8 +1,22 @@
 package com.apkup.data.ui
 
 import android.content.pm.PackageInstaller
+import android.os.Build
+import com.apkup.R
+import com.apkup.util.ApkIntegrityException
+import com.apkup.util.ApkIntegrityVerifier
+import com.apkup.util.DownloadFailureException
+import java.io.EOFException
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URLEncoder
+import java.net.UnknownHostException
 import java.nio.charset.StandardCharsets
+import javax.net.ssl.SSLException
 
 enum class InstallFailureReason {
 	SIGNATURE_MISMATCH,
@@ -23,7 +37,20 @@ enum class InstallFailureReason {
 	INVALID_PACKAGE,
 	INSTALL_TIMEOUT,
 	CONFIRMATION_FAILED,
+	NETWORK_OFFLINE,
+	DOWNLOAD_HTTP_ERROR,
+	DOWNLOAD_TRUNCATED,
+	DOWNLOAD_OVERSIZED,
+	SESSION_ERROR,
 	GENERIC
+}
+
+enum class InstallRecoveryAction {
+	OPEN_INSTALL_SETTINGS,
+	OPEN_APP_INFO,
+	OPEN_STORAGE_SETTINGS,
+	OPEN_NETWORK_SETTINGS,
+	UNINSTALL_CONFLICTING_PACKAGE
 }
 
 data class OpenFailureDetailsRequest(
@@ -81,7 +108,8 @@ data class UpdateFailure(
 			InstallFailureReason.VERSION_DOWNGRADE,
 			InstallFailureReason.PACKAGE_CONFLICT,
 			InstallFailureReason.LOW_TARGET_SDK_BLOCKED,
-			InstallFailureReason.PLAY_INTEGRITY_PROTECTED -> false
+			InstallFailureReason.PLAY_INTEGRITY_PROTECTED,
+			InstallFailureReason.DOWNLOAD_OVERSIZED -> false
 			else -> true
 		}
 }
@@ -239,7 +267,9 @@ internal fun resolveWikiUrlForInstallFailure(failure: UpdateFailure): String? {
 		InstallFailureReason.ABORTED,
 		InstallFailureReason.STORAGE_FULL,
 		InstallFailureReason.VERSION_DOWNGRADE,
-		InstallFailureReason.PLAY_INTEGRITY_PROTECTED -> null
+		InstallFailureReason.PLAY_INTEGRITY_PROTECTED,
+		InstallFailureReason.NETWORK_OFFLINE,
+		InstallFailureReason.DOWNLOAD_OVERSIZED -> null
 		InstallFailureReason.LOW_TARGET_SDK_BLOCKED ->
 			"https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation"
 		InstallFailureReason.INSTALL_PERMISSION_REQUIRED ->
@@ -264,6 +294,9 @@ internal fun resolveWikiUrlForInstallFailure(failure: UpdateFailure): String? {
 		InstallFailureReason.INSTALL_BLOCKED,
 		InstallFailureReason.INSTALL_TIMEOUT,
 		InstallFailureReason.CONFIRMATION_FAILED,
+		InstallFailureReason.DOWNLOAD_HTTP_ERROR,
+		InstallFailureReason.DOWNLOAD_TRUNCATED,
+		InstallFailureReason.SESSION_ERROR,
 		InstallFailureReason.GENERIC -> {
 			val combined = "${failure.userMessage.orEmpty()} ${failure.technicalDetail.orEmpty()}".lowercase()
 			when {
@@ -294,7 +327,112 @@ internal fun shouldShowReportIssueButton(failure: UpdateFailure): Boolean =
 		failure.reason != InstallFailureReason.LOW_TARGET_SDK_BLOCKED &&
 		failure.reason != InstallFailureReason.PLAY_INTEGRITY_PROTECTED &&
 		failure.reason != InstallFailureReason.INSTALL_PERMISSION_REQUIRED &&
-		failure.reason != InstallFailureReason.INSTALL_BLOCKED
+		failure.reason != InstallFailureReason.INSTALL_BLOCKED &&
+		failure.reason != InstallFailureReason.NETWORK_OFFLINE &&
+		failure.reason != InstallFailureReason.DOWNLOAD_OVERSIZED
+
+internal fun classifyThrowableFailureReason(
+	error: Throwable,
+	isInstallPhase: Boolean = false
+): InstallFailureReason {
+	var current: Throwable? = error
+	val visited = HashSet<Throwable>()
+	while (current != null && visited.add(current)) {
+		when (current) {
+			is DownloadFailureException -> return current.reason
+			is ApkIntegrityException -> return when (current.reason) {
+				ApkIntegrityException.Reason.SIGNATURE_MISMATCH -> InstallFailureReason.SIGNATURE_MISMATCH
+				ApkIntegrityException.Reason.HASH_MISMATCH -> InstallFailureReason.INTEGRITY_HASH_MISMATCH
+				ApkIntegrityException.Reason.PACKAGE_MISMATCH -> InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH
+				ApkIntegrityException.Reason.VERSION_DOWNGRADE -> InstallFailureReason.INTEGRITY_DOWNGRADE
+				ApkIntegrityException.Reason.INVALID_ARCHIVE -> InstallFailureReason.INTEGRITY_INVALID_ARCHIVE
+			}
+			is UnknownHostException,
+			is ConnectException,
+			is NoRouteToHostException,
+			is SocketTimeoutException,
+			is SocketException,
+			is SSLException -> return InstallFailureReason.NETWORK_OFFLINE
+			is EOFException -> return InstallFailureReason.DOWNLOAD_TRUNCATED
+		}
+		val msg = current.message.orEmpty()
+		if (msg.contains("ENOSPC", ignoreCase = true) ||
+			msg.contains("no space left", ignoreCase = true) ||
+			msg.contains("insufficient storage", ignoreCase = true) ||
+			msg.contains("INSTALL_FAILED_INSUFFICIENT_STORAGE", ignoreCase = true)
+		) {
+			return InstallFailureReason.STORAGE_FULL
+		}
+		if (msg.contains("oversized", ignoreCase = true) ||
+			msg.contains("maximum allowed size", ignoreCase = true) ||
+			msg.contains("exceeded maximum", ignoreCase = true)
+		) {
+			return InstallFailureReason.DOWNLOAD_OVERSIZED
+		}
+		if (msg.contains("truncated", ignoreCase = true) ||
+			msg.contains("unexpected end of stream", ignoreCase = true) ||
+			msg.contains("empty file", ignoreCase = true)
+		) {
+			return InstallFailureReason.DOWNLOAD_TRUNCATED
+		}
+		if (Regex("""\bHTTP\s+[45]\d{2}\b""", RegexOption.IGNORE_CASE).containsMatchIn(msg)) {
+			return InstallFailureReason.DOWNLOAD_HTTP_ERROR
+		}
+		if (current is InterruptedIOException ||
+			msg.contains("timeout", ignoreCase = true) ||
+			msg.contains("timed out", ignoreCase = true) ||
+			msg.contains("network", ignoreCase = true) ||
+			msg.contains("offline", ignoreCase = true) ||
+			msg.contains("unreachable", ignoreCase = true) ||
+			msg.contains("connection reset", ignoreCase = true) ||
+			msg.contains("connection refused", ignoreCase = true) ||
+			msg.contains("unable to resolve host", ignoreCase = true)
+		) {
+			return InstallFailureReason.NETWORK_OFFLINE
+		}
+		current = current.cause
+	}
+	if (isInstallPhase) {
+		return InstallFailureReason.SESSION_ERROR
+	}
+	return if (error is IOException) InstallFailureReason.NETWORK_OFFLINE else InstallFailureReason.GENERIC
+}
+
+internal fun resolveFailureGuidanceRes(reason: InstallFailureReason): Int = when (reason) {
+	InstallFailureReason.NETWORK_OFFLINE -> R.string.install_failure_guidance_network_offline
+	InstallFailureReason.DOWNLOAD_HTTP_ERROR -> R.string.install_failure_guidance_http_error
+	InstallFailureReason.STORAGE_FULL -> R.string.install_failure_guidance_storage_full
+	InstallFailureReason.DOWNLOAD_TRUNCATED -> R.string.install_failure_guidance_truncated
+	InstallFailureReason.DOWNLOAD_OVERSIZED -> R.string.install_failure_guidance_oversized
+	InstallFailureReason.SESSION_ERROR -> R.string.install_failure_guidance_session_error
+	InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> R.string.permission_install_unknown_apps_message
+	else -> R.string.install_failure_guidance_generic
+}
+
+internal fun resolveDirectRecoveryActions(
+	reason: InstallFailureReason,
+	conflictingPackageName: String? = null,
+	isAndroid13Plus: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+): List<InstallRecoveryAction> = when (reason) {
+	InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> buildList {
+		add(InstallRecoveryAction.OPEN_INSTALL_SETTINGS)
+		if (isAndroid13Plus) {
+			add(InstallRecoveryAction.OPEN_APP_INFO)
+		}
+	}
+	InstallFailureReason.INSTALL_BLOCKED,
+	InstallFailureReason.CONFIRMATION_FAILED -> listOf(InstallRecoveryAction.OPEN_APP_INFO)
+	InstallFailureReason.STORAGE_FULL -> listOf(InstallRecoveryAction.OPEN_STORAGE_SETTINGS)
+	InstallFailureReason.NETWORK_OFFLINE -> listOf(InstallRecoveryAction.OPEN_NETWORK_SETTINGS)
+	InstallFailureReason.PACKAGE_CONFLICT -> buildList {
+		val pkg = conflictingPackageName?.trim().orEmpty()
+		if (pkg.isNotEmpty() && ApkIntegrityVerifier.isValidPackageName(pkg)) {
+			add(InstallRecoveryAction.UNINSTALL_CONFLICTING_PACKAGE)
+		}
+		add(InstallRecoveryAction.OPEN_APP_INFO)
+	}
+	else -> emptyList()
+}
 
 internal fun buildGitHubIssueUrlForInstallFailure(
 	failure: UpdateFailure,
