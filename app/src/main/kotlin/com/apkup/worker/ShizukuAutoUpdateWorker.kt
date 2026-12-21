@@ -11,6 +11,7 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -518,6 +519,9 @@ class ShizukuAutoUpdateWorker(
             deferredRetryAttempt: Int,
             hadPriorDeferred: Boolean = false
         ): FollowUpSchedule {
+            if (!summary.shizukuWasReady) {
+                return FollowUpSchedule.None
+            }
             if (summary.remainingPackagesForContinuation.isNotEmpty() && continuationChunk < MAX_CONTINUATION_CHUNKS) {
                 return FollowUpSchedule.Continuation(nextChunk = continuationChunk + 1)
             }
@@ -528,6 +532,143 @@ class ShizukuAutoUpdateWorker(
                 )
             }
             return FollowUpSchedule.None
+        }
+
+        internal fun buildFollowUpWorkRequest(
+            followUp: FollowUpSchedule,
+            summary: AutoUpdateExecutionSummary,
+            wifiOnly: Boolean,
+            chargingOnly: Boolean,
+            forceImmediate: Boolean = false,
+            fromAutomation: Boolean = false,
+            deferredRetryAttempt: Int = 0,
+            skipPackages: Set<String> = emptySet(),
+            hadPriorDeferred: Boolean = false
+        ): OneTimeWorkRequest? = when (followUp) {
+            is FollowUpSchedule.Continuation -> {
+                val nextSkipPackages = (skipPackages + summary.manualRequiredPackages + summary.deferredPackages).toTypedArray()
+                val nextHadDeferred = hadPriorDeferred || summary.deferredPackages.isNotEmpty()
+                val nextInput = androidx.work.workDataOf(
+                    KEY_FORCE_IMMEDIATE to forceImmediate,
+                    KEY_FROM_AUTOMATION to fromAutomation,
+                    KEY_CONTINUATION_CHUNK to followUp.nextChunk,
+                    KEY_DEFERRED_RETRY_ATTEMPT to deferredRetryAttempt,
+                    KEY_SKIP_PACKAGES to nextSkipPackages,
+                    KEY_HAD_DEFERRED to nextHadDeferred
+                )
+                OneTimeWorkRequestBuilder<ShizukuAutoUpdateWorker>()
+                    .setInputData(nextInput)
+                    .setInitialDelay(CONTINUATION_DELAY_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                    .apply {
+                        if (!forceImmediate) {
+                            setConstraints(
+                                buildWorkConstraints(
+                                    wifiOnly = wifiOnly,
+                                    chargingOnly = chargingOnly
+                                )
+                            )
+                        }
+                    }
+                    .build()
+            }
+            is FollowUpSchedule.DeferredRetry -> {
+                val nextInput = androidx.work.workDataOf(
+                    KEY_FORCE_IMMEDIATE to forceImmediate,
+                    KEY_FROM_AUTOMATION to fromAutomation,
+                    KEY_CONTINUATION_CHUNK to 0,
+                    KEY_DEFERRED_RETRY_ATTEMPT to followUp.nextAttempt
+                )
+                OneTimeWorkRequestBuilder<ShizukuAutoUpdateWorker>()
+                    .setInputData(nextInput)
+                    .setConstraints(
+                        buildWorkConstraints(
+                            wifiOnly = wifiOnly,
+                            chargingOnly = chargingOnly
+                        )
+                    )
+                    .setInitialDelay(followUp.delayMinutes.toLong(), java.util.concurrent.TimeUnit.MINUTES)
+                    .build()
+            }
+            FollowUpSchedule.None -> null
+        }
+
+        internal fun enqueueFollowUp(
+            workManager: WorkManager,
+            summary: AutoUpdateExecutionSummary,
+            wifiOnly: Boolean,
+            chargingOnly: Boolean,
+            continuationChunk: Int = 0,
+            deferredRetryAttempt: Int = 0,
+            forceImmediate: Boolean = false,
+            fromAutomation: Boolean = false,
+            skipPackages: Set<String> = emptySet(),
+            hadPriorDeferred: Boolean = false
+        ): FollowUpSchedule = enqueueFollowUp(
+            summary = summary,
+            wifiOnly = wifiOnly,
+            chargingOnly = chargingOnly,
+            continuationChunk = continuationChunk,
+            deferredRetryAttempt = deferredRetryAttempt,
+            forceImmediate = forceImmediate,
+            fromAutomation = fromAutomation,
+            skipPackages = skipPackages,
+            hadPriorDeferred = hadPriorDeferred,
+            enqueueWork = { workName, policy, request ->
+                workManager.enqueueUniqueWork(workName, policy, request)
+            }
+        )
+
+        internal fun enqueueFollowUp(
+            summary: AutoUpdateExecutionSummary,
+            wifiOnly: Boolean,
+            chargingOnly: Boolean,
+            continuationChunk: Int = 0,
+            deferredRetryAttempt: Int = 0,
+            forceImmediate: Boolean = false,
+            fromAutomation: Boolean = false,
+            skipPackages: Set<String> = emptySet(),
+            hadPriorDeferred: Boolean = false,
+            enqueueWork: (workName: String, policy: ExistingWorkPolicy, request: OneTimeWorkRequest) -> Unit
+        ): FollowUpSchedule {
+            val followUp = decideFollowUpSchedule(
+                summary = summary,
+                continuationChunk = continuationChunk,
+                deferredRetryAttempt = deferredRetryAttempt,
+                hadPriorDeferred = hadPriorDeferred
+            )
+            val request = buildFollowUpWorkRequest(
+                followUp = followUp,
+                summary = summary,
+                wifiOnly = wifiOnly,
+                chargingOnly = chargingOnly,
+                forceImmediate = forceImmediate,
+                fromAutomation = fromAutomation,
+                deferredRetryAttempt = deferredRetryAttempt,
+                skipPackages = skipPackages,
+                hadPriorDeferred = hadPriorDeferred
+            ) ?: return FollowUpSchedule.None
+
+            enqueueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+
+            when (followUp) {
+                is FollowUpSchedule.Continuation -> AppJournal.record(
+                    "AutoUpdate",
+                    "Scheduled continuation chunk #${followUp.nextChunk} in ${CONTINUATION_DELAY_SECONDS}s for ${summary.remainingPackagesForContinuation.size} remaining app(s)."
+                )
+                is FollowUpSchedule.DeferredRetry -> {
+                    val deferredDetail = if (summary.deferredPackages.isNotEmpty()) {
+                        "${summary.deferredPackages.size} deferred app(s)"
+                    } else {
+                        "previously deferred app(s)"
+                    }
+                    AppJournal.record(
+                        "AutoUpdate",
+                        "Scheduled deferred retry #${followUp.nextAttempt} in ${followUp.delayMinutes}m for $deferredDetail."
+                    )
+                }
+                FollowUpSchedule.None -> Unit
+            }
+            return followUp
         }
 
         internal fun evaluateBatchInstallPreflight(
@@ -658,25 +799,22 @@ class ShizukuAutoUpdateWorker(
             it.packageName in skipPackages || prefs.isUpdateSnoozed(it.packageName, it.versionCode, it.version)
         }
         if (notifiableUpdates.isEmpty()) {
-            if (hadPriorDeferred && deferredRetryAttempt < MAX_DEFERRED_RETRIES) {
-                val nextInput = androidx.work.workDataOf(
-                    KEY_FORCE_IMMEDIATE to forceImmediate,
-                    KEY_FROM_AUTOMATION to fromAutomation,
-                    KEY_CONTINUATION_CHUNK to 0,
-                    KEY_DEFERRED_RETRY_ATTEMPT to (deferredRetryAttempt + 1)
+            if (hadPriorDeferred) {
+                enqueueFollowUp(
+                    workManager = WorkManager.getInstance(applicationContext),
+                    summary = AutoUpdateExecutionSummary(
+                        updatedPackages = emptyList(),
+                        manualRequiredPackages = emptyList(),
+                        shizukuWasReady = true
+                    ),
+                    wifiOnly = prefs.autoInstallWifiOnly.get(),
+                    chargingOnly = prefs.autoInstallChargingOnly.get(),
+                    continuationChunk = 0,
+                    deferredRetryAttempt = deferredRetryAttempt,
+                    forceImmediate = forceImmediate,
+                    fromAutomation = fromAutomation,
+                    hadPriorDeferred = true
                 )
-                val nextRequest = OneTimeWorkRequestBuilder<ShizukuAutoUpdateWorker>()
-                    .setInputData(nextInput)
-                    .setConstraints(
-                        buildWorkConstraints(
-                            wifiOnly = prefs.autoInstallWifiOnly.get(),
-                            chargingOnly = prefs.autoInstallChargingOnly.get()
-                        )
-                    )
-                    .setInitialDelay(DEFERRED_RETRY_DELAY_MINUTES.toLong(), java.util.concurrent.TimeUnit.MINUTES)
-                    .build()
-                WorkManager.getInstance(applicationContext)
-                    .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, nextRequest)
             }
             return Result.success()
         }
@@ -717,57 +855,18 @@ class ShizukuAutoUpdateWorker(
         )
         com.apkup.widget.UpdatesWidgetProvider.notifyWidgetDataChanged(applicationContext, isChecking = false)
 
-        when (val followUp = decideFollowUpSchedule(summary, continuationChunk, deferredRetryAttempt, hadPriorDeferred)) {
-            is FollowUpSchedule.Continuation -> {
-                val nextSkipPackages = (skipPackages + summary.manualRequiredPackages + summary.deferredPackages).toTypedArray()
-                val nextHadDeferred = hadPriorDeferred || summary.deferredPackages.isNotEmpty()
-                val nextInput = androidx.work.workDataOf(
-                    KEY_FORCE_IMMEDIATE to forceImmediate,
-                    KEY_FROM_AUTOMATION to fromAutomation,
-                    KEY_CONTINUATION_CHUNK to followUp.nextChunk,
-                    KEY_DEFERRED_RETRY_ATTEMPT to deferredRetryAttempt,
-                    KEY_SKIP_PACKAGES to nextSkipPackages,
-                    KEY_HAD_DEFERRED to nextHadDeferred
-                )
-                val nextRequest = OneTimeWorkRequestBuilder<ShizukuAutoUpdateWorker>()
-                    .setInputData(nextInput)
-                    .setInitialDelay(CONTINUATION_DELAY_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
-                    .apply {
-                        if (!forceImmediate) {
-                            setConstraints(
-                                buildWorkConstraints(
-                                    wifiOnly = prefs.autoInstallWifiOnly.get(),
-                                    chargingOnly = prefs.autoInstallChargingOnly.get()
-                                )
-                            )
-                        }
-                    }
-                    .build()
-                WorkManager.getInstance(applicationContext)
-                    .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, nextRequest)
-            }
-            is FollowUpSchedule.DeferredRetry -> {
-                val nextInput = androidx.work.workDataOf(
-                    KEY_FORCE_IMMEDIATE to forceImmediate,
-                    KEY_FROM_AUTOMATION to fromAutomation,
-                    KEY_CONTINUATION_CHUNK to 0,
-                    KEY_DEFERRED_RETRY_ATTEMPT to followUp.nextAttempt
-                )
-                val nextRequest = OneTimeWorkRequestBuilder<ShizukuAutoUpdateWorker>()
-                    .setInputData(nextInput)
-                    .setConstraints(
-                        buildWorkConstraints(
-                            wifiOnly = prefs.autoInstallWifiOnly.get(),
-                            chargingOnly = prefs.autoInstallChargingOnly.get()
-                        )
-                    )
-                    .setInitialDelay(followUp.delayMinutes.toLong(), java.util.concurrent.TimeUnit.MINUTES)
-                    .build()
-                WorkManager.getInstance(applicationContext)
-                    .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, nextRequest)
-            }
-            FollowUpSchedule.None -> Unit
-        }
+        enqueueFollowUp(
+            workManager = WorkManager.getInstance(applicationContext),
+            summary = summary,
+            wifiOnly = prefs.autoInstallWifiOnly.get(),
+            chargingOnly = prefs.autoInstallChargingOnly.get(),
+            continuationChunk = continuationChunk,
+            deferredRetryAttempt = deferredRetryAttempt,
+            forceImmediate = forceImmediate,
+            fromAutomation = fromAutomation,
+            skipPackages = skipPackages,
+            hadPriorDeferred = hadPriorDeferred
+        )
 
         return Result.success()
     }
