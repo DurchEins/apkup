@@ -97,11 +97,15 @@ object AgentServiceComponentController {
     private const val GENERATED_SERVICE_CLASS = "com.apkup.appfunctions.ApkUpAppFunctionService"
     private const val AUTOMATION_RECEIVER_CLASS = "com.apkup.automation.ApkUpAutomationReceiver"
 
+    internal var componentNameFactory: (Context, String) -> ComponentName = { context, className ->
+        ComponentName(context, className)
+    }
+
     fun componentName(context: Context): ComponentName =
-        ComponentName(context.applicationContext, GENERATED_SERVICE_CLASS)
+        componentNameFactory(context.applicationContext, GENERATED_SERVICE_CLASS)
 
     fun automationReceiverComponentName(context: Context): ComponentName =
-        ComponentName(context.applicationContext, AUTOMATION_RECEIVER_CLASS)
+        componentNameFactory(context.applicationContext, AUTOMATION_RECEIVER_CLASS)
 
     fun isServiceEnabled(context: Context): Boolean {
         val state = context.applicationContext.packageManager.getComponentEnabledSetting(componentName(context))
