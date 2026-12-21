@@ -2,6 +2,7 @@ package com.apkup.ui
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import com.apkup.data.snack.TextSnack
 import com.apkup.data.ui.cleanChangelogSpeechText
 import com.apkup.data.ui.cleanChangelogText
 import com.apkup.ui.theme.A11yDarkColors
@@ -344,6 +345,11 @@ class AccessibilityAuditTest {
             .firstOrNull { it.isDirectory }
             ?: error("Could not locate Android res directory")
 
+    private fun locateKotlinRoot(): File =
+        sequenceOf(File("src/main/kotlin"), File("app/src/main/kotlin"))
+            .firstOrNull { it.isDirectory }
+            ?: error("Could not locate Android kotlin source directory")
+
     private fun parseColorResources(file: File): Map<String, String> {
         assertTrue("Missing color resource file ${file.path}", file.isFile)
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
@@ -509,6 +515,83 @@ class AccessibilityAuditTest {
         assertTrue(com.apkup.ui.theme.AccessibleTypography.bodySmall.fontSize.value >= 13f)
         assertTrue(com.apkup.ui.theme.AccessibleTypography.labelSmall.fontSize.value >= 13f)
         assertTrue(com.apkup.ui.theme.AccessibleTypography.labelMedium.fontSize.value >= 13f)
+    }
+
+    @Test
+    fun `ApkUpSnackbarHost enforces dismiss action, polite live region, 48dp target, and unbounded wrapping`() {
+        assertTrue(
+            "TextSnack must default withDismissAction = true so snackbars expose a dismiss control",
+            TextSnack(message = "Test").withDismissAction
+        )
+
+        val mainScreenSource = File(locateKotlinRoot(), "com/apkup/ui/screen/MainScreen.kt").readText()
+        val hostStart = mainScreenSource.indexOf("fun ApkUpSnackbarHost(")
+        assertTrue("ApkUpSnackbarHost not found in MainScreen.kt", hostStart >= 0)
+        val nextComposable = mainScreenSource.indexOf("\n@Composable", startIndex = hostStart + 1)
+        val hostBody = if (nextComposable > hostStart) {
+            mainScreenSource.substring(hostStart, nextComposable)
+        } else {
+            mainScreenSource.substring(hostStart)
+        }
+
+        assertTrue(
+            "ApkUpSnackbarHost must inspect snackbarData.visuals.withDismissAction",
+            hostBody.contains("snackbarData.visuals.withDismissAction")
+        )
+        assertTrue(
+            "ApkUpSnackbarHost must invoke snackbarData.dismiss() from the dismiss button",
+            hostBody.contains("snackbarData.dismiss()")
+        )
+        assertTrue(
+            "ApkUpSnackbarHost must use localized R.string.a11y_close_action contentDescription",
+            hostBody.contains("R.string.a11y_close_action")
+        )
+        assertTrue(
+            "ApkUpSnackbarHost dismiss control must enforce >= 48dp minimumInteractiveComponentSize()",
+            hostBody.contains("minimumInteractiveComponentSize()")
+        )
+        assertTrue(
+            "ApkUpSnackbarHost must declare LiveRegionMode.Polite for TalkBack announcements",
+            hostBody.contains("LiveRegionMode.Polite")
+        )
+        assertFalse(
+            "ApkUpSnackbarHost must not hard-cap message lines with maxLines = 3",
+            hostBody.contains("maxLines = 3")
+        )
+        assertFalse(
+            "ApkUpSnackbarHost must not truncate message text with TextOverflow.Ellipsis",
+            hostBody.contains("TextOverflow.Ellipsis")
+        )
+    }
+
+    @Test
+    fun `UpdateHistoryBottomSheet replaces all Toast calls with local ApkUpSnackbarHost and TextSnack`() {
+        val sheetSource = File(locateKotlinRoot(), "com/apkup/ui/component/UpdateHistoryBottomSheet.kt").readText()
+
+        assertFalse(
+            "UpdateHistoryBottomSheet.kt must not contain Toast.makeText calls",
+            sheetSource.contains("Toast.makeText")
+        )
+        assertFalse(
+            "UpdateHistoryBottomSheet.kt must not import android.widget.Toast",
+            sheetSource.contains("import android.widget.Toast")
+        )
+        assertTrue(
+            "UpdateHistoryBottomSheet.kt must host a local SnackbarHostState inside ModalBottomSheet",
+            sheetSource.contains("SnackbarHostState()")
+        )
+        assertTrue(
+            "UpdateHistoryBottomSheet.kt must render ApkUpSnackbarHost",
+            sheetSource.contains("ApkUpSnackbarHost(")
+        )
+        assertTrue(
+            "UpdateHistoryBottomSheet.kt must emit TextSnack messages",
+            sheetSource.contains("TextSnack(")
+        )
+        assertTrue(
+            "UpdateHistoryBottomSheet.kt must use SnackVisualType.SUCCESS and SnackVisualType.ERROR",
+            sheetSource.contains("SnackVisualType.SUCCESS") && sheetSource.contains("SnackVisualType.ERROR")
+        )
     }
 
     @Test
