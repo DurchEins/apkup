@@ -170,31 +170,26 @@ fun SupportCommunityBottomSheet(
 			verticalArrangement = Arrangement.spacedBy(16.dp)
 		) {
 			Box(modifier = Modifier.fillMaxWidth()) {
-				Row(
-					verticalAlignment = Alignment.CenterVertically,
-					horizontalArrangement = Arrangement.spacedBy(12.dp)
-				) {
-					Box(
-						modifier = Modifier
-							.size(40.dp)
-							.clip(RoundedCornerShape(12.dp))
-							.background(MaterialTheme.colorScheme.primaryContainer),
-						contentAlignment = Alignment.Center
-					) {
-						Icon(
-							imageVector = Icons.Rounded.Favorite,
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.primary,
-							modifier = Modifier.size(22.dp)
-						)
+				ModalSheetHeader(
+					title = stringResource(R.string.support_sheet_title),
+					titleColor = MaterialTheme.colorScheme.onSurface,
+					leadingIcon = {
+						Box(
+							modifier = Modifier
+								.size(40.dp)
+								.clip(RoundedCornerShape(12.dp))
+								.background(MaterialTheme.colorScheme.primaryContainer),
+							contentAlignment = Alignment.Center
+						) {
+							Icon(
+								imageVector = Icons.Rounded.Favorite,
+								contentDescription = null,
+								tint = MaterialTheme.colorScheme.primary,
+								modifier = Modifier.size(22.dp)
+							)
+						}
 					}
-					Text(
-						text = stringResource(R.string.support_sheet_title),
-						style = MaterialTheme.typography.titleLarge,
-						fontWeight = FontWeight.Bold,
-						color = MaterialTheme.colorScheme.onSurface
-					)
-				}
+				)
 				if (!isReducedMotion && heartDrift.value > 0f && heartDrift.value < 1f) {
 					val p = heartDrift.value
 					val driftAlpha = (if (p < 0.2f) p / 0.2f else 1f - ((p - 0.2f) / 0.8f)).coerceIn(0f, 1f) * 0.9f
@@ -404,9 +399,8 @@ fun SupportReminderDialog(
 			)
 		},
 		title = {
-			Text(
-				text = stringResource(R.string.support_prompt_title),
-				fontWeight = FontWeight.Bold
+			DialogTitle(
+				text = stringResource(R.string.support_prompt_title)
 			)
 		},
 		text = {

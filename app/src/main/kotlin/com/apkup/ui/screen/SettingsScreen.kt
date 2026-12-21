@@ -231,6 +231,8 @@ import com.apkup.data.ui.resolveCurrentInstallMethod
 import com.apkup.data.ui.resolveSilentInstallMethod
 import com.apkup.ui.component.ApkUpAlertDialog
 import com.apkup.ui.component.ApkUpModalBottomSheet
+import com.apkup.ui.component.DialogTitle
+import com.apkup.ui.component.ModalSheetHeader
 import com.apkup.ui.component.ApkUpSearchField
 import com.apkup.ui.component.ApkUpValidatedOutlinedTextField
 import com.apkup.ui.component.LoadingImageApp
@@ -1123,10 +1125,8 @@ private fun SettingsBackupPreviewDialogs(
 			onDismissRequest = onDismissAppWatcher,
 			paneTitle = stringResource(R.string.app_watcher_preview_title),
 			title = {
-				Text(
-					text = stringResource(R.string.app_watcher_preview_title),
-					style = MaterialTheme.typography.titleLarge,
-					fontWeight = FontWeight.Bold
+				DialogTitle(
+					text = stringResource(R.string.app_watcher_preview_title)
 				)
 			},
 			text = {
@@ -1159,10 +1159,8 @@ private fun SettingsBackupPreviewDialogs(
 			onDismissRequest = onDismissBackupDiff,
 			paneTitle = stringResource(R.string.backup_diff_detected_apkup),
 			title = {
-				Text(
-					text = stringResource(R.string.backup_diff_detected_apkup),
-					style = MaterialTheme.typography.titleLarge,
-					fontWeight = FontWeight.Bold
+				DialogTitle(
+					text = stringResource(R.string.backup_diff_detected_apkup)
 				)
 			},
 			text = {
@@ -3426,10 +3424,9 @@ private fun SettingsAboutBetaRow(viewModel: SettingsViewModel) {
 			shape = RoundedCornerShape(24.dp),
 			containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
 			title = {
-				Text(
+				DialogTitle(
 					text = stringResource(R.string.self_update_prerelease_title),
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.Bold
+					style = MaterialTheme.typography.titleMedium
 				)
 			},
 			text = {
@@ -4653,37 +4650,27 @@ private fun ApiTokenBottomSheet(
 				.padding(bottom = 28.dp),
 			verticalArrangement = Arrangement.spacedBy(14.dp)
 		) {
-			Row(
-				verticalAlignment = CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(12.dp)
-			) {
-				Box(
-					modifier = Modifier
-						.size(40.dp)
-						.clip(RoundedCornerShape(12.dp))
-						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-					contentAlignment = Alignment.Center
-				) {
-					Icon(
-						painter = painterResource(iconRes),
-						contentDescription = null,
-						tint = MaterialTheme.colorScheme.primary,
-						modifier = Modifier.size(22.dp)
-					)
+			ModalSheetHeader(
+				title = title,
+				subtitle = statusSubtitle,
+				titleStyle = MaterialTheme.typography.titleMedium,
+				leadingIcon = {
+					Box(
+						modifier = Modifier
+							.size(40.dp)
+							.clip(RoundedCornerShape(12.dp))
+							.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+						contentAlignment = Alignment.Center
+					) {
+						Icon(
+							painter = painterResource(iconRes),
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.primary,
+							modifier = Modifier.size(22.dp)
+						)
+					}
 				}
-				Column {
-					Text(
-						text = title,
-						style = MaterialTheme.typography.titleMedium,
-						fontWeight = FontWeight.Bold
-					)
-					Text(
-						text = statusSubtitle,
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-				}
-			}
+			)
 
 			Text(
 				text = description,
@@ -5045,37 +5032,27 @@ private fun ShizukuSetupBottomSheet(
 				.padding(start = 24.dp, end = 24.dp, bottom = 28.dp),
 			verticalArrangement = Arrangement.spacedBy(14.dp)
 		) {
-			Row(
-				verticalAlignment = CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(14.dp)
-			) {
-				Box(
-					modifier = Modifier
-						.size(48.dp)
-						.clip(RoundedCornerShape(14.dp))
-						.background(MaterialTheme.colorScheme.primaryContainer),
-					contentAlignment = Alignment.Center
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_shizuku),
-						contentDescription = null,
-						tint = MaterialTheme.colorScheme.onPrimaryContainer,
-						modifier = Modifier.size(24.dp)
-					)
+			ModalSheetHeader(
+				title = stringResource(R.string.shizuku_setup_title),
+				subtitle = stringResource(R.string.shizuku_setup_explanation),
+				horizontalSpacing = 14.dp,
+				leadingIcon = {
+					Box(
+						modifier = Modifier
+							.size(48.dp)
+							.clip(RoundedCornerShape(14.dp))
+							.background(MaterialTheme.colorScheme.primaryContainer),
+						contentAlignment = Alignment.Center
+					) {
+						Icon(
+							painter = painterResource(R.drawable.ic_shizuku),
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.onPrimaryContainer,
+							modifier = Modifier.size(24.dp)
+						)
+					}
 				}
-				Column(modifier = Modifier.weight(1f)) {
-					Text(
-						text = stringResource(R.string.shizuku_setup_title),
-						style = MaterialTheme.typography.titleLarge,
-						fontWeight = FontWeight.Bold
-					)
-					Text(
-						text = stringResource(R.string.shizuku_setup_explanation),
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-				}
-			}
+			)
 
 			// Prominent Reboot Notice for Non-Root Shizuku (Task 10)
 			Surface(
@@ -5259,37 +5236,27 @@ private fun RootSetupBottomSheet(
 				.padding(start = 24.dp, end = 24.dp, bottom = 28.dp),
 			verticalArrangement = Arrangement.spacedBy(14.dp)
 		) {
-			Row(
-				verticalAlignment = CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(14.dp)
-			) {
-				Box(
-					modifier = Modifier
-						.size(48.dp)
-						.clip(RoundedCornerShape(14.dp))
-						.background(MaterialTheme.colorScheme.primaryContainer),
-					contentAlignment = Alignment.Center
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_root),
-						contentDescription = null,
-						tint = MaterialTheme.colorScheme.onPrimaryContainer,
-						modifier = Modifier.size(24.dp)
-					)
+			ModalSheetHeader(
+				title = stringResource(R.string.settings_root_installer),
+				subtitle = stringResource(R.string.root_setup_sheet_desc),
+				horizontalSpacing = 14.dp,
+				leadingIcon = {
+					Box(
+						modifier = Modifier
+							.size(48.dp)
+							.clip(RoundedCornerShape(14.dp))
+							.background(MaterialTheme.colorScheme.primaryContainer),
+						contentAlignment = Alignment.Center
+					) {
+						Icon(
+							painter = painterResource(R.drawable.ic_root),
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.onPrimaryContainer,
+							modifier = Modifier.size(24.dp)
+						)
+					}
 				}
-				Column(modifier = Modifier.weight(1f)) {
-					Text(
-						text = stringResource(R.string.settings_root_installer),
-						style = MaterialTheme.typography.titleLarge,
-						fontWeight = FontWeight.Bold
-					)
-					Text(
-						text = stringResource(R.string.root_setup_sheet_desc),
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-				}
-			}
+			)
 
 			val isGranted = effectiveRootAvailable == true
 			Surface(
@@ -5654,34 +5621,27 @@ private fun IgnoredAppsAndVersionsBottomSheet(
 				.navigationBarsPadding(),
 			verticalArrangement = Arrangement.spacedBy(12.dp)
 		) {
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				verticalAlignment = CenterVertically,
-				horizontalArrangement = Arrangement.SpaceBetween
-			) {
-				Text(
-					text = stringResource(R.string.settings_ignored_combined_title),
-					style = MaterialTheme.typography.titleLarge,
-					fontWeight = FontWeight.Bold,
-					modifier = Modifier.weight(1f)
-				)
-				TextButton(
-					onClick = {
-						if (selectedTabIndex == 0 && isAddingMore) {
-							isAddingMore = false
-						} else {
-							onDismiss()
+			ModalSheetHeader(
+				title = stringResource(R.string.settings_ignored_combined_title),
+				trailingAction = {
+					TextButton(
+						onClick = {
+							if (selectedTabIndex == 0 && isAddingMore) {
+								isAddingMore = false
+							} else {
+								onDismiss()
+							}
 						}
-					}
-				) {
-					Text(
-						stringResource(
-							if (selectedTabIndex == 0 && isAddingMore) R.string.action_back
-							else R.string.shizuku_setup_close
+					) {
+						Text(
+							stringResource(
+								if (selectedTabIndex == 0 && isAddingMore) R.string.action_back
+								else R.string.shizuku_setup_close
+							)
 						)
-					)
+					}
 				}
-			}
+			)
 
 			SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
 				val tabLabels = listOf(
@@ -7091,37 +7051,27 @@ private fun AppLanguageBottomSheet(
 				.padding(bottom = 24.dp),
 			verticalArrangement = Arrangement.spacedBy(12.dp)
 		) {
-			Row(
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(12.dp)
-			) {
-				Box(
-					modifier = Modifier
-						.size(40.dp)
-						.clip(RoundedCornerShape(12.dp))
-						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-					contentAlignment = Alignment.Center
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_language),
-						contentDescription = null,
-						tint = MaterialTheme.colorScheme.primary,
-						modifier = Modifier.size(22.dp)
-					)
+			ModalSheetHeader(
+				title = stringResource(R.string.settings_language_sheet_title),
+				subtitle = stringResource(R.string.settings_language_sheet_desc),
+				titleStyle = MaterialTheme.typography.titleMedium,
+				leadingIcon = {
+					Box(
+						modifier = Modifier
+							.size(40.dp)
+							.clip(RoundedCornerShape(12.dp))
+							.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+						contentAlignment = Alignment.Center
+					) {
+						Icon(
+							painter = painterResource(R.drawable.ic_language),
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.primary,
+							modifier = Modifier.size(22.dp)
+						)
+					}
 				}
-				Column(modifier = Modifier.weight(1f)) {
-					Text(
-						text = stringResource(R.string.settings_language_sheet_title),
-						style = MaterialTheme.typography.titleMedium,
-						fontWeight = FontWeight.Bold
-					)
-					Text(
-						text = stringResource(R.string.settings_language_sheet_desc),
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-				}
-			}
+			)
 
 			ApkUpSearchField(
 				query = searchQuery,
@@ -7286,37 +7236,27 @@ internal fun ApkMirrorSettingsBottomSheet(
 				.padding(bottom = 32.dp),
 			verticalArrangement = Arrangement.spacedBy(16.dp)
 		) {
-			Row(
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(12.dp)
-			) {
-				Box(
-					modifier = Modifier
-						.size(40.dp)
-						.clip(RoundedCornerShape(12.dp))
-						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-					contentAlignment = Alignment.Center
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_apkmirror),
-						contentDescription = null,
-						tint = MaterialTheme.colorScheme.primary,
-						modifier = Modifier.size(22.dp)
-					)
+			ModalSheetHeader(
+				title = stringResource(R.string.source_apkmirror),
+				subtitle = stringResource(R.string.settings_apkmirror_direct_downloads),
+				titleStyle = MaterialTheme.typography.titleMedium,
+				leadingIcon = {
+					Box(
+						modifier = Modifier
+							.size(40.dp)
+							.clip(RoundedCornerShape(12.dp))
+							.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+						contentAlignment = Alignment.Center
+					) {
+						Icon(
+							painter = painterResource(R.drawable.ic_apkmirror),
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.primary,
+							modifier = Modifier.size(22.dp)
+						)
+					}
 				}
-				Column {
-					Text(
-						text = stringResource(R.string.source_apkmirror),
-						style = MaterialTheme.typography.titleMedium,
-						fontWeight = FontWeight.Bold
-					)
-					Text(
-						text = stringResource(R.string.settings_apkmirror_direct_downloads),
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-				}
-			}
+			)
 
 			Surface(
 				modifier = Modifier.fillMaxWidth(),
@@ -7493,7 +7433,7 @@ internal fun FDroidReposBottomSheet(
 			paneTitle = stringResource(R.string.fdroid_repo_add_title),
 			shape = RoundedCornerShape(28.dp),
 			containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-			title = { Text(stringResource(R.string.fdroid_repo_add_title)) },
+			title = { DialogTitle(text = stringResource(R.string.fdroid_repo_add_title)) },
 			text = {
 				Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 					Text(
@@ -7574,7 +7514,7 @@ internal fun FDroidReposBottomSheet(
 		ApkUpAlertDialog(
 			onDismissRequest = { renameTargetRepo = null },
 			paneTitle = stringResource(R.string.fdroid_repo_rename_title),
-			title = { Text(stringResource(R.string.fdroid_repo_rename_title)) },
+			title = { DialogTitle(text = stringResource(R.string.fdroid_repo_rename_title)) },
 			text = {
 				OutlinedTextField(
 					value = editedName,
@@ -7645,37 +7585,27 @@ internal fun FDroidReposSheetContent(
 			.padding(bottom = 32.dp),
 		verticalArrangement = Arrangement.spacedBy(14.dp)
 	) {
-		Row(
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(12.dp)
-		) {
-			Box(
-				modifier = Modifier
-					.size(40.dp)
-					.clip(RoundedCornerShape(12.dp))
-					.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-				contentAlignment = Alignment.Center
-			) {
-				Icon(
-					painter = painterResource(R.drawable.ic_izzy),
-					contentDescription = null,
-					tint = MaterialTheme.colorScheme.primary,
-					modifier = Modifier.size(22.dp)
-				)
+		ModalSheetHeader(
+			title = stringResource(R.string.fdroid_repos_sheet_title),
+			subtitle = stringResource(R.string.fdroid_repos_sheet_desc),
+			titleStyle = MaterialTheme.typography.titleMedium,
+			leadingIcon = {
+				Box(
+					modifier = Modifier
+						.size(40.dp)
+						.clip(RoundedCornerShape(12.dp))
+						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+					contentAlignment = Alignment.Center
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_izzy),
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.primary,
+						modifier = Modifier.size(22.dp)
+					)
+				}
 			}
-			Column(modifier = Modifier.weight(1f)) {
-				Text(
-					text = stringResource(R.string.fdroid_repos_sheet_title),
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.Bold
-				)
-				Text(
-					text = stringResource(R.string.fdroid_repos_sheet_desc),
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant
-				)
-			}
-		}
+		)
 
 		// Variante 3: Smart context banner when a matching app is installed and its official repo is off
 		if (suggestions.isNotEmpty()) {
@@ -8154,24 +8084,14 @@ internal fun ObtainiumImportBottomSheet(
 				.navigationBarsPadding()
 				.imePadding()
 		) {
-			Column(
+			ModalSheetHeader(
+				title = stringResource(R.string.obtainium_import_title),
+				subtitle = stringResource(R.string.obtainium_import_subtitle, preview.totalEntries),
+				titleStyle = MaterialTheme.typography.titleMedium,
 				modifier = Modifier
-					.fillMaxWidth()
 					.padding(horizontal = 24.dp)
-					.padding(bottom = 8.dp),
-				verticalArrangement = Arrangement.spacedBy(4.dp)
-			) {
-				Text(
-					text = stringResource(R.string.obtainium_import_title),
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.Bold
-				)
-				Text(
-					text = stringResource(R.string.obtainium_import_subtitle, preview.totalEntries),
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant
-				)
-			}
+					.padding(bottom = 8.dp)
+			)
 
 			LazyColumn(
 				modifier = Modifier
