@@ -1123,4 +1123,7 @@
     <string name="install_failure_action_error_details">Error details</string>
     <string name="shizuku_step3_desc_denied">Permission was denied. Open Shizuku and enable ApkUp under Authorized applications, or request permission again.</string>
     <string name="root_setup_rechecking">Checking…</string>
+    <string name="a11y_error_banner_previous">Previous source error</string>
+    <string name="a11y_error_banner_next">Next source error</string>
+    <string name="apps_refresh_action">Refresh apps</string>
 </resources>

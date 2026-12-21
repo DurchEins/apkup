@@ -912,4 +912,7 @@
     <string name="deeplink_add_app_confirm_watch">Vigila l\'aplicació</string>
     <string name="deeplink_add_app_linked_snack">%1$s vinculada a %2$s</string>
     <string name="deeplink_add_app_watched_snack">%1$s afegida a les aplicacions vigilades</string>
+    <string name="a11y_error_banner_previous">Error de font anterior</string>
+    <string name="a11y_error_banner_next">Error de font següent</string>
+    <string name="apps_refresh_action">Actualitza les aplicacions</string>
 </resources>

@@ -984,4 +984,7 @@
     <string name="notification_auto_update_abort_root_unavailable">El acceso root (su) no está disponible. Revisa tu gestor de acceso root o abre ApkUp.</string>
     <string name="notification_auto_update_abort_low_battery" formatted="false">La batería está por debajo del 15 % y no se está cargando. Conecta un cargador e inténtalo de nuevo.</string>
     <string name="notification_auto_update_abort_low_storage">El espacio de almacenamiento disponible es inferior a 500 MB. Libera espacio antes de instalar actualizaciones.</string>
+    <string name="a11y_error_banner_previous">Error de fuente anterior</string>
+    <string name="a11y_error_banner_next">Siguiente error de fuente</string>
+    <string name="apps_refresh_action">Actualizar apps</string>
 </resources>

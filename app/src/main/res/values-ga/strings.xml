@@ -920,4 +920,7 @@
     <string name="deeplink_add_app_confirm_watch">Déan faire ar an aip</string>
     <string name="deeplink_add_app_linked_snack">Nascadh %1$s le %2$s</string>
     <string name="deeplink_add_app_watched_snack">Cuireadh %1$s le d\'aipeanna faoi fhaire</string>
+    <string name="a11y_error_banner_previous">Earráid foinse roimhe seo</string>
+    <string name="a11y_error_banner_next">An chéad earráid foinse eile</string>
+    <string name="apps_refresh_action">Athnuaigh aipeanna</string>
 </resources>

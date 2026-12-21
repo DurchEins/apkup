@@ -76,6 +76,8 @@ import com.apkup.ui.component.ApkUpWavyLinearProgressIndicator
 import com.apkup.ui.component.sourcePriorityLabel
 import com.apkup.ui.theme.ApkUpTheme
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.filled.Check
@@ -1272,9 +1274,52 @@ fun UpdatesScreenSuccess(
 			}
 		} else {
 			val pagerState = rememberPagerState(pageCount = { errorEntries.size })
+			val errorPagerScope = rememberCoroutineScope()
+			val isReducedMotion = ApkUpTheme.isReducedMotion
+			val prevErrorLabel = stringResource(R.string.a11y_error_banner_previous)
+			val nextErrorLabel = stringResource(R.string.a11y_error_banner_next)
+			val navigateErrorPage: (Int) -> Unit = { delta ->
+				resolveErrorBannerTargetPage(
+					currentPage = pagerState.currentPage,
+					delta = delta,
+					pageCount = errorEntries.size
+				)?.let { targetPage ->
+					errorPagerScope.launch {
+						if (isReducedMotion) {
+							pagerState.scrollToPage(targetPage)
+						} else {
+							pagerState.animateScrollToPage(targetPage)
+						}
+					}
+				}
+			}
 			HorizontalPager(
 				state = pagerState,
-				modifier = Modifier.fillMaxWidth()
+				modifier = Modifier
+					.fillMaxWidth()
+					.semantics {
+						val actions = buildList {
+							if (pagerState.currentPage > 0) {
+								add(
+									CustomAccessibilityAction(prevErrorLabel) {
+										navigateErrorPage(-1)
+										true
+									}
+								)
+							}
+							if (pagerState.currentPage < errorEntries.lastIndex) {
+								add(
+									CustomAccessibilityAction(nextErrorLabel) {
+										navigateErrorPage(1)
+										true
+									}
+								)
+							}
+						}
+						if (actions.isNotEmpty()) {
+							customActions = actions
+						}
+					}
 			) { page ->
 				val entry = errorEntries[page]
 				val wikiUrl = resolveWikiUrlForSourceError(entry.key, entry.value)
@@ -1284,44 +1329,87 @@ fun UpdatesScreenSuccess(
 					isGerman = isGerman,
 					fdroidRepoNames = fdroidRepoNames
 				)
+				val canGoPrevious = page > 0
+				val canGoNext = page < errorEntries.lastIndex
 				Surface(
 					onClick = { handler.openSafeHttpsUri(wikiUrl) },
 					color = MaterialTheme.colorScheme.errorContainer,
 					shape = RoundedCornerShape(24.dp),
 					modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
 				) {
-					Row(
+					Column(
 						modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(10.dp)
+						verticalArrangement = Arrangement.spacedBy(6.dp)
 					) {
-						Icon(
-							imageVector = Icons.Filled.Info,
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.onErrorContainer,
-							modifier = Modifier.size(20.dp)
-						)
-						Text(
-							text = singleBannerText,
-							color = MaterialTheme.colorScheme.onErrorContainer,
-							style = MaterialTheme.typography.labelMedium,
-							modifier = Modifier.weight(1f)
-						)
-						Column(
-							horizontalAlignment = Alignment.End,
-							verticalArrangement = Arrangement.spacedBy(4.dp)
+						Row(
+							modifier = Modifier.fillMaxWidth(),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(10.dp)
 						) {
-							Surface(
-								shape = CircleShape,
-								color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.14f)
+							Icon(
+								imageVector = Icons.Filled.Info,
+								contentDescription = null,
+								tint = MaterialTheme.colorScheme.onErrorContainer,
+								modifier = Modifier.size(20.dp)
+							)
+							Text(
+								text = singleBannerText,
+								color = MaterialTheme.colorScheme.onErrorContainer,
+								style = MaterialTheme.typography.labelMedium,
+								modifier = Modifier.weight(1f)
+							)
+						}
+						Row(
+							modifier = Modifier.fillMaxWidth(),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.SpaceBetween
+						) {
+							Row(
+								verticalAlignment = Alignment.CenterVertically,
+								horizontalArrangement = Arrangement.spacedBy(2.dp)
 							) {
-								Text(
-									text = "${page + 1}/${errorEntries.size}",
-									style = MaterialTheme.typography.labelSmall,
-									fontWeight = FontWeight.SemiBold,
-									color = MaterialTheme.colorScheme.onErrorContainer,
-									modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-								)
+								IconButton(
+									onClick = { navigateErrorPage(-1) },
+									enabled = canGoPrevious,
+									modifier = Modifier.minimumInteractiveComponentSize()
+								) {
+									Icon(
+										imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+										contentDescription = prevErrorLabel,
+										tint = if (canGoPrevious) {
+											MaterialTheme.colorScheme.onErrorContainer
+										} else {
+											MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.38f)
+										}
+									)
+								}
+								Surface(
+									shape = CircleShape,
+									color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.14f)
+								) {
+									Text(
+										text = "${page + 1}/${errorEntries.size}",
+										style = MaterialTheme.typography.labelSmall,
+										fontWeight = FontWeight.SemiBold,
+										color = MaterialTheme.colorScheme.onErrorContainer,
+										modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+									)
+								}
+								IconButton(
+									onClick = { navigateErrorPage(1) },
+									enabled = canGoNext,
+									modifier = Modifier.minimumInteractiveComponentSize()
+								) {
+									Icon(
+										imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+										contentDescription = nextErrorLabel,
+										tint = if (canGoNext) {
+											MaterialTheme.colorScheme.onErrorContainer
+										} else {
+											MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.38f)
+										}
+									)
+								}
 							}
 							Surface(
 								shape = CircleShape,
@@ -1332,7 +1420,7 @@ fun UpdatesScreenSuccess(
 									style = MaterialTheme.typography.labelSmall,
 									fontWeight = FontWeight.SemiBold,
 									color = MaterialTheme.colorScheme.onErrorContainer,
-									modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+									modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
 								)
 							}
 						}
@@ -3933,7 +4021,18 @@ private fun UpdatesList(
 	}
 }
 
+internal fun resolveErrorBannerTargetPage(
+	currentPage: Int,
+	delta: Int,
+	pageCount: Int
+): Int? {
+	if (pageCount <= 1) return null
+	val target = (currentPage + delta).coerceIn(0, pageCount - 1)
+	return target.takeIf { it != currentPage }
+}
+
 internal enum class UpdateCardMenuActionType {
+	SELECT,
 	OPEN_APP,
 	APP_INFO,
 	OPEN_EXTERNAL_SOURCE,
@@ -3954,8 +4053,13 @@ internal fun buildUpdateCardMenuActions(
 	hasLauncherIntent: Boolean,
 	hasExternalSourceLink: Boolean,
 	canUninstall: Boolean,
-	isBusy: Boolean
+	isBusy: Boolean,
+	isSelectable: Boolean = !isBusy,
+	isSelectionMode: Boolean = false
 ): List<UpdateCardMenuActionSpec> = buildList {
+	if (isSelectable && !isSelectionMode) {
+		add(UpdateCardMenuActionSpec(UpdateCardMenuActionType.SELECT, enabled = true))
+	}
 	if (!isWatchedApp && hasLauncherIntent) {
 		add(UpdateCardMenuActionSpec(UpdateCardMenuActionType.OPEN_APP, enabled = true))
 	}
@@ -4037,7 +4141,8 @@ internal fun UpdateCard(
 			.clip(cardShape)
 			.combinedClickable(
 				onClick = onSelect,
-				onLongClick = onLongPress
+				onLongClick = onLongPress,
+				onLongClickLabel = selectActionLabel
 			)
 			.semantics {
 				val actions = buildList {
@@ -4470,18 +4575,23 @@ internal fun UpdateCard(
 					hasLauncherIntent,
 					hasExternalSourceLink,
 					canUninstall,
-					isBusy
+					isBusy,
+					isSelectable,
+					isSelectionMode
 				) {
 					buildUpdateCardMenuActions(
 						isWatchedApp = isWatched,
 						hasLauncherIntent = hasLauncherIntent,
 						hasExternalSourceLink = hasExternalSourceLink,
 						canUninstall = canUninstall,
-						isBusy = isBusy
+						isBusy = isBusy,
+						isSelectable = isSelectable,
+						isSelectionMode = isSelectionMode
 					)
 				}
 				val group1 = menuActions.filter {
-					it.type == UpdateCardMenuActionType.OPEN_APP ||
+					it.type == UpdateCardMenuActionType.SELECT ||
+						it.type == UpdateCardMenuActionType.OPEN_APP ||
 						it.type == UpdateCardMenuActionType.APP_INFO ||
 						it.type == UpdateCardMenuActionType.OPEN_EXTERNAL_SOURCE ||
 						it.type == UpdateCardMenuActionType.LINK_REPO
@@ -4523,6 +4633,23 @@ internal fun UpdateCard(
 							val renderItem: @Composable (UpdateCardMenuActionSpec) -> Unit = { spec ->
 								val disabledTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
 								when (spec.type) {
+									UpdateCardMenuActionType.SELECT -> {
+										DropdownMenuItem(
+											text = { Text(stringResource(R.string.updates_select_action)) },
+											leadingIcon = {
+												Icon(
+													imageVector = Icons.Rounded.CheckCircle,
+													contentDescription = null,
+													tint = MaterialTheme.colorScheme.primary
+												)
+											},
+											enabled = spec.enabled,
+											onClick = {
+												menuExpanded = false
+												onLongPress()
+											}
+										)
+									}
 									UpdateCardMenuActionType.OPEN_APP -> {
 										DropdownMenuItem(
 											text = { Text(stringResource(R.string.apps_launch_action)) },

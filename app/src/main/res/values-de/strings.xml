@@ -1112,4 +1112,7 @@
     <string name="install_failure_action_error_details">Fehlerdetails</string>
     <string name="shizuku_step3_desc_denied">Berechtigung wurde abgelehnt. Öffne Shizuku und aktiviere ApkUp unter „Autorisierte Apps“ oder fordere die Berechtigung erneut an.</string>
     <string name="root_setup_rechecking">Prüfe…</string>
+    <string name="a11y_error_banner_previous">Vorheriger Quellenfehler</string>
+    <string name="a11y_error_banner_next">Nächster Quellenfehler</string>
+    <string name="apps_refresh_action">Apps aktualisieren</string>
 </resources>
