@@ -370,7 +370,7 @@ class TinkSecurePrefsBackend internal constructor(
             return handle.getPrimitive(RegistryConfiguration.get(), Aead::class.java)
         }
 
-        private fun migrateLegacyKryptoPrefsIfNeeded(
+        internal fun migrateLegacyKryptoPrefsIfNeeded(
             context: Context,
             targetPrefs: SharedPreferences,
             backend: TinkSecurePrefsBackend
@@ -456,7 +456,7 @@ class TinkSecurePrefsBackend internal constructor(
             SecretKeySpec(secret.encoded, "AES")
         }.getOrNull()
 
-        private fun decryptLegacyAesGcm(key: java.security.Key, base64Payload: String): String? = runCatching {
+        internal fun decryptLegacyAesGcm(key: java.security.Key, base64Payload: String): String? = runCatching {
             val data = Base64.getDecoder().decode(base64Payload)
             if (data.size <= 12) return null
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
