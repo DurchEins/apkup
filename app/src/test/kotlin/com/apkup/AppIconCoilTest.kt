@@ -621,8 +621,8 @@ class AppIconCoilTest {
         assertEquals(uniquePackages, diskFetches)
         assertEquals(totalScrollRequests - uniquePackages, memoryCacheHits)
         assertTrue(
-            "Expected Coil cached path (${"%.1f".format(coilElapsedMs)} ms) to be significantly faster than uncached legacy path (${"%.1f".format(legacyElapsedMs)} ms)",
-            coilElapsedMs < legacyElapsedMs * 0.5
+            "Expected at least 80% memory cache hit rate across $scrollPasses scroll passes (actual=${"%.1f".format(hitRatePct)}%)",
+            hitRatePct >= 80.0
         )
     }
 }

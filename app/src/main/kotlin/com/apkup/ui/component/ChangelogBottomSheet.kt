@@ -380,7 +380,7 @@ private fun ChangelogMonthAccordion(
 }
 
 @Composable
-private fun ChangelogReleaseBlock(
+internal fun ChangelogReleaseBlock(
     release: ChangelogRelease,
     isLatest: Boolean = false,
     onLinkClick: (String) -> Unit
