@@ -152,6 +152,7 @@ class UpdatesWorker(
     private val apkMirrorResolver: ApkMirrorResolver by inject()
     private val installer: SessionInstaller by inject()
     private val repoMappingManager: RepoMappingManager by inject()
+    private val rollbackBackupManager: com.apkup.util.RollbackBackupManager by inject()
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
         val progressNotification = notification.buildCheckProgressNotification()
@@ -227,7 +228,8 @@ class UpdatesWorker(
                             installer = installer,
                             notification = notification,
                             repoMappingManager = repoMappingManager,
-                            context = applicationContext
+                            context = applicationContext,
+                            rollbackBackupManager = rollbackBackupManager
                         )
                         val summary = runner.execute(notifiableUpdates)
                         scheduleAutoUpdateFollowUp(

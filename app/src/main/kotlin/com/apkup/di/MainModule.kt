@@ -395,7 +395,8 @@ val mainModule = module {
 			prefs = get(),
 			apkMirrorResolver = get(),
 			repoMappingManager = get(),
-			notificationManager = get()
+			notificationManager = get(),
+			rollbackBackupManager = get()
 		)
 	}
 

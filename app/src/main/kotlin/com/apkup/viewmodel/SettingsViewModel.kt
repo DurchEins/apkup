@@ -2137,10 +2137,13 @@ class SettingsViewModel(
 		val budgetBytes = com.apkup.util.RollbackBackupManager.budgetMbToBytes(getRollbackMaxBudgetMb())
 		val maxAgeDays = getRollbackMaxAgeDays()
 		viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-			runCatching { manager.cleanExpiredBackups(maxAgeDays = maxAgeDays, maxTotalBytes = budgetBytes) }
-			val updated = runCatching { manager.getBackupStats() }.getOrDefault(0 to 0L)
+			val result = runCatching {
+				manager.cleanExpiredBackupsWithStats(maxAgeDays = maxAgeDays, maxTotalBytes = budgetBytes)
+			}.getOrNull()
+			val updatedCount = result?.remainingCount ?: 0
+			val updatedBytes = result?.remainingBytes ?: 0L
 			kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-				onApplied?.invoke(updated.first, updated.second)
+				onApplied?.invoke(updatedCount, updatedBytes)
 			}
 		}
 	}
