@@ -23,30 +23,42 @@ import org.koin.core.context.GlobalContext
 )
 abstract class BaseApkUpAppFunctionService : AppFunctionService() {
 
-    private fun executor(): ApkUpAppFunctionExecutor =
+    internal open fun createDeniedException(message: String): AppFunctionDeniedException =
+        AppFunctionDeniedException(message)
+
+    internal open fun createInvalidArgumentException(message: String): AppFunctionInvalidArgumentException =
+        AppFunctionInvalidArgumentException(message)
+
+    internal open fun createElementNotFoundException(message: String): AppFunctionElementNotFoundException =
+        AppFunctionElementNotFoundException(message)
+
+    internal open fun createAppUnknownException(message: String): AppFunctionAppUnknownException =
+        AppFunctionAppUnknownException(message)
+
+    internal open fun resolveExecutor(): ApkUpAppFunctionExecutor =
         GlobalContext.getOrNull()?.getOrNull<ApkUpAppFunctionExecutor>()
-            ?: throw AppFunctionAppUnknownException("ApkUp service container is not initialized.")
+            ?: throw createAppUnknownException("ApkUp service container is not initialized.")
 
     private suspend inline fun <T> runGuarded(crossinline block: suspend ApkUpAppFunctionExecutor.() -> T): T {
         return try {
-            executor().block()
+            resolveExecutor().block()
         } catch (e: CancellationException) {
             throw e
         } catch (e: ApkUpAgentException) {
             when (e) {
                 is ApkUpAgentException.Denied ->
-                    throw AppFunctionDeniedException(e.message ?: "Access denied.")
+                    throw createDeniedException(e.message ?: "Access denied.")
                 is ApkUpAgentException.InvalidArgument ->
-                    throw AppFunctionInvalidArgumentException(e.message ?: "Invalid argument.")
+                    throw createInvalidArgumentException(e.message ?: "Invalid argument.")
                 is ApkUpAgentException.NotFound ->
-                    throw AppFunctionElementNotFoundException(e.message ?: "Requested item not found.")
+                    throw createElementNotFoundException(e.message ?: "Requested item not found.")
                 is ApkUpAgentException.ExecutionFailed ->
-                    throw AppFunctionAppUnknownException(e.message ?: "Operation failed.")
+                    throw createAppUnknownException(e.message ?: "Operation failed.")
             }
         } catch (e: AppFunctionException) {
             throw e
         } catch (_: Throwable) {
-            throw AppFunctionAppUnknownException("ApkUp could not complete the requested operation.")
+            throw createAppUnknownException("ApkUp could not complete the requested operation.")
         }
     }
 
