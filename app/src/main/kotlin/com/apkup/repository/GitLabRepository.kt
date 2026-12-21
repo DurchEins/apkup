@@ -19,8 +19,10 @@ import com.apkup.data.ui.isMeaningfulVersionUpgrade
 import com.apkup.prefs.Prefs
 import com.google.gson.Gson
 import com.google.gson.JsonParser
+import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -40,7 +42,6 @@ import java.io.IOException
 import java.net.URI
 import java.net.URLEncoder
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 
 class GitLabRepository(
     private val context: Context? = null,
@@ -54,13 +55,8 @@ class GitLabRepository(
         private const val BATCH_NOTIFY_SIZE = 10
         private const val MAX_CONCURRENT_REQUESTS = 4
         private const val RELEASES_PER_PAGE = 10
+        private const val CACHE_FILE_NAME = "gitlab_etag_cache.json"
     }
-
-    private data class CachedReleases(
-        val etag: String?,
-        val releases: List<GitLabReleaseDto>,
-        val timestamp: Long
-    )
 
     private enum class CheckStatus { SUCCESS, FAILED, SKIPPED }
 
@@ -70,7 +66,12 @@ class GitLabRepository(
         val failureReason: String? = null
     )
 
-    private val releaseCache = ConcurrentHashMap<String, CachedReleases>()
+    private val releaseCache = PersistentForgeReleaseCache<List<GitLabReleaseDto>>(
+        cacheFileProvider = { (cacheDirectory ?: context?.cacheDir)?.let { File(it, CACHE_FILE_NAME) } },
+        gson = gson,
+        valueType = object : TypeToken<List<GitLabReleaseDto>>() {}.type,
+        isValueValid = { list -> list.none { @Suppress("SENSELESS_COMPARISON") it == null } }
+    )
     private val preReleasePolicy = PreReleasePolicy(prefs)
 
     fun updates(
@@ -79,6 +80,9 @@ class GitLabRepository(
         awaitHarvestReady: (suspend () -> Unit)? = null
     ): Flow<SourceUpdateResult<AppUpdate>> = flow {
         val startedAt = SystemClock.elapsedRealtime()
+        releaseCache.ensureLoaded()
+
+        try {
 
         suspend fun checkMappedApps(
             mappedEntries: List<Pair<AppInstalled, RepoBinding>>
@@ -271,6 +275,11 @@ class GitLabRepository(
                 failureSummary = if (failedRequests > 0) (firstFailureReason ?: "GitLab request failed") else null
             )
         )
+        } finally {
+            withContext(NonCancellable) {
+                releaseCache.persistIfDirty()
+            }
+        }
     }.catch { error ->
         if (error is CancellationException) throw error
         Log.e("GitLabRepository", "GitLab update check failed (${error.javaClass.simpleName})")
@@ -526,8 +535,9 @@ class GitLabRepository(
             .addQueryParameter("per_page", RELEASES_PER_PAGE.toString())
             .build()
 
+        releaseCache.ensureLoaded()
         val cacheKey = "$host${configuredPort?.let { ":$it" }.orEmpty()}/$normalizedRepo"
-        val cached = releaseCache[cacheKey]
+        val cached = releaseCache.get(cacheKey)
 
         val requestBuilder = Request.Builder()
             .url(url)
@@ -557,7 +567,7 @@ class GitLabRepository(
             }
 
             if (response.code == 304 && cached != null) {
-                return@withContext cached.releases
+                return@withContext cached.value
             }
 
             if (response.code == 401) {
@@ -572,7 +582,7 @@ class GitLabRepository(
                         cooldownDurationMillis = cooldownMs
                     )
                 }
-                if (cached != null) return@withContext cached.releases
+                if (cached != null) return@withContext cached.value
                 throw IOException("HTTP ${response.code} (GitLab API rate limit)")
             }
 
@@ -587,7 +597,7 @@ class GitLabRepository(
             val etag = response.header("ETag")
             val parsedReleases = parseReleasesJson(response.body.charStream())
             if (parsedReleases.isNotEmpty() || etag != null) {
-                releaseCache[cacheKey] = CachedReleases(etag, parsedReleases, System.currentTimeMillis())
+                releaseCache.put(cacheKey, etag, parsedReleases)
             }
             parsedReleases
         }
