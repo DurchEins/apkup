@@ -11,7 +11,7 @@
     "check:channels": "node scripts/check-release-channels.mjs"
   },
   "dependencies": {
-    "astro": "^7.5.0",
+    "astro": "^7.5.2",
     "qrcode-generator": "^2.0.4"
   },
   "overrides": {
