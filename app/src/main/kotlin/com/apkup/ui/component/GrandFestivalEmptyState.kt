@@ -83,44 +83,6 @@ fun GrandFestivalEmptyState(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val infiniteTransition = rememberInfiniteTransition(label = "grand_festival_particles")
-
-    // Continuous loop progression 0f..1f (period 4500ms)
-    val loopProgress = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "loopProgress"
-    )
-
-    // Secondary burst pulse 0f..1f (period 2200ms)
-    val burstPulse = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "burstPulse"
-    )
-
-    // Pre-calculated confetti particles for consistent 60fps rendering
-    val confettiList = remember {
-        List(42) { index ->
-            ConfettiSpec(
-                relX = ((index * 37) % 100) / 100f,
-                initialRelY = ((index * 53) % 100) / 100f,
-                speed = 0.7f + ((index % 5) * 0.15f),
-                size = 7f + ((index % 4) * 3f),
-                color = CelebrationPalette[index % CelebrationPalette.size],
-                waveOffset = (index * 0.8f),
-                rotationSpeed = if (index % 2 == 0) 360f else -360f
-            )
-        }
-    }
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
@@ -131,44 +93,83 @@ fun GrandFestivalEmptyState(
 
         // 1. Edge-to-Edge Ambient Particle Canvas (respecting reduced motion)
         if (!ApkUpTheme.isReducedMotion) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val progress = loopProgress.value
-            val pulse = burstPulse.value
+            val infiniteTransition = rememberInfiniteTransition(label = "grand_festival_particles")
 
-            // Fireworks explosions in background
-            drawFireworkBurst(
-                center = Offset(widthPx * 0.22f, heightPx * 0.22f),
-                pulse = (pulse + 0.15f) % 1f,
-                palette = CelebrationPalette
-            )
-            drawFireworkBurst(
-                center = Offset(widthPx * 0.78f, heightPx * 0.18f),
-                pulse = (pulse + 0.65f) % 1f,
-                palette = CelebrationPalette
-            )
-            drawFireworkBurst(
-                center = Offset(widthPx * 0.50f, heightPx * 0.32f),
-                pulse = pulse,
-                palette = CelebrationPalette
+            // Continuous loop progression 0f..1f (period 4500ms)
+            val loopProgress = infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 4500, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "loopProgress"
             )
 
-            // Confetti rain fluttering down
-            confettiList.forEach { conf ->
-                val currentY = ((conf.initialRelY + progress * conf.speed) % 1.15f) * heightPx - (heightPx * 0.05f)
-                val waveX = sin((progress * 4f * PI.toFloat()) + conf.waveOffset) * 24f
-                val currentX = (conf.relX * widthPx + waveX).coerceIn(0f, widthPx)
-                val rotation = (progress * conf.rotationSpeed) % 360f
+            // Secondary burst pulse 0f..1f (period 2200ms)
+            val burstPulse = infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 2200, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "burstPulse"
+            )
 
-                rotate(rotation, pivot = Offset(currentX, currentY)) {
-                    drawRoundRect(
-                        color = conf.color.copy(alpha = 0.82f),
-                        topLeft = Offset(currentX - conf.size / 2f, currentY - conf.size / 4f),
-                        size = Size(conf.size, conf.size * 0.55f),
-                        cornerRadius = CornerRadius(2.5f, 2.5f)
+            // Pre-calculated confetti particles for consistent 60fps rendering
+            val confettiList = remember {
+                List(42) { index ->
+                    ConfettiSpec(
+                        relX = ((index * 37) % 100) / 100f,
+                        initialRelY = ((index * 53) % 100) / 100f,
+                        speed = 0.7f + ((index % 5) * 0.15f),
+                        size = 7f + ((index % 4) * 3f),
+                        color = CelebrationPalette[index % CelebrationPalette.size],
+                        waveOffset = (index * 0.8f),
+                        rotationSpeed = if (index % 2 == 0) 360f else -360f
                     )
                 }
             }
-        }
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val progress = loopProgress.value
+                val pulse = burstPulse.value
+
+                // Fireworks explosions in background
+                drawFireworkBurst(
+                    center = Offset(widthPx * 0.22f, heightPx * 0.22f),
+                    pulse = (pulse + 0.15f) % 1f,
+                    palette = CelebrationPalette
+                )
+                drawFireworkBurst(
+                    center = Offset(widthPx * 0.78f, heightPx * 0.18f),
+                    pulse = (pulse + 0.65f) % 1f,
+                    palette = CelebrationPalette
+                )
+                drawFireworkBurst(
+                    center = Offset(widthPx * 0.50f, heightPx * 0.32f),
+                    pulse = pulse,
+                    palette = CelebrationPalette
+                )
+
+                // Confetti rain fluttering down
+                confettiList.forEach { conf ->
+                    val currentY = ((conf.initialRelY + progress * conf.speed) % 1.15f) * heightPx - (heightPx * 0.05f)
+                    val waveX = sin((progress * 4f * PI.toFloat()) + conf.waveOffset) * 24f
+                    val currentX = (conf.relX * widthPx + waveX).coerceIn(0f, widthPx)
+                    val rotation = (progress * conf.rotationSpeed) % 360f
+
+                    rotate(rotation, pivot = Offset(currentX, currentY)) {
+                        drawRoundRect(
+                            color = conf.color.copy(alpha = 0.82f),
+                            topLeft = Offset(currentX - conf.size / 2f, currentY - conf.size / 4f),
+                            size = Size(conf.size, conf.size * 0.55f),
+                            cornerRadius = CornerRadius(2.5f, 2.5f)
+                        )
+                    }
+                }
+            }
         }
 
         // 2. Centered Frosted Readability Glass Plate

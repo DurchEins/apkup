@@ -3022,16 +3022,20 @@ private fun SettingsAboutHeroCard(snackBar: SnackBar) {
 				label = "AboutEasterEggTransform"
 			) { active ->
 				if (active) {
-					val infiniteTransition = rememberInfiniteTransition(label = "HeartbeatPillPulse")
-					val pulseScale by infiniteTransition.animateFloat(
-						initialValue = 1.0f,
-						targetValue = 1.06f,
-						animationSpec = infiniteRepeatable(
-							animation = tween(650, easing = FastOutSlowInEasing),
-							repeatMode = RepeatMode.Reverse
-						),
-						label = "HeartbeatPillScale"
-					)
+					val pulseScale = if (!ApkUpTheme.isReducedMotion) {
+						val infiniteTransition = rememberInfiniteTransition(label = "HeartbeatPillPulse")
+						infiniteTransition.animateFloat(
+							initialValue = 1.0f,
+							targetValue = 1.06f,
+							animationSpec = infiniteRepeatable(
+								animation = tween(650, easing = FastOutSlowInEasing),
+								repeatMode = RepeatMode.Reverse
+							),
+							label = "HeartbeatPillScale"
+						).value
+					} else {
+						1.0f
+					}
 					Surface(
 						shape = RoundedCornerShape(50),
 						color = MaterialTheme.colorScheme.primaryContainer,
@@ -3171,16 +3175,20 @@ private fun SettingsAboutUpdateBentoGrid(
 					) { iconState ->
 						when (iconState) {
 							1 -> {
-								val spinTransition = rememberInfiniteTransition(label = "SelfUpdateRefreshSpin")
-								val rotation by spinTransition.animateFloat(
-									initialValue = 0f,
-									targetValue = 360f,
-									animationSpec = infiniteRepeatable(
-										animation = tween(durationMillis = 850, easing = LinearEasing),
-										repeatMode = RepeatMode.Restart
-									),
-									label = "SelfUpdateRotationAngle"
-								)
+								val rotation = if (!ApkUpTheme.isReducedMotion) {
+									val spinTransition = rememberInfiniteTransition(label = "SelfUpdateRefreshSpin")
+									spinTransition.animateFloat(
+										initialValue = 0f,
+										targetValue = 360f,
+										animationSpec = infiniteRepeatable(
+											animation = tween(durationMillis = 850, easing = LinearEasing),
+											repeatMode = RepeatMode.Restart
+										),
+										label = "SelfUpdateRotationAngle"
+									).value
+								} else {
+									0f
+								}
 								Icon(
 									painter = painterResource(R.drawable.ic_refresh),
 									contentDescription = null,
