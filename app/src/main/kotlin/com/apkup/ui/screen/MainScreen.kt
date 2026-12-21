@@ -51,6 +51,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -59,7 +60,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -96,9 +99,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -1169,77 +1174,111 @@ fun ApkUpSnackbarHost(
         hostState = hostState,
         modifier = modifier
     ) { snackbarData ->
+        val showDismissAction = snackbarData.visuals.withDismissAction
+        val actionLabel = snackbarData.visuals.actionLabel
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { liveRegion = LiveRegionMode.Polite },
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 6.dp,
             shadowElevation = 10.dp,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(
+                        start = 14.dp,
+                        end = if (showDismissAction) 6.dp else 14.dp,
+                        top = 12.dp,
+                        bottom = if (!actionLabel.isNullOrBlank()) 6.dp else 12.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                val visualType = (snackbarData.visuals as? TextSnack)?.visualType ?: SnackVisualType.INFO
-                val extendedColors = ApkUpTheme.colors
-                val (badgeBg, badgeTint, badgeIcon) = when (visualType) {
-                    SnackVisualType.SUCCESS -> Triple(
-                        extendedColors.successContainer,
-                        extendedColors.success,
-                        Icons.Default.Check
-                    )
-                    SnackVisualType.WARNING -> Triple(
-                        extendedColors.warningContainer,
-                        extendedColors.warning,
-                        Icons.Default.Warning
-                    )
-                    SnackVisualType.ERROR -> Triple(
-                        MaterialTheme.colorScheme.errorContainer,
-                        MaterialTheme.colorScheme.error,
-                        Icons.Default.Warning
-                    )
-                    SnackVisualType.INFO -> Triple(
-                        extendedColors.infoContainer,
-                        extendedColors.info,
-                        Icons.Default.Info
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(badgeBg),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        imageVector = badgeIcon,
-                        contentDescription = null,
-                        tint = badgeTint,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Text(
-                    text = snackbarData.visuals.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-                val actionLabel = snackbarData.visuals.actionLabel
-                if (!actionLabel.isNullOrBlank()) {
-                    TextButton(onClick = { snackbarData.performAction() }) {
-                        Text(
-                            text = actionLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                    val visualType = (snackbarData.visuals as? TextSnack)?.visualType ?: SnackVisualType.INFO
+                    val extendedColors = ApkUpTheme.colors
+                    val (badgeBg, badgeTint, badgeIcon) = when (visualType) {
+                        SnackVisualType.SUCCESS -> Triple(
+                            extendedColors.successContainer,
+                            extendedColors.success,
+                            Icons.Default.Check
                         )
+                        SnackVisualType.WARNING -> Triple(
+                            extendedColors.warningContainer,
+                            extendedColors.warning,
+                            Icons.Default.Warning
+                        )
+                        SnackVisualType.ERROR -> Triple(
+                            MaterialTheme.colorScheme.errorContainer,
+                            MaterialTheme.colorScheme.error,
+                            Icons.Default.Warning
+                        )
+                        SnackVisualType.INFO -> Triple(
+                            extendedColors.infoContainer,
+                            extendedColors.info,
+                            Icons.Default.Info
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(badgeBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = badgeIcon,
+                            contentDescription = null,
+                            tint = badgeTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Text(
+                        text = snackbarData.visuals.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (showDismissAction) {
+                        IconButton(
+                            onClick = { snackbarData.dismiss() },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.a11y_close_action),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+                if (!actionLabel.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = if (showDismissAction) 8.dp else 0.dp),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = { snackbarData.performAction() },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text(
+                                text = actionLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }

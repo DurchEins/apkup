@@ -1,7 +1,6 @@
 package com.apkup.ui.component
 
 import android.content.Intent
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
@@ -24,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,6 +79,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.apkup.R
+import com.apkup.data.snack.SnackVisualType
+import com.apkup.data.snack.TextSnack
+import com.apkup.ui.screen.ApkUpSnackbarHost
 import com.apkup.ui.theme.ApkUpTheme
 import com.apkup.data.ui.ApkMirrorSource
 import com.apkup.data.ui.CodebergSource
@@ -114,6 +118,19 @@ fun UpdateHistoryBottomSheet(
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
+    val sheetSnackbarHostState = remember { SnackbarHostState() }
+    val showSheetSnack: (String, SnackVisualType) -> Unit = { message, visualType ->
+        scope.launch {
+            sheetSnackbarHostState.currentSnackbarData?.dismiss()
+            sheetSnackbarHostState.showSnackbar(
+                TextSnack(
+                    message = message,
+                    visualType = visualType,
+                    withDismissAction = true
+                )
+            )
+        }
+    }
     val rollbackManager = remember(context) { com.apkup.util.RollbackBackupManager(context) }
     var selectedRollbackPair by remember { mutableStateOf<Pair<String, com.apkup.util.RollbackBackupMeta>?>(null) }
     var rollbackStatusHint by remember { mutableStateOf<String?>(null) }
@@ -132,11 +149,15 @@ fun UpdateHistoryBottomSheet(
                         } ?: error("Output stream unavailable")
                     }.isSuccess
                 }
-                Toast.makeText(
-                    context,
-                    resources.getString(if (ok) R.string.apk_save_success else R.string.apk_save_error, destUri.lastPathSegment ?: "CSV"),
-                    Toast.LENGTH_SHORT
-                ).show()
+                val snackMessage = if (ok) {
+                    resources.getString(R.string.apk_save_success, destUri.lastPathSegment ?: "CSV")
+                } else {
+                    resources.getString(R.string.apk_save_error)
+                }
+                showSheetSnack(
+                    snackMessage,
+                    if (ok) SnackVisualType.SUCCESS else SnackVisualType.ERROR
+                )
             }
         }
     }
@@ -153,11 +174,15 @@ fun UpdateHistoryBottomSheet(
                         } ?: error("Output stream unavailable")
                     }.isSuccess
                 }
-                Toast.makeText(
-                    context,
-                    resources.getString(if (ok) R.string.apk_save_success else R.string.apk_save_error, destUri.lastPathSegment ?: "Markdown"),
-                    Toast.LENGTH_SHORT
-                ).show()
+                val snackMessage = if (ok) {
+                    resources.getString(R.string.apk_save_success, destUri.lastPathSegment ?: "Markdown")
+                } else {
+                    resources.getString(R.string.apk_save_error)
+                }
+                showSheetSnack(
+                    snackMessage,
+                    if (ok) SnackVisualType.SUCCESS else SnackVisualType.ERROR
+                )
             }
         }
     }
@@ -196,12 +221,15 @@ fun UpdateHistoryBottomSheet(
         if (destUri != null && pkg != null) {
             scope.launch {
                 val ok = rollbackManager.exportBackupToUriAsync(pkg, destUri)
-                val toastText = if (ok) {
+                val snackMessage = if (ok) {
                     resources.getString(R.string.apk_save_success, destUri.lastPathSegment ?: "APK")
                 } else {
                     resources.getString(R.string.apk_save_error)
                 }
-                Toast.makeText(context, toastText, Toast.LENGTH_SHORT).show()
+                showSheetSnack(
+                    snackMessage,
+                    if (ok) SnackVisualType.SUCCESS else SnackVisualType.ERROR
+                )
             }
         }
     }
@@ -217,12 +245,13 @@ fun UpdateHistoryBottomSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -554,6 +583,14 @@ fun UpdateHistoryBottomSheet(
                     Text(stringResource(R.string.a11y_close_action))
                 }
             }
+            }
+            ApkUpSnackbarHost(
+                hostState = sheetSnackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .widthIn(max = 460.dp)
+            )
         }
     }
 
@@ -667,12 +704,11 @@ fun UpdateHistoryBottomSheet(
                                     }
                                     val res = updatesViewModel.executeRollback(meta.packageName, target, cleanReinstallWithRoot = false)
                                     if (res.success) {
-                                        Toast.makeText(
-                                            context,
-                                            resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
                                         selectedRollbackPair = null
+                                        showSheetSnack(
+                                            resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
+                                            SnackVisualType.SUCCESS
+                                        )
                                     } else {
                                         rollbackStatusHint = resources.getString(R.string.rollback_failed_root_hint)
                                     }
@@ -692,12 +728,11 @@ fun UpdateHistoryBottomSheet(
                                     }
                                     val res = updatesViewModel.executeRollback(meta.packageName, target, cleanReinstallWithRoot = true)
                                     if (res.success) {
-                                        Toast.makeText(
-                                            context,
-                                            resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
                                         selectedRollbackPair = null
+                                        showSheetSnack(
+                                            resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
+                                            SnackVisualType.SUCCESS
+                                        )
                                     } else {
                                         rollbackStatusHint = res.details.takeIf { it.isNotBlank() }
                                             ?: resources.getString(R.string.rollback_failed_generic)
@@ -746,12 +781,11 @@ fun UpdateHistoryBottomSheet(
                                                 )
                                             },
                                             onSuccess = {
-                                                Toast.makeText(
-                                                    context,
-                                                    resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
                                                 selectedRollbackPair = null
+                                                showSheetSnack(
+                                                    resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
+                                                    SnackVisualType.SUCCESS
+                                                )
                                             },
                                             onFailure = { details ->
                                                 rollbackStatusHint = details
