@@ -908,4 +908,7 @@
     <string name="deeplink_add_app_confirm_watch">Seuraa sovellusta</string>
     <string name="deeplink_add_app_linked_snack">Yhdistettiin %1$s lähteeseen %2$s</string>
     <string name="deeplink_add_app_watched_snack">%1$s lisättiin seurattuihin sovelluksiin</string>
+    <string name="a11y_error_banner_previous">Edellinen lähdevirhe</string>
+    <string name="a11y_error_banner_next">Seuraava lähdevirhe</string>
+    <string name="apps_refresh_action">Päivitä sovellukset</string>
 </resources>

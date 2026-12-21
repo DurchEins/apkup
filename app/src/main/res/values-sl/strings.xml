@@ -917,4 +917,7 @@
     <string name="deeplink_add_app_confirm_watch">Opazuj aplikacijo</string>
     <string name="deeplink_add_app_linked_snack">%1$s povezana z %2$s</string>
     <string name="deeplink_add_app_watched_snack">%1$s dodana med opazovane aplikacije</string>
+    <string name="a11y_error_banner_previous">Prejšnja napaka vira</string>
+    <string name="a11y_error_banner_next">Naslednja napaka vira</string>
+    <string name="apps_refresh_action">Osveži aplikacije</string>
 </resources>

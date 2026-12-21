@@ -908,4 +908,7 @@
     <string name="deeplink_add_app_confirm_watch">Παρακολούθηση εφαρμογής</string>
     <string name="deeplink_add_app_linked_snack">Συνδέθηκε το %1$s με %2$s</string>
     <string name="deeplink_add_app_watched_snack">Προστέθηκε το %1$s στις παρακολουθούμενες εφαρμογές</string>
+    <string name="a11y_error_banner_previous">Προηγούμενο σφάλμα πηγής</string>
+    <string name="a11y_error_banner_next">Επόμενο σφάλμα πηγής</string>
+    <string name="apps_refresh_action">Ανανέωση εφαρμογών</string>
 </resources>

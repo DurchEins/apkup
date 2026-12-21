@@ -250,6 +250,9 @@ class AccessibilityAuditTest {
             "a11y_version_to",
             "updates_select_action",
             "a11y_selected_label",
+            "a11y_error_banner_previous",
+            "a11y_error_banner_next",
+            "apps_refresh_action",
             "settings_language_title",
             "settings_language_system",
             "settings_language_system_desc",
@@ -588,6 +591,87 @@ class AccessibilityAuditTest {
         assertTrue(
             "UpdateHistoryBottomSheet.kt must use SnackVisualType.SUCCESS and SnackVisualType.ERROR",
             sheetSource.contains("SnackVisualType.SUCCESS") && sheetSource.contains("SnackVisualType.ERROR")
+        )
+    }
+
+    @Test
+    fun `resolveReducedMotion honors ANIMATOR_DURATION_SCALE and accessibleUi override`() {
+        assertTrue(
+            "ANIMATOR_DURATION_SCALE == 0f must enable reduced motion",
+            com.apkup.ui.theme.resolveReducedMotion(animatorDurationScale = 0f, accessibleUi = false)
+        )
+        assertFalse(
+            "ANIMATOR_DURATION_SCALE == 1f without accessibleUi must allow motion",
+            com.apkup.ui.theme.resolveReducedMotion(animatorDurationScale = 1f, accessibleUi = false)
+        )
+        assertFalse(
+            "ANIMATOR_DURATION_SCALE == 0.5f without accessibleUi must allow motion",
+            com.apkup.ui.theme.resolveReducedMotion(animatorDurationScale = 0.5f, accessibleUi = false)
+        )
+        assertTrue(
+            "accessibleUi == true must force reduced motion even when ANIMATOR_DURATION_SCALE == 1f",
+            com.apkup.ui.theme.resolveReducedMotion(animatorDurationScale = 1f, accessibleUi = true)
+        )
+        assertTrue(
+            "accessibleUi == true with ANIMATOR_DURATION_SCALE == 0f must remain reduced motion",
+            com.apkup.ui.theme.resolveReducedMotion(animatorDurationScale = 0f, accessibleUi = true)
+        )
+    }
+
+    private fun locateKotlinMainRoot(): File =
+        sequenceOf(File("src/main/kotlin"), File("app/src/main/kotlin"))
+            .firstOrNull { it.isDirectory }
+            ?: error("Could not locate Android Kotlin main source directory")
+
+    @Test
+    fun `All rememberInfiniteTransition call sites are guarded by isReducedMotion and Theme observes ANIMATOR_DURATION_SCALE reactively`() {
+        val kotlinRoot = locateKotlinMainRoot()
+        val unguardedSites = mutableListOf<String>()
+        var totalCallSites = 0
+
+        kotlinRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .forEach { file ->
+                val lines = file.readLines()
+                lines.forEachIndexed { index, line ->
+                    val trimmed = line.trim()
+                    if (
+                        !trimmed.startsWith("import ") &&
+                        !trimmed.startsWith("//") &&
+                        !trimmed.startsWith("*") &&
+                        trimmed.contains("rememberInfiniteTransition(")
+                    ) {
+                        totalCallSites++
+                        val windowStart = max(0, index - 25)
+                        val precedingContext = lines.subList(windowStart, index).joinToString("\n")
+                        if (!precedingContext.contains("isReducedMotion")) {
+                            val relativePath = file.relativeTo(kotlinRoot).path
+                            unguardedSites.add("$relativePath:${index + 1}: $trimmed")
+                        }
+                    }
+                }
+            }
+
+        assertTrue("Expected at least one rememberInfiniteTransition call site to audit", totalCallSites > 0)
+        assertTrue(
+            "Found rememberInfiniteTransition call site(s) without preceding isReducedMotion guard:\n${unguardedSites.joinToString("\n")}",
+            unguardedSites.isEmpty()
+        )
+
+        val themeSource = File(kotlinRoot, "com/apkup/ui/theme/Theme.kt").readText()
+        assertTrue(
+            "Theme.kt must observe Settings.Global.ANIMATOR_DURATION_SCALE via ContentObserver",
+            themeSource.contains("ContentObserver") && themeSource.contains("ANIMATOR_DURATION_SCALE")
+        )
+        assertTrue(
+            "Theme.kt must register and unregister the ContentObserver inside DisposableEffect",
+            themeSource.contains("DisposableEffect") &&
+                themeSource.contains("registerContentObserver") &&
+                themeSource.contains("unregisterContentObserver")
+        )
+        assertTrue(
+            "Theme.kt must skip ContentObserver registration in preview edit mode",
+            themeSource.contains("isInEditMode")
         )
     }
 }

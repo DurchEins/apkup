@@ -909,4 +909,7 @@
     <string name="deeplink_add_app_confirm_watch">Uygulamayı izle</string>
     <string name="deeplink_add_app_linked_snack">%1$s, %2$s ile bağlandı</string>
     <string name="deeplink_add_app_watched_snack">%1$s izlenen uygulamalarınıza eklendi</string>
+    <string name="a11y_error_banner_previous">Önceki kaynak hatası</string>
+    <string name="a11y_error_banner_next">Sonraki kaynak hatası</string>
+    <string name="apps_refresh_action">Uygulamaları yenile</string>
 </resources>

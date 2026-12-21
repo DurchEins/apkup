@@ -909,4 +909,7 @@
     <string name="deeplink_add_app_confirm_watch">Vakta forrit</string>
     <string name="deeplink_add_app_linked_snack">%1$s tengt við %2$s</string>
     <string name="deeplink_add_app_watched_snack">%1$s bætt við vöktuð forrit</string>
+    <string name="a11y_error_banner_previous">Fyrri upprunavilla</string>
+    <string name="a11y_error_banner_next">Næsta upprunavilla</string>
+    <string name="apps_refresh_action">Endurhlaða forrit</string>
 </resources>

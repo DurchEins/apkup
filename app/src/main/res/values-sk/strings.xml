@@ -917,4 +917,7 @@
     <string name="deeplink_add_app_confirm_watch">Sledovať aplikáciu</string>
     <string name="deeplink_add_app_linked_snack">%1$s prepojená s %2$s</string>
     <string name="deeplink_add_app_watched_snack">%1$s pridaná medzi sledované aplikácie</string>
+    <string name="a11y_error_banner_previous">Predchádzajúca chyba zdroja</string>
+    <string name="a11y_error_banner_next">Ďalšia chyba zdroja</string>
+    <string name="apps_refresh_action">Obnoviť aplikácie</string>
 </resources>

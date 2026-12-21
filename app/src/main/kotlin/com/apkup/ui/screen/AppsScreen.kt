@@ -193,6 +193,7 @@ import com.apkup.ui.component.CollapsibleScrollHeader
 import com.apkup.ui.component.LinkRepoDialog
 import com.apkup.ui.theme.ApkUpTheme
 import com.apkup.ui.component.PinAppSourceBottomSheet
+import com.apkup.ui.component.RefreshIcon
 import com.apkup.ui.component.sourcePriorityLabel
 import com.apkup.ui.component.LoadingGrid
 import com.apkup.ui.component.LoadingImageApp
@@ -472,7 +473,8 @@ fun AppsScreenSuccess(
 		onSortOrderChange = { newOrder ->
 			sortOrder = newOrder
 			viewModel.setAppsSortOrder(newOrder)
-		}
+		},
+		onRefresh = { viewModel.refresh() }
 	)
 
 	// 2. Docked Search Bar
@@ -3283,144 +3285,224 @@ fun AppsTopBar(
 	watchAddedEasterEggTick: Int = 0,
 	onShareApps: (() -> Unit)? = null,
 	sortOrder: AppsSortOrder = AppsSortOrder.NAME_ASC,
-	onSortOrderChange: ((AppsSortOrder) -> Unit)? = null
-) = TopAppBar(
-	title = {
-		Row(
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(8.dp)
-		) {
-			Text(
-				text = stringResource(R.string.tab_apps),
-				style = MaterialTheme.typography.headlineMedium,
-				fontWeight = FontWeight.Bold,
-				modifier = Modifier.semantics { heading() }
-			)
-			if (totalCount != null) {
-				Surface(
-					shape = CircleShape,
-					color = MaterialTheme.colorScheme.primaryContainer
-				) {
-					Text(
-						text = totalCount.toString(),
-						modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-						style = MaterialTheme.typography.labelMedium,
-						fontWeight = FontWeight.Bold,
-						color = MaterialTheme.colorScheme.onPrimaryContainer
-					)
-				}
-			}
-		}
-	},
-	colors = TopAppBarDefaults.topAppBarColors(
-		containerColor = MaterialTheme.colorScheme.background,
-		scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
-	),
-	windowInsets = WindowInsets(0),
-	actions = {
-		if (onShareApps != null) {
-			IconButton(onClick = onShareApps) {
-				Icon(
-					imageVector = Icons.Filled.Share,
-					contentDescription = stringResource(R.string.apps_share_list_action),
-					tint = MaterialTheme.colorScheme.onSurfaceVariant
+	onSortOrderChange: ((AppsSortOrder) -> Unit)? = null,
+	onRefresh: (() -> Unit)? = null
+) {
+	val configuration = LocalConfiguration.current
+	val collapseSecondaryActions =
+		(configuration.screenWidthDp < 420 || configuration.fontScale >= 1.15f) &&
+			(onShareApps != null || onAddWatchApp != null) &&
+			onRefresh != null
+
+	TopAppBar(
+		title = {
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				Text(
+					text = stringResource(R.string.tab_apps),
+					style = MaterialTheme.typography.headlineMedium,
+					fontWeight = FontWeight.Bold,
+					maxLines = 1,
+					softWrap = false,
+					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier
+						.weight(1f, fill = false)
+						.semantics { heading() }
 				)
-			}
-		}
-		if (onAddWatchApp != null) {
-			IconButton(onClick = onAddWatchApp) {
-				com.apkup.ui.component.WatchAddEyeIcon(
-					tint = MaterialTheme.colorScheme.onSurfaceVariant,
-					accentTint = MaterialTheme.colorScheme.primary,
-					watchAddedTick = watchAddedEasterEggTick,
-					contentDescription = stringResource(R.string.apps_watch_add_action),
-					modifier = Modifier.size(24.dp)
-				)
-			}
-		}
-		if (onToggleSearch != null) {
-			IconButton(onClick = onToggleSearch) {
-				Icon(
-					imageVector = if (searchExpanded) Icons.Filled.Clear else Icons.Filled.Search,
-					contentDescription = stringResource(
-						if (searchExpanded) R.string.a11y_close_search else R.string.apps_search_placeholder
-					)
-				)
-			}
-		}
-		if (onSortOrderChange != null) {
-			var sortMenuExpanded by remember { mutableStateOf(false) }
-			Box {
-				IconButton(onClick = { sortMenuExpanded = true }) {
-					Icon(
-						imageVector = Icons.AutoMirrored.Rounded.Sort,
-						contentDescription = stringResource(R.string.apps_sort_action),
-						tint = if (sortOrder != AppsSortOrder.NAME_ASC) {
-							MaterialTheme.colorScheme.primary
-						} else {
-							MaterialTheme.colorScheme.onSurfaceVariant
-						}
-					)
-				}
-				DropdownMenu(
-					expanded = sortMenuExpanded,
-					onDismissRequest = { sortMenuExpanded = false },
-					shape = RoundedCornerShape(18.dp),
-					containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-				) {
-					listOf(
-						AppsSortOrder.NAME_ASC to R.string.apps_sort_name_asc,
-						AppsSortOrder.NAME_DESC to R.string.apps_sort_name_desc,
-						AppsSortOrder.SOURCE to R.string.apps_sort_source,
-						AppsSortOrder.LAST_UPDATED to R.string.apps_sort_recent
-					).forEach { (option, labelRes) ->
-						DropdownMenuItem(
-							text = {
-								Text(
-									text = stringResource(labelRes),
-									fontWeight = if (sortOrder == option) FontWeight.SemiBold else FontWeight.Normal,
-									color = if (sortOrder == option) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-								)
-							},
-							trailingIcon = {
-								if (sortOrder == option) {
-									Icon(
-										imageVector = Icons.Filled.Check,
-										contentDescription = null,
-										tint = MaterialTheme.colorScheme.primary,
-										modifier = Modifier.size(18.dp)
-									)
-								}
-							},
-							onClick = {
-								onSortOrderChange(option)
-								sortMenuExpanded = false
-							}
+				if (totalCount != null) {
+					Surface(
+						shape = CircleShape,
+						color = MaterialTheme.colorScheme.primaryContainer
+					) {
+						Text(
+							text = totalCount.toString(),
+							modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+							style = MaterialTheme.typography.labelMedium,
+							fontWeight = FontWeight.Bold,
+							color = MaterialTheme.colorScheme.onPrimaryContainer
 						)
 					}
 				}
 			}
+		},
+		colors = TopAppBarDefaults.topAppBarColors(
+			containerColor = MaterialTheme.colorScheme.background,
+			scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+		),
+		windowInsets = WindowInsets(0),
+		actions = {
+			if (!collapseSecondaryActions) {
+				if (onShareApps != null) {
+					IconButton(onClick = onShareApps) {
+						Icon(
+							imageVector = Icons.Filled.Share,
+							contentDescription = stringResource(R.string.apps_share_list_action),
+							tint = MaterialTheme.colorScheme.onSurfaceVariant
+						)
+					}
+				}
+				if (onAddWatchApp != null) {
+					IconButton(onClick = onAddWatchApp) {
+						com.apkup.ui.component.WatchAddEyeIcon(
+							tint = MaterialTheme.colorScheme.onSurfaceVariant,
+							accentTint = MaterialTheme.colorScheme.primary,
+							watchAddedTick = watchAddedEasterEggTick,
+							contentDescription = stringResource(R.string.apps_watch_add_action),
+							modifier = Modifier.size(24.dp)
+						)
+					}
+				}
+			}
+			if (onToggleSearch != null) {
+				IconButton(onClick = onToggleSearch) {
+					Icon(
+						imageVector = if (searchExpanded) Icons.Filled.Clear else Icons.Filled.Search,
+						contentDescription = stringResource(
+							if (searchExpanded) R.string.a11y_close_search else R.string.apps_search_placeholder
+						)
+					)
+				}
+			}
+			if (onSortOrderChange != null) {
+				var sortMenuExpanded by remember { mutableStateOf(false) }
+				Box {
+					IconButton(onClick = { sortMenuExpanded = true }) {
+						Icon(
+							imageVector = Icons.AutoMirrored.Rounded.Sort,
+							contentDescription = stringResource(R.string.apps_sort_action),
+							tint = if (sortOrder != AppsSortOrder.NAME_ASC) {
+								MaterialTheme.colorScheme.primary
+							} else {
+								MaterialTheme.colorScheme.onSurfaceVariant
+							}
+						)
+					}
+					DropdownMenu(
+						expanded = sortMenuExpanded,
+						onDismissRequest = { sortMenuExpanded = false },
+						shape = RoundedCornerShape(18.dp),
+						containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+					) {
+						listOf(
+							AppsSortOrder.NAME_ASC to R.string.apps_sort_name_asc,
+							AppsSortOrder.NAME_DESC to R.string.apps_sort_name_desc,
+							AppsSortOrder.SOURCE to R.string.apps_sort_source,
+							AppsSortOrder.LAST_UPDATED to R.string.apps_sort_recent
+						).forEach { (option, labelRes) ->
+							DropdownMenuItem(
+								text = {
+									Text(
+										text = stringResource(labelRes),
+										fontWeight = if (sortOrder == option) FontWeight.SemiBold else FontWeight.Normal,
+										color = if (sortOrder == option) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+									)
+								},
+								trailingIcon = {
+									if (sortOrder == option) {
+										Icon(
+											imageVector = Icons.Filled.Check,
+											contentDescription = null,
+											tint = MaterialTheme.colorScheme.primary,
+											modifier = Modifier.size(18.dp)
+										)
+									}
+								},
+								onClick = {
+									onSortOrderChange(option)
+									sortMenuExpanded = false
+								}
+							)
+						}
+					}
+				}
+			}
+			if (onRefresh != null) {
+				IconButton(
+					onClick = onRefresh,
+					modifier = Modifier.minimumInteractiveComponentSize()
+				) {
+					RefreshIcon(stringResource(R.string.apps_refresh_action))
+				}
+			}
+			if (collapseSecondaryActions) {
+				var overflowExpanded by remember { mutableStateOf(false) }
+				Box {
+					IconButton(
+						onClick = { overflowExpanded = true },
+						modifier = Modifier.minimumInteractiveComponentSize()
+					) {
+						Icon(
+							imageVector = Icons.Rounded.MoreVert,
+							contentDescription = stringResource(R.string.a11y_options_action),
+							tint = MaterialTheme.colorScheme.onSurfaceVariant
+						)
+					}
+					DropdownMenu(
+						expanded = overflowExpanded,
+						onDismissRequest = { overflowExpanded = false },
+						shape = RoundedCornerShape(18.dp),
+						containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+					) {
+						if (onAddWatchApp != null) {
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.apps_watch_add_action)) },
+								leadingIcon = {
+									com.apkup.ui.component.WatchAddEyeIcon(
+										tint = MaterialTheme.colorScheme.onSurfaceVariant,
+										accentTint = MaterialTheme.colorScheme.primary,
+										watchAddedTick = watchAddedEasterEggTick,
+										contentDescription = null,
+										modifier = Modifier.size(20.dp)
+									)
+								},
+								onClick = {
+									overflowExpanded = false
+									onAddWatchApp()
+								}
+							)
+						}
+						if (onShareApps != null) {
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.apps_share_list_action)) },
+								leadingIcon = {
+									Icon(
+										imageVector = Icons.Filled.Share,
+										contentDescription = null,
+										tint = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								},
+								onClick = {
+									overflowExpanded = false
+									onShareApps()
+								}
+							)
+						}
+					}
+				}
+			}
+		},
+		navigationIcon = {
+			Box(
+				modifier = Modifier
+					.minimumInteractiveComponentSize()
+					.padding(start = 8.dp, end = 4.dp)
+					.size(36.dp)
+					.clip(RoundedCornerShape(12.dp))
+					.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+				contentAlignment = Alignment.Center
+			) {
+				Icon(
+					imageVector = Icons.Outlined.Home,
+					contentDescription = null,
+					tint = MaterialTheme.colorScheme.primary,
+					modifier = Modifier.size(18.dp)
+				)
+			}
 		}
-	},
-	navigationIcon = {
-		Box(
-			modifier = Modifier
-				.minimumInteractiveComponentSize()
-				.padding(start = 8.dp, end = 4.dp)
-				.size(36.dp)
-				.clip(RoundedCornerShape(12.dp))
-				.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-			contentAlignment = Alignment.Center
-		) {
-			Icon(
-				imageVector = Icons.Outlined.Home,
-				contentDescription = null,
-				tint = MaterialTheme.colorScheme.primary,
-				modifier = Modifier.size(18.dp)
-			)
-		}
-	}
-)
+	)
+}
 
 @Composable
 fun AppsScreenError() = AppEmptyState(

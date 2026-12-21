@@ -897,4 +897,7 @@
     <string name="deeplink_add_app_confirm_watch">Surveiller</string>
     <string name="deeplink_add_app_linked_snack">%1$s associé à %2$s</string>
     <string name="deeplink_add_app_watched_snack">%1$s ajouté à vos applications surveillées</string>
+    <string name="a11y_error_banner_previous">Erreur de source précédente</string>
+    <string name="a11y_error_banner_next">Erreur de source suivante</string>
+    <string name="apps_refresh_action">Actualiser les applications</string>
 </resources>
