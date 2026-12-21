@@ -35,32 +35,46 @@ internal fun formatAutoUpdateSummary(
     },
     pairipSkippedListProvider: (String) -> String = { names ->
         "Skipped (Play Integrity — update via Google Play): $names"
+    },
+    cloudflareBlockedAppNames: List<String> = emptyList(),
+    cloudflareOnlyDescProvider: (Int) -> String = { count -> "$count require browser check (APKMirror)" },
+    cloudflareBlockedListProvider: (String) -> String = { names ->
+        "Browser download required (APKMirror Cloudflare): $names"
     }
 ): AutoUpdateSummaryContent? {
     val updated = updatedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-    val manual = manualRequiredAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    val cloudflare = cloudflareBlockedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    val cloudflareSet = cloudflare.toSet()
+    val manual = manualRequiredAppNames.map { it.trim() }.filter { it.isNotEmpty() && it !in cloudflareSet }.distinct()
     val pairip = pairipSkippedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-    if (updated.isEmpty() && pairip.isEmpty()) return null
+    if (updated.isEmpty() && pairip.isEmpty() && cloudflare.isEmpty()) return null
 
     if (updated.isEmpty()) {
-        val contentText = pairipOnlyDescProvider(pairip.size)
+        val contentText = when {
+            pairip.isNotEmpty() && cloudflare.isNotEmpty() ->
+                "${pairipOnlyDescProvider(pairip.size)} • ${cloudflareOnlyDescProvider(cloudflare.size)}"
+            pairip.isNotEmpty() -> pairipOnlyDescProvider(pairip.size)
+            else -> cloudflareOnlyDescProvider(cloudflare.size)
+        }
         val bigText = buildString {
             appendLine(contentText)
-            append(pairipSkippedListProvider(pairip.joinToString(", ")))
-            if (manual.isNotEmpty()) {
-                appendLine()
-                append(manualReadyListProvider(manual.joinToString(", ")))
+            val lines = buildList {
+                if (pairip.isNotEmpty()) add(pairipSkippedListProvider(pairip.joinToString(", ")))
+                if (cloudflare.isNotEmpty()) add(cloudflareBlockedListProvider(cloudflare.joinToString(", ")))
+                if (manual.isNotEmpty()) add(manualReadyListProvider(manual.joinToString(", ")))
             }
+            append(lines.joinToString("\n"))
         }
         return AutoUpdateSummaryContent(
-            title = pairipOnlyTitle,
+            title = if (pairip.isNotEmpty() && cloudflare.isEmpty()) pairipOnlyTitle else partialTitle,
             contentText = contentText,
             bigText = bigText
         )
     }
 
+    val nonUpdatedCount = manual.size + cloudflare.size
     return when {
-        manual.isEmpty() && pairip.isEmpty() -> {
+        nonUpdatedCount == 0 && pairip.isEmpty() -> {
             val contentText = completeDescProvider(updated.size)
             val bigText = buildString {
                 appendLine(contentText)
@@ -72,7 +86,7 @@ internal fun formatAutoUpdateSummary(
                 bigText = bigText
             )
         }
-        manual.isEmpty() -> {
+        nonUpdatedCount == 0 -> {
             val contentText = partialPairipDescProvider(updated.size, pairip.size)
             val bigText = buildString {
                 appendLine(contentText)
@@ -86,16 +100,16 @@ internal fun formatAutoUpdateSummary(
             )
         }
         else -> {
-            val contentText = partialDescProvider(updated.size, manual.size)
+            val contentText = partialDescProvider(updated.size, nonUpdatedCount)
             val bigText = buildString {
                 appendLine(contentText)
-                appendLine(updatedListProvider(updated.joinToString(", ")))
-                if (pairip.isNotEmpty()) {
-                    appendLine(manualReadyListProvider(manual.joinToString(", ")))
-                    append(pairipSkippedListProvider(pairip.joinToString(", ")))
-                } else {
-                    append(manualReadyListProvider(manual.joinToString(", ")))
+                val lines = buildList {
+                    add(updatedListProvider(updated.joinToString(", ")))
+                    if (cloudflare.isNotEmpty()) add(cloudflareBlockedListProvider(cloudflare.joinToString(", ")))
+                    if (manual.isNotEmpty()) add(manualReadyListProvider(manual.joinToString(", ")))
+                    if (pairip.isNotEmpty()) add(pairipSkippedListProvider(pairip.joinToString(", ")))
                 }
+                append(lines.joinToString("\n"))
             }
             AutoUpdateSummaryContent(
                 title = partialTitle,
@@ -137,6 +151,20 @@ interface AutoUpdateNotifier {
             updatedAppNames = updatedAppNames,
             manualRequiredAppNames = manualRequiredAppNames,
             manualRequiredPackageNames = manualRequiredPackageNames
+        )
+    }
+    fun showAutoUpdateSummaryNotification(
+        updatedAppNames: List<String>,
+        manualRequiredAppNames: List<String>,
+        manualRequiredPackageNames: List<String>,
+        pairipSkippedAppNames: List<String>,
+        cloudflareBlockedAppNames: List<String>
+    ) {
+        showAutoUpdateSummaryNotification(
+            updatedAppNames = updatedAppNames,
+            manualRequiredAppNames = manualRequiredAppNames,
+            manualRequiredPackageNames = manualRequiredPackageNames,
+            pairipSkippedAppNames = pairipSkippedAppNames
         )
     }
     fun showAutoUpdateAbortedNotification(reason: AutoUpdateAbortReason) {}
@@ -432,11 +460,29 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
         manualRequiredPackageNames: List<String>,
         pairipSkippedAppNames: List<String>
     ) {
+        showAutoUpdateSummaryNotification(
+            updatedAppNames = updatedAppNames,
+            manualRequiredAppNames = manualRequiredAppNames,
+            manualRequiredPackageNames = manualRequiredPackageNames,
+            pairipSkippedAppNames = pairipSkippedAppNames,
+            cloudflareBlockedAppNames = emptyList()
+        )
+    }
+
+    @SuppressLint("MissingPermission")
+    override fun showAutoUpdateSummaryNotification(
+        updatedAppNames: List<String>,
+        manualRequiredAppNames: List<String>,
+        manualRequiredPackageNames: List<String>,
+        pairipSkippedAppNames: List<String>,
+        cloudflareBlockedAppNames: List<String>
+    ) {
         val updated = updatedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val cloudflare = cloudflareBlockedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val manual = manualRequiredAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val pairip = pairipSkippedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        if (updated.isEmpty() && manual.isEmpty() && pairip.isEmpty()) return
-        if (updated.isEmpty() && pairip.isEmpty()) {
+        if (updated.isEmpty() && manual.isEmpty() && pairip.isEmpty() && cloudflare.isEmpty()) return
+        if (updated.isEmpty() && pairip.isEmpty() && cloudflare.isEmpty()) {
             showUpdateNotification(manual.size)
             return
         }
@@ -481,6 +527,13 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
             },
             pairipSkippedListProvider = { names ->
                 context.getString(R.string.notification_auto_update_pairip_skipped_list, names)
+            },
+            cloudflareBlockedAppNames = cloudflare,
+            cloudflareOnlyDescProvider = { count ->
+                context.getString(R.string.notification_auto_update_cloudflare_only_desc, count)
+            },
+            cloudflareBlockedListProvider = { names ->
+                context.getString(R.string.notification_auto_update_cloudflare_list, names)
             }
         ) ?: return
 

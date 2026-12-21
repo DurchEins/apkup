@@ -316,7 +316,8 @@ internal fun InstallFailureDetailsSheetContent(
 
                     val recoveryActions = resolveDirectRecoveryActions(
                         reason = failure.reason,
-                        conflictingPackageName = failure.conflictingPackageName
+                        conflictingPackageName = failure.conflictingPackageName,
+                        fallbackUrl = failure.fallbackUrl
                     )
 
                     FlowRow(
@@ -462,6 +463,7 @@ internal fun localizedFailureReasonLabel(reason: InstallFailureReason): String =
     InstallFailureReason.DOWNLOAD_TRUNCATED -> stringResource(R.string.install_failure_reason_truncated)
     InstallFailureReason.DOWNLOAD_OVERSIZED -> stringResource(R.string.install_failure_reason_oversized)
     InstallFailureReason.SESSION_ERROR -> stringResource(R.string.install_failure_reason_session_error)
+    InstallFailureReason.APKMIRROR_CLOUDFLARE_BLOCKED -> stringResource(R.string.install_failure_reason_apkmirror_cloudflare)
     InstallFailureReason.GENERIC -> stringResource(R.string.install_failure_reason_generic)
 }
 
@@ -472,6 +474,7 @@ internal fun localizedRecoveryActionLabel(action: InstallRecoveryAction): String
     InstallRecoveryAction.OPEN_STORAGE_SETTINGS -> stringResource(R.string.install_failure_action_storage_settings)
     InstallRecoveryAction.OPEN_NETWORK_SETTINGS -> stringResource(R.string.install_failure_action_network_settings)
     InstallRecoveryAction.UNINSTALL_CONFLICTING_PACKAGE -> stringResource(R.string.install_failure_action_uninstall_conflict)
+    InstallRecoveryAction.OPEN_IN_BROWSER -> stringResource(R.string.install_failure_action_open_browser)
 }
 
 internal fun buildFailureDiagnosticText(failure: UpdateFailure): String = buildString {

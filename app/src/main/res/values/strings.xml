@@ -135,6 +135,8 @@
     <string name="apkmirror_challenge_fallback">APKMirror security challenge detected. Opening browser…</string>
     <string name="apkmirror_cooldown_browser_fallback">APKMirror cooldown active for %1$s — opening in browser.</string>
     <string name="apkmirror_resolution_failed_fallback">APKMirror download link resolution failed. Opening browser…</string>
+    <string name="apkmirror_fallback_alternative_source">APKMirror is protected by Cloudflare for %1$s — switching automatically to %2$s.</string>
+    <string name="apkmirror_challenge_fallback_named">APKMirror requires a browser security check for %1$s — opening download page…</string>
     <string name="source_play">Google Play Store</string>
     <string name="source_izzyondroid" translatable="false">IzzyOnDroid</string>
     <string name="source_fdroid_izzyondroid" translatable="false">F-Droid &amp; IzzyOnDroid</string>
@@ -1121,6 +1123,13 @@
     <string name="install_failure_action_network_settings">Network settings</string>
     <string name="install_failure_action_uninstall_conflict">Uninstall conflicting app</string>
     <string name="install_failure_action_error_details">Error details</string>
+    <string name="install_failure_action_open_browser">Open in browser</string>
+    <string name="install_failure_reason_apkmirror_cloudflare">Cloudflare protection (APKMirror)</string>
+    <string name="install_failure_apkmirror_cloudflare">%1$s requires a browser security check on APKMirror — tap Error details to open in browser.</string>
+    <string name="install_failure_guidance_apkmirror_cloudflare">APKMirror requires an interactive Cloudflare verification for this app and no alternative source offered this update. Tap “Open in browser” to complete the check and download the APK manually, or enable another update source such as Google Play.</string>
+    <string name="install_failure_apkmirror_cloudflare_detail">%1$s is protected by an interactive Cloudflare check on APKMirror and no alternative direct source is available. Tap “Open in browser” to download it manually, or enable another source.</string>
+    <string name="notification_auto_update_cloudflare_list">Browser download required (APKMirror Cloudflare): %1$s</string>
+    <string name="notification_auto_update_cloudflare_only_desc">%1$d require browser check (APKMirror)</string>
     <string name="shizuku_step3_desc_denied">Permission was denied. Open Shizuku and enable ApkUp under Authorized applications, or request permission again.</string>
     <string name="root_setup_rechecking">Checking…</string>
     <string name="a11y_error_banner_previous">Previous source error</string>

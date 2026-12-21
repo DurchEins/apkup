@@ -1557,4 +1557,100 @@ class ApkMirrorResolverTest {
         assertTrue(resultD is ApkMirrorResolutionResult.CloudflareBlocked)
         assertTrue(resolverD.isAppInCooldown(variantUrl, "com.spotify.music"))
     }
+
+    @Test
+    fun testStep3RejectsUnverifiedHtmlInterceptedUrlAndValidatesViaExecuteStep3() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/discord-inc/discord-chat-for-gamers/discord-android-apk-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/download/?key=abc123xyz987"
+        val retryCdnUrl = "https://download.apkmirror.com/secure/2026/discord.apkm?token=ok"
+
+        var step3Attempts = 0
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                url.contains("download.php") -> {
+                    step3Attempts++
+                    if (step3Attempts == 1) createCloudflare403Response(req)
+                    else Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(302)
+                        .message("Found")
+                        .header("Location", retryCdnUrl)
+                        .body("".toResponseBody("text/plain".toMediaType()))
+                        .build()
+                }
+                else -> error("Unexpected request: $url")
+            }
+        }.build()
+
+        // Intercepted URL is a www.apkmirror.com HTML page (NOT a binary payload) -> must NOT be returned blindly
+        val resolver = ApkMirrorResolver(
+            client = client,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = FakeCloudflareBypass(interceptedUrl = variantUrl)
+        )
+        val result = resolver.resolveDirectDownload(variantUrl, packageName = "com.discord")
+        assertTrue("Expected Success via Step 3 HTTP retry, got $result", result is ApkMirrorResolutionResult.Success)
+        assertEquals(retryCdnUrl, (result as ApkMirrorResolutionResult.Success).directUrl)
+        assertEquals(2, step3Attempts)
+    }
+
+    @Test
+    fun testEscalatingPerAppCooldownAndGlobalSourceHealthThreshold() {
+        com.apkup.util.SourceHealthTracker.clear()
+        var now = 1_000_000L
+        val baseCooldown = ApkMirrorResolver.DEFAULT_CLOUDFLARE_COOLDOWN_MS // 10m
+        val resolver = ApkMirrorResolver(
+            client = OkHttpClient(),
+            minDelayMs = 0L,
+            clock = { now },
+            delayFn = {},
+            cloudflareCooldownMs = baseCooldown
+        )
+
+        // Strike 1 for App A -> 10m, global SourceHealthTracker must NOT activate yet (only 1 app)
+        resolver.recordCloudflareBlocked("https://www.apkmirror.com/apk/a/", "com.discord")
+        assertEquals(baseCooldown, resolver.getRemainingCooldownMs(packageName = "com.discord"))
+        assertFalse(
+            "Single blocked app must not trigger global APKMirror cooldown banner",
+            com.apkup.util.SourceHealthTracker.entriesFlow.value["APKMirror"]?.isCooldownActive(now) == true
+        )
+
+        // Strike 2 for App A -> 30m (3x)
+        now += baseCooldown + 1_000L
+        resolver.recordCloudflareBlocked("https://www.apkmirror.com/apk/a/", "com.discord")
+        assertEquals(baseCooldown * 3L, resolver.getRemainingCooldownMs(packageName = "com.discord"))
+
+        // Strike 3 for App A -> 120m (12x = 2h)
+        now += baseCooldown * 3L + 1_000L
+        resolver.recordCloudflareBlocked("https://www.apkmirror.com/apk/a/", "com.discord")
+        assertEquals(baseCooldown * 12L, resolver.getRemainingCooldownMs(packageName = "com.discord"))
+
+        // Clear cooldown resets strike counter back to 10m on next block
+        resolver.clearCooldown("https://www.apkmirror.com/apk/a/", "com.discord")
+        assertFalse(resolver.isAppInCooldown(packageName = "com.discord"))
+        resolver.recordCloudflareBlocked("https://www.apkmirror.com/apk/a/", "com.discord")
+        assertEquals(baseCooldown, resolver.getRemainingCooldownMs(packageName = "com.discord"))
+
+        // 2nd distinct app -> still below threshold (3), no global cooldown
+        resolver.recordCloudflareBlocked("https://www.apkmirror.com/apk/b/", "com.ubercab")
+        assertFalse(
+            "Two blocked apps must not trigger global APKMirror cooldown banner",
+            com.apkup.util.SourceHealthTracker.entriesFlow.value["APKMirror"]?.isCooldownActive(now) == true
+        )
+
+        // 3rd distinct app -> threshold reached, global SourceHealthTracker cooldown activates!
+        resolver.recordCloudflareBlocked("https://www.apkmirror.com/apk/c/", "com.spotify.music")
+        assertTrue(
+            "Three simultaneously blocked apps must activate global APKMirror SourceHealthTracker cooldown",
+            com.apkup.util.SourceHealthTracker.entriesFlow.value["APKMirror"]?.isCooldownActive(now) == true
+        )
+        com.apkup.util.SourceHealthTracker.clear()
+    }
 }

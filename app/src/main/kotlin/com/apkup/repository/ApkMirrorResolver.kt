@@ -61,6 +61,9 @@ class ApkMirrorResolver(
     companion object {
         private const val TAG = "ApkMirrorResolver"
         const val DEFAULT_CLOUDFLARE_COOLDOWN_MS = 10 * 60 * 1000L
+        const val MAX_CLOUDFLARE_COOLDOWN_MS = 2 * 60 * 60 * 1000L
+        const val GLOBAL_SOURCE_COOLDOWN_PACKAGE_THRESHOLD = 3
+        private val COOLDOWN_BACKOFF_MULTIPLIERS = intArrayOf(1, 3, 12)
         const val BASE_URL = "https://www.apkmirror.com"
         const val MAX_HTML_BYTES = 2 * 1024 * 1024 // 2 MB cap against OOM-DoS (HIGH-08)
         private const val STEP3_ERROR_SNIPPET_BYTES = 64 * 1024
@@ -151,6 +154,17 @@ class ApkMirrorResolver(
         fun isTrustedApkMirrorUrl(rawUrl: String): Boolean {
             val parsed = rawUrl.trim().toHttpUrlOrNull() ?: return false
             return WebKitCookieJar.isTrustedApkMirrorHttpUrl(parsed)
+        }
+
+        internal fun isDirectBinaryPayloadUrl(rawUrl: String): Boolean {
+            val parsed = rawUrl.trim().toHttpUrlOrNull() ?: return false
+            if (!WebKitCookieJar.isTrustedApkMirrorHttpUrl(parsed)) return false
+            val host = parsed.host.lowercase(Locale.ROOT)
+            if (host == "download.apkmirror.com" || host == "s.apkmirror.com") {
+                return true
+            }
+            val path = parsed.encodedPath.lowercase(Locale.ROOT)
+            return path.endsWith(".apk") || path.endsWith(".apkm") || path.endsWith(".apks")
         }
 
         fun extractFilenameFromHeader(disposition: String?, url: String?): String {
@@ -424,6 +438,8 @@ class ApkMirrorResolver(
     private var lastRequestTimeMs = 0L
     @Volatile private var lastWasBlocked = false
     private val appCooldowns = ConcurrentHashMap<String, Long>()
+    private val appCooldownStrikes = ConcurrentHashMap<String, Int>()
+    private val activeBlockedTargets = ConcurrentHashMap<String, Long>()
     private val activeCalls = ConcurrentHashMap<String, CopyOnWriteArrayList<Call>>()
 
     private val noRedirectClient: OkHttpClient by lazy {
@@ -435,45 +451,93 @@ class ApkMirrorResolver(
     fun resetBlockedStatus() {
         lastWasBlocked = false
         appCooldowns.clear()
+        appCooldownStrikes.clear()
+        activeBlockedTargets.clear()
     }
 
-    fun isAppInCooldown(variantUrl: String? = null, packageName: String? = null): Boolean {
+    fun getRemainingCooldownMs(variantUrl: String? = null, packageName: String? = null): Long {
         val now = clock()
         val keys = buildCooldownKeys(variantUrl, packageName)
-        if (keys.isEmpty()) return false
-        var active = false
+        if (keys.isEmpty()) return 0L
+        var maxRemaining = 0L
         for (key in keys) {
             val blockedUntil = appCooldowns[key] ?: continue
             if (now < blockedUntil) {
-                active = true
+                val remaining = blockedUntil - now
+                if (remaining > maxRemaining) maxRemaining = remaining
             } else {
                 appCooldowns.remove(key, blockedUntil)
             }
         }
-        return active
+        return maxRemaining
+    }
+
+    fun isAppInCooldown(variantUrl: String? = null, packageName: String? = null): Boolean =
+        getRemainingCooldownMs(variantUrl = variantUrl, packageName = packageName) > 0L
+
+    private fun normalizeTargetIdentity(variantUrl: String?, packageName: String?): String =
+        packageName?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }?.let { "pkg:$it" }
+            ?: variantUrl?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }?.let { "url:$it" }
+            ?: "unknown"
+
+    private fun pruneExpiredCooldowns(now: Long) {
+        val cooldownIt = appCooldowns.entries.iterator()
+        while (cooldownIt.hasNext()) {
+            val entry = cooldownIt.next()
+            if (entry.value <= now) {
+                cooldownIt.remove()
+            }
+        }
+        val targetIt = activeBlockedTargets.entries.iterator()
+        while (targetIt.hasNext()) {
+            val entry = targetIt.next()
+            if (entry.value <= now) {
+                targetIt.remove()
+            }
+        }
     }
 
     fun recordCloudflareBlocked(variantUrl: String? = null, packageName: String? = null) {
+        val now = clock()
+        pruneExpiredCooldowns(now)
         lastWasBlocked = true
-        val blockedUntil = clock() + cloudflareCooldownMs
+        val identity = normalizeTargetIdentity(variantUrl, packageName)
+        val strike = (appCooldownStrikes[identity] ?: 0) + 1
+        appCooldownStrikes[identity] = strike
+        val multiplier = COOLDOWN_BACKOFF_MULTIPLIERS[(strike - 1).coerceIn(0, COOLDOWN_BACKOFF_MULTIPLIERS.lastIndex)]
+        val maxCapMs = maxOf(cloudflareCooldownMs, MAX_CLOUDFLARE_COOLDOWN_MS)
+        val durationMs = (cloudflareCooldownMs * multiplier).coerceAtMost(maxCapMs)
+        val blockedUntil = now + durationMs
         val keys = buildCooldownKeys(variantUrl, packageName)
         for (key in keys) {
             appCooldowns[key] = blockedUntil
         }
+        activeBlockedTargets[identity] = blockedUntil
         val targetLabel = packageName?.takeIf { it.isNotBlank() } ?: variantUrl?.takeIf { it.isNotBlank() } ?: "unknown"
-        AppJournal.record("ApkMirror", "Cloudflare cooldown (${cloudflareCooldownMs / 60_000L}m) active for $targetLabel")
-        com.apkup.util.SourceHealthTracker.recordCooldown(
-            sourceName = "APKMirror",
-            cooldownUntilMillis = blockedUntil,
-            reason = "Cloudflare cooldown ($targetLabel)"
-        )
+        AppJournal.record("ApkMirror", "Cloudflare cooldown (${durationMs / 60_000L}m, strike=$strike) active for $targetLabel")
+        val activeBlockedCount = activeBlockedTargets.values.count { it > now }
+        if (activeBlockedCount >= GLOBAL_SOURCE_COOLDOWN_PACKAGE_THRESHOLD) {
+            com.apkup.util.SourceHealthTracker.recordCooldown(
+                sourceName = "APKMirror",
+                cooldownUntilMillis = blockedUntil,
+                reason = "Cloudflare cooldown ($activeBlockedCount apps)"
+            )
+        }
     }
 
     fun clearCooldown(variantUrl: String? = null, packageName: String? = null) {
-        lastWasBlocked = false
-        for (key in buildCooldownKeys(variantUrl, packageName)) {
+        val now = clock()
+        val keys = buildCooldownKeys(variantUrl, packageName)
+        for (key in keys) {
             appCooldowns.remove(key)
+            appCooldownStrikes.remove(key)
+            activeBlockedTargets.remove(key)
         }
+        val identity = normalizeTargetIdentity(variantUrl, packageName)
+        appCooldownStrikes.remove(identity)
+        activeBlockedTargets.remove(identity)
+        pruneExpiredCooldowns(now)
+        lastWasBlocked = activeBlockedTargets.values.any { it > now }
     }
 
     private fun buildCooldownKeys(variantUrl: String?, packageName: String?): List<String> = buildList {
@@ -612,7 +676,7 @@ class ApkMirrorResolver(
                     currentCoroutineContext().ensureActive()
                     if (solved) {
                         val interceptedDirect = cloudflareBypass.getInterceptedDownloadUrl()
-                        if (!interceptedDirect.isNullOrBlank() && isTrustedApkMirrorUrl(interceptedDirect)) {
+                        if (!interceptedDirect.isNullOrBlank() && isDirectBinaryPayloadUrl(interceptedDirect)) {
                             val filename = extractFilenameFromHeader(null, interceptedDirect)
                             val isApkm = isApkmFile(filename, interceptedDirect) || step1Result.isApkmCandidate
                             step3Result = ApkMirrorResolutionResult.Success(
@@ -621,8 +685,12 @@ class ApkMirrorResolver(
                                 filename = filename
                             )
                         } else {
+                            val retryPhpUrl = interceptedDirect?.takeIf {
+                                isTrustedApkMirrorUrl(it) &&
+                                    it.toHttpUrlOrNull()?.encodedPath?.endsWith("/download.php", ignoreCase = true) == true
+                            } ?: step2Result.downloadPhpUrl
                             step3Result = executeStep3(
-                                downloadPhpUrl = step2Result.downloadPhpUrl,
+                                downloadPhpUrl = retryPhpUrl,
                                 referer = step1Result.intermediateUrl,
                                 fallbackUrl = variantUrl,
                                 isApkmCandidate = step1Result.isApkmCandidate,
