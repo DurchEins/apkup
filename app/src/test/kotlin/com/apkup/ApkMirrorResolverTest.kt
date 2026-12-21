@@ -7,6 +7,7 @@ import com.apkup.data.ui.Link
 import com.apkup.data.ui.PlaySource
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
+import com.apkup.repository.ApkMirrorCloudflareBypass
 import com.apkup.repository.ApkMirrorResolutionResult
 import com.apkup.repository.ApkMirrorResolver
 import com.apkup.util.ApkmExtractor
@@ -1093,5 +1094,467 @@ class ApkMirrorResolverTest {
         )
         val failedHop = resolver.resolveDirectDownload(releaseUrl, packageName = "com.vendor.app")
         assertTrue("Expected Failed when no release variant matches device ABI, got $failedHop", failedHop is ApkMirrorResolutionResult.Failed)
+    }
+
+    // =========================================================================
+    // 9. TRUSTED URL, USER-AGENT & CLOUDFLARE BYPASS INTEGRATION TESTS
+    // =========================================================================
+
+    private class FakeCloudflareBypass(
+        private val userAgent: String = "CustomWebViewUA/1.0",
+        private val solveHandler: (String) -> Boolean = { true },
+        private val htmlByUrl: MutableMap<String, String> = mutableMapOf(),
+        var interceptedUrl: String? = null
+    ) : ApkMirrorCloudflareBypass {
+        val solvedUrls = mutableListOf<String>()
+
+        override suspend fun solve(url: String, timeoutMs: Long): Boolean {
+            solvedUrls.add(url)
+            return solveHandler(url)
+        }
+
+        override fun getResolvedHtml(url: String): String? = htmlByUrl.remove(url)
+
+        override fun getInterceptedDownloadUrl(): String? = interceptedUrl
+
+        override fun getUserAgent(): String = userAgent
+    }
+
+    private fun createCloudflare403Response(request: Request): Response {
+        return Response.Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(403)
+            .message("Forbidden")
+            .header("Server", "cloudflare")
+            .header("cf-mitigated", "challenge")
+            .body(ApkMirrorTestFixtures.CLOUDFLARE_403_HTML.toResponseBody("text/html; charset=utf-8".toMediaType()))
+            .build()
+    }
+
+    @Test
+    fun testIsTrustedApkMirrorUrlValidatesSchemeHostAndWhitespace() {
+        assertTrue(ApkMirrorResolver.isTrustedApkMirrorUrl("https://www.apkmirror.com/apk/test/"))
+        assertTrue(ApkMirrorResolver.isTrustedApkMirrorUrl("  https://download.apkmirror.com/file.apk  "))
+        assertTrue(ApkMirrorResolver.isTrustedApkMirrorUrl("https://cdn.apkmirror.net/file.apk"))
+        assertTrue(ApkMirrorResolver.isTrustedApkMirrorUrl("https://APKMIRROR.COM/apk/test/"))
+
+        assertFalse(ApkMirrorResolver.isTrustedApkMirrorUrl("http://www.apkmirror.com/apk/test/"))
+        assertFalse(ApkMirrorResolver.isTrustedApkMirrorUrl("https://evil.example/apk/test/"))
+        assertFalse(ApkMirrorResolver.isTrustedApkMirrorUrl("https://evilapkmirror.com/apk/test/"))
+        assertFalse(ApkMirrorResolver.isTrustedApkMirrorUrl("https://apkmirror.com.evil.example/apk/test/"))
+        assertFalse(ApkMirrorResolver.isTrustedApkMirrorUrl(""))
+        assertFalse(ApkMirrorResolver.isTrustedApkMirrorUrl("   "))
+        assertFalse(ApkMirrorResolver.isTrustedApkMirrorUrl("javascript:alert(1)"))
+    }
+
+    @Test
+    fun testCurrentBrowserUserAgentUsesBypassOrFallsBackToDefault() = runBlocking {
+        val defaultClient = OkHttpClient.Builder().build()
+
+        // Null bypass -> default BROWSER_USER_AGENT
+        val noBypassResolver = ApkMirrorResolver(client = defaultClient, cloudflareBypass = null)
+        assertEquals(ApkMirrorResolver.BROWSER_USER_AGENT, noBypassResolver.currentBrowserUserAgent)
+
+        // Blank bypass UA -> falls back to BROWSER_USER_AGENT
+        val blankUaResolver = ApkMirrorResolver(
+            client = defaultClient,
+            cloudflareBypass = FakeCloudflareBypass(userAgent = "   ")
+        )
+        assertEquals(ApkMirrorResolver.BROWSER_USER_AGENT, blankUaResolver.currentBrowserUserAgent)
+
+        // Custom bypass UA -> returned and sent on outgoing requests
+        val customUa = "Mozilla/5.0 (Linux; Android 15; Pixel 9) WebViewTest/1.0"
+        val observedUserAgents = mutableListOf<String?>()
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/download/?key=abc123xyz987"
+        val expectedCdnUrl = "https://download.apkmirror.com/secure/2026/spotify-8.9.12.apk"
+
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            observedUserAgents.add(req.header("User-Agent"))
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                url.contains("download.php") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", expectedCdnUrl)
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+                else -> error("Unexpected request: $url")
+            }
+        }.build()
+
+        val customUaResolver = ApkMirrorResolver(
+            client = client,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = FakeCloudflareBypass(userAgent = customUa)
+        )
+        assertEquals(customUa, customUaResolver.currentBrowserUserAgent)
+
+        val result = customUaResolver.resolveDirectDownload(variantUrl)
+        assertTrue(result is ApkMirrorResolutionResult.Success)
+        assertEquals(3, observedUserAgents.size)
+        assertTrue(observedUserAgents.all { it == customUa })
+    }
+
+    @Test
+    fun testResolveDirectDownloadRejectsUntrustedEntryUrlWithoutCallingBypassOrNetwork() = runBlocking {
+        var networkCalls = 0
+        val client = OkHttpClient.Builder().addInterceptor {
+            networkCalls++
+            error("Network must not be called for untrusted URL")
+        }.build()
+        val bypass = FakeCloudflareBypass()
+        val resolver = ApkMirrorResolver(
+            client = client,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = bypass
+        )
+
+        val result = resolver.resolveDirectDownload("https://evil.example/apk/test/")
+        assertTrue(result is ApkMirrorResolutionResult.Failed)
+        assertTrue((result as ApkMirrorResolutionResult.Failed).error is SecurityException)
+        assertEquals(0, networkCalls)
+        assertTrue(bypass.solvedUrls.isEmpty())
+    }
+
+    @Test
+    fun testStep1CloudflareBypassUsesCapturedHtmlIncludingApkmDetection() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-bundle-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-bundle-download/download/?key=bundle123456789"
+        val expectedCdnUrl = "https://download.apkmirror.com/secure/2026/spotify-8.9.12.apkm?token=ok"
+
+        var step1HttpAttempts = 0
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> {
+                    step1HttpAttempts++
+                    createCloudflare403Response(req)
+                }
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_APKM_HTML)
+                url.contains("download.php") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", expectedCdnUrl)
+                    .header("Content-Disposition", "attachment; filename=\"spotify-8.9.12.apkm\"")
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+                else -> error("Unexpected request: $url")
+            }
+        }.build()
+
+        val bypass = FakeCloudflareBypass(
+            htmlByUrl = mutableMapOf(variantUrl to ApkMirrorTestFixtures.VARIANT_PAGE_APKM_HTML)
+        )
+        val resolver = ApkMirrorResolver(
+            client = client,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = bypass
+        )
+
+        val result = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+
+        assertTrue("Expected Success via Step 1 bypass HTML, got $result", result is ApkMirrorResolutionResult.Success)
+        val success = result as ApkMirrorResolutionResult.Success
+        assertEquals(expectedCdnUrl, success.directUrl)
+        assertTrue(success.isApkm)
+        assertEquals(1, step1HttpAttempts)
+        assertEquals(listOf(variantUrl), bypass.solvedUrls)
+        assertFalse(resolver.isAppInCooldown(variantUrl, "com.spotify.music"))
+    }
+
+    @Test
+    fun testStep1CloudflareBypassFallsBackToHttpRetryWhenCapturedHtmlMissingOrUntrustedHost() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/download/?key=abc123xyz987"
+        val expectedCdnUrl = "https://download.apkmirror.com/secure/2026/spotify-8.9.12.apk"
+
+        // Case A: captured HTML is null -> retries Step 1 over OkHttp and succeeds
+        var step1Attempts = 0
+        val retryClient = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> {
+                    step1Attempts++
+                    if (step1Attempts == 1) createCloudflare403Response(req)
+                    else createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                }
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                url.contains("download.php") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", expectedCdnUrl)
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+                else -> error("Unexpected request: $url")
+            }
+        }.build()
+
+        val resolverA = ApkMirrorResolver(
+            client = retryClient,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = FakeCloudflareBypass(htmlByUrl = mutableMapOf())
+        )
+        val resultA = resolverA.resolveDirectDownload(variantUrl)
+        assertTrue("Expected Success after Step 1 retry, got $resultA", resultA is ApkMirrorResolutionResult.Success)
+        assertEquals(2, step1Attempts)
+
+        // Case B: captured HTML points to untrusted foreign host -> rejected, falls back to retry
+        step1Attempts = 0
+        val untrustedHtml = """<a class="downloadButton" href="https://evil.example/download/?key=bad">Download</a>"""
+        val resolverB = ApkMirrorResolver(
+            client = retryClient,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = FakeCloudflareBypass(htmlByUrl = mutableMapOf(variantUrl to untrustedHtml))
+        )
+        val resultB = resolverB.resolveDirectDownload(variantUrl)
+        assertTrue("Expected Success via fallback retry after rejecting untrusted host, got $resultB", resultB is ApkMirrorResolutionResult.Success)
+        assertEquals(2, step1Attempts)
+    }
+
+    @Test
+    fun testStep1CloudflareBypassFailureReturnsCloudflareBlockedAndSetsCooldown() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/"
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            createCloudflare403Response(chain.request())
+        }.build()
+        val bypass = FakeCloudflareBypass(solveHandler = { false })
+        val resolver = ApkMirrorResolver(
+            client = client,
+            minDelayMs = 0L,
+            clock = { 20_000L },
+            delayFn = {},
+            cloudflareBypass = bypass
+        )
+
+        val result = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+
+        assertTrue(result is ApkMirrorResolutionResult.CloudflareBlocked)
+        assertEquals(variantUrl, (result as ApkMirrorResolutionResult.CloudflareBlocked).fallbackUrl)
+        assertEquals(listOf(variantUrl), bypass.solvedUrls)
+        assertTrue(resolver.isCloudflareBlocked())
+        assertTrue(resolver.isAppInCooldown(variantUrl, "com.spotify.music"))
+    }
+
+    @Test
+    fun testStep2CloudflareBypassCapturedHtmlRetryHostRejectionAndCooldown() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/download/?key=abc123xyz987"
+        val expectedCdnUrl = "https://download.apkmirror.com/secure/2026/spotify-8.9.12.apk"
+
+        // Case A: Step 2 Cloudflare solved with captured HTML -> skips Step 2 HTTP retry
+        var step2Attempts = 0
+        val step2CfClient = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                url == expectedIntermediateUrl -> {
+                    step2Attempts++
+                    createCloudflare403Response(req)
+                }
+                url.contains("download.php") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", expectedCdnUrl)
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+                else -> error("Unexpected request: $url")
+            }
+        }.build()
+
+        val bypassA = FakeCloudflareBypass(
+            htmlByUrl = mutableMapOf(expectedIntermediateUrl to ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+        )
+        val resolverA = ApkMirrorResolver(
+            client = step2CfClient,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = bypassA
+        )
+        val resultA = resolverA.resolveDirectDownload(variantUrl)
+        assertTrue("Expected Success via Step 2 bypass HTML, got $resultA", resultA is ApkMirrorResolutionResult.Success)
+        assertEquals(1, step2Attempts)
+        assertEquals(listOf(expectedIntermediateUrl), bypassA.solvedUrls)
+
+        // Case B: Step 2 captured HTML has untrusted download.php host -> rejected, falls back to Step 2 HTTP retry
+        var step2RetryAttempts = 0
+        val step2RetryClient = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                url == expectedIntermediateUrl -> {
+                    step2RetryAttempts++
+                    if (step2RetryAttempts == 1) createCloudflare403Response(req)
+                    else createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                }
+                url.contains("download.php") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", expectedCdnUrl)
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+                else -> error("Unexpected request: $url")
+            }
+        }.build()
+
+        val untrustedPhpHtml = """<a href="https://evil.example/download.php?id=1">click here</a>"""
+        val resolverB = ApkMirrorResolver(
+            client = step2RetryClient,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = FakeCloudflareBypass(htmlByUrl = mutableMapOf(expectedIntermediateUrl to untrustedPhpHtml))
+        )
+        val resultB = resolverB.resolveDirectDownload(variantUrl)
+        assertTrue("Expected Success after Step 2 fallback retry, got $resultB", resultB is ApkMirrorResolutionResult.Success)
+        assertEquals(2, step2RetryAttempts)
+
+        // Case C: Step 2 bypass solve() returns false -> CloudflareBlocked + cooldown
+        val resolverC = ApkMirrorResolver(
+            client = step2CfClient,
+            minDelayMs = 0L,
+            clock = { 30_000L },
+            delayFn = {},
+            cloudflareBypass = FakeCloudflareBypass(solveHandler = { false })
+        )
+        val resultC = resolverC.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+        assertTrue(resultC is ApkMirrorResolutionResult.CloudflareBlocked)
+        assertTrue(resolverC.isAppInCooldown(variantUrl, "com.spotify.music"))
+    }
+
+    @Test
+    fun testStep3CloudflareBypassInterceptedUrlRetryHostRejectionAndCooldown() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/download/?key=abc123xyz987"
+        val expectedDownloadPhpUrl = "https://www.apkmirror.com/wp-content/themes/APKMirror/download.php?id=987654&key=fedcba0987654321&forcebaseapk=true"
+        val interceptedApkmUrl = "https://download.apkmirror.com/secure/2026/spotify-8.9.12.apkm?token=intercepted"
+        val retryCdnUrl = "https://download.apkmirror.com/secure/2026/spotify-8.9.12.apk?token=retried"
+
+        // Case A: Step 3 Cloudflare solved with trusted intercepted download URL -> returns Success directly and clears prior cooldown
+        var step3Attempts = 0
+        val step3CfClient = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                url.contains("download.php") -> {
+                    step3Attempts++
+                    createCloudflare403Response(req)
+                }
+                else -> error("Unexpected request: $url")
+            }
+        }.build()
+
+        val bypassA = FakeCloudflareBypass(interceptedUrl = interceptedApkmUrl)
+        val resolverA = ApkMirrorResolver(
+            client = step3CfClient,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = bypassA
+        )
+        resolverA.recordCloudflareBlocked(variantUrl, "com.spotify.music")
+        assertTrue(resolverA.isAppInCooldown(variantUrl, "com.spotify.music"))
+
+        val resultA = resolverA.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+        assertTrue("Expected Success via Step 3 intercepted URL, got $resultA", resultA is ApkMirrorResolutionResult.Success)
+        val successA = resultA as ApkMirrorResolutionResult.Success
+        assertEquals(interceptedApkmUrl, successA.directUrl)
+        assertEquals("spotify-8.9.12.apkm", successA.filename)
+        assertTrue(successA.isApkm)
+        assertEquals(1, step3Attempts)
+        assertEquals(listOf(expectedDownloadPhpUrl), bypassA.solvedUrls)
+        assertFalse("Successful resolution must clear cooldown", resolverA.isAppInCooldown(variantUrl, "com.spotify.music"))
+
+        // Case B: Step 3 intercepted URL is untrusted host (or HTTP) -> rejected, falls back to Step 3 HTTP retry
+        var step3RetryAttempts = 0
+        val step3RetryClient = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                url.contains("download.php") -> {
+                    step3RetryAttempts++
+                    if (step3RetryAttempts == 1) createCloudflare403Response(req)
+                    else Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(302)
+                        .message("Found")
+                        .header("Location", retryCdnUrl)
+                        .body("".toResponseBody("text/plain".toMediaType()))
+                        .build()
+                }
+                else -> error("Unexpected request: $url")
+            }
+        }.build()
+
+        val resolverB = ApkMirrorResolver(
+            client = step3RetryClient,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = FakeCloudflareBypass(interceptedUrl = "https://evil.example/malware.apk")
+        )
+        val resultB = resolverB.resolveDirectDownload(variantUrl)
+        assertTrue("Expected Success via Step 3 retry after rejecting untrusted intercepted URL, got $resultB", resultB is ApkMirrorResolutionResult.Success)
+        assertEquals(retryCdnUrl, (resultB as ApkMirrorResolutionResult.Success).directUrl)
+        assertEquals(2, step3RetryAttempts)
+
+        // Case C: Step 3 intercepted URL is null -> falls back to Step 3 HTTP retry
+        step3RetryAttempts = 0
+        val resolverC = ApkMirrorResolver(
+            client = step3RetryClient,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = FakeCloudflareBypass(interceptedUrl = null)
+        )
+        val resultC = resolverC.resolveDirectDownload(variantUrl)
+        assertTrue("Expected Success via Step 3 retry when intercepted URL is null, got $resultC", resultC is ApkMirrorResolutionResult.Success)
+        assertEquals(2, step3RetryAttempts)
+
+        // Case D: Step 3 bypass solve() returns false -> CloudflareBlocked + cooldown
+        val resolverD = ApkMirrorResolver(
+            client = step3CfClient,
+            minDelayMs = 0L,
+            clock = { 40_000L },
+            delayFn = {},
+            cloudflareBypass = FakeCloudflareBypass(solveHandler = { false })
+        )
+        val resultD = resolverD.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+        assertTrue(resultD is ApkMirrorResolutionResult.CloudflareBlocked)
+        assertTrue(resolverD.isAppInCooldown(variantUrl, "com.spotify.music"))
     }
 }
