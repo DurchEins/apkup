@@ -90,10 +90,29 @@ class SourceAutoDiscoveryManager(
         val cachedAtMillis: Long
     )
 
+    private data class FDroidIndexFileFingerprint(
+        val canonicalPath: String,
+        val length: Long,
+        val lastModified: Long
+    )
+
+    private data class CachedFDroidIndex(
+        val fingerprint: List<FDroidIndexFileFingerprint>,
+        val packageToRepos: Map<String, List<String>>
+    )
+
     private val resultCache = ConcurrentHashMap<String, CachedAutoDetectResult>()
+    private val fdroidIndexCache = ConcurrentHashMap<String, CachedFDroidIndex>()
+    private val fdroidIndexLocks = ConcurrentHashMap<String, Any>()
+
+    @Volatile
+    internal var fdroidIndexBuilder: (File) -> Map<String, List<String>> = { dir ->
+        RepoDiscoveryEngine.buildFDroidPackageToRepoIndex(dir)
+    }
 
     fun clearCache() {
         resultCache.clear()
+        fdroidIndexCache.clear()
     }
 
     fun discoverFromFDroidCache(
@@ -110,7 +129,7 @@ class SourceAutoDiscoveryManager(
         val matches = mutableListOf<AutoDetectCandidate>()
 
         for (dir in cacheDirs) {
-            val pkgToRepos = RepoDiscoveryEngine.buildFDroidPackageToRepoIndex(dir)
+            val pkgToRepos = getOrBuildFDroidIndex(dir)
             val repoKeys = pkgToRepos[cleanPkg].orEmpty()
             for (repoKey in repoKeys) {
                 val parsed = RepoMappingManager.parseRepoUrlStatic(
@@ -174,22 +193,16 @@ class SourceAutoDiscoveryManager(
             }
         }
 
-        // Stage 0: Offline F-Droid / IzzyOnDroid cache lookup (0 API calls)
-        val stage0Candidates = withContext(Dispatchers.IO) {
-            discoverFromFDroidCache(cleanPkg, fdroidCacheDir)
-        }
-
         val mergedMap = LinkedHashMap<Triple<StarredForge, String, String>, AutoDetectCandidate>()
-        for (candidate in stage0Candidates) {
-            mergedMap[candidateKey(candidate)] = candidate
-        }
-
         val warnings = mutableListOf<AutoDetectForgeWarning>()
 
         if (includeOnlineSearch) {
-            // Stage 1: Bounded parallel search (max 1 request per forge)
-            val stage1Outcomes = coroutineScope {
-                listOf(
+            // Stage 0 (offline F-Droid cache) and Stage 1 (bounded parallel forge search) run in parallel
+            val (stage0Candidates, stage1Outcomes) = coroutineScope {
+                val stage0Deferred = async(Dispatchers.IO) {
+                    discoverFromFDroidCache(cleanPkg, fdroidCacheDir)
+                }
+                val stage1Deferreds = listOf(
                     StarredForge.GITHUB,
                     StarredForge.GITLAB,
                     StarredForge.CODEBERG
@@ -197,7 +210,12 @@ class SourceAutoDiscoveryManager(
                     async(Dispatchers.IO) {
                         searchForge(forge = forge, packageName = cleanPkg, appName = appName)
                     }
-                }.awaitAll()
+                }
+                stage0Deferred.await() to stage1Deferreds.awaitAll()
+            }
+
+            for (candidate in stage0Candidates) {
+                mergedMap[candidateKey(candidate)] = candidate
             }
 
             for (outcome in stage1Outcomes) {
@@ -242,6 +260,14 @@ class SourceAutoDiscoveryManager(
                 for (updated in verifiedTop) {
                     mergedMap[candidateKey(updated)] = updated
                 }
+            }
+        } else {
+            // Stage 0: Offline F-Droid / IzzyOnDroid cache lookup (0 API calls)
+            val stage0Candidates = withContext(Dispatchers.IO) {
+                discoverFromFDroidCache(cleanPkg, fdroidCacheDir)
+            }
+            for (candidate in stage0Candidates) {
+                mergedMap[candidateKey(candidate)] = candidate
             }
         }
 
@@ -593,6 +619,55 @@ class SourceAutoDiscoveryManager(
         )
     }
 
+    private fun getOrBuildFDroidIndex(dir: File): Map<String, List<String>> {
+        val dirKey = runCatching { dir.canonicalPath }.getOrElse { dir.absolutePath }
+        val fingerprint = computeFDroidCacheFingerprint(dir)
+        fdroidIndexCache[dirKey]?.let { cached ->
+            if (cached.fingerprint == fingerprint) {
+                return cached.packageToRepos
+            }
+        }
+        val lock = fdroidIndexLocks.computeIfAbsent(dirKey) { Any() }
+        return synchronized(lock) {
+            val currentFingerprint = computeFDroidCacheFingerprint(dir)
+            fdroidIndexCache[dirKey]?.let { cached ->
+                if (cached.fingerprint == currentFingerprint) {
+                    return@synchronized cached.packageToRepos
+                }
+            }
+            val rebuilt = fdroidIndexBuilder(dir)
+            fdroidIndexCache[dirKey] = CachedFDroidIndex(
+                fingerprint = currentFingerprint,
+                packageToRepos = rebuilt
+            )
+            rebuilt
+        }
+    }
+
+    private fun computeFDroidCacheFingerprint(dir: File): List<FDroidIndexFileFingerprint> {
+        if (!dir.isDirectory) return emptyList()
+        val candidateDirs = buildList {
+            add(dir)
+            dir.listFiles()?.filter { it.isDirectory }?.let { addAll(it) }
+        }
+        val entries = mutableListOf<FDroidIndexFileFingerprint>()
+        for (candidateDir in candidateDirs) {
+            for (filename in FDROID_INDEX_FILENAMES) {
+                val file = File(candidateDir, filename)
+                if (file.isFile) {
+                    val path = runCatching { file.canonicalPath }.getOrElse { file.absolutePath }
+                    entries += FDroidIndexFileFingerprint(
+                        canonicalPath = path,
+                        length = file.length(),
+                        lastModified = file.lastModified()
+                    )
+                }
+            }
+        }
+        entries.sortBy { it.canonicalPath }
+        return entries
+    }
+
     private fun resolveFDroidCacheDirs(fdroidCacheDir: File?): List<File> {
         val dirs = LinkedHashSet<File>()
         if (fdroidCacheDir != null) {
@@ -696,6 +771,7 @@ class SourceAutoDiscoveryManager(
 
     companion object {
         internal const val CACHE_TTL_MS = 10L * 60L * 1_000L
+        private val FDROID_INDEX_FILENAMES = listOf("index-v2.json", "index-v1.json")
         private const val SEARCH_RESULTS_LIMIT = 5
         private const val TOP_RELEASE_CHECK_COUNT = 3
         private const val MAX_SEARCH_RESPONSE_BYTES = 2 * 1024 * 1024
