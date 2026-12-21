@@ -1,6 +1,7 @@
 package com.apkup
 
 import com.apkup.data.fdroid.FDroidRepoConfig
+import com.apkup.data.obtainium.ObtainiumImportPreview
 import com.apkup.data.obtainium.ObtainiumItemOutcome
 import com.apkup.data.obtainium.ObtainiumManager
 import com.apkup.data.obtainium.ObtainiumSkipDetail
@@ -12,6 +13,7 @@ import com.apkup.data.starred.StarredForge
 import com.apkup.data.starred.StarredImportCandidate
 import com.apkup.data.starred.StarredMatchKind
 import com.apkup.data.starred.StarredRepoItem
+import com.apkup.data.ui.CustomFDroidRepo
 import com.apkup.data.ui.InstallOrigin
 import com.apkup.data.ui.PreReleaseOverride
 import com.apkup.prefs.InMemoryPrefsBackend
@@ -503,5 +505,242 @@ class ObtainiumImportCompletenessTest {
             .firstOrNull { it.normalizedUrl == "https://repo.example.org/android/fdroid/repo" }
         assertNotNull(vmSavedRepo)
         assertEquals(fpA.uppercase(), vmSavedRepo!!.normalizedFingerprint)
+    }
+
+    @Test
+    fun `applyObtainiumImport with importInstalledMappings false skips installed bindings and prerelease overrides while still importing selected watchlist`() {
+        val rawJson = """
+            {
+              "apps": [
+                {
+                  "id": "org.schabi.newpipe",
+                  "url": "https://github.com/TeamNewPipe/NewPipe",
+                  "name": "NewPipe",
+                  "additionalSettings": { "includePrereleases": true }
+                },
+                {
+                  "id": "nodomain.freeyourgadget.gadgetbridge",
+                  "url": "https://codeberg.org/Freeyourgadget/Gadgetbridge",
+                  "name": "Gadgetbridge",
+                  "overrideSource": "Codeberg",
+                  "additionalSettings": { "includePrereleases": true }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val preview = ObtainiumManager.buildImportPreview(
+            rawJson = rawJson,
+            installedPackageNames = setOf("org.schabi.newpipe")
+        )
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            useGitHub.put(false)
+            useCodeberg.put(false)
+        }
+        val vm = SettingsViewModel(prefs = prefs)
+
+        val (mappings, repos, watched) = vm.applyObtainiumImport(
+            preview = preview,
+            importInstalledMappings = false,
+            importFDroidRepos = false,
+            selectedWatchedPackages = setOf("nodomain.freeyourgadget.gadgetbridge")
+        )
+
+        assertEquals(0, mappings)
+        assertEquals(0, repos)
+        assertEquals(1, watched)
+        assertNull(prefs.readCustomRepoBindingsSafe()["org.schabi.newpipe"])
+        assertEquals(PreReleaseOverride.DEFAULT, prefs.getAppPreReleaseOverride("org.schabi.newpipe"))
+        assertFalse(prefs.useGitHub.get())
+
+        // Selected watched app was still persisted with its Codeberg binding and prerelease override
+        assertEquals(listOf("nodomain.freeyourgadget.gadgetbridge"), prefs.readWatchedAppsSafe().map { it.packageName })
+        assertTrue(prefs.readCustomRepoBindingsSafe()["nodomain.freeyourgadget.gadgetbridge"]?.isCodeberg == true)
+        assertEquals(PreReleaseOverride.ALLOW, prefs.getAppPreReleaseOverride("nodomain.freeyourgadget.gadgetbridge"))
+        assertTrue(prefs.useCodeberg.get())
+    }
+
+    @Test
+    fun `applyObtainiumImport delegates bindings to repoMappingManager and enables GitHub, GitLab and Codeberg`() {
+        val rawJson = """
+            [
+              {
+                "id": "org.schabi.newpipe",
+                "url": "https://github.com/TeamNewPipe/NewPipe",
+                "name": "NewPipe"
+              },
+              {
+                "id": "org.videolan.vlc",
+                "url": "https://gitlab.com/videolan/vlc-android",
+                "name": "VLC",
+                "overrideSource": "GitLab"
+              },
+              {
+                "id": "nodomain.freeyourgadget.gadgetbridge",
+                "url": "https://codeberg.org/Freeyourgadget/Gadgetbridge",
+                "name": "Gadgetbridge",
+                "overrideSource": "Codeberg"
+              }
+            ]
+        """.trimIndent()
+
+        val preview = ObtainiumManager.buildImportPreview(
+            rawJson = rawJson,
+            installedPackageNames = setOf(
+                "org.schabi.newpipe",
+                "org.videolan.vlc",
+                "nodomain.freeyourgadget.gadgetbridge"
+            )
+        )
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            useGitHub.put(false)
+            useGitLab.put(false)
+            useCodeberg.put(false)
+        }
+        val manager = RepoMappingManager(context = null, prefs = prefs, gson = Gson())
+        val vm = SettingsViewModel(prefs = prefs, repoMappingManager = manager)
+
+        val (mappings, repos, watched) = vm.applyObtainiumImport(
+            preview = preview,
+            importInstalledMappings = true,
+            importFDroidRepos = false,
+            selectedWatchedPackages = emptySet()
+        )
+
+        assertEquals(3, mappings)
+        assertEquals(0, repos)
+        assertEquals(0, watched)
+        assertTrue(manager.getCustomBinding("org.schabi.newpipe")?.isGitHub == true)
+        assertTrue(manager.getCustomBinding("org.videolan.vlc")?.isGitLab == true)
+        assertTrue(manager.getCustomBinding("nodomain.freeyourgadget.gadgetbridge")?.isCodeberg == true)
+        assertTrue(prefs.useGitHub.get())
+        assertTrue(prefs.useGitLab.get())
+        assertTrue(prefs.useCodeberg.get())
+    }
+
+    @Test
+    fun `applyObtainiumImport skips blocked, malformed, invalid-fingerprint and duplicate detectedFDroidRepos`() {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            useIzzyOnDroid.put(false)
+        }
+        val vm = SettingsViewModel(prefs = prefs)
+        // Pre-configure one repo so the duplicate entry fails addFDroidRepoConfig with ALREADY_CONFIGURED
+        assertTrue(
+            vm.addFDroidRepoConfig(
+                rawUrl = "https://already.example.org/fdroid/repo",
+                explicitName = "Already Present",
+                explicitFingerprint = fpB
+            ).isSuccess
+        )
+
+        val preview = ObtainiumImportPreview(
+            detectedFDroidRepos = listOf(
+                CustomFDroidRepo(
+                    name = "Blocked LAN Repo",
+                    baseUrl = "https://192.168.1.50/fdroid/repo",
+                    fingerprint = fpA
+                ),
+                CustomFDroidRepo(
+                    name = "Blocked Loopback Repo",
+                    baseUrl = "https://127.0.0.1/fdroid/repo",
+                    fingerprint = fpA
+                ),
+                CustomFDroidRepo(
+                    name = "Malformed URL Repo",
+                    baseUrl = "not-a-valid-url",
+                    fingerprint = fpA
+                ),
+                CustomFDroidRepo(
+                    name = "Invalid Fingerprint Repo",
+                    baseUrl = "https://badfp.example.org/fdroid/repo",
+                    fingerprint = "short-fp"
+                ),
+                CustomFDroidRepo(
+                    name = "Duplicate Repo",
+                    baseUrl = "https://already.example.org/fdroid/repo",
+                    fingerprint = fpB
+                ),
+                CustomFDroidRepo(
+                    name = "Valid Repo",
+                    baseUrl = "https://valid.example.org/fdroid/repo",
+                    fingerprint = fpA
+                )
+            )
+        )
+
+        val (mappings, repos, watched) = vm.applyObtainiumImport(
+            preview = preview,
+            importInstalledMappings = false,
+            importFDroidRepos = true,
+            selectedWatchedPackages = emptySet()
+        )
+
+        assertEquals(0, mappings)
+        assertEquals(1, repos)
+        assertEquals(0, watched)
+        val savedUrls = prefs.readFDroidReposSafe().map { it.normalizedUrl }
+        assertTrue("https://valid.example.org/fdroid/repo" in savedUrls)
+        assertFalse(savedUrls.any { it.contains("192.168.1.50") || it.contains("127.0.0.1") || it.contains("badfp.example.org") })
+    }
+
+    @Test
+    fun `parseObtainiumImportPreview enforces MAX_BACKUP_JSON_CHARS and rejects invalid JSON`() {
+        val vm = SettingsViewModel(prefs = Prefs(InMemoryPrefsBackend()))
+
+        val oversized = " ".repeat(SettingsViewModel.MAX_BACKUP_JSON_CHARS + 1)
+        assertNull(vm.parseObtainiumImportPreview(oversized, emptySet()))
+        assertNull(vm.parseObtainiumImportPreview("", emptySet()))
+        assertNull(vm.parseObtainiumImportPreview("{not-valid-json", emptySet()))
+        assertNull(vm.parseObtainiumImportPreview("""{"schemaVersion":2,"useGitHub":true}""", emptySet()))
+
+        val validJson = """[{"id":"org.schabi.newpipe","url":"https://github.com/TeamNewPipe/NewPipe","name":"NewPipe"}]"""
+        val preview = vm.parseObtainiumImportPreview(validJson, setOf("org.schabi.newpipe"))
+        assertNotNull(preview)
+        assertEquals(1, preview!!.matchedInstalledBindings.size)
+        assertTrue(preview.matchedInstalledBindings.containsKey("org.schabi.newpipe"))
+    }
+
+    @Test
+    fun `exportObtainiumJson serializes stored customRepoBindings via InMemoryPrefsBackend`() {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.writeCustomRepoBindings(
+            mapOf(
+                "org.schabi.newpipe" to RepoBinding(
+                    type = "github",
+                    repo = "TeamNewPipe/NewPipe",
+                    assetFilterRegex = "arm64-v8a"
+                ),
+                "org.kde.krita" to RepoBinding(
+                    type = "gitlab",
+                    repo = "kde/graphics/mobile/krita",
+                    host = "invent.kde.org"
+                ),
+                "nodomain.freeyourgadget.gadgetbridge" to RepoBinding(
+                    type = "codeberg",
+                    repo = "Freeyourgadget/Gadgetbridge"
+                )
+            )
+        )
+        val vm = SettingsViewModel(prefs = prefs)
+
+        val exported = vm.exportObtainiumJson(
+            appNamesByPackage = mapOf("org.schabi.newpipe" to "NewPipe Custom")
+        )
+        assertTrue(ObtainiumManager.isObtainiumJson(exported))
+
+        val entries = ObtainiumManager.parseObtainiumApps(exported).associateBy { it.id }
+        assertEquals(3, entries.size)
+        assertEquals("NewPipe Custom", entries["org.schabi.newpipe"]?.name)
+        assertEquals("GitHub", entries["org.schabi.newpipe"]?.overrideSource)
+        assertEquals(
+            "arm64-v8a",
+            ObtainiumManager.parseAdditionalSettings(entries["org.schabi.newpipe"]?.additionalSettings).apkFilterRegex
+        )
+        // Missing from appNamesByPackage falls back to last repo path segment
+        assertEquals("krita", entries["org.kde.krita"]?.name)
+        assertEquals("https://invent.kde.org/kde/graphics/mobile/krita", entries["org.kde.krita"]?.url)
+        assertEquals("GitLab", entries["org.kde.krita"]?.overrideSource)
+        assertEquals("Gadgetbridge", entries["nodomain.freeyourgadget.gadgetbridge"]?.name)
+        assertEquals("Codeberg", entries["nodomain.freeyourgadget.gadgetbridge"]?.overrideSource)
     }
 }
