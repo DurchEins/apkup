@@ -75,7 +75,7 @@ fun InstallPermissionDialog(
 
                 Spacer(Modifier.height(18.dp))
 
-                Text(
+                DialogTitle(
                     text = stringResource(R.string.permission_install_unknown_apps_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,

@@ -1062,4 +1062,269 @@ class AccessibilityAuditTest {
         val safeFindings = findUnguardedModalInvocations(safeSnippet, "SafeExample.kt")
         assertTrue("Expected wrapped modals and comments not to be flagged, got: $safeFindings", safeFindings.isEmpty())
     }
+
+    private val anyModalCallRegex = Regex(
+        """(?<![A-Za-z0-9_])(?:(?:androidx\.compose\.material3\.)?(?:ApkUpModalBottomSheet|ModalBottomSheet|ApkUpAlertDialog|AlertDialog|BasicAlertDialog)|(?:androidx\.compose\.ui\.window\.)?(?:ApkUpDialog|Dialog))\s*\("""
+    )
+
+    private val headingSatisfactionRegex = Regex(
+        """(?<![A-Za-z0-9_])(?:ModalSheetHeader|DialogTitle|heading)\s*\("""
+    )
+
+    private fun extractBalancedDelimitedBlock(text: String, startIndex: Int, openChar: Char, closeChar: Char): Int {
+        var i = startIndex
+        var depth = 0
+        var inString = false
+        var inChar = false
+        var escaped = false
+        while (i < text.length) {
+            val c = text[i]
+            if (inString) {
+                if (escaped) {
+                    escaped = false
+                } else if (c == '\\') {
+                    escaped = true
+                } else if (c == '"') {
+                    inString = false
+                }
+            } else if (inChar) {
+                if (escaped) {
+                    escaped = false
+                } else if (c == '\\') {
+                    escaped = true
+                } else if (c == '\'') {
+                    inChar = false
+                }
+            } else {
+                when (c) {
+                    '"' -> inString = true
+                    '\'' -> inChar = true
+                    openChar -> depth++
+                    closeChar -> {
+                        depth--
+                        if (depth == 0) {
+                            return i + 1
+                        }
+                    }
+                }
+            }
+            i++
+        }
+        return text.length
+    }
+
+    private fun extractModalCallBlock(cleaned: String, match: MatchResult): String {
+        val openParenIndex = match.range.last
+        val afterParens = extractBalancedDelimitedBlock(cleaned, openParenIndex, '(', ')')
+        var j = afterParens
+        while (j < cleaned.length && cleaned[j].isWhitespace()) {
+            j++
+        }
+        val endIndex = if (j < cleaned.length && cleaned[j] == '{') {
+            extractBalancedDelimitedBlock(cleaned, j, '{', '}')
+        } else {
+            afterParens
+        }
+        return cleaned.substring(match.range.first, min(endIndex, cleaned.length))
+    }
+
+    private fun blockOrSameFileHelperHasHeading(
+        block: String,
+        cleanedFile: String,
+        depth: Int = 0,
+        visited: MutableSet<String> = mutableSetOf()
+    ): Boolean {
+        if (headingSatisfactionRegex.containsMatchIn(block)) {
+            return true
+        }
+        if (depth >= 2) return false
+
+        val invokedNames = Regex("""(?<![A-Za-z0-9_.])([A-Za-z_][A-Za-z0-9_]*)\s*\(""")
+            .findAll(block)
+            .map { it.groupValues[1] }
+            .filter { it !in visited }
+            .toSet()
+
+        for (name in invokedNames) {
+            val funMatch = Regex("""\bfun\s+${Regex.escape(name)}\s*\(""").find(cleanedFile)
+            if (funMatch != null) {
+                visited.add(name)
+                val afterParams = extractBalancedDelimitedBlock(cleanedFile, funMatch.range.last, '(', ')')
+                val braceIdx = cleanedFile.indexOf('{', startIndex = afterParams)
+                if (braceIdx >= 0) {
+                    val bodyEnd = extractBalancedDelimitedBlock(cleanedFile, braceIdx, '{', '}')
+                    val helperBody = cleanedFile.substring(braceIdx, bodyEnd)
+                    if (blockOrSameFileHelperHasHeading(helperBody, cleanedFile, depth + 1, visited)) {
+                        return true
+                    }
+                }
+            }
+
+            val valLambdaMatch = Regex("""\bval\s+${Regex.escape(name)}\b[^=\n]*=\s*\{""").find(cleanedFile)
+            if (valLambdaMatch != null) {
+                visited.add(name)
+                val braceIdx = valLambdaMatch.range.last
+                val bodyEnd = extractBalancedDelimitedBlock(cleanedFile, braceIdx, '{', '}')
+                val helperBody = cleanedFile.substring(braceIdx, bodyEnd)
+                if (blockOrSameFileHelperHasHeading(helperBody, cleanedFile, depth + 1, visited)) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun findModalsMissingHeadingSemantics(source: String, relativePath: String): Pair<Int, List<String>> {
+        val cleaned = stripKotlinCommentsPreservingNewlines(source)
+        val lines = source.lines()
+        val violations = mutableListOf<String>()
+        var count = 0
+
+        for (match in anyModalCallRegex.findAll(cleaned)) {
+            val lineIndex = cleaned.substring(0, match.range.first).count { it == '\n' }
+            val lineText = lines.getOrElse(lineIndex) { "" }.trim()
+            if (lineText.startsWith("import ") || lineText.startsWith("fun ")) continue
+
+            count++
+            val block = extractModalCallBlock(cleaned, match)
+            if (!blockOrSameFileHelperHasHeading(block, cleaned)) {
+                violations.add("$relativePath:${lineIndex + 1}: $lineText")
+            }
+        }
+        return count to violations
+    }
+
+    @Test
+    fun `All ModalBottomSheet and Dialog call sites expose heading semantics via ModalSheetHeader, DialogTitle, or heading()`() {
+        val kotlinRoot = locateKotlinMainRoot()
+        val uiRoot = File(kotlinRoot, "com/apkup/ui")
+        assertTrue("Expected UI source directory at ${uiRoot.path}", uiRoot.isDirectory)
+
+        val designSource = File(kotlinRoot, "com/apkup/ui/component/DesignComponents.kt").readText()
+        assertTrue(
+            "DesignComponents.kt must define ModalSheetHeader with heading() semantics",
+            designSource.contains("fun ModalSheetHeader(") && designSource.contains("heading()")
+        )
+        assertTrue(
+            "DesignComponents.kt must define DialogTitle with heading() semantics",
+            designSource.contains("fun DialogTitle(")
+        )
+
+        var totalModals = 0
+        val violations = mutableListOf<String>()
+
+        uiRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .forEach { file ->
+                val relativePath = file.relativeTo(kotlinRoot).path.replace(File.separatorChar, '/')
+                if (relativePath == "com/apkup/ui/component/DesignComponents.kt") return@forEach
+
+                val (count, fileViolations) = findModalsMissingHeadingSemantics(file.readText(), relativePath)
+                totalModals += count
+                violations.addAll(fileViolations)
+            }
+
+        assertTrue(
+            "Expected at least 50 modal sheet/dialog call sites across com/apkup/ui, found $totalModals",
+            totalModals >= 50
+        )
+        assertTrue(
+            "Found modal sheet(s) or dialog(s) missing ModalSheetHeader, DialogTitle, or heading():\n${violations.joinToString("\n")}",
+            violations.isEmpty()
+        )
+    }
+
+    @Test
+    fun `Modal heading static guard rejects sheets and dialogs missing ModalSheetHeader, DialogTitle, or heading()`() {
+        val unsafeSnippet = """
+            @Composable
+            fun UnsafeModals() {
+                ModalBottomSheet(onDismissRequest = {}) { Text("Sheet") }
+                ApkUpModalBottomSheet(onDismissRequest = {}, paneTitle = "Sheet") { Text("Sheet") }
+                AlertDialog(onDismissRequest = {}, title = { Text("Dialog") }, confirmButton = {})
+                ApkUpAlertDialog(onDismissRequest = {}, paneTitle = "Dialog", title = { Text("Dialog") }, confirmButton = {})
+                BasicAlertDialog(onDismissRequest = {}) { Text("Basic") }
+                Dialog(onDismissRequest = {}) { Text("Custom") }
+                ApkUpDialog(onDismissRequest = {}, paneTitle = "Custom") { Text("Custom") }
+            }
+        """.trimIndent()
+
+        val (unsafeCount, unsafeFindings) = findModalsMissingHeadingSemantics(unsafeSnippet, "Unsafe.kt")
+        assertEquals(7, unsafeCount)
+        assertEquals(
+            "Expected all 7 modals without heading semantics to be flagged: $unsafeFindings",
+            7,
+            unsafeFindings.size
+        )
+
+        val safeSnippet = """
+            @Composable
+            fun SafeModals() {
+                ApkUpModalBottomSheet(onDismissRequest = {}, paneTitle = "Sheet 1") {
+                    ModalSheetHeader(title = "Sheet 1")
+                }
+                ApkUpAlertDialog(
+                    onDismissRequest = {},
+                    paneTitle = "Dialog 1",
+                    title = { DialogTitle(text = "Dialog 1") },
+                    confirmButton = {}
+                )
+                ApkUpDialog(onDismissRequest = {}, paneTitle = "Dialog 2") {
+                    Text("Custom", modifier = Modifier.semantics { heading() })
+                }
+                ApkUpModalBottomSheet(onDismissRequest = {}, paneTitle = "Delegated") {
+                    DelegatedSheetContent()
+                }
+            }
+
+            @Composable
+            private fun DelegatedSheetContent() {
+                ModalSheetHeader(title = "Delegated")
+            }
+        """.trimIndent()
+
+        val (safeCount, safeFindings) = findModalsMissingHeadingSemantics(safeSnippet, "Safe.kt")
+        assertEquals(4, safeCount)
+        assertTrue("Expected compliant modals not to be flagged, got: $safeFindings", safeFindings.isEmpty())
+    }
+
+    @Test
+    fun `OnboardingThemeChoiceGroup enforces selectableGroup, Role_RadioButton, selectable, and 48dp minimum height`() {
+        val mainScreenSource = File(locateKotlinMainRoot(), "com/apkup/ui/screen/MainScreen.kt").readText()
+        val groupStart = mainScreenSource.indexOf("fun <T> OnboardingThemeChoiceGroup(")
+        assertTrue("OnboardingThemeChoiceGroup not found in MainScreen.kt", groupStart >= 0)
+        val nextComposable = mainScreenSource.indexOf("\n@Composable", startIndex = groupStart + 1)
+        val groupBody = if (nextComposable > groupStart) {
+            mainScreenSource.substring(groupStart, nextComposable)
+        } else {
+            mainScreenSource.substring(groupStart)
+        }
+
+        assertTrue(
+            "OnboardingThemeChoiceGroup must apply Modifier.selectableGroup()",
+            groupBody.contains("selectableGroup()")
+        )
+        assertTrue(
+            "OnboardingThemeChoiceGroup must apply Modifier.selectable(...) with Role.RadioButton",
+            groupBody.contains(".selectable(") && groupBody.contains("Role.RadioButton")
+        )
+        assertTrue(
+            "OnboardingThemeChoiceGroup must enforce at least 48.dp touch target height",
+            groupBody.contains("heightIn(min = 48.dp)")
+        )
+        assertFalse(
+            "OnboardingThemeChoiceGroup must not use Surface(onClick = ...) instead of Modifier.selectable",
+            groupBody.contains("onClick =") && groupBody.contains("Surface(\n") && groupBody.indexOf("onClick =") < groupBody.indexOf(".selectable(")
+        )
+        assertFalse(
+            "OnboardingThemeChoiceGroup must not truncate multilingual labels with maxLines = 1",
+            groupBody.contains("maxLines = 1")
+        )
+
+        val invocations = Regex("""\bOnboardingThemeChoiceGroup\s*\(""").findAll(mainScreenSource).count()
+        assertTrue(
+            "Expected OnboardingSourceConsentDialog to use OnboardingThemeChoiceGroup for both theme groups, found $invocations",
+            invocations >= 2
+        )
+    }
 }

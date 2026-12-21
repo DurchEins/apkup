@@ -203,10 +203,8 @@ fun SelfUpdateDialog(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Text(
+                                DialogTitle(
                                     text = stringResource(R.string.self_update_dialog_title),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 val metaLine = buildString {
@@ -404,10 +402,9 @@ fun SelfUpdateDialog(
                 shape = MaterialTheme.shapes.extraLarge,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = {
-                    Text(
+                    DialogTitle(
                         text = stringResource(R.string.self_update_dialog_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleMedium
                     )
                 },
                 text = {
@@ -441,10 +438,9 @@ fun SelfUpdateDialog(
                 shape = MaterialTheme.shapes.extraLarge,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = {
-                    Text(
+                    DialogTitle(
                         text = stringResource(R.string.self_update_dialog_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleMedium
                     )
                 },
                 text = {
@@ -533,10 +529,8 @@ fun SelfUpdateDialog(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Text(
+                                DialogTitle(
                                     text = stringResource(R.string.install_failure_sheet_title_single),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(

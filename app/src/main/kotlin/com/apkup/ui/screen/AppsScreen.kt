@@ -188,6 +188,7 @@ import com.apkup.data.ui.shouldShowUpdatedViaPill
 import com.apkup.repository.RepoMappingManager
 import com.apkup.ui.component.ApkUpAlertDialog
 import com.apkup.ui.component.ApkUpModalBottomSheet
+import com.apkup.ui.component.ModalSheetHeader
 import com.apkup.ui.component.ApkUpSearchField
 import com.apkup.ui.component.ApkUpSearchFieldVariant
 import com.apkup.ui.component.ApkUpValidatedOutlinedTextField
@@ -3517,31 +3518,27 @@ private fun WatchAppBottomSheet(
 				.padding(bottom = 28.dp),
 			verticalArrangement = Arrangement.spacedBy(12.dp)
 		) {
-			Row(
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(12.dp)
-			) {
-				Box(
-					modifier = Modifier
-						.size(40.dp)
-						.clip(RoundedCornerShape(12.dp))
-						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-					contentAlignment = Alignment.Center
-				) {
-					com.apkup.ui.component.WatchAddEyeIcon(
-						tint = MaterialTheme.colorScheme.primary,
-						accentTint = MaterialTheme.colorScheme.primary,
-						enablePeriodicBlink = false,
-						contentDescription = null,
-						modifier = Modifier.size(22.dp)
-					)
+			ModalSheetHeader(
+				title = stringResource(R.string.watch_sheet_title),
+				titleStyle = MaterialTheme.typography.titleMedium,
+				leadingIcon = {
+					Box(
+						modifier = Modifier
+							.size(40.dp)
+							.clip(RoundedCornerShape(12.dp))
+							.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+						contentAlignment = Alignment.Center
+					) {
+						com.apkup.ui.component.WatchAddEyeIcon(
+							tint = MaterialTheme.colorScheme.primary,
+							accentTint = MaterialTheme.colorScheme.primary,
+							enablePeriodicBlink = false,
+							contentDescription = null,
+							modifier = Modifier.size(22.dp)
+						)
+					}
 				}
-				Text(
-					text = stringResource(R.string.watch_sheet_title),
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.Bold
-				)
-			}
+			)
 
 			Text(
 				text = stringResource(R.string.watch_sheet_desc),

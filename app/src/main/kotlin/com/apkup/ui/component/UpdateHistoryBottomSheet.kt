@@ -251,16 +251,11 @@ fun UpdateHistoryBottomSheet(
                     .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
+            ModalSheetHeader(
+                title = stringResource(R.string.update_history_title),
+                subtitle = stringResource(R.string.update_history_subtitle),
+                subtitleStyle = MaterialTheme.typography.labelMedium,
+                leadingIcon = {
                     Box(
                         modifier = Modifier
                             .size(40.dp)
@@ -275,97 +270,79 @@ fun UpdateHistoryBottomSheet(
                             modifier = Modifier.size(22.dp)
                         )
                     }
-                    Column(modifier = Modifier.weight(1f, fill = false)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                },
+                titleBadge = if (entries.isNotEmpty()) {
+                    {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
                             Text(
-                                text = stringResource(R.string.update_history_title),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = entries.size.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
-                            if (entries.isNotEmpty()) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.secondaryContainer
+                        }
+                    }
+                } else null,
+                trailingAction = if (entries.isNotEmpty()) {
+                    {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box {
+                                TextButton(
+                                    onClick = { showExportMenu = true },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                                 ) {
                                     Text(
-                                        text = entries.size.toString(),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        text = stringResource(R.string.history_export_action),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                androidx.compose.material3.DropdownMenu(
+                                    expanded = showExportMenu,
+                                    onDismissRequest = { showExportMenu = false }
+                                ) {
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.history_export_csv)) },
+                                        onClick = {
+                                            showExportMenu = false
+                                            csvExportLauncher.launch("apkup-history.csv")
+                                        }
+                                    )
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.history_export_markdown)) },
+                                        onClick = {
+                                            showExportMenu = false
+                                            mdExportLauncher.launch("apkup-history.md")
+                                        }
                                     )
                                 }
                             }
-                        }
-                        Text(
-                            text = stringResource(R.string.update_history_subtitle),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                if (entries.isNotEmpty()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box {
                             TextButton(
-                                onClick = { showExportMenu = true },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                onClick = { updatesViewModel.clearUpdateHistory() },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                             ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteSweep,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = stringResource(R.string.history_export_action),
+                                    text = stringResource(R.string.update_history_clear),
                                     style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.error
                                 )
                             }
-                            androidx.compose.material3.DropdownMenu(
-                                expanded = showExportMenu,
-                                onDismissRequest = { showExportMenu = false }
-                            ) {
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.history_export_csv)) },
-                                    onClick = {
-                                        showExportMenu = false
-                                        csvExportLauncher.launch("apkup-history.csv")
-                                    }
-                                )
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.history_export_markdown)) },
-                                    onClick = {
-                                        showExportMenu = false
-                                        mdExportLauncher.launch("apkup-history.md")
-                                    }
-                                )
-                            }
-                        }
-                        TextButton(
-                            onClick = { updatesViewModel.clearUpdateHistory() },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteSweep,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.update_history_clear),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.error
-                            )
                         }
                     }
-                }
-            }
+                } else null
+            )
 
             if (entries.isEmpty()) {
                 Surface(
@@ -593,10 +570,9 @@ fun UpdateHistoryBottomSheet(
             onDismissRequest = { selectedRollbackPair = null },
             paneTitle = stringResource(R.string.rollback_dialog_title, appLabel, meta.versionName),
             title = {
-                Text(
+                DialogTitle(
                     text = stringResource(R.string.rollback_dialog_title, appLabel, meta.versionName),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.titleMedium
                 )
             },
             text = {

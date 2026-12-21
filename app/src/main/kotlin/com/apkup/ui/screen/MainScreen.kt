@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -107,6 +108,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -128,6 +130,7 @@ import com.apkup.R
 import com.apkup.data.ui.Screen
 import com.apkup.data.ui.UpdatesUiState
 import com.apkup.ui.component.ApkUpAlertDialog
+import com.apkup.ui.component.DialogTitle
 import com.apkup.ui.component.ChangelogBottomSheet
 import com.apkup.ui.component.DeepLinkActionSheetHost
 import com.apkup.ui.component.InstallPermissionDialog
@@ -650,39 +653,37 @@ private fun OnboardingSourceConsentDialog(
         shape = RoundedCornerShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.onboarding_step_indicator, currentStep + 1, 3),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        repeat(3) { idx ->
-                            Box(
-                                modifier = Modifier
-                                    .width(if (idx == currentStep) 22.dp else 10.dp)
-                                    .height(6.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (idx <= currentStep) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant
-                                    )
-                            )
+            DialogTitle(
+                text = stepTitle,
+                stepIndicator = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.onboarding_step_indicator, currentStep + 1, 3),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            repeat(3) { idx ->
+                                Box(
+                                    modifier = Modifier
+                                        .width(if (idx == currentStep) 22.dp else 10.dp)
+                                        .height(6.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (idx <= currentStep) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outlineVariant
+                                        )
+                                )
+                            }
                         }
                     }
                 }
-                Text(
-                    text = stepTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            )
         },
         text = {
             Column(
@@ -729,78 +730,28 @@ private fun OnboardingSourceConsentDialog(
                                 com.apkup.ui.theme.THEME_LIGHT to R.string.theme_light,
                                 com.apkup.ui.theme.THEME_SYSTEM to R.string.theme_system
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                standardThemes.forEach { (themeVal, labelRes) ->
-                                    val isChosen = selectedStandardTheme == themeVal
-                                    Surface(
-                                        onClick = {
-                                            selectedStandardTheme = themeVal
-                                            onSelectStandardTheme(themeVal)
-                                        },
-                                        shape = CircleShape,
-                                        color = if (isChosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                                        border = BorderStroke(
-                                            width = if (isChosen) 1.5.dp else 1.dp,
-                                            color = if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 44.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = stringResource(labelRes),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isChosen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
+                            OnboardingThemeChoiceGroup(
+                                options = standardThemes,
+                                selectedValue = selectedStandardTheme,
+                                onSelect = { themeVal ->
+                                    selectedStandardTheme = themeVal
+                                    onSelectStandardTheme(themeVal)
                                 }
-                            }
+                            )
                         } else {
                             val subModes = listOf(
                                 SolarScheduleCalculator.SUBMODE_AUTO_SUN to R.string.a11y_submode_auto_sun,
                                 SolarScheduleCalculator.SUBMODE_LIGHT_AAA to R.string.a11y_submode_light,
                                 SolarScheduleCalculator.SUBMODE_DARK_AAA to R.string.a11y_submode_dark
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                subModes.forEach { (mode, labelRes) ->
-                                    val isChosen = selectedSubMode == mode
-                                    Surface(
-                                        onClick = {
-                                            selectedSubMode = mode
-                                            onSelectA11ySubMode(mode)
-                                        },
-                                        shape = CircleShape,
-                                        color = if (isChosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                                        border = BorderStroke(
-                                            width = if (isChosen) 1.5.dp else 1.dp,
-                                            color = if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 44.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = stringResource(labelRes),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isChosen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
+                            OnboardingThemeChoiceGroup(
+                                options = subModes,
+                                selectedValue = selectedSubMode,
+                                onSelect = { mode ->
+                                    selectedSubMode = mode
+                                    onSelectA11ySubMode(mode)
                                 }
-                            }
+                            )
                         }
                     }
 
@@ -1041,6 +992,55 @@ private fun OnboardingPermissionRow(
                         text = stringResource(R.string.onboarding_perm_allow),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun <T> OnboardingThemeChoiceGroup(
+    options: List<Pair<T, Int>>,
+    selectedValue: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        options.forEach { (value, labelRes) ->
+            val isChosen = selectedValue == value
+            Surface(
+                shape = CircleShape,
+                color = if (isChosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(
+                    width = if (isChosen) 1.5.dp else 1.dp,
+                    color = if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(CircleShape)
+                    .selectable(
+                        selected = isChosen,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(value) }
+                    )
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(labelRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isChosen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
                     )
                 }
             }

@@ -94,6 +94,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -746,5 +747,122 @@ fun ApkUpDialog(
 		Box(modifier = Modifier.apkUpPaneTitle(paneTitle)) {
 			content()
 		}
+	}
+}
+
+/**
+ * Reusable Material 3 Expressive modal bottom sheet header with built-in TalkBack heading
+ * semantics ([Modifier.semantics] `heading()`). Supports optional leading icon, title badge,
+ * subtitle (plain string or custom slot), and trailing action (e.g. reset or close).
+ * Avoids rigid single-line truncation so multilingual labels remain readable at 200% font scale.
+ */
+@Composable
+fun ModalSheetHeader(
+	title: String,
+	modifier: Modifier = Modifier,
+	subtitle: String? = null,
+	leadingIcon: (@Composable () -> Unit)? = null,
+	trailingAction: (@Composable () -> Unit)? = null,
+	titleStyle: TextStyle = MaterialTheme.typography.titleLarge,
+	titleFontWeight: FontWeight = FontWeight.Bold,
+	titleColor: Color = Color.Unspecified,
+	subtitleStyle: TextStyle = MaterialTheme.typography.bodySmall,
+	subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+	horizontalSpacing: Dp = 12.dp,
+	verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
+	titleBadge: (@Composable () -> Unit)? = null,
+	subtitleContent: (@Composable () -> Unit)? = null
+) {
+	Row(
+		modifier = modifier.fillMaxWidth(),
+		verticalAlignment = verticalAlignment,
+		horizontalArrangement = Arrangement.spacedBy(horizontalSpacing)
+	) {
+		if (leadingIcon != null) {
+			leadingIcon()
+		}
+		Column(
+			modifier = Modifier.weight(1f),
+			verticalArrangement = Arrangement.spacedBy(2.dp)
+		) {
+			if (titleBadge != null) {
+				Row(
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(8.dp)
+				) {
+					Text(
+						text = title,
+						style = titleStyle,
+						fontWeight = titleFontWeight,
+						color = titleColor,
+						modifier = Modifier
+							.weight(1f, fill = false)
+							.semantics { heading() }
+					)
+					titleBadge()
+				}
+			} else {
+				Text(
+					text = title,
+					style = titleStyle,
+					fontWeight = titleFontWeight,
+					color = titleColor,
+					modifier = Modifier.semantics { heading() }
+				)
+			}
+			if (subtitleContent != null) {
+				subtitleContent()
+			} else if (!subtitle.isNullOrBlank()) {
+				Text(
+					text = subtitle,
+					style = subtitleStyle,
+					color = subtitleColor
+				)
+			}
+		}
+		if (trailingAction != null) {
+			trailingAction()
+		}
+	}
+}
+
+/**
+ * Reusable Material 3 Expressive dialog title with built-in TalkBack heading semantics
+ * ([Modifier.semantics] `heading()`) and an optional [stepIndicator] slot (e.g. onboarding wizards).
+ */
+@Composable
+fun DialogTitle(
+	text: String,
+	modifier: Modifier = Modifier,
+	style: TextStyle = MaterialTheme.typography.titleLarge,
+	fontWeight: FontWeight = FontWeight.Bold,
+	color: Color = Color.Unspecified,
+	textAlign: TextAlign? = null,
+	stepIndicator: (@Composable () -> Unit)? = null
+) {
+	if (stepIndicator != null) {
+		Column(
+			modifier = modifier.fillMaxWidth(),
+			verticalArrangement = Arrangement.spacedBy(8.dp)
+		) {
+			stepIndicator()
+			Text(
+				text = text,
+				style = style,
+				fontWeight = fontWeight,
+				color = color,
+				textAlign = textAlign,
+				modifier = Modifier.semantics { heading() }
+			)
+		}
+	} else {
+		Text(
+			text = text,
+			style = style,
+			fontWeight = fontWeight,
+			color = color,
+			textAlign = textAlign,
+			modifier = modifier.semantics { heading() }
+		)
 	}
 }

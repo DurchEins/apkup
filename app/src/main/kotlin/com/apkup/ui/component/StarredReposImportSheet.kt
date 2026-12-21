@@ -619,7 +619,7 @@ fun StarredReposImportSheet(
         ApkUpAlertDialog(
             onDismissRequest = { appPickerTargetSlug = null },
             paneTitle = stringResource(R.string.starred_import_pick_app_title),
-            title = { Text(stringResource(R.string.starred_import_pick_app_title)) },
+            title = { DialogTitle(text = stringResource(R.string.starred_import_pick_app_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ApkUpSearchField(

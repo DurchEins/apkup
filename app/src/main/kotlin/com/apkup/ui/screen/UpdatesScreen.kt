@@ -219,6 +219,8 @@ import com.apkup.service.DownloadTaskState
 import com.apkup.ui.component.ApkUpAlertDialog
 import com.apkup.ui.component.ApkUpDialog
 import com.apkup.ui.component.ApkUpModalBottomSheet
+import com.apkup.ui.component.DialogTitle
+import com.apkup.ui.component.ModalSheetHeader
 import com.apkup.ui.component.ApkUpSearchField
 import com.apkup.ui.component.ApkUpSearchFieldVariant
 import com.apkup.ui.component.AppEmptyState
@@ -1861,10 +1863,8 @@ fun UpdatesScreenSuccess(
 			onDismissRequest = { viewModel.dismissMobileDataDialog() },
 			paneTitle = stringResource(R.string.dialog_mobile_data_title),
 			title = {
-				Text(
-					text = stringResource(R.string.dialog_mobile_data_title),
-					style = MaterialTheme.typography.titleLarge,
-					fontWeight = FontWeight.Bold
+				DialogTitle(
+					text = stringResource(R.string.dialog_mobile_data_title)
 				)
 			},
 			text = {
@@ -1913,10 +1913,8 @@ fun UpdatesScreenSuccess(
 			onDismissRequest = { viewModel.dismissBatteryPromptDialog() },
 			paneTitle = stringResource(R.string.dialog_battery_title),
 			title = {
-				Text(
-					text = stringResource(R.string.dialog_battery_title),
-					style = MaterialTheme.typography.titleLarge,
-					fontWeight = FontWeight.Bold
+				DialogTitle(
+					text = stringResource(R.string.dialog_battery_title)
 				)
 			},
 			text = {
@@ -2043,10 +2041,8 @@ fun UpdatesScreenSuccess(
 				)
 			},
 			title = {
-				Text(
-					text = stringResource(R.string.apkmirror_watched_first_install_title),
-					style = MaterialTheme.typography.titleLarge,
-					fontWeight = FontWeight.Bold
+				DialogTitle(
+					text = stringResource(R.string.apkmirror_watched_first_install_title)
 				)
 			},
 			text = {
@@ -2677,22 +2673,10 @@ private fun ActiveQueueBottomSheet(
 				.padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
 			verticalArrangement = Arrangement.spacedBy(12.dp)
 		) {
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.SpaceBetween
-			) {
-				Row(
-					verticalAlignment = Alignment.CenterVertically,
-					horizontalArrangement = Arrangement.spacedBy(10.dp),
-					modifier = Modifier.weight(1f, fill = false)
-				) {
-					Text(
-						text = stringResource(R.string.queue_sheet_title),
-						style = MaterialTheme.typography.titleLarge,
-						fontWeight = FontWeight.Bold
-					)
-					if (currentActiveTasks.isNotEmpty()) {
+			ModalSheetHeader(
+				title = stringResource(R.string.queue_sheet_title),
+				titleBadge = if (currentActiveTasks.isNotEmpty()) {
+					{
 						Surface(
 							shape = CircleShape,
 							color = MaterialTheme.colorScheme.primaryContainer
@@ -2706,25 +2690,27 @@ private fun ActiveQueueBottomSheet(
 							)
 						}
 					}
-				}
-				if (currentActiveTasks.isNotEmpty()) {
-					TextButton(onClick = onCancelAll) {
-						Icon(
-							imageVector = Icons.Filled.Close,
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.error,
-							modifier = Modifier.size(16.dp)
-						)
-						Spacer(Modifier.width(4.dp))
-						Text(
-							text = stringResource(R.string.queue_cancel_all),
-							color = MaterialTheme.colorScheme.error,
-							style = MaterialTheme.typography.labelLarge,
-							fontWeight = FontWeight.SemiBold
-						)
+				} else null,
+				trailingAction = if (currentActiveTasks.isNotEmpty()) {
+					{
+						TextButton(onClick = onCancelAll) {
+							Icon(
+								imageVector = Icons.Filled.Close,
+								contentDescription = null,
+								tint = MaterialTheme.colorScheme.error,
+								modifier = Modifier.size(16.dp)
+							)
+							Spacer(Modifier.width(4.dp))
+							Text(
+								text = stringResource(R.string.queue_cancel_all),
+								color = MaterialTheme.colorScheme.error,
+								style = MaterialTheme.typography.labelLarge,
+								fontWeight = FontWeight.SemiBold
+							)
+						}
 					}
-				}
-			}
+				} else null
+			)
 
 			batchProgress?.let { summary ->
 				Surface(

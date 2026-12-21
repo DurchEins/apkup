@@ -411,33 +411,26 @@ internal fun LinkRepoSheetContent(
         }
 
         // Header
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(forgeIconRes(selectedType)),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.link_repo_dialog_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+        ModalSheetHeader(
+            title = stringResource(R.string.link_repo_dialog_title),
+            titleStyle = MaterialTheme.typography.titleMedium,
+            leadingIcon = {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(forgeIconRes(selectedType)),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            },
+            subtitleContent = {
                 Text(
                     text = appName,
                     style = MaterialTheme.typography.bodySmall,
@@ -456,7 +449,7 @@ internal fun LinkRepoSheetContent(
                     )
                 }
             }
-        }
+        )
 
         Text(
             text = stringResource(R.string.link_repo_dialog_desc),

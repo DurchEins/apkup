@@ -124,30 +124,24 @@ fun SourcePriorityAndHealthBottomSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_source_priority_status_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                if (selectedTab == 0) {
-                    TextButton(onClick = onReset) {
-                        Icon(
-                            imageVector = Icons.Rounded.RestartAlt,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.settings_source_priority_reset))
+            ModalSheetHeader(
+                title = stringResource(R.string.settings_source_priority_status_title),
+                titleFontWeight = FontWeight.SemiBold,
+                titleColor = MaterialTheme.colorScheme.onSurface,
+                trailingAction = if (selectedTab == 0) {
+                    {
+                        TextButton(onClick = onReset) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(stringResource(R.string.settings_source_priority_reset))
+                        }
                     }
-                }
-            }
+                } else null
+            )
 
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 val tabs = listOf(
@@ -220,27 +214,22 @@ fun SourcePriorityBottomSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_source_priority_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                TextButton(onClick = onReset) {
-                    Icon(
-                        imageVector = Icons.Rounded.RestartAlt,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.settings_source_priority_reset))
+            ModalSheetHeader(
+                title = stringResource(R.string.settings_source_priority_title),
+                titleFontWeight = FontWeight.SemiBold,
+                titleColor = MaterialTheme.colorScheme.onSurface,
+                trailingAction = {
+                    TextButton(onClick = onReset) {
+                        Icon(
+                            imageVector = Icons.Rounded.RestartAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.settings_source_priority_reset))
+                    }
                 }
-            }
+            )
 
             SourcePriorityTabContent(
                 order = order,
@@ -493,22 +482,19 @@ fun PinAppSourceBottomSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PushPin,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = stringResource(R.string.pin_source_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
+            ModalSheetHeader(
+                title = stringResource(R.string.pin_source_title),
+                titleFontWeight = FontWeight.SemiBold,
+                titleColor = MaterialTheme.colorScheme.onSurface,
+                horizontalSpacing = 10.dp,
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.PushPin,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            )
 
             Text(
                 text = stringResource(R.string.pin_source_desc, appName),
@@ -690,11 +676,10 @@ fun SourceHealthBottomSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = stringResource(R.string.settings_source_health_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+            ModalSheetHeader(
+                title = stringResource(R.string.settings_source_health_title),
+                titleFontWeight = FontWeight.SemiBold,
+                titleColor = MaterialTheme.colorScheme.onSurface
             )
             SourceHealthTabContent()
             Spacer(modifier = Modifier.height(4.dp))
@@ -877,16 +862,11 @@ fun PreReleaseBottomSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = stringResource(R.string.prerelease_sheet_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = stringResource(R.string.prerelease_sheet_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            ModalSheetHeader(
+                title = stringResource(R.string.prerelease_sheet_title),
+                subtitle = stringResource(R.string.prerelease_sheet_desc),
+                titleFontWeight = FontWeight.SemiBold,
+                titleColor = MaterialTheme.colorScheme.onSurface
             )
 
             Surface(
@@ -1021,16 +1001,11 @@ fun UpdateWindowBottomSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = stringResource(R.string.settings_update_window_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = stringResource(R.string.settings_update_window_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            ModalSheetHeader(
+                title = stringResource(R.string.settings_update_window_title),
+                subtitle = stringResource(R.string.settings_update_window_desc),
+                titleFontWeight = FontWeight.SemiBold,
+                titleColor = MaterialTheme.colorScheme.onSurface
             )
 
             Surface(
@@ -1203,11 +1178,10 @@ fun RollbackSettingsBottomSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = stringResource(R.string.settings_rollback_backups_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+            ModalSheetHeader(
+                title = stringResource(R.string.settings_rollback_backups_title),
+                titleFontWeight = FontWeight.SemiBold,
+                titleColor = MaterialTheme.colorScheme.onSurface
             )
             RollbackSettingsContent(
                 enabled = enabled,
