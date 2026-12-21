@@ -41,7 +41,7 @@ Long-pressing the **ApkUp** icon on your launcher gives quick one-tap access to 
 | Shortcut ID | Short Label | Deep Link URI | Notes |
 | :--- | :--- | :--- | :--- |
 | `check_updates` | *Check updates* | `apkup://updates/check` | Opens Updates and triggers an immediate update check (always works, no AI opt-in required). |
-| `open_updates` | *Updates* | `apkup://updates` | Opens the Updates tab (always works, no AI opt-in required). |
+| `open_settings` | *Settings* | `apkup://settings` | Opens ApkUp Setup / Settings (always works, no AI opt-in required). |
 | `open_apps` | *Apps* | `apkup://apps` | Opens your installed apps list (always works, no AI opt-in required). |
 | `open_watchlist` | *Watched* | `apkup://watchlist` | Opens your Watched apps list (always works, no AI opt-in required). |
 
@@ -94,7 +94,7 @@ External automation apps send **explicit broadcasts** targeting component `com.a
 | `com.apkup.action.CHECK_UPDATES` | — | Master + Read/Check | Schedules an immediate background update check via `UpdatesWorker.launchImmediate`. |
 | `com.apkup.action.GET_STATUS` | — | Master + Read/Check | Reads the latest cached pending installable update count and epoch timestamp. |
 | `com.apkup.action.INSTALL_UPDATE` | `package_name` *(String, required)* | Master + Install on Command | Validates package syntax and enqueues `AutomationInstallWorker` for that app. |
-| `com.apkup.action.INSTALL_ALL_UPDATES` | — | Master + Broadcast Automation + Install on Command | Enqueues unique `ShizukuAutoUpdateWorker` (`forceImmediate = true`, `fromAutomation = true`). Respects **Protect open apps** (`autoUpdateDeferMode`), prunes per app, and automatically chains continuation chunks for large batches. |
+| `com.apkup.action.INSTALL_ALL_UPDATES` | — | Master + Install on Command | Enqueues unique `ShizukuAutoUpdateWorker` (with `forceImmediate = true`) to update pending apps. |
 
 ### Ordered Broadcast Response (`setResult`)
 When sent as an **ordered broadcast**, `ApkUpAutomationReceiver` returns:

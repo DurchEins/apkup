@@ -127,6 +127,13 @@ When checking for updates or downloading packages, ApkUp communicates with multi
   3. **Exporting APKs (`Save APK`):** Saving an `.apk` locally still works even if the installed app uses a different signature — ApkUp verifies file/archive/SHA-256 integrity without blocking local export.
   4. **Jump to Error & Recovery Guidance:** When an update fails in the **Updates** tab, tap **Jump to Error** in the error banner to scroll directly to the affected app or open the full failure sheet with retry options. Downgrades are flagged separately from signature mismatches, and Android 13+ restricted-settings hints link straight to **App Info**.
 
+### Google Play Integrity / Pairip (*"Get this app from Play"*)
+* **Symptom:** After updating a Play Store app, launching it shows *"Get this app from Play"* or refuses to start.
+* **Cause:** Some apps embed Google Play Automatic Integrity Protection (Pairip, identifiable via `libpairipcore.so` / `assets/pairip/`), which checks that the app was installed by `com.android.vending` with a valid Play license. Updating such apps via the standard Android `PackageInstaller` (for example when Shizuku is stopped) overwrites the installer-of-record to `com.apkup`.
+* **Solution (`v1.52.0+`):**
+  1. ApkUp automatically detects Pairip-protected apps and skips them in background Smart Auto-Updates, while manual installs display a safeguard dialog with **Open in Play Store** and **Ignore app** quick actions.
+  2. If an app already shows *"Get this app from Play"*, reinstall it once from Google Play Store and either keep Shizuku running for Play-origin updates or add strict Pairip apps to ApkUp's Ignore list.
+
 ---
 
 <a id="custom-repo-linking"></a>

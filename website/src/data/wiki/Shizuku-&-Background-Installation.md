@@ -108,15 +108,9 @@ Since version **v1.32**, ApkUp includes a dedicated background download service 
 - When you start a large update or tap *"Update All"*, you can immediately minimize ApkUp, use other apps, or lock your screen.
 - In your notification shade, you can always see which app is currently downloading, complete with a percentage progress bar and a **"Cancel"** button.
 - **With Shizuku:** Apps finish installing silently even while your screen is turned off.
+- **Open-App & Recents Protection (`v1.52.0+`):** Under **Setup ➔ Automation**, you can defer Smart Auto-Updates while an app is open on screen or still present in Recent Apps. The verified APK stays cached and installs automatically once the app is closed, and large batches with 20+ apps continue automatically across chunks until all pending updates finish.
+- **Play Integrity & Shizuku-Offline Safeguard (`v1.52.0+`):** Smart Auto-Updates automatically skip apps protected by strict Google Play Automatic Integrity Protection (Pairip), and manual installs warn you before updating Play-origin apps while Shizuku/Root is stopped so their `com.android.vending` installer attribution is not accidentally overwritten.
 - **Without Shizuku:** As soon as the background download finishes, ApkUp sends you a notification (*"Ready to install"*) that you simply tap once to confirm.
-
-#### Smart Auto-Updates: Protect Open Apps & Large-Batch Continuation
-Inside **Setup ➔ Automation & Background ➔ Installation**, when **Automatic installation** is enabled, you can configure **Protect open apps**:
-- **Off** *(default)*: Installs updates right away even if an app is currently open.
-- **Foreground**: Defers an app's background install while it is actively visible on screen. The verified APK remains in ApkUp's 24-hour ready cache and is automatically installed via a lightweight follow-up check once you leave the app.
-- **+ Recents**: Also defers installation while the app is still present in Android Recent Apps (via a bounded read-only Shizuku/Root check) and installs once dismissed.
-
-For large update queues (20+ apps), ApkUp also prunes each installed app immediately and automatically chains a continuation worker before Android's 10-minute WorkManager timeout so remaining updates never stall mid-batch.
 
 [⬆️ Back to Table of Contents](#-table-of-contents)
 
