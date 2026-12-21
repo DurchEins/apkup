@@ -771,4 +771,116 @@ class CodebergRepositoryTest {
             link.link
         )
     }
+
+    @Test
+    fun fetchLatestReleaseSendsIfNoneMatchAndReturnsCachedReleaseOnHttp304() = runBlocking {
+        val capturedIfNoneMatch = mutableListOf<String?>()
+        var callCount = 0
+        val releaseJson = """
+            [
+              {
+                "tag_name": "v2.5.0",
+                "name": "2.5.0",
+                "body": "Cached release notes",
+                "published_at": "2026-12-10T10:00:00Z",
+                "draft": false,
+                "prerelease": false,
+                "assets": [
+                  {
+                    "name": "app-2.5.0.apk",
+                    "size": 4096,
+                    "browser_download_url": "https://codeberg.org/attachments/app-2.5.0.apk"
+                  }
+                ]
+              }
+            ]
+        """.trimIndent()
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                capturedIfNoneMatch += req.header("If-None-Match")
+                callCount++
+                if (callCount == 1) {
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .header("ETag", "\"cb-etag-42\"")
+                        .body(releaseJson.toResponseBody("application/json".toMediaType()))
+                        .build()
+                } else {
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(304)
+                        .message("Not Modified")
+                        .body("".toResponseBody("application/json".toMediaType()))
+                        .build()
+                }
+            })
+            .build()
+
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val repo = CodebergRepository(okHttpClient = client, gson = Gson(), prefs = prefs)
+        val binding = RepoBinding(type = "codeberg", repo = "org/etag-app", host = "codeberg.org")
+
+        val first = repo.fetchLatestRelease(binding)
+        val second = repo.fetchLatestRelease(binding)
+
+        assertEquals(listOf(null, "\"cb-etag-42\""), capturedIfNoneMatch)
+        assertNotNull(first)
+        assertNotNull(second)
+        assertEquals("v2.5.0", first!!.tag_name)
+        assertEquals("v2.5.0", second!!.tag_name)
+    }
+
+    @Test
+    fun http429ThrowsIoExceptionInFetchLatestReleaseAndIncrementsFailedRequestsInUpdates() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val manager = RepoMappingManager(context = null, prefs = prefs, gson = Gson())
+        val binding = RepoBinding(type = "codeberg", repo = "org/ratelimited", host = "codeberg.org")
+        manager.setCustomBinding("org.example.cb429", binding)
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(429)
+                    .message("Too Many Requests")
+                    .body("{}".toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val repo = CodebergRepository(
+            okHttpClient = client,
+            gson = Gson(),
+            prefs = prefs,
+            repoMappingManager = manager
+        )
+
+        val directFailure = runCatching { repo.fetchLatestRelease(binding) }.exceptionOrNull()
+        assertTrue(
+            "Expected IOException on HTTP 429, got: $directFailure",
+            directFailure is java.io.IOException
+        )
+        assertTrue(
+            "Expected HTTP 429 in message, got: ${directFailure?.message}",
+            directFailure?.message?.contains("429") == true
+        )
+
+        val result = repo.updates(
+            listOf(AppInstalled(name = "CB429", packageName = "org.example.cb429", version = "1.0.0", versionCode = 1L))
+        ).first()
+        assertEquals(1, result.failedRequests)
+        assertEquals(0, result.successfulRequests)
+        assertNotNull(result.failureSummary)
+        assertTrue(
+            "Expected HTTP 429 in failureSummary, got: ${result.failureSummary}",
+            result.failureSummary!!.contains("429")
+        )
+    }
 }
