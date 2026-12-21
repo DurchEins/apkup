@@ -14,6 +14,7 @@ enum class InstallFailureReason {
 	PACKAGE_CONFLICT,
 	COMPATIBILITY_ERROR,
 	LOW_TARGET_SDK_BLOCKED,
+	PLAY_INTEGRITY_PROTECTED,
 	INSTALL_PERMISSION_REQUIRED,
 	SAVE_APK_FAILED,
 	ABORTED,
@@ -79,7 +80,8 @@ data class UpdateFailure(
 			InstallFailureReason.ABORTED,
 			InstallFailureReason.VERSION_DOWNGRADE,
 			InstallFailureReason.PACKAGE_CONFLICT,
-			InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> false
+			InstallFailureReason.LOW_TARGET_SDK_BLOCKED,
+			InstallFailureReason.PLAY_INTEGRITY_PROTECTED -> false
 			else -> true
 		}
 }
@@ -236,7 +238,8 @@ internal fun resolveWikiUrlForInstallFailure(failure: UpdateFailure): String? {
 	return when (failure.reason) {
 		InstallFailureReason.ABORTED,
 		InstallFailureReason.STORAGE_FULL,
-		InstallFailureReason.VERSION_DOWNGRADE -> null
+		InstallFailureReason.VERSION_DOWNGRADE,
+		InstallFailureReason.PLAY_INTEGRITY_PROTECTED -> null
 		InstallFailureReason.LOW_TARGET_SDK_BLOCKED ->
 			"https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation"
 		InstallFailureReason.INSTALL_PERMISSION_REQUIRED ->
@@ -289,6 +292,7 @@ internal fun shouldShowReportIssueButton(failure: UpdateFailure): Boolean =
 		failure.reason != InstallFailureReason.PACKAGE_CONFLICT &&
 		failure.reason != InstallFailureReason.VERSION_DOWNGRADE &&
 		failure.reason != InstallFailureReason.LOW_TARGET_SDK_BLOCKED &&
+		failure.reason != InstallFailureReason.PLAY_INTEGRITY_PROTECTED &&
 		failure.reason != InstallFailureReason.INSTALL_PERMISSION_REQUIRED &&
 		failure.reason != InstallFailureReason.INSTALL_BLOCKED
 

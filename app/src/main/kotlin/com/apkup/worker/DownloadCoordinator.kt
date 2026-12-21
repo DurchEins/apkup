@@ -46,6 +46,7 @@ import com.apkup.util.DownloadStorageManager
 import com.apkup.util.Downloader
 import com.apkup.util.InstallLog
 import com.apkup.util.InstallPart
+import com.apkup.util.PlayIntegrityProtectionDetector
 import com.apkup.util.SessionInstaller
 import com.apkup.util.SnackBar
 import com.apkup.util.Stringer
@@ -210,6 +211,7 @@ class DownloadCoordinator(
     @Volatile
     private var batchStartedAtMs = 0L
     private val saveOnlyTaskIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+    private val pairipBypassTaskIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
     private data class PreparedInstallTask(
         val update: AppUpdate,
@@ -418,11 +420,11 @@ class DownloadCoordinator(
         else -> 0L
     }
 
-    fun enqueue(update: AppUpdate, saveOnly: Boolean = false) {
-        enqueueBatch(listOf(update), saveOnly = saveOnly)
+    fun enqueue(update: AppUpdate, saveOnly: Boolean = false, bypassPairipGuard: Boolean = false) {
+        enqueueBatch(listOf(update), saveOnly = saveOnly, bypassPairipGuard = bypassPairipGuard)
     }
 
-    fun enqueueBatch(updates: List<AppUpdate>, saveOnly: Boolean = false) {
+    fun enqueueBatch(updates: List<AppUpdate>, saveOnly: Boolean = false, bypassPairipGuard: Boolean = false) {
         if (updates.isEmpty()) return
         val newlyScheduled = mutableListOf<AppUpdate>()
 
@@ -450,6 +452,11 @@ class DownloadCoordinator(
                     saveOnlyTaskIds.add(update.id)
                 } else {
                     saveOnlyTaskIds.remove(update.id)
+                }
+                if (bypassPairipGuard && !saveOnly) {
+                    pairipBypassTaskIds.add(update.id)
+                } else {
+                    pairipBypassTaskIds.remove(update.id)
                 }
                 dispatchedTaskIds.remove(update.id)
                 if (!taskOrder.contains(update.id)) {
@@ -498,6 +505,7 @@ class DownloadCoordinator(
         dispatchedTaskIds.remove(id)
         knownUpdatesById.remove(id)
         saveOnlyTaskIds.remove(id)
+        pairipBypassTaskIds.remove(id)
         removeTask(id)
         installQueueSignal.trySend(Unit)
         downloadQueueSignal.trySend(Unit)
@@ -529,6 +537,7 @@ class DownloadCoordinator(
             }
             dispatchedTaskIds.clear()
             saveOnlyTaskIds.clear()
+            pairipBypassTaskIds.clear()
             activeTasks.clear()
             taskOrder.clear()
             knownUpdatesById.clear()
@@ -882,12 +891,18 @@ class DownloadCoordinator(
         }
     }
 
-    internal suspend fun executeDownloadAndInstall(update: AppUpdate) {
-        val prepared = executeDownloadAndVerify(update) ?: return
+    internal suspend fun executeDownloadAndInstall(
+        update: AppUpdate,
+        bypassPairipGuard: Boolean = false
+    ) {
+        val prepared = executeDownloadAndVerify(update, bypassPairipGuardOverride = bypassPairipGuard) ?: return
         executeVerifiedInstall(prepared)
     }
 
-    private suspend fun executeDownloadAndVerify(update: AppUpdate): PreparedInstallTask? {
+    private suspend fun executeDownloadAndVerify(
+        update: AppUpdate,
+        bypassPairipGuardOverride: Boolean = false
+    ): PreparedInstallTask? {
         val storageDir = DownloadStorageManager.getDownloadDir(appContext)
         val stagingDir = DownloadStorageManager.getStagingDir(appContext, update.id)
         installLog.resetAttempt(update.id)
@@ -947,6 +962,7 @@ class DownloadCoordinator(
             }
 
             val isSaveOnly = saveOnlyTaskIds.remove(update.id) || activeTasks[update.id]?.isSaveOnly == true
+            val bypassPairipGuard = pairipBypassTaskIds.remove(update.id) || bypassPairipGuardOverride
 
             ApkIntegrityVerifier.verifyStagedApkFiles(
                 context = appContext,
@@ -1126,6 +1142,36 @@ class DownloadCoordinator(
                 )
                 recordFailure(sigFailStatus, update)
                 installLog.emitStatus(sigFailStatus)
+                refreshNotification(force = true)
+                return null
+            }
+
+            if (!bypassPairipGuard && PlayIntegrityProtectionDetector.hasPairipProtection(readyFiles)) {
+                AppJournal.record(
+                    "Security",
+                    "Blocked install for ${update.packageName} v${update.version} (${update.source.name}): downloaded APK contains Google Play Automatic Integrity Protection (Pairip). Update via Google Play Store."
+                )
+                runCatching { stagingDir.deleteRecursively() }
+                knownUpdatesById.remove(update.id)
+                removeTask(update.id)
+                installLog.emitProgress(AppInstallProgress(update.id, 0L))
+                val appLabel = update.name.ifBlank { update.packageName }
+                val pairipFailStatus = AppInstallStatus(
+                    success = false,
+                    id = update.id,
+                    snack = true,
+                    failureReason = InstallFailureReason.PLAY_INTEGRITY_PROTECTED,
+                    packageName = update.packageName,
+                    appName = update.name,
+                    sourceName = update.source.name,
+                    userMessage = runCatching {
+                        stringer.get(R.string.install_failure_play_integrity_protected, appLabel)
+                    }.getOrNull()?.takeIf { it.isNotBlank() }
+                        ?: "$appLabel uses Google Play Integrity Protection (Pairip). Update it via Google Play Store.",
+                    technicalDetail = "Google Play Automatic Integrity Protection (Pairip) detected in staged APK"
+                )
+                recordFailure(pairipFailStatus, update)
+                installLog.emitStatus(pairipFailStatus)
                 refreshNotification(force = true)
                 return null
             }

@@ -238,6 +238,7 @@ import com.apkup.util.SourceHealthTracker
 import com.apkup.util.buildUninstallIntent
 import com.apkup.util.canUninstallPackage
 import com.apkup.util.openAppInPlayStore
+import com.apkup.util.openAppOrPlayStore
 import com.apkup.util.openAppSystemSettings
 import com.apkup.util.openSafeHttpsUri
 import com.apkup.util.openUrl
@@ -1563,11 +1564,17 @@ fun UpdatesScreenSuccess(
 
 	playIntegrityGuardPrompt?.let { prompt ->
 		val singlePairipApp = if (!prompt.isBatch && prompt.pairipApps.size == 1) prompt.pairipApps.first() else null
-		val singleShizukuApp = if (!prompt.isBatch && prompt.shizukuOfflinePlayApps.size == 1) prompt.shizukuOfflinePlayApps.first() else null
-		val titleText = if (prompt.hasPairip) {
-			stringResource(R.string.dialog_play_integrity_title)
-		} else {
-			stringResource(R.string.dialog_shizuku_offline_origin_title)
+		val singleOfflineApp = if (!prompt.isBatch && prompt.offlineSilentPlayApps.size == 1) prompt.offlineSilentPlayApps.first() else null
+		val singleShizukuApp = if (prompt.hasShizukuOffline) singleOfflineApp else null
+		val singleRootApp = if (prompt.hasRootOffline && !prompt.hasShizukuOffline) singleOfflineApp else null
+		val singleProtectedApp = singlePairipApp ?: singleShizukuApp ?: singleRootApp
+		val titleText = when {
+			prompt.hasPairip -> stringResource(R.string.dialog_play_integrity_title)
+			prompt.offlineInstallerType == UpdatesViewModel.OfflineSilentInstallerType.ROOT ->
+				stringResource(R.string.dialog_root_offline_origin_title)
+			prompt.offlineInstallerType == UpdatesViewModel.OfflineSilentInstallerType.BOTH ->
+				stringResource(R.string.dialog_silent_installer_offline_origin_title)
+			else -> stringResource(R.string.dialog_shizuku_offline_origin_title)
 		}
 		val bodyParts = buildList {
 			if (prompt.hasPairip) {
@@ -1590,21 +1597,31 @@ fun UpdatesScreenSuccess(
 					)
 				}
 			}
-			if (prompt.hasShizukuOffline) {
-				if (singleShizukuApp != null) {
+			if (prompt.hasOfflineSilentInstaller) {
+				if (singleOfflineApp != null) {
+					val singleMsgRes = when (prompt.offlineInstallerType) {
+						UpdatesViewModel.OfflineSilentInstallerType.ROOT -> R.string.dialog_root_offline_single_message
+						UpdatesViewModel.OfflineSilentInstallerType.BOTH -> R.string.dialog_silent_installer_offline_single_message
+						else -> R.string.dialog_shizuku_offline_single_message
+					}
 					add(
 						stringResource(
-							R.string.dialog_shizuku_offline_single_message,
-							singleShizukuApp.name.ifBlank { singleShizukuApp.packageName }
+							singleMsgRes,
+							singleOfflineApp.name.ifBlank { singleOfflineApp.packageName }
 						)
 					)
 				} else {
-					val previewNames = prompt.shizukuOfflinePlayApps.take(4).joinToString(", ") { it.name.ifBlank { it.packageName } } +
-						if (prompt.shizukuOfflinePlayApps.size > 4) " +${prompt.shizukuOfflinePlayApps.size - 4}" else ""
+					val previewNames = prompt.offlineSilentPlayApps.take(4).joinToString(", ") { it.name.ifBlank { it.packageName } } +
+						if (prompt.offlineSilentPlayApps.size > 4) " +${prompt.offlineSilentPlayApps.size - 4}" else ""
+					val batchMsgRes = when (prompt.offlineInstallerType) {
+						UpdatesViewModel.OfflineSilentInstallerType.ROOT -> R.string.dialog_root_offline_batch_message
+						UpdatesViewModel.OfflineSilentInstallerType.BOTH -> R.string.dialog_silent_installer_offline_batch_message
+						else -> R.string.dialog_shizuku_offline_batch_message
+					}
 					add(
 						stringResource(
-							R.string.dialog_shizuku_offline_batch_message,
-							prompt.shizukuOfflinePlayApps.size,
+							batchMsgRes,
+							prompt.offlineSilentPlayApps.size,
 							previewNames
 						)
 					)
@@ -1644,20 +1661,41 @@ fun UpdatesScreenSuccess(
 						modifier = Modifier.fillMaxWidth(),
 						verticalArrangement = Arrangement.spacedBy(8.dp)
 					) {
-						if (singlePairipApp != null) {
+						if (prompt.hasShizukuOffline) {
 							Button(
 								onClick = {
-									val pkg = singlePairipApp.packageName
 									viewModel.dismissPlayIntegrityGuard()
-									context.openAppInPlayStore(pkg)
+									context.openAppOrPlayStore(com.apkup.util.SessionInstaller.SHIZUKU_PACKAGE_NAME)
 								},
 								modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
 							) {
-								Text(text = stringResource(R.string.dialog_play_integrity_open_play))
+								Text(text = stringResource(R.string.dialog_shizuku_offline_open_shizuku))
+							}
+						}
+						if (singleProtectedApp != null) {
+							val onOpenPlay = {
+								val pkg = singleProtectedApp.packageName
+								viewModel.dismissPlayIntegrityGuard()
+								context.openAppInPlayStore(pkg)
+							}
+							if (prompt.hasShizukuOffline) {
+								OutlinedButton(
+									onClick = onOpenPlay,
+									modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+								) {
+									Text(text = stringResource(R.string.dialog_play_integrity_open_play))
+								}
+							} else {
+								Button(
+									onClick = onOpenPlay,
+									modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+								) {
+									Text(text = stringResource(R.string.dialog_play_integrity_open_play))
+								}
 							}
 							OutlinedButton(
 								onClick = {
-									val pkg = singlePairipApp.packageName
+									val pkg = singleProtectedApp.packageName
 									viewModel.dismissPlayIntegrityGuard()
 									viewModel.ignoreAppPermanently(pkg)
 								},
@@ -1666,11 +1704,20 @@ fun UpdatesScreenSuccess(
 								Text(text = stringResource(R.string.dialog_play_integrity_ignore_app))
 							}
 						} else if (prompt.isBatch && prompt.hasSafeRemaining) {
-							Button(
-								onClick = { viewModel.confirmPlayIntegritySkipProtected() },
-								modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-							) {
-								Text(text = stringResource(R.string.dialog_play_integrity_skip_protected))
+							if (prompt.hasShizukuOffline) {
+								OutlinedButton(
+									onClick = { viewModel.confirmPlayIntegritySkipProtected() },
+									modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+								) {
+									Text(text = stringResource(R.string.dialog_play_integrity_skip_protected))
+								}
+							} else {
+								Button(
+									onClick = { viewModel.confirmPlayIntegritySkipProtected() },
+									modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+								) {
+									Text(text = stringResource(R.string.dialog_play_integrity_skip_protected))
+								}
 							}
 						}
 						OutlinedButton(

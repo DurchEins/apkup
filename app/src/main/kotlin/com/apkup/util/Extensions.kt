@@ -130,6 +130,20 @@ fun Context.openAppInPlayStore(packageName: String) {
     }
 }
 
+fun Context.openAppOrPlayStore(packageName: String) {
+    if (!ApkIntegrityVerifier.isValidPackageName(packageName)) return
+    val launchIntent = runCatching {
+        packageManager.getLaunchIntentForPackage(packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }.getOrNull()
+    if (launchIntent != null) {
+        runCatching { startActivity(launchIntent) }
+            .onFailure { openAppInPlayStore(packageName) }
+    } else {
+        openAppInPlayStore(packageName)
+    }
+}
+
 fun Context.openAppSystemSettings(packageName: String) {
     if (!ApkIntegrityVerifier.isValidPackageName(packageName)) return
     runCatching {

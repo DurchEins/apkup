@@ -106,14 +106,35 @@ class UpdatesViewModel(
 	private val _batchSafetyWarning = MutableStateFlow<com.apkup.util.BatchSafetyStatus?>(null)
 	val batchSafetyWarning: StateFlow<com.apkup.util.BatchSafetyStatus?> = _batchSafetyWarning.asStateFlow()
 
+	enum class OfflineSilentInstallerType {
+		NONE,
+		SHIZUKU,
+		ROOT,
+		BOTH
+	}
+
 	data class PlayIntegrityGuardPrompt(
 		val pairipApps: List<AppUpdate>,
 		val shizukuOfflinePlayApps: List<AppUpdate>,
-		val totalCandidates: Int
+		val totalCandidates: Int,
+		val offlineInstallerType: OfflineSilentInstallerType = if (shizukuOfflinePlayApps.isNotEmpty()) {
+			OfflineSilentInstallerType.SHIZUKU
+		} else {
+			OfflineSilentInstallerType.NONE
+		}
 	) {
 		val isBatch: Boolean get() = totalCandidates > 1
 		val hasPairip: Boolean get() = pairipApps.isNotEmpty()
-		val hasShizukuOffline: Boolean get() = shizukuOfflinePlayApps.isNotEmpty()
+		val hasShizukuOffline: Boolean
+			get() = shizukuOfflinePlayApps.isNotEmpty() &&
+				(offlineInstallerType == OfflineSilentInstallerType.SHIZUKU ||
+					offlineInstallerType == OfflineSilentInstallerType.BOTH)
+		val hasRootOffline: Boolean
+			get() = shizukuOfflinePlayApps.isNotEmpty() &&
+				(offlineInstallerType == OfflineSilentInstallerType.ROOT ||
+					offlineInstallerType == OfflineSilentInstallerType.BOTH)
+		val hasOfflineSilentInstaller: Boolean get() = shizukuOfflinePlayApps.isNotEmpty()
+		val offlineSilentPlayApps: List<AppUpdate> get() = shizukuOfflinePlayApps
 		val protectedPackages: Set<String>
 			get() = (pairipApps + shizukuOfflinePlayApps).map { it.packageName }.toSet()
 		val hasSafeRemaining: Boolean
@@ -562,8 +583,17 @@ class UpdatesViewModel(
 			}
 			val pairipPkgs = pairipApps.map { it.packageName }.toSet()
 
-			val shizukuOffline = prefs.useShizukuInstaller.get() && !installer.isSilentInstallerReadyAsync()
-			val shizukuOfflinePlayApps = if (shizukuOffline) {
+			val shizukuEnabled = prefs.useShizukuInstaller.get()
+			val rootEnabled = prefs.useRootInstaller.get()
+			val silentInstallerOffline = (shizukuEnabled || rootEnabled) && !installer.isSilentInstallerReadyAsync()
+			val offlineInstallerType = when {
+				!silentInstallerOffline -> OfflineSilentInstallerType.NONE
+				shizukuEnabled && rootEnabled -> OfflineSilentInstallerType.BOTH
+				shizukuEnabled -> OfflineSilentInstallerType.SHIZUKU
+				rootEnabled -> OfflineSilentInstallerType.ROOT
+				else -> OfflineSilentInstallerType.NONE
+			}
+			val offlineSilentPlayApps = if (silentInstallerOffline) {
 				installedCandidates.filter { candidate ->
 					candidate.packageName !in pairipPkgs &&
 						com.apkup.util.PlayIntegrityProtectionDetector.isPlayStoreOriginApp(ctx, prefs, candidate.packageName)
@@ -572,11 +602,16 @@ class UpdatesViewModel(
 				emptyList()
 			}
 
-			if (pairipApps.isEmpty() && shizukuOfflinePlayApps.isEmpty()) return@withContext null
+			if (pairipApps.isEmpty() && offlineSilentPlayApps.isEmpty()) return@withContext null
 			PlayIntegrityGuardPrompt(
 				pairipApps = pairipApps,
-				shizukuOfflinePlayApps = shizukuOfflinePlayApps,
-				totalCandidates = candidates.size
+				shizukuOfflinePlayApps = offlineSilentPlayApps,
+				totalCandidates = candidates.size,
+				offlineInstallerType = if (offlineSilentPlayApps.isEmpty()) {
+					OfflineSilentInstallerType.NONE
+				} else {
+					offlineInstallerType
+				}
 			)
 		}
 
@@ -858,9 +893,13 @@ class UpdatesViewModel(
 				triggerInstallPermissionPrompt()
 				return@launch
 			}
-			val proceedSingle = {
+			val proceedSingle: (Boolean) -> Unit = { bypassPairipGuard ->
 				runWithDownloadGuards(isCachedReady = isCachedReady) {
-					super.install(update, uriHandler)
+					if (bypassPairipGuard) {
+						downloadAndInstall(update, bypassPairipGuard = true)
+					} else {
+						super.install(update, uriHandler)
+					}
 				}
 			}
 			val integrityPrompt = evaluatePlayIntegrityGuard(listOf(update))
@@ -868,13 +907,13 @@ class UpdatesViewModel(
 				showPlayIntegrityGuardIfIdle(
 					PendingPlayIntegrityGuard(
 						prompt = integrityPrompt,
-						onProceedAll = proceedSingle,
+						onProceedAll = { proceedSingle(true) },
 						onSkipProtected = null
 					)
 				)
 				return@launch
 			}
-			proceedSingle()
+			proceedSingle(false)
 		}
 	}
 
@@ -946,7 +985,7 @@ class UpdatesViewModel(
 			return
 		}
 
-		val launchBatchWithSafety: (List<AppUpdate>) -> Unit = { selectedDirect ->
+		val launchBatchWithSafety: (List<AppUpdate>, Boolean) -> Unit = { selectedDirect, bypassPairipGuard ->
 			if (selectedDirect.isNotEmpty()) {
 				val batchCachedReady = selectedDirect.all { candidate ->
 					downloader.hasReadyCachedApkMetadata(getCacheDir(), candidate.id, candidate.versionCode)
@@ -960,7 +999,7 @@ class UpdatesViewModel(
 									TextSnack(stringer.get(R.string.install_all_skipped_browser_hint, browserOnly.size))
 								)
 							}
-							enqueueInstallations(selectedDirect)
+							enqueueInstallations(selectedDirect, bypassPairipGuard = bypassPairipGuard)
 						}
 					}
 				}
@@ -986,9 +1025,9 @@ class UpdatesViewModel(
 			showPlayIntegrityGuardIfIdle(
 				PendingPlayIntegrityGuard(
 					prompt = integrityPrompt,
-					onProceedAll = { launchBatchWithSafety(directInstallable) },
+					onProceedAll = { launchBatchWithSafety(directInstallable, true) },
 					onSkipProtected = if (safeRemaining.isNotEmpty()) {
-						{ launchBatchWithSafety(safeRemaining) }
+						{ launchBatchWithSafety(safeRemaining, false) }
 					} else {
 						null
 					}
@@ -996,10 +1035,13 @@ class UpdatesViewModel(
 			)
 			return
 		}
-		launchBatchWithSafety(directInstallable)
+		launchBatchWithSafety(directInstallable, false)
 	}
 
-	private suspend fun enqueueInstallations(candidates: List<AppUpdate>) {
+	private suspend fun enqueueInstallations(
+		candidates: List<AppUpdate>,
+		bypassPairipGuard: Boolean = false
+	) {
 		val newlyQueued = uiStateMutex.withLock {
 			val queued = mutableListOf<AppUpdate>()
 			val current = state.value.mutableUpdates()
@@ -1053,7 +1095,7 @@ class UpdatesViewModel(
 			newlyQueued.forEach { candidate ->
 				prefs.recordOriginalInstallOriginIfAbsent(candidate.packageName, candidate.installOrigin)
 			}
-			downloadCoordinator?.enqueueBatch(newlyQueued)
+			downloadCoordinator?.enqueueBatch(newlyQueued, bypassPairipGuard = bypassPairipGuard)
 		}
 	}
 
@@ -1303,9 +1345,11 @@ class UpdatesViewModel(
 		refreshReadyUpdateIds()
 	}
 
-	override fun downloadAndInstall(update: AppUpdate) = viewModelScope.launch(Dispatchers.IO) {
+	override fun downloadAndInstall(update: AppUpdate) = downloadAndInstall(update, bypassPairipGuard = false)
+
+	private fun downloadAndInstall(update: AppUpdate, bypassPairipGuard: Boolean) = viewModelScope.launch(Dispatchers.IO) {
 		if (installer.checkPermission()) {
-			enqueueInstallations(listOf(update))
+			enqueueInstallations(listOf(update), bypassPairipGuard = bypassPairipGuard)
 		}
 	}
 
@@ -1632,6 +1676,7 @@ internal fun resolveInstallFailureSnackMessageRes(reason: InstallFailureReason?)
 		InstallFailureReason.PACKAGE_CONFLICT -> R.string.install_failure_package_conflict
 		InstallFailureReason.COMPATIBILITY_ERROR -> R.string.install_failure_compatibility
 		InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> R.string.install_failure_low_target_sdk
+		InstallFailureReason.PLAY_INTEGRITY_PROTECTED -> R.string.install_failure_play_integrity_protected
 		InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> R.string.install_failure_permission_required
 		InstallFailureReason.SAVE_APK_FAILED -> R.string.install_failure_save_apk
 		InstallFailureReason.ABORTED -> R.string.install_failure_aborted

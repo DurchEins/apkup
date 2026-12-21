@@ -1085,4 +1085,17 @@
     <string name="dialog_play_integrity_ignore_app">Ignore app</string>
     <string name="dialog_play_integrity_skip_protected">Skip protected &amp; update rest</string>
     <string name="dialog_play_integrity_install_anyway">Install anyway</string>
+    <string name="dialog_root_offline_origin_title">Root Is Unavailable</string>
+    <string name="dialog_silent_installer_offline_origin_title">Shizuku &amp; Root Are Offline</string>
+    <string name="dialog_root_offline_single_message">Root installation is enabled in Settings, but root access is currently unavailable. Updating %1$s with the standard Android installer will overwrite its Google Play installer origin and may trigger a "Get this app from Play" warning.</string>
+    <string name="dialog_root_offline_batch_message">Root installation is enabled in Settings, but root access is currently unavailable. Updating %1$d Play Store app(s) (%2$s) with the standard Android installer will overwrite their Play Store installer origin and may trigger "Get this app from Play" warnings.</string>
+    <string name="dialog_silent_installer_offline_single_message">Shizuku and Root are enabled in Settings, but neither is currently ready. Updating %1$s with the standard Android installer will overwrite its Google Play installer origin and may trigger a "Get this app from Play" warning.</string>
+    <string name="dialog_silent_installer_offline_batch_message">Shizuku and Root are enabled in Settings, but neither is currently ready. Updating %1$d Play Store app(s) (%2$s) with the standard Android installer will overwrite their Play Store installer origin and may trigger "Get this app from Play" warnings.</string>
+    <string name="dialog_shizuku_offline_open_shizuku">Open Shizuku</string>
+    <string name="install_failure_play_integrity_protected">%1$s uses Google Play Integrity Protection (Pairip) and was blocked to prevent a Play Store lock. Update it via Google Play Store.</string>
+    <string name="install_failure_reason_play_integrity">Google Play Integrity Protection (Pairip)</string>
+    <string name="notification_auto_update_pairip_only_title">Google Play update required</string>
+    <string name="notification_auto_update_pairip_only_desc">%1$d app(s) skipped due to Google Play Integrity protection (Pairip).</string>
+    <string name="notification_auto_update_partial_pairip_desc">%1$d updated • %2$d require Google Play</string>
+    <string name="notification_auto_update_pairip_skipped_list">Skipped (Play Integrity — update via Google Play): %1$s</string>
 </resources>
