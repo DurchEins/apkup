@@ -1,8 +1,10 @@
 package com.apkup
 
+import com.apkup.data.fdroid.FDroidIndexEngine
 import com.apkup.data.izzy.IzzyAppInfo
 import com.apkup.data.izzy.IzzyIndexResponse
 import com.apkup.data.izzy.IzzyPackageInfo
+import com.apkup.data.izzy.sanitized
 import com.apkup.data.ui.AppInstalled
 import com.apkup.data.ui.IzzyOnDroidSource
 import com.apkup.data.ui.Link
@@ -315,6 +317,71 @@ class IzzyOnDroidTest {
             suggestedVersionCode = appInfo.suggestedVersionCode
         )
         assertEquals(205L, optInBest?.versionCode)
+    }
+
+    @Test
+    fun v1DeserializationMapsSourceCodeWithLegacySourceFallbackAndSanitizesBlankValues() {
+        val sampleJson = """
+            {
+              "repo": { "name": "F-Droid V1", "timestamp": 1700000000 },
+              "apps": [
+                {
+                  "packageName": "org.example.official",
+                  "name": "Official V1",
+                  "sourceCode": "  https://github.com/example/official  "
+                },
+                {
+                  "packageName": "org.example.legacy",
+                  "name": "Legacy Source",
+                  "source": "https://gitlab.com/example/legacy"
+                },
+                {
+                  "packageName": "org.example.empty",
+                  "name": "Empty Source",
+                  "sourceCode": ""
+                },
+                {
+                  "packageName": "org.example.whitespace",
+                  "name": "Whitespace Source",
+                  "sourceCode": "   "
+                },
+                {
+                  "packageName": "org.example.nullsource",
+                  "name": "Null Source",
+                  "sourceCode": null
+                }
+              ],
+              "packages": {}
+            }
+        """.trimIndent()
+
+        // 1. Direct Gson deserialization + sanitized()
+        val parsedDirect = gson.fromJson(sampleJson, IzzyIndexResponse::class.java).sanitized()
+        val directByPkg = parsedDirect.apps.associateBy { it.packageName }
+        assertEquals("https://github.com/example/official", directByPkg["org.example.official"]?.source)
+        assertEquals("https://gitlab.com/example/legacy", directByPkg["org.example.legacy"]?.source)
+        assertNull(directByPkg["org.example.empty"]?.source)
+        assertNull(directByPkg["org.example.whitespace"]?.source)
+        assertNull(directByPkg["org.example.nullsource"]?.source)
+
+        // 2. Streaming V1 parser in FDroidIndexEngine
+        val tempFile = java.nio.file.Files.createTempFile("fdroid_v1_sourcecode_", ".json").toFile()
+        try {
+            tempFile.writeText(sampleJson, Charsets.UTF_8)
+            val parsedStream = FDroidIndexEngine.streamParseV1IndexFile(
+                file = tempFile,
+                installedPackages = null,
+                gson = gson
+            )
+            val streamByPkg = parsedStream.apps.associateBy { it.packageName }
+            assertEquals("https://github.com/example/official", streamByPkg["org.example.official"]?.source)
+            assertEquals("https://gitlab.com/example/legacy", streamByPkg["org.example.legacy"]?.source)
+            assertNull(streamByPkg["org.example.empty"]?.source)
+            assertNull(streamByPkg["org.example.whitespace"]?.source)
+            assertNull(streamByPkg["org.example.nullsource"]?.source)
+        } finally {
+            tempFile.delete()
+        }
     }
 }
 

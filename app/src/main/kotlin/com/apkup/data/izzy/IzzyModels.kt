@@ -1,5 +1,7 @@
 package com.apkup.data.izzy
 
+import com.google.gson.annotations.SerializedName
+
 data class IzzyIndexResponse(
     val repo: IzzyRepoInfo? = null,
     val requests: IzzyRequestsInfo? = null,
@@ -29,6 +31,7 @@ data class IzzyAppInfo(
     val icon: String = "",
     val authorName: String = "",
     val categories: List<String> = emptyList(),
+    @SerializedName(value = "sourceCode", alternate = ["source"])
     val source: String? = null,
     val suggestedVersionCode: String? = null
 )
@@ -77,6 +80,7 @@ internal fun IzzyAppInfo.sanitized(): IzzyAppInfo = copy(
     icon = (icon as String?).orEmpty(),
     authorName = (authorName as String?).orEmpty(),
     categories = (categories as List<String?>?).orEmpty().filterNotNull(),
+    source = (source as String?)?.trim()?.takeIf { it.isNotEmpty() },
     suggestedVersionCode = (suggestedVersionCode as String?)?.trim()?.takeIf { it.isNotEmpty() }
 )
 

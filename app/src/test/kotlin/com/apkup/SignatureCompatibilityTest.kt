@@ -141,17 +141,17 @@ class SignatureCompatibilityTest {
                     {
                       "packageName": "org.joinmastodon.android",
                       "name": "Mastodon",
-                      "source": "https://github.com/mastodon/mastodon-android"
+                      "sourceCode": "https://github.com/mastodon/mastodon-android"
                     },
                     {
                       "packageName": "org.foss.matching",
                       "name": "Matching FOSS App",
-                      "source": "https://github.com/foss/matching-app"
+                      "sourceCode": "https://github.com/foss/matching-app"
                     },
                     {
                       "packageName": "org.uninstalled.other",
                       "name": "Uninstalled App",
-                      "source": "https://github.com/other/uninstalled"
+                      "sourceCode": "https://github.com/other/uninstalled"
                     }
                   ],
                   "packages": {
@@ -284,7 +284,7 @@ class SignatureCompatibilityTest {
                     {
                       "packageName": "org.foss.upstream",
                       "name": "Upstream App",
-                      "source": "https://github.com/foss/upstream-app"
+                      "sourceCode": "https://github.com/foss/upstream-app"
                     }
                   ],
                   "packages": {
@@ -307,17 +307,17 @@ class SignatureCompatibilityTest {
                     {
                       "packageName": "org.foss.upstream",
                       "name": "Upstream App",
-                      "source": "https://github.com/foss/upstream-app"
+                      "sourceCode": "https://github.com/foss/upstream-app"
                     },
                     {
                       "packageName": "org.foss.custom",
                       "name": "Custom Bound App",
-                      "source": "https://gitlab.com/foss/custom-app"
+                      "sourceCode": "https://gitlab.com/foss/custom-app"
                     },
                     {
                       "packageName": "org.foss.known",
                       "name": "Known Bound App",
-                      "source": "https://codeberg.org/foss/known-app"
+                      "sourceCode": "https://codeberg.org/foss/known-app"
                     }
                   ],
                   "packages": {
