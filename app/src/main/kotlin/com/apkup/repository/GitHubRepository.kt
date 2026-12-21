@@ -68,6 +68,7 @@ class GitHubRepository(
         private const val WARM_CACHE_WINDOW_MS = 30_000L
         private const val MAX_SIDECAR_SHA256_BYTES = 4096
         private const val MAX_PERSISTENT_CACHE_ENTRIES = 200
+        private const val MAX_CACHED_BODY_CHARS = 2_048
         private const val MAX_ATOM_FALLBACK_PER_SCAN = 20
         private const val MAX_ATOM_TAG_PROBES = 5
         private const val ATOM_FALLBACK_STAGGER_MS = 250L
@@ -108,6 +109,30 @@ class GitHubRepository(
     private fun resolveCacheFile(): File? {
         val dir = cacheDirectory ?: context?.cacheDir ?: return null
         return File(dir, "github_etag_cache.json")
+    }
+
+    private fun compactReleaseForCache(release: GitHubReleaseDto): GitHubReleaseDto {
+        val rawBody = release.safeBody
+        val compactBody = if (rawBody.length > MAX_CACHED_BODY_CHARS) {
+            rawBody.take(MAX_CACHED_BODY_CHARS)
+        } else {
+            rawBody
+        }
+        val compactAssets = release.safeAssets
+            .filter { asset ->
+                val name = asset.safeName
+                name.endsWith(".apk", ignoreCase = true) ||
+                    name.endsWith(".apk.sha256", ignoreCase = true) ||
+                    name.endsWith(".apk.sha256sum", ignoreCase = true)
+            }
+            .map { asset -> asset.copy(content_type = null) }
+        return release.copy(
+            tag_name = release.safeTagName,
+            name = release.safeName,
+            body = compactBody,
+            published_at = (release.published_at as String?).orEmpty(),
+            assets = compactAssets
+        )
     }
 
     private suspend fun ensurePersistentCacheLoaded() = withContext(Dispatchers.IO) {
@@ -683,7 +708,7 @@ class GitHubRepository(
                         resolved++
                     } else if (latestElem.isJsonObject) {
                         val parsed = parseGraphQlRelease(latestElem.asJsonObject)
-                        val relDto = parsed?.release
+                        val relDto = parsed?.release?.let(::compactReleaseForCache)
                         if (relDto != null && !relDto.draft) {
                             val existing = releaseCache[slugKey]
                             val preservedEtag = if (
@@ -695,13 +720,22 @@ class GitHubRepository(
                             } else {
                                 null
                             }
-                            releaseCache[slugKey] = CachedRelease(
-                                etag = preservedEtag,
-                                release = relDto,
-                                timestamp = now,
-                                assetsTruncated = parsed.assetsTruncated
-                            )
-                            cacheDirty = true
+                            val unchanged = existing != null &&
+                                existing.etag == preservedEtag &&
+                                existing.release == relDto &&
+                                existing.releases == null &&
+                                existing.assetsTruncated == parsed.assetsTruncated
+                            if (unchanged) {
+                                releaseCache[slugKey] = existing.copy(timestamp = now)
+                            } else {
+                                releaseCache[slugKey] = CachedRelease(
+                                    etag = preservedEtag,
+                                    release = relDto,
+                                    timestamp = now,
+                                    assetsTruncated = parsed.assetsTruncated
+                                )
+                                cacheDirty = true
+                            }
                             resolved++
                         } else if (relDto?.draft == true) {
                             noStableReleaseSlugs.add(slugKey)
@@ -870,7 +904,6 @@ class GitHubRepository(
             )
             if (response.code == 304 && cached != null) {
                 releaseCache[listCacheKey] = cached.copy(timestamp = System.currentTimeMillis())
-                cacheDirty = true
                 return selectReleaseCandidate(
                     candidates = cached.resolvedReleases(),
                     includePreReleases = includePreReleases,
@@ -910,17 +943,24 @@ class GitHubRepository(
             val nonDraftList: List<GitHubReleaseDto> = runCatching {
                 gson.fromJson<List<GitHubReleaseDto>>(response.body.charStream(), listType)
             }.getOrNull().orEmpty().filter { !it.draft }
-            if (nonDraftList.isNotEmpty()) {
+            val compactNonDraftList = nonDraftList.map(::compactReleaseForCache)
+            val releasesWithApk = compactNonDraftList.filter { rel ->
+                rel.safeAssets.any { it.safeName.endsWith(".apk", ignoreCase = true) }
+            }
+            val cachedReleases = releasesWithApk.ifEmpty {
+                listOfNotNull(compactNonDraftList.firstOrNull())
+            }
+            if (cachedReleases.isNotEmpty()) {
                 releaseCache[listCacheKey] = CachedRelease(
                     etag = etag,
-                    release = nonDraftList.firstOrNull(),
+                    release = null,
                     timestamp = now,
-                    releases = nonDraftList
+                    releases = cachedReleases
                 )
                 cacheDirty = true
             }
             return selectReleaseCandidate(
-                candidates = nonDraftList,
+                candidates = compactNonDraftList,
                 includePreReleases = includePreReleases,
                 packageName = packageName,
                 assetFilter = assetFilter,
@@ -1029,7 +1069,6 @@ class GitHubRepository(
             )
             if (response.code == 304 && cached != null) {
                 releaseCache[normalizedKey] = cached.copy(timestamp = System.currentTimeMillis())
-                cacheDirty = true
                 return@use cached.primaryRelease() to cached.assetsTruncated
             }
 
@@ -1059,6 +1098,7 @@ class GitHubRepository(
             val etag = response.header("ETag")
             val now = System.currentTimeMillis()
             val release = gson.fromJson(response.body.charStream(), GitHubReleaseDto::class.java)
+                ?.let(::compactReleaseForCache)
             if (release != null) {
                 releaseCache[normalizedKey] = CachedRelease(
                     etag = etag,

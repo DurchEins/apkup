@@ -95,7 +95,7 @@ data class GitHubAssetDto(
     val name: String = "",
     val size: Long = 0L,
     val browser_download_url: String = "",
-    val content_type: String = "",
+    val content_type: String? = null,
     val digest: String? = null
 ) {
     @Suppress("SENSELESS_COMPARISON")
