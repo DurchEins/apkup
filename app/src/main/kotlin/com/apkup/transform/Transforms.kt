@@ -1,5 +1,6 @@
 package com.apkup.transform
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
@@ -86,6 +87,9 @@ internal fun mapPlatformPackageSource(
 		InstallPackageSource.UNSPECIFIED
 	}
 
+// Guarded by explicit sdkInt >= R / TIRAMISU / UPSIDE_DOWN_CAKE checks; sdkInt defaults to
+// Build.VERSION.SDK_INT and is parameterized for deterministic JVM unit tests.
+@SuppressLint("NewApi")
 internal fun Context.resolveInstallSourcePackages(
 	packageName: String,
 	sdkInt: Int = Build.VERSION.SDK_INT
