@@ -142,6 +142,10 @@ internal class ShizukuAutoUpdateRunner(
         } else {
             AutoUpdateDeferMode.OFF
         }
+        val appInUseSession = AppInUseGuard.SnapshotSession(
+            queryDump = activityDumpProvider,
+            clockMs = clockMs
+        )
 
         for ((index, update) in installableUpdates.withIndex()) {
             if (processedCount > 0 && maxChunkDurationMs > 0L && (clockMs() - startedAtMs) >= maxChunkDurationMs) {
@@ -275,7 +279,7 @@ internal class ShizukuAutoUpdateRunner(
                     )
                 }
                 if (deferMode != AutoUpdateDeferMode.OFF &&
-                    AppInUseGuard.isPackageInUse(update.packageName, deferMode, activityDumpProvider)
+                    appInUseSession.isPackageInUse(update.packageName, deferMode)
                 ) {
                     // Keep verified .ready APK in persistent 24h storage so deferred retry installs immediately once closed
                     deferredPackages += update.packageName

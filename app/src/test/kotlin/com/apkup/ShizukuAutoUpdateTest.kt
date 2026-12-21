@@ -511,6 +511,104 @@ class ShizukuAutoUpdateTest {
     }
 
     @Test
+    fun `runner reuses AppInUseGuard TTL snapshot across fast batch and refreshes after TTL expires`() = runBlocking {
+        val tempDir = Files.createTempDirectory("apkup_auto_update_ttl_cache_test").toFile()
+        try {
+            val prefs = Prefs(InMemoryPrefsBackend()).apply {
+                useShizukuInstaller.put(true)
+                autoInstallUpdates.put(true)
+                autoUpdateDeferMode.put(com.apkup.data.ui.AutoUpdateDeferMode.FOREGROUND_AND_RECENTS)
+            }
+
+            val okHttp = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body("fake-apk".toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                        .build()
+                }
+                .build()
+            val downloader = Downloader(okHttp, okHttp)
+            val apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L)
+
+            // Part 1: Fast batch of 5 apps within a single 5s TTL window -> at most 2 dumpsys calls (instead of 2*5=10)
+            var nowMs = 1_000L
+            val queriedSubcommands = mutableListOf<String>()
+            var activitiesDump = ""
+            val recentsDump = "* Recent #0: Task{1 #1 type=standard A=10200:org.batch.busy}\n  realActivity=org.batch.busy/.MainActivity"
+
+            val bridge = TestShizukuBridge(
+                ready = true,
+                installHandler = { pkg ->
+                    // First 3 installs are fast (500ms each); 4th install takes 6s so TTL expires before the 5th app
+                    if (pkg == "org.batch.slow") {
+                        nowMs += com.apkup.worker.AppInUseGuard.DEFAULT_SNAPSHOT_TTL_MS + 1_000L
+                        // User opens org.batch.newlyopened while org.batch.slow is installing
+                        activitiesDump = "topResumedActivity=ActivityRecord{9 u0 org.batch.newlyopened/.MainActivity t9}"
+                    } else {
+                        nowMs += 500L
+                    }
+                    true
+                }
+            )
+            val installer = SessionInstaller(
+                context = null,
+                installLog = InstallLog(),
+                prefs = prefs,
+                shizukuBridgeOverride = bridge
+            )
+            val notification = RecordingAutoUpdateNotifier()
+
+            val runner = ShizukuAutoUpdateRunner(
+                storageBaseDir = tempDir,
+                prefs = prefs,
+                downloader = downloader,
+                apkMirrorResolver = apkMirrorResolver,
+                installer = installer,
+                notification = notification,
+                clockMs = { nowMs },
+                activityDumpProvider = { sub ->
+                    queriedSubcommands += sub
+                    when (sub) {
+                        com.apkup.worker.AppInUseGuard.SUBCOMMAND_ACTIVITIES -> activitiesDump
+                        com.apkup.worker.AppInUseGuard.SUBCOMMAND_RECENTS -> recentsDump
+                        else -> null
+                    }
+                }
+            )
+
+            val updates = listOf(
+                AppUpdate("Closed 1", "org.batch.one", "2.0", "1.0", 10L, 9L, GitHubSource, Link.Url("https://releases.example.org/b1.apk"), id = 701),
+                AppUpdate("Busy Recent", "org.batch.busy", "2.0", "1.0", 20L, 19L, GitHubSource, Link.Url("https://releases.example.org/b2.apk"), id = 702),
+                AppUpdate("Closed 2", "org.batch.two", "2.0", "1.0", 30L, 29L, GitHubSource, Link.Url("https://releases.example.org/b3.apk"), id = 703),
+                AppUpdate("Slow Install", "org.batch.slow", "2.0", "1.0", 40L, 39L, GitHubSource, Link.Url("https://releases.example.org/b4.apk"), id = 704),
+                AppUpdate("Newly Opened", "org.batch.newlyopened", "2.0", "1.0", 50L, 49L, GitHubSource, Link.Url("https://releases.example.org/b5.apk"), id = 705)
+            )
+
+            val summary = runner.execute(updates)
+            assertEquals(listOf("org.batch.one", "org.batch.two", "org.batch.slow"), summary.updatedPackages)
+            assertEquals(listOf("org.batch.busy", "org.batch.newlyopened"), summary.deferredPackages)
+            assertTrue(summary.manualRequiredPackages.isEmpty())
+
+            // Apps 1-4 shared 1 activities + 1 recents query within the first TTL window;
+            // App 5 ran after the 6s install expired the TTL and refreshed activities (matching foreground, so recents was skipped).
+            assertEquals(
+                listOf(
+                    com.apkup.worker.AppInUseGuard.SUBCOMMAND_ACTIVITIES,
+                    com.apkup.worker.AppInUseGuard.SUBCOMMAND_RECENTS,
+                    com.apkup.worker.AppInUseGuard.SUBCOMMAND_ACTIVITIES
+                ),
+                queriedSubcommands
+            )
+        } finally {
+            runCatching { tempDir.deleteRecursively() }
+        }
+    }
+
+    @Test
     fun `enqueueFollowUp builds continuation request with 15s delay, constraints, skip packages, and journal entry`() {
         val journal = AppJournal.registerShared(AppJournal())
         val summary = AutoUpdateExecutionSummary(

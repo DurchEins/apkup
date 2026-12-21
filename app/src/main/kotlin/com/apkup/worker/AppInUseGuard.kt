@@ -16,6 +16,77 @@ internal object AppInUseGuard {
 
     const val SUBCOMMAND_ACTIVITIES = "activities"
     const val SUBCOMMAND_RECENTS = "recents"
+    const val DEFAULT_SNAPSHOT_TTL_MS = 5_000L
+
+    /**
+     * Batch-local session that caches parsed foreground/recent package sets for [ttlMs]
+     * milliseconds so consecutive checks in a fast auto-update batch reuse the same
+     * `dumpsys activity` snapshot instead of spawning 1-2 privileged subprocesses per app.
+     */
+    class SnapshotSession(
+        private val queryDump: (subcommand: String) -> String?,
+        private val clockMs: () -> Long = System::currentTimeMillis,
+        private val ttlMs: Long = DEFAULT_SNAPSHOT_TTL_MS
+    ) {
+        private data class CachedSnapshot(
+            val packages: Set<String>,
+            val capturedAtMs: Long
+        )
+
+        private var activitiesSnapshot: CachedSnapshot? = null
+        private var recentsSnapshot: CachedSnapshot? = null
+
+        fun isPackageInUse(packageName: String, mode: String): Boolean {
+            val normalizedMode = AutoUpdateDeferMode.normalize(mode)
+            if (normalizedMode == AutoUpdateDeferMode.OFF) return false
+            val cleanPkg = packageName.trim()
+            if (!ApkIntegrityVerifier.isValidPackageName(cleanPkg)) return false
+
+            if (cleanPkg in getForegroundPackages()) {
+                return true
+            }
+            if (normalizedMode == AutoUpdateDeferMode.FOREGROUND_AND_RECENTS) {
+                if (cleanPkg in getRecentPackages()) {
+                    return true
+                }
+            }
+            return false
+        }
+
+        private fun isFresh(capturedAtMs: Long, nowMs: Long): Boolean {
+            if (ttlMs <= 0L) return false
+            val elapsedMs = nowMs - capturedAtMs
+            return elapsedMs >= 0L && elapsedMs < ttlMs
+        }
+
+        private fun getForegroundPackages(): Set<String> {
+            val nowMs = clockMs()
+            val cached = activitiesSnapshot
+            if (cached != null && isFresh(cached.capturedAtMs, nowMs)) {
+                return cached.packages
+            }
+            val dump = runCatching { queryDump(SUBCOMMAND_ACTIVITIES) }.getOrNull() ?: return emptySet()
+            val parsed = parseForegroundPackages(dump)
+            if (ttlMs > 0L) {
+                activitiesSnapshot = CachedSnapshot(parsed, nowMs)
+            }
+            return parsed
+        }
+
+        private fun getRecentPackages(): Set<String> {
+            val nowMs = clockMs()
+            val cached = recentsSnapshot
+            if (cached != null && isFresh(cached.capturedAtMs, nowMs)) {
+                return cached.packages
+            }
+            val dump = runCatching { queryDump(SUBCOMMAND_RECENTS) }.getOrNull() ?: return emptySet()
+            val parsed = parseRecentPackages(dump)
+            if (ttlMs > 0L) {
+                recentsSnapshot = CachedSnapshot(parsed, nowMs)
+            }
+            return parsed
+        }
+    }
 
     private val FOREGROUND_ACTIVITY_REGEX = Regex(
         """(?:topResumedActivity|mResumedActivity|ResumedActivity|mFocusedApp)\s*[:=]\s*ActivityRecord\{[^\n}]*?\bu\d+\s+([a-zA-Z0-9._]+)/"""

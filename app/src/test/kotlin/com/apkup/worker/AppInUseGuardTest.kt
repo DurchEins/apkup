@@ -115,4 +115,134 @@ class AppInUseGuardTest {
         assertEquals(AutoUpdateDeferMode.FOREGROUND_ONLY, AutoUpdateDeferMode.normalize("  FOREGROUND "))
         assertEquals(AutoUpdateDeferMode.FOREGROUND_AND_RECENTS, AutoUpdateDeferMode.normalize("foreground_and_recents"))
     }
+
+    @Test
+    fun `SnapshotSession reuses parsed snapshots within TTL and refreshes independently after expiry`() {
+        var nowMs = 1_000L
+        val queried = mutableListOf<String>()
+        var activitiesDump = "topResumedActivity=ActivityRecord{1 u0 org.mozilla.firefox/.App t1}"
+        var recentsDump = """
+            * Recent #0: Task{2 #2 type=standard A=10200:org.signal.android}
+                realActivity=org.signal.android/.MainActivity
+        """.trimIndent()
+
+        val session = AppInUseGuard.SnapshotSession(
+            queryDump = { sub ->
+                queried += sub
+                when (sub) {
+                    AppInUseGuard.SUBCOMMAND_ACTIVITIES -> activitiesDump
+                    AppInUseGuard.SUBCOMMAND_RECENTS -> recentsDump
+                    else -> null
+                }
+            },
+            clockMs = { nowMs },
+            ttlMs = 5_000L
+        )
+
+        // OFF and invalid package name never trigger any dumpsys query
+        assertFalse(session.isPackageInUse("org.mozilla.firefox", AutoUpdateDeferMode.OFF))
+        assertFalse(session.isPackageInUse("../evil", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertTrue(queried.isEmpty())
+
+        // Foreground match lazily skips recents even in FOREGROUND_AND_RECENTS mode
+        assertTrue(session.isPackageInUse("org.mozilla.firefox", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertEquals(listOf(AppInUseGuard.SUBCOMMAND_ACTIVITIES), queried)
+
+        // Non-foreground check in FOREGROUND_ONLY reuses cached activities and does not query recents
+        nowMs = 2_000L
+        assertFalse(session.isPackageInUse("org.signal.android", AutoUpdateDeferMode.FOREGROUND_ONLY))
+        assertEquals(listOf(AppInUseGuard.SUBCOMMAND_ACTIVITIES), queried)
+
+        // Non-foreground check in FOREGROUND_AND_RECENTS reuses activities and lazily fetches recents at t=3000
+        nowMs = 3_000L
+        assertTrue(session.isPackageInUse("org.signal.android", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertEquals(
+            listOf(AppInUseGuard.SUBCOMMAND_ACTIVITIES, AppInUseGuard.SUBCOMMAND_RECENTS),
+            queried
+        )
+
+        // Additional packages within TTL reuse both cached snapshots with zero extra queries
+        nowMs = 5_999L
+        assertFalse(session.isPackageInUse("com.example.one", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertFalse(session.isPackageInUse("com.example.two", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertEquals(
+            listOf(AppInUseGuard.SUBCOMMAND_ACTIVITIES, AppInUseGuard.SUBCOMMAND_RECENTS),
+            queried
+        )
+
+        // At t=6000, activities (captured at 1000) expired, while recents (captured at 3000) is still fresh
+        nowMs = 6_000L
+        activitiesDump = "topResumedActivity=ActivityRecord{2 u0 com.spotify.music/.MainActivity t2}"
+        assertFalse(session.isPackageInUse("org.mozilla.firefox", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertTrue(session.isPackageInUse("com.spotify.music", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertTrue(session.isPackageInUse("org.signal.android", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertEquals(
+            listOf(
+                AppInUseGuard.SUBCOMMAND_ACTIVITIES,
+                AppInUseGuard.SUBCOMMAND_RECENTS,
+                AppInUseGuard.SUBCOMMAND_ACTIVITIES
+            ),
+            queried
+        )
+
+        // At t=8000, recents (captured at 3000) also expires and refreshes
+        nowMs = 8_000L
+        recentsDump = """
+            * Recent #0: Task{3 #3 type=standard A=10200:com.discord}
+                realActivity=com.discord/.MainActivity
+        """.trimIndent()
+        assertFalse(session.isPackageInUse("org.signal.android", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertTrue(session.isPackageInUse("com.discord", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertEquals(
+            listOf(
+                AppInUseGuard.SUBCOMMAND_ACTIVITIES,
+                AppInUseGuard.SUBCOMMAND_RECENTS,
+                AppInUseGuard.SUBCOMMAND_ACTIVITIES,
+                AppInUseGuard.SUBCOMMAND_RECENTS
+            ),
+            queried
+        )
+    }
+
+    @Test
+    fun `SnapshotSession fails open on null or exception without caching failures`() {
+        var nowMs = 10_000L
+        var mode = 0
+        var calls = 0
+
+        val session = AppInUseGuard.SnapshotSession(
+            queryDump = { sub ->
+                calls++
+                when (mode) {
+                    0 -> null
+                    1 -> error("shell unavailable")
+                    else -> when (sub) {
+                        AppInUseGuard.SUBCOMMAND_ACTIVITIES ->
+                            "topResumedActivity=ActivityRecord{1 u0 org.mozilla.firefox/.App t1}"
+                        else -> ""
+                    }
+                }
+            },
+            clockMs = { nowMs },
+            ttlMs = 5_000L
+        )
+
+        // null dump fails open and is not cached
+        assertFalse(session.isPackageInUse("org.mozilla.firefox", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertEquals(2, calls)
+
+        // exception fails open and is not cached
+        mode = 1
+        nowMs += 100L
+        assertFalse(session.isPackageInUse("org.mozilla.firefox", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertEquals(4, calls)
+
+        // once provider recovers within the same TTL window, session immediately retries and caches the valid snapshot
+        mode = 2
+        nowMs += 100L
+        assertTrue(session.isPackageInUse("org.mozilla.firefox", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertEquals(5, calls)
+        assertTrue(session.isPackageInUse("org.mozilla.firefox", AutoUpdateDeferMode.FOREGROUND_AND_RECENTS))
+        assertEquals(5, calls)
+    }
 }
