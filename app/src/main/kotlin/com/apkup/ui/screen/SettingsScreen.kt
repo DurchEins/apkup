@@ -210,6 +210,7 @@ import kotlin.math.roundToInt
 import com.apkup.BuildConfig
 import com.apkup.appfunctions.AgentServiceComponentController
 import com.apkup.data.fdroid.FDroidRepoConfig
+import com.apkup.data.fdroid.FDroidRepoError
 import com.apkup.data.fdroid.FDroidRepoValidationException
 import com.apkup.data.obtainium.ObtainiumImportPreview
 import com.apkup.data.ui.AppsUiState
@@ -230,7 +231,10 @@ import com.apkup.data.ui.UpdateWindowMode
 import com.apkup.data.ui.detectAutomationPreset
 import com.apkup.data.ui.resolveCurrentInstallMethod
 import com.apkup.data.ui.resolveSilentInstallMethod
+import com.apkup.ui.component.ApkUpSearchField
+import com.apkup.ui.component.ApkUpValidatedOutlinedTextField
 import com.apkup.ui.component.LoadingImageApp
+import com.apkup.ui.component.semanticsError
 import com.apkup.ui.component.SegmentedButtonSetting
 import com.apkup.ui.component.SettingsSection
 import com.apkup.ui.component.SwitchSetting
@@ -4795,10 +4799,14 @@ private fun ApiTokenBottomSheet(
 						.padding(14.dp),
 					verticalArrangement = Arrangement.spacedBy(10.dp)
 				) {
+					val tokenErrorMessage = (validationResult as? TokenValidationResult.Invalid)?.let {
+						formatValidationMessage(it)
+					}
 					OutlinedSecureTextField(
 						state = tokenState,
 						label = { Text(stringResource(R.string.token_input_label)) },
 						placeholder = { Text(placeholder) },
+						isError = tokenErrorMessage != null,
 						keyboardOptions = KeyboardOptions(
 							keyboardType = KeyboardType.Password,
 							autoCorrectEnabled = false
@@ -4818,7 +4826,10 @@ private fun ApiTokenBottomSheet(
 								)
 							}
 						},
-						modifier = Modifier.fillMaxWidth()
+						modifier = Modifier
+							.fillMaxWidth()
+							.heightIn(min = 56.dp)
+							.semanticsError(tokenErrorMessage)
 					)
 
 					if (onVerifyToken != null) {
@@ -4876,7 +4887,9 @@ private fun ApiTokenBottomSheet(
 							is TokenValidationResult.Error -> Icons.Default.Info
 						}
 						Surface(
-							modifier = Modifier.fillMaxWidth(),
+							modifier = Modifier
+								.fillMaxWidth()
+								.semantics { liveRegion = LiveRegionMode.Polite },
 							shape = RoundedCornerShape(14.dp),
 							color = bannerBg
 						) {
@@ -5891,17 +5904,13 @@ private fun HiddenAppsTabContent(
 				)
 			}
 
-			OutlinedTextField(
-				value = searchQuery,
-				onValueChange = { searchQuery = it },
-				modifier = Modifier.fillMaxWidth(),
-				placeholder = { Text(stringResource(R.string.hidden_apps_search)) },
-				singleLine = true,
+			ApkUpSearchField(
+				query = searchQuery,
+				onQueryChange = { searchQuery = it },
+				label = stringResource(R.string.hidden_apps_search),
 				shape = RoundedCornerShape(16.dp),
-				colors = OutlinedTextFieldDefaults.colors(
-					focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-					unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-				)
+				containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+				modifier = Modifier.fillMaxWidth()
 			)
 
 			val candidates = remember(installedApps, ignoredPackages, searchQuery) {
@@ -7105,32 +7114,12 @@ private fun AppLanguageBottomSheet(
 				}
 			}
 
-			OutlinedTextField(
-				value = searchQuery,
-				onValueChange = { searchQuery = it },
-				singleLine = true,
-				shape = CircleShape,
-				placeholder = { Text(stringResource(R.string.settings_language_title)) },
-				leadingIcon = {
-					Icon(
-						imageVector = Icons.Filled.Search,
-						contentDescription = null
-					)
-				},
-				trailingIcon = {
-					if (searchQuery.isNotEmpty()) {
-						IconButton(onClick = { searchQuery = "" }) {
-							Icon(
-								imageVector = Icons.Filled.Clear,
-								contentDescription = stringResource(R.string.a11y_clear_search)
-							)
-						}
-					}
-				},
-				colors = OutlinedTextFieldDefaults.colors(
-					focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-					unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-				),
+			ApkUpSearchField(
+				query = searchQuery,
+				onQueryChange = { searchQuery = it },
+				label = stringResource(R.string.settings_language_title),
+				shape = RoundedCornerShape(28.dp),
+				containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
 				modifier = Modifier.fillMaxWidth()
 			)
 
@@ -7500,14 +7489,27 @@ internal fun FDroidReposBottomSheet(
 						style = MaterialTheme.typography.bodySmall,
 						color = MaterialTheme.colorScheme.onSurfaceVariant
 					)
-					OutlinedTextField(
+					val isFingerprintError = (errorThrowable as? FDroidRepoValidationException)?.error in setOf(
+						FDroidRepoError.INVALID_FINGERPRINT,
+						FDroidRepoError.FINGERPRINT_REQUIRED
+					)
+					val localizedError = errorThrowable?.let { err ->
+						when (err) {
+							is FDroidRepoValidationException -> stringResource(err.error.toStringRes())
+							else -> err.message ?: stringResource(R.string.deeplink_error_generic)
+						}
+					}
+					val urlErrorMessage = if (!isFingerprintError) localizedError else null
+					val fingerprintErrorMessage = if (isFingerprintError) localizedError else null
+					ApkUpValidatedOutlinedTextField(
 						value = rawUrl,
 						onValueChange = {
 							rawUrl = it
 							errorThrowable = null
 						},
-						label = { Text(stringResource(R.string.fdroid_repo_url_label)) },
-						placeholder = { Text(stringResource(R.string.fdroid_repo_url_hint)) },
+						label = stringResource(R.string.fdroid_repo_url_label),
+						placeholder = stringResource(R.string.fdroid_repo_url_hint),
+						errorMessage = urlErrorMessage,
 						singleLine = true,
 						modifier = Modifier.fillMaxWidth()
 					)
@@ -7518,27 +7520,17 @@ internal fun FDroidReposBottomSheet(
 						singleLine = true,
 						modifier = Modifier.fillMaxWidth()
 					)
-					OutlinedTextField(
+					ApkUpValidatedOutlinedTextField(
 						value = customFingerprint,
 						onValueChange = {
 							customFingerprint = it
 							errorThrowable = null
 						},
-						label = { Text(stringResource(R.string.fdroid_repo_fingerprint_label)) },
+						label = stringResource(R.string.fdroid_repo_fingerprint_label),
+						errorMessage = fingerprintErrorMessage,
 						singleLine = true,
 						modifier = Modifier.fillMaxWidth()
 					)
-					errorThrowable?.let { err ->
-						val localizedError = when (err) {
-							is FDroidRepoValidationException -> stringResource(err.error.toStringRes())
-							else -> err.message ?: stringResource(R.string.deeplink_error_generic)
-						}
-						Text(
-							text = localizedError,
-							style = MaterialTheme.typography.bodySmall,
-							color = MaterialTheme.colorScheme.error
-						)
-					}
 				}
 			},
 			confirmButton = {

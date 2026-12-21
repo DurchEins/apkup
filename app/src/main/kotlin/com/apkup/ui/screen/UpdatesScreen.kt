@@ -217,6 +217,8 @@ import com.apkup.data.ui.hasPotentialSignatureConflict
 import com.apkup.data.ui.resolveJumpToErrorAction
 import com.apkup.repository.RepoMappingManager
 import com.apkup.service.DownloadTaskState
+import com.apkup.ui.component.ApkUpSearchField
+import com.apkup.ui.component.ApkUpSearchFieldVariant
 import com.apkup.ui.component.AppEmptyState
 import com.apkup.ui.component.GrandFestivalEmptyState
 import com.apkup.ui.component.InstallFailureDetailsSheet
@@ -2135,54 +2137,15 @@ private fun DockedUpdatesSearchBar(
 	onQueryChange: (String) -> Unit,
 	onClear: () -> Unit
 ) {
-	val focusManager = LocalFocusManager.current
-	TextField(
-		value = query,
-		onValueChange = onQueryChange,
+	ApkUpSearchField(
+		query = query,
+		onQueryChange = onQueryChange,
+		label = stringResource(R.string.updates_search_placeholder),
+		onClear = onClear,
+		variant = ApkUpSearchFieldVariant.DockedPill,
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(horizontal = 14.dp, vertical = 4.dp)
-			.height(54.dp)
-			.clip(CircleShape),
-		placeholder = {
-			Text(
-				text = stringResource(R.string.updates_search_placeholder),
-				style = MaterialTheme.typography.bodyMedium
-			)
-		},
-		leadingIcon = {
-			Icon(
-				imageVector = Icons.Filled.Search,
-				contentDescription = null,
-				tint = MaterialTheme.colorScheme.primary
-			)
-		},
-		trailingIcon = {
-			if (query.isNotBlank()) {
-				IconButton(onClick = {
-					onClear()
-					focusManager.clearFocus()
-				}) {
-					Icon(
-						imageVector = Icons.Filled.Clear,
-						contentDescription = stringResource(R.string.a11y_clear_search),
-						tint = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-				}
-			}
-		},
-		singleLine = true,
-		textStyle = MaterialTheme.typography.bodyMedium,
-		keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-		keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-		shape = CircleShape,
-		colors = TextFieldDefaults.colors(
-			focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-			unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-			focusedIndicatorColor = Color.Transparent,
-			unfocusedIndicatorColor = Color.Transparent,
-			disabledIndicatorColor = Color.Transparent
-		)
 	)
 }
 

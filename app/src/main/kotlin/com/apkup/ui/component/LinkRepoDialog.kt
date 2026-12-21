@@ -740,14 +740,13 @@ internal fun LinkRepoSheetContent(
                     )
                 }
 
-                OutlinedTextField(
+                ApkUpValidatedOutlinedTextField(
                     value = assetFilterInput,
                     onValueChange = onAssetFilterInputChange,
-                    label = { Text(stringResource(R.string.link_repo_regex_label)) },
-                    placeholder = { Text(stringResource(R.string.link_repo_regex_hint)) },
-                    isError = !isRegexValid,
-                    supportingText = if (!isRegexValid) {
-                        { Text(stringResource(R.string.link_repo_regex_invalid)) }
+                    label = stringResource(R.string.link_repo_regex_label),
+                    placeholder = stringResource(R.string.link_repo_regex_hint),
+                    errorMessage = if (!isRegexValid) {
+                        stringResource(R.string.link_repo_regex_invalid)
                     } else null,
                     singleLine = !isLargeFont,
                     modifier = Modifier.fillMaxWidth()

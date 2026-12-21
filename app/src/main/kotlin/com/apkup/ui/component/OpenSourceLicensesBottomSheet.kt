@@ -142,23 +142,11 @@ fun OpenSourceLicensesBottomSheet(
 				}
 			}
 
-			OutlinedTextField(
-				value = query,
-				onValueChange = { query = it },
-				singleLine = true,
-				shape = CircleShape,
-				placeholder = { Text(stringResource(R.string.about_oss_search_hint)) },
-				leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-				trailingIcon = {
-					if (query.isNotEmpty()) {
-						IconButton(onClick = { query = "" }) {
-							Icon(
-								imageVector = Icons.Filled.Clear,
-								contentDescription = stringResource(R.string.action_cancel)
-							)
-						}
-					}
-				},
+			ApkUpSearchField(
+				query = query,
+				onQueryChange = { query = it },
+				label = stringResource(R.string.about_oss_search_hint),
+				shape = RoundedCornerShape(28.dp),
 				modifier = Modifier.fillMaxWidth()
 			)
 

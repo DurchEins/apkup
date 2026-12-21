@@ -406,24 +406,10 @@ fun StarredReposImportSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
-                                OutlinedTextField(
-                                    value = searchQuery,
-                                    onValueChange = { searchQuery = it },
-                                    placeholder = { Text(stringResource(R.string.starred_import_search_hint)) },
-                                    leadingIcon = {
-                                        Icon(imageVector = Icons.Filled.Search, contentDescription = null)
-                                    },
-                                    trailingIcon = if (searchQuery.isNotEmpty()) {
-                                        {
-                                            IconButton(onClick = { searchQuery = "" }) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Clear,
-                                                    contentDescription = stringResource(R.string.a11y_clear_search)
-                                                )
-                                            }
-                                        }
-                                    } else null,
-                                    singleLine = true,
+                                ApkUpSearchField(
+                                    query = searchQuery,
+                                    onQueryChange = { searchQuery = it },
+                                    label = stringResource(R.string.starred_import_search_hint),
                                     modifier = Modifier.fillMaxWidth()
                                 )
 
@@ -636,12 +622,10 @@ fun StarredReposImportSheet(
             title = { Text(stringResource(R.string.starred_import_pick_app_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = pickerQuery,
-                        onValueChange = { pickerQuery = it },
-                        placeholder = { Text(stringResource(R.string.apps_search_placeholder)) },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                        singleLine = true,
+                    ApkUpSearchField(
+                        query = pickerQuery,
+                        onQueryChange = { pickerQuery = it },
+                        label = stringResource(R.string.apps_search_placeholder),
                         modifier = Modifier.fillMaxWidth()
                     )
                     LazyColumn(
@@ -915,14 +899,13 @@ internal fun StarredReposCandidateRow(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        OutlinedTextField(
+                        ApkUpValidatedOutlinedTextField(
                             value = manualPackageInput,
                             onValueChange = onManualPackageChanged,
-                            label = { Text(stringResource(R.string.watch_sheet_pkg_label)) },
-                            placeholder = { Text(stringResource(R.string.starred_import_pkg_placeholder)) },
-                            isError = showPkgError,
-                            supportingText = if (showPkgError) {
-                                { Text(stringResource(R.string.watch_sheet_pkg_invalid)) }
+                            label = stringResource(R.string.watch_sheet_pkg_label),
+                            placeholder = stringResource(R.string.starred_import_pkg_placeholder),
+                            errorMessage = if (showPkgError) {
+                                stringResource(R.string.watch_sheet_pkg_invalid)
                             } else null,
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()

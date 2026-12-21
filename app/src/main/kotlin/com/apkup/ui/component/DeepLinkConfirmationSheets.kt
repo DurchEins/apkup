@@ -506,14 +506,13 @@ fun AddAppDeepLinkSheet(
                 }
             }
 
-            OutlinedTextField(
+            ApkUpValidatedOutlinedTextField(
                 value = packageInput,
                 onValueChange = { packageInput = it },
-                label = { Text(stringResource(R.string.deeplink_add_app_package_label)) },
-                placeholder = { Text(stringResource(R.string.deeplink_add_app_package_hint)) },
-                isError = showPackageError,
-                supportingText = if (showPackageError) {
-                    { Text(stringResource(R.string.deeplink_add_app_package_invalid)) }
+                label = stringResource(R.string.deeplink_add_app_package_label),
+                placeholder = stringResource(R.string.deeplink_add_app_package_hint),
+                errorMessage = if (showPackageError) {
+                    stringResource(R.string.deeplink_add_app_package_invalid)
                 } else null,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -586,11 +585,10 @@ fun AddAppDeepLinkSheet(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedTextField(
-                            value = pickerQuery,
-                            onValueChange = { pickerQuery = it },
-                            placeholder = { Text(stringResource(R.string.deeplink_add_app_package_hint)) },
-                            singleLine = true,
+                        ApkUpSearchField(
+                            query = pickerQuery,
+                            onQueryChange = { pickerQuery = it },
+                            label = stringResource(R.string.apps_search_placeholder),
                             modifier = Modifier.fillMaxWidth()
                         )
                         filteredApps.forEach { app ->

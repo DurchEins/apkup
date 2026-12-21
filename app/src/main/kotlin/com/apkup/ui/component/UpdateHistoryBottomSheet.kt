@@ -383,37 +383,12 @@ fun UpdateHistoryBottomSheet(
                     }
                 }
             } else {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
+                ApkUpSearchField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    label = stringResource(R.string.update_history_search_hint),
                     shape = RoundedCornerShape(16.dp),
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.update_history_search_hint),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    },
-                    trailingIcon = if (searchQuery.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = stringResource(R.string.update_history_filter_reset),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    } else null
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Row(
