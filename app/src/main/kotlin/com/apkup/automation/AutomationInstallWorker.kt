@@ -149,7 +149,7 @@ class AutomationInstallWorker(
 
     override suspend fun doWork(): Result = executeInstall(
         packageName = inputData.getString(KEY_PACKAGE_NAME),
-        isInstallAllowed = { policy.isInstallOnCommandAllowed() },
+        isInstallAllowed = { policy.isBroadcastInstallOnCommandAllowed() },
         requestInstall = { pkg -> executor.requestUpdateInstall(pkg) },
         appJournal = appJournal,
         onNotifyFailure = { pkg, appName, status, message ->

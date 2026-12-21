@@ -92,6 +92,7 @@ class MainViewModel(
     private val _selfUpdateState = MutableStateFlow<SelfUpdateState>(SelfUpdateState.Idle)
     val selfUpdateState: StateFlow<SelfUpdateState> = _selfUpdateState.asStateFlow()
     private val selfUpdateCheckMutex = Mutex()
+    private val selfUpdateInstallMutex = Mutex()
 
     private val _pendingDeepLinkAction = MutableStateFlow<DeepLinkAction?>(null)
     val pendingDeepLinkAction: StateFlow<DeepLinkAction?> = _pendingDeepLinkAction.asStateFlow()
@@ -214,34 +215,36 @@ class MainViewModel(
         context: Context,
         onPermissionMissing: (() -> Unit)? = null
     ) = viewModelScope.launch(Dispatchers.IO) {
-        val dl = downloader ?: return@launch
-        val inst = sessionInstaller ?: return@launch
-        if (!inst.isSilentInstallerReadyAsync() && !inst.canRequestPackageInstalls()) {
-            _selfUpdateState.value = SelfUpdateState.Idle
-            if (onPermissionMissing != null) {
-                onPermissionMissing()
-            } else {
-                inst.checkPermission()
-            }
-            return@launch
-        }
-
-        val appCtx = context.applicationContext ?: context
-        val cacheDir = appCtx.cacheDir ?: File(System.getProperty("java.io.tmpdir") ?: ".", "apkup_cache")
-        val stagingDir = File(cacheDir, "self_update_staging").apply {
-            deleteRecursively()
-            mkdirs()
-        }
-        val targetFile = File(stagingDir, "self_update.apk")
-
-        _selfUpdateState.value = SelfUpdateState.Downloading(info, 0)
-        var downloadedBytes = 0L
-        val totalBytes = info.apkSize
-        var inInstallPhase = false
-        var statusCollectorJob: kotlinx.coroutines.Job? = null
-        var statusDeferred: CompletableDeferred<AppInstallStatus>? = null
-
+        if (!selfUpdateInstallMutex.tryLock()) return@launch
         try {
+            val dl = downloader ?: return@launch
+            val inst = sessionInstaller ?: return@launch
+            if (!inst.isSilentInstallerReadyAsync() && !inst.canRequestPackageInstalls()) {
+                _selfUpdateState.value = SelfUpdateState.Idle
+                if (onPermissionMissing != null) {
+                    onPermissionMissing()
+                } else {
+                    inst.checkPermission()
+                }
+                return@launch
+            }
+
+            val appCtx = context.applicationContext ?: context
+            val cacheDir = appCtx.cacheDir ?: File(System.getProperty("java.io.tmpdir") ?: ".", "apkup_cache")
+            val stagingDir = File(cacheDir, "self_update_staging").apply {
+                deleteRecursively()
+                mkdirs()
+            }
+            val targetFile = File(stagingDir, "self_update.apk")
+
+            _selfUpdateState.value = SelfUpdateState.Downloading(info, 0)
+            var downloadedBytes = 0L
+            val totalBytes = info.apkSize
+            var inInstallPhase = false
+            var statusCollectorJob: kotlinx.coroutines.Job? = null
+            var statusDeferred: CompletableDeferred<AppInstallStatus>? = null
+
+            try {
             val success = dl.downloadToFile(info.downloadUrl, targetFile, callTag = "self_update") { chunk ->
                 downloadedBytes += chunk
                 val percent = if (totalBytes > 0) ((downloadedBytes * 100) / totalBytes).toInt().coerceIn(0, 100) else 0
@@ -323,9 +326,12 @@ class MainViewModel(
                 conflictingPackageName = capturedStatus?.conflictingPackageName?.trim()?.takeIf { it.isNotBlank() },
                 isDownloadFailure = !inInstallPhase
             )
+            } finally {
+                statusCollectorJob?.cancel()
+                runCatching { stagingDir.deleteRecursively() }
+            }
         } finally {
-            statusCollectorJob?.cancel()
-            runCatching { stagingDir.deleteRecursively() }
+            selfUpdateInstallMutex.unlock()
         }
     }
 

@@ -82,6 +82,11 @@ interface RootShellExecutor {
     fun pipeToCommand(command: String, input: InputStream): RootCommandOutput
     fun runProbeCommand(command: String, timeoutSeconds: Long = 4L): RootCommandOutput =
         runCommand(command)
+    fun runFilteredProbeCommand(
+        command: String,
+        timeoutSeconds: Long = 4L,
+        lineFilter: (String) -> Boolean
+    ): RootCommandOutput = runProbeCommand(command, timeoutSeconds)
 }
 
 class ProcessRootShellExecutor(
@@ -97,19 +102,35 @@ class ProcessRootShellExecutor(
             process: Process,
             input: InputStream? = null,
             timeoutSeconds: Long = 120L,
-            timeoutMessage: String = "Timed out waiting for su command"
+            timeoutMessage: String = "Timed out waiting for su command",
+            lineFilter: ((String) -> Boolean)? = null
         ): RootCommandOutput {
             val outputBuffer = StringBuilder()
             val readerThread = Thread {
                 runCatching {
                     process.inputStream.bufferedReader().use { reader ->
-                        val chunk = CharArray(DEFAULT_BUFFER_SIZE)
-                        while (true) {
-                            val read = reader.read(chunk)
-                            if (read < 0) break
-                            if (outputBuffer.length < MAX_OUTPUT_CHARS) {
-                                val remaining = MAX_OUTPUT_CHARS - outputBuffer.length
-                                outputBuffer.append(chunk, 0, minOf(read, remaining))
+                        if (lineFilter != null) {
+                            var line = reader.readLine()
+                            while (line != null) {
+                                if (lineFilter(line) && outputBuffer.length < MAX_OUTPUT_CHARS) {
+                                    val remaining = MAX_OUTPUT_CHARS - outputBuffer.length
+                                    val trimmed = if (line.length <= remaining) line else line.substring(0, remaining)
+                                    outputBuffer.append(trimmed)
+                                    if (outputBuffer.length < MAX_OUTPUT_CHARS) {
+                                        outputBuffer.append('\n')
+                                    }
+                                }
+                                line = reader.readLine()
+                            }
+                        } else {
+                            val chunk = CharArray(DEFAULT_BUFFER_SIZE)
+                            while (true) {
+                                val read = reader.read(chunk)
+                                if (read < 0) break
+                                if (outputBuffer.length < MAX_OUTPUT_CHARS) {
+                                    val remaining = MAX_OUTPUT_CHARS - outputBuffer.length
+                                    outputBuffer.append(chunk, 0, minOf(read, remaining))
+                                }
                             }
                         }
                     }
@@ -175,6 +196,24 @@ class ProcessRootShellExecutor(
             input = null,
             timeoutSeconds = boundedTimeout,
             timeoutMessage = "Timed out probing su availability (${boundedTimeout}s)"
+        )
+    }
+
+    override fun runFilteredProbeCommand(
+        command: String,
+        timeoutSeconds: Long,
+        lineFilter: (String) -> Boolean
+    ): RootCommandOutput {
+        val boundedTimeout = minOf(timeoutSeconds, probeTimeoutSeconds).coerceIn(1L, MAX_PROBE_TIMEOUT_SECONDS)
+        val process = ProcessBuilder("su", "-c", command)
+            .redirectErrorStream(true)
+            .start()
+        return executeProcess(
+            process = process,
+            input = null,
+            timeoutSeconds = boundedTimeout,
+            timeoutMessage = "Timed out probing su availability (${boundedTimeout}s)",
+            lineFilter = lineFilter
         )
     }
 
@@ -339,14 +378,9 @@ class RootInstaller(
                 }
             } catch (sec: ApkIntegrityException) {
                 runCatching { Log.e(TAG, "Blocked unsafe root install for $packageName (${sec.reason}): ${sec.message}") }
-                val reason = if (sec.reason == ApkIntegrityException.Reason.SIGNATURE_MISMATCH) {
-                    InstallFailureReason.SIGNATURE_MISMATCH
-                } else {
-                    null
-                }
                 return RootInstallResult(
                     success = false,
-                    failureReason = reason,
+                    failureReason = mapIntegrityReason(sec.reason),
                     details = sec.message ?: "APK integrity verification failed (${sec.reason})"
                 )
             }
@@ -487,9 +521,7 @@ class RootInstaller(
             } catch (sec: ApkIntegrityException) {
                 return RootInstallResult(
                     success = false,
-                    failureReason = if (sec.reason == ApkIntegrityException.Reason.SIGNATURE_MISMATCH) {
-                        InstallFailureReason.SIGNATURE_MISMATCH
-                    } else null,
+                    failureReason = mapIntegrityReason(sec.reason),
                     details = sec.message ?: "Backup verification failed"
                 )
             }
@@ -508,6 +540,14 @@ class RootInstaller(
         }
     }
 
+    private fun mapIntegrityReason(reason: ApkIntegrityException.Reason): InstallFailureReason = when (reason) {
+        ApkIntegrityException.Reason.SIGNATURE_MISMATCH -> InstallFailureReason.SIGNATURE_MISMATCH
+        ApkIntegrityException.Reason.HASH_MISMATCH -> InstallFailureReason.INTEGRITY_HASH_MISMATCH
+        ApkIntegrityException.Reason.PACKAGE_MISMATCH -> InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH
+        ApkIntegrityException.Reason.VERSION_DOWNGRADE -> InstallFailureReason.INTEGRITY_DOWNGRADE
+        ApkIntegrityException.Reason.INVALID_ARCHIVE -> InstallFailureReason.INTEGRITY_INVALID_ARCHIVE
+    }
+
     /**
      * Runs a strictly whitelisted, read-only `dumpsys activity <subcommand>` probe via Root
      * with a short timeout for the Smart Auto-Updates in-use guard.
@@ -518,7 +558,11 @@ class RootInstaller(
             else -> return null
         }
         val res = runCatching {
-            shellExecutor.runProbeCommand("dumpsys activity $safeSub", timeoutSeconds = 3L)
+            shellExecutor.runFilteredProbeCommand(
+                command = "dumpsys activity $safeSub",
+                timeoutSeconds = 3L,
+                lineFilter = { line -> com.apkup.worker.AppInUseGuard.isRelevantDumpLine(safeSub, line) }
+            )
         }.getOrNull() ?: return null
         return res.output.takeIf { res.exitCode == 0 && it.isNotBlank() }
     }

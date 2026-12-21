@@ -236,8 +236,9 @@ class ApkUpAppFunctionExecutor(
         if (!candidate.isMeaningfulVersionUpgrade()) {
             throw ApkUpAgentException.InvalidArgument("Cached candidate for $cleanPkg is not a valid upgrade.")
         }
+        val ignoredVersionIds = runCatching { prefs.ignoredVersions.get() }.getOrDefault(emptyList())
         val ignoredEntries = runCatching { prefs.readIgnoredVersionEntriesSafe() }.getOrDefault(emptyList())
-        if (ignoredEntries.any {
+        if (candidate.id in ignoredVersionIds || ignoredEntries.any {
                 it.matchesUpdate(candidate.packageName, candidate.versionCode, candidate.version, candidate.id)
             }
         ) {
