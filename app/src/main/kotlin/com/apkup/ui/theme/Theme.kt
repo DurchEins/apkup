@@ -3,7 +3,10 @@ package com.apkup.ui.theme
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.database.ContentObserver
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -22,10 +25,14 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -382,7 +389,37 @@ fun AppTheme(
         darkTheme -> DarkExtendedColors
         else -> LightExtendedColors
     }
-    val isReducedMotion = accessibleUi || remember(context) { isSystemReducedMotion(context) }
+    val view = LocalView.current
+    var animatorDurationScale by remember(context) {
+        mutableFloatStateOf(readAnimatorDurationScale(context))
+    }
+    DisposableEffect(context, view.isInEditMode) {
+        if (view.isInEditMode) {
+            return@DisposableEffect onDispose {}
+        }
+        val resolver = context.contentResolver
+        val uri = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                animatorDurationScale = readAnimatorDurationScale(context)
+            }
+        }
+        animatorDurationScale = readAnimatorDurationScale(context)
+        if (uri != null) {
+            runCatching {
+                resolver.registerContentObserver(uri, false, observer)
+            }.getOrElse { }
+        }
+        onDispose {
+            runCatching {
+                resolver.unregisterContentObserver(observer)
+            }.getOrElse { }
+        }
+    }
+    val isReducedMotion = resolveReducedMotion(
+        animatorDurationScale = animatorDurationScale,
+        accessibleUi = accessibleUi
+    )
     val motionScheme = if (isReducedMotion) ReducedApkUpMotionScheme else ExpressiveApkUpMotionScheme
 
     val animatedColorScheme = if (isReducedMotion) {
@@ -412,7 +449,6 @@ fun AppTheme(
         )
     }
 
-    val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val activity = view.context.findActivity() ?: return@SideEffect
@@ -458,13 +494,18 @@ fun isDarkTheme(
     else -> isDark()
 }
 
-private fun isSystemReducedMotion(context: Context): Boolean = runCatching {
+internal fun resolveReducedMotion(
+    animatorDurationScale: Float,
+    accessibleUi: Boolean
+): Boolean = accessibleUi || animatorDurationScale == 0f
+
+private fun readAnimatorDurationScale(context: Context): Float = runCatching {
     Settings.Global.getFloat(
         context.contentResolver,
         Settings.Global.ANIMATOR_DURATION_SCALE,
         1f
-    ) == 0f
-}.getOrDefault(false)
+    )
+}.getOrDefault(1f)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
