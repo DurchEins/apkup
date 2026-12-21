@@ -78,7 +78,10 @@ class UpdatesViewModel(
 	context: Context? = null,
 	private val apkMirrorResolver: ApkMirrorResolver? = null,
 	private val updatesNotification: UpdatesNotification? = null,
-	private val downloadCoordinator: DownloadCoordinator? = null
+	private val downloadCoordinator: DownloadCoordinator? = null,
+	internal val isUnmeteredWifiConnectedOverride: (() -> Boolean)? = null,
+	internal val isDeviceChargingOverride: (() -> Boolean)? = null,
+	internal val batchSafetyCheckerOverride: ((Context, File) -> com.apkup.util.BatchSafetyStatus)? = null
 ) : InstallViewModel(downloader, installer, snackBar, stringer, installLog, prefs) {
 
 	private val appContext: Context? = context?.applicationContext ?: context
@@ -522,12 +525,12 @@ class UpdatesViewModel(
 	}
 
 	private fun shouldPromptForMobileData(): Boolean =
-		prefs.downloadWifiOnly.get() && !isUnmeteredWifiConnected()
+		prefs.downloadWifiOnly.get() && !(isUnmeteredWifiConnectedOverride?.invoke() ?: isUnmeteredWifiConnected())
 
 	private fun shouldPromptForBattery(): Boolean =
-		prefs.downloadChargingOnly.get() && !isDeviceCharging()
+		prefs.downloadChargingOnly.get() && !(isDeviceChargingOverride?.invoke() ?: isDeviceCharging())
 
-	private fun runWithDownloadGuards(isCachedReady: Boolean, onProceed: () -> Unit) {
+	internal fun runWithDownloadGuards(isCachedReady: Boolean, onProceed: () -> Unit) {
 		if (!isCachedReady && shouldPromptForMobileData()) {
 			pendingMobileDataInstallAction = {
 				checkBatteryGuardOrProceed(isCachedReady, onProceed)
@@ -538,7 +541,7 @@ class UpdatesViewModel(
 		checkBatteryGuardOrProceed(isCachedReady, onProceed)
 	}
 
-	private fun checkBatteryGuardOrProceed(isCachedReady: Boolean, onProceed: () -> Unit) {
+	internal fun checkBatteryGuardOrProceed(isCachedReady: Boolean, onProceed: () -> Unit) {
 		if (!isCachedReady && shouldPromptForBattery()) {
 			pendingBatteryInstallAction = onProceed
 			_showBatteryPromptDialog.value = true
@@ -1056,7 +1059,8 @@ class UpdatesViewModel(
 				}
 				val ctx = appContext
 				if (ctx != null && selectedDirect.size > 1) {
-					val safetyStatus = com.apkup.util.checkBatchSafetyStatus(ctx, getCacheDir())
+					val safetyStatus = batchSafetyCheckerOverride?.invoke(ctx, getCacheDir())
+						?: com.apkup.util.checkBatchSafetyStatus(ctx, getCacheDir())
 					if (safetyStatus.hasAnyWarning) {
 						pendingBatchSafetyAction = proceedInstall
 						_batchSafetyWarning.value = safetyStatus
