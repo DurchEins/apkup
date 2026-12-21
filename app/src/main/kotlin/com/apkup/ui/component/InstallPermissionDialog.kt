@@ -32,7 +32,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.apkup.R
 
 @Composable
@@ -41,7 +40,10 @@ fun InstallPermissionDialog(
     onOpenSettings: () -> Unit,
     onOpenAppInfo: (() -> Unit)? = null
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    ApkUpDialog(
+        onDismissRequest = onDismiss,
+        paneTitle = stringResource(R.string.permission_install_unknown_apps_title)
+    ) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,

@@ -34,7 +34,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -84,8 +83,13 @@ fun InstallFailureDetailsSheet(
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
 
-    ModalBottomSheet(
+    ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
+        paneTitle = if (failures.size <= 1) {
+            stringResource(R.string.install_failure_sheet_title_single)
+        } else {
+            stringResource(R.string.install_failure_sheet_title_multi, failures.size)
+        },
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,

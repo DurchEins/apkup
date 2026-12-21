@@ -113,7 +113,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.SegmentedButton
@@ -217,6 +216,9 @@ import com.apkup.data.ui.hasPotentialSignatureConflict
 import com.apkup.data.ui.resolveJumpToErrorAction
 import com.apkup.repository.RepoMappingManager
 import com.apkup.service.DownloadTaskState
+import com.apkup.ui.component.ApkUpAlertDialog
+import com.apkup.ui.component.ApkUpDialog
+import com.apkup.ui.component.ApkUpModalBottomSheet
 import com.apkup.ui.component.AppEmptyState
 import com.apkup.ui.component.GrandFestivalEmptyState
 import com.apkup.ui.component.InstallFailureDetailsSheet
@@ -1853,8 +1855,9 @@ fun UpdatesScreenSuccess(
 	}
 
 	if (showMobileDataDialog) {
-		androidx.compose.material3.AlertDialog(
+		ApkUpAlertDialog(
 			onDismissRequest = { viewModel.dismissMobileDataDialog() },
+			paneTitle = stringResource(R.string.dialog_mobile_data_title),
 			title = {
 				Text(
 					text = stringResource(R.string.dialog_mobile_data_title),
@@ -1904,8 +1907,9 @@ fun UpdatesScreenSuccess(
 	}
 
 	if (showBatteryPromptDialog) {
-		androidx.compose.material3.AlertDialog(
+		ApkUpAlertDialog(
 			onDismissRequest = { viewModel.dismissBatteryPromptDialog() },
+			paneTitle = stringResource(R.string.dialog_battery_title),
 			title = {
 				Text(
 					text = stringResource(R.string.dialog_battery_title),
@@ -1964,8 +1968,9 @@ fun UpdatesScreenSuccess(
 				add(stringResource(R.string.batch_safety_low_storage, freeMb))
 			}
 		}
-		androidx.compose.material3.AlertDialog(
+		ApkUpAlertDialog(
 			onDismissRequest = { viewModel.dismissBatchSafetyDialog() },
+			paneTitle = stringResource(R.string.batch_safety_title),
 			title = {
 				Text(
 					text = stringResource(R.string.batch_safety_title),
@@ -2025,8 +2030,9 @@ fun UpdatesScreenSuccess(
 		val appNames = riskyUpdates.joinToString(", ") { candidate ->
 			candidate.name.ifBlank { candidate.packageName }
 		}
-		androidx.compose.material3.AlertDialog(
+		ApkUpAlertDialog(
 			onDismissRequest = { pendingWatchedApkMirrorConfirm = null },
+			paneTitle = stringResource(R.string.apkmirror_watched_first_install_title),
 			icon = {
 				Icon(
 					imageVector = Icons.Filled.Warning,
@@ -2695,8 +2701,9 @@ private fun ActiveQueueBottomSheet(
 		}
 	}
 
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = onDismiss,
+		paneTitle = stringResource(R.string.queue_sheet_title),
 		sheetState = sheetState,
 		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -5522,8 +5529,9 @@ private fun UpdateDetailsSheet(
 	}
 	if (isWideScreen) {
 		val isReducedMotion = ApkUpTheme.isReducedMotion
-		androidx.compose.ui.window.Dialog(
+		ApkUpDialog(
 			onDismissRequest = onDismiss,
+			paneTitle = appName.ifBlank { stringResource(R.string.tab_updates) },
 			properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
 		) {
 			Box(
@@ -5563,8 +5571,9 @@ private fun UpdateDetailsSheet(
 			}
 		}
 	} else {
-		ModalBottomSheet(
+		ApkUpModalBottomSheet(
 			onDismissRequest = onDismiss,
+			paneTitle = appName.ifBlank { stringResource(R.string.tab_updates) },
 			sheetState = sheetState,
 			dragHandle = if (ApkUpTheme.isAccessibleUi) null else {
 				{ androidx.compose.material3.BottomSheetDefaults.DragHandle() }

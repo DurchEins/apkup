@@ -31,7 +31,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material.icons.filled.Clear
@@ -115,7 +114,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
@@ -230,6 +228,8 @@ import com.apkup.data.ui.UpdateWindowMode
 import com.apkup.data.ui.detectAutomationPreset
 import com.apkup.data.ui.resolveCurrentInstallMethod
 import com.apkup.data.ui.resolveSilentInstallMethod
+import com.apkup.ui.component.ApkUpAlertDialog
+import com.apkup.ui.component.ApkUpModalBottomSheet
 import com.apkup.ui.component.LoadingImageApp
 import com.apkup.ui.component.SegmentedButtonSetting
 import com.apkup.ui.component.SettingsSection
@@ -1115,8 +1115,9 @@ private fun SettingsBackupPreviewDialogs(
 	onConfirmBackupDiff: (String, Boolean) -> Unit
 ) {
 	pendingAppWatcherPreview?.let { awSummary ->
-		AlertDialog(
+		ApkUpAlertDialog(
 			onDismissRequest = onDismissAppWatcher,
+			paneTitle = stringResource(R.string.app_watcher_preview_title),
 			title = {
 				Text(
 					text = stringResource(R.string.app_watcher_preview_title),
@@ -1150,8 +1151,9 @@ private fun SettingsBackupPreviewDialogs(
 	}
 
 	pendingBackupDiff?.let { (rawJson, diff) ->
-		androidx.compose.material3.AlertDialog(
+		ApkUpAlertDialog(
 			onDismissRequest = onDismissBackupDiff,
+			paneTitle = stringResource(R.string.backup_diff_detected_apkup),
 			title = {
 				Text(
 					text = stringResource(R.string.backup_diff_detected_apkup),
@@ -3414,8 +3416,9 @@ private fun SettingsAboutBetaRow(viewModel: SettingsViewModel) {
 	}
 
 	if (showSelfUpdateBetaInfoDialog) {
-		AlertDialog(
+		ApkUpAlertDialog(
 			onDismissRequest = { showSelfUpdateBetaInfoDialog = false },
+			paneTitle = stringResource(R.string.self_update_prerelease_title),
 			shape = RoundedCornerShape(24.dp),
 			containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
 			title = {
@@ -4619,8 +4622,9 @@ private fun ApiTokenBottomSheet(
 		}
 	}
 
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = { if (!isSaving) onDismiss() },
+		paneTitle = title,
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 		contentColor = MaterialTheme.colorScheme.onSurface,
@@ -5014,8 +5018,9 @@ private fun ShizukuSetupBottomSheet(
 		}
 	}
 
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = onDismiss,
+		paneTitle = stringResource(R.string.shizuku_setup_title),
 		sheetState = sheetState,
 		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -5227,8 +5232,9 @@ private fun RootSetupBottomSheet(
 		null -> stringResource(R.string.root_setup_status_desc_checking)
 	}
 
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = onDismiss,
+		paneTitle = stringResource(R.string.settings_root_installer),
 		sheetState = sheetState,
 		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -5604,7 +5610,7 @@ private fun IgnoredAppsAndVersionsBottomSheet(
 		}
 	)
 
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = {
 			if (selectedTabIndex == 0 && isAddingMore) {
 				isAddingMore = false
@@ -5612,6 +5618,7 @@ private fun IgnoredAppsAndVersionsBottomSheet(
 				onDismiss()
 			}
 		},
+		paneTitle = stringResource(R.string.settings_ignored_combined_title),
 		sheetState = sheetState,
 		dragHandle = if (isAccessibleSheet) null else {
 			{ BottomSheetDefaults.DragHandle() }
@@ -6428,8 +6435,9 @@ private fun AutomationAndInstallBottomSheet(
 		rootAvailable = rootAvailable
 	)
 
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = onDismiss,
+		paneTitle = stringResource(R.string.settings_section_automation_install),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 		contentColor = MaterialTheme.colorScheme.onSurface,
@@ -7048,8 +7056,9 @@ private fun AppLanguageBottomSheet(
 		}
 	}
 
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = onDismiss,
+		paneTitle = stringResource(R.string.settings_language_sheet_title),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 		contentColor = MaterialTheme.colorScheme.onSurface,
@@ -7263,8 +7272,9 @@ internal fun ApkMirrorSettingsBottomSheet(
 ) {
 	val sheetState = rememberExpandedModalSheetState()
 
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = onDismiss,
+		paneTitle = stringResource(R.string.source_apkmirror),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 		contentColor = MaterialTheme.colorScheme.onSurface,
@@ -7455,8 +7465,9 @@ internal fun FDroidReposBottomSheet(
 	var showAddDialog by remember { mutableStateOf(false) }
 	var renameTargetRepo by remember { mutableStateOf<FDroidRepoConfig?>(null) }
 
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = onDismiss,
+		paneTitle = stringResource(R.string.fdroid_repos_sheet_title),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 		contentColor = MaterialTheme.colorScheme.onSurface,
@@ -7488,8 +7499,9 @@ internal fun FDroidReposBottomSheet(
 		var customFingerprint by remember { mutableStateOf("") }
 		var errorThrowable by remember { mutableStateOf<Throwable?>(null) }
 
-		AlertDialog(
+		ApkUpAlertDialog(
 			onDismissRequest = { showAddDialog = false },
+			paneTitle = stringResource(R.string.fdroid_repo_add_title),
 			shape = RoundedCornerShape(28.dp),
 			containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
 			title = { Text(stringResource(R.string.fdroid_repo_add_title)) },
@@ -7567,8 +7579,9 @@ internal fun FDroidReposBottomSheet(
 
 	renameTargetRepo?.let { target ->
 		var editedName by remember(target.id) { mutableStateOf(target.name) }
-		androidx.compose.material3.AlertDialog(
+		ApkUpAlertDialog(
 			onDismissRequest = { renameTargetRepo = null },
+			paneTitle = stringResource(R.string.fdroid_repo_rename_title),
 			title = { Text(stringResource(R.string.fdroid_repo_rename_title)) },
 			text = {
 				OutlinedTextField(
@@ -8126,8 +8139,9 @@ internal fun ObtainiumImportBottomSheet(
 		(if (preview.enableOfficialFDroid) 1 else 0) + (if (preview.enableIzzyOnDroid) 1 else 0)
 	}
 
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = onDismiss,
+		paneTitle = stringResource(R.string.obtainium_import_title),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 		contentColor = MaterialTheme.colorScheme.onSurface,
@@ -8711,8 +8725,9 @@ private fun ImportExportBackupBottomSheet(
 	onShareDiagnosticLog: () -> Unit
 ) {
 	val sheetState = rememberExpandedModalSheetState()
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = onDismiss,
+		paneTitle = stringResource(R.string.settings_backup_hub_title),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 		contentColor = MaterialTheme.colorScheme.onSurface,

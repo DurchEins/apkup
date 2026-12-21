@@ -34,14 +34,12 @@ import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -155,8 +153,9 @@ fun SupportCommunityBottomSheet(
 		}
 	}
 
-	ModalBottomSheet(
+	ApkUpModalBottomSheet(
 		onDismissRequest = onDismiss,
+		paneTitle = stringResource(R.string.support_sheet_title),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -393,8 +392,9 @@ fun SupportReminderDialog(
 	onSnooze: () -> Unit,
 	onDismissPermanently: () -> Unit
 ) {
-	AlertDialog(
+	ApkUpAlertDialog(
 		onDismissRequest = onSnooze,
+		paneTitle = stringResource(R.string.support_prompt_title),
 		icon = {
 			Icon(
 				imageVector = Icons.Rounded.Star,

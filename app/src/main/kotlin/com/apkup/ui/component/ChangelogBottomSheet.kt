@@ -43,7 +43,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.apkup.ui.component.rememberExpandedModalSheetState
@@ -194,8 +193,9 @@ fun ChangelogBottomSheet(
     }
 
     val isAccessibleUi = ApkUpTheme.isAccessibleUi
-    ModalBottomSheet(
+    ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
+        paneTitle = stringResource(R.string.changelog_title),
         sheetState = sheetState,
         dragHandle = if (isAccessibleUi) null else { { androidx.compose.material3.BottomSheetDefaults.DragHandle() } },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),

@@ -203,6 +203,9 @@ class AccessibilityAuditTest {
             "values-zh-rCN"
         )
         val requiredKeys = listOf(
+            "tab_apps",
+            "tab_updates",
+            "tab_settings",
             "updates_more_actions_cd",
             "a11y_state_expanded",
             "a11y_state_collapsed",
@@ -590,5 +593,199 @@ class AccessibilityAuditTest {
             "Theme.kt must skip ContentObserver registration in preview edit mode",
             themeSource.contains("isInEditMode")
         )
+    }
+
+    private val rawModalCallRegex = Regex(
+        """(?<![A-Za-z0-9_])(?:(?:androidx\.compose\.material3\.)?(?:ModalBottomSheet|AlertDialog)|(?:androidx\.compose\.ui\.window\.)?Dialog)\s*\("""
+    )
+
+    private fun stripKotlinCommentsPreservingNewlines(source: String): String {
+        val sb = StringBuilder(source.length)
+        var i = 0
+        val n = source.length
+        while (i < n) {
+            when {
+                i + 2 < n && source[i] == '"' && source[i + 1] == '"' && source[i + 2] == '"' -> {
+                    sb.append("\"\"\"")
+                    i += 3
+                    while (i < n) {
+                        if (i + 2 < n && source[i] == '"' && source[i + 1] == '"' && source[i + 2] == '"') {
+                            sb.append("\"\"\"")
+                            i += 3
+                            break
+                        }
+                        sb.append(source[i])
+                        i++
+                    }
+                }
+                source[i] == '"' -> {
+                    sb.append('"')
+                    i++
+                    while (i < n) {
+                        val c = source[i]
+                        sb.append(c)
+                        i++
+                        if (c == '\\' && i < n) {
+                            sb.append(source[i])
+                            i++
+                        } else if (c == '"') {
+                            break
+                        }
+                    }
+                }
+                source[i] == '\'' -> {
+                    sb.append('\'')
+                    i++
+                    while (i < n) {
+                        val c = source[i]
+                        sb.append(c)
+                        i++
+                        if (c == '\\' && i < n) {
+                            sb.append(source[i])
+                            i++
+                        } else if (c == '\'') {
+                            break
+                        }
+                    }
+                }
+                i + 1 < n && source[i] == '/' && source[i + 1] == '/' -> {
+                    while (i < n && source[i] != '\n') {
+                        i++
+                    }
+                }
+                i + 1 < n && source[i] == '/' && source[i + 1] == '*' -> {
+                    i += 2
+                    while (i + 1 < n && !(source[i] == '*' && source[i + 1] == '/')) {
+                        if (source[i] == '\n') sb.append('\n')
+                        i++
+                    }
+                    i += 2
+                }
+                else -> {
+                    sb.append(source[i])
+                    i++
+                }
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun findUnguardedModalInvocations(source: String, relativePath: String): List<String> {
+        val cleaned = stripKotlinCommentsPreservingNewlines(source)
+        val lines = source.lines()
+        val findings = mutableListOf<String>()
+        for (match in rawModalCallRegex.findAll(cleaned)) {
+            val lineIndex = cleaned.substring(0, match.range.first).count { it == '\n' }
+            val lineText = lines.getOrElse(lineIndex) { "" }.trim()
+            if (lineText.startsWith("import ") || lineText.startsWith("fun ")) continue
+            findings.add("$relativePath:${lineIndex + 1}: $lineText")
+        }
+        return findings
+    }
+
+    @Test
+    fun `All UI modals use paneTitle wrappers and all NavHost destinations declare apkUpPaneTitle`() {
+        val kotlinRoot = locateKotlinMainRoot()
+        val uiRoot = File(kotlinRoot, "com/apkup/ui")
+        assertTrue("Expected UI source directory at ${uiRoot.path}", uiRoot.isDirectory)
+
+        val unguardedModals = mutableListOf<String>()
+        var wrappedModalCount = 0
+        val wrappedModalRegex = Regex("""(?<![A-Za-z0-9_])ApkUp(?:ModalBottomSheet|AlertDialog|Dialog)\s*\(""")
+
+        uiRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .forEach { file ->
+                val relativePath = file.relativeTo(kotlinRoot).path.replace(File.separatorChar, '/')
+                if (relativePath == "com/apkup/ui/component/DesignComponents.kt") return@forEach
+
+                val source = file.readText()
+                unguardedModals.addAll(findUnguardedModalInvocations(source, relativePath))
+                wrappedModalCount += wrappedModalRegex.findAll(stripKotlinCommentsPreservingNewlines(source)).count()
+            }
+
+        assertTrue(
+            "Found raw ModalBottomSheet/AlertDialog/Dialog call(s) without ApkUp paneTitle wrapper:\n${unguardedModals.joinToString("\n")}",
+            unguardedModals.isEmpty()
+        )
+        assertTrue(
+            "Expected at least 50 wrapped modal call sites across com/apkup/ui, found $wrappedModalCount",
+            wrappedModalCount >= 50
+        )
+
+        val modifierSource = File(kotlinRoot, "com/apkup/ui/component/Modifier.kt").readText()
+        assertTrue(
+            "Modifier.kt must define Modifier.apkUpPaneTitle",
+            modifierSource.contains("fun Modifier.apkUpPaneTitle(") && modifierSource.contains("paneTitle =")
+        )
+
+        val designSource = File(kotlinRoot, "com/apkup/ui/component/DesignComponents.kt").readText()
+        for (wrapperName in listOf("ApkUpModalBottomSheet", "ApkUpAlertDialog", "ApkUpDialog")) {
+            assertTrue(
+                "DesignComponents.kt must define $wrapperName",
+                designSource.contains("fun $wrapperName(")
+            )
+        }
+        assertTrue(
+            "DesignComponents.kt wrappers must apply apkUpPaneTitle(paneTitle)",
+            Regex("""apkUpPaneTitle\s*\(\s*paneTitle\s*\)""").findAll(designSource).count() >= 3
+        )
+
+        val mainScreenSource = File(kotlinRoot, "com/apkup/ui/screen/MainScreen.kt").readText()
+        val navHostIndex = mainScreenSource.lastIndexOf("NavHost(")
+        assertTrue("Could not locate NavHost in MainScreen.kt", navHostIndex >= 0)
+        val navHostBlock = mainScreenSource.substring(navHostIndex)
+
+        val expectedDestinations = listOf(
+            "Screen.Apps.route" to "R.string.tab_apps",
+            "Screen.Updates.route" to "R.string.tab_updates",
+            "Screen.Settings.route" to "R.string.tab_settings"
+        )
+        for ((routeExpr, titleRes) in expectedDestinations) {
+            val routeStart = navHostBlock.indexOf("composable($routeExpr)")
+            assertTrue("Missing NavHost composable($routeExpr) in MainScreen.kt", routeStart >= 0)
+            val nextRouteStart = navHostBlock.indexOf("composable(", routeStart + 1)
+            val routeSlice = if (nextRouteStart > routeStart) {
+                navHostBlock.substring(routeStart, nextRouteStart)
+            } else {
+                navHostBlock.substring(routeStart)
+            }
+            assertTrue(
+                "NavHost destination $routeExpr must set apkUpPaneTitle(stringResource($titleRes))",
+                routeSlice.contains(".apkUpPaneTitle(stringResource($titleRes))")
+            )
+        }
+    }
+
+    @Test
+    fun `PaneTitle static guard rejects raw ModalBottomSheet, AlertDialog, and Dialog invocations`() {
+        val rawSnippet = """
+            @Composable
+            fun UnsafeExamples() {
+                ModalBottomSheet(onDismissRequest = {}) {}
+                AlertDialog(onDismissRequest = {}, confirmButton = {})
+                androidx.compose.material3.AlertDialog(onDismissRequest = {}, confirmButton = {})
+                Dialog(onDismissRequest = {}) {}
+                androidx.compose.ui.window.Dialog(onDismissRequest = {}) {}
+            }
+        """.trimIndent()
+
+        val findings = findUnguardedModalInvocations(rawSnippet, "Example.kt")
+        assertEquals("Expected all 5 raw modal invocations to be flagged: $findings", 5, findings.size)
+
+        val safeSnippet = """
+            @Composable
+            fun SafeExamples() {
+                // ModalBottomSheet(onDismissRequest = {}) {}
+                /* AlertDialog(onDismissRequest = {}, confirmButton = {}) */
+                ApkUpModalBottomSheet(onDismissRequest = {}, paneTitle = "Title") {}
+                ApkUpAlertDialog(onDismissRequest = {}, paneTitle = "Title", confirmButton = {})
+                ApkUpDialog(onDismissRequest = {}, paneTitle = "Title") {}
+                android.app.TimePickerDialog(context, { _, _, _ -> }, 0, 0, true).show()
+            }
+        """.trimIndent()
+
+        val safeFindings = findUnguardedModalInvocations(safeSnippet, "SafeExample.kt")
+        assertTrue("Expected wrapped modals and comments not to be flagged, got: $safeFindings", safeFindings.isEmpty())
     }
 }
