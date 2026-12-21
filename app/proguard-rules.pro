@@ -41,6 +41,7 @@
 -keep class com.apkup.data.ui.WatchedAppEntry { *; }
 -keep class com.apkup.repository.KnownRepoEntry { *; }
 -keep class com.apkup.repository.GitHubRepository$CachedRelease { *; }
+-keep class com.apkup.repository.PersistentForgeReleaseCache$Entry { *; }
 -keep class com.apkup.repository.SelfUpdateRepository$ReleasesCacheEnvelope { *; }
 -keep class com.apkup.prefs.StoredPlaySession { *; }
 -keep class com.apkup.util.ExternalUpdateTracker$PendingExternalUpdate { *; }

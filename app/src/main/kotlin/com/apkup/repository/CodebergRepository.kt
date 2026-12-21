@@ -21,6 +21,7 @@ import com.google.gson.JsonParseException
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -35,10 +36,10 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Checks Codeberg (`codeberg.org`) and self-hosted Forgejo/Gitea repositories
@@ -49,19 +50,15 @@ class CodebergRepository(
     private val okHttpClient: OkHttpClient,
     private val gson: Gson,
     private val prefs: Prefs,
-    private val repoMappingManager: RepoMappingManager? = null
+    private val repoMappingManager: RepoMappingManager? = null,
+    private val cacheDirectory: File? = null
 ) {
     companion object {
         private const val TAG = "CodebergRepository"
         private const val BATCH_NOTIFY_SIZE = 10
         private const val MAX_CONCURRENT_REQUESTS = 4
+        private const val CACHE_FILE_NAME = "codeberg_etag_cache.json"
     }
-
-    private data class CachedRelease(
-        val etag: String?,
-        val release: GitHubReleaseDto,
-        val timestamp: Long
-    )
 
     private enum class CheckStatus { SUCCESS, FAILED, SKIPPED }
 
@@ -71,7 +68,11 @@ class CodebergRepository(
         val failureReason: String? = null
     )
 
-    private val releaseCache = ConcurrentHashMap<String, CachedRelease>()
+    private val releaseCache = PersistentForgeReleaseCache<GitHubReleaseDto>(
+        cacheFileProvider = { (cacheDirectory ?: context?.cacheDir)?.let { File(it, CACHE_FILE_NAME) } },
+        gson = gson,
+        valueType = GitHubReleaseDto::class.java
+    )
 
     fun updates(
         apps: List<AppInstalled>,
@@ -79,7 +80,10 @@ class CodebergRepository(
         awaitHarvestReady: (suspend () -> Unit)? = null
     ): Flow<SourceUpdateResult<AppUpdate>> = flow {
         val startedAt = SystemClock.elapsedRealtime()
+        releaseCache.ensureLoaded()
         val manager = repoMappingManager
+
+        try {
 
         suspend fun checkMappedApps(
             mappedEntries: List<Pair<AppInstalled, RepoBinding>>
@@ -286,6 +290,11 @@ class CodebergRepository(
                 failureSummary = if (failedRequests > 0) (firstFailureReason ?: "Codeberg request failed") else null
             )
         )
+        } finally {
+            withContext(NonCancellable) {
+                releaseCache.persistIfDirty()
+            }
+        }
     }.catch { error ->
         if (error is CancellationException) throw error
         Log.e(TAG, "Codeberg/Forgejo update check failed", error)
@@ -337,8 +346,9 @@ class CodebergRepository(
         val url = urlBuilder
             .addQueryParameter("limit", "10")
             .build()
+        releaseCache.ensureLoaded()
         val cacheKey = if (includePreReleases) "${binding.canonicalKey()}#pre" else binding.canonicalKey()
-        val cached = releaseCache[cacheKey]
+        val cached = releaseCache.get(cacheKey)
 
         val requestBuilder = Request.Builder()
             .url(url)
@@ -357,7 +367,7 @@ class CodebergRepository(
 
         (clientOverride ?: okHttpClient).newCall(requestBuilder.build()).execute().use { response ->
             if (response.code == 304 && cached != null) {
-                return@withContext cached.release
+                return@withContext cached.value
             }
             if (response.code == 404) {
                 Log.w(TAG, "Repository or releases not found for $host/$repo (HTTP 404)")
@@ -389,7 +399,7 @@ class CodebergRepository(
             }
 
             if (chosen != null) {
-                releaseCache[cacheKey] = CachedRelease(etag, chosen, System.currentTimeMillis())
+                releaseCache.put(cacheKey, etag, chosen)
             }
             chosen
         }
