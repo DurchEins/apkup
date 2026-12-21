@@ -188,6 +188,9 @@ import com.apkup.data.ui.formatUpdatedViaSourceLabel
 import com.apkup.data.ui.resolveAppSourceSubFilter
 import com.apkup.data.ui.shouldShowUpdatedViaPill
 import com.apkup.repository.RepoMappingManager
+import com.apkup.ui.component.ApkUpSearchField
+import com.apkup.ui.component.ApkUpSearchFieldVariant
+import com.apkup.ui.component.ApkUpValidatedOutlinedTextField
 import com.apkup.ui.component.AppEmptyState
 import com.apkup.ui.component.CollapsibleScrollHeader
 import com.apkup.ui.component.LinkRepoDialog
@@ -3218,54 +3221,15 @@ private fun DockedAppsSearchBar(
 	onQueryChange: (String) -> Unit = onValueChange,
 	onClear: () -> Unit
 ) {
-	val focusManager = LocalFocusManager.current
-	TextField(
-		value = query,
-		onValueChange = onQueryChange,
+	ApkUpSearchField(
+		query = query,
+		onQueryChange = onQueryChange,
+		label = stringResource(R.string.apps_search_placeholder),
+		onClear = onClear,
+		variant = ApkUpSearchFieldVariant.DockedPill,
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(horizontal = 14.dp, vertical = 4.dp)
-			.height(54.dp)
-			.clip(CircleShape),
-		placeholder = {
-			Text(
-				text = stringResource(R.string.apps_search_placeholder),
-				style = MaterialTheme.typography.bodyMedium
-			)
-		},
-		leadingIcon = {
-			Icon(
-				imageVector = Icons.Filled.Search,
-				contentDescription = null,
-				tint = MaterialTheme.colorScheme.primary
-			)
-		},
-		trailingIcon = {
-			if (query.isNotBlank()) {
-				IconButton(onClick = {
-					onClear()
-					focusManager.clearFocus()
-				}) {
-					Icon(
-						imageVector = Icons.Filled.Clear,
-						contentDescription = stringResource(R.string.a11y_clear_search),
-						tint = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-				}
-			}
-		},
-		singleLine = true,
-		textStyle = MaterialTheme.typography.bodyMedium,
-		keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-		keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-		shape = CircleShape,
-		colors = TextFieldDefaults.colors(
-			focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-			unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-			focusedIndicatorColor = Color.Transparent,
-			unfocusedIndicatorColor = Color.Transparent,
-			disabledIndicatorColor = Color.Transparent
-		)
 	)
 }
 
@@ -3582,17 +3546,16 @@ private fun WatchAppBottomSheet(
 				color = MaterialTheme.colorScheme.onSurfaceVariant
 			)
 
-			OutlinedTextField(
+			ApkUpValidatedOutlinedTextField(
 				value = packageNameInput,
 				onValueChange = {
 					packageNameInput = it
 					showInvalidPkgError = false
 				},
-				label = { Text(stringResource(R.string.watch_sheet_pkg_label)) },
-				placeholder = { Text(stringResource(R.string.watch_sheet_pkg_hint)) },
-				isError = showInvalidPkgError,
-				supportingText = if (showInvalidPkgError) {
-					{ Text(stringResource(R.string.watch_sheet_pkg_invalid)) }
+				label = stringResource(R.string.watch_sheet_pkg_label),
+				placeholder = stringResource(R.string.watch_sheet_pkg_hint),
+				errorMessage = if (showInvalidPkgError) {
+					stringResource(R.string.watch_sheet_pkg_invalid)
 				} else null,
 				singleLine = true,
 				modifier = Modifier.fillMaxWidth()
@@ -3607,17 +3570,16 @@ private fun WatchAppBottomSheet(
 				modifier = Modifier.fillMaxWidth()
 			)
 
-			OutlinedTextField(
+			ApkUpValidatedOutlinedTextField(
 				value = repoUrlInput,
 				onValueChange = {
 					repoUrlInput = it
 					showInvalidRepoError = false
 				},
-				label = { Text(stringResource(R.string.watch_sheet_repo_label)) },
-				placeholder = { Text(stringResource(R.string.watch_sheet_repo_hint)) },
-				isError = showInvalidRepoError,
-				supportingText = if (showInvalidRepoError) {
-					{ Text(stringResource(R.string.watch_sheet_repo_invalid)) }
+				label = stringResource(R.string.watch_sheet_repo_label),
+				placeholder = stringResource(R.string.watch_sheet_repo_hint),
+				errorMessage = if (showInvalidRepoError) {
+					stringResource(R.string.watch_sheet_repo_invalid)
 				} else null,
 				singleLine = true,
 				modifier = Modifier.fillMaxWidth()

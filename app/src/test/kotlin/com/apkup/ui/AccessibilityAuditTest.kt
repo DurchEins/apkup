@@ -674,4 +674,198 @@ class AccessibilityAuditTest {
             themeSource.contains("isInEditMode")
         )
     }
+
+    private data class TextFieldCallSite(
+        val relativePath: String,
+        val lineNumber: Int,
+        val functionName: String,
+        val argumentBlock: String
+    )
+
+    private fun extractTextFieldCalls(
+        kotlinRoot: File,
+        file: File,
+        targetNames: Set<String>
+    ): List<TextFieldCallSite> {
+        val text = file.readText()
+        val results = mutableListOf<TextFieldCallSite>()
+        val relativePath = file.relativeTo(kotlinRoot).path
+        val callPattern = Regex("""\b(${targetNames.joinToString("|")})\s*\(""")
+
+        for (match in callPattern.findAll(text)) {
+            val startIndex = match.range.first
+            val lineStart = text.lastIndexOf('\n', startIndex).let { if (it == -1) 0 else it + 1 }
+            val linePrefix = text.substring(lineStart, startIndex).trimStart()
+            if (
+                linePrefix.startsWith("import ") ||
+                linePrefix.startsWith("//") ||
+                linePrefix.startsWith("*") ||
+                linePrefix.startsWith("fun ")
+            ) {
+                continue
+            }
+
+            val openParenIndex = match.range.last
+            var depth = 0
+            var endIndex = openParenIndex
+            var inString = false
+            var escaped = false
+            while (endIndex < text.length) {
+                val ch = text[endIndex]
+                if (inString) {
+                    if (escaped) {
+                        escaped = false
+                    } else if (ch == '\\') {
+                        escaped = true
+                    } else if (ch == '"') {
+                        inString = false
+                    }
+                } else {
+                    when (ch) {
+                        '"' -> inString = true
+                        '(' -> depth++
+                        ')' -> {
+                            depth--
+                            if (depth == 0) {
+                                break
+                            }
+                        }
+                    }
+                }
+                endIndex++
+            }
+
+            val lineNumber = text.substring(0, startIndex).count { it == '\n' } + 1
+            val block = text.substring(openParenIndex, min(endIndex + 1, text.length))
+            results.add(
+                TextFieldCallSite(
+                    relativePath = relativePath,
+                    lineNumber = lineNumber,
+                    functionName = match.groupValues[1],
+                    argumentBlock = block
+                )
+            )
+        }
+        return results
+    }
+
+    @Test
+    fun `Shared accessible text field components enforce semanticsError, live regions, persistent labels, and 56dp minimum height`() {
+        val kotlinRoot = locateKotlinMainRoot()
+        val modifierSource = File(kotlinRoot, "com/apkup/ui/component/Modifier.kt").readText()
+        assertTrue(
+            "Modifier.kt must define Modifier.semanticsError(errorMessage: String?)",
+            modifierSource.contains("fun Modifier.semanticsError(") &&
+                modifierSource.contains("semantics") &&
+                modifierSource.contains("error(")
+        )
+
+        val accessibleFieldsFile = File(kotlinRoot, "com/apkup/ui/component/AccessibleTextFields.kt")
+        assertTrue("AccessibleTextFields.kt must exist", accessibleFieldsFile.isFile)
+        val fieldsSource = accessibleFieldsFile.readText()
+        assertTrue(
+            "AccessibleTextFields.kt must define ApkUpValidatedOutlinedTextField with semanticsError, Polite liveRegion, and heightIn(min = 56.dp)",
+            fieldsSource.contains("fun ApkUpValidatedOutlinedTextField(") &&
+                fieldsSource.contains(".semanticsError(") &&
+                fieldsSource.contains("LiveRegionMode.Polite") &&
+                fieldsSource.contains("heightIn(min = 56.dp)")
+        )
+        assertTrue(
+            "AccessibleTextFields.kt must define ApkUpSearchField with mandatory label: String, Outlined & DockedPill variants, a11y_clear_search, 48.dp target, and ImeAction.Search",
+            fieldsSource.contains("fun ApkUpSearchField(") &&
+                fieldsSource.contains("label: String,") &&
+                fieldsSource.contains("Outlined") &&
+                fieldsSource.contains("DockedPill") &&
+                fieldsSource.contains("R.string.a11y_clear_search") &&
+                fieldsSource.contains("48.dp") &&
+                fieldsSource.contains("ImeAction.Search")
+        )
+    }
+
+    @Test
+    fun `All validated input fields under ui package use ApkUpValidatedOutlinedTextField or semanticsError`() {
+        val kotlinRoot = locateKotlinMainRoot()
+        val uiRoot = File(kotlinRoot, "com/apkup/ui")
+        val rawFieldNames = setOf("OutlinedTextField", "TextField", "OutlinedSecureTextField")
+        val violations = mutableListOf<String>()
+        var validatedWrapperCount = 0
+        var rawValidatedWithSemanticsCount = 0
+
+        uiRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && it.name != "AccessibleTextFields.kt" }
+            .forEach { file ->
+                validatedWrapperCount += extractTextFieldCalls(
+                    kotlinRoot,
+                    file,
+                    setOf("ApkUpValidatedOutlinedTextField")
+                ).size
+
+                val rawCalls = extractTextFieldCalls(kotlinRoot, file, rawFieldNames)
+                for (call in rawCalls) {
+                    if (Regex("""\bisError\s*=""").containsMatchIn(call.argumentBlock)) {
+                        if (call.argumentBlock.contains("semanticsError(")) {
+                            rawValidatedWithSemanticsCount++
+                        } else {
+                            violations.add(
+                                "${call.relativePath}:${call.lineNumber} (${call.functionName}) sets isError without semanticsError(...)"
+                            )
+                        }
+                    }
+                }
+            }
+
+        assertTrue(
+            "Expected at least 7 ApkUpValidatedOutlinedTextField usages across UI, found $validatedWrapperCount",
+            validatedWrapperCount >= 7
+        )
+        assertTrue(
+            "Expected at least 1 raw validated field using semanticsError (OutlinedSecureTextField), found $rawValidatedWithSemanticsCount",
+            rawValidatedWithSemanticsCount >= 1
+        )
+        assertTrue(
+            "Found validated input field(s) missing semanticsError:\n${violations.joinToString("\n")}",
+            violations.isEmpty()
+        )
+    }
+
+    @Test
+    fun `No text or search field under ui package sets placeholder without a persistent label`() {
+        val kotlinRoot = locateKotlinMainRoot()
+        val uiRoot = File(kotlinRoot, "com/apkup/ui")
+        val rawFieldNames = setOf("OutlinedTextField", "TextField", "OutlinedSecureTextField")
+        val violations = mutableListOf<String>()
+        var searchFieldCallCount = 0
+
+        uiRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .forEach { file ->
+                if (file.name != "AccessibleTextFields.kt") {
+                    searchFieldCallCount += extractTextFieldCalls(
+                        kotlinRoot,
+                        file,
+                        setOf("ApkUpSearchField")
+                    ).size
+                }
+
+                val rawCalls = extractTextFieldCalls(kotlinRoot, file, rawFieldNames)
+                for (call in rawCalls) {
+                    val hasPlaceholder = Regex("""\bplaceholder\s*=""").containsMatchIn(call.argumentBlock)
+                    val hasLabel = Regex("""\blabel\s*=""").containsMatchIn(call.argumentBlock)
+                    if (hasPlaceholder && !hasLabel) {
+                        violations.add(
+                            "${call.relativePath}:${call.lineNumber} (${call.functionName}) sets placeholder without persistent label"
+                        )
+                    }
+                }
+            }
+
+        assertTrue(
+            "Expected at least 9 ApkUpSearchField usages across UI, found $searchFieldCallCount",
+            searchFieldCallCount >= 9
+        )
+        assertTrue(
+            "Found input/search field(s) with placeholder but no persistent label:\n${violations.joinToString("\n")}",
+            violations.isEmpty()
+        )
+    }
 }

@@ -10,8 +10,17 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import com.apkup.ui.theme.ApkUpTheme
 import com.apkup.ui.theme.statusBarColor
+
+fun Modifier.semanticsError(errorMessage: String?): Modifier =
+    if (errorMessage.isNullOrBlank()) {
+        this
+    } else {
+        semantics { error(errorMessage) }
+    }
 
 
 fun Modifier.shimmering(enabled: Boolean): Modifier = composed {
