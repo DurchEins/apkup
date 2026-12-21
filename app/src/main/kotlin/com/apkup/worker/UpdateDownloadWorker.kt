@@ -10,6 +10,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.apkup.util.DownloadNotificationManager
+import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CancellationException
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -25,18 +26,30 @@ class UpdateDownloadWorker(
     workerParams: WorkerParameters
 ) : CoroutineWorker(context, workerParams), KoinComponent {
 
+    internal interface CoordinatorAdapter {
+        fun hasActiveTasks(): Boolean
+        fun buildInitialForegroundNotification(): Notification
+        suspend fun drainActiveQueue(onForegroundNotification: (Notification) -> Unit)
+        fun onWorkerCancelled()
+        fun reportWorkerExecutionIssue(tag: String, error: Throwable, isForegroundBlocked: Boolean)
+    }
+
     companion object {
         private const val TAG = "UpdateDownloadWorker"
     }
 
     private val coordinator: DownloadCoordinator by inject()
 
+    internal var coordinatorAdapterOverride: CoordinatorAdapter? = null
+    internal var setForegroundOverride: (suspend (ForegroundInfo) -> Unit)? = null
+    internal var setForegroundAsyncOverride: ((ForegroundInfo) -> ListenableFuture<Void>)? = null
+
     override suspend fun getForegroundInfo(): ForegroundInfo {
-        return wrapForegroundInfo(coordinator.buildInitialForegroundNotification())
+        return wrapForegroundInfo(buildInitialForegroundNotification())
     }
 
     override suspend fun doWork(): Result {
-        if (!coordinator.hasActiveTasks()) {
+        if (!hasActiveTasks()) {
             return Result.success()
         }
 
@@ -44,20 +57,26 @@ class UpdateDownloadWorker(
 
         return try {
             do {
-                coordinator.drainActiveQueue { notification ->
+                drainActiveQueue { notification ->
                     updateForegroundNotificationOrReport(notification)
                 }
-            } while (coordinator.hasActiveTasks())
+            } while (hasActiveTasks())
             Result.success()
         } catch (cancelled: CancellationException) {
-            coordinator.onWorkerCancelled()
+            onWorkerCancelled()
             throw cancelled
         }
     }
 
     private suspend fun promoteToForegroundOrReport() {
         try {
-            setForeground(getForegroundInfo())
+            val info = getForegroundInfo()
+            val override = setForegroundOverride
+            if (override != null) {
+                override(info)
+            } else {
+                setForeground(info)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
@@ -67,7 +86,8 @@ class UpdateDownloadWorker(
 
     private fun updateForegroundNotificationOrReport(notification: Notification) {
         try {
-            val future = setForegroundAsync(wrapForegroundInfo(notification))
+            val info = wrapForegroundInfo(notification)
+            val future = setForegroundAsyncOverride?.invoke(info) ?: setForegroundAsync(info)
             future.addListener(
                 {
                     try {
@@ -108,15 +128,18 @@ class UpdateDownloadWorker(
         } else {
             Log.e(TAG, "$operation failed unexpectedly (${error.javaClass.simpleName}): ${error.message}")
         }
-        coordinator.reportWorkerExecutionIssue(
+        reportWorkerExecutionIssue(
             tag = "DownloadWorker",
             error = error,
             isForegroundBlocked = isInitialStart || isExpectedRestriction
         )
     }
 
-    private fun wrapForegroundInfo(notification: Notification): ForegroundInfo {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    internal fun wrapForegroundInfo(
+        notification: Notification,
+        sdkInt: Int = Build.VERSION.SDK_INT
+    ): ForegroundInfo {
+        return if (sdkInt >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
                 DownloadNotificationManager.NOTIFICATION_ID,
                 notification,
@@ -128,5 +151,34 @@ class UpdateDownloadWorker(
                 notification
             )
         }
+    }
+
+    private fun hasActiveTasks(): Boolean =
+        coordinatorAdapterOverride?.hasActiveTasks() ?: coordinator.hasActiveTasks()
+
+    private fun buildInitialForegroundNotification(): Notification =
+        coordinatorAdapterOverride?.buildInitialForegroundNotification()
+            ?: coordinator.buildInitialForegroundNotification()
+
+    private suspend fun drainActiveQueue(onForegroundNotification: (Notification) -> Unit) {
+        val override = coordinatorAdapterOverride
+        if (override != null) {
+            override.drainActiveQueue(onForegroundNotification)
+        } else {
+            coordinator.drainActiveQueue(onForegroundNotification)
+        }
+    }
+
+    private fun onWorkerCancelled() {
+        coordinatorAdapterOverride?.onWorkerCancelled() ?: coordinator.onWorkerCancelled()
+    }
+
+    private fun reportWorkerExecutionIssue(
+        tag: String,
+        error: Throwable,
+        isForegroundBlocked: Boolean
+    ) {
+        coordinatorAdapterOverride?.reportWorkerExecutionIssue(tag, error, isForegroundBlocked)
+            ?: coordinator.reportWorkerExecutionIssue(tag, error, isForegroundBlocked)
     }
 }
