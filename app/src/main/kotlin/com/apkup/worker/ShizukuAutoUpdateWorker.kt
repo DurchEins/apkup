@@ -26,6 +26,7 @@ import com.apkup.data.ui.Link
 import com.apkup.data.ui.UpdateCheckResult
 import com.apkup.data.ui.UpdateInstallMode
 import com.apkup.data.ui.isWatchedApp
+import com.apkup.data.ui.selectNonApkMirrorDirectAlternative
 import com.apkup.prefs.Prefs
 import com.apkup.repository.ApkMirrorResolutionResult
 import com.apkup.repository.ApkMirrorResolver
@@ -130,6 +131,7 @@ internal class ShizukuAutoUpdateRunner(
         val updatedAppNames = mutableListOf<String>()
         val manualRequiredAppNames = mutableListOf<String>()
         val pairipSkippedAppNames = mutableListOf<String>()
+        val cloudflareBlockedAppNames = mutableListOf<String>()
         val updatedPackages = mutableSetOf<String>()
         val manualRequiredPackages = mutableListOf<String>()
         val pairipSkippedPackages = mutableListOf<String>()
@@ -170,41 +172,90 @@ internal class ShizukuAutoUpdateRunner(
                 continue
             }
 
-            val stagingDir = File(storageBaseDir, "download_staging_${update.id}").apply { mkdirs() }
+            var effectiveUpdate = update
+            var stagingDir = File(storageBaseDir, "download_staging_${effectiveUpdate.id}").apply { mkdirs() }
 
-            if (update.source == ApkMirrorSource && !prefs.directApkMirrorDownloads.get()) {
-                if (!downloader.hasReadyCachedApk(storageBaseDir, update.id, update.versionCode)) {
-                    runCatching { stagingDir.deleteRecursively() }
+            if (effectiveUpdate.source == ApkMirrorSource) {
+                val directDisabled = !prefs.directApkMirrorDownloads.get()
+                val inCooldown = apkMirrorResolver.isAppInCooldown(
+                    variantUrl = (effectiveUpdate.link as? Link.Url)?.link,
+                    packageName = effectiveUpdate.packageName
+                )
+                if (directDisabled || inCooldown) {
+                    val preFallback = effectiveUpdate.selectNonApkMirrorDirectAlternative { pkg, vc ->
+                        prefs.isVersionMarkedIncompatible(pkg, vc)
+                    }
+                    if (preFallback != null) {
+                        AppJournal.record(
+                            "AutoUpdate",
+                            "APKMirror unavailable/cooldown for ${effectiveUpdate.packageName}; switching silent auto-update to ${preFallback.source.name} v${preFallback.version}"
+                        )
+                        if (!downloader.hasReadyCachedApk(storageBaseDir, effectiveUpdate.id, effectiveUpdate.versionCode)) {
+                            runCatching { stagingDir.deleteRecursively() }
+                        }
+                        effectiveUpdate = preFallback
+                        stagingDir = File(storageBaseDir, "download_staging_${effectiveUpdate.id}").apply { mkdirs() }
+                    } else {
+                        if (!downloader.hasReadyCachedApk(storageBaseDir, effectiveUpdate.id, effectiveUpdate.versionCode)) {
+                            runCatching { stagingDir.deleteRecursively() }
+                        }
+                        if (inCooldown && !directDisabled) {
+                            cloudflareBlockedAppNames += appLabel
+                        }
+                        manualRequiredAppNames += appLabel
+                        manualRequiredPackages += effectiveUpdate.packageName
+                        continue
+                    }
                 }
-                manualRequiredAppNames += appLabel
-                manualRequiredPackages += update.packageName
-                continue
             }
 
             try {
-                val cachedFiles = downloader.getReadyStagingFiles(storageBaseDir, update.id, update.versionCode)
+                val cachedFiles = downloader.getReadyStagingFiles(storageBaseDir, effectiveUpdate.id, effectiveUpdate.versionCode)
                     ?.takeIf { it.isNotEmpty() }
                 val wasCached = cachedFiles != null
                 val readyFiles = cachedFiles ?: run {
-                    val downloaded = downloadUpdateSilently(update, stagingDir)
+                    val downloaded = try {
+                        downloadUpdateSilently(effectiveUpdate, stagingDir)
+                    } catch (apkMirrorBlocked: ApkMirrorSilentBlockedException) {
+                        val runtimeFallback = if (effectiveUpdate.source == ApkMirrorSource) {
+                            effectiveUpdate.selectNonApkMirrorDirectAlternative { pkg, vc ->
+                                prefs.isVersionMarkedIncompatible(pkg, vc)
+                            }
+                        } else null
+                        if (runtimeFallback != null) {
+                            AppJournal.record(
+                                "AutoUpdate",
+                                "APKMirror blocked during silent download for ${effectiveUpdate.packageName}; retrying via ${runtimeFallback.source.name} v${runtimeFallback.version}"
+                            )
+                            runCatching { stagingDir.deleteRecursively() }
+                            effectiveUpdate = runtimeFallback
+                            stagingDir = File(storageBaseDir, "download_staging_${effectiveUpdate.id}").apply { mkdirs() }
+                            downloadUpdateSilently(effectiveUpdate, stagingDir)
+                        } else {
+                            if (apkMirrorBlocked.isCloudflare) {
+                                cloudflareBlockedAppNames += appLabel
+                            }
+                            throw apkMirrorBlocked
+                        }
+                    }
                     if (downloaded.isEmpty()) {
-                        throw IOException("No APK files downloaded for ${update.packageName}")
+                        throw IOException("No APK files downloaded for ${effectiveUpdate.packageName}")
                     }
                     downloaded
                 }
 
                 val expectedSha256 = if (readyFiles.size == 1) {
-                    (update.link as? Link.Url)?.expectedSha256
+                    (effectiveUpdate.link as? Link.Url)?.expectedSha256
                 } else {
                     null
                 }
                 ApkIntegrityVerifier.verifyStagedApkFiles(
                     context = context,
-                    expectedPackageName = update.packageName,
+                    expectedPackageName = effectiveUpdate.packageName,
                     stagedFiles = readyFiles.map { it to expectedSha256 }
                 )
                 if (!wasCached) {
-                    downloader.markStagingReady(stagingDir, update.versionCode)
+                    downloader.markStagingReady(stagingDir, effectiveUpdate.versionCode)
                 }
 
                 if (pairipProtectedChecker(update.packageName, readyFiles)) {
@@ -305,12 +356,12 @@ internal class ShizukuAutoUpdateRunner(
                             maxAgeDays = maxAgeDays
                         )
                 }
-                prefs.recordOriginalInstallOriginIfAbsent(update.packageName, update.installOrigin)
-                val installed = installer.installPartsSilently(update.id, update.packageName, parts)
+                prefs.recordOriginalInstallOriginIfAbsent(effectiveUpdate.packageName, effectiveUpdate.installOrigin)
+                val installed = installer.installPartsSilently(effectiveUpdate.id, effectiveUpdate.packageName, parts)
                 if (installed) {
                     runCatching { stagingDir.deleteRecursively() }
-                    val repoBinding = repoMappingManager?.getBinding(update.packageName)
-                        ?: prefs.readCustomRepoBindingsSafe()[update.packageName]
+                    val repoBinding = repoMappingManager?.getBinding(effectiveUpdate.packageName)
+                        ?: prefs.readCustomRepoBindingsSafe()[effectiveUpdate.packageName]
                     val installMode = if (installer.isShizukuReady()) {
                         UpdateInstallMode.AUTO_SHIZUKU
                     } else {
@@ -318,14 +369,14 @@ internal class ShizukuAutoUpdateRunner(
                     }
                     prefs.recordUpdateHistory(
                         buildUpdateHistoryEntry(
-                            update = update,
+                            update = effectiveUpdate,
                             installMode = installMode,
                             repoBinding = repoBinding
                         )
                     )
                     updatedAppNames += appLabel
-                    updatedPackages += update.packageName
-                    pruneUpdatedAppsFromSnapshot(setOf(update.packageName))
+                    updatedPackages += effectiveUpdate.packageName
+                    pruneUpdatedAppsFromSnapshot(setOf(effectiveUpdate.packageName))
                 } else {
                     // Preserve downloaded .ready APK files in persistent 24h storage for instant manual retry
                     manualRequiredAppNames += appLabel
@@ -372,12 +423,13 @@ internal class ShizukuAutoUpdateRunner(
             }
         }
 
-        if (updatedPackages.isNotEmpty() || manualRequiredAppNames.isNotEmpty() || pairipSkippedAppNames.isNotEmpty()) {
+        if (updatedPackages.isNotEmpty() || manualRequiredAppNames.isNotEmpty() || pairipSkippedAppNames.isNotEmpty() || cloudflareBlockedAppNames.isNotEmpty()) {
             notification.showAutoUpdateSummaryNotification(
                 updatedAppNames = updatedAppNames,
                 manualRequiredAppNames = manualRequiredAppNames,
                 manualRequiredPackageNames = manualRequiredPackages,
-                pairipSkippedAppNames = pairipSkippedAppNames
+                pairipSkippedAppNames = pairipSkippedAppNames,
+                cloudflareBlockedAppNames = cloudflareBlockedAppNames
             )
         }
 
@@ -451,10 +503,16 @@ internal class ShizukuAutoUpdateRunner(
                 if (update.source == ApkMirrorSource) {
                     when (val resolution = apkMirrorResolver.resolveDirectDownload(link.link, callTag, update.packageName)) {
                         is ApkMirrorResolutionResult.CloudflareBlocked -> {
-                            throw IOException("APKMirror Cloudflare challenge blocked silent download for ${update.packageName}")
+                            throw ApkMirrorSilentBlockedException(
+                                isCloudflare = true,
+                                message = "APKMirror Cloudflare challenge blocked silent download for ${update.packageName}"
+                            )
                         }
                         is ApkMirrorResolutionResult.Failed -> {
-                            throw IOException("APKMirror resolution failed for ${update.packageName}: ${resolution.error}")
+                            throw ApkMirrorSilentBlockedException(
+                                isCloudflare = false,
+                                message = "APKMirror resolution failed for ${update.packageName}: ${resolution.error}"
+                            )
                         }
                         is ApkMirrorResolutionResult.Success -> {
                             val isApkmHint = resolution.isApkm || resolution.filename.endsWith(".apkm", ignoreCase = true)
@@ -504,6 +562,11 @@ internal class ShizukuAutoUpdateRunner(
             }
         }
     }
+
+    private class ApkMirrorSilentBlockedException(
+        val isCloudflare: Boolean,
+        message: String
+    ) : IOException(message)
 }
 
 class ShizukuAutoUpdateWorker(

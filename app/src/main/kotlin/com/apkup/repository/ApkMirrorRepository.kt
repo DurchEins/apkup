@@ -61,7 +61,8 @@ class ApkMirrorRepository(
     private val deviceDpi: Int = defaultDeviceDpi(),
     private val supportedAbis: List<String> = defaultSupportedAbis(),
     private val arch: String = resolvePrimaryArch(supportedAbis),
-    private val api: Int = Build.VERSION.SDK_INT
+    private val api: Int = Build.VERSION.SDK_INT,
+    private val userAgentProvider: () -> String = { ApkMirrorResolver.BROWSER_USER_AGENT }
 ) {
 
     private val preReleasePolicy = PreReleasePolicy(prefs)
@@ -225,16 +226,22 @@ class ApkMirrorRepository(
 
                 val request = Request.Builder()
                     .url(searchUrl)
-                    .header("User-Agent", ApkMirrorResolver.BROWSER_USER_AGENT)
+                    .header(
+                        "User-Agent",
+                        userAgentProvider().takeIf { it.isNotBlank() } ?: ApkMirrorResolver.BROWSER_USER_AGENT
+                    )
                     .header("Accept", "text/html,application/xhtml+xml")
                     .get()
                     .build()
 
                 val parsedUpdate = client.newCall(request).execute().use { response ->
+                    val html = readBoundedUtf8(response.body.byteStream(), MAX_SEARCH_HTML_BYTES)
+                    if (ApkMirrorResolver.isCloudflareChallenge(response, html)) {
+                        throw IOException("HTTP ${response.code} Cloudflare challenge")
+                    }
                     if (!response.isSuccessful) {
                         throw IOException("HTTP ${response.code}")
                     }
-                    val html = readBoundedUtf8(response.body.byteStream(), MAX_SEARCH_HTML_BYTES)
                     val allowPre = preReleasePolicy.shouldAllowPreReleases(app.packageName)
                     parseKeylessSearchHtml(
                         html = html,
@@ -253,7 +260,10 @@ class ApkMirrorRepository(
             } catch (e: Exception) {
                 failed++
                 if (firstError == null) firstError = e.message ?: e.javaClass.simpleName
-                if (e.message?.contains("403") == true || e.message?.contains("429") == true) {
+                if (e.message?.contains("403") == true ||
+                    e.message?.contains("429") == true ||
+                    e.message?.contains("Cloudflare", ignoreCase = true) == true
+                ) {
                     break
                 }
             }
@@ -407,7 +417,10 @@ class ApkMirrorRepository(
 
     companion object {
         private val STABLE_EXCLUDE = listOf("alpha", "beta")
-        private val VERSION_SUFFIX_REGEX = Regex("""\s([0-9][0-9A-Za-z._+-]*)$""")
+        private val VERSION_SUFFIX_REGEX = Regex(
+            """\s([0-9][0-9A-Za-z._+-]*(?:\s+(?:alpha|beta|rc|dev|preview|canary|nightly)(?:\s*[0-9]+)?)*)$""",
+            RegexOption.IGNORE_CASE
+        )
 
         internal fun stripTrailingParenthesizedSuffixes(title: String, maxGroups: Int = 6): String {
             var end = title.length

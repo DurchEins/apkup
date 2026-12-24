@@ -110,4 +110,74 @@ class ApkMirrorCloudflareBypassTest {
         assertNull(bypass.getResolvedHtml("https://www.apkmirror.com/apk/test/"))
         assertNull(bypass.getInterceptedDownloadUrl())
     }
+
+    @Test
+    fun isInterceptableDownloadUriRejectsRegularApkMirrorPagesAndAllowsBinaryOrDownloadPhpTargets() {
+        // Must NOT falsely match ".apkm" inside "www.apkmirror.com"
+        assertFalse(
+            AndroidApkMirrorCloudflareBypass.isInterceptableDownloadUri(
+                scheme = "https",
+                host = "www.apkmirror.com",
+                path = "/apk/discord-inc/discord-chat-for-gamers/discord-chat-for-gamers-262-12-release/"
+            )
+        )
+        assertFalse(
+            AndroidApkMirrorCloudflareBypass.isInterceptableDownloadUri(
+                scheme = "https",
+                host = "www.apkmirror.com",
+                path = "/apk/uber-technologies-inc/uber/uber-4-560-release/uber-4-560-android-apk-download/download/"
+            )
+        )
+        assertFalse(
+            AndroidApkMirrorCloudflareBypass.isInterceptableDownloadUri(
+                scheme = "http",
+                host = "download.apkmirror.com",
+                path = "/secure/file.apk"
+            )
+        )
+        assertFalse(
+            AndroidApkMirrorCloudflareBypass.isInterceptableDownloadUri(
+                scheme = "https",
+                host = "evil.example",
+                path = "/malware.apk"
+            )
+        )
+
+        // Must accept direct CDN hosts, binary extensions on path, and both APKMirror download.php theme paths
+        org.junit.Assert.assertTrue(
+            AndroidApkMirrorCloudflareBypass.isInterceptableDownloadUri(
+                scheme = "https",
+                host = "download.apkmirror.com",
+                path = "/secure/2026/discord.apkm"
+            )
+        )
+        org.junit.Assert.assertTrue(
+            AndroidApkMirrorCloudflareBypass.isInterceptableDownloadUri(
+                scheme = "https",
+                host = "s.apkmirror.com",
+                path = "/cdn/app.apk"
+            )
+        )
+        org.junit.Assert.assertTrue(
+            AndroidApkMirrorCloudflareBypass.isInterceptableDownloadUri(
+                scheme = "https",
+                host = "www.apkmirror.com",
+                path = "/wp-content/themes/APKMirror/download.php"
+            )
+        )
+        org.junit.Assert.assertTrue(
+            AndroidApkMirrorCloudflareBypass.isInterceptableDownloadUri(
+                scheme = "https",
+                host = "www.apkmirror.com",
+                path = "/wp-content/themes/responsive-mobile/download.php"
+            )
+        )
+        org.junit.Assert.assertTrue(
+            AndroidApkMirrorCloudflareBypass.isInterceptableDownloadUri(
+                scheme = "https",
+                host = "www.apkmirror.com",
+                path = "/files/release.apkm"
+            )
+        )
+    }
 }

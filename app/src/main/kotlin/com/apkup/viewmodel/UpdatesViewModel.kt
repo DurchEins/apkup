@@ -16,19 +16,29 @@ import com.apkup.data.ui.ApkMirrorSource
 import com.apkup.data.ui.AppInstallStatus
 import com.apkup.data.ui.AppInstalled
 import com.apkup.data.ui.AppUpdate
+import com.apkup.data.ui.CodebergSource
+import com.apkup.data.ui.CustomFDroidSource
+import com.apkup.data.ui.FDroidSource
+import com.apkup.data.ui.GitHubSource
+import com.apkup.data.ui.GitLabSource
 import com.apkup.data.ui.IgnoredVersionEntry
 import com.apkup.data.ui.InstallFailureReason
+import com.apkup.data.ui.IzzyOnDroidSource
 import com.apkup.data.ui.Link
 import com.apkup.data.ui.OpenFailureDetailsRequest
+import com.apkup.data.ui.PlaySource
+import com.apkup.data.ui.Source
 import com.apkup.data.ui.TrackedUpdateFailure
 import com.apkup.data.ui.UpdateCheckResult
 import com.apkup.data.ui.UpdateHistoryEntry
 import com.apkup.data.ui.UpdateInstallMode
 import com.apkup.data.ui.UpdatesUiState
 import com.apkup.data.ui.findMatchingUpdate
+import com.apkup.data.ui.isMeaningfulVersionUpgrade
 import com.apkup.data.ui.mergeRetainedUpdatesDuringCheck
 import com.apkup.data.ui.removeId
 import com.apkup.data.ui.removePackageName
+import com.apkup.data.ui.selectNonApkMirrorDirectAlternative
 import com.apkup.data.ui.setProgress
 import com.apkup.data.ui.toUpdatesUiState
 import com.apkup.data.ui.updateCheckLoadingState
@@ -926,35 +936,76 @@ class UpdatesViewModel(
 			packageName = update.packageName
 		) ?: false
 
+	private fun localizedSourceLabel(source: Source): String = when (source) {
+		PlaySource -> runCatching { stringer.get(R.string.source_play) }.getOrNull()
+		GitHubSource -> runCatching { stringer.get(R.string.source_github) }.getOrNull()
+		GitLabSource -> runCatching { stringer.get(R.string.source_gitlab) }.getOrNull()
+		CodebergSource -> runCatching { stringer.get(R.string.source_codeberg) }.getOrNull()
+		FDroidSource -> runCatching { stringer.get(R.string.source_fdroid) }.getOrNull()
+		IzzyOnDroidSource -> runCatching { stringer.get(R.string.source_izzyondroid) }.getOrNull()
+		CustomFDroidSource -> runCatching { stringer.get(R.string.source_custom_fdroid) }.getOrNull()
+		ApkMirrorSource -> runCatching { stringer.get(R.string.source_apkmirror) }.getOrNull()
+		else -> null
+	}?.takeIf { it.isNotBlank() } ?: source.name
+
+	fun markExternalBrowserFallbackOpened(update: AppUpdate) {
+		com.apkup.util.ExternalUpdateTracker.markOpened(update, prefs = prefs)
+	}
+
 	override fun install(update: AppUpdate, uriHandler: UriHandler) {
 		val inCooldown = isApkMirrorBlocked(update)
-		val isDirectApkMirror = update.source == ApkMirrorSource && prefs.directApkMirrorDownloads.get() && !inCooldown
-		if (update.source == ApkMirrorSource && prefs.directApkMirrorDownloads.get() && inCooldown) {
-			AppJournal.record("ApkMirror", "Cooldown active on tap for ${update.packageName}; opening browser fallback")
+		val directMirror = prefs.directApkMirrorDownloads.get()
+		var effectiveUpdate = update
+		if (update.source == ApkMirrorSource && directMirror && inCooldown) {
+			val fallbackAlt = update.selectNonApkMirrorDirectAlternative { pkg, vc ->
+				prefs.isVersionMarkedIncompatible(pkg, vc)
+			}
+			if (fallbackAlt != null) {
+				AppJournal.record(
+					"ApkMirror",
+					"Cooldown active on tap for ${update.packageName}; switching automatically to ${fallbackAlt.source.name} v${fallbackAlt.version}"
+				)
+				val msg = runCatching {
+					stringer.get(
+						R.string.apkmirror_fallback_alternative_source,
+						update.name.ifBlank { update.packageName },
+						localizedSourceLabel(fallbackAlt.source)
+					)
+				}.getOrNull()?.takeIf { it.isNotBlank() }
+					?: "APKMirror protected by Cloudflare for ${update.name.ifBlank { update.packageName }} — switching to ${fallbackAlt.source.name}."
+				snackBar.snackBar(
+					viewModelScope,
+					TextSnack(msg, visualType = com.apkup.data.snack.SnackVisualType.INFO)
+				)
+				effectiveUpdate = fallbackAlt
+			} else {
+				AppJournal.record("ApkMirror", "Cooldown active on tap for ${update.packageName}; opening browser fallback")
+			}
 		}
-		val isDirectDownload = update.source != ApkMirrorSource || isDirectApkMirror
+		val isDirectApkMirror = effectiveUpdate.source == ApkMirrorSource && directMirror && !inCooldown
+		val isDirectDownload = effectiveUpdate.source != ApkMirrorSource || isDirectApkMirror
 		if (!isDirectDownload) {
-			super.install(update, uriHandler)
+			super.install(effectiveUpdate, uriHandler)
 			return
 		}
 		viewModelScope.launch(Dispatchers.IO) {
-			val isCachedReady = downloader.hasReadyCachedApkMetadata(getCacheDir(), update.id, update.versionCode)
+			val isCachedReady = downloader.hasReadyCachedApkMetadata(getCacheDir(), effectiveUpdate.id, effectiveUpdate.versionCode)
 			if (!canProceedWithInstallAsync()) {
 				triggerInstallPermissionPrompt {
-					install(update, uriHandler)
+					install(effectiveUpdate, uriHandler)
 				}
 				return@launch
 			}
 			val proceedSingle: (Boolean) -> Unit = { bypassPairipGuard ->
 				runWithDownloadGuards(isCachedReady = isCachedReady) {
 					if (bypassPairipGuard) {
-						downloadAndInstall(update, bypassPairipGuard = true)
+						downloadAndInstall(effectiveUpdate, bypassPairipGuard = true)
 					} else {
-						super.install(update, uriHandler)
+						super.install(effectiveUpdate, uriHandler)
 					}
 				}
 			}
-			val integrityPrompt = evaluatePlayIntegrityGuard(listOf(update))
+			val integrityPrompt = evaluatePlayIntegrityGuard(listOf(effectiveUpdate))
 			if (integrityPrompt != null) {
 				showPlayIntegrityGuardIfIdle(
 					PendingPlayIntegrityGuard(
@@ -971,31 +1022,57 @@ class UpdatesViewModel(
 
 	fun saveApk(update: AppUpdate, uriHandler: UriHandler) {
 		val inCooldown = isApkMirrorBlocked(update)
-		val isDirectApkMirror = update.source == ApkMirrorSource && prefs.directApkMirrorDownloads.get() && !inCooldown
-		if (update.source == ApkMirrorSource && (!prefs.directApkMirrorDownloads.get() || inCooldown)) {
-			val url = (update.link as? Link.Url)?.link.orEmpty()
+		val directMirror = prefs.directApkMirrorDownloads.get()
+		var effectiveUpdate = update
+		if (update.source == ApkMirrorSource && directMirror && inCooldown) {
+			val fallbackAlt = update.selectNonApkMirrorDirectAlternative { pkg, vc ->
+				prefs.isVersionMarkedIncompatible(pkg, vc)
+			}
+			if (fallbackAlt != null) {
+				AppJournal.record(
+					"ApkMirror",
+					"Cooldown active on Save APK for ${update.packageName}; switching automatically to ${fallbackAlt.source.name} v${fallbackAlt.version}"
+				)
+				val msg = runCatching {
+					stringer.get(
+						R.string.apkmirror_fallback_alternative_source,
+						update.name.ifBlank { update.packageName },
+						localizedSourceLabel(fallbackAlt.source)
+					)
+				}.getOrNull()?.takeIf { it.isNotBlank() }
+					?: "APKMirror protected by Cloudflare for ${update.name.ifBlank { update.packageName }} — switching to ${fallbackAlt.source.name}."
+				snackBar.snackBar(
+					viewModelScope,
+					TextSnack(msg, visualType = com.apkup.data.snack.SnackVisualType.INFO)
+				)
+				effectiveUpdate = fallbackAlt
+			}
+		}
+		val isDirectApkMirror = effectiveUpdate.source == ApkMirrorSource && directMirror && !inCooldown
+		if (effectiveUpdate.source == ApkMirrorSource && (!directMirror || inCooldown)) {
+			val url = (effectiveUpdate.link as? Link.Url)?.link.orEmpty()
 			if (url.isNotBlank()) {
-				if (prefs.directApkMirrorDownloads.get() && inCooldown) {
+				if (directMirror && inCooldown) {
 					snackBar.snackBar(
 						viewModelScope,
-						TextSnack(stringer.get(R.string.apkmirror_cooldown_browser_fallback, update.name), visualType = com.apkup.data.snack.SnackVisualType.WARNING)
+						TextSnack(stringer.get(R.string.apkmirror_cooldown_browser_fallback, effectiveUpdate.name), visualType = com.apkup.data.snack.SnackVisualType.WARNING)
 					)
 				}
-				com.apkup.util.ExternalUpdateTracker.markOpened(update, prefs = prefs)
+				com.apkup.util.ExternalUpdateTracker.markOpened(effectiveUpdate, prefs = prefs)
 				uriHandler.openSafeHttpsUri(url)
 			}
 			return
 		}
-		if (update.link is Link.Empty) return
-		val isDirectDownload = update.source != ApkMirrorSource || isDirectApkMirror
+		if (effectiveUpdate.link is Link.Empty) return
+		val isDirectDownload = effectiveUpdate.source != ApkMirrorSource || isDirectApkMirror
 		if (!isDirectDownload) {
-			saveApkDirect(update)
+			saveApkDirect(effectiveUpdate)
 			return
 		}
 		viewModelScope.launch(Dispatchers.IO) {
-			val isCachedReady = downloader.hasReadyCachedApkMetadata(getCacheDir(), update.id, update.versionCode)
+			val isCachedReady = downloader.hasReadyCachedApkMetadata(getCacheDir(), effectiveUpdate.id, effectiveUpdate.versionCode)
 			runWithDownloadGuards(isCachedReady = isCachedReady) {
-				saveApkDirect(update)
+				saveApkDirect(effectiveUpdate)
 			}
 		}
 	}
@@ -1019,10 +1096,19 @@ class UpdatesViewModel(
 
 	private suspend fun installBatch(candidates: List<AppUpdate>) {
 		val directMirror = prefs.directApkMirrorDownloads.get()
-		val (rawDirect, rawBrowser) = partitionInstallQueueCandidates(candidates, directMirror)
-		val cooldownSkipped = rawDirect.filter { it.source == ApkMirrorSource && isApkMirrorBlocked(it) }
-		val directInstallable = if (cooldownSkipped.isEmpty()) rawDirect else rawDirect.filterNot { it in cooldownSkipped }
-		val browserOnly = rawBrowser + cooldownSkipped
+		val (directInstallable, browserOnly) = partitionInstallQueueCandidates(
+			updates = candidates,
+			directApkMirrorEnabled = directMirror,
+			isApkMirrorBlocked = ::isApkMirrorBlocked,
+			isVersionIncompatible = { pkg, vc -> prefs.isVersionMarkedIncompatible(pkg, vc) }
+		)
+		val switchedCount = directInstallable.count { resolved ->
+			val original = candidates.firstOrNull { it.packageName == resolved.packageName }
+			original != null && original.source == ApkMirrorSource && resolved.source != ApkMirrorSource && isApkMirrorBlocked(original)
+		}
+		if (switchedCount > 0) {
+			AppJournal.record("ApkMirror", "Batch install automatically switched $switchedCount cooldown-blocked app(s) to alternative sources")
+		}
 		if (directInstallable.isEmpty()) {
 			if (browserOnly.isNotEmpty()) {
 				snackBar.snackBar(
@@ -1212,6 +1298,7 @@ class UpdatesViewModel(
 	}
 
 	private suspend fun removeUninstalledOrIgnoredPackage(packageName: String) {
+		downloadCoordinator?.dismissFailure(packageName)
 		rawLatestUpdates = rawLatestUpdates.filterNot { it.packageName == packageName }
 		retainedUpdatesDuringCheck = retainedUpdatesDuringCheck.filterNot { it.packageName == packageName }
 		val updatedList = state.value.mutableUpdates().removePackageName(packageName)
@@ -1686,16 +1773,29 @@ class UpdatesViewModel(
 
 internal fun partitionInstallQueueCandidates(
 	updates: List<AppUpdate>,
-	directApkMirrorEnabled: Boolean = false
+	directApkMirrorEnabled: Boolean = false,
+	isApkMirrorBlocked: (AppUpdate) -> Boolean = { false },
+	isVersionIncompatible: (packageName: String, versionCode: Long) -> Boolean = { _, _ -> false }
 ): Pair<List<AppUpdate>, List<AppUpdate>> {
 	val direct = mutableListOf<AppUpdate>()
 	val browserOnly = mutableListOf<AppUpdate>()
 	updates.forEach { update ->
-		val isDirect = update.isDirectInstallable(directApkMirrorEnabled)
+		val blockedOnApkMirror = update.source == ApkMirrorSource && isApkMirrorBlocked(update)
+		val isDirect = update.isDirectInstallable(directApkMirrorEnabled) && !blockedOnApkMirror
 		val directAlt = if (!isDirect) {
-			update.alternativeUpdates.firstOrNull { it.isDirectInstallable(directApkMirrorEnabled) }
+			update.alternativeUpdates.firstOrNull { alt ->
+				alt.source != ApkMirrorSource &&
+					alt.isDirectInstallable(directApkMirrorEnabled = false) &&
+					alt.isMeaningfulVersionUpgrade() &&
+					!isVersionIncompatible(alt.packageName, alt.versionCode)
+			} ?: update.alternativeUpdates.firstOrNull { alt ->
+				alt.isDirectInstallable(directApkMirrorEnabled) &&
+					!(alt.source == ApkMirrorSource && isApkMirrorBlocked(alt)) &&
+					!isVersionIncompatible(alt.packageName, alt.versionCode)
+			}
 		} else null
-		val isBrowser = update.isBrowserOnlyUpdate(directApkMirrorEnabled) ||
+		val isBrowser = blockedOnApkMirror ||
+			update.isBrowserOnlyUpdate(directApkMirrorEnabled) ||
 			update.alternativeUpdates.any { it.isBrowserOnlyUpdate(directApkMirrorEnabled) }
 
 		when {
@@ -1761,6 +1861,7 @@ internal fun resolveInstallFailureSnackMessageRes(reason: InstallFailureReason?)
 		InstallFailureReason.DOWNLOAD_TRUNCATED -> R.string.install_failure_truncated
 		InstallFailureReason.DOWNLOAD_OVERSIZED -> R.string.install_failure_oversized
 		InstallFailureReason.SESSION_ERROR -> R.string.install_failure_session_error
+		InstallFailureReason.APKMIRROR_CLOUDFLARE_BLOCKED -> R.string.install_failure_apkmirror_cloudflare
 		InstallFailureReason.GENERIC -> R.string.install_failure
 	}
 

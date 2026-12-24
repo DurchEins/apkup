@@ -19,15 +19,21 @@ import com.apkup.data.ui.AppInstallProgress
 import com.apkup.data.ui.AppInstallStatus
 import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.CodebergSource
+import com.apkup.data.ui.CustomFDroidSource
+import com.apkup.data.ui.FDroidSource
 import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.GitLabSource
 import com.apkup.data.ui.InstallFailureReason
+import com.apkup.data.ui.IzzyOnDroidSource
 import com.apkup.data.ui.Link
+import com.apkup.data.ui.PlaySource
+import com.apkup.data.ui.Source
 import com.apkup.data.ui.TrackedUpdateFailure
 import com.apkup.data.ui.UpdateFailure
 import com.apkup.data.ui.UpdateInstallMode
 import com.apkup.data.ui.classifyThrowableFailureReason
 import com.apkup.data.ui.resolveFailureGuidanceRes
+import com.apkup.data.ui.selectNonApkMirrorDirectAlternative
 import com.apkup.prefs.Prefs
 import com.apkup.repository.ApkMirrorResolutionResult
 import com.apkup.repository.ApkMirrorResolver
@@ -374,7 +380,8 @@ class DownloadCoordinator(
             conflictingPackageName = status.conflictingPackageName?.trim()?.takeIf { it.isNotBlank() },
             isSaveOnly = status.isSaveOnly,
             timestampMs = status.timestampMs,
-            retryCount = nextRetryCount
+            retryCount = nextRetryCount,
+            fallbackUrl = status.fallbackUrl?.trim()?.takeIf { it.isNotBlank() }
         )
         if (failure.packageName.isNotBlank() && failure.updateId != 0) {
             trackedFailures.remove("id:${failure.updateId}")
@@ -905,17 +912,30 @@ class DownloadCoordinator(
         executeVerifiedInstall(prepared)
     }
 
+    private fun localizedSourceLabel(source: Source): String = when (source) {
+        PlaySource -> runCatching { stringer.get(R.string.source_play) }.getOrNull()
+        GitHubSource -> runCatching { stringer.get(R.string.source_github) }.getOrNull()
+        GitLabSource -> runCatching { stringer.get(R.string.source_gitlab) }.getOrNull()
+        CodebergSource -> runCatching { stringer.get(R.string.source_codeberg) }.getOrNull()
+        FDroidSource -> runCatching { stringer.get(R.string.source_fdroid) }.getOrNull()
+        IzzyOnDroidSource -> runCatching { stringer.get(R.string.source_izzyondroid) }.getOrNull()
+        CustomFDroidSource -> runCatching { stringer.get(R.string.source_custom_fdroid) }.getOrNull()
+        ApkMirrorSource -> runCatching { stringer.get(R.string.source_apkmirror) }.getOrNull()
+        else -> null
+    }?.takeIf { it.isNotBlank() } ?: source.name
+
     private suspend fun executeDownloadAndVerify(
         update: AppUpdate,
         bypassPairipGuardOverride: Boolean = false
     ): PreparedInstallTask? {
         val storageDir = DownloadStorageManager.getDownloadDir(appContext)
         val stagingDir = DownloadStorageManager.getStagingDir(appContext, update.id)
+        var effectiveUpdate = update
         installLog.resetAttempt(update.id)
 
         try {
             val (readyFiles, wasCached) = downloadSemaphore.withPermit {
-                val cached = downloader.getReadyStagingFiles(storageDir, update.id, update.versionCode)
+                val cached = downloader.getReadyStagingFiles(storageDir, effectiveUpdate.id, effectiveUpdate.versionCode)
                 if (cached != null && cached.isNotEmpty()) {
                     mutateTask(update.id) { it.copy(isQueued = false, isResolvingLink = false) }
                     cached to true
@@ -935,13 +955,13 @@ class DownloadCoordinator(
                     mutateTask(update.id) {
                         it.copy(
                             isQueued = false,
-                            isResolvingLink = update.source == ApkMirrorSource
+                            isResolvingLink = effectiveUpdate.source == ApkMirrorSource
                         )
                     }
                     refreshNotification(force = true)
 
                     val progressThrottler = ProgressEmissionThrottler()
-                    val downloaded = downloadUpdateFiles(update, stagingDir) { current, total ->
+                    val onDownloadProgress: (Long, Long) -> Unit = { current, total ->
                         if (progressThrottler.shouldEmit(current, total)) {
                             mutateTask(update.id) { task ->
                                 task.copy(
@@ -954,15 +974,61 @@ class DownloadCoordinator(
                             refreshNotification(force = false)
                         }
                     }
+                    val downloaded = try {
+                        downloadUpdateFiles(effectiveUpdate, stagingDir, onDownloadProgress)
+                    } catch (apkMirrorErr: Exception) {
+                        val isApkMirrorFallbackErr = apkMirrorErr is ApkMirrorChallengeFallbackException ||
+                            apkMirrorErr is ApkMirrorDirectResolutionException
+                        val fallbackAlt = if (isApkMirrorFallbackErr && effectiveUpdate.source == ApkMirrorSource) {
+                            effectiveUpdate.selectNonApkMirrorDirectAlternative { pkg, vc ->
+                                prefs.isVersionMarkedIncompatible(pkg, vc)
+                            }
+                        } else null
+                        if (fallbackAlt != null) {
+                            val appLabel = effectiveUpdate.name.ifBlank { effectiveUpdate.packageName }
+                            AppJournal.record(
+                                "ApkMirror",
+                                "APKMirror blocked/failed for ${effectiveUpdate.packageName}; falling back automatically to ${fallbackAlt.source.name} v${fallbackAlt.version}"
+                            )
+                            val fallbackMsg = runCatching {
+                                stringer.get(
+                                    R.string.apkmirror_fallback_alternative_source,
+                                    appLabel,
+                                    localizedSourceLabel(fallbackAlt.source)
+                                )
+                            }.getOrNull()?.takeIf { it.isNotBlank() }
+                                ?: "APKMirror protected by Cloudflare for $appLabel — switching to ${fallbackAlt.source.name}."
+                            snackBar.emit(TextSnack(fallbackMsg, visualType = com.apkup.data.snack.SnackVisualType.INFO))
+                            runCatching { stagingDir.deleteRecursively() }
+                            stagingDir.mkdirs()
+                            effectiveUpdate = fallbackAlt.copy(
+                                id = update.id,
+                                alternativeUpdates = effectiveUpdate.alternativeUpdates
+                            )
+                            knownUpdatesById[update.id] = effectiveUpdate
+                            mutateTask(update.id) { task ->
+                                task.copy(
+                                    isQueued = false,
+                                    isResolvingLink = false,
+                                    progress = 0L,
+                                    total = effectiveUpdate.totalSize
+                                )
+                            }
+                            refreshNotification(force = true)
+                            downloadUpdateFiles(effectiveUpdate, stagingDir, onDownloadProgress)
+                        } else {
+                            throw apkMirrorErr
+                        }
+                    }
                     if (downloaded.isEmpty()) {
-                        throw IOException("No APK files downloaded for ${update.packageName}")
+                        throw IOException("No APK files downloaded for ${effectiveUpdate.packageName}")
                     }
                     downloaded to false
                 }
             }
 
             val expectedSha256 = if (readyFiles.size == 1) {
-                (update.link as? Link.Url)?.expectedSha256
+                (effectiveUpdate.link as? Link.Url)?.expectedSha256
             } else {
                 null
             }
@@ -972,12 +1038,12 @@ class DownloadCoordinator(
 
             ApkIntegrityVerifier.verifyStagedApkFiles(
                 context = appContext,
-                expectedPackageName = update.packageName,
+                expectedPackageName = effectiveUpdate.packageName,
                 stagedFiles = readyFiles.map { it to expectedSha256 },
                 verifyAgainstInstalled = !isSaveOnly
             )
             if (!wasCached) {
-                downloader.markStagingReady(stagingDir, update.versionCode)
+                downloader.markStagingReady(stagingDir, effectiveUpdate.versionCode)
             }
 
             if (isSaveOnly) {
@@ -997,14 +1063,14 @@ class DownloadCoordinator(
                 val exportResult = DownloadStorageManager.exportApkFiles(
                     context = appContext,
                     files = readyFiles,
-                    appName = update.name,
-                    packageName = update.packageName,
-                    version = update.version,
+                    appName = effectiveUpdate.name,
+                    packageName = effectiveUpdate.packageName,
+                    version = effectiveUpdate.version,
                     customFolderUri = prefs.customDownloadFolderUri.get()
                 )
                 AppJournal.record(
                     "SaveAPK",
-                    "Exported ${update.packageName} v${update.version} (${update.source.name}, success=${exportResult.success}, safFallback=${exportResult.usedSafFallback}, safError=${exportResult.safErrorReason ?: "none"}, dest=${exportResult.displayLocation})"
+                    "Exported ${effectiveUpdate.packageName} v${effectiveUpdate.version} (${effectiveUpdate.source.name}, success=${exportResult.success}, safFallback=${exportResult.usedSafFallback}, safError=${exportResult.safErrorReason ?: "none"}, dest=${exportResult.displayLocation})"
                 )
                 if (exportResult.success) {
                     activeTasks[update.id]?.let { finishedTask ->
@@ -1026,12 +1092,12 @@ class DownloadCoordinator(
                         success = true,
                         id = update.id,
                         snack = false,
-                        packageName = update.packageName,
-                        appName = update.name,
-                        sourceName = update.source.name,
+                        packageName = effectiveUpdate.packageName,
+                        appName = effectiveUpdate.name,
+                        sourceName = effectiveUpdate.source.name,
                         isSaveOnly = true
                     )
-                    clearFailureForSuccess(saveSuccessStatus, update.packageName)
+                    clearFailureForSuccess(saveSuccessStatus, effectiveUpdate.packageName)
                     installLog.emitStatus(saveSuccessStatus)
                 } else {
                     val msg = runCatching { stringer.get(R.string.apk_save_error) }.getOrDefault("")
@@ -1041,14 +1107,14 @@ class DownloadCoordinator(
                         id = update.id,
                         snack = false,
                         failureReason = InstallFailureReason.SAVE_APK_FAILED,
-                        packageName = update.packageName,
-                        appName = update.name,
-                        sourceName = update.source.name,
+                        packageName = effectiveUpdate.packageName,
+                        appName = effectiveUpdate.name,
+                        sourceName = effectiveUpdate.source.name,
                         userMessage = msg.ifBlank { null },
                         technicalDetail = "Export failed (destination=${exportResult.displayLocation})",
                         isSaveOnly = true
                     )
-                    recordFailure(saveFailStatus, update)
+                    recordFailure(saveFailStatus, effectiveUpdate)
                     installLog.emitStatus(saveFailStatus)
                 }
                 installLog.emitProgress(AppInstallProgress(update.id, 0L))
@@ -1066,16 +1132,16 @@ class DownloadCoordinator(
                 )
             if (!compat.isCompatible) {
                 if (compat.isPermanentDeviceIncompatibility) {
-                    prefs.markVersionIncompatible(update.packageName, update.versionCode)
+                    prefs.markVersionIncompatible(effectiveUpdate.packageName, effectiveUpdate.versionCode)
                 }
                 val isUnreadableArchive =
                     compat.failureReason == com.apkup.util.ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE
                 AppJournal.record(
                     if (isUnreadableArchive) "Security" else "Compatibility",
                     if (isUnreadableArchive) {
-                        "Blocked unreadable APK archive for ${update.packageName} v${update.version} (${compat.failureReason})"
+                        "Blocked unreadable APK archive for ${effectiveUpdate.packageName} v${effectiveUpdate.version} (${compat.failureReason})"
                     } else {
-                        "Blocked incompatible APK for ${update.packageName} v${update.version} (${compat.failureReason})"
+                        "Blocked incompatible APK for ${effectiveUpdate.packageName} v${effectiveUpdate.version} (${compat.failureReason})"
                     }
                 )
                 runCatching { stagingDir.deleteRecursively() }
@@ -1104,32 +1170,32 @@ class DownloadCoordinator(
                     id = update.id,
                     snack = false,
                     failureReason = failureReason,
-                    packageName = update.packageName,
-                    appName = update.name,
-                    sourceName = update.source.name,
+                    packageName = effectiveUpdate.packageName,
+                    appName = effectiveUpdate.name,
+                    sourceName = effectiveUpdate.source.name,
                     userMessage = errMsg,
                     technicalDetail = "Compatibility=${compat.failureReason}, minSdk=${compat.requiredMinSdk}, abis=${compat.apkAbis.joinToString()}"
                 )
-                recordFailure(compatFailStatus, update)
+                recordFailure(compatFailStatus, effectiveUpdate)
                 installLog.emitStatus(compatFailStatus)
                 refreshNotification(force = true)
                 return null
             } else {
-                prefs.clearIncompatibleVersion(update.packageName, update.versionCode)
+                prefs.clearIncompatibleVersion(effectiveUpdate.packageName, effectiveUpdate.versionCode)
             }
 
             val sigCheck = ApkSignatureVerifier.verifyApkFilesAgainstInstalled(
                 context = appContext,
-                packageName = update.packageName,
+                packageName = effectiveUpdate.packageName,
                 apkFiles = readyFiles
             )
             if (sigCheck is ApkSignatureCheckResult.Mismatch) {
                 AppJournal.record(
                     "Install",
-                    "Signature mismatch aborted install for ${update.packageName} v${update.version} (${update.source.name})"
+                    "Signature mismatch aborted install for ${effectiveUpdate.packageName} v${effectiveUpdate.version} (${effectiveUpdate.source.name})"
                 )
                 runCatching { stagingDir.deleteRecursively() }
-                recordIncompatibleRepoIfApplicable(update, sigCheck.installedSignersSha256.firstOrNull())
+                recordIncompatibleRepoIfApplicable(effectiveUpdate, sigCheck.installedSignersSha256.firstOrNull())
                 knownUpdatesById.remove(update.id)
                 removeTask(update.id)
                 installLog.emitProgress(AppInstallProgress(update.id, 0L))
@@ -1138,15 +1204,15 @@ class DownloadCoordinator(
                     id = update.id,
                     snack = true,
                     failureReason = InstallFailureReason.SIGNATURE_MISMATCH,
-                    packageName = update.packageName,
-                    appName = update.name,
-                    sourceName = update.source.name,
+                    packageName = effectiveUpdate.packageName,
+                    appName = effectiveUpdate.name,
+                    sourceName = effectiveUpdate.source.name,
                     userMessage = runCatching {
-                        stringer.get(R.string.install_failure_signature_mismatch, update.name.ifBlank { update.packageName })
+                        stringer.get(R.string.install_failure_signature_mismatch, effectiveUpdate.name.ifBlank { effectiveUpdate.packageName })
                     }.getOrNull(),
                     technicalDetail = "Signature mismatch: installed=${sigCheck.installedSignersSha256.joinToString()}, archive=${sigCheck.archiveSignersSha256.joinToString()}"
                 )
-                recordFailure(sigFailStatus, update)
+                recordFailure(sigFailStatus, effectiveUpdate)
                 installLog.emitStatus(sigFailStatus)
                 refreshNotification(force = true)
                 return null
@@ -1155,35 +1221,35 @@ class DownloadCoordinator(
             if (!bypassPairipGuard && PlayIntegrityProtectionDetector.hasPairipProtection(readyFiles)) {
                 AppJournal.record(
                     "Security",
-                    "Blocked install for ${update.packageName} v${update.version} (${update.source.name}): downloaded APK contains Google Play Automatic Integrity Protection (Pairip). Update via Google Play Store."
+                    "Blocked install for ${effectiveUpdate.packageName} v${effectiveUpdate.version} (${effectiveUpdate.source.name}): downloaded APK contains Google Play Automatic Integrity Protection (Pairip). Update via Google Play Store."
                 )
                 runCatching { stagingDir.deleteRecursively() }
                 knownUpdatesById.remove(update.id)
                 removeTask(update.id)
                 installLog.emitProgress(AppInstallProgress(update.id, 0L))
-                val appLabel = update.name.ifBlank { update.packageName }
+                val appLabel = effectiveUpdate.name.ifBlank { effectiveUpdate.packageName }
                 val pairipFailStatus = AppInstallStatus(
                     success = false,
                     id = update.id,
                     snack = true,
                     failureReason = InstallFailureReason.PLAY_INTEGRITY_PROTECTED,
-                    packageName = update.packageName,
-                    appName = update.name,
-                    sourceName = update.source.name,
+                    packageName = effectiveUpdate.packageName,
+                    appName = effectiveUpdate.name,
+                    sourceName = effectiveUpdate.source.name,
                     userMessage = runCatching {
                         stringer.get(R.string.install_failure_play_integrity_protected, appLabel)
                     }.getOrNull()?.takeIf { it.isNotBlank() }
                         ?: "$appLabel uses Google Play Integrity Protection (Pairip). Update it via Google Play Store.",
                     technicalDetail = "Google Play Automatic Integrity Protection (Pairip) detected in staged APK"
                 )
-                recordFailure(pairipFailStatus, update)
+                recordFailure(pairipFailStatus, effectiveUpdate)
                 installLog.emitStatus(pairipFailStatus)
                 refreshNotification(force = true)
                 return null
             }
 
             return PreparedInstallTask(
-                update = update,
+                update = effectiveUpdate,
                 readyFiles = readyFiles,
                 expectedSha256 = expectedSha256,
                 stagingDir = stagingDir
@@ -1196,26 +1262,54 @@ class DownloadCoordinator(
             refreshNotification(force = true)
             throw cancelled
         } catch (challenge: ApkMirrorChallengeFallbackException) {
-            AppJournal.record("ApkMirror", "Cloudflare challenge fallback to browser for ${update.packageName}")
+            AppJournal.record("ApkMirror", "Cloudflare challenge fallback to browser for ${effectiveUpdate.packageName} (no alternative source)")
             if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
                 runCatching { stagingDir.deleteRecursively() }
             }
-            snackBar.emit(TextSnack(stringer.get(R.string.apkmirror_challenge_fallback), visualType = com.apkup.data.snack.SnackVisualType.WARNING))
-            if (AppLifecycleTracker.isAppInForeground) {
+            val appLabel = effectiveUpdate.name.ifBlank { effectiveUpdate.packageName }
+            val wasSaveOnly = saveOnlyTaskIds.remove(update.id) || activeTasks[update.id]?.isSaveOnly == true
+            val isSingleForegroundAttempt = AppLifecycleTracker.isAppInForeground && activeTasks.size <= 1
+            val detailMsg = runCatching {
+                stringer.get(R.string.install_failure_apkmirror_cloudflare_detail, appLabel)
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: "$appLabel is protected by an interactive Cloudflare check on APKMirror and no alternative direct source is available."
+            val cfStatus = AppInstallStatus(
+                success = false,
+                id = update.id,
+                snack = !isSingleForegroundAttempt,
+                failureReason = InstallFailureReason.APKMIRROR_CLOUDFLARE_BLOCKED,
+                packageName = effectiveUpdate.packageName,
+                appName = effectiveUpdate.name,
+                sourceName = effectiveUpdate.source.name,
+                userMessage = detailMsg,
+                technicalDetail = "Cloudflare interactive security challenge on APKMirror (${challenge.fallbackUrl}); no alternative direct source available",
+                isSaveOnly = wasSaveOnly,
+                fallbackUrl = challenge.fallbackUrl
+            )
+            recordFailure(cfStatus, effectiveUpdate)
+            if (isSingleForegroundAttempt) {
+                val snackMsg = runCatching {
+                    stringer.get(R.string.apkmirror_challenge_fallback_named, appLabel)
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+                    ?: runCatching { stringer.get(R.string.apkmirror_challenge_fallback) }.getOrDefault("APKMirror security challenge detected. Opening browser…")
+                snackBar.emit(TextSnack(snackMsg, visualType = com.apkup.data.snack.SnackVisualType.WARNING))
+                com.apkup.util.ExternalUpdateTracker.markOpened(effectiveUpdate, prefs = prefs)
                 appContext.openUrl(challenge.fallbackUrl)
             }
             knownUpdatesById.remove(update.id)
             removeTask(update.id)
-            installLog.emitStatus(AppInstallStatus(success = false, id = update.id, snack = false))
+            installLog.emitStatus(cfStatus)
             refreshNotification(force = true)
             return null
         } catch (resolutionErr: ApkMirrorDirectResolutionException) {
-            AppJournal.record("ApkMirror", "Resolution failed (${resolutionErr.message ?: "error"}) for ${update.packageName}; browser fallback")
+            AppJournal.record("ApkMirror", "Resolution failed (${resolutionErr.message ?: "error"}) for ${effectiveUpdate.packageName}; browser fallback")
             if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
                 runCatching { stagingDir.deleteRecursively() }
             }
-            snackBar.emit(TextSnack(stringer.get(R.string.apkmirror_resolution_failed_fallback), visualType = com.apkup.data.snack.SnackVisualType.WARNING))
-            if (AppLifecycleTracker.isAppInForeground) {
+            val isSingleForegroundAttempt = AppLifecycleTracker.isAppInForeground && activeTasks.size <= 1
+            if (isSingleForegroundAttempt) {
+                snackBar.emit(TextSnack(stringer.get(R.string.apkmirror_resolution_failed_fallback), visualType = com.apkup.data.snack.SnackVisualType.WARNING))
+                com.apkup.util.ExternalUpdateTracker.markOpened(effectiveUpdate, prefs = prefs)
                 appContext.openUrl(resolutionErr.fallbackUrl)
             }
             knownUpdatesById.remove(update.id)

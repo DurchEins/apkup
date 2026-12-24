@@ -45,7 +45,8 @@ internal fun wrapStreamIfGzip(raw: InputStream): InputStream {
 class Downloader(
     private val client: OkHttpClient,
     private val auroraClient: OkHttpClient,
-    private val apkMirrorClient: OkHttpClient = client
+    private val apkMirrorClient: OkHttpClient = client,
+    private val apkMirrorUserAgentProvider: () -> String = { com.apkup.repository.ApkMirrorResolver.BROWSER_USER_AGENT }
 ) {
     companion object {
         const val READY_CACHE_TTL_MS = 24 * 60 * 60 * 1000L // 24 hours
@@ -509,7 +510,8 @@ class Downloader(
         builder.header(
             "User-Agent",
             if (isApkMirror) {
-                "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+                apkMirrorUserAgentProvider().takeIf { it.isNotBlank() }
+                    ?: com.apkup.repository.ApkMirrorResolver.BROWSER_USER_AGENT
             } else {
                 "ApkUp/${BuildConfig.VERSION_NAME}"
             }

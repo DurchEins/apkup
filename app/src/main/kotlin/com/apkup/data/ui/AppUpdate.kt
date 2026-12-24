@@ -77,6 +77,19 @@ fun AppUpdate.isMeaningfulVersionUpgrade(): Boolean = isVerifiableVersionUpgrade
 
 fun AppUpdate.isWatchedApp(): Boolean = oldVersionCode < 0L
 
+internal fun AppUpdate.selectNonApkMirrorDirectAlternative(
+	isVersionIncompatible: (packageName: String, versionCode: Long) -> Boolean = { _, _ -> false }
+): AppUpdate? {
+	if (alternativeUpdates.isEmpty()) return null
+	val chosen = alternativeUpdates.firstOrNull { alt ->
+		alt.source != ApkMirrorSource &&
+			alt.isDirectInstallable(directApkMirrorEnabled = false) &&
+			alt.isMeaningfulVersionUpgrade() &&
+			!isVersionIncompatible(alt.packageName, alt.versionCode)
+	} ?: return null
+	return chosen.copy(alternativeUpdates = alternativeUpdates)
+}
+
 private val htmlBreakRegex = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
 private val htmlClosingParagraphRegex = Regex("</p>", RegexOption.IGNORE_CASE)
 private val htmlListStartRegex = Regex("<li[^>]*>", RegexOption.IGNORE_CASE)

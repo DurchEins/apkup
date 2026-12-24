@@ -133,6 +133,8 @@
     <string name="apkmirror_challenge_fallback">APKMirror-Sicherheitsprüfung erkannt. Öffne im Browser…</string>
     <string name="apkmirror_cooldown_browser_fallback">APKMirror-Abklingzeit für %1$s aktiv – öffne im Browser.</string>
     <string name="apkmirror_resolution_failed_fallback">APKMirror-Downloadlink konnte nicht aufgelöst werden. Öffne im Browser…</string>
+    <string name="apkmirror_fallback_alternative_source">APKMirror ist für %1$s durch Cloudflare geschützt – wechsle automatisch zu %2$s.</string>
+    <string name="apkmirror_challenge_fallback_named">APKMirror erfordert für %1$s eine Sicherheitsprüfung im Browser – öffne Download-Seite…</string>
     <string name="source_play">Google Play Store</string>
     <string name="fdroid_repos_enabled_subtitle">%1$d Repository(s) aktiv • Tippen zum Verwalten</string>
     <string name="fdroid_repos_tap_to_manage">Tippen, um F-Droid- &amp; IzzyOnDroid-Repositories zu verwalten</string>
@@ -1110,6 +1112,13 @@
     <string name="install_failure_action_network_settings">Netzwerk-Einstellungen</string>
     <string name="install_failure_action_uninstall_conflict">Konflikt-App deinstallieren</string>
     <string name="install_failure_action_error_details">Fehlerdetails</string>
+    <string name="install_failure_action_open_browser">Im Browser öffnen</string>
+    <string name="install_failure_reason_apkmirror_cloudflare">Cloudflare-Schutz (APKMirror)</string>
+    <string name="install_failure_apkmirror_cloudflare">%1$s erfordert eine Sicherheitsprüfung im Browser auf APKMirror – tippe auf Fehlerdetails, um im Browser zu öffnen.</string>
+    <string name="install_failure_guidance_apkmirror_cloudflare">APKMirror verlangt für diese App eine interaktive Cloudflare-Prüfung und keine Alternativquelle hat dieses Update gemeldet. Tippe auf „Im Browser öffnen“, um die Prüfung zu bestätigen und die APK dort herunterzuladen, oder aktiviere eine weitere Quelle wie Google Play.</string>
+    <string name="install_failure_apkmirror_cloudflare_detail">%1$s ist auf APKMirror durch eine interaktive Cloudflare-Prüfung geschützt und keine direkte Alternativquelle ist verfügbar. Tippe auf „Im Browser öffnen“, um das Update manuell herunterzuladen, oder aktiviere eine weitere Quelle.</string>
+    <string name="notification_auto_update_cloudflare_list">Browser-Download nötig (APKMirror Cloudflare-Schutz): %1$s</string>
+    <string name="notification_auto_update_cloudflare_only_desc">%1$d erfordern Browser-Prüfung (APKMirror)</string>
     <string name="shizuku_step3_desc_denied">Berechtigung wurde abgelehnt. Öffne Shizuku und aktiviere ApkUp unter „Autorisierte Apps“ oder fordere die Berechtigung erneut an.</string>
     <string name="root_setup_rechecking">Prüfe…</string>
     <string name="a11y_error_banner_previous">Vorheriger Quellenfehler</string>

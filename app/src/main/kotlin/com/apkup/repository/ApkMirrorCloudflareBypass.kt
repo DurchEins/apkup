@@ -44,6 +44,26 @@ class AndroidApkMirrorCloudflareBypass(
         private const val FALLBACK_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
+        internal fun isInterceptableDownloadUri(
+            scheme: String?,
+            host: String?,
+            path: String?
+        ): Boolean {
+            val cleanScheme = scheme.orEmpty().trim().lowercase(Locale.ROOT)
+            val cleanHost = host.orEmpty().trim().lowercase(Locale.ROOT)
+            if (cleanScheme != "https" || !WebKitCookieJar.isTrustedApkMirrorHost(cleanHost)) {
+                return false
+            }
+            if (cleanHost == "download.apkmirror.com" || cleanHost == "s.apkmirror.com") {
+                return true
+            }
+            val cleanPath = path.orEmpty().trim().lowercase(Locale.ROOT)
+            return cleanPath.endsWith(".apk") ||
+                cleanPath.endsWith(".apkm") ||
+                cleanPath.endsWith(".apks") ||
+                cleanPath.endsWith("/download.php")
+        }
+
         internal fun extractCookieValue(rawCookies: String?, cookieName: String): String? {
             if (rawCookies.isNullOrBlank()) return null
             return rawCookies.split(";")
@@ -131,13 +151,7 @@ class AndroidApkMirrorCloudflareBypass(
                             }
 
                             val targetUrl = reqUri.toString()
-                            if (
-                                host == "download.apkmirror.com" ||
-                                host == "s.apkmirror.com" ||
-                                targetUrl.contains(".apk", ignoreCase = true) ||
-                                targetUrl.contains(".apkm", ignoreCase = true) ||
-                                targetUrl.contains("/wp-content/themes/responsive-mobile/download.php", ignoreCase = true)
-                            ) {
+                            if (isInterceptableDownloadUri(scheme, host, reqUri.path)) {
                                 interceptedUrl = targetUrl
                                 cookieManager.flush()
                                 if (!completable.isCompleted) {

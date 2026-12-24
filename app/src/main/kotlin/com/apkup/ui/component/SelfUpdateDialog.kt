@@ -657,6 +657,7 @@ fun SelfUpdateDialog(
                                                     false
                                                 }
                                             }
+                                            InstallRecoveryAction.OPEN_IN_BROWSER -> false
                                         }
                                         if (!launched) {
                                             onRecoveryActionFailed()

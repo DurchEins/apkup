@@ -1658,6 +1658,19 @@ fun UpdatesScreenSuccess(
 							false
 						}
 					}
+					com.apkup.data.ui.InstallRecoveryAction.OPEN_IN_BROWSER -> {
+						val url = failure.fallbackUrl?.trim().orEmpty()
+						if (url.isNotEmpty() && com.apkup.repository.ApkMirrorResolver.isTrustedApkMirrorUrl(url)) {
+							com.apkup.data.ui.findMatchingUpdate(failure, updates)?.let { matched ->
+								viewModel.markExternalBrowserFallbackOpened(matched)
+							}
+							handler.openSafeHttpsUri(url)
+							showFailureSheet = false
+							true
+						} else {
+							false
+						}
+					}
 				}
 				if (!launched) {
 					snackScope.launch {

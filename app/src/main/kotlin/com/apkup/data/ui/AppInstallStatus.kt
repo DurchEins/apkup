@@ -42,6 +42,7 @@ enum class InstallFailureReason {
 	DOWNLOAD_TRUNCATED,
 	DOWNLOAD_OVERSIZED,
 	SESSION_ERROR,
+	APKMIRROR_CLOUDFLARE_BLOCKED,
 	GENERIC
 }
 
@@ -50,7 +51,8 @@ enum class InstallRecoveryAction {
 	OPEN_APP_INFO,
 	OPEN_STORAGE_SETTINGS,
 	OPEN_NETWORK_SETTINGS,
-	UNINSTALL_CONFLICTING_PACKAGE
+	UNINSTALL_CONFLICTING_PACKAGE,
+	OPEN_IN_BROWSER
 }
 
 data class OpenFailureDetailsRequest(
@@ -72,7 +74,8 @@ data class AppInstallStatus(
 	val isSaveOnly: Boolean = false,
 	val timestampMs: Long = System.currentTimeMillis(),
 	val isSelfUpdate: Boolean = false,
-	val isInternalVerifierError: Boolean = false
+	val isInternalVerifierError: Boolean = false,
+	val fallbackUrl: String? = null
 )
 
 data class UpdateFailure(
@@ -86,7 +89,8 @@ data class UpdateFailure(
 	val conflictingPackageName: String? = null,
 	val isSaveOnly: Boolean = false,
 	val timestampMs: Long = System.currentTimeMillis(),
-	val retryCount: Int = 0
+	val retryCount: Int = 0,
+	val fallbackUrl: String? = null
 ) {
 	val stableKey: String
 		get() = packageName.trim().ifBlank { "id:$updateId" }
@@ -109,7 +113,8 @@ data class UpdateFailure(
 			InstallFailureReason.PACKAGE_CONFLICT,
 			InstallFailureReason.LOW_TARGET_SDK_BLOCKED,
 			InstallFailureReason.PLAY_INTEGRITY_PROTECTED,
-			InstallFailureReason.DOWNLOAD_OVERSIZED -> false
+			InstallFailureReason.DOWNLOAD_OVERSIZED,
+			InstallFailureReason.APKMIRROR_CLOUDFLARE_BLOCKED -> false
 			else -> true
 		}
 }
@@ -213,7 +218,8 @@ internal fun applyInstallStatusToFailures(
 		conflictingPackageName = status.conflictingPackageName?.trim()?.takeIf { it.isNotBlank() },
 		isSaveOnly = status.isSaveOnly,
 		timestampMs = status.timestampMs,
-		retryCount = nextRetryCount
+		retryCount = nextRetryCount,
+		fallbackUrl = status.fallbackUrl?.trim()?.takeIf { it.isNotBlank() }
 	)
 	val next = current.toMutableMap()
 	// Remove any legacy id-only entry for the same update if packageName is now known
@@ -276,6 +282,8 @@ internal fun resolveWikiUrlForInstallFailure(failure: UpdateFailure): String? {
 			"https://github.com/DurchEins/apkup/wiki/Installing-Unknown-Apps"
 		InstallFailureReason.SIGNATURE_MISMATCH ->
 			"https://github.com/DurchEins/apkup/wiki/Troubleshooting-Source-Errors#signature-conflicts"
+		InstallFailureReason.APKMIRROR_CLOUDFLARE_BLOCKED ->
+			"https://github.com/DurchEins/apkup/wiki/Troubleshooting-Source-Errors#apkmirror-cloudflare"
 		InstallFailureReason.PACKAGE_CONFLICT ->
 			"https://github.com/DurchEins/apkup/wiki/Troubleshooting-Source-Errors#diagnostic-checklist"
 		InstallFailureReason.INTEGRITY_INVALID_ARCHIVE,
@@ -329,7 +337,8 @@ internal fun shouldShowReportIssueButton(failure: UpdateFailure): Boolean =
 		failure.reason != InstallFailureReason.INSTALL_PERMISSION_REQUIRED &&
 		failure.reason != InstallFailureReason.INSTALL_BLOCKED &&
 		failure.reason != InstallFailureReason.NETWORK_OFFLINE &&
-		failure.reason != InstallFailureReason.DOWNLOAD_OVERSIZED
+		failure.reason != InstallFailureReason.DOWNLOAD_OVERSIZED &&
+		failure.reason != InstallFailureReason.APKMIRROR_CLOUDFLARE_BLOCKED
 
 internal fun classifyThrowableFailureReason(
 	error: Throwable,
@@ -406,13 +415,15 @@ internal fun resolveFailureGuidanceRes(reason: InstallFailureReason): Int = when
 	InstallFailureReason.DOWNLOAD_OVERSIZED -> R.string.install_failure_guidance_oversized
 	InstallFailureReason.SESSION_ERROR -> R.string.install_failure_guidance_session_error
 	InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> R.string.permission_install_unknown_apps_message
+	InstallFailureReason.APKMIRROR_CLOUDFLARE_BLOCKED -> R.string.install_failure_guidance_apkmirror_cloudflare
 	else -> R.string.install_failure_guidance_generic
 }
 
 internal fun resolveDirectRecoveryActions(
 	reason: InstallFailureReason,
 	conflictingPackageName: String? = null,
-	isAndroid13Plus: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+	isAndroid13Plus: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+	fallbackUrl: String? = null
 ): List<InstallRecoveryAction> = when (reason) {
 	InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> buildList {
 		add(InstallRecoveryAction.OPEN_INSTALL_SETTINGS)
@@ -430,6 +441,12 @@ internal fun resolveDirectRecoveryActions(
 			add(InstallRecoveryAction.UNINSTALL_CONFLICTING_PACKAGE)
 		}
 		add(InstallRecoveryAction.OPEN_APP_INFO)
+	}
+	InstallFailureReason.APKMIRROR_CLOUDFLARE_BLOCKED -> buildList {
+		val url = fallbackUrl?.trim().orEmpty()
+		if (url.isNotEmpty() && com.apkup.repository.ApkMirrorResolver.isTrustedApkMirrorUrl(url)) {
+			add(InstallRecoveryAction.OPEN_IN_BROWSER)
+		}
 	}
 	else -> emptyList()
 }

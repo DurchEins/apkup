@@ -271,6 +271,8 @@ val mainModule = module {
 			.create(ApkMirrorService::class.java)
 	}
 
+	single { WebKitCookieJar() }
+
 	single {
 		val client = OkHttpClient.Builder()
 			.followRedirects(true)
@@ -290,14 +292,33 @@ val mainModule = module {
 			.withSsrfProtection(get(), get())
 			.addUserAgentInterceptor("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
 			.build()
-		Downloader(client, auroraClient)
+		val apkMirrorDownloadClient = OkHttpClient.Builder()
+			.followRedirects(true)
+			.cookieJar(get<WebKitCookieJar>())
+			.connectTimeout(20, TimeUnit.SECONDS)
+			.readTimeout(45, TimeUnit.SECONDS)
+			.writeTimeout(20, TimeUnit.SECONDS)
+			.withSsrfProtection(get(), get())
+			.build()
+		Downloader(
+			client = client,
+			auroraClient = auroraClient,
+			apkMirrorClient = apkMirrorDownloadClient,
+			apkMirrorUserAgentProvider = { get<ApkMirrorCloudflareBypass>().getUserAgent() }
+		)
 	}
 
 	single {
 		val keylessFallbackClient = get<OkHttpClient>().newBuilder()
-			.cookieJar(WebKitCookieJar())
+			.cookieJar(get<WebKitCookieJar>())
 			.build()
-		ApkMirrorRepository(get(), androidContext().packageManager, keylessFallbackClient, get())
+		ApkMirrorRepository(
+			service = get(),
+			packageManager = androidContext().packageManager,
+			fallbackHttpClient = keylessFallbackClient,
+			prefs = get(),
+			userAgentProvider = { get<ApkMirrorCloudflareBypass>().getUserAgent() }
+		)
 	}
 
 	single<ApkMirrorCloudflareBypass> { AndroidApkMirrorCloudflareBypass(androidContext()) }
@@ -305,7 +326,7 @@ val mainModule = module {
 	single {
 		val apkMirrorOkHttpClient = OkHttpClient.Builder()
 			.followRedirects(true)
-			.cookieJar(WebKitCookieJar())
+			.cookieJar(get<WebKitCookieJar>())
 			.connectTimeout(20, TimeUnit.SECONDS)
 			.readTimeout(30, TimeUnit.SECONDS)
 			.writeTimeout(20, TimeUnit.SECONDS)
