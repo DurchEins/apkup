@@ -44,7 +44,7 @@ private fun BroadcastReceiver.goAsyncHandle(): PendingBroadcastHandle? {
     }
 }
 
-class WidgetRefreshReceiver : BroadcastReceiver() {
+class WidgetRefreshReceiver() : BroadcastReceiver() {
     private val defaultScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + widgetCoroutineExceptionHandler)
 
     internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
@@ -56,6 +56,16 @@ class WidgetRefreshReceiver : BroadcastReceiver() {
     }
     internal var launchImmediateExecutor: (Context) -> Unit = { appContext ->
         UpdatesWorker.launchImmediate(WorkManager.getInstance(appContext))
+    }
+
+    internal constructor(
+        notifyWidgetDataChanged: (Context, Boolean) -> Unit,
+        launchImmediate: (Context) -> Unit = { appContext ->
+            UpdatesWorker.launchImmediate(WorkManager.getInstance(appContext))
+        }
+    ) : this() {
+        this.updateWidgetDataExecutor = notifyWidgetDataChanged
+        this.launchImmediateExecutor = launchImmediate
     }
 
     override fun onReceive(context: Context, intent: Intent?) {

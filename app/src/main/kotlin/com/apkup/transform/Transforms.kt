@@ -1,5 +1,6 @@
 package com.apkup.transform
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
@@ -64,8 +65,17 @@ internal data class InstallSourcePackages(
 	val packageSource: InstallPackageSource = InstallPackageSource.UNSPECIFIED
 )
 
-internal fun mapPlatformPackageSource(rawPackageSource: Int): InstallPackageSource =
-	if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+internal fun InstallSourcePackages.resolvePreferredInstallerPackageName(): String =
+	installingPackageName
+		.ifBlank { updateOwnerPackageName }
+		.ifBlank { initiatingPackageName }
+		.ifBlank { originatingPackageName }
+
+internal fun mapPlatformPackageSource(
+	rawPackageSource: Int,
+	sdkInt: Int = Build.VERSION.SDK_INT
+): InstallPackageSource =
+	if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
 		when (rawPackageSource) {
 			PackageInstaller.PACKAGE_SOURCE_STORE -> InstallPackageSource.STORE
 			PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE -> InstallPackageSource.LOCAL_FILE
@@ -77,20 +87,26 @@ internal fun mapPlatformPackageSource(rawPackageSource: Int): InstallPackageSour
 		InstallPackageSource.UNSPECIFIED
 	}
 
-internal fun Context.resolveInstallSourcePackages(packageName: String): InstallSourcePackages = runCatching {
-	if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+// Guarded by explicit sdkInt >= R / TIRAMISU / UPSIDE_DOWN_CAKE checks; sdkInt defaults to
+// Build.VERSION.SDK_INT and is parameterized for deterministic JVM unit tests.
+@SuppressLint("NewApi")
+internal fun Context.resolveInstallSourcePackages(
+	packageName: String,
+	sdkInt: Int = Build.VERSION.SDK_INT
+): InstallSourcePackages = runCatching {
+	if (sdkInt >= Build.VERSION_CODES.R) {
 		val info = packageManager.getInstallSourceInfo(packageName)
 		InstallSourcePackages(
 			installingPackageName = info.installingPackageName.orEmpty(),
 			initiatingPackageName = info.initiatingPackageName.orEmpty(),
 			originatingPackageName = info.originatingPackageName.orEmpty(),
-			updateOwnerPackageName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+			updateOwnerPackageName = if (sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
 				info.updateOwnerPackageName.orEmpty()
 			} else {
 				""
 			},
-			packageSource = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-				mapPlatformPackageSource(info.packageSource)
+			packageSource = if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
+				mapPlatformPackageSource(info.packageSource, sdkInt)
 			} else {
 				InstallPackageSource.UNSPECIFIED
 			}
@@ -103,12 +119,9 @@ internal fun Context.resolveInstallSourcePackages(packageName: String): InstallS
 	}
 }.getOrDefault(InstallSourcePackages())
 
-internal fun Context.resolveInstallerPackageName(packageName: String): String =
-	resolveInstallSourcePackages(packageName).let {
-		it.installingPackageName
-			.ifBlank { it.updateOwnerPackageName }
-			.ifBlank { it.initiatingPackageName }
-			.ifBlank { it.originatingPackageName }
-	}
+internal fun Context.resolveInstallerPackageName(
+	packageName: String,
+	sdkInt: Int = Build.VERSION.SDK_INT
+): String = resolveInstallSourcePackages(packageName, sdkInt).resolvePreferredInstallerPackageName()
 
 

@@ -34,7 +34,8 @@ class AppsViewModel(
 	private val repository: AppsRepository,
 	private val prefs: Prefs,
 	private val badger: Badger,
-	private val repoMappingManager: RepoMappingManager? = null
+	private val repoMappingManager: RepoMappingManager? = null,
+	internal val appsLoader: (suspend (Boolean) -> Result<List<AppInstalled>>)? = null
 ) : ViewModel() {
 
 	enum class ScopeTab {
@@ -295,7 +296,8 @@ class AppsViewModel(
 		scope: ShareAppsScope,
 		sortOrder: AppsSortOrder
 	): List<AppInstalled> = withContext(Dispatchers.IO) {
-		val installed = repository.getApps(includeSystem = scope != ShareAppsScope.USER)
+		val includeSystem = scope != ShareAppsScope.USER
+		val installed = (appsLoader?.invoke(includeSystem) ?: repository.getApps(includeSystem = includeSystem))
 			.getOrDefault(emptyList())
 		val scoped = when (scope) {
 			ShareAppsScope.USER -> installed.filterNot { it.isSystemApp }
