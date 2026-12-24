@@ -5,8 +5,13 @@ import com.apkup.data.repomapping.RepoBinding
 import com.apkup.data.ui.PreReleaseOverride
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
+import com.apkup.repository.RepoMappingManager
 import com.apkup.util.AppWatcherImporter
 import com.apkup.viewmodel.SettingsViewModel
+import com.google.gson.Gson
+import com.google.gson.JsonNull
+import com.google.gson.JsonParser
+import com.google.gson.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -723,5 +728,113 @@ class ObtainiumManagerTest {
         assertEquals(PreReleaseOverride.DEFAULT, vmPrefsDisabled.getAppPreReleaseOverride("org.example.repoapp1"))
         assertEquals(PreReleaseOverride.DEFAULT, vmPrefsDisabled.getAppPreReleaseOverride("org.example.repoapp2"))
         assertEquals(PreReleaseOverride.DEFAULT, vmPrefsDisabled.getAppPreReleaseOverride("org.example.repoapp4"))
+    }
+
+    @Test
+    fun parseAdditionalSettingsHandlesDoubleEncodedJsonStringBooleansAndInvertApkFilter() {
+        val innerJson = """{"includePrereleases":"true","trackOnly":" TRUE ","invertAPKFilter":"true","apkFilterRegEx":"arm64|x86"}"""
+        val doubleEncoded = JsonPrimitive(Gson().toJson(innerJson))
+
+        val parsedDouble = ObtainiumManager.parseAdditionalSettings(doubleEncoded)
+        assertTrue(parsedDouble.includePrereleases)
+        assertTrue(parsedDouble.trackOnly)
+        assertEquals("^(?!.*(?:arm64|x86)).*$", parsedDouble.apkFilterRegex)
+
+        val compiled = Regex(parsedDouble.apkFilterRegex!!)
+        assertTrue(compiled.matches("app-universal-release.apk"))
+        assertFalse(compiled.matches("app-arm64-v8a-release.apk"))
+        assertFalse(compiled.matches("app-x86_64-release.apk"))
+
+        // String "false" and non-boolean primitives resolve to false; non-inverted regex stays intact
+        val nonInverted = ObtainiumManager.parseAdditionalSettings(
+            JsonParser.parseString(
+                """{"includePrereleases":"false","trackOnly":1,"invertAPKFilter":"false","apkFilterRegEx":"fdroid"}"""
+            )
+        )
+        assertFalse(nonInverted.includePrereleases)
+        assertFalse(nonInverted.trackOnly)
+        assertEquals("fdroid", nonInverted.apkFilterRegex)
+
+        // Invalid regex is rejected safely; null/empty/non-object inputs return defaults
+        val invalidRegex = ObtainiumManager.parseAdditionalSettings(
+            JsonParser.parseString("""{"invertAPKFilter":true,"apkFilterRegEx":"[unclosed"}""")
+        )
+        assertNull(invalidRegex.apkFilterRegex)
+        assertEquals(ObtainiumManager.ParsedAdditionalSettings(), ObtainiumManager.parseAdditionalSettings(null))
+        assertEquals(ObtainiumManager.ParsedAdditionalSettings(), ObtainiumManager.parseAdditionalSettings(JsonNull.INSTANCE))
+        assertEquals(ObtainiumManager.ParsedAdditionalSettings(), ObtainiumManager.parseAdditionalSettings(JsonPrimitive("   ")))
+        assertEquals(ObtainiumManager.ParsedAdditionalSettings(), ObtainiumManager.parseAdditionalSettings(JsonParser.parseString("[1,2,3]")))
+    }
+
+    @Test
+    fun exportObtainiumRoundtripPreservesInvertedRegexAndMultiLevelGitLabSubgroups() {
+        val invertedRegex = "^(?!.*(?:fdroid|debug)).*$"
+        val bindings = mapOf(
+            "org.example.inverted" to RepoBinding(
+                type = "github",
+                repo = "ExampleOrg/InvertedApp",
+                assetFilterRegex = invertedRegex
+            ),
+            "org.example.subgroup" to RepoBinding(
+                type = "gitlab",
+                repo = "org/sub/team/my-app",
+                host = "gitlab.com",
+                assetFilterRegex = invertedRegex
+            ),
+            "org.kde.krita" to RepoBinding(
+                type = "gitlab",
+                repo = "kde/graphics/mobile/krita",
+                host = "invent.kde.org"
+            )
+        )
+        val names = mapOf(
+            "org.example.inverted" to "Inverted App",
+            "org.example.subgroup" to "Subgroup App"
+        )
+
+        val exportedJson = ObtainiumManager.exportObtainium(bindings, names)
+        assertTrue(ObtainiumManager.isObtainiumJson(exportedJson))
+
+        val exportedEntries = ObtainiumManager.parseObtainiumApps(exportedJson).associateBy { it.id }
+        assertEquals("https://gitlab.com/org/sub/team/my-app", exportedEntries["org.example.subgroup"]?.url)
+        assertEquals("GitLab", exportedEntries["org.example.subgroup"]?.overrideSource)
+        assertEquals("org", exportedEntries["org.example.subgroup"]?.author)
+        assertEquals("https://invent.kde.org/kde/graphics/mobile/krita", exportedEntries["org.kde.krita"]?.url)
+        assertEquals("krita", exportedEntries["org.kde.krita"]?.name)
+
+        // Roundtrip via buildImportPreview
+        val preview = ObtainiumManager.buildImportPreview(
+            rawJson = exportedJson,
+            installedPackageNames = bindings.keys
+        )
+        assertEquals(3, preview.matchedInstalledBindings.size)
+        val roundtripInverted = preview.matchedInstalledBindings["org.example.inverted"]
+        assertNotNull(roundtripInverted)
+        assertEquals("github", roundtripInverted!!.type)
+        assertEquals("ExampleOrg/InvertedApp", roundtripInverted.repo)
+        assertEquals(invertedRegex, roundtripInverted.assetFilterRegex)
+
+        val roundtripSubgroup = preview.matchedInstalledBindings["org.example.subgroup"]
+        assertNotNull(roundtripSubgroup)
+        assertEquals("gitlab", roundtripSubgroup!!.type)
+        assertEquals("org/sub/team/my-app", roundtripSubgroup.repo)
+        assertEquals("gitlab.com", roundtripSubgroup.resolvedHost)
+        assertEquals(invertedRegex, roundtripSubgroup.assetFilterRegex)
+
+        val roundtripSelfHosted = preview.matchedInstalledBindings["org.kde.krita"]
+        assertNotNull(roundtripSelfHosted)
+        assertEquals("gitlab", roundtripSelfHosted!!.type)
+        assertEquals("kde/graphics/mobile/krita", roundtripSelfHosted.repo)
+        assertEquals("invent.kde.org", roundtripSelfHosted.resolvedHost)
+
+        // Roundtrip via importObtainium into RepoMappingManager
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val manager = RepoMappingManager(context = null, prefs = prefs, gson = Gson())
+        val importResult = ObtainiumManager.importObtainium(exportedJson, repoMappingManager = manager, prefs = prefs)
+        assertEquals(3, importResult.importedBindingsCount)
+        assertEquals("org/sub/team/my-app", manager.getCustomBinding("org.example.subgroup")?.repo)
+        assertEquals(invertedRegex, manager.getCustomBinding("org.example.subgroup")?.assetFilterRegex)
+        assertEquals("kde/graphics/mobile/krita", manager.getCustomBinding("org.kde.krita")?.repo)
+        assertEquals("invent.kde.org", manager.getCustomBinding("org.kde.krita")?.resolvedHost)
     }
 }
