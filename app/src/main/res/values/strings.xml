@@ -477,6 +477,10 @@
     <string name="apps_context_store">Open in Store</string>
     <string name="apps_context_ignore">Ignore app</string>
     <string name="apps_context_unignore">Include app</string>
+    <string name="apps_bulk_ignore_selected">Ignore (%1$d)</string>
+    <string name="apps_bulk_unignore_selected">Include (%1$d)</string>
+    <string name="apps_bulk_ignored_snack">%1$d app(s) ignored</string>
+    <string name="apps_bulk_unignored_snack">%1$d app(s) included</string>
     <string name="apps_view_list">List view</string>
     <string name="apps_view_grid">Grid view</string>
     <string name="updates_selected_count">%1$d selected</string>

@@ -469,6 +469,10 @@
     <string name="apps_context_store">Im Store öffnen</string>
     <string name="apps_context_ignore">App ignorieren</string>
     <string name="apps_context_unignore">App einbeziehen</string>
+    <string name="apps_bulk_ignore_selected">Ignorieren (%1$d)</string>
+    <string name="apps_bulk_unignore_selected">Einblenden (%1$d)</string>
+    <string name="apps_bulk_ignored_snack">%1$d App(s) ignoriert</string>
+    <string name="apps_bulk_unignored_snack">%1$d App(s) eingeblendet</string>
     <string name="apps_view_list">Listenansicht</string>
     <string name="apps_view_grid">Rasteransicht</string>
     <string name="updates_selected_count">%1$d ausgewählt</string>

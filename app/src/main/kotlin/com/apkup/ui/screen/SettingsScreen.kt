@@ -6556,6 +6556,7 @@ private fun AutomationAndInstallBottomSheet(
 
 						if (bgChecksEnabled) {
 							val intervalOptions = listOf(
+								BackgroundCheckInterval.HOURS_3.hours to "3h",
 								BackgroundCheckInterval.HOURS_6.hours to "6h",
 								BackgroundCheckInterval.HOURS_12.hours to "12h",
 								BackgroundCheckInterval.HOURS_24.hours to "24h",

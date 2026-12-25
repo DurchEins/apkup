@@ -195,6 +195,7 @@ object AutoUpdateDeferMode {
 }
 
 enum class BackgroundCheckInterval(val hours: Int) {
+    HOURS_3(3),
     HOURS_6(6),
     HOURS_12(12),
     HOURS_24(24),
@@ -206,6 +207,18 @@ enum class BackgroundCheckInterval(val hours: Int) {
             entries.firstOrNull { it.hours == rawHours } ?: HOURS_24
     }
 }
+
+enum class BulkIgnoreAction {
+    IGNORE,
+    UNIGNORE
+}
+
+fun resolveBulkIgnoreAction(selectedApps: List<AppInstalled>): BulkIgnoreAction =
+    if (selectedApps.isNotEmpty() && selectedApps.all { it.ignored }) {
+        BulkIgnoreAction.UNIGNORE
+    } else {
+        BulkIgnoreAction.IGNORE
+    }
 
 data class ShizukuSetupStatus(
     val isInstalled: Boolean = false,

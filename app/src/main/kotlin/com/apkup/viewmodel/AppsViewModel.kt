@@ -292,6 +292,13 @@ class AppsViewModel(
 		refreshAndGetLocked(false)
 	}
 
+	fun setAppsIgnored(packageNames: Collection<String>, ignored: Boolean) =
+		viewModelScope.launchWithMutex(mutex, Dispatchers.IO) {
+			if (packageNames.isEmpty()) return@launchWithMutex
+			prefs.setIgnoredApps(packageNames, ignored)
+			refreshAndGetLocked(false)
+		}
+
 	suspend fun loadAppsForShare(
 		scope: ShareAppsScope,
 		sortOrder: AppsSortOrder
