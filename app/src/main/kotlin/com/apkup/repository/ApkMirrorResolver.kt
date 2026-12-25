@@ -16,6 +16,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.Call
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -165,6 +166,32 @@ class ApkMirrorResolver(
             }
             val path = parsed.encodedPath.lowercase(Locale.ROOT)
             return path.endsWith(".apk") || path.endsWith(".apkm") || path.endsWith(".apks")
+        }
+
+        internal fun isCloudflareChallengeRedirectUrl(url: HttpUrl): Boolean {
+            val host = url.host.lowercase(Locale.ROOT)
+            if (host == "challenges.cloudflare.com" || host.endsWith(".challenges.cloudflare.com")) {
+                return true
+            }
+            val path = url.encodedPath.lowercase(Locale.ROOT)
+            if (path.contains("/cdn-cgi/") || path.contains("/challenge-platform")) {
+                return true
+            }
+            return url.queryParameterNames.any { name ->
+                val lower = name.lowercase(Locale.ROOT)
+                lower.startsWith("__cf_chl") || lower == "cf_chl_tk" || lower == "cf_challenge"
+            }
+        }
+
+        internal fun isApkMirrorWebPageRedirectUrl(url: HttpUrl): Boolean {
+            val host = url.host.lowercase(Locale.ROOT)
+            if (host != "www.apkmirror.com" && host != "apkmirror.com") {
+                return false
+            }
+            val path = url.encodedPath.lowercase(Locale.ROOT)
+            val isDownloadPhp = path.endsWith("/download.php") || path == "/download.php"
+            val isBinaryFile = path.endsWith(".apk") || path.endsWith(".apkm") || path.endsWith(".apks")
+            return !isDownloadPhp && !isBinaryFile
         }
 
         fun extractFilenameFromHeader(disposition: String?, url: String?): String {
@@ -876,9 +903,17 @@ class ApkMirrorResolver(
                 }
 
                 val location = response.header("Location")
+                val isRedirectResponse = response.code in listOf(301, 302, 303, 307, 308) && !location.isNullOrBlank()
                 val directUrl = when {
-                    response.code in listOf(301, 302, 303, 307, 308) && !location.isNullOrBlank() -> {
-                        canonicalizeUrl(location, downloadPhpUrl)
+                    isRedirectResponse -> {
+                        val rawLocation = location!!.trim()
+                        if (rawLocation.startsWith("http://", ignoreCase = true)) {
+                            return ApkMirrorResolutionResult.Failed(
+                                SecurityException("Rejected insecure HTTP redirect URL: $rawLocation"),
+                                fallbackUrl
+                            )
+                        }
+                        canonicalizeUrl(rawLocation, downloadPhpUrl)
                     }
                     response.isSuccessful -> {
                         val contentType = response.header("Content-Type")
@@ -920,6 +955,18 @@ class ApkMirrorResolver(
                         SecurityException("Rejected non-HTTPS CDN download URL: $directUrl"),
                         fallbackUrl
                     )
+                }
+
+                if (isRedirectResponse) {
+                    if (isCloudflareChallengeRedirectUrl(parsedDirect)) {
+                        return ApkMirrorResolutionResult.CloudflareBlocked(fallbackUrl)
+                    }
+                    if (isApkMirrorWebPageRedirectUrl(parsedDirect)) {
+                        return ApkMirrorResolutionResult.Failed(
+                            IOException("Rejected HTML page redirect from download.php: $directUrl"),
+                            fallbackUrl
+                        )
+                    }
                 }
 
                 val filename = extractFilenameFromHeader(response.header("Content-Disposition"), directUrl)

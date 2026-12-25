@@ -960,6 +960,166 @@ class ApkMirrorResolverTest {
     }
 
     @Test
+    fun testStep3Rejects302HtmlWebPageRedirectsWithoutSettingCloudflareCooldown() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/download/?key=abc123xyz987"
+
+        var redirectTarget = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/"
+        val fakeInterceptor = Interceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                url.contains("download.php") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", redirectTarget)
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+                else -> error("Unexpected request to $url")
+            }
+        }
+
+        val resolver = ApkMirrorResolver(
+            client = OkHttpClient.Builder().addInterceptor(fakeInterceptor).build(),
+            minDelayMs = 0L,
+            delayFn = {}
+        )
+
+        val apkPageResult = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+        assertTrue("Expected Failed for 302 to /apk/ page, got $apkPageResult", apkPageResult is ApkMirrorResolutionResult.Failed)
+        assertTrue("Expected IOException for HTML page redirect", (apkPageResult as ApkMirrorResolutionResult.Failed).error is java.io.IOException)
+        assertFalse("HTML page redirect must not trigger Cloudflare cooldown", resolver.isAppInCooldown(variantUrl, "com.spotify.music"))
+
+        redirectTarget = "https://www.apkmirror.com/"
+        val rootPageResult = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+        assertTrue("Expected Failed for 302 to root page, got $rootPageResult", rootPageResult is ApkMirrorResolutionResult.Failed)
+        assertTrue("Expected IOException for root HTML redirect", (rootPageResult as ApkMirrorResolutionResult.Failed).error is java.io.IOException)
+        assertFalse("Root HTML redirect must not trigger Cloudflare cooldown", resolver.isAppInCooldown(variantUrl, "com.spotify.music"))
+    }
+
+    @Test
+    fun testStep3Detects302CloudflareChallengeRedirectAndSetsCooldown() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/download/?key=abc123xyz987"
+        val challengeRedirect = "https://www.apkmirror.com/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1?ray=abc123"
+
+        val fakeInterceptor = Interceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                url.contains("download.php") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", challengeRedirect)
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+                else -> error("Unexpected request to $url")
+            }
+        }
+
+        val resolver = ApkMirrorResolver(
+            client = OkHttpClient.Builder().addInterceptor(fakeInterceptor).build(),
+            minDelayMs = 0L,
+            delayFn = {}
+        )
+
+        val result = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+
+        assertTrue("Expected CloudflareBlocked for /cdn-cgi/ redirect, got $result", result is ApkMirrorResolutionResult.CloudflareBlocked)
+        assertTrue("Cloudflare challenge redirect must set cooldown", resolver.isAppInCooldown(variantUrl, "com.spotify.music"))
+    }
+
+    @Test
+    fun testStep3Rejects302InsecureHttpRedirectBeforeCanonicalization() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/download/?key=abc123xyz987"
+        val insecureHttpRedirect = "http://download.apkmirror.com/secure/2026/spotify-8.9.12.apk?token=insecure"
+
+        val fakeInterceptor = Interceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                url.contains("download.php") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", insecureHttpRedirect)
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+                else -> error("Unexpected request to $url")
+            }
+        }
+
+        val resolver = ApkMirrorResolver(
+            client = OkHttpClient.Builder().addInterceptor(fakeInterceptor).build(),
+            minDelayMs = 0L,
+            delayFn = {}
+        )
+
+        val result = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+
+        assertTrue("Expected Failed for insecure http:// redirect, got $result", result is ApkMirrorResolutionResult.Failed)
+        assertTrue("Expected SecurityException for http:// redirect", (result as ApkMirrorResolutionResult.Failed).error is SecurityException)
+        assertFalse("Insecure http:// redirect must not trigger Cloudflare cooldown", resolver.isAppInCooldown(variantUrl, "com.spotify.music"))
+    }
+
+    @Test
+    fun testStep3Accepts302HttpsCdnAndRelativeDownloadPhpRedirects() = runBlocking {
+        val variantUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/"
+        val expectedIntermediateUrl = "https://www.apkmirror.com/apk/spotify-ltd/spotify-music/spotify-music-8-9-12-apk/spotify-music-8-9-12-android-apk-download/download/?key=abc123xyz987"
+        val validCdnUrl = "https://download.apkmirror.com/secure/2026/spotify-8.9.12.apk?token=valid"
+
+        var redirectTarget = validCdnUrl
+        val fakeInterceptor = Interceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == variantUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.VARIANT_PAGE_HTML)
+                url == expectedIntermediateUrl -> createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                url.contains("download.php") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", redirectTarget)
+                    .header("Content-Disposition", "attachment; filename=\"spotify-8.9.12.apk\"")
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+                else -> error("Unexpected request to $url")
+            }
+        }
+
+        val resolver = ApkMirrorResolver(
+            client = OkHttpClient.Builder().addInterceptor(fakeInterceptor).build(),
+            minDelayMs = 0L,
+            delayFn = {}
+        )
+
+        val cdnResult = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+        assertTrue("Expected Success for valid HTTPS CDN redirect, got $cdnResult", cdnResult is ApkMirrorResolutionResult.Success)
+        assertEquals(validCdnUrl, (cdnResult as ApkMirrorResolutionResult.Success).directUrl)
+
+        redirectTarget = "/wp-content/themes/APKMirror/download.php?id=987654&key=refreshed"
+        val relativePhpResult = resolver.resolveDirectDownload(variantUrl, packageName = "com.spotify.music")
+        assertTrue("Expected Success for relative download.php redirect, got $relativePhpResult", relativePhpResult is ApkMirrorResolutionResult.Success)
+        assertEquals(
+            "https://www.apkmirror.com/wp-content/themes/APKMirror/download.php?id=987654&key=refreshed",
+            (relativePhpResult as ApkMirrorResolutionResult.Success).directUrl
+        )
+    }
+
+    @Test
     fun testHtmlEntityDecodingHandlesWordPressNumericEntities() = runBlocking {
         val buttonHtml = """
             <a class="btn downloadButton"
