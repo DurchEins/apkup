@@ -317,7 +317,8 @@ internal fun InstallFailureDetailsSheetContent(
                     val recoveryActions = resolveDirectRecoveryActions(
                         reason = failure.reason,
                         conflictingPackageName = failure.conflictingPackageName,
-                        fallbackUrl = failure.fallbackUrl
+                        fallbackUrl = failure.fallbackUrl,
+                        packageName = failure.packageName
                     )
 
                     FlowRow(
@@ -359,7 +360,7 @@ internal fun InstallFailureDetailsSheetContent(
                             }
                         }
 
-                        if (matchingAny != null) {
+                        if (matchingAny != null && failure.reason != InstallFailureReason.PLAY_INTEGRITY_PROTECTED) {
                             if (failure.isPermanentSecurityError) {
                                 OutlinedButton(
                                     onClick = { onRetry(matchingAny) },
@@ -475,6 +476,8 @@ internal fun localizedRecoveryActionLabel(action: InstallRecoveryAction): String
     InstallRecoveryAction.OPEN_NETWORK_SETTINGS -> stringResource(R.string.install_failure_action_network_settings)
     InstallRecoveryAction.UNINSTALL_CONFLICTING_PACKAGE -> stringResource(R.string.install_failure_action_uninstall_conflict)
     InstallRecoveryAction.OPEN_IN_BROWSER -> stringResource(R.string.install_failure_action_open_browser)
+    InstallRecoveryAction.OPEN_IN_PLAY_STORE -> stringResource(R.string.install_failure_action_open_play_store)
+    InstallRecoveryAction.IGNORE_APP -> stringResource(R.string.install_failure_action_ignore_app)
 }
 
 internal fun buildFailureDiagnosticText(failure: UpdateFailure): String = buildString {

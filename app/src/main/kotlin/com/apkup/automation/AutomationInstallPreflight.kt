@@ -19,7 +19,8 @@ sealed class InstallPreflightResult {
     }
 
     data class ReadyWithUserConfirmation(
-        override val message: String = "Standard package installer is ready; user confirmation will be required."
+        override val message: String = "Standard package installer is ready; user confirmation will be required.",
+        val silentInstallerConfiguredOffline: Boolean = false
     ) : InstallPreflightResult() {
         override val isReady: Boolean = true
         override val requiresUserConfirmation: Boolean = true
@@ -86,7 +87,8 @@ class AutomationInstallPreflight(
                     "Configured silent installer is not ready; Android will prompt for user confirmation."
                 } else {
                     "Standard package installer is ready; Android will prompt for user confirmation."
-                }
+                },
+                silentInstallerConfiguredOffline = silentConfigured
             )
         } else {
             InstallPreflightResult.PermissionRequired(

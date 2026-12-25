@@ -264,7 +264,8 @@ import java.util.Locale
 fun UpdatesScreen(
 	viewModel: UpdatesViewModel,
 	appsViewModel: AppsViewModel = koinViewModel(),
-	settingsViewModel: SettingsViewModel = koinViewModel()
+	settingsViewModel: SettingsViewModel = koinViewModel(),
+	onOpenSettings: () -> Unit = {}
 ) {
 	var showHistorySheet by rememberSaveable { mutableStateOf(false) }
 
@@ -291,7 +292,8 @@ fun UpdatesScreen(
 			activeSourceName = it.activeSourceName,
 			sourceErrors = it.sourceErrors,
 			lastCheckedAtMillis = it.lastCheckedAtMillis,
-			onOpenHistory = { showHistorySheet = true }
+			onOpenHistory = { showHistorySheet = true },
+			onOpenSettings = onOpenSettings
 		)
 	}
 
@@ -710,7 +712,8 @@ fun UpdatesScreenSuccess(
 	activeSourceName: String? = null,
 	sourceErrors: Map<String, String> = emptyMap(),
 	lastCheckedAtMillis: Long? = null,
-	onOpenHistory: (() -> Unit)? = null
+	onOpenHistory: (() -> Unit)? = null,
+	onOpenSettings: () -> Unit = {}
 ) {
 	val snackBar: com.apkup.util.SnackBar = koinInject()
 	val snackScope = rememberCoroutineScope()
@@ -1671,6 +1674,29 @@ fun UpdatesScreenSuccess(
 							false
 						}
 					}
+					com.apkup.data.ui.InstallRecoveryAction.OPEN_IN_PLAY_STORE -> {
+						val pkg = failure.packageName.trim()
+						if (pkg.isNotEmpty() && com.apkup.util.ApkIntegrityVerifier.isValidPackageName(pkg)) {
+							context.openAppInPlayStore(pkg)
+							showFailureSheet = false
+							true
+						} else {
+							false
+						}
+					}
+					com.apkup.data.ui.InstallRecoveryAction.IGNORE_APP -> {
+						val pkg = failure.packageName.trim()
+						if (pkg.isNotEmpty() && com.apkup.util.ApkIntegrityVerifier.isValidPackageName(pkg)) {
+							viewModel.ignoreAppPermanently(pkg)
+							viewModel.dismissFailure(failure.stableKey)
+							if (failedUpdates.size <= 1) {
+								showFailureSheet = false
+							}
+							true
+						} else {
+							false
+						}
+					}
 				}
 				if (!launched) {
 					snackScope.launch {
@@ -1794,6 +1820,7 @@ fun UpdatesScreenSuccess(
 						modifier = Modifier.fillMaxWidth(),
 						verticalArrangement = Arrangement.spacedBy(8.dp)
 					) {
+						val hasPrimaryOfflineAction = prompt.hasShizukuOffline || prompt.hasRootOffline
 						if (prompt.hasShizukuOffline) {
 							Button(
 								onClick = {
@@ -1804,6 +1831,16 @@ fun UpdatesScreenSuccess(
 							) {
 								Text(text = stringResource(R.string.dialog_shizuku_offline_open_shizuku))
 							}
+						} else if (prompt.hasRootOffline) {
+							Button(
+								onClick = {
+									viewModel.dismissPlayIntegrityGuard()
+									onOpenSettings()
+								},
+								modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+							) {
+								Text(text = stringResource(R.string.dialog_root_offline_open_settings))
+							}
 						}
 						if (singleProtectedApp != null) {
 							val onOpenPlay = {
@@ -1811,7 +1848,7 @@ fun UpdatesScreenSuccess(
 								viewModel.dismissPlayIntegrityGuard()
 								context.openAppInPlayStore(pkg)
 							}
-							if (prompt.hasShizukuOffline) {
+							if (hasPrimaryOfflineAction) {
 								OutlinedButton(
 									onClick = onOpenPlay,
 									modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -1837,7 +1874,7 @@ fun UpdatesScreenSuccess(
 								Text(text = stringResource(R.string.dialog_play_integrity_ignore_app))
 							}
 						} else if (prompt.isBatch && prompt.hasSafeRemaining) {
-							if (prompt.hasShizukuOffline) {
+							if (hasPrimaryOfflineAction) {
 								OutlinedButton(
 									onClick = { viewModel.confirmPlayIntegritySkipProtected() },
 									modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)

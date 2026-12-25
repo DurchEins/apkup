@@ -633,7 +633,12 @@ class ShizukuAutoUpdateWorker(
             hadPriorDeferred: Boolean = false
         ): OneTimeWorkRequest? = when (followUp) {
             is FollowUpSchedule.Continuation -> {
-                val nextSkipPackages = (skipPackages + summary.manualRequiredPackages + summary.deferredPackages).toTypedArray()
+                val nextSkipPackages = (
+                    skipPackages +
+                        summary.manualRequiredPackages +
+                        summary.deferredPackages +
+                        summary.pairipSkippedPackages
+                    ).toTypedArray()
                 val nextHadDeferred = hadPriorDeferred || summary.deferredPackages.isNotEmpty()
                 val nextInput = androidx.work.workDataOf(
                     KEY_FORCE_IMMEDIATE to forceImmediate,

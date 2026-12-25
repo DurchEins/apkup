@@ -680,6 +680,41 @@ class ShizukuAutoUpdateTest {
     }
 
     @Test
+    fun `buildFollowUpWorkRequest includes pairipSkippedPackages in KEY_SKIP_PACKAGES for Continuation`() {
+        val summary = AutoUpdateExecutionSummary(
+            updatedPackages = listOf("org.done"),
+            manualRequiredPackages = listOf("org.manual"),
+            shizukuWasReady = true,
+            deferredPackages = listOf("org.deferred"),
+            remainingPackagesForContinuation = listOf("org.next.one"),
+            pairipSkippedPackages = listOf("com.play.pairip.one", "com.play.pairip.two")
+        )
+
+        val request = ShizukuAutoUpdateWorker.buildFollowUpWorkRequest(
+            followUp = ShizukuAutoUpdateWorker.FollowUpSchedule.Continuation(nextChunk = 2),
+            summary = summary,
+            wifiOnly = true,
+            chargingOnly = false,
+            skipPackages = setOf("org.prior.skip")
+        )
+
+        assertNotNull(request)
+        assertEquals(
+            setOf(
+                "org.prior.skip",
+                "org.manual",
+                "org.deferred",
+                "com.play.pairip.one",
+                "com.play.pairip.two"
+            ),
+            request!!.workSpec.input
+                .getNullableStringArray(ShizukuAutoUpdateWorker.KEY_SKIP_PACKAGES)
+                ?.filterNotNull()
+                ?.toSet()
+        )
+    }
+
+    @Test
     fun `enqueueFollowUp builds deferred retry request with 10m delay, constraints, and journal entry`() {
         val journal = AppJournal.registerShared(AppJournal())
         val summary = AutoUpdateExecutionSummary(

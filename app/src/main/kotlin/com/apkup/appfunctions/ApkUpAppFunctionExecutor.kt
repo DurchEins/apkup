@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import com.apkup.automation.AutomationInstallPreflight
+import com.apkup.automation.InstallPreflightResult
 import com.apkup.data.ui.AppInstalled
 import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.UpdateCheckResult
@@ -45,7 +46,8 @@ class ApkUpAppFunctionExecutor(
     private val pendingIntentFactory: (destination: String, packageName: String?) -> PendingIntent? = { _, _ -> null },
     private val installedAppsOverride: (suspend () -> Result<List<AppInstalled>>)? = null,
     private val updateCheckFlowOverride: (() -> Flow<UpdateCheckResult<AppUpdate>>)? = null,
-    private val pairipProtectedChecker: (String) -> Boolean = { false }
+    private val pairipProtectedChecker: (String) -> Boolean = { false },
+    private val playStoreOriginChecker: (String) -> Boolean = { false }
 ) {
     companion object {
         const val EXTRA_DESTINATION = "com.apkup.extra.APPFUNCTION_DESTINATION"
@@ -266,6 +268,14 @@ class ApkUpAppFunctionExecutor(
         val preflight = installPreflight.checkSingleInstall()
         if (!preflight.isReady) {
             throw ApkUpAgentException.Denied(preflight.message)
+        }
+        val silentConfiguredOffline = preflight is InstallPreflightResult.ReadyWithUserConfirmation &&
+            (preflight.silentInstallerConfiguredOffline ||
+                runCatching { prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get() }.getOrDefault(false))
+        if (silentConfiguredOffline && playStoreOriginChecker(cleanPkg)) {
+            throw ApkUpAgentException.Denied(
+                "Configured silent installer (Shizuku or Root) is not ready. Updating Google Play app $cleanPkg via the standard installer would overwrite its Play Store origin."
+            )
         }
 
         downloadCoordinator.enqueue(candidate, saveOnly = false)

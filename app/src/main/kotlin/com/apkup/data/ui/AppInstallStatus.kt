@@ -52,7 +52,9 @@ enum class InstallRecoveryAction {
 	OPEN_STORAGE_SETTINGS,
 	OPEN_NETWORK_SETTINGS,
 	UNINSTALL_CONFLICTING_PACKAGE,
-	OPEN_IN_BROWSER
+	OPEN_IN_BROWSER,
+	OPEN_IN_PLAY_STORE,
+	IGNORE_APP
 }
 
 data class OpenFailureDetailsRequest(
@@ -416,6 +418,7 @@ internal fun resolveFailureGuidanceRes(reason: InstallFailureReason): Int = when
 	InstallFailureReason.SESSION_ERROR -> R.string.install_failure_guidance_session_error
 	InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> R.string.permission_install_unknown_apps_message
 	InstallFailureReason.APKMIRROR_CLOUDFLARE_BLOCKED -> R.string.install_failure_guidance_apkmirror_cloudflare
+	InstallFailureReason.PLAY_INTEGRITY_PROTECTED -> R.string.install_failure_guidance_play_integrity
 	else -> R.string.install_failure_guidance_generic
 }
 
@@ -423,7 +426,8 @@ internal fun resolveDirectRecoveryActions(
 	reason: InstallFailureReason,
 	conflictingPackageName: String? = null,
 	isAndroid13Plus: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
-	fallbackUrl: String? = null
+	fallbackUrl: String? = null,
+	packageName: String? = null
 ): List<InstallRecoveryAction> = when (reason) {
 	InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> buildList {
 		add(InstallRecoveryAction.OPEN_INSTALL_SETTINGS)
@@ -446,6 +450,13 @@ internal fun resolveDirectRecoveryActions(
 		val url = fallbackUrl?.trim().orEmpty()
 		if (url.isNotEmpty() && com.apkup.repository.ApkMirrorResolver.isTrustedApkMirrorUrl(url)) {
 			add(InstallRecoveryAction.OPEN_IN_BROWSER)
+		}
+	}
+	InstallFailureReason.PLAY_INTEGRITY_PROTECTED -> buildList {
+		val pkg = packageName?.trim().orEmpty()
+		if (pkg.isNotEmpty() && ApkIntegrityVerifier.isValidPackageName(pkg)) {
+			add(InstallRecoveryAction.OPEN_IN_PLAY_STORE)
+			add(InstallRecoveryAction.IGNORE_APP)
 		}
 	}
 	else -> emptyList()

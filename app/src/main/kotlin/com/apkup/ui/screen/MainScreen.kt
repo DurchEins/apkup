@@ -1870,7 +1870,12 @@ fun NavHost(
                 .background(MaterialTheme.colorScheme.background)
                 .apkUpPaneTitle(stringResource(R.string.tab_updates))
         ) {
-            UpdatesScreen(updatesViewModel, appsViewModel, settingsViewModel)
+            UpdatesScreen(
+                viewModel = updatesViewModel,
+                appsViewModel = appsViewModel,
+                settingsViewModel = settingsViewModel,
+                onOpenSettings = { mainViewModel.navigateTo(navController, Screen.Settings.route) }
+            )
         }
     }
     composable(Screen.Settings.route) {
