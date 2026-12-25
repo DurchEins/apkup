@@ -3,6 +3,8 @@ package com.apkup
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.apkup.data.fdroid.FDroidRepoConfig
 import com.apkup.data.snack.TextSnack
 import com.apkup.data.ui.AppUpdate
@@ -40,7 +42,9 @@ import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -78,6 +82,9 @@ class UiViewModelFixesTest {
     val tempFolder = TemporaryFolder()
 
     private val testDispatcher = UnconfinedTestDispatcher()
+    private val createdViewModels = mutableListOf<ViewModel>()
+
+    private fun <T : ViewModel> track(vm: T): T = vm.also { createdViewModels.add(it) }
 
     @Before
     fun setUp() {
@@ -86,6 +93,10 @@ class UiViewModelFixesTest {
 
     @After
     fun tearDown() {
+        runBlocking {
+            createdViewModels.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
+        createdViewModels.clear()
         Dispatchers.resetMain()
     }
 
@@ -93,7 +104,7 @@ class UiViewModelFixesTest {
     fun `importBackupJson always forces useRootInstaller false and flags security reset`() {
         val prefs = Prefs(InMemoryPrefsBackend())
         prefs.useRootInstaller.put(true)
-        val vm = SettingsViewModel(prefs = prefs)
+        val vm = track(SettingsViewModel(prefs = prefs))
 
         val backupWithRootTrue = """
             {
@@ -124,7 +135,7 @@ class UiViewModelFixesTest {
     @Test
     fun `addCustomFDroidRepoDetailed strictly rejects http and validates 64-hex fingerprint separately`() {
         val prefs = Prefs(InMemoryPrefsBackend())
-        val vm = SettingsViewModel(prefs = prefs)
+        val vm = track(SettingsViewModel(prefs = prefs))
 
         assertEquals(
             CustomFDroidAddResult.INVALID_URL,
@@ -186,10 +197,10 @@ class UiViewModelFixesTest {
     @Test
     fun `importBackupJson handles Gson null fields in watchedApps and customFDroidRepos safely`() {
         val prefs = Prefs(InMemoryPrefsBackend())
-        val vm = SettingsViewModel(
+        val vm = track(SettingsViewModel(
             prefs = prefs,
             repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson())
-        )
+        ))
 
         val nullableBackup = """
             {
@@ -226,7 +237,7 @@ class UiViewModelFixesTest {
     fun `AppsViewModel addWatchedApp returns false when non-blank repoUrlOrSlug is invalid and persists nothing`() = runBlocking {
         val prefs = Prefs(InMemoryPrefsBackend())
         val appsRepo = AppsRepository(context = ContextWrapper(null), prefs = prefs)
-        val vm = AppsViewModel(repository = appsRepo, prefs = prefs, badger = Badger())
+        val vm = track(AppsViewModel(repository = appsRepo, prefs = prefs, badger = Badger()))
 
         assertEquals(
             AppsViewModel.WatchAppAddResult.INVALID_REPO,
@@ -254,7 +265,7 @@ class UiViewModelFixesTest {
         assertEquals("org.example.nullname", watchedEntries.first().packageName)
 
         val appsRepo = AppsRepository(context = ContextWrapper(null), prefs = prefs)
-        val vm = AppsViewModel(repository = appsRepo, prefs = prefs, badger = Badger())
+        val vm = track(AppsViewModel(repository = appsRepo, prefs = prefs, badger = Badger()))
 
         val result = vm.refreshAndGet()
         assertNotNull(result)
@@ -265,7 +276,7 @@ class UiViewModelFixesTest {
         val prefs = Prefs(InMemoryPrefsBackend())
         val journal = AppJournal(journalFile = null)
         journal.log("Test", "Diagnostic entry")
-        val vm = SettingsViewModel(prefs = prefs, appJournal = journal)
+        val vm = track(SettingsViewModel(prefs = prefs, appJournal = journal))
 
         val defaultReport = vm.buildDiagnosticLogReport()
         assertTrue(defaultReport.contains("Diagnostic entry"))
@@ -279,7 +290,7 @@ class UiViewModelFixesTest {
     @Test
     fun `pinCustomFDroidRepoTofu marks repo as TOFU pinned and manual explicit pin clears flag`() {
         val prefs = Prefs(InMemoryPrefsBackend())
-        val vm = SettingsViewModel(prefs = prefs)
+        val vm = track(SettingsViewModel(prefs = prefs))
 
         assertEquals(
             CustomFDroidAddResult.SUCCESS,
@@ -396,7 +407,7 @@ class UiViewModelFixesTest {
             prefs = prefs,
             repoMappingManager = mappingManager
         )
-        val vm = UpdatesViewModel(
+        val vm = track(UpdatesViewModel(
             updatesRepository = updatesRepo,
             installer = installer,
             prefs = prefs,
@@ -408,7 +419,7 @@ class UiViewModelFixesTest {
             context = fakeContext,
             apkMirrorResolver = resolver,
             downloadCoordinator = coordinator
-        )
+        ))
 
         DownloadStorageManager.legacyDownloadsDirOverrideForTest = downloadsFallbackRoot
         try {
@@ -436,6 +447,7 @@ class UiViewModelFixesTest {
             assertTrue(snack.message.contains("Downloads/ApkUp"))
             assertNotNull(vm)
         } finally {
+            coordinator.cancelAll()
             DownloadStorageManager.legacyDownloadsDirOverrideForTest = null
         }
     }
@@ -454,7 +466,7 @@ class UiViewModelFixesTest {
     @Test
     fun `unified FDroid repo config supports optional TOFU pinning and legacy custom repo migration`() {
         val prefs = Prefs(InMemoryPrefsBackend())
-        val vm = SettingsViewModel(prefs = prefs)
+        val vm = track(SettingsViewModel(prefs = prefs))
 
         // 1. Adding a custom F-Droid repo without SHA-256 succeeds and starts unpinned (TOFU-eligible)
         val addResult = vm.addFDroidRepoConfig(
