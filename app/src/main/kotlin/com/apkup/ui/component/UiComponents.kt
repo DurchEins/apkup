@@ -12,8 +12,19 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+
+internal fun nextAutoResizeFontSizeSp(
+	currentFontSizeSp: Float,
+	minFontSizeSp: Float,
+	stepSp: Float = 1f
+): Float {
+	if (currentFontSizeSp <= minFontSizeSp) return minFontSizeSp
+	return (currentFontSizeSp - stepSp).coerceAtLeast(minFontSizeSp)
+}
 
 @Composable
 fun AutoResizeText(
@@ -23,10 +34,13 @@ fun AutoResizeText(
 	color: Color = style.color,
 	maxLines: Int = 1,
 	minFontSize: TextUnit = 8.sp,
-	fontWeight: FontWeight? = null
+	fontWeight: FontWeight? = null,
+	softWrap: Boolean = (maxLines > 1),
+	overflow: TextOverflow = TextOverflow.Clip,
+	textAlign: TextAlign? = null
 ) {
-	var scaledTextStyle by remember(text, style) { mutableStateOf(style) }
-	var readyToDraw by remember(text, style) { mutableStateOf(false) }
+	var scaledTextStyle by remember(text, style, maxLines, minFontSize) { mutableStateOf(style) }
+	var readyToDraw by remember(text, style, maxLines, minFontSize) { mutableStateOf(false) }
 
 	Text(
 		text = text,
@@ -37,13 +51,20 @@ fun AutoResizeText(
 		color = color,
 		maxLines = maxLines,
 		fontWeight = fontWeight,
-		softWrap = (maxLines > 1),
+		softWrap = softWrap,
+		overflow = overflow,
+		textAlign = textAlign,
 		onTextLayout = { textLayoutResult ->
-			if (textLayoutResult.didOverflowWidth || textLayoutResult.didOverflowHeight) {
+			val isEllipsized = textLayoutResult.lineCount > 0 &&
+				textLayoutResult.isLineEllipsized(textLayoutResult.lineCount - 1)
+			if (textLayoutResult.hasVisualOverflow || isEllipsized) {
 				val currentFontSize = scaledTextStyle.fontSize
-				if (currentFontSize > minFontSize) {
+				if (currentFontSize.isSp && currentFontSize > minFontSize) {
 					scaledTextStyle = scaledTextStyle.copy(
-						fontSize = (currentFontSize.value - 1f).sp
+						fontSize = nextAutoResizeFontSizeSp(
+							currentFontSizeSp = currentFontSize.value,
+							minFontSizeSp = minFontSize.value
+						).sp
 					)
 				} else {
 					readyToDraw = true

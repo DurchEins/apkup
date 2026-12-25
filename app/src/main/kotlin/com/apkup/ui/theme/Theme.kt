@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -334,7 +335,7 @@ private val AppShapes = Shapes(
 )
 
 private val DefaultTypography = Typography()
-private val AppTypography = DefaultTypography.copy(
+internal val AppTypography = DefaultTypography.copy(
     displaySmall = DefaultTypography.displaySmall.copy(
         fontWeight = FontWeight.Bold,
         letterSpacing = (-0.5).sp
@@ -349,8 +350,16 @@ private val AppTypography = DefaultTypography.copy(
     ),
     headlineSmall = DefaultTypography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
     titleLarge = DefaultTypography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-    titleMedium = DefaultTypography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-    titleSmall = DefaultTypography.titleSmall.copy(fontWeight = FontWeight.Medium),
+    titleMedium = DefaultTypography.titleMedium.copy(
+        fontWeight = FontWeight.SemiBold,
+        hyphens = Hyphens.Auto
+    ),
+    titleSmall = DefaultTypography.titleSmall.copy(
+        fontWeight = FontWeight.Medium,
+        hyphens = Hyphens.Auto
+    ),
+    bodyMedium = DefaultTypography.bodyMedium.copy(hyphens = Hyphens.Auto),
+    bodySmall = DefaultTypography.bodySmall.copy(hyphens = Hyphens.Auto),
     labelLarge = DefaultTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
     labelMedium = DefaultTypography.labelMedium.copy(fontWeight = FontWeight.Medium),
     labelSmall = DefaultTypography.labelSmall.copy(fontWeight = FontWeight.Medium)
