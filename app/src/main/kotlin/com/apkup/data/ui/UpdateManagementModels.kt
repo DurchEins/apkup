@@ -25,11 +25,15 @@ data class UpdateHistoryEntry(
     val sourceName: String = "",
     val installedAtMillis: Long = 0L,
     val installModeName: String = UpdateInstallMode.MANUAL.name,
-    val previousVersionUrl: String = ""
+    val previousVersionUrl: String = "",
+    val whatsNew: String = ""
 ) {
     val installMode: UpdateInstallMode
         get() = runCatching { UpdateInstallMode.valueOf(installModeName.orEmpty()) }
             .getOrDefault(UpdateInstallMode.MANUAL)
+
+    val safeWhatsNew: String
+        get() = (whatsNew as String?).orEmpty()
 }
 
 data class IgnoredVersionEntry(

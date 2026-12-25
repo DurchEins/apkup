@@ -403,6 +403,15 @@
     <string name="apps_open_apkup_history">ApkUp-Verlauf</string>
     <string name="update_history_title">Update-Verlauf</string>
     <string name="update_history_subtitle">Von ApkUp installierte App-Updates</string>
+    <string name="update_history_app_subtitle">Update-Verlauf &amp; Versionshinweise</string>
+    <string name="update_history_show_all_apps">Alle Apps anzeigen</string>
+    <string name="update_history_whats_new_expand">Versionshinweise anzeigen</string>
+    <string name="update_history_whats_new_collapse">Versionshinweise ausblenden</string>
+    <string name="apps_context_update_history">Update-Verlauf &amp; What’s new</string>
+    <plurals name="apps_context_update_history_count">
+        <item quantity="one">%1$d gespeichertes Update</item>
+        <item quantity="other">%1$d gespeicherte Updates</item>
+    </plurals>
     <string name="update_history_clear">Leeren</string>
     <string name="update_history_search_hint">Verlauf durchsuchen…</string>
     <string name="update_history_filter_all">Alle</string>

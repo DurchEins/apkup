@@ -157,6 +157,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -265,6 +266,12 @@ fun AppsScreenSuccess(
 	val builtInBindings = remember(state.apps) { viewModel.getKnownBindings() }
 	var searchExpanded by rememberSaveable { mutableStateOf(false) }
 	var showHistorySheet by rememberSaveable { mutableStateOf(false) }
+	var historySheetPackageFilter by rememberSaveable { mutableStateOf<String?>(null) }
+	var historySheetAppName by rememberSaveable { mutableStateOf<String?>(null) }
+	val updateHistoryEntries by updatesViewModel.updateHistoryFlow.collectAsStateWithLifecycle()
+	val historyCountByPackage = remember(updateHistoryEntries) {
+		updateHistoryEntries.groupingBy { it.packageName }.eachCount()
+	}
 	var showWatchAppSheet by rememberSaveable { mutableStateOf(false) }
 	var watchAddedEasterEggTick by remember { mutableIntStateOf(0) }
 	var showShareScopeDialog by rememberSaveable { mutableStateOf(false) }
@@ -666,7 +673,11 @@ fun AppsScreenSuccess(
 				exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
 			) {
 				RecentFilterSystemInfoRow(
-					onOpenHistory = { showHistorySheet = true }
+					onOpenHistory = {
+						historySheetPackageFilter = null
+						historySheetAppName = null
+						showHistorySheet = true
+					}
 				)
 			}
 		}
@@ -833,6 +844,12 @@ fun AppsScreenSuccess(
 											viewModel.setManualAppSourceOverride(app.packageName, sub)
 										},
 										onOpenPinSource = { pinTargetApp = app },
+										historyEntryCount = historyCountByPackage[app.packageName] ?: 0,
+										onOpenAppHistory = {
+											historySheetPackageFilter = app.packageName
+											historySheetAppName = app.name.ifBlank { app.packageName }
+											showHistorySheet = true
+										},
 										onOpenFDroidRepos = { showFDroidReposSheet = true },
 										onOpenApkMirrorSettings = { showApkMirrorSheet = true },
 										isSelectionMode = isSelectionMode,
@@ -914,6 +931,12 @@ fun AppsScreenSuccess(
 												viewModel.setManualAppSourceOverride(app.packageName, sub)
 											},
 											onOpenPinSource = { pinTargetApp = app },
+											historyEntryCount = historyCountByPackage[app.packageName] ?: 0,
+											onOpenAppHistory = {
+												historySheetPackageFilter = app.packageName
+												historySheetAppName = app.name.ifBlank { app.packageName }
+												showHistorySheet = true
+											},
 											onOpenFDroidRepos = { showFDroidReposSheet = true },
 											onOpenApkMirrorSettings = { showApkMirrorSheet = true },
 											isSelectionMode = isSelectionMode,
@@ -970,6 +993,12 @@ fun AppsScreenSuccess(
 											},
 											enlargedTouchTargets = useLargeTouchTargets,
 											onOpenPinSource = { pinTargetApp = app },
+											historyEntryCount = historyCountByPackage[app.packageName] ?: 0,
+											onOpenAppHistory = {
+												historySheetPackageFilter = app.packageName
+												historySheetAppName = app.name.ifBlank { app.packageName }
+												showHistorySheet = true
+											},
 											onOpenFDroidRepos = { showFDroidReposSheet = true },
 											onOpenApkMirrorSettings = { showApkMirrorSheet = true },
 											isSelectionMode = isSelectionMode,
@@ -1032,6 +1061,12 @@ fun AppsScreenSuccess(
 												},
 												enlargedTouchTargets = useLargeTouchTargets,
 												onOpenPinSource = { pinTargetApp = app },
+												historyEntryCount = historyCountByPackage[app.packageName] ?: 0,
+												onOpenAppHistory = {
+													historySheetPackageFilter = app.packageName
+													historySheetAppName = app.name.ifBlank { app.packageName }
+													showHistorySheet = true
+												},
 												onOpenFDroidRepos = { showFDroidReposSheet = true },
 												onOpenApkMirrorSettings = { showApkMirrorSheet = true },
 												isSelectionMode = isSelectionMode,
@@ -1229,7 +1264,15 @@ fun AppsScreenSuccess(
 	}
 
 	if (showHistorySheet) {
-		UpdateHistoryBottomSheet(onDismiss = { showHistorySheet = false })
+		UpdateHistoryBottomSheet(
+			onDismiss = {
+				showHistorySheet = false
+				historySheetPackageFilter = null
+				historySheetAppName = null
+			},
+			initialPackageName = historySheetPackageFilter,
+			initialAppName = historySheetAppName
+		)
 	}
 
 	if (showWatchAppSheet) {
@@ -1493,6 +1536,8 @@ private fun AppListItem(
 	hasManualSourceOverride: Boolean = false,
 	onSelectManualSourceOverride: (AppSourceSubFilter?) -> Unit = {},
 	onOpenPinSource: () -> Unit = {},
+	historyEntryCount: Int = 0,
+	onOpenAppHistory: (() -> Unit)? = null,
 	onOpenFDroidRepos: () -> Unit = {},
 	onOpenApkMirrorSettings: () -> Unit = {},
 	repoMappingManager: RepoMappingManager = koinInject(),
@@ -1896,6 +1941,8 @@ private fun AppListItem(
 				showLinkRepoDialog = true
 			},
 			onOpenPinSource = onOpenPinSource,
+			historyEntryCount = historyEntryCount,
+			onOpenAppHistory = onOpenAppHistory,
 			onIgnore = onIgnore,
 			onRemoveWatched = onRemoveWatched
 		)
@@ -1930,6 +1977,8 @@ private fun AppGridItem(
 	onSelectManualSourceOverride: (AppSourceSubFilter?) -> Unit = {},
 	enlargedTouchTargets: Boolean = false,
 	onOpenPinSource: () -> Unit = {},
+	historyEntryCount: Int = 0,
+	onOpenAppHistory: (() -> Unit)? = null,
 	onOpenFDroidRepos: () -> Unit = {},
 	onOpenApkMirrorSettings: () -> Unit = {},
 	repoMappingManager: RepoMappingManager = koinInject(),
@@ -2251,6 +2300,8 @@ private fun AppGridItem(
 				showLinkRepoDialog = true
 			},
 			onOpenPinSource = onOpenPinSource,
+			historyEntryCount = historyEntryCount,
+			onOpenAppHistory = onOpenAppHistory,
 			onIgnore = onIgnore,
 			onRemoveWatched = onRemoveWatched
 		)
@@ -2287,6 +2338,8 @@ private fun AppActionsBottomSheet(
 	onSelectManualSourceOverride: (AppSourceSubFilter?) -> Unit = {},
 	onOpenLinkRepoDialog: () -> Unit,
 	onOpenPinSource: () -> Unit = {},
+	historyEntryCount: Int = 0,
+	onOpenAppHistory: (() -> Unit)? = null,
 	onIgnore: (String) -> Unit,
 	onRemoveWatched: ((String) -> Unit)? = null
 ) {
@@ -2597,6 +2650,30 @@ private fun AppActionsBottomSheet(
 							}
 						)
 					}
+				}
+
+				// 2c. Per-App Update History & What's new (Issue #216)
+				if (historyEntryCount > 0 && onOpenAppHistory != null) {
+					AppSheetActionRow(
+						title = stringResource(R.string.apps_context_update_history),
+						subtitle = pluralStringResource(
+							R.plurals.apps_context_update_history_count,
+							historyEntryCount,
+							historyEntryCount
+						),
+						icon = {
+							Icon(
+								imageVector = Icons.Rounded.History,
+								contentDescription = null,
+								tint = MaterialTheme.colorScheme.primary,
+								modifier = Modifier.size(20.dp)
+							)
+						},
+						onClick = {
+							onDismiss()
+							onOpenAppHistory()
+						}
+					)
 				}
 
 				// 3. View on GitHub / GitLab / Codeberg (or Play Store)

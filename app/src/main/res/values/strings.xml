@@ -369,6 +369,15 @@
     <string name="apps_open_apkup_history">ApkUp History</string>
     <string name="update_history_title">Update History</string>
     <string name="update_history_subtitle">App updates installed by ApkUp</string>
+    <string name="update_history_app_subtitle">Update history &amp; release notes</string>
+    <string name="update_history_show_all_apps">Show all apps</string>
+    <string name="update_history_whats_new_expand">Show release notes</string>
+    <string name="update_history_whats_new_collapse">Hide release notes</string>
+    <string name="apps_context_update_history">Update history &amp; What’s new</string>
+    <plurals name="apps_context_update_history_count">
+        <item quantity="one">%1$d recorded update</item>
+        <item quantity="other">%1$d recorded updates</item>
+    </plurals>
     <string name="update_history_clear">Clear</string>
     <string name="update_history_search_hint">Search history…</string>
     <string name="update_history_filter_all">All</string>

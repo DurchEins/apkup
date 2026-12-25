@@ -27,7 +27,8 @@ object ExternalUpdateTracker {
         val targetVersionCode: Long,
         val oldLastUpdateTime: Long,
         val openedAtMillis: Long = System.currentTimeMillis(),
-        val installOriginName: String = ""
+        val installOriginName: String = "",
+        val whatsNew: String = ""
     )
 
     private val pendingByPackage = ConcurrentHashMap<String, PendingExternalUpdate>()
@@ -53,7 +54,8 @@ object ExternalUpdateTracker {
             targetVersionCode = update.versionCode,
             oldLastUpdateTime = oldLastUpdateTime,
             openedAtMillis = nowMillis,
-            installOriginName = update.installOrigin.name
+            installOriginName = update.installOrigin.name,
+            whatsNew = sanitizeHistoryWhatsNew(update.whatsNew)
         )
         pendingByPackage[pkg] = entry
         if (prefs != null) {
@@ -127,7 +129,8 @@ object ExternalUpdateTracker {
                         newVersionCode = if (app.versionCode > 0L) app.versionCode else pending.targetVersionCode,
                         sourceName = pending.sourceName,
                         installModeName = UpdateInstallMode.MANUAL.name,
-                        installedAtMillis = nowMillis
+                        installedAtMillis = nowMillis,
+                        whatsNew = sanitizeHistoryWhatsNew((pending.whatsNew as String?).orEmpty())
                     )
                 )
                 reconciledCount++
