@@ -544,6 +544,143 @@ class ApkUpAppFunctionExecutorTest {
     }
 
     @Test
+    fun `requestUpdateInstall denies Play Store origin apps when configured Shizuku or Root is offline`() = runBlocking {
+        val installed = listOf(
+            AppInstalled("Play Bank", "com.play.bank", "1.0", 1L),
+            AppInstalled("FOSS Reader", "org.foss.reader", "1.0", 1L)
+        )
+        val playUpdate = AppUpdate(
+            name = "Play Bank",
+            packageName = "com.play.bank",
+            version = "2.0",
+            oldVersion = "1.0",
+            versionCode = 2L,
+            oldVersionCode = 1L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/playbank/releases/download/2.0/app.apk", size = 1024L)
+        )
+        val fossUpdate = AppUpdate(
+            name = "FOSS Reader",
+            packageName = "org.foss.reader",
+            version = "2.0",
+            oldVersion = "1.0",
+            versionCode = 2L,
+            oldVersionCode = 1L,
+            source = GitHubSource,
+            link = Link.Url("https://github.com/example/foss/releases/download/2.0/app.apk", size = 1024L)
+        )
+
+        // 1. Shizuku configured & offline -> Play Store origin app is denied, non-Play app still queues
+        val shizukuOfflinePrefs = Prefs(InMemoryPrefsBackend()).apply {
+            agentAutomationMasterEnabled.put(true)
+            agentAutomationInstallOnCommandEnabled.put(true)
+            useShizukuInstaller.put(true)
+            useRootInstaller.put(false)
+            writeCachedSnapshot(
+                CachedUpdateSnapshot(
+                    timestampMillis = 999L,
+                    updates = listOf(playUpdate.toCachedDto(), fossUpdate.toCachedDto())
+                )
+            )
+        }
+        var shizukuOfflineScheduled = 0
+        val shizukuOfflineHarness = createHarness(
+            prefs = shizukuOfflinePrefs,
+            installedApps = installed,
+            onWorkScheduled = { shizukuOfflineScheduled++ },
+            installPreflight = AutomationInstallPreflight(
+                canRequestPackageInstallsProvider = { true },
+                isSilentInstallerConfiguredProvider = { true },
+                isSilentInstallerReadyProvider = { false }
+            ),
+            playStoreOriginChecker = { pkg -> pkg == "com.play.bank" }
+        )
+        assertThrowsDenied { shizukuOfflineHarness.executor.requestUpdateInstall("com.play.bank") }
+        assertEquals("Play Store app must not be enqueued when Shizuku is offline", 0, shizukuOfflineScheduled)
+
+        val fossQueued = shizukuOfflineHarness.executor.requestUpdateInstall("org.foss.reader")
+        assertEquals("QUEUED", fossQueued.status)
+        assertTrue(fossQueued.requiresUserConfirmation)
+        assertEquals(1, shizukuOfflineScheduled)
+
+        // 2. Root configured & offline -> Play Store origin app is denied
+        val rootOfflinePrefs = Prefs(InMemoryPrefsBackend()).apply {
+            agentAutomationMasterEnabled.put(true)
+            agentAutomationInstallOnCommandEnabled.put(true)
+            useShizukuInstaller.put(false)
+            useRootInstaller.put(true)
+            writeCachedSnapshot(
+                CachedUpdateSnapshot(
+                    timestampMillis = 999L,
+                    updates = listOf(playUpdate.toCachedDto())
+                )
+            )
+        }
+        var rootOfflineScheduled = 0
+        val rootOfflineHarness = createHarness(
+            prefs = rootOfflinePrefs,
+            installedApps = installed,
+            onWorkScheduled = { rootOfflineScheduled++ },
+            installPreflight = AutomationInstallPreflight(
+                canRequestPackageInstallsProvider = { true },
+                isSilentInstallerConfiguredProvider = { true },
+                isSilentInstallerReadyProvider = { false }
+            ),
+            playStoreOriginChecker = { pkg -> pkg == "com.play.bank" }
+        )
+        assertThrowsDenied { rootOfflineHarness.executor.requestUpdateInstall("com.play.bank") }
+        assertEquals("Play Store app must not be enqueued when Root is offline", 0, rootOfflineScheduled)
+
+        // 3. Shizuku configured & READY -> Play Store origin app queues silently
+        var silentReadyScheduled = 0
+        val silentReadyHarness = createHarness(
+            prefs = shizukuOfflinePrefs,
+            installedApps = installed,
+            onWorkScheduled = { silentReadyScheduled++ },
+            installPreflight = AutomationInstallPreflight(
+                canRequestPackageInstallsProvider = { true },
+                isSilentInstallerConfiguredProvider = { true },
+                isSilentInstallerReadyProvider = { true }
+            ),
+            playStoreOriginChecker = { pkg -> pkg == "com.play.bank" }
+        )
+        val silentResult = silentReadyHarness.executor.requestUpdateInstall("com.play.bank")
+        assertEquals("QUEUED", silentResult.status)
+        assertFalse(silentResult.requiresUserConfirmation)
+        assertEquals(1, silentReadyScheduled)
+
+        // 4. No silent installer configured -> standard installer fallback is allowed
+        val standardPrefs = Prefs(InMemoryPrefsBackend()).apply {
+            agentAutomationMasterEnabled.put(true)
+            agentAutomationInstallOnCommandEnabled.put(true)
+            useShizukuInstaller.put(false)
+            useRootInstaller.put(false)
+            writeCachedSnapshot(
+                CachedUpdateSnapshot(
+                    timestampMillis = 999L,
+                    updates = listOf(playUpdate.toCachedDto())
+                )
+            )
+        }
+        var standardScheduled = 0
+        val standardHarness = createHarness(
+            prefs = standardPrefs,
+            installedApps = installed,
+            onWorkScheduled = { standardScheduled++ },
+            installPreflight = AutomationInstallPreflight(
+                canRequestPackageInstallsProvider = { true },
+                isSilentInstallerConfiguredProvider = { false },
+                isSilentInstallerReadyProvider = { false }
+            ),
+            playStoreOriginChecker = { pkg -> pkg == "com.play.bank" }
+        )
+        val standardResult = standardHarness.executor.requestUpdateInstall("com.play.bank")
+        assertEquals("QUEUED", standardResult.status)
+        assertTrue(standardResult.requiresUserConfirmation)
+        assertEquals(1, standardScheduled)
+    }
+
+    @Test
     fun `buildDefaultPendingIntent forwards BAL ActivityOptions bundle to 5-arg PendingIntent getActivity`() {
         val fakeContext = createFakeContext(
             tempFolder.newFolder("bal_base"),
@@ -598,7 +735,8 @@ class ApkUpAppFunctionExecutorTest {
         updateFlowItems: List<UpdateCheckResult<AppUpdate>> = emptyList(),
         onWorkScheduled: () -> Unit = {},
         onNavigationIntent: (String, String?) -> Unit = { _, _ -> },
-        installPreflight: AutomationInstallPreflight? = null
+        installPreflight: AutomationInstallPreflight? = null,
+        playStoreOriginChecker: (String) -> Boolean = { false }
     ): Harness {
         val baseDir = tempFolder.newFolder("af_base_${System.nanoTime()}")
         val cacheDir = tempFolder.newFolder("af_cache_${System.nanoTime()}")
@@ -660,7 +798,8 @@ class ApkUpAppFunctionExecutorTest {
                 null
             },
             installedAppsOverride = { installedAppsResult ?: Result.success(installedApps) },
-            updateCheckFlowOverride = { flowOf(*updateFlowItems.toTypedArray()) }
+            updateCheckFlowOverride = { flowOf(*updateFlowItems.toTypedArray()) },
+            playStoreOriginChecker = playStoreOriginChecker
         )
         return Harness(executor)
     }

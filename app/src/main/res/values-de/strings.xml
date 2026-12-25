@@ -1083,6 +1083,7 @@
     <string name="dialog_silent_installer_offline_single_message">Shizuku und Root sind in den Einstellungen aktiviert, aber keiner der Dienste ist aktuell bereit. Ein Update von %1$s über den normalen Android-Installer überschreibt die Play-Store-Herkunft und kann „Diese App über Google Play herunterladen“ auslösen.</string>
     <string name="dialog_silent_installer_offline_batch_message">Shizuku und Root sind in den Einstellungen aktiviert, aber keiner der Dienste ist aktuell bereit. Ein Update von %1$d Play-Store-App(s) (%2$s) über den normalen Android-Installer überschreibt die Play-Store-Herkunft und kann Play-Store-Sperren auslösen.</string>
     <string name="dialog_shizuku_offline_open_shizuku">Shizuku öffnen</string>
+    <string name="dialog_root_offline_open_settings">Einstellungen öffnen</string>
     <string name="install_failure_play_integrity_protected">%1$s nutzt den Google-Play-Integritätsschutz (Pairip) und wurde blockiert, um eine Play-Store-Sperre zu verhindern. Bitte über den Google Play Store aktualisieren.</string>
     <string name="install_failure_reason_play_integrity">Google Play Integritätsschutz (Pairip)</string>
     <string name="notification_auto_update_pairip_only_title">Update über Google Play erforderlich</string>
@@ -1113,6 +1114,9 @@
     <string name="install_failure_action_uninstall_conflict">Konflikt-App deinstallieren</string>
     <string name="install_failure_action_error_details">Fehlerdetails</string>
     <string name="install_failure_action_open_browser">Im Browser öffnen</string>
+    <string name="install_failure_action_open_play_store">Im Play Store öffnen</string>
+    <string name="install_failure_action_ignore_app">App ignorieren</string>
+    <string name="install_failure_guidance_play_integrity">Diese App nutzt den Google-Play-Integritätsschutz (Pairip) und kann nicht sicher außerhalb des Play Stores aktualisiert werden. Öffne sie zum Aktualisieren im Play Store oder ignoriere sie in ApkUp.</string>
     <string name="install_failure_reason_apkmirror_cloudflare">Cloudflare-Schutz (APKMirror)</string>
     <string name="install_failure_apkmirror_cloudflare">%1$s erfordert eine Sicherheitsprüfung im Browser auf APKMirror – tippe auf Fehlerdetails, um im Browser zu öffnen.</string>
     <string name="install_failure_guidance_apkmirror_cloudflare">APKMirror verlangt für diese App eine interaktive Cloudflare-Prüfung und keine Alternativquelle hat dieses Update gemeldet. Tippe auf „Im Browser öffnen“, um die Prüfung zu bestätigen und die APK dort herunterzuladen, oder aktiviere eine weitere Quelle wie Google Play.</string>

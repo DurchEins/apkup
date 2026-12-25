@@ -1094,6 +1094,7 @@
     <string name="dialog_silent_installer_offline_single_message">Shizuku and Root are enabled in Settings, but neither is currently ready. Updating %1$s with the standard Android installer will overwrite its Google Play installer origin and may trigger a "Get this app from Play" warning.</string>
     <string name="dialog_silent_installer_offline_batch_message">Shizuku and Root are enabled in Settings, but neither is currently ready. Updating %1$d Play Store app(s) (%2$s) with the standard Android installer will overwrite their Play Store installer origin and may trigger "Get this app from Play" warnings.</string>
     <string name="dialog_shizuku_offline_open_shizuku">Open Shizuku</string>
+    <string name="dialog_root_offline_open_settings">Open settings</string>
     <string name="install_failure_play_integrity_protected">%1$s uses Google Play Integrity Protection (Pairip) and was blocked to prevent a Play Store lock. Update it via Google Play Store.</string>
     <string name="install_failure_reason_play_integrity">Google Play Integrity Protection (Pairip)</string>
     <string name="notification_auto_update_pairip_only_title">Google Play update required</string>
@@ -1124,6 +1125,9 @@
     <string name="install_failure_action_uninstall_conflict">Uninstall conflicting app</string>
     <string name="install_failure_action_error_details">Error details</string>
     <string name="install_failure_action_open_browser">Open in browser</string>
+    <string name="install_failure_action_open_play_store">Open in Play Store</string>
+    <string name="install_failure_action_ignore_app">Ignore app</string>
+    <string name="install_failure_guidance_play_integrity">This app uses Google Play Integrity Protection (Pairip) and cannot be safely updated outside the Play Store. Open it in Google Play to update, or ignore it in ApkUp.</string>
     <string name="install_failure_reason_apkmirror_cloudflare">Cloudflare protection (APKMirror)</string>
     <string name="install_failure_apkmirror_cloudflare">%1$s requires a browser security check on APKMirror — tap Error details to open in browser.</string>
     <string name="install_failure_guidance_apkmirror_cloudflare">APKMirror requires an interactive Cloudflare verification for this app and no alternative source offered this update. Tap “Open in browser” to complete the check and download the APK manually, or enable another update source such as Google Play.</string>

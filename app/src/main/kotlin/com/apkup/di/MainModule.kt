@@ -451,6 +451,13 @@ val mainModule = module {
 					androidContext(),
 					pkg
 				)
+			},
+			playStoreOriginChecker = { pkg ->
+				com.apkup.util.PlayIntegrityProtectionDetector.isPlayStoreOriginApp(
+					androidContext(),
+					get(),
+					pkg
+				)
 			}
 		)
 	}

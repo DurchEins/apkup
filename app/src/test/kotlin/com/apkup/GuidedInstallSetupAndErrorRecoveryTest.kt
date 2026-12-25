@@ -338,6 +338,24 @@ class GuidedInstallSetupAndErrorRecoveryTest {
             listOf(InstallRecoveryAction.OPEN_APP_INFO),
             resolveDirectRecoveryActions(InstallFailureReason.PACKAGE_CONFLICT, conflictingPackageName = null)
         )
+        assertEquals(
+            listOf(InstallRecoveryAction.OPEN_IN_PLAY_STORE, InstallRecoveryAction.IGNORE_APP),
+            resolveDirectRecoveryActions(
+                InstallFailureReason.PLAY_INTEGRITY_PROTECTED,
+                packageName = "com.example.protected"
+            )
+        )
+        assertEquals(
+            emptyList<InstallRecoveryAction>(),
+            resolveDirectRecoveryActions(
+                InstallFailureReason.PLAY_INTEGRITY_PROTECTED,
+                packageName = "invalid pkg"
+            )
+        )
+        assertEquals(
+            R.string.install_failure_guidance_play_integrity,
+            resolveFailureGuidanceRes(InstallFailureReason.PLAY_INTEGRITY_PROTECTED)
+        )
     }
 
     @Test
