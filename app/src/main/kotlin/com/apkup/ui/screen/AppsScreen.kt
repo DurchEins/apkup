@@ -124,6 +124,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.apkup.ui.component.AutoResizeText
 import com.apkup.ui.component.installedAppsGridColumnCount
 import com.apkup.ui.component.rememberExpandedModalSheetState
 import com.apkup.util.Themer
@@ -3267,12 +3268,13 @@ fun AppsTopBar(
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(8.dp)
 			) {
-				Text(
+				AutoResizeText(
 					text = stringResource(R.string.tab_apps),
 					style = MaterialTheme.typography.headlineMedium,
 					fontWeight = FontWeight.Bold,
 					maxLines = 1,
 					softWrap = false,
+					minFontSize = 18.sp,
 					overflow = TextOverflow.Ellipsis,
 					modifier = Modifier
 						.weight(1f, fill = false)

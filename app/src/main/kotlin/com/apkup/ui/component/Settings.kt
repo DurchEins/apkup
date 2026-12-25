@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,18 +47,34 @@ import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Alignment.Companion.Start
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apkup.R
 import com.apkup.ui.theme.ApkUpTheme
 
+internal const val SEGMENTED_GRID_WIDTH_THRESHOLD_DP = 420
+internal const val SEGMENTED_GRID_FONT_SCALE_THRESHOLD = 1.15f
+internal val SEGMENTED_BUTTON_MIN_FONT_SIZE = 11.sp
+
+internal fun shouldUseSegmentedGridLayout(
+    optionCount: Int,
+    screenWidthDp: Int,
+    fontScale: Float
+): Boolean {
+    if (optionCount <= 2) return false
+    return optionCount >= 4 ||
+        screenWidthDp < SEGMENTED_GRID_WIDTH_THRESHOLD_DP ||
+        fontScale >= SEGMENTED_GRID_FONT_SCALE_THRESHOLD
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,55 +84,176 @@ fun SegmentedButtonSetting(
     getValue: () -> Int,
     setValue: (Int) -> Unit,
     @DrawableRes icon: Int = R.drawable.ic_system
-) = Row(
-    Modifier
-        .fillMaxWidth()
-        .heightIn(min = 54.dp)
-        .padding(horizontal = 2.dp, vertical = 4.dp),
-    verticalAlignment = CenterVertically
 ) {
     val currentExternal = getValue()
     var position by remember(currentExternal) { mutableIntStateOf(currentExternal) }
-    SettingIconBadge(icon = icon, contentDescription = null)
-    Column(Modifier.padding(start = 10.dp).weight(1f)) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.align(Start)
-        )
-        SingleChoiceSegmentedButtonRow(Modifier.padding(top = 4.dp).fillMaxWidth()) {
-            options.forEachIndexed { index, label ->
-                SegmentedButton(
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ),
-                    icon = {
-                        if (options.size < 4) {
-                            SegmentedButtonDefaults.Icon(active = index == position)
+    val configuration = LocalConfiguration.current
+    val useGrid = shouldUseSegmentedGridLayout(
+        optionCount = options.size,
+        screenWidthDp = configuration.screenWidthDp,
+        fontScale = configuration.fontScale
+    )
+
+    if (useGrid) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = CenterVertically
+            ) {
+                SettingIconBadge(icon = icon, contentDescription = null)
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .padding(start = 10.dp)
+                        .weight(1f)
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                options.withIndex().toList().chunked(2).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        rowItems.forEach { (index, label) ->
+                            SegmentedGridOptionButton(
+                                label = label,
+                                selected = index == position,
+                                onClick = {
+                                    position = index
+                                    setValue(index)
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
                         }
-                    },
-                    onClick = {
-                        position = index
-                        setValue(position)
-                    },
-                    selected = index == position
-                ) {
-                    AutoResizeText(
-                        text = label,
-                        style = if (options.size >= 4) {
-                            MaterialTheme.typography.labelSmall
-                        } else {
-                            MaterialTheme.typography.labelMedium
-                        },
-                        color = Color.Unspecified,
-                        maxLines = 1,
-                        minFontSize = 8.5.sp
-                    )
+                    }
                 }
             }
+        }
+    } else {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 54.dp)
+                .padding(horizontal = 2.dp, vertical = 4.dp),
+            verticalAlignment = CenterVertically
+        ) {
+            SettingIconBadge(icon = icon, contentDescription = null)
+            Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.align(Start)
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.padding(top = 4.dp).fillMaxWidth()) {
+                    options.forEachIndexed { index, label ->
+                        SegmentedButton(
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ),
+                            icon = {
+                                if (options.size < 4) {
+                                    SegmentedButtonDefaults.Icon(active = index == position)
+                                }
+                            },
+                            onClick = {
+                                position = index
+                                setValue(position)
+                            },
+                            selected = index == position
+                        ) {
+                            AutoResizeText(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.Unspecified,
+                                maxLines = 2,
+                                softWrap = true,
+                                minFontSize = SEGMENTED_BUTTON_MIN_FONT_SIZE,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SegmentedGridOptionButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val highContrast = ApkUpTheme.isHighContrast
+    val containerColor = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val borderColor = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = containerColor,
+        contentColor = contentColor,
+        border = BorderStroke(if (highContrast) 1.5.dp else 1.dp, borderColor),
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .semantics { role = Role.RadioButton }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            AutoResizeText(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.Unspecified,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 2,
+                softWrap = true,
+                minFontSize = SEGMENTED_BUTTON_MIN_FONT_SIZE,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
