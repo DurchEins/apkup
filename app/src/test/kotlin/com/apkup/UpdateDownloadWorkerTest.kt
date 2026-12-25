@@ -299,10 +299,11 @@ class UpdateDownloadWorkerTest {
             val prefs = Prefs(InMemoryPrefsBackend())
             val installLog = InstallLog()
 
+            val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs)
             val coordinator = DownloadCoordinator(
                 context = fakeContext,
                 downloader = Downloader(okHttp, okHttp),
-                installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs),
+                installer = installer,
                 installLog = installLog,
                 snackBar = SnackBar(),
                 stringer = Stringer(fakeContext),
@@ -312,40 +313,44 @@ class UpdateDownloadWorkerTest {
                 notificationManager = DownloadNotificationManager(fakeContext),
                 workSchedulerOverride = { _, _ -> }
             )
-
-            val blockedDeferred = async(start = CoroutineStart.UNDISPATCHED) {
-                coordinator.workerIssueEvents.first()
-            }
-            coordinator.reportWorkerExecutionIssue(
-                tag = "DownloadWorker",
-                error = SecurityException("FGS start denied"),
-                isForegroundBlocked = true
-            )
-            val blockedIssue = blockedDeferred.await()
-
-            assertEquals(DownloadWorkerIssueType.FOREGROUND_START_BLOCKED, blockedIssue.type)
-            assertEquals("SecurityException: FGS start denied", blockedIssue.detail)
-            assertTrue(
-                journal.entries().any { it.contains("DownloadWorker") && it.contains("SecurityException: FGS start denied") }
-            )
-
-            val updateFailedDeferred = async(start = CoroutineStart.UNDISPATCHED) {
-                coordinator.workerIssueEvents.first()
-            }
-            coordinator.reportWorkerExecutionIssue(
-                tag = "DownloadWorker",
-                error = RuntimeException("Notification update failed"),
-                isForegroundBlocked = false
-            )
-            val updateFailedIssue = updateFailedDeferred.await()
-
-            assertEquals(DownloadWorkerIssueType.FOREGROUND_UPDATE_FAILED, updateFailedIssue.type)
-            assertEquals("RuntimeException: Notification update failed", updateFailedIssue.detail)
-            assertTrue(
-                journal.entries().any {
-                    it.contains("DownloadWorker") && it.contains("RuntimeException: Notification update failed")
+            try {
+                val blockedDeferred = async(start = CoroutineStart.UNDISPATCHED) {
+                    coordinator.workerIssueEvents.first()
                 }
-            )
+                coordinator.reportWorkerExecutionIssue(
+                    tag = "DownloadWorker",
+                    error = SecurityException("FGS start denied"),
+                    isForegroundBlocked = true
+                )
+                val blockedIssue = blockedDeferred.await()
+
+                assertEquals(DownloadWorkerIssueType.FOREGROUND_START_BLOCKED, blockedIssue.type)
+                assertEquals("SecurityException: FGS start denied", blockedIssue.detail)
+                assertTrue(
+                    journal.entries().any { it.contains("DownloadWorker") && it.contains("SecurityException: FGS start denied") }
+                )
+
+                val updateFailedDeferred = async(start = CoroutineStart.UNDISPATCHED) {
+                    coordinator.workerIssueEvents.first()
+                }
+                coordinator.reportWorkerExecutionIssue(
+                    tag = "DownloadWorker",
+                    error = RuntimeException("Notification update failed"),
+                    isForegroundBlocked = false
+                )
+                val updateFailedIssue = updateFailedDeferred.await()
+
+                assertEquals(DownloadWorkerIssueType.FOREGROUND_UPDATE_FAILED, updateFailedIssue.type)
+                assertEquals("RuntimeException: Notification update failed", updateFailedIssue.detail)
+                assertTrue(
+                    journal.entries().any {
+                        it.contains("DownloadWorker") && it.contains("RuntimeException: Notification update failed")
+                    }
+                )
+            } finally {
+                coordinator.close()
+                installer.close()
+            }
         }
 
     private fun assertReportedIssue(

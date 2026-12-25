@@ -42,7 +42,11 @@ import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -73,6 +77,8 @@ class SessionInstallerBalTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
+    private val viewModelsToClear = mutableListOf<ViewModel>()
+
     @Before
     fun setUpMainDispatcher() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -80,6 +86,10 @@ class SessionInstallerBalTest {
 
     @After
     fun tearDownMainDispatcher() {
+        runBlocking {
+            viewModelsToClear.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
+        viewModelsToClear.clear()
         Dispatchers.resetMain()
     }
 
@@ -396,7 +406,7 @@ class SessionInstallerBalTest {
             stringer = stringer,
             installLog = installLog,
             context = fakeContext
-        )
+        ).also { viewModelsToClear += it }
 
         val update = AppUpdate(
             id = 501,

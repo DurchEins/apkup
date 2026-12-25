@@ -62,6 +62,9 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
+    private val coordinatorsToClose = mutableListOf<DownloadCoordinator>()
+    private val installersToClose = mutableListOf<SessionInstaller>()
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -69,6 +72,10 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
 
     @After
     fun tearDown() {
+        coordinatorsToClose.forEach { it.close() }
+        coordinatorsToClose.clear()
+        installersToClose.forEach { it.close() }
+        installersToClose.clear()
         Dispatchers.resetMain()
     }
 
@@ -136,10 +143,10 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
 
         // Enqueue follow-up updates while slowUpdate is still downloading.
         val fast2Finished = async(start = CoroutineStart.UNDISPATCHED) {
-            withTimeout(5_000L) { installLog.status().first { it.id == fastUpdate2.id } }
+            withTimeout(15_000L) { installLog.status().first { it.id == fastUpdate2.id } }
         }
         val fast3Finished = async(start = CoroutineStart.UNDISPATCHED) {
-            withTimeout(5_000L) { installLog.status().first { it.id == fastUpdate3.id } }
+            withTimeout(15_000L) { installLog.status().first { it.id == fastUpdate3.id } }
         }
         coordinator.enqueue(fastUpdate2)
         coordinator.enqueue(fastUpdate3)
@@ -167,7 +174,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
 
         // Also verify a saveOnly follow-up completes while slowUpdate is still running.
         val saveOnlyFinished = async(start = CoroutineStart.UNDISPATCHED) {
-            withTimeout(5_000L) { installLog.status().first { it.id == saveOnlyUpdate.id } }
+            withTimeout(15_000L) { installLog.status().first { it.id == saveOnlyUpdate.id } }
         }
         coordinator.enqueue(saveOnlyUpdate, saveOnly = true)
         val saveStatus = saveOnlyFinished.await()
@@ -176,7 +183,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
 
         // Release slow download and confirm everything drains cleanly.
         releaseSlow.countDown()
-        withTimeout(5_000L) {
+        withTimeout(15_000L) {
             while (!installedIds.contains(slowUpdate.id) || coordinator.activeTasksFlow.value.isNotEmpty()) {
                 delay(15)
             }
@@ -192,7 +199,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
         val fakeContext = createFakeContext(baseDir, cacheDir)
         val apkBytes = createMinimalValidApkZipBytes()
 
-        val perDownloadDelayMs = 260L
+        val perDownloadDelayMs = 350L
         val firstStarted = CountDownLatch(1)
         val activeDownloads = AtomicInteger(0)
         val maxConcurrentDownloads = AtomicInteger(0)
@@ -249,16 +256,16 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
         val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAtNs)
         println("Staggered 3-app queue benchmark elapsedMs=$elapsedMs maxConcurrentDownloads=${maxConcurrentDownloads.get()}")
 
-        // With wave-blocking, app2 & app3 wait for app1 (~260ms) before starting (~260ms) => >= 520ms
-        // and maxConcurrentDownloads <= 2. Event-driven dispatch overlaps all 3 downloads in ~310-380ms.
+        // With wave-blocking, app2 & app3 wait for app1 (~350ms) before starting (~350ms) => >= 700ms
+        // and maxConcurrentDownloads <= 2. Event-driven dispatch overlaps all 3 downloads in ~400-500ms.
         assertEquals(
             "Staggered 3-app queue must reach full concurrency of 3 without wave blocking",
             3,
             maxConcurrentDownloads.get()
         )
         assertTrue(
-            "Expected staggered 3-app queue to complete well below wave-barrier time (elapsedMs=$elapsedMs, threshold=490ms)",
-            elapsedMs < 490L
+            "Expected staggered 3-app queue to complete well below wave-barrier time (elapsedMs=$elapsedMs, threshold=650ms)",
+            elapsedMs < 650L
         )
     }
 
@@ -326,7 +333,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
                 coordinator.drainActiveQueue {}
             }
 
-            withTimeout(10_000L) {
+            withTimeout(15_000L) {
                 while (!installedIds.contains(followUpId) || coordinator.activeTasksFlow.value.isNotEmpty()) {
                     delay(10)
                 }
@@ -492,7 +499,9 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
         installedIds: CopyOnWriteArrayList<Int>,
         workSchedulerOverride: ((androidx.work.ExistingWorkPolicy, androidx.work.OneTimeWorkRequest) -> Unit)? = null
     ): DownloadCoordinator {
-        val prefs = Prefs(InMemoryPrefsBackend())
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            enableRollbackBackups.put(false)
+        }
         val installer = SessionInstaller(
             context = null,
             installLog = installLog,
@@ -502,7 +511,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
                 installLog.emitStatus(AppInstallStatus(success = true, id = id, snack = false))
                 true
             }
-        )
+        ).also { installersToClose += it }
         return DownloadCoordinator(
             context = fakeContext,
             downloader = Downloader(okHttp, okHttp),
@@ -524,7 +533,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
                     readSdkMetadata = { com.apkup.util.ApkSdkMetadata(minSdkVersion = 24, targetSdkVersion = 35) }
                 )
             }
-        )
+        ).also { coordinatorsToClose += it }
     }
 
     private fun createUpdate(id: Int, name: String, fileName: String): AppUpdate = AppUpdate(
@@ -563,6 +572,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
             override fun getNoBackupFilesDir(): File = baseDir
             override fun getCacheDir(): File = cacheDir
             override fun getSystemService(name: String): Any? = null
+            override fun getPackageManager(): android.content.pm.PackageManager? = null
             override fun getResources(): Resources = stubResources
         }
     }

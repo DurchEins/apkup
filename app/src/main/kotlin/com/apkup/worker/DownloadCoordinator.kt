@@ -62,11 +62,13 @@ import com.apkup.util.buildUpdateHistoryEntry
 import com.apkup.util.openUrl
 import com.aurora.gplayapi.model.AppFile
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -191,7 +193,13 @@ class DownloadCoordinator(
     private val effectiveRollbackBackupManager: com.apkup.util.RollbackBackupManager by lazy {
         rollbackBackupManager ?: com.apkup.util.RollbackBackupManager(appContext ?: context)
     }
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scopeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        runCatching {
+            Log.e(TAG, "Unhandled coroutine exception in DownloadCoordinator", throwable)
+        }
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + scopeExceptionHandler)
+    private val fallbackDrainActive = AtomicBoolean(false)
     private val downloadSemaphore = Semaphore(MAX_CONCURRENT_DOWNLOADS)
     private val enqueueLock = Any()
 
@@ -252,6 +260,10 @@ class DownloadCoordinator(
 
     init {
         observeInstallEvents()
+    }
+
+    internal fun close() {
+        scope.cancel()
     }
 
     fun hasActiveTasks(): Boolean = synchronized(enqueueLock) { activeTasks.isNotEmpty() }
@@ -601,9 +613,26 @@ class DownloadCoordinator(
 
         if (!WorkManager.isInitialized()) {
             // Uninitialized WorkManager in JVM unit tests: drain directly on coordinator IO scope.
-            val shouldStartDrain = synchronized(enqueueLock) { !isDraining.get() }
-            if (shouldStartDrain) {
-                scope.launch { drainActiveQueue {} }
+            if (fallbackDrainActive.compareAndSet(false, true)) {
+                scope.launch {
+                    try {
+                        while (true) {
+                            drainActiveQueue {}
+                            val shouldExitLoop = synchronized(enqueueLock) {
+                                if (activeTasks.isEmpty()) {
+                                    fallbackDrainActive.set(false)
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            if (shouldExitLoop) break
+                        }
+                    } catch (t: Throwable) {
+                        fallbackDrainActive.set(false)
+                        throw t
+                    }
+                }
             }
             return
         }
@@ -866,35 +895,37 @@ class DownloadCoordinator(
         installQueueSignal.trySend(Unit)
     }
 
-    private fun pollNextPendingInstall(): PreparedInstallTask? = synchronized(installStateLock) {
-        val nextId = taskOrder.firstOrNull { id -> pendingInstalls.containsKey(id) }
-            ?: pendingInstalls.keys.firstOrNull()
-            ?: return@synchronized null
-        pendingInstalls.remove(nextId)
-    }
-
     private suspend fun runSerialInstallLoop() = coroutineScope {
         while (currentCoroutineContext().isActive) {
-            val next = pollNextPendingInstall()
-            if (next == null) {
+            var nextTask: PreparedInstallTask? = null
+            var childJob: Job? = null
+            synchronized(installStateLock) {
+                val nextId = taskOrder.firstOrNull { id -> pendingInstalls.containsKey(id) }
+                    ?: pendingInstalls.keys.firstOrNull()
+                val candidate = nextId?.let { pendingInstalls.remove(it) }
+                if (candidate != null && activeTasks.containsKey(candidate.update.id)) {
+                    nextTask = candidate
+                    val job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                        executeVerifiedInstall(candidate)
+                    }
+                    activeInstallTaskId = candidate.update.id
+                    activeInstallJob = job
+                    childJob = job
+                } else {
+                    nextTask = candidate
+                }
+            }
+            if (nextTask == null) {
                 installQueueSignal.receive()
                 continue
             }
-            val childJob = launch(Dispatchers.IO) {
-                executeVerifiedInstall(next)
-            }
-            synchronized(installStateLock) {
-                activeInstallTaskId = next.update.id
-                activeInstallJob = childJob
-                if (!activeTasks.containsKey(next.update.id)) {
-                    childJob.cancel()
-                }
-            }
+            val jobToRun = childJob ?: continue
+            jobToRun.start()
             try {
-                childJob.join()
+                jobToRun.join()
             } finally {
                 synchronized(installStateLock) {
-                    if (activeInstallJob === childJob) {
+                    if (activeInstallJob === jobToRun) {
                         activeInstallJob = null
                         activeInstallTaskId = null
                     }
@@ -1679,86 +1710,98 @@ class DownloadCoordinator(
     private fun observeInstallEvents() {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             installLog.progress().collectLatest { prog ->
-                val updated = mutateTask(prog.id) { task ->
-                    task.copy(
-                        progress = prog.progress ?: task.progress,
-                        total = prog.total ?: task.total
-                    )
-                }
-                if (updated != null && updated.isInstalling) {
-                    refreshNotification(force = false)
+                try {
+                    val updated = mutateTask(prog.id) { task ->
+                        task.copy(
+                            progress = prog.progress ?: task.progress,
+                            total = prog.total ?: task.total
+                        )
+                    }
+                    if (updated != null && updated.isInstalling) {
+                        refreshNotification(force = false)
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    runCatching { Log.e(TAG, "Install progress observer error", t) }
                 }
             }
         }
 
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             installLog.status().collect { status ->
-                if (status.isSelfUpdate) return@collect
-                if (status.success) {
-                    runCatching {
-                        DownloadStorageManager.getStagingDir(appContext, status.id).deleteRecursively()
-                    }
-                    val resolvedSuccessPkg = status.packageName
-                        .ifBlank { knownUpdatesById[status.id]?.packageName.orEmpty() }
-                        .ifBlank { activeTasks[status.id]?.packageName.orEmpty() }
-                    clearFailureForSuccess(status, resolvedSuccessPkg)
-                    activeTasks[status.id]?.let { completedTask ->
-                        if (completedTasks.none { it.id == completedTask.id }) {
-                            completedTasks.add(
-                                0,
-                                completedTask.copy(
-                                    isInstalling = false,
-                                    isQueued = false,
-                                    isWaitingForInstall = false,
-                                    isResolvingLink = false
-                                )
-                            )
-                            _completedTasksFlow.value = completedTasks.toList()
-                        }
-                    }
-                    if (status.snack) {
-                        knownUpdatesById.remove(status.id)?.let { finishedUpdate ->
-                            val mode = when {
-                                installer.isShizukuReady() -> UpdateInstallMode.MANUAL_SHIZUKU
-                                installer.isRootReady() -> UpdateInstallMode.MANUAL_ROOT
-                                else -> UpdateInstallMode.MANUAL
-                            }
-                            val binding = repoMappingManager.getBinding(finishedUpdate.packageName)
-                                ?: prefs.readCustomRepoBindingsSafe()[finishedUpdate.packageName]
-                            prefs.recordUpdateHistory(
-                                buildUpdateHistoryEntry(
-                                    update = finishedUpdate,
-                                    installMode = mode,
-                                    repoBinding = binding
-                                )
-                            )
-                        }
-                    } else {
-                        knownUpdatesById.remove(status.id)
-                    }
-                } else {
-                    val failedUpdate = knownUpdatesById.remove(status.id)
-                    if (status.failureReason == InstallFailureReason.SIGNATURE_MISMATCH) {
+                try {
+                    if (status.isSelfUpdate) return@collect
+                    if (status.success) {
                         runCatching {
                             DownloadStorageManager.getStagingDir(appContext, status.id).deleteRecursively()
                         }
-                        if (failedUpdate != null && !status.isSaveOnly && !status.isInternalVerifierError) {
-                            val installedSha = ApkSignatureVerifier.getInstalledPrimarySha256(
-                                appContext,
-                                failedUpdate.packageName
-                            )
-                            recordIncompatibleRepoIfApplicable(failedUpdate, installedSha)
+                        val resolvedSuccessPkg = status.packageName
+                            .ifBlank { knownUpdatesById[status.id]?.packageName.orEmpty() }
+                            .ifBlank { activeTasks[status.id]?.packageName.orEmpty() }
+                        clearFailureForSuccess(status, resolvedSuccessPkg)
+                        activeTasks[status.id]?.let { completedTask ->
+                            if (completedTasks.none { it.id == completedTask.id }) {
+                                completedTasks.add(
+                                    0,
+                                    completedTask.copy(
+                                        isInstalling = false,
+                                        isQueued = false,
+                                        isWaitingForInstall = false,
+                                        isResolvingLink = false
+                                    )
+                                )
+                                _completedTasksFlow.value = completedTasks.toList()
+                            }
                         }
+                        if (status.snack) {
+                            knownUpdatesById.remove(status.id)?.let { finishedUpdate ->
+                                val mode = when {
+                                    installer.isShizukuReady() -> UpdateInstallMode.MANUAL_SHIZUKU
+                                    installer.isRootReady() -> UpdateInstallMode.MANUAL_ROOT
+                                    else -> UpdateInstallMode.MANUAL
+                                }
+                                val binding = repoMappingManager.getBinding(finishedUpdate.packageName)
+                                    ?: prefs.readCustomRepoBindingsSafe()[finishedUpdate.packageName]
+                                prefs.recordUpdateHistory(
+                                    buildUpdateHistoryEntry(
+                                        update = finishedUpdate,
+                                        installMode = mode,
+                                        repoBinding = binding
+                                    )
+                                )
+                            }
+                        } else {
+                            knownUpdatesById.remove(status.id)
+                        }
+                    } else {
+                        val failedUpdate = knownUpdatesById.remove(status.id)
+                        if (status.failureReason == InstallFailureReason.SIGNATURE_MISMATCH) {
+                            runCatching {
+                                DownloadStorageManager.getStagingDir(appContext, status.id).deleteRecursively()
+                            }
+                            if (failedUpdate != null && !status.isSaveOnly && !status.isInternalVerifierError) {
+                                val installedSha = ApkSignatureVerifier.getInstalledPrimarySha256(
+                                    appContext,
+                                    failedUpdate.packageName
+                                )
+                                recordIncompatibleRepoIfApplicable(failedUpdate, installedSha)
+                            }
+                        }
+                        if (failedUpdate != null) {
+                            recordFailure(status, failedUpdate)
+                        } else if ((status.failureReason != null || status.packageName.isNotBlank()) && !isAlreadyRecorded(status)) {
+                            recordFailure(status, null)
+                        }
+                        installer.finish(status.id)
                     }
-                    if (failedUpdate != null) {
-                        recordFailure(status, failedUpdate)
-                    } else if ((status.failureReason != null || status.packageName.isNotBlank()) && !isAlreadyRecorded(status)) {
-                        recordFailure(status, null)
-                    }
-                    installer.finish(status.id)
+                    removeTask(status.id)
+                    refreshNotification(force = true)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    runCatching { Log.e(TAG, "Install status observer error", t) }
                 }
-                removeTask(status.id)
-                refreshNotification(force = true)
             }
         }
     }
@@ -1817,9 +1860,9 @@ class DownloadCoordinator(
     internal fun hasSaveOnlyTask(id: Int): Boolean = id in saveOnlyTaskIds
 
     private fun removeTask(id: Int) {
-        saveOnlyTaskIds.remove(id)
-        dispatchedTaskIds.remove(id)
         synchronized(enqueueLock) {
+            saveOnlyTaskIds.remove(id)
+            dispatchedTaskIds.remove(id)
             activeTasks.remove(id)
             taskOrder.remove(id)
             publishActiveTasks()

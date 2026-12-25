@@ -62,10 +62,14 @@ import com.apkup.worker.ShizukuAutoUpdateRunner
 import com.google.gson.Gson
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -111,6 +115,8 @@ class Wave5InstallerHardeningTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
+    private val viewModelsToClear = mutableListOf<ViewModel>()
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -118,6 +124,10 @@ class Wave5InstallerHardeningTest {
 
     @After
     fun tearDown() {
+        runBlocking {
+            viewModelsToClear.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
+        viewModelsToClear.clear()
         Dispatchers.resetMain()
     }
 
@@ -206,7 +216,7 @@ class Wave5InstallerHardeningTest {
             prefs = prefs,
             rootInstallerOverride = rootInstaller
         )
-        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller)
+        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller).also { viewModelsToClear += it }
 
         // Populate cache with false
         assertFalse(sessionInstaller.testRootAvailability())
@@ -250,7 +260,7 @@ class Wave5InstallerHardeningTest {
         )
 
         // App start (init) after reboot while Shizuku binder is stopped
-        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller)
+        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller).also { viewModelsToClear += it }
         assertTrue(prefs.useShizukuInstaller.get())
         assertTrue(vm.shizukuEnabled().value)
         assertFalse(vm.shizukuSetupStatus().value.isReady)
@@ -288,7 +298,7 @@ class Wave5InstallerHardeningTest {
             prefs = prefs,
             rootInstallerOverride = rootInstaller
         )
-        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller)
+        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller).also { viewModelsToClear += it }
 
         vm.refreshRootStatus()
         val deadline = System.currentTimeMillis() + 3_000L
@@ -312,7 +322,7 @@ class Wave5InstallerHardeningTest {
             prefs = prefs,
             shizukuBridgeOverride = FakeShizukuBridge(binderRunning = false, permissionGranted = false)
         )
-        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller)
+        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller).also { viewModelsToClear += it }
         assertTrue(prefs.useShizukuInstaller.get())
         assertTrue(vm.shizukuEnabled().value)
 
@@ -1013,7 +1023,7 @@ class Wave5InstallerHardeningTest {
             context = fakeContext,
             apkMirrorResolver = resolver,
             downloadCoordinator = coordinator
-        )
+        ).also { viewModelsToClear += it }
 
         val rawUpdate = AppUpdate(
             id = 432,
@@ -1513,7 +1523,7 @@ class Wave5InstallerHardeningTest {
             context = fakeContext,
             apkMirrorResolver = resolver,
             downloadCoordinator = coordinator
-        )
+        ).also { viewModelsToClear += it }
 
         // Seed cached snapshot so restoreCacheImmediately returns non-empty updates without network
         val cachedUpdate = AppUpdate(
