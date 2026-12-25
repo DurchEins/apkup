@@ -9,6 +9,8 @@ import com.apkup.data.ui.AppSourceSubFilter
 import com.apkup.data.ui.AppStatusFilter
 import com.apkup.data.ui.AppsQuickFilter
 import com.apkup.data.ui.AppsSortOrder
+import com.apkup.data.ui.BulkIgnoreAction
+import com.apkup.data.ui.resolveBulkIgnoreAction
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.AppsRepository
@@ -241,5 +243,51 @@ class AppsViewModelFilterAndShareTest {
         val failingVm = createViewModel(appsLoader = { Result.failure(IllegalStateException("PM error")) })
         val fallback = failingVm.loadAppsForShare(AppsViewModel.ShareAppsScope.ALL, AppsSortOrder.NAME_ASC)
         assertTrue(fallback.isEmpty())
+    }
+
+    @Test
+    fun `resolveBulkIgnoreAction prioritizes IGNORE for active or mixed selections and UNIGNORE when all are ignored`() {
+        val activeApp = app(name = "Active", packageName = "com.example.active").copy(ignored = false)
+        val ignoredApp = app(name = "Ignored", packageName = "com.example.ignored").copy(ignored = true)
+        val secondIgnored = app(name = "Ignored 2", packageName = "com.example.ignored2").copy(ignored = true)
+
+        assertEquals(BulkIgnoreAction.IGNORE, resolveBulkIgnoreAction(emptyList()))
+        assertEquals(BulkIgnoreAction.IGNORE, resolveBulkIgnoreAction(listOf(activeApp)))
+        assertEquals(BulkIgnoreAction.IGNORE, resolveBulkIgnoreAction(listOf(activeApp, ignoredApp)))
+        assertEquals(BulkIgnoreAction.UNIGNORE, resolveBulkIgnoreAction(listOf(ignoredApp)))
+        assertEquals(BulkIgnoreAction.UNIGNORE, resolveBulkIgnoreAction(listOf(ignoredApp, secondIgnored)))
+    }
+
+    @Test
+    fun `setAppsIgnored atomically ignores and unignores multiple packages via Prefs`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val vm = createViewModel(prefs = prefs)
+
+        // Bulk ignore multiple apps including duplicates and blanks
+        val ignoreJob = vm.setAppsIgnored(
+            listOf("com.example.one", "com.example.two", "com.example.one", "  "),
+            ignored = true
+        )
+        ignoreJob.join()
+        assertEquals(listOf("com.example.one", "com.example.two"), prefs.ignoredApps.get())
+
+        // Mixed selection bulk ignore keeps existing ignored apps without duplicating
+        val mixedIgnoreJob = vm.setAppsIgnored(
+            listOf("com.example.two", "com.example.three"),
+            ignored = true
+        )
+        mixedIgnoreJob.join()
+        assertEquals(
+            listOf("com.example.one", "com.example.two", "com.example.three"),
+            prefs.ignoredApps.get()
+        )
+
+        // Bulk unignore removes only targeted packages
+        val unignoreJob = vm.setAppsIgnored(
+            listOf("com.example.one", "com.example.three"),
+            ignored = false
+        )
+        unignoreJob.join()
+        assertEquals(listOf("com.example.two"), prefs.ignoredApps.get())
     }
 }

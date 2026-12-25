@@ -297,12 +297,14 @@ class ShizukuInstallerSimulationTest {
 
     @Test
     fun `background check intervals and active source progress tracking work as expected`() {
+        assertEquals(3L, resolvePeriodicIntervalHours(3))
         assertEquals(6L, resolvePeriodicIntervalHours(6))
         assertEquals(12L, resolvePeriodicIntervalHours(12))
         assertEquals(24L, resolvePeriodicIntervalHours(24))
         assertEquals(48L, resolvePeriodicIntervalHours(48))
         assertEquals(168L, resolvePeriodicIntervalHours(168))
         assertEquals(24L, resolvePeriodicIntervalHours(999))
+        assertEquals(BackgroundCheckInterval.HOURS_3, BackgroundCheckInterval.fromHours(3))
         assertEquals(BackgroundCheckInterval.DAYS_7, BackgroundCheckInterval.fromHours(168))
 
         val tracker = UpdateCheckProgressTracker(

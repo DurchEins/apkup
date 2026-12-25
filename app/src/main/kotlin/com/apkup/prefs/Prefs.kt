@@ -581,6 +581,28 @@ class Prefs(
         nowIgnored
     }
 
+    fun setIgnoredApps(packageNames: Collection<String>, ignored: Boolean): Int = synchronized(lock) {
+        val normalized = packageNames.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (normalized.isEmpty()) return@synchronized 0
+        val current = ignoredApps.get()
+        val currentSet = current.toSet()
+        val updated = if (ignored) {
+            (current + normalized).distinct()
+        } else {
+            val toRemove = normalized.toSet()
+            current.filterNot { it in toRemove }
+        }
+        val changedCount = if (ignored) {
+            normalized.count { it !in currentSet }
+        } else {
+            normalized.count { it in currentSet }
+        }
+        if (updated != current) {
+            ignoredApps.put(updated)
+        }
+        changedCount
+    }
+
     fun addIgnoredVersionEntry(entry: IgnoredVersionEntry) = synchronized(lock) {
         val updatedEntries = ignoredVersionEntries.get()
             .filterNot { it.packageName == entry.packageName && it.versionCode == entry.versionCode } + entry

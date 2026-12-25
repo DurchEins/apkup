@@ -34,6 +34,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -89,6 +90,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -97,6 +99,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
@@ -155,8 +158,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -180,11 +185,13 @@ import com.apkup.data.ui.AppStatusFilter
 import com.apkup.data.ui.AppsFilterState
 import com.apkup.data.ui.AppsSortOrder
 import com.apkup.data.ui.AppsUiState
+import com.apkup.data.ui.BulkIgnoreAction
 import com.apkup.data.ui.InstallOrigin
 import com.apkup.data.ui.RECENTLY_UPDATED_WINDOW_MILLIS
 import com.apkup.data.ui.filterAndSortInstalledApps
 import com.apkup.data.ui.formatUpdatedViaSourceLabel
 import com.apkup.data.ui.resolveAppSourceSubFilter
+import com.apkup.data.ui.resolveBulkIgnoreAction
 import com.apkup.data.ui.shouldShowUpdatedViaPill
 import com.apkup.repository.RepoMappingManager
 import com.apkup.ui.component.ApkUpAlertDialog
@@ -268,9 +275,16 @@ fun AppsScreenSuccess(
 	val snackBar: SnackBar = koinInject()
 	val themer: Themer = koinInject()
 	val configuredGridColumns by themer.appsGridColumnsFlow().collectAsStateWithLifecycle()
+	var isSelectionModeActive by remember { mutableStateOf(false) }
+	var selectedPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
+	val isSelectionMode = isSelectionModeActive || selectedPackages.isNotEmpty()
 
-	// Tier 1 Predictive Back: If search is active, back press dismisses search first
-	BackHandler(enabled = searchExpanded || searchQuery.isNotBlank()) {
+	// Tier 1 Predictive Back: Exit selection mode first, then search
+	BackHandler(enabled = isSelectionMode) {
+		selectedPackages = emptySet()
+		isSelectionModeActive = false
+	}
+	BackHandler(enabled = !isSelectionMode && (searchExpanded || searchQuery.isNotBlank())) {
 		viewModel.setSearchQuery("")
 		searchExpanded = false
 	}
@@ -350,6 +364,56 @@ fun AppsScreenSuccess(
 			lastInstalledUpdateSources = lastInstalledUpdateSources,
 			manualSourceOverrides = manualAppSourceOverrides
 		)
+	}
+
+	val selectablePackages = remember(filteredApps) {
+		filteredApps.asSequence()
+			.filter { !it.isWatchedOnly }
+			.map { it.packageName }
+			.toSet()
+	}
+
+	LaunchedEffect(filterState, scopeTab, searchQuery) {
+		if (isSelectionModeActive || selectedPackages.isNotEmpty()) {
+			selectedPackages = emptySet()
+			isSelectionModeActive = false
+		}
+	}
+
+	LaunchedEffect(selectablePackages) {
+		if (selectedPackages.isNotEmpty()) {
+			val pruned = selectedPackages.intersect(selectablePackages)
+			if (pruned != selectedPackages) {
+				selectedPackages = pruned
+			}
+		}
+		if (isSelectionModeActive && selectablePackages.isEmpty()) {
+			isSelectionModeActive = false
+		}
+	}
+
+	val selectedApps = remember(filteredApps, selectedPackages) {
+		filteredApps.filter { it.packageName in selectedPackages && !it.isWatchedOnly }
+	}
+	val allSelectableSelected = selectablePackages.isNotEmpty() && selectablePackages.all { it in selectedPackages }
+	val bulkIgnoreAction = remember(selectedApps) {
+		resolveBulkIgnoreAction(selectedApps)
+	}
+	val togglePackageSelection: (String) -> Unit = { pkg ->
+		if (pkg in selectablePackages) {
+			isSelectionModeActive = true
+			selectedPackages = if (pkg in selectedPackages) {
+				selectedPackages - pkg
+			} else {
+				selectedPackages + pkg
+			}
+		}
+	}
+	val startSelectionWithPackage: (String) -> Unit = { pkg ->
+		if (pkg in selectablePackages) {
+			isSelectionModeActive = true
+			selectedPackages = selectedPackages + pkg
+		}
 	}
 
 	val subFilterLabels = AppSourceSubFilter.entries.associateWith { sourceSubFilterLabel(it) }
@@ -453,7 +517,7 @@ fun AppsScreenSuccess(
 	}
 
 	val collapsibleHeaderState = rememberCollapsibleHeaderState(
-		pinned = isAccessibleUi || searchExpanded || searchQuery.isNotBlank() || filteredApps.isEmpty()
+		pinned = isAccessibleUi || isSelectionMode || searchExpanded || searchQuery.isNotBlank() || filteredApps.isEmpty()
 	)
 
 	// 1. Top Bar
@@ -462,6 +526,40 @@ fun AppsScreenSuccess(
 	val shareChooserTitle = stringResource(R.string.apps_share_list_action)
 	AppsTopBar(
 		totalCount = filteredApps.size,
+		isSelectionMode = isSelectionMode,
+		selectedCount = selectedApps.size,
+		allSelectableSelected = allSelectableSelected,
+		bulkIgnoreAction = bulkIgnoreAction,
+		onStartSelectionMode = if (selectablePackages.isNotEmpty()) {
+			{
+				isSelectionModeActive = true
+			}
+		} else null,
+		onClearSelection = {
+			selectedPackages = emptySet()
+			isSelectionModeActive = false
+		},
+		onToggleSelectAll = {
+			selectedPackages = if (allSelectableSelected) emptySet() else selectablePackages
+		},
+		onBulkIgnoreAction = if (selectedApps.isNotEmpty()) {
+			{
+				val targetPackages = selectedApps.map { it.packageName }
+				val shouldIgnore = bulkIgnoreAction == BulkIgnoreAction.IGNORE
+				viewModel.setAppsIgnored(targetPackages, ignored = shouldIgnore)
+				updatesViewModel.syncIgnoredFromPrefs()
+				selectedPackages = emptySet()
+				isSelectionModeActive = false
+				val snackMsg = resources.getString(
+					if (shouldIgnore) R.string.apps_bulk_ignored_snack else R.string.apps_bulk_unignored_snack,
+					targetPackages.size
+				)
+				snackBar.snackBar(
+					coroutineScope,
+					TextSnack(snackMsg, visualType = com.apkup.data.snack.SnackVisualType.SUCCESS)
+				)
+			}
+		} else null,
 		searchExpanded = searchExpanded || searchQuery.isNotBlank(),
 		onToggleSearch = {
 			if (searchExpanded && searchQuery.isNotBlank()) {
@@ -484,7 +582,7 @@ fun AppsScreenSuccess(
 
 	// 2. Docked Search Bar
 	AnimatedVisibility(
-		visible = searchExpanded || searchQuery.isNotBlank(),
+		visible = !isSelectionMode && (searchExpanded || searchQuery.isNotBlank()),
 		enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
 		exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
 	) {
@@ -737,6 +835,11 @@ fun AppsScreenSuccess(
 										onOpenPinSource = { pinTargetApp = app },
 										onOpenFDroidRepos = { showFDroidReposSheet = true },
 										onOpenApkMirrorSettings = { showApkMirrorSheet = true },
+										isSelectionMode = isSelectionMode,
+										isSelected = app.packageName in selectedPackages,
+										isSelectable = !app.isWatchedOnly,
+										onToggleSelection = { togglePackageSelection(app.packageName) },
+										onStartSelection = { startSelectionWithPackage(app.packageName) },
 										onIgnore = { pkg ->
 											viewModel.ignore(pkg)
 											updatesViewModel.syncIgnoredFromPrefs()
@@ -813,6 +916,11 @@ fun AppsScreenSuccess(
 											onOpenPinSource = { pinTargetApp = app },
 											onOpenFDroidRepos = { showFDroidReposSheet = true },
 											onOpenApkMirrorSettings = { showApkMirrorSheet = true },
+											isSelectionMode = isSelectionMode,
+											isSelected = app.packageName in selectedPackages,
+											isSelectable = !app.isWatchedOnly,
+											onToggleSelection = { togglePackageSelection(app.packageName) },
+											onStartSelection = { startSelectionWithPackage(app.packageName) },
 											onIgnore = { pkg ->
 												viewModel.ignore(pkg)
 												updatesViewModel.syncIgnoredFromPrefs()
@@ -864,6 +972,11 @@ fun AppsScreenSuccess(
 											onOpenPinSource = { pinTargetApp = app },
 											onOpenFDroidRepos = { showFDroidReposSheet = true },
 											onOpenApkMirrorSettings = { showApkMirrorSheet = true },
+											isSelectionMode = isSelectionMode,
+											isSelected = app.packageName in selectedPackages,
+											isSelectable = !app.isWatchedOnly,
+											onToggleSelection = { togglePackageSelection(app.packageName) },
+											onStartSelection = { startSelectionWithPackage(app.packageName) },
 											onIgnore = { pkg ->
 												viewModel.ignore(pkg)
 												updatesViewModel.syncIgnoredFromPrefs()
@@ -921,6 +1034,11 @@ fun AppsScreenSuccess(
 												onOpenPinSource = { pinTargetApp = app },
 												onOpenFDroidRepos = { showFDroidReposSheet = true },
 												onOpenApkMirrorSettings = { showApkMirrorSheet = true },
+												isSelectionMode = isSelectionMode,
+												isSelected = app.packageName in selectedPackages,
+												isSelectable = !app.isWatchedOnly,
+												onToggleSelection = { togglePackageSelection(app.packageName) },
+												onStartSelection = { startSelectionWithPackage(app.packageName) },
 												onIgnore = { pkg ->
 													viewModel.ignore(pkg)
 													updatesViewModel.syncIgnoredFromPrefs()
@@ -1378,11 +1496,21 @@ private fun AppListItem(
 	onOpenFDroidRepos: () -> Unit = {},
 	onOpenApkMirrorSettings: () -> Unit = {},
 	repoMappingManager: RepoMappingManager = koinInject(),
+	isSelectionMode: Boolean = false,
+	isSelected: Boolean = false,
+	isSelectable: Boolean = !app.isWatchedOnly,
+	onToggleSelection: (() -> Unit)? = null,
+	onStartSelection: (() -> Unit)? = null,
 	onIgnore: (String) -> Unit,
 	onRemoveWatched: ((String) -> Unit)? = null
 ) {
 	val context = LocalContext.current
 	val haptics = LocalHapticFeedback.current
+	val appDisplayName = app.name.ifBlank { app.packageName }
+	val selectActionLabel = stringResource(
+		if (isSelected) R.string.a11y_deselect_item else R.string.a11y_select_item,
+		appDisplayName
+	)
 	var showActionsSheet by remember { mutableStateOf(false) }
 	var showLinkRepoDialog by remember { mutableStateOf(false) }
 	var returnToActionsOnLinkDismiss by remember { mutableStateOf(false) }
@@ -1392,11 +1520,15 @@ private fun AppListItem(
 	val interactionSource = remember { MutableInteractionSource() }
 	val isPressed by interactionSource.collectIsPressedAsState()
 	val isFocused by interactionSource.collectIsFocusedAsState()
-	val cardBorder = rememberRepoLinkGlowBorder(
-		repoBinding = repoBinding,
-		isDialogOpen = showLinkRepoDialog,
-		isFocused = isFocused
-	)
+	val cardBorder = if (isSelected) {
+		BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+	} else {
+		rememberRepoLinkGlowBorder(
+			repoBinding = repoBinding,
+			isDialogOpen = showLinkRepoDialog,
+			isFocused = isFocused
+		)
+	}
 	val scale by animateFloatAsState(
 		targetValue = if (isPressed && !ApkUpTheme.isReducedMotion) 0.97f else 1f,
 		animationSpec = ApkUpTheme.motion.fastSpatialSpec(),
@@ -1417,17 +1549,50 @@ private fun AppListItem(
 				interactionSource = interactionSource,
 				indication = null,
 				onClick = {
-					haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-					showActionsSheet = true
+					if (isSelectionMode) {
+						if (isSelectable) {
+							haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+							onToggleSelection?.invoke()
+						}
+					} else {
+						haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+						showActionsSheet = true
+					}
 				},
 				onLongClick = {
 					haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-					showActionsSheet = true
-				}
+					if (isSelectable) {
+						if (isSelectionMode) {
+							onToggleSelection?.invoke()
+						} else {
+							onStartSelection?.invoke()
+						}
+					} else {
+						showActionsSheet = true
+					}
+				},
+				onLongClickLabel = if (isSelectable) selectActionLabel else null
 			)
+			.semantics {
+				if (isSelectable) {
+					customActions = listOf(
+						CustomAccessibilityAction(selectActionLabel) {
+							if (isSelectionMode) onToggleSelection?.invoke() else onStartSelection?.invoke()
+							true
+						}
+					)
+				}
+				if (isSelectionMode && isSelectable) {
+					selected = isSelected
+				}
+			}
 			.animateContentSize(animationSpec = ApkUpTheme.motion.defaultSpatialSpec()),
 		shape = cardShape,
-		color = MaterialTheme.colorScheme.surfaceContainerLow,
+		color = if (isSelected) {
+			MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+		} else {
+			MaterialTheme.colorScheme.surfaceContainerLow
+		},
 		border = cardBorder
 	) {
 		Column(
@@ -1441,15 +1606,45 @@ private fun AppListItem(
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(12.dp)
 			) {
-				// 46dp App-Icon
-				Box(
-					modifier = Modifier
-						.size(46.dp)
-						.clip(RoundedCornerShape(13.dp))
-						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-					contentAlignment = Alignment.Center
-				) {
-					LoadingImageApp(app.packageName, Modifier.fillMaxSize())
+				// 46dp App-Icon + Selection Indicator
+				Box(modifier = Modifier.size(46.dp)) {
+					Box(
+						modifier = Modifier
+							.fillMaxSize()
+							.clip(RoundedCornerShape(13.dp))
+							.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+						contentAlignment = Alignment.Center
+					) {
+						LoadingImageApp(app.packageName, Modifier.fillMaxSize())
+					}
+					if (isSelected) {
+						Surface(
+							shape = CircleShape,
+							color = MaterialTheme.colorScheme.primary,
+							border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.surface),
+							modifier = Modifier
+								.align(Alignment.BottomEnd)
+								.size(20.dp)
+						) {
+							Box(contentAlignment = Alignment.Center) {
+								Icon(
+									imageVector = Icons.Filled.Check,
+									contentDescription = null,
+									tint = MaterialTheme.colorScheme.onPrimary,
+									modifier = Modifier.size(12.dp)
+								)
+							}
+						}
+					} else if (isSelectionMode && isSelectable) {
+						Box(
+							modifier = Modifier
+								.align(Alignment.BottomEnd)
+								.size(20.dp)
+								.clip(CircleShape)
+								.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+								.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+						)
+					}
 				}
 
 				// Flexible Middle Content
@@ -1518,18 +1713,22 @@ private fun AppListItem(
 							subFilter = resolvedSourceSubFilter,
 							origin = app.installOrigin,
 							hasManualOverride = hasManualSourceOverride,
-							onClick = resolveAppBadgeClickAction(
-								subFilter = resolvedSourceSubFilter,
-								origin = app.installOrigin,
-								hasRepoBinding = repoBinding != null,
-								onOpenLinkRepo = {
-									returnToActionsOnLinkDismiss = false
-									showLinkRepoDialog = true
-								},
-								onOpenFDroidRepos = onOpenFDroidRepos,
-								onOpenApkMirrorSettings = onOpenApkMirrorSettings,
-								onOpenPinSource = onOpenPinSource
-							)
+							onClick = if (isSelectionMode) {
+								null
+							} else {
+								resolveAppBadgeClickAction(
+									subFilter = resolvedSourceSubFilter,
+									origin = app.installOrigin,
+									hasRepoBinding = repoBinding != null,
+									onOpenLinkRepo = {
+										returnToActionsOnLinkDismiss = false
+										showLinkRepoDialog = true
+									},
+									onOpenFDroidRepos = onOpenFDroidRepos,
+									onOpenApkMirrorSettings = onOpenApkMirrorSettings,
+									onOpenPinSource = onOpenPinSource
+								)
+							}
 						)
 					}
 					if (pinnedSourceKey != null) {
@@ -1558,7 +1757,7 @@ private fun AppListItem(
 			}
 
 			// Right Actions: Relative Date + Quick Launch Button + 3-Dots Menu (in Standard mode)
-			if (!isAccessibleUi) {
+			if (!isAccessibleUi && !isSelectionMode) {
 				Column(
 					horizontalAlignment = Alignment.End,
 					verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1580,7 +1779,6 @@ private fun AppListItem(
 						verticalAlignment = Alignment.CenterVertically,
 						horizontalArrangement = Arrangement.spacedBy(4.dp)
 					) {
-						val appDisplayName = app.name.ifBlank { app.packageName }
 						Box(
 							modifier = Modifier
 								.minimumInteractiveComponentSize()
@@ -1603,48 +1801,80 @@ private fun AppListItem(
 			}
 			}
 			if (isAccessibleUi) {
-				val appDisplayName = app.name.ifBlank { app.packageName }
 				val launchActionText = stringResource(R.string.apps_launch_action)
 				val optionsActionText = stringResource(R.string.a11y_options_action)
-				Row(
-					modifier = Modifier.fillMaxWidth(),
-					horizontalArrangement = Arrangement.spacedBy(8.dp),
-					verticalAlignment = Alignment.CenterVertically
-				) {
-					if (!app.isWatchedOnly) {
-						FilledTonalButton(
-							onClick = { launchAppOrSettings(context, app.packageName) },
+				if (isSelectionMode && isSelectable) {
+					FilledTonalButton(
+						onClick = { onToggleSelection?.invoke() },
+						shape = CircleShape,
+						modifier = Modifier
+							.fillMaxWidth()
+							.heightIn(min = 48.dp)
+							.semantics {
+								contentDescription = selectActionLabel
+							}
+					) {
+						if (isSelected) {
+							Icon(
+								imageVector = Icons.Rounded.CheckCircle,
+								contentDescription = null,
+								modifier = Modifier.size(18.dp)
+							)
+						} else {
+							Box(
+								modifier = Modifier
+									.size(18.dp)
+									.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+							)
+						}
+						Spacer(Modifier.width(8.dp))
+						Text(
+							text = stringResource(if (isSelected) R.string.a11y_selected_label else R.string.updates_select_action),
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis
+						)
+					}
+				} else if (!isSelectionMode) {
+					Row(
+						modifier = Modifier.fillMaxWidth(),
+						horizontalArrangement = Arrangement.spacedBy(8.dp),
+						verticalAlignment = Alignment.CenterVertically
+					) {
+						if (!app.isWatchedOnly) {
+							FilledTonalButton(
+								onClick = { launchAppOrSettings(context, app.packageName) },
+								shape = CircleShape,
+								modifier = Modifier
+									.weight(1f)
+									.heightIn(min = 48.dp)
+									.semantics {
+										contentDescription = "$launchActionText $appDisplayName"
+									}
+							) {
+								Text(
+									text = launchActionText,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis
+								)
+							}
+						}
+						androidx.compose.material3.OutlinedButton(
+							onClick = { showActionsSheet = true },
 							shape = CircleShape,
+							border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
 							modifier = Modifier
 								.weight(1f)
 								.heightIn(min = 48.dp)
 								.semantics {
-									contentDescription = "$launchActionText $appDisplayName"
+									contentDescription = "$optionsActionText $appDisplayName"
 								}
 						) {
 							Text(
-								text = launchActionText,
+								text = optionsActionText,
 								maxLines = 1,
 								overflow = TextOverflow.Ellipsis
 							)
 						}
-					}
-					androidx.compose.material3.OutlinedButton(
-						onClick = { showActionsSheet = true },
-						shape = CircleShape,
-						border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-						modifier = Modifier
-							.weight(1f)
-							.heightIn(min = 48.dp)
-							.semantics {
-								contentDescription = "$optionsActionText $appDisplayName"
-							}
-					) {
-						Text(
-							text = optionsActionText,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis
-						)
 					}
 				}
 			}
@@ -1703,11 +1933,21 @@ private fun AppGridItem(
 	onOpenFDroidRepos: () -> Unit = {},
 	onOpenApkMirrorSettings: () -> Unit = {},
 	repoMappingManager: RepoMappingManager = koinInject(),
+	isSelectionMode: Boolean = false,
+	isSelected: Boolean = false,
+	isSelectable: Boolean = !app.isWatchedOnly,
+	onToggleSelection: (() -> Unit)? = null,
+	onStartSelection: (() -> Unit)? = null,
 	onIgnore: (String) -> Unit,
 	onRemoveWatched: ((String) -> Unit)? = null
 ) {
 	val context = LocalContext.current
 	val haptics = LocalHapticFeedback.current
+	val appDisplayName = app.name.ifBlank { app.packageName }
+	val selectActionLabel = stringResource(
+		if (isSelected) R.string.a11y_deselect_item else R.string.a11y_select_item,
+		appDisplayName
+	)
 	var showActionsSheet by remember { mutableStateOf(false) }
 	var showLinkRepoDialog by remember { mutableStateOf(false) }
 	var returnToActionsOnLinkDismiss by remember { mutableStateOf(false) }
@@ -1717,11 +1957,15 @@ private fun AppGridItem(
 	val interactionSource = remember { MutableInteractionSource() }
 	val isPressed by interactionSource.collectIsPressedAsState()
 	val isFocused by interactionSource.collectIsFocusedAsState()
-	val cardBorder = rememberRepoLinkGlowBorder(
-		repoBinding = repoBinding,
-		isDialogOpen = showLinkRepoDialog,
-		isFocused = isFocused
-	)
+	val cardBorder = if (isSelected) {
+		BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+	} else {
+		rememberRepoLinkGlowBorder(
+			repoBinding = repoBinding,
+			isDialogOpen = showLinkRepoDialog,
+			isFocused = isFocused
+		)
+	}
 	val scale by animateFloatAsState(
 		targetValue = if (isPressed && !ApkUpTheme.isReducedMotion) 0.97f else 1f,
 		animationSpec = ApkUpTheme.motion.fastSpatialSpec(),
@@ -1741,17 +1985,50 @@ private fun AppGridItem(
 				interactionSource = interactionSource,
 				indication = null,
 				onClick = {
-					haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-					showActionsSheet = true
+					if (isSelectionMode) {
+						if (isSelectable) {
+							haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+							onToggleSelection?.invoke()
+						}
+					} else {
+						haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+						showActionsSheet = true
+					}
 				},
 				onLongClick = {
 					haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-					showActionsSheet = true
-				}
+					if (isSelectable) {
+						if (isSelectionMode) {
+							onToggleSelection?.invoke()
+						} else {
+							onStartSelection?.invoke()
+						}
+					} else {
+						showActionsSheet = true
+					}
+				},
+				onLongClickLabel = if (isSelectable) selectActionLabel else null
 			)
+			.semantics {
+				if (isSelectable) {
+					customActions = listOf(
+						CustomAccessibilityAction(selectActionLabel) {
+							if (isSelectionMode) onToggleSelection?.invoke() else onStartSelection?.invoke()
+							true
+						}
+					)
+				}
+				if (isSelectionMode && isSelectable) {
+					selected = isSelected
+				}
+			}
 			.animateContentSize(animationSpec = ApkUpTheme.motion.defaultSpatialSpec()),
 		shape = cardShape,
-		color = MaterialTheme.colorScheme.surfaceContainerLow,
+		color = if (isSelected) {
+			MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+		} else {
+			MaterialTheme.colorScheme.surfaceContainerLow
+		},
 		border = cardBorder
 	) {
 		Column(
@@ -1760,47 +2037,78 @@ private fun AppGridItem(
 				.padding(if (enlargedTouchTargets) 10.dp else 12.dp),
 			verticalArrangement = Arrangement.spacedBy(8.dp)
 		) {
-			// Top Row: App Icon + Launch Button + Menu
+			// Top Row: App Icon + Selection Indicator / Menu
 			Row(
 				modifier = Modifier.fillMaxWidth(),
 				horizontalArrangement = Arrangement.SpaceBetween,
 				verticalAlignment = Alignment.Top
 			) {
-				Box(
-					modifier = Modifier
-						.size(if (enlargedTouchTargets) 40.dp else 44.dp)
-						.clip(RoundedCornerShape(12.dp))
-						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-					contentAlignment = Alignment.Center
-				) {
-					LoadingImageApp(app.packageName, Modifier.fillMaxSize())
-				}
-				Row(
-					horizontalArrangement = Arrangement.spacedBy(if (enlargedTouchTargets) 0.dp else 2.dp),
-					verticalAlignment = Alignment.CenterVertically
-				) {
-					val appDisplayName = app.name.ifBlank { app.packageName }
+				Box(modifier = Modifier.size(if (enlargedTouchTargets) 40.dp else 44.dp)) {
 					Box(
-						modifier = (if (enlargedTouchTargets) Modifier.minimumInteractiveComponentSize() else Modifier)
-							.clip(CircleShape)
-							.clickable(
-								role = Role.Button,
-								onClick = { showActionsSheet = true }
-							),
+						modifier = Modifier
+							.fillMaxSize()
+							.clip(RoundedCornerShape(12.dp))
+							.background(MaterialTheme.colorScheme.surfaceContainerHigh),
 						contentAlignment = Alignment.Center
 					) {
+						LoadingImageApp(app.packageName, Modifier.fillMaxSize())
+					}
+					if (isSelected) {
 						Surface(
 							shape = CircleShape,
-							color = Color.Transparent,
-							modifier = Modifier.size(28.dp)
+							color = MaterialTheme.colorScheme.primary,
+							border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.surface),
+							modifier = Modifier
+								.align(Alignment.BottomEnd)
+								.size(18.dp)
 						) {
 							Box(contentAlignment = Alignment.Center) {
 								Icon(
-									imageVector = Icons.Rounded.MoreVert,
-									contentDescription = "${stringResource(R.string.updates_detail_view)} $appDisplayName",
-									tint = MaterialTheme.colorScheme.onSurfaceVariant,
-									modifier = Modifier.size(18.dp)
+									imageVector = Icons.Filled.Check,
+									contentDescription = null,
+									tint = MaterialTheme.colorScheme.onPrimary,
+									modifier = Modifier.size(11.dp)
 								)
+							}
+						}
+					} else if (isSelectionMode && isSelectable) {
+						Box(
+							modifier = Modifier
+								.align(Alignment.BottomEnd)
+								.size(18.dp)
+								.clip(CircleShape)
+								.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+								.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+						)
+					}
+				}
+				if (!isSelectionMode) {
+					Row(
+						horizontalArrangement = Arrangement.spacedBy(if (enlargedTouchTargets) 0.dp else 2.dp),
+						verticalAlignment = Alignment.CenterVertically
+					) {
+						Box(
+							modifier = (if (enlargedTouchTargets) Modifier.minimumInteractiveComponentSize() else Modifier)
+								.clip(CircleShape)
+								.clickable(
+									role = Role.Button,
+									onClick = { showActionsSheet = true }
+								),
+							contentAlignment = Alignment.Center
+						) {
+							Surface(
+								shape = CircleShape,
+								color = Color.Transparent,
+								modifier = Modifier.size(28.dp)
+							) {
+								Box(contentAlignment = Alignment.Center) {
+									Icon(
+										imageVector = Icons.Rounded.MoreVert,
+										contentDescription = "${stringResource(R.string.updates_detail_view)} $appDisplayName",
+										tint = MaterialTheme.colorScheme.onSurfaceVariant,
+										modifier = Modifier.size(18.dp)
+									)
+								}
 							}
 						}
 					}
@@ -1884,18 +2192,22 @@ private fun AppGridItem(
 							origin = app.installOrigin,
 							hasManualOverride = hasManualSourceOverride,
 							compact = true,
-							onClick = resolveAppBadgeClickAction(
-								subFilter = resolvedSourceSubFilter,
-								origin = app.installOrigin,
-								hasRepoBinding = repoBinding != null,
-								onOpenLinkRepo = {
-									returnToActionsOnLinkDismiss = false
-									showLinkRepoDialog = true
-								},
-								onOpenFDroidRepos = onOpenFDroidRepos,
-								onOpenApkMirrorSettings = onOpenApkMirrorSettings,
-								onOpenPinSource = onOpenPinSource
-							)
+							onClick = if (isSelectionMode) {
+								null
+							} else {
+								resolveAppBadgeClickAction(
+									subFilter = resolvedSourceSubFilter,
+									origin = app.installOrigin,
+									hasRepoBinding = repoBinding != null,
+									onOpenLinkRepo = {
+										returnToActionsOnLinkDismiss = false
+										showLinkRepoDialog = true
+									},
+									onOpenFDroidRepos = onOpenFDroidRepos,
+									onOpenApkMirrorSettings = onOpenApkMirrorSettings,
+									onOpenPinSource = onOpenPinSource
+								)
+							}
 						)
 						if (pinnedSourceKey != null) {
 							Icon(
@@ -3247,6 +3559,14 @@ fun AppsScreenLoading() = Column(Modifier.fillMaxSize()) {
 @Composable
 fun AppsTopBar(
 	totalCount: Int? = null,
+	isSelectionMode: Boolean = false,
+	selectedCount: Int = 0,
+	allSelectableSelected: Boolean = false,
+	bulkIgnoreAction: BulkIgnoreAction = BulkIgnoreAction.IGNORE,
+	onStartSelectionMode: (() -> Unit)? = null,
+	onClearSelection: (() -> Unit)? = null,
+	onToggleSelectAll: (() -> Unit)? = null,
+	onBulkIgnoreAction: (() -> Unit)? = null,
 	searchExpanded: Boolean = false,
 	onToggleSearch: (() -> Unit)? = null,
 	onAddWatchApp: (() -> Unit)? = null,
@@ -3256,10 +3576,83 @@ fun AppsTopBar(
 	onSortOrderChange: ((AppsSortOrder) -> Unit)? = null,
 	onRefresh: (() -> Unit)? = null
 ) {
+	if (isSelectionMode) {
+		TopAppBar(
+			title = {
+				Text(
+					text = stringResource(R.string.updates_selected_count, selectedCount),
+					style = MaterialTheme.typography.titleLarge,
+					fontWeight = FontWeight.Bold,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis
+				)
+			},
+			colors = TopAppBarDefaults.topAppBarColors(
+				containerColor = MaterialTheme.colorScheme.surfaceContainer,
+				scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+			),
+			navigationIcon = {
+				IconButton(
+					onClick = { onClearSelection?.invoke() },
+					modifier = Modifier.minimumInteractiveComponentSize()
+				) {
+					Icon(
+						imageVector = Icons.Filled.Close,
+						contentDescription = stringResource(R.string.updates_clear_selection)
+					)
+				}
+			},
+			actions = {
+				if (onToggleSelectAll != null) {
+					TextButton(onClick = onToggleSelectAll) {
+						Text(
+							text = stringResource(
+								if (allSelectableSelected) R.string.updates_deselect_all else R.string.updates_select_all
+							),
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.SemiBold
+						)
+					}
+				}
+				Button(
+					onClick = { onBulkIgnoreAction?.invoke() },
+					enabled = selectedCount > 0 && onBulkIgnoreAction != null,
+					shape = CircleShape,
+					contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+					modifier = Modifier.padding(end = 6.dp)
+				) {
+					Icon(
+						painter = painterResource(
+							if (bulkIgnoreAction == BulkIgnoreAction.IGNORE) R.drawable.ic_visible_off else R.drawable.ic_visible
+						),
+						contentDescription = null,
+						modifier = Modifier.size(16.dp)
+					)
+					Spacer(Modifier.width(5.dp))
+					Text(
+						text = stringResource(
+							if (bulkIgnoreAction == BulkIgnoreAction.IGNORE) {
+								R.string.apps_bulk_ignore_selected
+							} else {
+								R.string.apps_bulk_unignore_selected
+							},
+							selectedCount
+						),
+						style = MaterialTheme.typography.labelMedium,
+						fontWeight = FontWeight.Bold,
+						maxLines = 1
+					)
+				}
+			},
+			windowInsets = WindowInsets(0)
+		)
+		return
+	}
+
 	val configuration = LocalConfiguration.current
 	val collapseSecondaryActions =
 		(configuration.screenWidthDp < 420 || configuration.fontScale >= 1.15f) &&
-			(onShareApps != null || onAddWatchApp != null) &&
+			(onShareApps != null || onAddWatchApp != null || onStartSelectionMode != null) &&
 			onRefresh != null
 
 	TopAppBar(
@@ -3303,6 +3696,18 @@ fun AppsTopBar(
 		windowInsets = WindowInsets(0),
 		actions = {
 			if (!collapseSecondaryActions) {
+				if (onStartSelectionMode != null) {
+					IconButton(
+						onClick = onStartSelectionMode,
+						modifier = Modifier.minimumInteractiveComponentSize()
+					) {
+						Icon(
+							imageVector = Icons.Rounded.CheckCircle,
+							contentDescription = stringResource(R.string.updates_select_action),
+							tint = MaterialTheme.colorScheme.onSurfaceVariant
+						)
+					}
+				}
 				if (onShareApps != null) {
 					IconButton(onClick = onShareApps) {
 						Icon(
@@ -3414,6 +3819,22 @@ fun AppsTopBar(
 						shape = RoundedCornerShape(18.dp),
 						containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
 					) {
+						if (onStartSelectionMode != null) {
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.updates_select_action)) },
+								leadingIcon = {
+									Icon(
+										imageVector = Icons.Rounded.CheckCircle,
+										contentDescription = null,
+										tint = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								},
+								onClick = {
+									overflowExpanded = false
+									onStartSelectionMode()
+								}
+							)
+						}
 						if (onAddWatchApp != null) {
 							DropdownMenuItem(
 								text = { Text(stringResource(R.string.apps_watch_add_action)) },

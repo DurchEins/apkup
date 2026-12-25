@@ -476,4 +476,23 @@ class BackupRestoreTest {
         assertEquals(1024, viewModel.getRollbackMaxBudgetMb())
         assertEquals(14, viewModel.getRollbackMaxAgeDays())
     }
+
+    @Test
+    fun backupExportAndImportPreservesThreeHourBackgroundInterval() {
+        val storage = InMemoryPrefsBackend()
+        val prefs = Prefs(storage)
+        val viewModel = SettingsViewModel(prefs = prefs)
+
+        viewModel.setBackgroundCheckIntervalHours(3)
+        assertEquals(3, viewModel.getBackgroundCheckIntervalHours())
+
+        val exportedJson = viewModel.exportBackupJson()
+        assertTrue(exportedJson.contains("\"backgroundCheckIntervalHours\": 3"))
+
+        viewModel.setBackgroundCheckIntervalHours(24)
+        assertEquals(24, viewModel.getBackgroundCheckIntervalHours())
+
+        assertTrue(viewModel.importBackupJson(exportedJson))
+        assertEquals(3, viewModel.getBackgroundCheckIntervalHours())
+    }
 }
