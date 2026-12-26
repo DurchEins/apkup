@@ -82,25 +82,28 @@ class ApkMirrorRepository(
             return@flow
         }
 
-        val (preReleasePackages, stablePackages) = packageNames.partition { pkg ->
-            preReleasePolicy.shouldAllowPreReleases(pkg)
+        val packagesByExclude = packageNames.groupBy { pkg ->
+            preReleasePolicy.apkMirrorExcludeChannels(pkg)
         }
         val requestBatches = buildList {
-            stablePackages.chunked(APKMIRROR_REQUEST_BATCH_SIZE).forEach { chunk ->
-                add(ApkMirrorRequestBatch(chunk, STABLE_EXCLUDE))
-            }
-            preReleasePackages.chunked(APKMIRROR_REQUEST_BATCH_SIZE).forEach { chunk ->
-                add(ApkMirrorRequestBatch(chunk, emptyList()))
+            packagesByExclude.forEach { (exclude, packages) ->
+                packages.chunked(APKMIRROR_REQUEST_BATCH_SIZE).forEach { chunk ->
+                    add(ApkMirrorRequestBatch(chunk, exclude))
+                }
             }
         }
 
         val failureSummaries = ConcurrentLinkedQueue<String>()
         val apiBlockedOrUnauthorized = AtomicBoolean(false)
         if (BuildConfig.DEBUG) {
+            val groupSummary = packagesByExclude.entries.joinToString(", ") { (exclude, packages) ->
+                val label = if (exclude.isEmpty()) "none" else exclude.joinToString("+")
+                "exclude[$label]=${packages.size}"
+            }
             Log.d(
                 "ApkMirrorRepository",
                 "Checking ${packageNames.size} installed apps in ${requestBatches.size} request batches " +
-                    "(stable=${stablePackages.size}, prerelease=${preReleasePackages.size}, up to $APKMIRROR_REQUEST_CONCURRENCY concurrent)"
+                    "($groupSummary, up to $APKMIRROR_REQUEST_CONCURRENCY concurrent)"
             )
         }
         val result = requestConcurrentBatches(
@@ -416,7 +419,6 @@ class ApkMirrorRepository(
     private fun filterMinApi(apk: AppExistsResponseApk) = supportsMinApi(apk.minapi, api)
 
     companion object {
-        private val STABLE_EXCLUDE = listOf("alpha", "beta")
         private val VERSION_SUFFIX_REGEX = Regex(
             """\s([0-9][0-9A-Za-z._+-]*(?:\s+(?:alpha|beta|rc|dev|preview|canary|nightly)(?:\s*[0-9]+)?)*)$""",
             RegexOption.IGNORE_CASE

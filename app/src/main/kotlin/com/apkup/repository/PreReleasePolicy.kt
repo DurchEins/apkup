@@ -1,6 +1,7 @@
 package com.apkup.repository
 
 import com.apkup.data.repomapping.ReleaseAssetFilter
+import com.apkup.data.ui.PreReleaseOverride
 import com.apkup.prefs.Prefs
 import java.util.Locale
 
@@ -14,6 +15,29 @@ class PreReleasePolicy(
 
     fun shouldAllowPreReleases(packageName: String): Boolean =
         prefs?.shouldAllowPreReleases(packageName) ?: false
+
+    fun apkMirrorExcludeChannels(packageName: String): List<String> {
+        val activePrefs = prefs ?: return STABLE_APKMIRROR_EXCLUDE
+        val pkg = packageName.trim()
+        if (pkg.isNotBlank()) {
+            when (activePrefs.readAppPreReleaseOverridesSafe()[pkg]) {
+                PreReleaseOverride.ALLOW -> return emptyList()
+                PreReleaseOverride.BLOCK -> return STABLE_APKMIRROR_EXCLUDE
+            }
+        }
+        if (!activePrefs.shouldAllowPreReleases(packageName)) {
+            return STABLE_APKMIRROR_EXCLUDE
+        }
+        val allowedChannels = activePrefs.readAllowedPreReleaseChannelsSafe()
+        return buildList(2) {
+            if (ReleaseAssetFilter.PreReleaseChannel.ALPHA !in allowedChannels) {
+                add("alpha")
+            }
+            if (ReleaseAssetFilter.PreReleaseChannel.BETA !in allowedChannels) {
+                add("beta")
+            }
+        }
+    }
 
     fun isCandidateAllowed(
         packageName: String,
@@ -45,6 +69,7 @@ class PreReleasePolicy(
     }
 
     companion object {
+        private val STABLE_APKMIRROR_EXCLUDE = listOf("alpha", "beta")
         private val STABLE_CHANNEL_NAMES = setOf("stable", "default", "production", "release")
 
         @Suppress("USELESS_CAST")
