@@ -1,12 +1,16 @@
 package com.apkup.util
 
 import android.content.ContextWrapper
+import androidx.lifecycle.viewModelScope
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.viewmodel.SettingsViewModel
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -255,6 +259,9 @@ class RollbackBackupManagerTest {
             assertTrue("applyRollbackRetentionNow callback should complete", latch.await(5, TimeUnit.SECONDS))
             assertEquals(1 to 2500L, observed.get())
             assertEquals("SettingsViewModel.applyRollbackRetentionNow must perform at most 1 scan", 1, scanCount.get())
+            runBlocking {
+                vm.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
+            }
         } finally {
             Dispatchers.resetMain()
         }

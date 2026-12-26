@@ -37,8 +37,12 @@ import com.apkup.viewmodel.AppsViewModel
 import com.apkup.viewmodel.SettingsViewModel
 import com.apkup.worker.DownloadCoordinator
 import com.google.gson.Gson
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
@@ -73,6 +77,7 @@ class MergeSeamRemediationTest {
     val tempFolder = TemporaryFolder()
 
     private val gson = Gson()
+    private val viewModelsToClear = mutableListOf<ViewModel>()
 
     @Before
     fun setUp() {
@@ -81,6 +86,10 @@ class MergeSeamRemediationTest {
 
     @After
     fun tearDown() {
+        runBlocking {
+            viewModelsToClear.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
+        viewModelsToClear.clear()
         Dispatchers.resetMain()
     }
 
@@ -498,7 +507,7 @@ class MergeSeamRemediationTest {
     fun `SettingsViewModel importBackupJson strips SSRF HTTP and invalid customFDroidRepos and traversal customRepoBindings`() {
         val prefs = Prefs(InMemoryPrefsBackend())
         val manager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
-        val vm = SettingsViewModel(prefs = prefs, repoMappingManager = manager)
+        val vm = SettingsViewModel(prefs = prefs, repoMappingManager = manager).also { viewModelsToClear += it }
         val validFp = FDroidRepoConfig.MICROG_FINGERPRINT
         val overlongRegex = "a".repeat(300)
 
@@ -536,7 +545,7 @@ class MergeSeamRemediationTest {
     fun `AppsViewModel addWatchedApp enforces ApkIntegrityVerifier isValidPackageName`() {
         val prefs = Prefs(InMemoryPrefsBackend())
         val appsRepo = AppsRepository(context = ContextWrapper(null), prefs = prefs)
-        val vm = AppsViewModel(repository = appsRepo, prefs = prefs, badger = Badger())
+        val vm = AppsViewModel(repository = appsRepo, prefs = prefs, badger = Badger()).also { viewModelsToClear += it }
 
         assertFalse(vm.addWatchedApp("../traversal.pkg", "Bad"))
         assertFalse(vm.addWatchedApp("123.invalid.start", "Bad"))

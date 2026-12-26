@@ -32,9 +32,13 @@ import com.apkup.service.ApkMirrorService
 import com.apkup.util.play.PlayHttpClient
 import com.apkup.viewmodel.UpdatesViewModel
 import com.google.gson.Gson
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -65,6 +69,7 @@ class PackageCapabilitiesPrecomputeTest {
 	val tempFolder = TemporaryFolder()
 
 	private val testDispatcher = UnconfinedTestDispatcher()
+	private val viewModelsToClear = mutableListOf<ViewModel>()
 
 	@Before
 	fun setUp() {
@@ -73,6 +78,10 @@ class PackageCapabilitiesPrecomputeTest {
 
 	@After
 	fun tearDown() {
+		runBlocking {
+			viewModelsToClear.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+		}
+		viewModelsToClear.clear()
 		Dispatchers.resetMain()
 	}
 
@@ -511,7 +520,7 @@ class PackageCapabilitiesPrecomputeTest {
 			snackBar = SnackBar(),
 			stringer = Stringer(context),
 			context = context
-		)
+		).also { viewModelsToClear += it }
 
 		val fakeMainExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "fake-main-thread") }
 		val fakeMainDispatcher = fakeMainExecutor.asCoroutineDispatcher()

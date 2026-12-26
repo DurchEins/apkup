@@ -37,10 +37,14 @@ import com.apkup.util.play.PlayHttpClient
 import com.apkup.viewmodel.MainViewModel
 import com.apkup.viewmodel.SettingsViewModel
 import com.apkup.viewmodel.UpdatesViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.apkup.viewmodel.resolveInstallFailureSnackMessageRes
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -76,6 +80,8 @@ class GuidedInstallSetupAndErrorRecoveryTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
+    private val viewModelsToClear = mutableListOf<ViewModel>()
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -83,6 +89,10 @@ class GuidedInstallSetupAndErrorRecoveryTest {
 
     @After
     fun tearDown() {
+        runBlocking {
+            viewModelsToClear.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
+        viewModelsToClear.clear()
         Dispatchers.resetMain()
     }
 
@@ -160,7 +170,7 @@ class GuidedInstallSetupAndErrorRecoveryTest {
             stringer = Stringer(fakeContext),
             installLog = InstallLog(),
             context = fakeContext
-        )
+        ).also { viewModelsToClear += it }
     }
 
     // -------------------------------------------------------------------------
@@ -434,7 +444,7 @@ class GuidedInstallSetupAndErrorRecoveryTest {
             prefs = prefs,
             rootInstallerOverride = rootInstaller
         )
-        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller)
+        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller).also { viewModelsToClear += it }
 
         vm.refreshRootStatus(interactive = true)
         assertTrue("Probe should start on IO", probeStarted.await(5, TimeUnit.SECONDS))
@@ -482,7 +492,7 @@ class GuidedInstallSetupAndErrorRecoveryTest {
             prefs = prefs,
             shizukuBridgeOverride = bridge
         )
-        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller)
+        val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller).also { viewModelsToClear += it }
 
         vm.setUseShizukuInstaller(true)
         assertTrue(vm.showShizukuSetupSheet().value)
