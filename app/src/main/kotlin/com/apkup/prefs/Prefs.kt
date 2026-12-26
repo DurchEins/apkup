@@ -805,7 +805,15 @@ class Prefs(
     }
 
     fun readUpdateHistorySafe(): List<UpdateHistoryEntry> = synchronized(lock) {
-        runCatching { updateHistoryEntries.get() }.getOrElse {
+        runCatching {
+            updateHistoryEntries.get().map { entry ->
+                if ((entry.whatsNew as String?) == null) {
+                    entry.copy(whatsNew = "")
+                } else {
+                    entry
+                }
+            }
+        }.getOrElse {
             runCatching { updateHistoryEntries.put(emptyList()) }
             emptyList()
         }
@@ -816,22 +824,25 @@ class Prefs(
         maxEntries: Int = MAX_UPDATE_HISTORY_ENTRIES
     ) = synchronized(lock) {
         if (entry.packageName.isBlank()) return@synchronized
+        val sanitizedEntry = entry.copy(
+            whatsNew = com.apkup.util.sanitizeHistoryWhatsNew(entry.safeWhatsNew)
+        )
         val current = readUpdateHistorySafe().toMutableList()
         val duplicateIndex = current.indexOfFirst { existing ->
-            existing.packageName == entry.packageName &&
-                existing.newVersionCode == entry.newVersionCode &&
-                existing.newVersion == entry.newVersion &&
-                abs(existing.installedAtMillis - entry.installedAtMillis) <= DEDUP_WINDOW_MILLIS
+            existing.packageName == sanitizedEntry.packageName &&
+                existing.newVersionCode == sanitizedEntry.newVersionCode &&
+                existing.newVersion == sanitizedEntry.newVersion &&
+                abs(existing.installedAtMillis - sanitizedEntry.installedAtMillis) <= DEDUP_WINDOW_MILLIS
         }
         if (duplicateIndex != -1) {
             return@synchronized
         }
-        current.add(0, entry)
+        current.add(0, sanitizedEntry)
         val trimmed = current.take(maxEntries.coerceAtLeast(1))
         runCatching { updateHistoryEntries.put(trimmed) }
         runCatching { successfulUpdatesCount.put(successfulUpdatesCount.get() + 1) }
         _updateHistoryFlow.updateIfInitialized(trimmed)
-        recordLastInstalledUpdateSource(entry.packageName, entry.sourceName)
+        recordLastInstalledUpdateSource(sanitizedEntry.packageName, sanitizedEntry.sourceName)
     }
 
     fun readLastInstalledUpdateSourcesSafe(): Map<String, String> = synchronized(lock) {
@@ -917,6 +928,7 @@ class Prefs(
     ) = synchronized(lock) {
         val sanitized = entries
             .filter { it.packageName.isNotBlank() }
+            .map { it.copy(whatsNew = com.apkup.util.sanitizeHistoryWhatsNew(it.safeWhatsNew)) }
             .sortedByDescending { it.installedAtMillis }
             .take(maxEntries.coerceAtLeast(1))
         runCatching { updateHistoryEntries.put(sanitized) }

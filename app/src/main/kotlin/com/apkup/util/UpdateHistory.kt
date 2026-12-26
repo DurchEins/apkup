@@ -13,8 +13,24 @@ import com.apkup.data.ui.Link
 import com.apkup.data.ui.PlaySource
 import com.apkup.data.ui.UpdateHistoryEntry
 import com.apkup.data.ui.UpdateInstallMode
+import com.apkup.data.ui.cleanChangelogText
 import com.apkup.data.ui.normalizeVersionString
 import java.net.URLEncoder
+
+internal const val MAX_HISTORY_WHATS_NEW_LENGTH = 2_000
+
+internal fun sanitizeHistoryWhatsNew(
+    raw: String?,
+    maxLength: Int = MAX_HISTORY_WHATS_NEW_LENGTH
+): String {
+    val cleaned = cleanChangelogText(raw).trim()
+    if (cleaned.isEmpty()) return ""
+    val limit = maxLength.coerceAtLeast(1)
+    if (cleaned.length <= limit) return cleaned
+    if (limit == 1) return "…"
+    val candidate = cleaned.substring(0, limit - 1).trimEnd()
+    return "$candidate…"
+}
 
 private val GITHUB_REPO_URL_REGEX = Regex(
     "^https?://(?:www\\.)?github\\.com/([^/]+/[^/#?]+)(?:/|$)",
@@ -171,7 +187,8 @@ internal fun buildUpdateHistoryEntry(
         sourceName = update.source.name,
         installedAtMillis = installedAtMillis,
         installModeName = installMode.name,
-        previousVersionUrl = resolvedPrevUrl
+        previousVersionUrl = resolvedPrevUrl,
+        whatsNew = sanitizeHistoryWhatsNew(update.whatsNew)
     )
 }
 
@@ -267,10 +284,15 @@ internal fun filterUpdateHistoryEntries(
     filterMode: UpdateHistoryFilterMode,
     selectedSourceName: String?,
     hasBackup: (String) -> Boolean,
-    resolveAppName: (UpdateHistoryEntry) -> String = { it.appName }
+    resolveAppName: (UpdateHistoryEntry) -> String = { it.appName },
+    packageNameFilter: String? = null
 ): List<UpdateHistoryEntry> {
+    val trimmedPackageFilter = packageNameFilter?.trim()?.takeIf { it.isNotEmpty() }
     val trimmedQuery = query.trim()
     return entries.filter { entry ->
+        if (trimmedPackageFilter != null && !entry.packageName.equals(trimmedPackageFilter, ignoreCase = true)) {
+            return@filter false
+        }
         if (filterMode == UpdateHistoryFilterMode.WITH_BACKUP && !hasBackup(entry.packageName)) {
             return@filter false
         }
@@ -283,6 +305,7 @@ internal fun filterUpdateHistoryEntries(
             entry.packageName.contains(trimmedQuery, ignoreCase = true) ||
             entry.oldVersion.contains(trimmedQuery, ignoreCase = true) ||
             entry.newVersion.contains(trimmedQuery, ignoreCase = true) ||
-            entry.sourceName.contains(trimmedQuery, ignoreCase = true)
+            entry.sourceName.contains(trimmedQuery, ignoreCase = true) ||
+            entry.safeWhatsNew.contains(trimmedQuery, ignoreCase = true)
     }
 }

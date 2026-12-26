@@ -288,4 +288,157 @@ class UpdateHistoryTest {
         )
         assertEquals(1, com.apkup.widget.countVisibleWidgetUpdates(snapshot, prefs))
     }
+
+    @Test
+    fun `sanitizeHistoryWhatsNew cleans markup and enforces max length limit`() {
+        val raw = "<p>Release 2.0</p><ul><li>Added <b>dark mode</b></li><li>Fixed [bug](https://example.com)</li></ul>"
+        val cleaned = com.apkup.util.sanitizeHistoryWhatsNew(raw)
+        assertEquals("Release 2.0\n• Added dark mode\n• Fixed bug", cleaned)
+        assertEquals("", com.apkup.util.sanitizeHistoryWhatsNew("   \n  "))
+        assertEquals("", com.apkup.util.sanitizeHistoryWhatsNew(null))
+
+        val oversized = "A".repeat(com.apkup.util.MAX_HISTORY_WHATS_NEW_LENGTH + 500)
+        val capped = com.apkup.util.sanitizeHistoryWhatsNew(oversized)
+        assertEquals(com.apkup.util.MAX_HISTORY_WHATS_NEW_LENGTH, capped.length)
+        assertTrue(capped.endsWith("…"))
+    }
+
+    @Test
+    fun `buildUpdateHistoryEntry copies sanitized and length-capped whatsNew from AppUpdate`() {
+        val longNotes = "**Highlights**\n- Improved performance\n" + "x".repeat(2_500)
+        val update = com.apkup.data.ui.AppUpdate(
+            name = "Signal",
+            packageName = "org.thoughtcrime.securesms",
+            version = "7.24.0",
+            oldVersion = "7.23.2",
+            versionCode = 7240L,
+            oldVersionCode = 7232L,
+            source = GitHubSource,
+            link = com.apkup.data.ui.Link.Url("https://github.com/signalapp/Signal-Android/releases/download/v7.24.0/Signal.apk"),
+            whatsNew = longNotes
+        )
+
+        val entry = com.apkup.util.buildUpdateHistoryEntry(
+            update = update,
+            installMode = UpdateInstallMode.MANUAL_SHIZUKU,
+            installedAtMillis = 1_760_000_000_000L
+        )
+        assertTrue(entry.whatsNew.startsWith("Highlights\n• Improved performance\n"))
+        assertTrue(entry.whatsNew.length <= com.apkup.util.MAX_HISTORY_WHATS_NEW_LENGTH)
+        assertTrue(entry.whatsNew.endsWith("…"))
+    }
+
+    @Test
+    fun `Prefs persists whatsNew, enforces length cap, and reads legacy JSON without whatsNew safely`() {
+        val backend = InMemoryPrefsBackend()
+        val legacyJson = """
+            [
+              {
+                "packageName": "com.example.legacy",
+                "appName": "Legacy App",
+                "oldVersion": "1.0.0",
+                "newVersion": "1.1.0",
+                "oldVersionCode": 10,
+                "newVersionCode": 11,
+                "sourceName": "GitHub",
+                "installedAtMillis": 1760000000000,
+                "installModeName": "MANUAL",
+                "previousVersionUrl": "https://github.com/example/legacy/releases?q=1.0.0"
+              }
+            ]
+        """.trimIndent()
+        backend.putString("updateHistoryEntries", legacyJson)
+
+        val prefs = Prefs(backend)
+        val loadedLegacy = prefs.readUpdateHistorySafe()
+        assertEquals(1, loadedLegacy.size)
+        assertEquals("com.example.legacy", loadedLegacy.first().packageName)
+        assertEquals("", loadedLegacy.first().whatsNew)
+        assertEquals("", loadedLegacy.first().safeWhatsNew)
+
+        val oversizedNotes = "Bug fix " + "z".repeat(2_400)
+        prefs.recordUpdateHistory(
+            UpdateHistoryEntry(
+                packageName = "com.example.modern",
+                appName = "Modern App",
+                oldVersion = "2.0",
+                newVersion = "2.1",
+                oldVersionCode = 20L,
+                newVersionCode = 21L,
+                sourceName = GitHubSource.name,
+                installedAtMillis = 1_760_000_060_000L,
+                whatsNew = oversizedNotes
+            )
+        )
+        val updated = prefs.readUpdateHistorySafe()
+        assertEquals(2, updated.size)
+        assertEquals("com.example.modern", updated.first().packageName)
+        assertTrue(updated.first().whatsNew.startsWith("Bug fix "))
+        assertTrue(updated.first().whatsNew.length <= com.apkup.util.MAX_HISTORY_WHATS_NEW_LENGTH)
+        assertTrue(updated.first().whatsNew.endsWith("…"))
+        assertEquals("com.example.legacy", updated[1].packageName)
+    }
+
+    @Test
+    fun `filterUpdateHistoryEntries supports packageNameFilter and searches whatsNew`() {
+        val entries = listOf(
+            UpdateHistoryEntry(
+                packageName = "com.example.alpha",
+                appName = "Alpha Browser",
+                oldVersion = "1.1",
+                newVersion = "1.2",
+                sourceName = "GitHub",
+                installedAtMillis = 3000L,
+                whatsNew = "Added passkey support"
+            ),
+            UpdateHistoryEntry(
+                packageName = "com.example.alpha",
+                appName = "Alpha Browser",
+                oldVersion = "1.0",
+                newVersion = "1.1",
+                sourceName = "FDroid",
+                installedAtMillis = 2000L,
+                whatsNew = "Battery optimization"
+            ),
+            UpdateHistoryEntry(
+                packageName = "com.example.beta",
+                appName = "Beta Notes",
+                oldVersion = "2.0",
+                newVersion = "2.1",
+                sourceName = "GitHub",
+                installedAtMillis = 4000L,
+                whatsNew = "Added passkey support"
+            )
+        )
+
+        val alphaOnly = com.apkup.util.filterUpdateHistoryEntries(
+            entries = entries,
+            query = "",
+            filterMode = com.apkup.util.UpdateHistoryFilterMode.ALL,
+            selectedSourceName = null,
+            hasBackup = { false },
+            packageNameFilter = "COM.EXAMPLE.ALPHA"
+        )
+        assertEquals(listOf("1.2", "1.1"), alphaOnly.map { it.newVersion })
+
+        val alphaByChangelogQuery = com.apkup.util.filterUpdateHistoryEntries(
+            entries = entries,
+            query = "passkey",
+            filterMode = com.apkup.util.UpdateHistoryFilterMode.ALL,
+            selectedSourceName = null,
+            hasBackup = { false },
+            packageNameFilter = "com.example.alpha"
+        )
+        assertEquals(listOf("1.2"), alphaByChangelogQuery.map { it.newVersion })
+
+        val alphaBySource = com.apkup.util.filterUpdateHistoryEntries(
+            entries = entries,
+            query = "",
+            filterMode = com.apkup.util.UpdateHistoryFilterMode.ALL,
+            selectedSourceName = "FDroid",
+            hasBackup = { false },
+            packageNameFilter = "com.example.alpha"
+        )
+        assertEquals(listOf("1.1"), alphaBySource.map { it.newVersion })
+    }
 }

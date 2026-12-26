@@ -1722,7 +1722,8 @@ class SettingsViewModel(
 						newVersion = (entry.newVersion as String?).orEmpty().take(100),
 						sourceName = (entry.sourceName as String?).orEmpty().take(100),
 						installModeName = (entry.installModeName as String?).orEmpty().take(64),
-						previousVersionUrl = safePrevUrl
+						previousVersionUrl = safePrevUrl,
+						whatsNew = com.apkup.util.sanitizeHistoryWhatsNew(entry.safeWhatsNew)
 					)
 				}
 				if (mergeMode) {

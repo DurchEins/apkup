@@ -3,9 +3,15 @@ package com.apkup.ui.component
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -34,7 +40,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
@@ -71,6 +80,11 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,6 +105,7 @@ import com.apkup.data.ui.IzzyOnDroidSource
 import com.apkup.data.ui.PlaySource
 import com.apkup.data.ui.UpdateHistoryEntry
 import com.apkup.data.ui.UpdateInstallMode
+import com.apkup.data.ui.cleanChangelogSpeechText
 import com.apkup.repository.RepoMappingManager
 import com.apkup.util.UpdateHistoryFilterMode
 import com.apkup.util.effectivePreviousVersionUrl
@@ -107,6 +122,8 @@ import java.util.Date
 @Composable
 fun UpdateHistoryBottomSheet(
     onDismiss: () -> Unit,
+    initialPackageName: String? = null,
+    initialAppName: String? = null,
     updatesViewModel: UpdatesViewModel = koinViewModel(),
     repoMappingManager: RepoMappingManager = koinInject(),
     rollbackManager: com.apkup.util.RollbackBackupManager = koinInject()
@@ -135,6 +152,24 @@ fun UpdateHistoryBottomSheet(
     var pendingExportPkg by remember { mutableStateOf<String?>(null) }
     var showExportMenu by remember { mutableStateOf(false) }
 
+    var activePackageFilter by remember(initialPackageName) {
+        mutableStateOf(initialPackageName?.trim()?.takeIf { it.isNotEmpty() })
+    }
+    var searchQuery by remember { mutableStateOf("") }
+    var filterMode by remember { mutableStateOf(UpdateHistoryFilterMode.ALL) }
+    var selectedSourceName by remember { mutableStateOf<String?>(null) }
+
+    val scopedEntries = remember(entries, activePackageFilter) {
+        val pkg = activePackageFilter
+        if (pkg == null) entries else entries.filter { it.packageName.equals(pkg, ignoreCase = true) }
+    }
+    val resolvedFilterAppName = remember(activePackageFilter, initialAppName, scopedEntries) {
+        val pkg = activePackageFilter ?: return@remember ""
+        initialAppName?.takeIf { it.isNotBlank() }
+            ?: scopedEntries.firstOrNull()?.appName?.takeIf { it.isNotBlank() }
+            ?: context.getAppName(pkg).ifBlank { pkg }
+    }
+
     val csvExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
     ) { destUri ->
@@ -143,7 +178,7 @@ fun UpdateHistoryBottomSheet(
                 val ok = withContext(Dispatchers.IO) {
                     runCatching {
                         context.contentResolver.openOutputStream(destUri)?.use { out ->
-                            out.write(com.apkup.util.formatUpdateHistoryCsv(entries).toByteArray(Charsets.UTF_8))
+                            out.write(com.apkup.util.formatUpdateHistoryCsv(scopedEntries).toByteArray(Charsets.UTF_8))
                         } ?: error("Output stream unavailable")
                     }.isSuccess
                 }
@@ -168,7 +203,7 @@ fun UpdateHistoryBottomSheet(
                 val ok = withContext(Dispatchers.IO) {
                     runCatching {
                         context.contentResolver.openOutputStream(destUri)?.use { out ->
-                            out.write(com.apkup.util.formatUpdateHistoryMarkdown(entries).toByteArray(Charsets.UTF_8))
+                            out.write(com.apkup.util.formatUpdateHistoryMarkdown(scopedEntries).toByteArray(Charsets.UTF_8))
                         } ?: error("Output stream unavailable")
                     }.isSuccess
                 }
@@ -184,9 +219,6 @@ fun UpdateHistoryBottomSheet(
             }
         }
     }
-    var searchQuery by remember { mutableStateOf("") }
-    var filterMode by remember { mutableStateOf(UpdateHistoryFilterMode.ALL) }
-    var selectedSourceName by remember { mutableStateOf<String?>(null) }
 
     var backupMetaByPackage by remember {
         mutableStateOf<Map<String, com.apkup.util.RollbackBackupMeta>>(emptyMap())
@@ -195,10 +227,10 @@ fun UpdateHistoryBottomSheet(
         backupMetaByPackage = rollbackManager.listAllBackupsByPackage()
     }
 
-    val availableSources = remember(entries) {
-        entries.map { it.sourceName }.filter { it.isNotBlank() }.distinct()
+    val availableSources = remember(scopedEntries) {
+        scopedEntries.map { it.sourceName }.filter { it.isNotBlank() }.distinct()
     }
-    val filteredEntries = remember(entries, searchQuery, filterMode, selectedSourceName, backupMetaByPackage) {
+    val filteredEntries = remember(entries, activePackageFilter, searchQuery, filterMode, selectedSourceName, backupMetaByPackage) {
         filterUpdateHistoryEntries(
             entries = entries,
             query = searchQuery,
@@ -207,7 +239,8 @@ fun UpdateHistoryBottomSheet(
             hasBackup = { pkg -> backupMetaByPackage.containsKey(pkg) },
             resolveAppName = { entry ->
                 entry.appName.ifBlank { context.getAppName(entry.packageName).ifBlank { entry.packageName } }
-            }
+            },
+            packageNameFilter = activePackageFilter
         )
     }
 
@@ -252,8 +285,16 @@ fun UpdateHistoryBottomSheet(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
             ModalSheetHeader(
-                title = stringResource(R.string.update_history_title),
-                subtitle = stringResource(R.string.update_history_subtitle),
+                title = if (activePackageFilter != null) {
+                    resolvedFilterAppName
+                } else {
+                    stringResource(R.string.update_history_title)
+                },
+                subtitle = if (activePackageFilter != null) {
+                    stringResource(R.string.update_history_app_subtitle)
+                } else {
+                    stringResource(R.string.update_history_subtitle)
+                },
                 subtitleStyle = MaterialTheme.typography.labelMedium,
                 leadingIcon = {
                     Box(
@@ -263,22 +304,27 @@ fun UpdateHistoryBottomSheet(
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.History,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        val pkgFilter = activePackageFilter
+                        if (pkgFilter != null) {
+                            LoadingImageApp(pkgFilter, Modifier.requiredSize(48.dp))
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.History,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 },
-                titleBadge = if (entries.isNotEmpty()) {
+                titleBadge = if (scopedEntries.isNotEmpty()) {
                     {
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
                             Text(
-                                text = entries.size.toString(),
+                                text = scopedEntries.size.toString(),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -287,7 +333,7 @@ fun UpdateHistoryBottomSheet(
                         }
                     }
                 } else null,
-                trailingAction = if (entries.isNotEmpty()) {
+                trailingAction = if (scopedEntries.isNotEmpty()) {
                     {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box {
@@ -309,35 +355,39 @@ fun UpdateHistoryBottomSheet(
                                         text = { Text(stringResource(R.string.history_export_csv)) },
                                         onClick = {
                                             showExportMenu = false
-                                            csvExportLauncher.launch("apkup-history.csv")
+                                            val suffix = activePackageFilter?.let { "-$it" }.orEmpty()
+                                            csvExportLauncher.launch("apkup-history$suffix.csv")
                                         }
                                     )
                                     androidx.compose.material3.DropdownMenuItem(
                                         text = { Text(stringResource(R.string.history_export_markdown)) },
                                         onClick = {
                                             showExportMenu = false
-                                            mdExportLauncher.launch("apkup-history.md")
+                                            val suffix = activePackageFilter?.let { "-$it" }.orEmpty()
+                                            mdExportLauncher.launch("apkup-history$suffix.md")
                                         }
                                     )
                                 }
                             }
-                            TextButton(
-                                onClick = { updatesViewModel.clearUpdateHistory() },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DeleteSweep,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = stringResource(R.string.update_history_clear),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.error
-                                )
+                            if (activePackageFilter == null) {
+                                TextButton(
+                                    onClick = { updatesViewModel.clearUpdateHistory() },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteSweep,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.update_history_clear),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
                             }
                         }
                     }
@@ -403,6 +453,23 @@ fun UpdateHistoryBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (activePackageFilter != null) {
+                        FilterChip(
+                            selected = true,
+                            onClick = {
+                                activePackageFilter = null
+                                selectedSourceName = null
+                            },
+                            label = { Text(stringResource(R.string.update_history_show_all_apps)) },
+                            trailingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        )
+                    }
                     FilterChip(
                         selected = filterMode == UpdateHistoryFilterMode.ALL && selectedSourceName == null,
                         onClick = {
@@ -470,6 +537,9 @@ fun UpdateHistoryBottomSheet(
                                     searchQuery = ""
                                     filterMode = UpdateHistoryFilterMode.ALL
                                     selectedSourceName = null
+                                    if (scopedEntries.isEmpty()) {
+                                        activePackageFilter = null
+                                    }
                                 }
                             ) {
                                 Text(stringResource(R.string.update_history_filter_reset))
@@ -486,7 +556,7 @@ fun UpdateHistoryBottomSheet(
                     itemsIndexed(
                         items = filteredEntries,
                         key = { index, item -> "${item.packageName}_${item.installedAtMillis}_$index" }
-                    ) { _, entry ->
+                    ) { index, entry ->
                         val displayAppName = remember(entry.appName, entry.packageName) {
                             entry.appName.ifBlank {
                                 context.getAppName(entry.packageName).ifBlank { entry.packageName }
@@ -518,7 +588,8 @@ fun UpdateHistoryBottomSheet(
                                     val ext = if (backupMeta.partCount > 1) "apks" else "apk"
                                     exportBackupLauncher.launch("${entry.packageName}-v${backupMeta.versionName}.$ext")
                                 }
-                            } else null
+                            } else null,
+                            defaultExpandChangelog = activePackageFilter != null && index == 0
                         )
                     }
                 }
@@ -772,7 +843,8 @@ private fun UpdateHistoryCard(
     onOpenPreviousVersion: (String) -> Unit,
     backupMeta: com.apkup.util.RollbackBackupMeta? = null,
     onRequestRollback: (() -> Unit)? = null,
-    onExportBackup: (() -> Unit)? = null
+    onExportBackup: (() -> Unit)? = null,
+    defaultExpandChangelog: Boolean = false
 ) {
     val formattedTimestamp = remember(entry.installedAtMillis) {
         if (entry.installedAtMillis > 0L) {
@@ -933,6 +1005,122 @@ private fun UpdateHistoryCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
+                        }
+                    }
+                }
+            }
+
+            val savedChangelog = remember(entry.safeWhatsNew) { entry.safeWhatsNew.trim() }
+            if (savedChangelog.isNotBlank()) {
+                val changelogSpeech = remember(savedChangelog) { cleanChangelogSpeechText(savedChangelog) }
+                var changelogExpanded by remember(entry.packageName, entry.installedAtMillis, defaultExpandChangelog) {
+                    mutableStateOf(defaultExpandChangelog)
+                }
+                val toggleDescription = stringResource(
+                    if (changelogExpanded) {
+                        R.string.update_history_whats_new_collapse
+                    } else {
+                        R.string.update_history_whats_new_expand
+                    }
+                )
+                val isReducedMotion = ApkUpTheme.isReducedMotion
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (isReducedMotion) Modifier else Modifier.animateContentSize())
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            onClick = { changelogExpanded = !changelogExpanded },
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .semantics {
+                                    role = Role.Button
+                                    stateDescription = toggleDescription
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.NewReleases,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.whats_new_title),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (changelogExpanded) {
+                                        Icons.Rounded.ExpandLess
+                                    } else {
+                                        Icons.Rounded.ExpandMore
+                                    },
+                                    contentDescription = toggleDescription,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        if (isReducedMotion) {
+                            if (changelogExpanded) {
+                                Text(
+                                    text = savedChangelog,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                                        .semantics {
+                                            if (changelogSpeech.isNotBlank()) {
+                                                contentDescription = changelogSpeech
+                                            }
+                                        }
+                                )
+                            }
+                        } else {
+                            AnimatedVisibility(
+                                visible = changelogExpanded,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
+                                Text(
+                                    text = savedChangelog,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                                        .semantics {
+                                            if (changelogSpeech.isNotBlank()) {
+                                                contentDescription = changelogSpeech
+                                            }
+                                        }
+                                )
+                            }
                         }
                     }
                 }
