@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -57,6 +58,7 @@ import com.apkup.data.ui.InstallRecoveryAction
 import com.apkup.data.ui.UpdateFailure
 import com.apkup.data.ui.findMatchingUpdate
 import com.apkup.data.ui.resolveDirectRecoveryActions
+import com.apkup.data.ui.resolveFailureGuidanceRes
 import com.apkup.data.ui.resolveWikiUrlForInstallFailure
 import com.apkup.data.ui.shouldShowReportIssueButton
 import com.apkup.ui.theme.ApkUpTheme
@@ -81,6 +83,7 @@ fun InstallFailureDetailsSheet(
 ) {
     val sheetState = rememberExpandedModalSheetState()
     val clipboard = LocalClipboard.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     ApkUpModalBottomSheet(
@@ -109,7 +112,12 @@ fun InstallFailureDetailsSheet(
             displayedUpdates = displayedUpdates,
             allUpdates = allUpdates,
             onCopyDetails = { failure ->
-                val text = buildFailureDiagnosticText(failure)
+                val resolvedFailure = if (failure.userMessage.isNullOrBlank()) {
+                    failure.copy(userMessage = resources.getString(resolveFailureGuidanceRes(failure.reason)))
+                } else {
+                    failure
+                }
+                val text = buildFailureDiagnosticText(resolvedFailure)
                 scope.launch {
                     clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("ApkUp error details", text)))
                 }
@@ -121,12 +129,17 @@ fun InstallFailureDetailsSheet(
             onRetry = onRetry,
             onOpenWiki = onOpenWiki,
             onReportIssue = { failure ->
-                val text = buildFailureDiagnosticText(failure)
+                val resolvedFailure = if (failure.userMessage.isNullOrBlank()) {
+                    failure.copy(userMessage = resources.getString(resolveFailureGuidanceRes(failure.reason)))
+                } else {
+                    failure
+                }
+                val text = buildFailureDiagnosticText(resolvedFailure)
                 scope.launch {
                     clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("ApkUp error details", text)))
                 }
                 onCopiedDetails()
-                onReportIssue(failure)
+                onReportIssue(resolvedFailure)
             },
             onRecoveryAction = onRecoveryAction
         )
@@ -256,20 +269,23 @@ internal fun InstallFailureDetailsSheetContent(
                         )
                     }
 
-                    failure.userMessage?.takeIf { it.isNotBlank() }?.let { msg ->
-                        Text(
-                            text = msg,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    val displayMessage = failure.userMessage?.takeIf { it.isNotBlank() }
+                        ?: stringResource(resolveFailureGuidanceRes(failure.reason))
+                    Text(
+                        text = displayMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
 
                     if (failure.isPermanentSecurityError) {
-                        Text(
-                            text = stringResource(R.string.install_failure_sheet_security_caution),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
+                        val securityCaution = stringResource(R.string.install_failure_sheet_security_caution)
+                        if (displayMessage.trim() != securityCaution.trim()) {
+                            Text(
+                                text = securityCaution,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
                     }
 
                     if (failure.reason == InstallFailureReason.PACKAGE_CONFLICT) {
@@ -281,11 +297,14 @@ internal fun InstallFailureDetailsSheetContent(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        Text(
-                            text = stringResource(R.string.install_failure_sheet_package_conflict_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        val packageConflictHint = stringResource(R.string.install_failure_sheet_package_conflict_hint)
+                        if (displayMessage.trim() != packageConflictHint.trim()) {
+                            Text(
+                                text = packageConflictHint,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     failure.technicalDetail?.takeIf { it.isNotBlank() }?.let { detail ->

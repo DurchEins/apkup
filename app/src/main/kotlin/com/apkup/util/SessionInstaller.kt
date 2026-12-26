@@ -626,6 +626,7 @@ class SessionInstaller internal constructor(
                                 success = false,
                                 id = id,
                                 snack = true,
+                                failureReason = InstallFailureReason.INSTALL_BLOCKED,
                                 packageName = packageName,
                                 technicalDetail = failure.message,
                                 isSelfUpdate = isSelfUpdate
@@ -806,7 +807,14 @@ class SessionInstaller internal constructor(
                     }
                     if (shizukuError is SecurityException) {
                         installLog.emitStatus(
-                            AppInstallStatus(false, id, snack = false, packageName = packageName, technicalDetail = shizukuError.message)
+                            AppInstallStatus(
+                                success = false,
+                                id = id,
+                                snack = false,
+                                failureReason = InstallFailureReason.INSTALL_BLOCKED,
+                                packageName = packageName,
+                                technicalDetail = shizukuError.message
+                            )
                         )
                         return@withLock false
                     }

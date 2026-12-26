@@ -381,13 +381,19 @@ class DownloadCoordinator(
             existing?.failure?.retryCount ?: 0
         }
 
+        val reason = status.failureReason ?: InstallFailureReason.GENERIC
+        val resolvedUserMessage = status.userMessage?.takeIf { it.isNotBlank() }
+            ?: runCatching { stringer.get(resolveFailureGuidanceRes(reason)) }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+
         val failure = UpdateFailure(
             updateId = resolvedUpdateId,
             packageName = resolvedPackage,
             appName = resolvedName,
             sourceName = resolvedSource,
-            reason = status.failureReason ?: InstallFailureReason.GENERIC,
-            userMessage = status.userMessage?.takeIf { it.isNotBlank() },
+            reason = reason,
+            userMessage = resolvedUserMessage,
             technicalDetail = status.technicalDetail?.takeIf { it.isNotBlank() },
             conflictingPackageName = status.conflictingPackageName?.trim()?.takeIf { it.isNotBlank() },
             isSaveOnly = status.isSaveOnly,
