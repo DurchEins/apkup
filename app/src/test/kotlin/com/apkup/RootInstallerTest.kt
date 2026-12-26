@@ -74,7 +74,7 @@ class RootInstallerTest {
 
         assertTrue(result.success)
         assertEquals(4, executor.commands.size)
-        assertTrue(executor.commands[0].contains("pm install-create -r -i com.apkup.debug -S 9"))
+        assertEquals("pm install-create --user 0 -r -i com.apkup.debug -S 9", executor.commands[0])
         assertTrue(executor.commands[1] == "pm install-write -S 4 4242 base.apk -")
         assertTrue(executor.commands[2] == "pm install-write -S 5 4242 split_1.apk -")
         assertTrue(executor.commands[3] == "pm install-commit 4242")
@@ -136,7 +136,134 @@ class RootInstallerTest {
             installerPackageName = "bad_pkg_without_dot"
         )
         assertTrue(badInstallerFlagResult.success)
-        assertEquals("pm install-create -r -S 4", executor.commands.first())
+        assertEquals("pm install-create --user 0 -r -S 4", executor.commands.first())
+    }
+
+    @Test
+    fun executeRootInstallScopesToWorkProfileUserIdsAndPreservesFlags() {
+        for (profileUserId in listOf(0, 10, 11)) {
+            val executor = FakeRootShellExecutor(
+                runHandler = { cmd ->
+                    when {
+                        cmd.startsWith("pm install-create") -> RootCommandOutput(0, "Success: created install session [55]")
+                        cmd == "pm install-commit 55" -> RootCommandOutput(0, "Success")
+                        else -> RootCommandOutput(1, "Unexpected: $cmd")
+                    }
+                }
+            )
+            val installer = RootInstaller(
+                shellExecutor = executor,
+                userIdProvider = { profileUserId }
+            )
+            val result = installer.executeRootInstall(
+                packageName = "com.example.workapp",
+                parts = listOf(InstallPart("base.apk", 6L) { ByteArrayInputStream("WORKOK".toByteArray()) }),
+                installerPackageName = "com.apkup.debug",
+                allowDowngrade = true,
+                bypassLowTargetSdkBlock = true
+            )
+
+            assertTrue("Expected success for user $profileUserId", result.success)
+            assertEquals(
+                "pm install-create --user $profileUserId -r -d --bypass-low-target-sdk-block -i com.apkup.debug -S 6",
+                executor.commands.first()
+            )
+        }
+    }
+
+    @Test
+    fun executeRootInstallAndRollbackRejectNegativeUserIdBeforeShell() {
+        val executor = FakeRootShellExecutor(
+            runHandler = { RootCommandOutput(0, "Success") }
+        )
+        val installer = RootInstaller(
+            shellExecutor = executor,
+            userIdProvider = { -1 }
+        )
+        val parts = listOf(InstallPart("base.apk", 4L) { ByteArrayInputStream("BASE".toByteArray()) })
+
+        val installRes = installer.executeRootInstall("com.example.app", parts)
+        assertFalse(installRes.success)
+        assertTrue(executor.commands.isEmpty())
+
+        val rollbackRes = installer.executeCleanRootRollback("com.example.app", parts)
+        assertFalse(rollbackRes.success)
+        assertTrue(executor.commands.isEmpty())
+    }
+
+    @Test
+    fun executeCleanRootRollbackScopesUninstallAndReinstallToActiveUserProfile() {
+        for (profileUserId in listOf(0, 10, 11)) {
+            val executor = FakeRootShellExecutor(
+                runHandler = { cmd ->
+                    when {
+                        cmd == "pm uninstall --user $profileUserId com.example.rollback" ->
+                            RootCommandOutput(0, "Success")
+                        cmd.startsWith("pm install-create") ->
+                            RootCommandOutput(0, "Success: created install session [88]")
+                        cmd == "pm install-commit 88" ->
+                            RootCommandOutput(0, "Success")
+                        else -> RootCommandOutput(1, "Unexpected: $cmd")
+                    }
+                }
+            )
+            val installer = RootInstaller(
+                shellExecutor = executor,
+                userIdProvider = { profileUserId }
+            )
+            val result = installer.executeCleanRootRollback(
+                packageName = "com.example.rollback",
+                parts = listOf(InstallPart("base.apk", 4L) { ByteArrayInputStream("BACK".toByteArray()) }),
+                installerPackageName = "com.apkup.debug"
+            )
+
+            assertTrue("Expected rollback success for user $profileUserId", result.success)
+            assertEquals(
+                "pm uninstall --user $profileUserId com.example.rollback",
+                executor.commands[0]
+            )
+            assertEquals(
+                "pm install-create --user $profileUserId -r -d -i com.apkup.debug -S 4",
+                executor.commands[1]
+            )
+        }
+    }
+
+    @Test
+    fun executeCleanRootRollbackAbortsWhenScopedUninstallFails() {
+        val executor = FakeRootShellExecutor(
+            runHandler = { cmd ->
+                when (cmd) {
+                    "pm uninstall --user 10 com.example.locked" ->
+                        RootCommandOutput(1, "Failure [DELETE_FAILED_OWNER_BLOCKED]")
+                    else -> RootCommandOutput(0, "Success")
+                }
+            }
+        )
+        val installer = RootInstaller(
+            shellExecutor = executor,
+            userIdProvider = { 10 }
+        )
+        val result = installer.executeCleanRootRollback(
+            packageName = "com.example.locked",
+            parts = listOf(InstallPart("base.apk", 4L) { ByteArrayInputStream("BACK".toByteArray()) })
+        )
+
+        assertFalse(result.success)
+        assertEquals(listOf("pm uninstall --user 10 com.example.locked"), executor.commands)
+    }
+
+    @Test
+    fun executeCleanRootRollbackRejectsInvalidPackageNameBeforeShell() {
+        val executor = FakeRootShellExecutor({ RootCommandOutput(0, "Success") })
+        val installer = RootInstaller(shellExecutor = executor, userIdProvider = { 10 })
+        val result = installer.executeCleanRootRollback(
+            packageName = "com.bad;reboot",
+            parts = listOf(InstallPart("base.apk", 4L) { ByteArrayInputStream("BACK".toByteArray()) })
+        )
+
+        assertFalse(result.success)
+        assertTrue(executor.commands.isEmpty())
     }
 
     @Test

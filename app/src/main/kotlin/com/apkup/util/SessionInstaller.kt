@@ -101,7 +101,8 @@ class SessionInstaller internal constructor(
     private val canRequestPackageInstallsOverride: (() -> Boolean)? = null,
     private val permissionNotificationPosterOverride: ((Int, String) -> Boolean)? = null,
     private val packageInstallerTimeoutMs: Long = 120_000L,
-    private val packageInstallerRunnerOverride: (suspend (Int, String, List<InstallPart>) -> Boolean)? = null
+    private val packageInstallerRunnerOverride: (suspend (Int, String, List<InstallPart>) -> Boolean)? = null,
+    private val userIdProvider: () -> Int = PrivilegedPmCommandBuilder::currentProcessUserId
 ) {
     constructor(
         context: Context,
@@ -355,7 +356,7 @@ class SessionInstaller internal constructor(
     }
 
     private val rootInstaller: RootInstaller by lazy {
-        rootInstallerOverride ?: RootInstaller(context = context)
+        rootInstallerOverride ?: RootInstaller(context = context, userIdProvider = userIdProvider)
     }
 
     /**
@@ -1218,6 +1219,22 @@ class SessionInstaller internal constructor(
         }
     }
 
+    internal fun buildShizukuInstallCreateArgs(
+        packageName: String,
+        totalBytes: Long,
+        installerPackageName: String?,
+        allowDowngrade: Boolean = false,
+        bypassLowTargetSdkBlock: Boolean = false,
+        userId: Int = userIdProvider()
+    ): Array<String> = PrivilegedPmCommandBuilder.buildInstallCreateArgs(
+        userId = userId,
+        totalSizeBytes = totalBytes,
+        installerPackageName = installerPackageName,
+        targetPackageName = packageName,
+        allowDowngrade = allowDowngrade,
+        bypassLowTargetSdkBlock = bypassLowTargetSdkBlock
+    ).toTypedArray()
+
     private fun installWithShizuku(
         id: Int,
         packageName: String,
@@ -1227,6 +1244,10 @@ class SessionInstaller internal constructor(
         val ctx = requireNotNull(context) { "Android Context required for native Shizuku install" }
         if (!ApkIntegrityVerifier.isValidPackageName(packageName)) {
             throw SecurityException("Invalid packageName '$packageName' rejected before Shizuku execution")
+        }
+        val userId = userIdProvider()
+        if (userId < 0) {
+            throw SecurityException("Invalid Android userId '$userId' rejected before Shizuku execution")
         }
         val binder = Shizuku.getBinder() ?: throw IOException("Shizuku binder unavailable")
         val shizukuService = IShizukuService.Stub.asInterface(binder)
@@ -1282,21 +1303,14 @@ class SessionInstaller internal constructor(
             val needsLowTargetBypass = stagedFiles.firstOrNull()?.second?.let { f ->
                 ApkCompatibilityChecker.checkStagedTarget(ctx, f.parentFile ?: f).needsLowTargetSdkBypass
             } ?: false
-            val createArgs = buildList {
-                add("pm")
-                add("install-create")
-                add("-r")
-                if (allowDowngrade) {
-                    add("-d")
-                }
-                if (needsLowTargetBypass && Build.VERSION.SDK_INT >= 34) {
-                    add("--bypass-low-target-sdk-block")
-                }
-                add("--pkg")
-                add(packageName)
-                add("-i")
-                add(installerPkg)
-            }.toTypedArray()
+            val createArgs = buildShizukuInstallCreateArgs(
+                packageName = packageName,
+                totalBytes = totalBytes,
+                installerPackageName = installerPkg,
+                allowDowngrade = allowDowngrade,
+                bypassLowTargetSdkBlock = needsLowTargetBypass && Build.VERSION.SDK_INT >= 34,
+                userId = userId
+            )
             val createOutput = runShizukuCommand(shizukuService, createArgs)
             val createdSessionId = Regex("\\[(\\d+)]").find(createOutput)?.groupValues?.getOrNull(1)
                 ?: run {
