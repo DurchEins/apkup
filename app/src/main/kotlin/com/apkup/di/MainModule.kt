@@ -38,6 +38,7 @@ import com.apkup.util.Themer
 import com.apkup.util.UpdatesNotification
 import com.apkup.util.WebKitCookieJar
 import com.apkup.util.addUserAgentInterceptor
+import com.apkup.util.removeUserAgentInterceptor
 import com.apkup.util.play.PlayHttpClient
 import com.apkup.viewmodel.AppsViewModel
 import com.apkup.viewmodel.MainViewModel
@@ -46,6 +47,7 @@ import com.apkup.viewmodel.UpdatesViewModel
 import com.apkup.worker.DownloadCoordinator
 import com.google.gson.GsonBuilder
 import okhttp3.Cache
+import okhttp3.CookieJar
 import okhttp3.Dispatcher
 import okhttp3.Dns
 import okhttp3.HttpUrl
@@ -229,6 +231,78 @@ private fun OkHttpClient.Builder.withSsrfProtection(
 	redirectGuard: SsrfRedirectGuardInterceptor
 ): OkHttpClient.Builder = dns(dnsGuard).addNetworkInterceptor(redirectGuard)
 
+internal const val AURORA_CHROME_USER_AGENT =
+	"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
+internal fun createCentralOkHttpClient(
+	cache: Cache,
+	dnsGuard: SsrfSafeDns,
+	redirectGuard: SsrfRedirectGuardInterceptor
+): OkHttpClient {
+	val dispatcher = Dispatcher().apply {
+		maxRequests = 64
+		maxRequestsPerHost = 16
+	}
+	return OkHttpClient.Builder()
+		.dispatcher(dispatcher)
+		.connectTimeout(20, TimeUnit.SECONDS)
+		.readTimeout(30, TimeUnit.SECONDS)
+		.writeTimeout(20, TimeUnit.SECONDS)
+		.cache(cache)
+		.withSsrfProtection(dnsGuard, redirectGuard)
+		.addUserAgentInterceptor("ApkUp/${BuildConfig.VERSION_NAME}")
+		.build()
+}
+
+internal fun createDownloaderClient(
+	baseClient: OkHttpClient,
+	cache: Cache
+): OkHttpClient = baseClient.newBuilder()
+	.followRedirects(true)
+	.connectTimeout(20, TimeUnit.SECONDS)
+	.readTimeout(45, TimeUnit.SECONDS)
+	.writeTimeout(20, TimeUnit.SECONDS)
+	.cache(cache)
+	.build()
+
+internal fun createAuroraDownloaderClient(
+	baseClient: OkHttpClient,
+	cache: Cache
+): OkHttpClient = baseClient.newBuilder()
+	.followRedirects(true)
+	.connectTimeout(20, TimeUnit.SECONDS)
+	.readTimeout(45, TimeUnit.SECONDS)
+	.writeTimeout(20, TimeUnit.SECONDS)
+	.cache(cache)
+	.addUserAgentInterceptor(AURORA_CHROME_USER_AGENT)
+	.build()
+
+internal fun createApkMirrorDownloadClient(
+	baseClient: OkHttpClient,
+	cookieJar: CookieJar
+): OkHttpClient = baseClient.newBuilder()
+	.followRedirects(true)
+	.cookieJar(cookieJar)
+	.connectTimeout(20, TimeUnit.SECONDS)
+	.readTimeout(45, TimeUnit.SECONDS)
+	.writeTimeout(20, TimeUnit.SECONDS)
+	.cache(null)
+	.removeUserAgentInterceptor()
+	.build()
+
+internal fun createApkMirrorResolverClient(
+	baseClient: OkHttpClient,
+	cookieJar: CookieJar
+): OkHttpClient = baseClient.newBuilder()
+	.followRedirects(true)
+	.cookieJar(cookieJar)
+	.connectTimeout(20, TimeUnit.SECONDS)
+	.readTimeout(30, TimeUnit.SECONDS)
+	.writeTimeout(20, TimeUnit.SECONDS)
+	.cache(null)
+	.removeUserAgentInterceptor()
+	.build()
+
 val mainModule = module {
 
 	single { GsonBuilder().create() }
@@ -243,21 +317,7 @@ val mainModule = module {
 
 	single { createProductionSsrfRedirectGuardInterceptor(get()) }
 
-	single {
-		val dispatcher = Dispatcher().apply {
-			maxRequests = 64
-			maxRequestsPerHost = 16
-		}
-		OkHttpClient.Builder()
-			.dispatcher(dispatcher)
-			.connectTimeout(20, TimeUnit.SECONDS)
-			.readTimeout(30, TimeUnit.SECONDS)
-			.writeTimeout(20, TimeUnit.SECONDS)
-			.cache(get())
-			.withSsrfProtection(get(), get())
-			.addUserAgentInterceptor("ApkUp/${BuildConfig.VERSION_NAME}")
-			.build()
-	}
+	single { createCentralOkHttpClient(get(), get(), get()) }
 
 	single {
 		val apkMirrorApiClient = get<OkHttpClient>().newBuilder()
@@ -274,36 +334,12 @@ val mainModule = module {
 	single { WebKitCookieJar() }
 
 	single {
-		val client = OkHttpClient.Builder()
-			.followRedirects(true)
-			.connectTimeout(20, TimeUnit.SECONDS)
-			.readTimeout(45, TimeUnit.SECONDS)
-			.writeTimeout(20, TimeUnit.SECONDS)
-			.cache(get())
-			.withSsrfProtection(get(), get())
-			.addUserAgentInterceptor("ApkUp/${BuildConfig.VERSION_NAME}")
-			.build()
-		val auroraClient = OkHttpClient.Builder()
-			.followRedirects(true)
-			.connectTimeout(20, TimeUnit.SECONDS)
-			.readTimeout(45, TimeUnit.SECONDS)
-			.writeTimeout(20, TimeUnit.SECONDS)
-			.cache(get())
-			.withSsrfProtection(get(), get())
-			.addUserAgentInterceptor("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
-			.build()
-		val apkMirrorDownloadClient = OkHttpClient.Builder()
-			.followRedirects(true)
-			.cookieJar(get<WebKitCookieJar>())
-			.connectTimeout(20, TimeUnit.SECONDS)
-			.readTimeout(45, TimeUnit.SECONDS)
-			.writeTimeout(20, TimeUnit.SECONDS)
-			.withSsrfProtection(get(), get())
-			.build()
+		val baseClient = get<OkHttpClient>()
+		val cache = get<Cache>()
 		Downloader(
-			client = client,
-			auroraClient = auroraClient,
-			apkMirrorClient = apkMirrorDownloadClient,
+			client = createDownloaderClient(baseClient, cache),
+			auroraClient = createAuroraDownloaderClient(baseClient, cache),
+			apkMirrorClient = createApkMirrorDownloadClient(baseClient, get<WebKitCookieJar>()),
 			apkMirrorUserAgentProvider = { get<ApkMirrorCloudflareBypass>().getUserAgent() }
 		)
 	}
@@ -324,14 +360,10 @@ val mainModule = module {
 	single<ApkMirrorCloudflareBypass> { AndroidApkMirrorCloudflareBypass(androidContext()) }
 
 	single {
-		val apkMirrorOkHttpClient = OkHttpClient.Builder()
-			.followRedirects(true)
-			.cookieJar(get<WebKitCookieJar>())
-			.connectTimeout(20, TimeUnit.SECONDS)
-			.readTimeout(30, TimeUnit.SECONDS)
-			.writeTimeout(20, TimeUnit.SECONDS)
-			.withSsrfProtection(get(), get())
-			.build()
+		val apkMirrorOkHttpClient = createApkMirrorResolverClient(
+			baseClient = get(),
+			cookieJar = get<WebKitCookieJar>()
+		)
 		ApkMirrorResolver(
 			client = apkMirrorOkHttpClient,
 			minDelayMs = 1500L,
@@ -403,7 +435,7 @@ val mainModule = module {
 
 	single { InstallLog() }
 
-	single { PlayHttpClient(get()) }
+	single { PlayHttpClient(cache = get(), baseOkHttpClient = get()) }
 
 	single {
 		DownloadCoordinator(

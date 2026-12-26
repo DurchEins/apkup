@@ -469,7 +469,7 @@ class ApkMirrorResolver(
     private val activeBlockedTargets = ConcurrentHashMap<String, Long>()
     private val activeCalls = ConcurrentHashMap<String, CopyOnWriteArrayList<Call>>()
 
-    private val noRedirectClient: OkHttpClient by lazy {
+    internal val noRedirectClient: OkHttpClient by lazy {
         client.newBuilder().followRedirects(false).build()
     }
 

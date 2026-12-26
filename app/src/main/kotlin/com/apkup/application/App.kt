@@ -43,14 +43,10 @@ class App : Application(), SingletonImageLoader.Factory, KoinComponent {
     private val appStartupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val imageHttpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .callTimeout(30, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .cache(Cache(File(cacheDir, "coil_http_cache"), 20L * 1024L * 1024L))
-            .addUserAgentInterceptor("ApkUp/${BuildConfig.VERSION_NAME}")
-            .build()
+        buildImageHttpClient(
+            baseClient = get<OkHttpClient>(),
+            cacheDir = cacheDir
+        )
     }
 
     override fun attachBaseContext(base: Context) {
@@ -112,6 +108,18 @@ class App : Application(), SingletonImageLoader.Factory, KoinComponent {
         .build()
 
     internal companion object {
+        internal fun buildImageHttpClient(
+            baseClient: OkHttpClient,
+            cacheDir: File
+        ): OkHttpClient = baseClient.newBuilder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .cache(Cache(File(cacheDir, "coil_http_cache"), 20L * 1024L * 1024L))
+            .addUserAgentInterceptor("ApkUp/${BuildConfig.VERSION_NAME}")
+            .build()
+
         fun ComponentRegistry.Builder.registerImageLoaderComponents(
             callFactory: () -> okhttp3.Call.Factory,
             appIconKeyer: AppIconKeyer = AppIconKeyer(),
