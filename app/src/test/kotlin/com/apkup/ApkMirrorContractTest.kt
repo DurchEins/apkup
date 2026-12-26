@@ -167,6 +167,173 @@ class ApkMirrorContractTest {
     }
 
     @Test
+    fun updatesSendsChannelBasedExcludeListsForGlobalPreReleaseFilters() = runBlocking {
+        val sampleApp = listOf(
+            AppInstalled(
+                name = "Sample App",
+                packageName = "example.app",
+                version = "1.0.0",
+                versionCode = 100L,
+                signature = "sig"
+            )
+        )
+
+        suspend fun recordedExcludeFor(
+            prefs: Prefs?,
+            includeGlobal: Boolean = true,
+            channels: List<String>? = null
+        ): List<String> {
+            if (prefs != null) {
+                prefs.includePreReleasesGlobal.put(includeGlobal)
+                if (channels != null) {
+                    prefs.preReleaseChannels.put(channels)
+                }
+            }
+            val recorded = CopyOnWriteArrayList<AppExistsRequest>()
+            val repo = ApkMirrorRepository(
+                service = object : ApkMirrorService {
+                    override suspend fun appExists(request: AppExistsRequest): AppExistsResponse {
+                        recorded.add(request)
+                        return AppExistsResponse(_data = emptyList(), status = 200)
+                    }
+                },
+                prefs = prefs,
+                supportedAbis = listOf("arm64-v8a"),
+                arch = "arm64-v8a",
+                api = 34
+            )
+            repo.updates(sampleApp).first()
+            assertEquals(1, recorded.size)
+            assertEquals(listOf("example.app"), recorded.single().pnames)
+            return recorded.single().exclude
+        }
+
+        // PreReleaseChannel.DEFAULT = {BETA, RC} -> excludes alpha
+        assertEquals(
+            listOf("alpha"),
+            recordedExcludeFor(
+                prefs = Prefs(InMemoryPrefsBackend()),
+                includeGlobal = true,
+                channels = ReleaseAssetFilter.PreReleaseChannel.DEFAULT.toList()
+            )
+        )
+        // RC only -> excludes both alpha and beta
+        assertEquals(
+            listOf("alpha", "beta"),
+            recordedExcludeFor(
+                prefs = Prefs(InMemoryPrefsBackend()),
+                includeGlobal = true,
+                channels = listOf(ReleaseAssetFilter.PreReleaseChannel.RC)
+            )
+        )
+        // ALPHA only -> excludes beta
+        assertEquals(
+            listOf("beta"),
+            recordedExcludeFor(
+                prefs = Prefs(InMemoryPrefsBackend()),
+                includeGlobal = true,
+                channels = listOf(ReleaseAssetFilter.PreReleaseChannel.ALPHA)
+            )
+        )
+        // ALPHA + BETA -> excludes nothing
+        assertEquals(
+            emptyList<String>(),
+            recordedExcludeFor(
+                prefs = Prefs(InMemoryPrefsBackend()),
+                includeGlobal = true,
+                channels = listOf(
+                    ReleaseAssetFilter.PreReleaseChannel.ALPHA,
+                    ReleaseAssetFilter.PreReleaseChannel.BETA
+                )
+            )
+        )
+        // Global disabled -> excludes both alpha and beta
+        assertEquals(
+            listOf("alpha", "beta"),
+            recordedExcludeFor(
+                prefs = Prefs(InMemoryPrefsBackend()),
+                includeGlobal = false,
+                channels = ReleaseAssetFilter.PreReleaseChannel.ALL.toList()
+            )
+        )
+        // Null prefs -> excludes both alpha and beta
+        assertEquals(
+            listOf("alpha", "beta"),
+            recordedExcludeFor(prefs = null)
+        )
+    }
+
+    @Test
+    fun updatesGroupsMixedPerAppOverridesAndGlobalChannelFiltersIntoDistinctBatches() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.includePreReleasesGlobal.put(true)
+        prefs.preReleaseChannels.put(ReleaseAssetFilter.PreReleaseChannel.DEFAULT.toList())
+        prefs.setAppPreReleaseOverride("example.allow", PreReleaseOverride.ALLOW)
+        prefs.setAppPreReleaseOverride("example.block", PreReleaseOverride.BLOCK)
+
+        val recordedRequests = CopyOnWriteArrayList<AppExistsRequest>()
+        val fakeService = object : ApkMirrorService {
+            override suspend fun appExists(request: AppExistsRequest): AppExistsResponse {
+                recordedRequests.add(request)
+                val data = request.pnames.map { pkg ->
+                    val version = when {
+                        "alpha" !in request.exclude -> "2.2.0-alpha.1"
+                        "beta" !in request.exclude -> "2.1.0-beta.1"
+                        else -> "2.0.0"
+                    }
+                    AppExistsResponseData.of(
+                        pname = pkg,
+                        exists = true,
+                        release = AppExistsResponseRelease(version = version),
+                        apks = listOf(
+                            AppExistsResponseApk(
+                                versionCode = 200L,
+                                link = "/apk/example/$pkg/",
+                                arches = listOf("arm64-v8a"),
+                                minapi = "24",
+                                signaturesSha1 = listOf("sig")
+                            )
+                        )
+                    )
+                }
+                return AppExistsResponse(_data = data, status = 200)
+            }
+        }
+
+        val repo = ApkMirrorRepository(
+            service = fakeService,
+            prefs = prefs,
+            supportedAbis = listOf("arm64-v8a"),
+            arch = "arm64-v8a",
+            api = 34
+        )
+        val apps = listOf(
+            AppInstalled(name = "Default 1", packageName = "example.default1", version = "1.0.0", versionCode = 100L, signature = "sig"),
+            AppInstalled(name = "Allow", packageName = "example.allow", version = "1.0.0", versionCode = 100L, signature = "sig"),
+            AppInstalled(name = "Block", packageName = "example.block", version = "1.0.0", versionCode = 100L, signature = "sig"),
+            AppInstalled(name = "Default 2", packageName = "example.default2", version = "1.0.0", versionCode = 100L, signature = "sig")
+        )
+
+        val result = repo.updates(apps).first()
+        assertEquals(3, recordedRequests.size)
+
+        val defaultReq = recordedRequests.single { it.exclude == listOf("alpha") }
+        val allowReq = recordedRequests.single { it.exclude.isEmpty() }
+        val blockReq = recordedRequests.single { it.exclude == listOf("alpha", "beta") }
+
+        assertEquals(listOf("example.default1", "example.default2"), defaultReq.pnames)
+        assertEquals(listOf("example.allow"), allowReq.pnames)
+        assertEquals(listOf("example.block"), blockReq.pnames)
+
+        val updatesByPkg = result.updates.associateBy { it.packageName }
+        assertEquals(4, updatesByPkg.size)
+        assertEquals("2.1.0-beta.1", updatesByPkg["example.default1"]?.version)
+        assertEquals("2.1.0-beta.1", updatesByPkg["example.default2"]?.version)
+        assertEquals("2.2.0-alpha.1", updatesByPkg["example.allow"]?.version)
+        assertEquals("2.0.0", updatesByPkg["example.block"]?.version)
+    }
+
+    @Test
     fun parseUpdatesAndKeylessHtmlEnforcePreReleaseChannelFilters() {
         val prefs = Prefs(InMemoryPrefsBackend())
         prefs.includePreReleasesGlobal.put(true)
