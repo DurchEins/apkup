@@ -3,6 +3,7 @@ package com.apkup.util.play
 import android.os.SystemClock
 import android.util.Log
 import com.apkup.BuildConfig
+import com.apkup.util.removeUserAgentInterceptor
 import com.aurora.gplayapi.net.HttpEngine
 import com.aurora.gplayapi.net.HttpMethod
 import com.aurora.gplayapi.net.HttpResponse
@@ -44,7 +45,8 @@ class PlayStatusContext(
 
 class PlayHttpClient(
     cache: Cache,
-    private val okHttpClientOverride: OkHttpClient? = null
+    private val okHttpClientOverride: OkHttpClient? = null,
+    baseOkHttpClient: OkHttpClient? = null
 ) : HttpEngine {
 
     companion object {
@@ -56,16 +58,18 @@ class PlayHttpClient(
     private val _responseCode = MutableStateFlow(100)
     val responseCode: StateFlow<Int> get() = _responseCode.asStateFlow()
 
-    private val okHttpClient = okHttpClientOverride ?: OkHttpClient().newBuilder()
-        .connectTimeout(25, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .writeTimeout(25, TimeUnit.SECONDS)
-        .callTimeout(45, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .cache(cache)
-        .build()
+    internal val okHttpClient: OkHttpClient = okHttpClientOverride
+        ?: (baseOkHttpClient?.newBuilder() ?: OkHttpClient.Builder())
+            .removeUserAgentInterceptor()
+            .connectTimeout(25, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(25, TimeUnit.SECONDS)
+            .callTimeout(45, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .cache(cache)
+            .build()
 
     @Throws(IOException::class)
     override suspend fun execute(request: PlayRequest): HttpResponse {

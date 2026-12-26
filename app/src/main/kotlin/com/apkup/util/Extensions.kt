@@ -15,7 +15,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -107,15 +109,25 @@ fun Intent.getIntentExtra(): Intent? = when {
 
 fun isDark() = Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
-fun OkHttpClient.Builder.addUserAgentInterceptor(agent: String) = addNetworkInterceptor { chain ->
-    val req = chain.request()
-    val updated = if (req.header("User-Agent") == null) {
-        req.newBuilder().header("User-Agent", agent).build()
-    } else {
-        req
+class UserAgentInterceptor(val userAgent: String) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val req = chain.request()
+        val updated = if (req.header("User-Agent") == null) {
+            req.newBuilder().header("User-Agent", userAgent).build()
+        } else {
+            req
+        }
+        return chain.proceed(updated)
     }
-    chain.proceed(updated)
 }
+
+fun OkHttpClient.Builder.removeUserAgentInterceptor(): OkHttpClient.Builder = apply {
+    interceptors().removeAll { it is UserAgentInterceptor }
+    networkInterceptors().removeAll { it is UserAgentInterceptor }
+}
+
+fun OkHttpClient.Builder.addUserAgentInterceptor(agent: String): OkHttpClient.Builder =
+    removeUserAgentInterceptor().addInterceptor(UserAgentInterceptor(agent))
 
 fun Context.openAppInPlayStore(packageName: String) {
     if (!ApkIntegrityVerifier.isValidPackageName(packageName)) return
