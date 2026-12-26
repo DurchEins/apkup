@@ -833,16 +833,25 @@ class SourceAutoDiscoveryManager(
         }
 
         internal fun matchesPackageNameInApkFilename(filename: String, packageName: String): Boolean {
+            val target = packageName.trim()
+            if (target.isEmpty()) return false
             val extracted = RepoDiscoveryEngine.extractPackageIdFromApkFilename(filename)
-            if (extracted != null && extracted.equals(packageName, ignoreCase = true)) {
-                return true
+            if (extracted != null) {
+                return extracted.equals(target, ignoreCase = true)
             }
             val clean = filename.trim().substringAfterLast('/')
             if (!clean.endsWith(".apk", ignoreCase = true)) return false
-            if (clean.length <= packageName.length) return false
-            if (!clean.startsWith(packageName, ignoreCase = true)) return false
-            val sep = clean[packageName.length]
-            return sep == '.' || sep == '-' || sep == '_'
+            val stem = clean.dropLast(4)
+            if (stem.isEmpty()) return false
+            if (stem.equals(target, ignoreCase = true)) return true
+            if (stem.length <= target.length) return false
+            if (!stem.startsWith(target, ignoreCase = true)) return false
+            val sep = stem[target.length]
+            if (sep == '-') return true
+            if (sep != '.' && sep != '_') return false
+            val nextToken = stem.substring(target.length + 1)
+                .takeWhile { it != '.' && it != '_' && it != '-' }
+            return nextToken.isNotEmpty() && RepoDiscoveryEngine.isApkSuffixToken(nextToken)
         }
     }
 }

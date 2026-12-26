@@ -257,7 +257,7 @@ object RepoDiscoveryEngine {
         return results
     }
 
-    private fun isApkSuffixToken(token: String): Boolean {
+    internal fun isApkSuffixToken(token: String): Boolean {
         if (token.isEmpty()) return true
         if (token[0].isDigit()) return true
         if (PURE_VERSION_SEGMENT_REGEX.matches(token)) return true
