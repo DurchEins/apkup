@@ -104,72 +104,32 @@ class ProcessRootShellExecutor(
             input: InputStream? = null,
             timeoutSeconds: Long = 120L,
             timeoutMessage: String = "Timed out waiting for su command",
-            lineFilter: ((String) -> Boolean)? = null
+            lineFilter: ((String) -> Boolean)? = null,
+            timeoutMs: Long = TimeUnit.SECONDS.toMillis(timeoutSeconds)
         ): RootCommandOutput {
-            val outputBuffer = StringBuilder()
-            val readerThread = Thread {
-                runCatching {
-                    process.inputStream.bufferedReader().use { reader ->
-                        if (lineFilter != null) {
-                            var line = reader.readLine()
-                            while (line != null) {
-                                if (lineFilter(line) && outputBuffer.length < MAX_OUTPUT_CHARS) {
-                                    val remaining = MAX_OUTPUT_CHARS - outputBuffer.length
-                                    val trimmed = if (line.length <= remaining) line else line.substring(0, remaining)
-                                    outputBuffer.append(trimmed)
-                                    if (outputBuffer.length < MAX_OUTPUT_CHARS) {
-                                        outputBuffer.append('\n')
-                                    }
-                                }
-                                line = reader.readLine()
-                            }
-                        } else {
-                            val chunk = CharArray(DEFAULT_BUFFER_SIZE)
-                            while (true) {
-                                val read = reader.read(chunk)
-                                if (read < 0) break
-                                if (outputBuffer.length < MAX_OUTPUT_CHARS) {
-                                    val remaining = MAX_OUTPUT_CHARS - outputBuffer.length
-                                    outputBuffer.append(chunk, 0, minOf(read, remaining))
-                                }
-                            }
-                        }
-                    }
-                }
-            }.apply {
-                isDaemon = true
-                name = "root-shell-reader"
-                start()
-            }
-
-            var pipeError: Throwable? = null
-            if (input != null) {
-                try {
-                    process.outputStream.use { out ->
-                        input.copyTo(out, DEFAULT_BUFFER_SIZE)
-                        out.flush()
-                    }
-                } catch (t: Throwable) {
-                    pipeError = t
-                }
-            }
-
-            val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
-            if (!finished) {
-                process.destroyForcibly()
-                readerThread.join(1_000L)
+            val handle = PrivilegedProcessHandle.fromProcess(process, includeStderr = false)
+            val result = PrivilegedProcessRunner.run(
+                handle = handle,
+                input = input,
+                timeoutMs = timeoutMs,
+                maxStdoutChars = MAX_OUTPUT_CHARS,
+                maxStderrChars = 0,
+                stdoutLineFilter = lineFilter,
+                threadPrefix = "root-shell"
+            )
+            if (result.timedOut) {
                 return RootCommandOutput(-1, timeoutMessage)
             }
-            readerThread.join(2_000L)
-            val exit = process.exitValue()
-            val trimmedOutput = outputBuffer.toString().trim()
-            if (pipeError == null) {
+            val exit = result.exitCode ?: -1
+            val trimmedOutput = result.stdout.trim()
+            val streamError = result.pipeError ?: result.waitError
+            if (streamError == null) {
                 return RootCommandOutput(exit, trimmedOutput)
             }
             val combined = buildString {
                 append(trimmedOutput)
                 if (isNotEmpty()) append(" | ")
-                append(pipeError.message ?: pipeError.javaClass.simpleName)
+                append(streamError.message ?: streamError.javaClass.simpleName)
             }
             return RootCommandOutput(if (exit == 0) -1 else exit, combined)
         }

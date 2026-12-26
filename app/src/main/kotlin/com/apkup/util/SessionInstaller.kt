@@ -46,6 +46,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import moe.shizuku.server.IRemoteProcess
 import moe.shizuku.server.IShizukuService
 import rikka.shizuku.Shizuku
 import java.io.File
@@ -56,7 +57,6 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.concurrent.thread
 import kotlin.coroutines.resume
 import kotlin.io.DEFAULT_BUFFER_SIZE
 
@@ -335,6 +335,178 @@ class SessionInstaller internal constructor(
                 }
                 options.toBundle()
             }.getOrNull()
+        }
+
+        internal fun executeShizukuPmSession(
+            stagedFiles: List<Pair<String, File>>,
+            createArgs: Array<String>,
+            processStarter: (Array<String>) -> PrivilegedProcessHandle,
+            timeoutMs: Long = TimeUnit.SECONDS.toMillis(SHIZUKU_CMD_TIMEOUT_SECONDS)
+        ): Boolean {
+            var sessionId: String? = null
+            try {
+                val createOutput = runShizukuCommandWithHandle(processStarter, createArgs, timeoutMs)
+                val createdSessionId = Regex("\\[(\\d+)]").find(createOutput)?.groupValues?.getOrNull(1)
+                    ?: run {
+                        val parsed = PrivilegedPmErrorParser.parse(createOutput)
+                        if (parsed != null) {
+                            throw ShizukuPmFailureException(
+                                reason = parsed.reason,
+                                message = "pm install-create failed: $createOutput",
+                                errorCode = parsed.errorCode
+                            )
+                        }
+                        throw IOException("Could not parse Shizuku install session ID from: $createOutput")
+                    }
+                sessionId = createdSessionId
+
+                stagedFiles.forEach { (safeEntryName, file) ->
+                    val writeHandle = processStarter(
+                        arrayOf("pm", "install-write", "-S", file.length().toString(), createdSessionId, safeEntryName, "-")
+                    )
+                    try {
+                        val result = file.inputStream().use { fileIn ->
+                            PrivilegedProcessRunner.run(
+                                handle = writeHandle,
+                                input = fileIn,
+                                timeoutMs = timeoutMs,
+                                maxStdoutChars = MAX_PROCESS_OUTPUT_CHARS,
+                                maxStderrChars = MAX_PROCESS_OUTPUT_CHARS,
+                                threadPrefix = "shizuku-write"
+                            )
+                        }
+                        if (result.timedOut) {
+                            val timeoutDesc = if (timeoutMs >= 1_000L && timeoutMs % 1_000L == 0L) {
+                                "${timeoutMs / 1_000L}s"
+                            } else {
+                                "${timeoutMs}ms"
+                            }
+                            throw IOException("pm install-write timed out after $timeoutDesc")
+                        }
+                        val exitCode = result.exitCode
+                        if (exitCode == null) {
+                            val waitErr = result.waitError
+                            throw IOException(
+                                "pm install-write failed while waiting for process exit: ${waitErr?.message ?: waitErr?.javaClass?.simpleName ?: "unknown"}",
+                                waitErr
+                            )
+                        }
+                        val combined = "${result.stderr} ${result.stdout}".trim()
+                        if (exitCode != 0) {
+                            val parsed = PrivilegedPmErrorParser.parse(combined)
+                            if (parsed != null) {
+                                throw ShizukuPmFailureException(
+                                    reason = parsed.reason,
+                                    message = "pm install-write failed ($exitCode): $combined",
+                                    errorCode = parsed.errorCode
+                                )
+                            }
+                            val detail = buildString {
+                                append(combined)
+                                result.pipeError?.let { err ->
+                                    if (isNotEmpty()) append(" | ")
+                                    append(err.message ?: err.javaClass.simpleName)
+                                }
+                            }
+                            throw IOException("pm install-write failed ($exitCode): $detail", result.pipeError)
+                        }
+                        val pipeErr = result.pipeError
+                        if (pipeErr != null) {
+                            val parsed = PrivilegedPmErrorParser.parse(combined)
+                            if (parsed != null) {
+                                throw ShizukuPmFailureException(
+                                    reason = parsed.reason,
+                                    message = "pm install-write failed: $combined",
+                                    errorCode = parsed.errorCode
+                                )
+                            }
+                            throw IOException(
+                                "pm install-write stdin failed: ${pipeErr.message ?: pipeErr.javaClass.simpleName}",
+                                pipeErr
+                            )
+                        }
+                    } finally {
+                        runCatching { writeHandle.destroyForcibly() }
+                    }
+                }
+
+                val commitOutput = runShizukuCommandWithHandle(
+                    processStarter,
+                    arrayOf("pm", "install-commit", createdSessionId),
+                    timeoutMs
+                )
+                val success = commitOutput.contains("Success", ignoreCase = true)
+                if (success) {
+                    sessionId = null
+                } else {
+                    val parsed = PrivilegedPmErrorParser.parse(commitOutput)
+                    if (parsed != null) {
+                        throw ShizukuPmFailureException(
+                            reason = parsed.reason,
+                            message = "pm install-commit failed: ${commitOutput.trim()}",
+                            errorCode = parsed.errorCode
+                        )
+                    }
+                }
+                return success
+            } finally {
+                sessionId?.let { activeSession ->
+                    runCatching {
+                        runShizukuCommandWithHandle(
+                            processStarter,
+                            arrayOf("pm", "install-abandon", activeSession),
+                            timeoutMs
+                        )
+                    }
+                }
+            }
+        }
+
+        internal fun runShizukuCommandWithHandle(
+            processStarter: (Array<String>) -> PrivilegedProcessHandle,
+            command: Array<String>,
+            timeoutMs: Long = TimeUnit.SECONDS.toMillis(SHIZUKU_CMD_TIMEOUT_SECONDS)
+        ): String {
+            val handle = processStarter(command)
+            return try {
+                val result = PrivilegedProcessRunner.run(
+                    handle = handle,
+                    input = null,
+                    timeoutMs = timeoutMs,
+                    maxStdoutChars = MAX_PROCESS_OUTPUT_CHARS,
+                    maxStderrChars = MAX_PROCESS_OUTPUT_CHARS,
+                    threadPrefix = "shizuku-cmd"
+                )
+                if (result.timedOut) {
+                    val timeoutDesc = if (timeoutMs >= 1_000L && timeoutMs % 1_000L == 0L) {
+                        "${timeoutMs / 1_000L}s"
+                    } else {
+                        "${timeoutMs}ms"
+                    }
+                    throw IOException("Shizuku command '${command.firstOrNull()}' timed out after $timeoutDesc")
+                }
+                val exit = result.exitCode ?: throw IOException(
+                    "Shizuku command '${command.firstOrNull()}' failed waiting for exit: ${result.waitError?.message ?: "unknown"}",
+                    result.waitError
+                )
+                val outStr = result.stdout
+                val errStr = result.stderr
+                if (exit != 0 && !outStr.contains("Success", ignoreCase = true)) {
+                    val combined = "$errStr $outStr".trim()
+                    val parsed = PrivilegedPmErrorParser.parse(combined)
+                    if (parsed != null) {
+                        throw ShizukuPmFailureException(
+                            reason = parsed.reason,
+                            message = "Command ${command.firstOrNull()} failed ($exit): $combined",
+                            errorCode = parsed.errorCode
+                        )
+                    }
+                    throw IOException("Command ${command.firstOrNull()} failed ($exit): $combined")
+                }
+                "$outStr\n$errStr"
+            } finally {
+                runCatching { handle.destroyForcibly() }
+            }
         }
     }
 
@@ -1254,7 +1426,6 @@ class SessionInstaller internal constructor(
             ?: throw IOException("IShizukuService unavailable")
 
         val tempDir = File(ctx.cacheDir, "shizuku_staging_${id}_${UUID.randomUUID()}").apply { mkdirs() }
-        var sessionId: String? = null
         try {
             var totalBytes = 0L
             val usedNames = HashSet<String>(parts.size)
@@ -1311,149 +1482,30 @@ class SessionInstaller internal constructor(
                 bypassLowTargetSdkBlock = needsLowTargetBypass && Build.VERSION.SDK_INT >= 34,
                 userId = userId
             )
-            val createOutput = runShizukuCommand(shizukuService, createArgs)
-            val createdSessionId = Regex("\\[(\\d+)]").find(createOutput)?.groupValues?.getOrNull(1)
-                ?: run {
-                    val parsed = PrivilegedPmErrorParser.parse(createOutput)
-                    if (parsed != null) {
-                        throw ShizukuPmFailureException(
-                            reason = parsed.reason,
-                            message = "pm install-create failed: $createOutput",
-                            errorCode = parsed.errorCode
-                        )
-                    }
-                    throw IOException("Could not parse Shizuku install session ID from: $createOutput")
-                }
-            sessionId = createdSessionId
 
-            stagedFiles.forEach { (safeEntryName, file) ->
-                val writeProc = shizukuService.newProcess(
-                    arrayOf("pm", "install-write", "-S", file.length().toString(), createdSessionId, safeEntryName, "-"),
-                    null,
-                    null
-                )
-                try {
-                    val stdOutBuf = StringBuilder()
-                    val stdErrBuf = StringBuilder()
-                    val outReader = drainPipeAsync(writeProc.inputStream, stdOutBuf)
-                    val errReader = drainPipeAsync(writeProc.errorStream, stdErrBuf)
-
-                    file.inputStream().use { fileIn ->
-                        ParcelFileDescriptor.AutoCloseOutputStream(writeProc.outputStream).use { procOut ->
-                            fileIn.copyTo(procOut)
-                            procOut.flush()
-                        }
-                    }
-                    val exitCode = awaitProcessExitWithTimeout(
-                        timeoutSeconds = SHIZUKU_CMD_TIMEOUT_SECONDS,
-                        destroyFn = { writeProc.destroy() },
-                        waitForFn = { writeProc.waitFor() }
-                    )
-                    outReader.join(2_000L)
-                    errReader.join(2_000L)
-                    if (exitCode == null) {
-                        throw IOException("pm install-write timed out after ${SHIZUKU_CMD_TIMEOUT_SECONDS}s")
-                    }
-                    if (exitCode != 0) {
-                        val combined = "$stdErrBuf $stdOutBuf".trim()
-                        val parsed = PrivilegedPmErrorParser.parse(combined)
-                        if (parsed != null) {
-                            throw ShizukuPmFailureException(
-                                reason = parsed.reason,
-                                message = "pm install-write failed ($exitCode): $combined",
-                                errorCode = parsed.errorCode
-                            )
-                        }
-                        throw IOException("pm install-write failed ($exitCode): $combined")
-                    }
-                } finally {
-                    runCatching { writeProc.destroy() }
-                }
-            }
-
-            val commitOutput = runShizukuCommand(
-                shizukuService,
-                arrayOf("pm", "install-commit", createdSessionId)
+            return executeShizukuPmSession(
+                stagedFiles = stagedFiles,
+                createArgs = createArgs,
+                processStarter = { cmd -> wrapShizukuProcess(shizukuService.newProcess(cmd, null, null)) },
+                timeoutMs = TimeUnit.SECONDS.toMillis(SHIZUKU_CMD_TIMEOUT_SECONDS)
             )
-            val success = commitOutput.contains("Success", ignoreCase = true)
-            if (success) {
-                sessionId = null
-            } else {
-                val parsed = PrivilegedPmErrorParser.parse(commitOutput)
-                if (parsed != null) {
-                    throw ShizukuPmFailureException(
-                        reason = parsed.reason,
-                        message = "pm install-commit failed: ${commitOutput.trim()}",
-                        errorCode = parsed.errorCode
-                    )
-                }
-            }
-            return success
         } finally {
-            sessionId?.let { activeSession ->
-                runCatching {
-                    runShizukuCommand(shizukuService, arrayOf("pm", "install-abandon", activeSession))
-                }
-            }
             runCatching { tempDir.deleteRecursively() }
         }
     }
 
-    private fun drainPipeAsync(pfd: ParcelFileDescriptor?, sink: StringBuilder): Thread {
-        return thread(start = true, isDaemon = true, name = "shizuku-pipe-drain") {
-            if (pfd == null) return@thread
-            runCatching {
-                ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { reader ->
-                    val buf = CharArray(2048)
-                    var n = reader.read(buf)
-                    while (n >= 0) {
-                        if (sink.length < MAX_PROCESS_OUTPUT_CHARS) {
-                            val allowed = (MAX_PROCESS_OUTPUT_CHARS - sink.length).coerceAtMost(n)
-                            sink.append(buf, 0, allowed)
-                        }
-                        n = reader.read(buf)
-                    }
-                }
+    private fun wrapShizukuProcess(process: IRemoteProcess): PrivilegedProcessHandle {
+        val stdinStream = runCatching { process.outputStream }.getOrNull()?.let { ParcelFileDescriptor.AutoCloseOutputStream(it) }
+        val stdoutStream = runCatching { process.inputStream }.getOrNull()?.let { ParcelFileDescriptor.AutoCloseInputStream(it) }
+        val stderrStream = runCatching { process.errorStream }.getOrNull()?.let { ParcelFileDescriptor.AutoCloseInputStream(it) }
+        return object : PrivilegedProcessHandle {
+            override val stdin: OutputStream? = stdinStream
+            override val stdout: InputStream? = stdoutStream
+            override val stderr: InputStream? = stderrStream
+            override fun waitForExit(): Int = process.waitFor()
+            override fun destroyForcibly() {
+                process.destroy()
             }
-        }
-    }
-
-    private fun runShizukuCommand(service: IShizukuService, command: Array<String>): String {
-        val process = service.newProcess(command, null, null)
-        return try {
-            runCatching { ParcelFileDescriptor.AutoCloseOutputStream(process.outputStream).close() }
-            val stdOut = StringBuilder()
-            val stdErr = StringBuilder()
-            val outThread = drainPipeAsync(process.inputStream, stdOut)
-            val errThread = drainPipeAsync(process.errorStream, stdErr)
-
-            val exit = awaitProcessExitWithTimeout(
-                timeoutSeconds = SHIZUKU_CMD_TIMEOUT_SECONDS,
-                destroyFn = { process.destroy() },
-                waitForFn = { process.waitFor() }
-            )
-            outThread.join(2_000L)
-            errThread.join(2_000L)
-            if (exit == null) {
-                throw IOException("Shizuku command '${command.firstOrNull()}' timed out after ${SHIZUKU_CMD_TIMEOUT_SECONDS}s")
-            }
-            val outStr = stdOut.toString()
-            val errStr = stdErr.toString()
-            if (exit != 0 && !outStr.contains("Success", ignoreCase = true)) {
-                val combined = "$errStr $outStr".trim()
-                val parsed = PrivilegedPmErrorParser.parse(combined)
-                if (parsed != null) {
-                    throw ShizukuPmFailureException(
-                        reason = parsed.reason,
-                        message = "Command ${command.firstOrNull()} failed ($exit): $combined",
-                        errorCode = parsed.errorCode
-                    )
-                }
-                throw IOException("Command ${command.firstOrNull()} failed ($exit): $combined")
-            }
-            "$outStr\n$errStr"
-        } finally {
-            runCatching { process.destroy() }
         }
     }
 
@@ -1475,84 +1527,28 @@ class SessionInstaller internal constructor(
             val process = runCatching {
                 service.newProcess(arrayOf("dumpsys", "activity", safeSub), null, null)
             }.getOrNull() ?: return null
+            val handle = wrapShizukuProcess(process)
             return try {
-                runCatching { ParcelFileDescriptor.AutoCloseOutputStream(process.outputStream).close() }
-                val outBuf = StringBuilder()
-                val maxChars = 65_536
-                val outThread = thread(start = true, isDaemon = true, name = "shizuku-dump-out") {
-                    runCatching {
-                        ParcelFileDescriptor.AutoCloseInputStream(process.inputStream)
-                            .bufferedReader()
-                            .use { reader ->
-                                var line = reader.readLine()
-                                while (line != null) {
-                                    if (com.apkup.worker.AppInUseGuard.isRelevantDumpLine(safeSub, line) &&
-                                        outBuf.length < maxChars
-                                    ) {
-                                        val remaining = maxChars - outBuf.length
-                                        val trimmedLine = if (line.length <= remaining) line else line.substring(0, remaining)
-                                        outBuf.append(trimmedLine)
-                                        if (outBuf.length < maxChars) {
-                                            outBuf.append('\n')
-                                        }
-                                    }
-                                    line = reader.readLine()
-                                }
-                            }
-                    }
-                }
-                val errThread = thread(start = true, isDaemon = true, name = "shizuku-dump-err") {
-                    runCatching {
-                        ParcelFileDescriptor.AutoCloseInputStream(process.errorStream).use { stream ->
-                            val discard = ByteArray(2048)
-                            while (stream.read(discard) > 0) {
-                                // Drain stderr without unbounded allocation
-                            }
-                        }
-                    }
-                }
-                val exit = awaitProcessExitWithTimeout(
-                    timeoutSeconds = 3L,
-                    destroyFn = { process.destroy() },
-                    waitForFn = { process.waitFor() }
+                val result = PrivilegedProcessRunner.run(
+                    handle = handle,
+                    input = null,
+                    timeoutMs = 3_000L,
+                    maxStdoutChars = 65_536,
+                    maxStderrChars = 0,
+                    stdoutLineFilter = { line -> com.apkup.worker.AppInUseGuard.isRelevantDumpLine(safeSub, line) },
+                    threadPrefix = "shizuku-dump"
                 )
-                outThread.join(1_000L)
-                errThread.join(500L)
-                if (exit == 0 && outBuf.isNotEmpty()) outBuf.toString() else null
+                if (!result.timedOut && result.exitCode == 0 && result.stdout.isNotEmpty()) result.stdout else null
             } catch (_: Throwable) {
                 null
             } finally {
-                runCatching { process.destroy() }
+                runCatching { handle.destroyForcibly() }
             }
         }
         if (isRootReady()) {
             return rootInstaller.runReadOnlyActivityDump(safeSub)
         }
         return null
-    }
-
-    private fun awaitProcessExitWithTimeout(
-        timeoutSeconds: Long,
-        destroyFn: () -> Unit,
-        waitForFn: () -> Int
-    ): Int? {
-        val resultHolder = java.util.concurrent.atomic.AtomicInteger(Int.MIN_VALUE)
-        val latch = java.util.concurrent.CountDownLatch(1)
-        thread(start = true, isDaemon = true, name = "shizuku-proc-wait") {
-            try {
-                resultHolder.set(waitForFn())
-            } catch (_: Throwable) {
-            } finally {
-                latch.countDown()
-            }
-        }
-        val completed = latch.await(timeoutSeconds, TimeUnit.SECONDS)
-        if (!completed) {
-            runCatching { destroyFn() }
-            return null
-        }
-        val code = resultHolder.get()
-        return if (code == Int.MIN_VALUE) null else code
     }
 
     @SuppressLint("RequestInstallPackagesPolicy")
