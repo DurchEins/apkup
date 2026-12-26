@@ -159,7 +159,7 @@ object ReleaseAssetFilter {
 
     private val KNOWN_INCOMPATIBLE_ABIS = linkedMapOf(
         "x86_64" to setOf("x86_64", "x86-64", "x64", "amd64"),
-        "arm64-v8a" to setOf("arm64-v8a", "arm64_v8a", "arm64", "aarch64", "v8a"),
+        "arm64-v8a" to setOf("arm64-v8a", "arm64_v8a", "arm64-v8", "arm64", "aarch64", "armv8", "armv8a", "v8a"),
         "armeabi-v7a" to setOf("armeabi-v7a", "armv7", "armv7a", "armeabi", "v7a", "arm32"),
         "x86" to setOf("x86", "i386", "i686")
     )
@@ -186,6 +186,7 @@ object ReleaseAssetFilter {
         Regex("(^|[._-])${Regex.escape(token)}([._-]|\\.apk$)")
 
     private val DEBUG_FLAVOR_REGEX: Regex = flavorTokenRegex("debug")
+    private val UNSIGNED_FLAVOR_REGEX: Regex = flavorTokenRegex("unsigned")
     private val HUAWEI_FLAVOR_REGEX: Regex = flavorTokenRegex("huawei")
     private val FOSS_FLAVOR_REGEXES: List<Regex> =
         listOf("foss", "libre", "fdroid", "nogms").map(::flavorTokenRegex)
@@ -460,12 +461,12 @@ object ReleaseAssetFilter {
         val scored = apkAssets.mapNotNull { asset ->
             val filename = getFilename(asset).lowercase(Locale.ROOT)
 
-            // Exclude non-installable or debug APK types (F-09)
+            // Exclude non-installable, unsigned, or debug APK types (F-09)
             if (filename.endsWith("-unaligned.apk") ||
+                filename.endsWith("_unaligned.apk") ||
                 filename.endsWith("-sources.apk") ||
-                filename.endsWith("-debug.apk") ||
-                filename.endsWith("_debug.apk") ||
-                filename.contains("-debug-")
+                UNSIGNED_FLAVOR_REGEX.containsMatchIn(filename) ||
+                DEBUG_FLAVOR_REGEX.containsMatchIn(filename)
             ) {
                 return@mapNotNull null
             }
@@ -509,7 +510,6 @@ object ReleaseAssetFilter {
 
     private fun computeFlavorAdjustment(lowercaseFilename: String, preferFossFlavor: Boolean): Int {
         var adjustment = 0
-        if (DEBUG_FLAVOR_REGEX.containsMatchIn(lowercaseFilename)) adjustment -= 60
         if (HUAWEI_FLAVOR_REGEX.containsMatchIn(lowercaseFilename)) adjustment -= 25
 
         if (preferFossFlavor) {

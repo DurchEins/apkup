@@ -11,6 +11,7 @@ import com.apkup.data.ui.InstallPackageSource
 import com.apkup.data.ui.Link
 import com.apkup.data.ui.PlaySource
 import com.apkup.data.ui.Source
+import com.apkup.data.ui.canonicalizeAbi
 import com.apkup.data.ui.cleanChangelogText
 import com.apkup.data.ui.combineSourceResults
 import com.apkup.data.ui.filterInstalledApps
@@ -446,6 +447,31 @@ class UpdateProcessingTest {
         assertTrue(supportsArchitecture(listOf("arm64-v8a"), deviceAbis, "arm"))
         assertTrue(supportsArchitecture(listOf("arm"), deviceAbis, "arm"))
         assertFalse(supportsArchitecture(listOf("x86_64"), deviceAbis, "arm"))
+    }
+
+    @Test
+    fun canonicalizeAbiAndSupportsArchitectureRecognizeArmv8Armv8aAndV8a() {
+        assertEquals("arm64-v8a", canonicalizeAbi("armv8"))
+        assertEquals("arm64-v8a", canonicalizeAbi("armv8a"))
+        assertEquals("arm64-v8a", canonicalizeAbi("v8a"))
+        assertEquals("arm64-v8a", canonicalizeAbi("  ARMV8A  "))
+
+        val only64Abis = listOf("arm64-v8a")
+        val dualAbis = listOf("arm64-v8a", "armeabi-v7a")
+        val only32Abis = listOf("armeabi-v7a")
+        val x8664Abis = listOf("x86_64")
+
+        for (alias in listOf("armv8", "armv8a", "v8a")) {
+            assertTrue(supportsArchitecture(listOf(alias), only64Abis, "arm64-v8a"))
+            assertTrue(supportsArchitecture(listOf(alias), dualAbis, "arm64-v8a"))
+            assertFalse(supportsArchitecture(listOf(alias), only32Abis, "armeabi-v7a"))
+            assertFalse(supportsArchitecture(listOf(alias), x8664Abis, "x86_64"))
+        }
+
+        // WebView bitness checks also recognize armv8/armv8a/v8a as 64-bit
+        assertFalse(supportsArchitecture(listOf("armv8"), dualAbis, "arm64-v8a", requireAllBitnessForWebView = true))
+        assertTrue(supportsArchitecture(listOf("armv8a", "armv7"), dualAbis, "arm64-v8a", requireAllBitnessForWebView = true))
+        assertTrue(supportsArchitecture(listOf("v8a"), only64Abis, "arm64-v8a", requireAllBitnessForWebView = true))
     }
 
     @Test
