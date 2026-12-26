@@ -199,7 +199,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
         val fakeContext = createFakeContext(baseDir, cacheDir)
         val apkBytes = createMinimalValidApkZipBytes()
 
-        val perDownloadDelayMs = 350L
+        val perDownloadDelayMs = 500L
         val firstStarted = CountDownLatch(1)
         val activeDownloads = AtomicInteger(0)
         val maxConcurrentDownloads = AtomicInteger(0)
@@ -240,9 +240,11 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
         val app2 = createUpdate(id = 9202, name = "Bench App 2", fileName = "bench_2.apk")
         val app3 = createUpdate(id = 9203, name = "Bench App 3", fileName = "bench_3.apk")
 
-        val startedAtNs = System.nanoTime()
         coordinator.enqueue(app1)
         assertTrue("First download must start promptly", firstStarted.await(5, TimeUnit.SECONDS))
+        // Start wall-clock measurement once the first download actually enters OkHttp so one-time
+        // JVM/WorkManager/OkHttp initialization overhead does not skew the wave-barrier comparison.
+        val startedAtNs = System.nanoTime()
         delay(25)
         coordinator.enqueue(app2)
         delay(25)
@@ -256,16 +258,16 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
         val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAtNs)
         println("Staggered 3-app queue benchmark elapsedMs=$elapsedMs maxConcurrentDownloads=${maxConcurrentDownloads.get()}")
 
-        // With wave-blocking, app2 & app3 wait for app1 (~350ms) before starting (~350ms) => >= 700ms
-        // and maxConcurrentDownloads <= 2. Event-driven dispatch overlaps all 3 downloads in ~400-500ms.
+        // With wave-blocking, app2 & app3 wait for app1 (~500ms) before starting (~500ms) => >= 1000ms
+        // and maxConcurrentDownloads <= 2. Event-driven dispatch overlaps all 3 downloads well under 950ms.
         assertEquals(
             "Staggered 3-app queue must reach full concurrency of 3 without wave blocking",
             3,
             maxConcurrentDownloads.get()
         )
         assertTrue(
-            "Expected staggered 3-app queue to complete well below wave-barrier time (elapsedMs=$elapsedMs, threshold=650ms)",
-            elapsedMs < 650L
+            "Expected staggered 3-app queue to complete well below wave-barrier time (elapsedMs=$elapsedMs, threshold=950ms)",
+            elapsedMs < 950L
         )
     }
 

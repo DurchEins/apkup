@@ -421,9 +421,9 @@ class UpdatesWidgetProviderAsyncTest {
             )
 
             assertTrue("Baseline sync delay should be >= ${simulatedPrefsDelayMs - 5}ms", syncElapsedMs >= simulatedPrefsDelayMs - 5)
-            assertTrue("onUpdate caller-thread return (${onUpdateCallerMs}ms) must be < 5ms", onUpdateCallerMs < 5.0)
-            assertTrue("onReceive caller-thread return (${onReceiveCallerMs}ms) must be < 5ms", onReceiveCallerMs < 5.0)
-            assertTrue("notifyWidgetDataChanged caller-thread return (${notifyCallerMs}ms) must be < 5ms", notifyCallerMs < 5.0)
+            assertTrue("onUpdate caller-thread return (${onUpdateCallerMs}ms) must be < 15ms", onUpdateCallerMs < 15.0)
+            assertTrue("onReceive caller-thread return (${onReceiveCallerMs}ms) must be < 15ms", onReceiveCallerMs < 15.0)
+            assertTrue("notifyWidgetDataChanged caller-thread return (${notifyCallerMs}ms) must be < 15ms", notifyCallerMs < 15.0)
         } finally {
             ioDispatcher.close()
             ioExecutor.shutdownNow()

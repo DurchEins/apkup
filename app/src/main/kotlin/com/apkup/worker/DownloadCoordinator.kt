@@ -431,11 +431,13 @@ class DownloadCoordinator(
     }
 
     private fun publishFailedUpdates() {
-        val snapshot = trackedFailures.toMap()
-        _failedUpdatesFlow.value = snapshot
-        _failedBatchUpdatesFlow.value = snapshot.values
-            .filter { it.retryableInBatch }
-            .mapNotNull { it.update }
+        synchronized(trackedFailures) {
+            val snapshot = trackedFailures.toMap()
+            _failedUpdatesFlow.value = snapshot
+            _failedBatchUpdatesFlow.value = snapshot.values
+                .filter { it.retryableInBatch }
+                .mapNotNull { it.update }
+        }
     }
 
     private fun expectedInitialTotalBytes(update: AppUpdate): Long = when {
@@ -1828,34 +1830,37 @@ class DownloadCoordinator(
     }
 
     private fun publishActiveTasks() {
-        val ordered = linkedMapOf<Int, DownloadTaskState>()
-        for (id in taskOrder) {
-            activeTasks[id]?.let { ordered[id] = it }
-        }
-        for ((id, task) in activeTasks) {
-            if (!ordered.containsKey(id)) {
-                ordered[id] = task
+        synchronized(enqueueLock) {
+            val ordered = linkedMapOf<Int, DownloadTaskState>()
+            for (id in taskOrder) {
+                activeTasks[id]?.let { ordered[id] = it }
             }
-        }
-        _activeTasksFlow.value = ordered
-        _batchProgressFlow.value = if (ordered.isEmpty()) {
-            null
-        } else {
-            BatchProgressCalculator.calculate(
-                activeTasks = ordered.values,
-                completedTasks = completedTasks,
-                batchStartedAtMs = batchStartedAtMs
-            )
+            for ((id, task) in activeTasks) {
+                if (!ordered.containsKey(id)) {
+                    ordered[id] = task
+                }
+            }
+            _activeTasksFlow.value = ordered
+            _batchProgressFlow.value = if (ordered.isEmpty()) {
+                null
+            } else {
+                BatchProgressCalculator.calculate(
+                    activeTasks = ordered.values,
+                    completedTasks = completedTasks,
+                    batchStartedAtMs = batchStartedAtMs
+                )
+            }
         }
     }
 
-    private fun mutateTask(id: Int, transform: (DownloadTaskState) -> DownloadTaskState): DownloadTaskState? {
-        val updated = activeTasks.computeIfPresent(id) { _, existing -> transform(existing) }
-        if (updated != null) {
-            publishActiveTasks()
+    private fun mutateTask(id: Int, transform: (DownloadTaskState) -> DownloadTaskState): DownloadTaskState? =
+        synchronized(enqueueLock) {
+            val updated = activeTasks.computeIfPresent(id) { _, existing -> transform(existing) }
+            if (updated != null) {
+                publishActiveTasks()
+            }
+            updated
         }
-        return updated
-    }
 
     internal fun hasSaveOnlyTask(id: Int): Boolean = id in saveOnlyTaskIds
 
