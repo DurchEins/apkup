@@ -44,7 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -83,7 +83,7 @@ fun InstallFailureDetailsSheet(
 ) {
     val sheetState = rememberExpandedModalSheetState()
     val clipboard = LocalClipboard.current
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     ApkUpModalBottomSheet(
@@ -113,7 +113,7 @@ fun InstallFailureDetailsSheet(
             allUpdates = allUpdates,
             onCopyDetails = { failure ->
                 val resolvedFailure = if (failure.userMessage.isNullOrBlank()) {
-                    failure.copy(userMessage = context.getString(resolveFailureGuidanceRes(failure.reason)))
+                    failure.copy(userMessage = resources.getString(resolveFailureGuidanceRes(failure.reason)))
                 } else {
                     failure
                 }
@@ -130,7 +130,7 @@ fun InstallFailureDetailsSheet(
             onOpenWiki = onOpenWiki,
             onReportIssue = { failure ->
                 val resolvedFailure = if (failure.userMessage.isNullOrBlank()) {
-                    failure.copy(userMessage = context.getString(resolveFailureGuidanceRes(failure.reason)))
+                    failure.copy(userMessage = resources.getString(resolveFailureGuidanceRes(failure.reason)))
                 } else {
                     failure
                 }
