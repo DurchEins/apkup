@@ -12,6 +12,7 @@ import com.apkup.data.ui.SourceUpdateResult
 import com.apkup.data.ui.combineSourceResults
 import com.apkup.data.ui.isVerifiableVersionUpgrade
 import com.apkup.data.ui.uniqueUpdatesByPackage
+import com.apkup.repository.PreReleasePolicy
 import com.apkup.repository.computeUpdateSourcePriority
 import com.apkup.repository.enrichWithSourceAlternatives
 import org.junit.Assert.assertEquals
@@ -264,6 +265,114 @@ class VersionAndPinnedDedupeTest {
                 availableVersionCode = 85491199L
             )
         )
+    }
+
+    @Test
+    fun `attached prerelease tokens and anchored single-segment semver cores are classified and compared consistently`() {
+        // Attached pre-release tokens directly following digits
+        val attachedBeta = ReleaseAssetFilter.parseSemVer("1.0.0beta1")
+        assertEquals(listOf(1L, 0L, 0L), attachedBeta.segments)
+        assertEquals("beta1", attachedBeta.preRelease)
+        assertTrue(ReleaseAssetFilter.isPreReleaseVersion("1.0.0beta1"))
+        assertEquals(
+            ReleaseAssetFilter.PreReleaseChannel.BETA,
+            ReleaseAssetFilter.classifyPreReleaseChannel("1.0.0beta1")
+        )
+        assertTrue(
+            ReleaseAssetFilter.isPreReleaseAllowedByChannels(
+                "1.0.0beta1",
+                setOf(ReleaseAssetFilter.PreReleaseChannel.BETA)
+            )
+        )
+        assertFalse(
+            ReleaseAssetFilter.isPreReleaseAllowedByChannels(
+                "1.0.0beta1",
+                setOf(ReleaseAssetFilter.PreReleaseChannel.RC)
+            )
+        )
+        assertTrue(ReleaseAssetFilter.isNewer("1.0.0beta1", "1.0.0"))
+        assertFalse(ReleaseAssetFilter.isNewer("1.0.0", "1.0.0beta1"))
+
+        val attachedRc = ReleaseAssetFilter.parseSemVer("v2.1.0rc1")
+        assertEquals(listOf(2L, 1L, 0L), attachedRc.segments)
+        assertEquals("rc1", attachedRc.preRelease)
+        assertTrue(ReleaseAssetFilter.isPreReleaseVersion("v2.1.0rc1"))
+        assertEquals(
+            ReleaseAssetFilter.PreReleaseChannel.RC,
+            ReleaseAssetFilter.classifyPreReleaseChannel("v2.1.0rc1")
+        )
+        assertTrue(
+            ReleaseAssetFilter.isPreReleaseAllowedByChannels(
+                "v2.1.0rc1",
+                setOf(ReleaseAssetFilter.PreReleaseChannel.RC)
+            )
+        )
+        assertFalse(
+            ReleaseAssetFilter.isPreReleaseAllowedByChannels(
+                "v2.1.0rc1",
+                setOf(ReleaseAssetFilter.PreReleaseChannel.BETA)
+            )
+        )
+
+        // PreReleasePolicy must not let attached pre-release tokens slip through as stable
+        val defaultPolicy = PreReleasePolicy(prefs = null)
+        assertFalse(defaultPolicy.isCandidateAllowed("com.example.app", "1.0.0beta1"))
+        assertFalse(defaultPolicy.isCandidateAllowed("com.example.app", "v2.1.0rc1"))
+        assertTrue(defaultPolicy.isCandidateAllowed("com.example.app", "1.0.0"))
+
+        // Single-segment major version with dotted pre-release suffix must anchor core to [1]
+        val singleCoreBeta = ReleaseAssetFilter.parseSemVer("1-beta.1.2")
+        assertEquals(listOf(1L), singleCoreBeta.segments)
+        assertEquals("beta.1.2", singleCoreBeta.preRelease)
+        assertTrue(ReleaseAssetFilter.isPreReleaseVersion("1-beta.1.2"))
+        assertEquals(
+            ReleaseAssetFilter.PreReleaseChannel.BETA,
+            ReleaseAssetFilter.classifyPreReleaseChannel("1-beta.1.2")
+        )
+        assertFalse(ReleaseAssetFilter.isNewer("1.1.0", "1-beta.1.2"))
+        assertTrue(ReleaseAssetFilter.isNewer("1-beta.1.2", "1.1.0"))
+        assertFalse(
+            isVerifiableVersionUpgrade(
+                installedVersion = "1.1.0",
+                availableVersion = "1-beta.1.2",
+                installedVersionCode = 110L,
+                availableVersionCode = 120L
+            )
+        )
+
+        // Pre-release prefixes (including digits in the prefix) skip prefix digits and extract the core
+        val prefixedBeta = ReleaseAssetFilter.parseSemVer("beta-2.1.0")
+        assertEquals(listOf(2L, 1L, 0L), prefixedBeta.segments)
+        assertEquals("beta", prefixedBeta.preRelease)
+
+        val numberedPrefixBeta = ReleaseAssetFilter.parseSemVer("beta2-1.4.0")
+        assertEquals(listOf(1L, 4L, 0L), numberedPrefixBeta.segments)
+        assertEquals("beta", numberedPrefixBeta.preRelease)
+        assertTrue(ReleaseAssetFilter.isPreReleaseVersion("beta2-1.4.0"))
+        assertEquals(
+            ReleaseAssetFilter.PreReleaseChannel.BETA,
+            ReleaseAssetFilter.classifyPreReleaseChannel("beta2-1.4.0")
+        )
+
+        val numberedPrefixDev = ReleaseAssetFilter.parseSemVer("dev2-1.4.0")
+        assertEquals(listOf(1L, 4L, 0L), numberedPrefixDev.segments)
+        assertEquals("dev", numberedPrefixDev.preRelease)
+
+        val prefixedWithV = ReleaseAssetFilter.parseSemVer("beta-v2.1.0")
+        assertEquals(listOf(2L, 1L, 0L), prefixedWithV.segments)
+        assertEquals("beta", prefixedWithV.preRelease)
+
+        // Negative cases: non-prerelease words after digits, vendor metadata, and hex build hashes
+        assertFalse(ReleaseAssetFilter.isPreReleaseVersion("123prefix"))
+        assertEquals(null, ReleaseAssetFilter.classifyPreReleaseChannel("123prefix"))
+        assertEquals(listOf(123L), ReleaseAssetFilter.parseSemVer("123prefix").segments)
+        assertEquals(null, ReleaseAssetFilter.parseSemVer("123prefix").preRelease)
+
+        assertFalse(ReleaseAssetFilter.isPreReleaseVersion("54.9.11-34 [0] [PR] 1037598933"))
+        assertEquals(null, ReleaseAssetFilter.classifyPreReleaseChannel("54.9.11-34 [0] [PR] 1037598933"))
+
+        assertFalse(ReleaseAssetFilter.isPreReleaseVersion("1.47.0+238.74a9f8d"))
+        assertEquals(null, ReleaseAssetFilter.classifyPreReleaseChannel("1.47.0+238.74a9f8d"))
     }
 
     @Test

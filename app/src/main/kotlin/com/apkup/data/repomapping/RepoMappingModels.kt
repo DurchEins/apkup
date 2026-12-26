@@ -531,8 +531,8 @@ object ReleaseAssetFilter {
     private val NON_PRERELEASE_LEADING_PREFIX_REGEX = Regex(
         "^([A-Za-z][A-Za-z0-9_-]*?[-_:/\\s])?[vV]?(?=\\d)"
     )
-    private val VERSION_CORE_DOTTED_REGEX = Regex("\\d+(?:\\.\\d+)+")
-    private val VERSION_CORE_SINGLE_REGEX = Regex("\\d+")
+    private val VERSION_CORE_ANCHORED_REGEX = Regex("^\\d+(?:\\.\\d+)*")
+    private val VERSION_CORE_FALLBACK_REGEX = Regex("(?:^|[\\s\\-_:/])[vV]?(\\d+(?:\\.\\d+)*)")
     private val PRE_RELEASE_TOKENIZE_REGEX = Regex("[a-zA-Z]+|\\d+")
 
     fun cleanVersionString(tagOrName: String): String {
@@ -554,13 +554,22 @@ object ReleaseAssetFilter {
         val withoutBuildMeta = cleanVersionString(versionStr).substringBefore('+').trim()
         if (withoutBuildMeta.isEmpty()) return ParsedSemVer(emptyList(), null)
 
-        val coreMatch = VERSION_CORE_DOTTED_REGEX.find(withoutBuildMeta)
-            ?: VERSION_CORE_SINGLE_REGEX.find(withoutBuildMeta)
-            ?: return ParsedSemVer(emptyList(), null)
+        val anchoredMatch = VERSION_CORE_ANCHORED_REGEX.find(withoutBuildMeta)
+        val coreValue: String
+        val coreRange: IntRange
+        if (anchoredMatch != null) {
+            coreValue = anchoredMatch.value
+            coreRange = anchoredMatch.range
+        } else {
+            val fallbackGroup = VERSION_CORE_FALLBACK_REGEX.find(withoutBuildMeta)?.groups?.get(1)
+                ?: return ParsedSemVer(emptyList(), null)
+            coreValue = fallbackGroup.value
+            coreRange = fallbackGroup.range
+        }
 
-        val segments = coreMatch.value.split('.').mapNotNull { it.toLongOrNull() }
-        val prefixPart = withoutBuildMeta.substring(0, coreMatch.range.first).trim()
-        val suffixPart = withoutBuildMeta.substring(coreMatch.range.last + 1).trim()
+        val segments = coreValue.split('.').mapNotNull { it.toLongOrNull() }
+        val prefixPart = withoutBuildMeta.substring(0, coreRange.first).trim()
+        val suffixPart = withoutBuildMeta.substring(coreRange.last + 1).trim()
 
         // Only treat trailing suffixes as pre-release when they contain an explicit pre-release token;
         // vendor build metadata such as "(260400-1038320082)" or "-34 [0] [PR] 1037598933" is not pre-release.
@@ -579,7 +588,7 @@ object ReleaseAssetFilter {
     }
 
     private val PRE_RELEASE_TOKEN_REGEX = Regex(
-        "(?:^|[.\\-_+\\s(\\[])(alpha|beta|rc|nightly|canary|dev|preview|snapshot|pre|experimental)\\d*(?:$|[.\\-_+\\s)\\]])",
+        "(?:^|[.\\-_+\\s(\\[]|(?<=\\d))(alpha|beta|rc|nightly|canary|dev|preview|snapshot|pre|experimental)\\d*(?:$|[.\\-_+\\s)\\]])",
         RegexOption.IGNORE_CASE
     )
 
