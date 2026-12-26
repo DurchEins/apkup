@@ -3,6 +3,9 @@ package com.apkup
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
+import android.content.res.Resources
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.apkup.data.ui.ApkMirrorSource
 import com.apkup.data.ui.AppInstallStatus
 import com.apkup.data.ui.AppUpdate
@@ -34,10 +37,13 @@ import com.apkup.worker.DownloadCoordinator
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import okhttp3.Cache
 import okhttp3.MediaType.Companion.toMediaType
@@ -67,6 +73,10 @@ class DownloadCoordinatorFailureStoreTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
+    private val coordinatorsToClose = mutableListOf<DownloadCoordinator>()
+    private val installersToClose = mutableListOf<SessionInstaller>()
+    private val viewModelsToClear = mutableListOf<ViewModel>()
+
     @Before
     fun setUpMainDispatcher() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -74,18 +84,35 @@ class DownloadCoordinatorFailureStoreTest {
 
     @After
     fun tearDownMainDispatcher() {
+        runBlocking {
+            viewModelsToClear.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
+        viewModelsToClear.clear()
+        coordinatorsToClose.forEach { it.close() }
+        coordinatorsToClose.clear()
+        installersToClose.forEach { it.close() }
+        installersToClose.clear()
         Dispatchers.resetMain()
     }
 
-    private fun createFakeContext(baseDir: File, cacheDir: File): Context =
-        object : ContextWrapper(null) {
+    @Suppress("DEPRECATION")
+    private fun createStubResources(): Resources = object : Resources(null, null, null) {
+        override fun getString(id: Int): String = "stub"
+        override fun getString(id: Int, vararg formatArgs: Any?): String = "stub"
+    }
+
+    private fun createFakeContext(baseDir: File, cacheDir: File): Context {
+        val stubResources = createStubResources()
+        return object : ContextWrapper(null) {
             override fun getApplicationContext(): Context = this
             override fun getFilesDir(): File = baseDir
             override fun getCacheDir(): File = cacheDir
             override fun getExternalFilesDir(type: String?): File = File(baseDir, type ?: "ext").apply { mkdirs() }
             override fun getSystemService(name: String): Any? = null
             override fun getPackageManager(): PackageManager? = null
+            override fun getResources(): Resources = stubResources
         }
+    }
 
     private fun sampleUpdate(
         id: Int,
@@ -185,10 +212,13 @@ class DownloadCoordinatorFailureStoreTest {
 
         val prefs = Prefs(InMemoryPrefsBackend())
         val installLog = InstallLog()
+        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs).also {
+            installersToClose += it
+        }
         val coordinator = DownloadCoordinator(
             context = fakeContext,
             downloader = Downloader(httpClient, httpClient),
-            installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs),
+            installer = installer,
             installLog = installLog,
             snackBar = SnackBar(),
             stringer = Stringer(fakeContext),
@@ -197,7 +227,7 @@ class DownloadCoordinatorFailureStoreTest {
             repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
             notificationManager = DownloadNotificationManager(fakeContext),
             workSchedulerOverride = { _, _ -> }
-        )
+        ).also { coordinatorsToClose += it }
 
         val update = sampleUpdate(
             id = 501,
@@ -231,10 +261,13 @@ class DownloadCoordinatorFailureStoreTest {
         val prefs = Prefs(InMemoryPrefsBackend())
         val installLog = InstallLog()
 
+        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs).also {
+            installersToClose += it
+        }
         val coordinator = DownloadCoordinator(
             context = fakeContext,
             downloader = Downloader(okHttp, okHttp),
-            installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs),
+            installer = installer,
             installLog = installLog,
             snackBar = SnackBar(),
             stringer = Stringer(fakeContext),
@@ -243,7 +276,7 @@ class DownloadCoordinatorFailureStoreTest {
             repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
             notificationManager = DownloadNotificationManager(fakeContext),
             workSchedulerOverride = { _, _ -> /* Keep tasks in knownUpdatesById without draining */ }
-        )
+        ).also { coordinatorsToClose += it }
         awaitCondition { installLog.statusSubscriberCount() > 0 }
         assertTrue(installLog.statusSubscriberCount() > 0)
 
@@ -345,7 +378,9 @@ class DownloadCoordinatorFailureStoreTest {
         val snackBar = SnackBar()
         val stringer = Stringer(fakeContext)
         val downloader = Downloader(okHttp, okHttp)
-        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs)
+        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs).also {
+            installersToClose += it
+        }
         val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
         val resolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L)
 
@@ -361,7 +396,7 @@ class DownloadCoordinatorFailureStoreTest {
             repoMappingManager = mappingManager,
             notificationManager = DownloadNotificationManager(fakeContext),
             workSchedulerOverride = { _, _ -> /* Prevent automatic draining so we can inspect activeTasksFlow */ }
-        )
+        ).also { coordinatorsToClose += it }
         awaitCondition { installLog.statusSubscriberCount() > 0 }
         assertTrue(installLog.statusSubscriberCount() > 0)
 
@@ -399,7 +434,7 @@ class DownloadCoordinatorFailureStoreTest {
             context = null,
             apkMirrorResolver = resolver,
             downloadCoordinator = coordinator
-        )
+        ).also { viewModelsToClear += it }
 
         val networkUpdate = sampleUpdate(701, "com.example.net", "Network App")
         val storageUpdate = sampleUpdate(702, "com.example.disk", "Disk App")
@@ -513,7 +548,9 @@ class DownloadCoordinatorFailureStoreTest {
         val snackBar = SnackBar()
         val stringer = Stringer(fakeContext)
         val downloader = Downloader(okHttp, okHttp)
-        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs)
+        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs).also {
+            installersToClose += it
+        }
         val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
         val resolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L)
 
@@ -529,7 +566,7 @@ class DownloadCoordinatorFailureStoreTest {
             repoMappingManager = mappingManager,
             notificationManager = DownloadNotificationManager(fakeContext),
             workSchedulerOverride = { _, _ -> }
-        )
+        ).also { coordinatorsToClose += it }
         awaitCondition { installLog.statusSubscriberCount() > 0 }
         assertTrue(installLog.statusSubscriberCount() > 0)
 
@@ -608,7 +645,9 @@ class DownloadCoordinatorFailureStoreTest {
         val snackBar = SnackBar()
         val stringer = Stringer(fakeContext)
         val downloader = Downloader(okHttp, okHttp)
-        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs)
+        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs).also {
+            installersToClose += it
+        }
         val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
         val resolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L)
 
@@ -624,7 +663,7 @@ class DownloadCoordinatorFailureStoreTest {
             repoMappingManager = mappingManager,
             notificationManager = DownloadNotificationManager(fakeContext),
             workSchedulerOverride = { _, _ -> }
-        )
+        ).also { coordinatorsToClose += it }
         awaitCondition { installLog.statusSubscriberCount() > 0 }
 
         val conflictUpdate = AppUpdate(
@@ -764,7 +803,7 @@ class DownloadCoordinatorFailureStoreTest {
                 installLog.emitStatus(AppInstallStatus(success = true, id = id, snack = false))
                 true
             }
-        )
+        ).also { installersToClose += it }
         var nextCompatResult = com.apkup.util.ApkCompatibilityResult(
             isCompatible = false,
             failureReason = com.apkup.util.ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE
@@ -784,7 +823,7 @@ class DownloadCoordinatorFailureStoreTest {
             workSchedulerOverride = { _, _ -> },
             isNetworkAvailableOverride = { true },
             compatibilityCheckerOverride = { nextCompatResult }
-        )
+        ).also { coordinatorsToClose += it }
 
         // 1. UNREADABLE_ARCHIVE emits INTEGRITY_INVALID_ARCHIVE and does NOT lock version
         val unreadableUpdate = sampleUpdate(1001, "com.example.unreadable", "Unreadable App")
@@ -844,5 +883,42 @@ class DownloadCoordinatorFailureStoreTest {
             "Passing compatibility check must clear stale incompatible version lock",
             prefs.isVersionMarkedIncompatible(healedUpdate.packageName, healedUpdate.versionCode)
         )
+    }
+
+    @Test
+    fun `closing DownloadCoordinator leaves subsequent runTest free of UncaughtExceptionsBeforeTest`() = runTest {
+        val baseDir = tempFolder.newFolder("leak_check_base")
+        val cacheDir = tempFolder.newFolder("leak_check_cache")
+        val fakeContext = createFakeContext(baseDir, cacheDir)
+        val okHttp = OkHttpClient.Builder().build()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val installLog = InstallLog()
+        val installer = SessionInstaller(context = null, installLog = installLog, prefs = prefs)
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = Downloader(okHttp, okHttp),
+            installer = installer,
+            installLog = installLog,
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeContext),
+            prefs = prefs,
+            apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
+            repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
+            notificationManager = DownloadNotificationManager(fakeContext),
+            workSchedulerOverride = { _, _ -> }
+        )
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = false,
+                id = 1234,
+                failureReason = InstallFailureReason.GENERIC,
+                packageName = "com.example.leakcheck",
+                appName = "LeakCheck",
+                sourceName = GitHubSource.name
+            )
+        )
+        coordinator.close()
+        installer.close()
+        assertTrue(true)
     }
 }

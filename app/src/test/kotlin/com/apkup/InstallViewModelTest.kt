@@ -24,11 +24,15 @@ import com.apkup.util.SnackBar
 import com.apkup.util.Stringer
 import com.apkup.util.openSafeHttpsUri
 import com.apkup.viewmodel.InstallViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -47,6 +51,7 @@ class InstallViewModelTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
     private val activeJobs = mutableListOf<Job>()
+    private val viewModelsToClear = mutableListOf<ViewModel>()
 
     @Before
     fun setUp() {
@@ -58,6 +63,10 @@ class InstallViewModelTest {
     fun tearDown() {
         activeJobs.forEach { it.cancel() }
         activeJobs.clear()
+        runBlocking {
+            viewModelsToClear.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
+        viewModelsToClear.clear()
         ExternalUpdateTracker.clear()
         Dispatchers.resetMain()
     }
@@ -409,7 +418,7 @@ class InstallViewModelTest {
             prefs = prefs,
             overrideBlocked = overrideBlocked,
             blockedValue = apkMirrorBlocked
-        )
+        ).also { viewModelsToClear += it }
     }
 
     private fun sampleUpdate(

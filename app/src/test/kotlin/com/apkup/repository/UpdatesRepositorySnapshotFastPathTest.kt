@@ -30,9 +30,13 @@ import com.apkup.util.Stringer
 import com.apkup.util.play.PlayHttpClient
 import com.apkup.viewmodel.UpdatesViewModel
 import com.google.gson.Gson
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -61,6 +65,7 @@ class UpdatesRepositorySnapshotFastPathTest {
     val tempFolder = TemporaryFolder()
 
     private val testDispatcher = UnconfinedTestDispatcher()
+    private val viewModelsToClear = mutableListOf<ViewModel>()
 
     @Before
     fun setUp() {
@@ -69,6 +74,10 @@ class UpdatesRepositorySnapshotFastPathTest {
 
     @After
     fun tearDown() {
+        runBlocking {
+            viewModelsToClear.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
+        viewModelsToClear.clear()
         Dispatchers.resetMain()
     }
 
@@ -358,7 +367,7 @@ class UpdatesRepositorySnapshotFastPathTest {
             stringer = Stringer(fakeContext),
             installLog = installLog,
             context = fakeContext
-        )
+        ).also { viewModelsToClear += it }
 
         val sampleUpdate = AppUpdate(
             id = 42,

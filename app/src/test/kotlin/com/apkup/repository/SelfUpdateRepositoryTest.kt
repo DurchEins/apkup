@@ -1,5 +1,6 @@
 package com.apkup.repository
 
+import androidx.lifecycle.viewModelScope
 import com.apkup.data.selfupdate.GitHubAsset
 import com.apkup.data.selfupdate.GitHubRelease
 import com.apkup.data.selfupdate.SelfUpdateState
@@ -9,6 +10,8 @@ import com.apkup.viewmodel.MainViewModel
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -859,6 +862,7 @@ class SelfUpdateRepositoryTest {
     fun `MainViewModel checkForSelfUpdate skips concurrent automatic checks and queues manual checks`() = runBlocking {
         val testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
+        var viewModel: MainViewModel? = null
         try {
             val firstStarted = CountDownLatch(1)
             val releaseFirst = CountDownLatch(1)
@@ -888,7 +892,7 @@ class SelfUpdateRepositoryTest {
                 releasesEndpointUrl = SelfUpdateRepository.GITHUB_RELEASES_LIST_URL,
                 prefs = prefs
             )
-            val viewModel = MainViewModel(
+            viewModel = MainViewModel(
                 prefs = prefs,
                 selfUpdateRepository = testRepo
             )
@@ -913,6 +917,10 @@ class SelfUpdateRepositoryTest {
             assertEquals("Queued manual check must execute after automatic check", 2, requestCount.get())
             assertTrue(viewModel.selfUpdateState.value is SelfUpdateState.Available)
         } finally {
+            try {
+                viewModel?.viewModelScope?.coroutineContext?.get(Job)?.cancelAndJoin()
+            } catch (_: Throwable) {
+            }
             Dispatchers.resetMain()
         }
     }

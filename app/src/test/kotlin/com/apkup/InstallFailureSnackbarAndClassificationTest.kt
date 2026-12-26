@@ -47,8 +47,12 @@ import com.apkup.viewmodel.resolveInstallFailureSnackMessageRes
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -84,6 +88,8 @@ class InstallFailureSnackbarAndClassificationTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
+    private val viewModelsToClear = mutableListOf<ViewModel>()
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -91,6 +97,10 @@ class InstallFailureSnackbarAndClassificationTest {
 
     @After
     fun tearDown() {
+        runBlocking {
+            viewModelsToClear.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
+        viewModelsToClear.clear()
         Dispatchers.resetMain()
     }
 
@@ -439,7 +449,7 @@ class InstallFailureSnackbarAndClassificationTest {
             installLog = installLog,
             context = fakeContext,
             apkMirrorResolver = resolver
-        )
+        ).also { viewModelsToClear += it }
 
         val update = AppUpdate(
             id = 505,

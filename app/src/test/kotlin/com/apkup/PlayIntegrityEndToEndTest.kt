@@ -3,6 +3,8 @@ package com.apkup
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.InstallFailureReason
@@ -48,6 +50,8 @@ import com.apkup.worker.ShizukuAutoUpdateRunner
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -83,6 +87,9 @@ class PlayIntegrityEndToEndTest {
     val tempFolder = TemporaryFolder()
 
     private val testDispatcher = UnconfinedTestDispatcher()
+    private val coordinatorsToClose = mutableListOf<DownloadCoordinator>()
+    private val installersToClose = mutableListOf<SessionInstaller>()
+    private val viewModelsToClear = mutableListOf<ViewModel>()
 
     @Before
     fun setUp() {
@@ -91,6 +98,14 @@ class PlayIntegrityEndToEndTest {
 
     @After
     fun tearDown() {
+        runBlocking {
+            viewModelsToClear.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
+        viewModelsToClear.clear()
+        coordinatorsToClose.forEach { it.close() }
+        coordinatorsToClose.clear()
+        installersToClose.forEach { it.close() }
+        installersToClose.clear()
         Dispatchers.resetMain()
     }
 
@@ -223,7 +238,7 @@ class PlayIntegrityEndToEndTest {
                 installInvocations.incrementAndGet()
                 true
             }
-        )
+        ).also { installersToClose += it }
         val coordinator = DownloadCoordinator(
             context = fakeContext,
             downloader = Downloader(httpClient, httpClient),
@@ -238,7 +253,7 @@ class PlayIntegrityEndToEndTest {
             workSchedulerOverride = { _, _ -> },
             isNetworkAvailableOverride = { true },
             compatibilityCheckerOverride = { ApkCompatibilityResult(isCompatible = true) }
-        )
+        ).also { coordinatorsToClose += it }
 
         val libPairipUpdate = sampleUpdate(
             id = 701,
@@ -321,7 +336,7 @@ class PlayIntegrityEndToEndTest {
                 installedPackages += pkg
                 true
             }
-        )
+        ).also { installersToClose += it }
         val coordinator = DownloadCoordinator(
             context = fakeContext,
             downloader = Downloader(httpClient, httpClient),
@@ -336,7 +351,7 @@ class PlayIntegrityEndToEndTest {
             workSchedulerOverride = { _, _ -> },
             isNetworkAvailableOverride = { true },
             compatibilityCheckerOverride = { ApkCompatibilityResult(isCompatible = true) }
-        )
+        ).also { coordinatorsToClose += it }
 
         val validOverrideUpdate = sampleUpdate(
             id = 801,
@@ -406,7 +421,7 @@ class PlayIntegrityEndToEndTest {
                 installed += pkg
                 pkg == "org.clean.ok"
             }
-        )
+        ).also { installersToClose += it }
         val notifier = CapturingAutoUpdateNotifier()
         val runner = ShizukuAutoUpdateRunner(
             storageBaseDir = tempDir,
@@ -581,7 +596,7 @@ class PlayIntegrityEndToEndTest {
             prefs = prefs,
             shizukuBridgeOverride = FakeShizukuBridge(ready = shizukuReady),
             rootInstallerOverride = RootInstaller(shellExecutor = rootShellExecutor)
-        )
+        ).also { installersToClose += it }
         return UpdatesViewModel(
             updatesRepository = updatesRepository,
             downloader = Downloader(okHttp, okHttp),
@@ -592,7 +607,7 @@ class PlayIntegrityEndToEndTest {
             badger = Badger(),
             installLog = installLog,
             context = context
-        )
+        ).also { viewModelsToClear += it }
     }
 
     private fun sampleUpdate(
@@ -626,12 +641,21 @@ class PlayIntegrityEndToEndTest {
         return baos.toByteArray()
     }
 
-    private fun createFakeContext(filesDir: File, cacheDir: File): Context = object : ContextWrapper(null) {
-        override fun getApplicationContext(): Context = this
-        override fun getFilesDir(): File = filesDir
-        override fun getCacheDir(): File = cacheDir
-        override fun getPackageName(): String = "com.apkup"
-        override fun getResources(): Resources? = null
+    @Suppress("DEPRECATION")
+    private fun createStubResources(): Resources = object : Resources(null, null, null) {
+        override fun getString(id: Int): String = "stub"
+        override fun getString(id: Int, vararg formatArgs: Any?): String = "stub"
+    }
+
+    private fun createFakeContext(filesDir: File, cacheDir: File): Context {
+        val stubResources = createStubResources()
+        return object : ContextWrapper(null) {
+            override fun getApplicationContext(): Context = this
+            override fun getFilesDir(): File = filesDir
+            override fun getCacheDir(): File = cacheDir
+            override fun getPackageName(): String = "com.apkup"
+            override fun getResources(): Resources = stubResources
+        }
     }
 
     private class FakeShizukuBridge(

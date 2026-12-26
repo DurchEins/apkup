@@ -35,9 +35,11 @@ import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.ShizukuSetupStatus
 import com.apkup.data.ui.resolveInstallFailureReason
 import com.apkup.prefs.Prefs
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -335,7 +337,16 @@ class SessionInstaller internal constructor(
         }
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scopeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        runCatching {
+            Log.e("SessionInstaller", "Unhandled coroutine exception", throwable)
+        }
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + scopeExceptionHandler)
+
+    internal fun close() {
+        scope.cancel()
+    }
     private val activeSessions = ConcurrentHashMap<Int, Int>()
     private val installMutex = Mutex()
 
