@@ -1789,11 +1789,18 @@ class SettingsViewModel(
 			addAll(preview.matchedInstalledBindings.keys)
 			preview.matchedFDroidInstalledApps.forEach { add(it.packageName) }
 			preview.matchedIzzyInstalledApps.forEach { add(it.packageName) }
+			preview.itemResults
+				.filter {
+					it.outcome == ObtainiumItemOutcome.CUSTOM_FDROID_REPO &&
+						ApkIntegrityVerifier.isValidPackageName(it.packageName)
+				}
+				.forEach { add(it.packageName) }
 		}
 		val selectedWatched = preview.uninstalledCandidateApps
 			.filter { it.packageName in selectedWatchedPackages && it.packageName !in installedPkgsInPreview }
 		var enableFDroidForWatched = preview.enableOfficialFDroid
 		var enableIzzyForWatched = preview.enableIzzyOnDroid
+		val requiredCustomRepoKeys = linkedSetOf<String>()
 		for (candidate in selectedWatched) {
 			prefs.addWatchedApp(
 				WatchedAppEntry(
@@ -1806,6 +1813,13 @@ class SettingsViewModel(
 			when (candidate.sourceType) {
 				ObtainiumWatchedSourceType.FDROID_OFFICIAL -> enableFDroidForWatched = true
 				ObtainiumWatchedSourceType.IZZYONDROID -> enableIzzyForWatched = true
+				ObtainiumWatchedSourceType.CUSTOM_FDROID_REPO -> {
+					val repoKey = candidate.customFDroidRepoKey?.takeIf { it.isNotBlank() }
+						?: ObtainiumManager.normalizeCustomRepoKey(candidate.repoUrl)
+					if (repoKey.isNotBlank()) {
+						requiredCustomRepoKeys.add(repoKey)
+					}
+				}
 				ObtainiumWatchedSourceType.GIT_FORGE -> Unit
 			}
 			importedWatchedCount++
@@ -1830,8 +1844,15 @@ class SettingsViewModel(
 			}
 		}
 
-		if (importFDroidRepos && preview.detectedFDroidRepos.isNotEmpty()) {
-			for (repo in preview.detectedFDroidRepos) {
+		val reposToImport = when {
+			importFDroidRepos -> preview.detectedFDroidRepos
+			requiredCustomRepoKeys.isNotEmpty() -> preview.detectedFDroidRepos.filter { repo ->
+				ObtainiumManager.normalizeCustomRepoKey(repo.baseUrl) in requiredCustomRepoKeys
+			}
+			else -> emptyList()
+		}
+		if (reposToImport.isNotEmpty()) {
+			for (repo in reposToImport) {
 				val host = repo.baseUrl.toHttpUrlOrNull()?.host
 				if (RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = false) &&
 					addFDroidRepoConfig(

@@ -148,12 +148,12 @@ class ObtainiumImportCompletenessTest {
         assertEquals(16, preview.outcomeCounts.values.sum())
         assertTrue(preview.isReconciliationValid)
 
-        // Every mutually exclusive bucket adds up exactly to 16
+        // Every mutually exclusive per-entry outcome bucket adds up exactly to 16
         val bucketSum = preview.matchedInstalledBindings.size +
             preview.matchedFDroidInstalledApps.size +
             preview.matchedIzzyInstalledApps.size +
             preview.uninstalledCandidateApps.size +
-            preview.detectedFDroidRepos.size +
+            (preview.outcomeCounts[ObtainiumItemOutcome.CUSTOM_FDROID_REPO] ?: 0) +
             preview.duplicateConflicts.size +
             preview.skippedEntriesCount
         assertEquals(16, bucketSum)
@@ -162,8 +162,8 @@ class ObtainiumImportCompletenessTest {
         assertEquals(1, preview.outcomeCounts[ObtainiumItemOutcome.IMPORTED_INSTALLED])
         assertEquals(1, preview.outcomeCounts[ObtainiumItemOutcome.IMPORTED_FDROID])
         assertEquals(1, preview.outcomeCounts[ObtainiumItemOutcome.IMPORTED_IZZY])
-        assertEquals(3, preview.outcomeCounts[ObtainiumItemOutcome.WATCHLIST_CANDIDATE])
-        assertEquals(1, preview.outcomeCounts[ObtainiumItemOutcome.CUSTOM_FDROID_REPO])
+        assertEquals(4, preview.outcomeCounts[ObtainiumItemOutcome.WATCHLIST_CANDIDATE])
+        assertNull(preview.outcomeCounts[ObtainiumItemOutcome.CUSTOM_FDROID_REPO])
         assertEquals(2, preview.outcomeCounts[ObtainiumItemOutcome.DUPLICATE_CONFLICT])
         assertEquals(2, preview.outcomeCounts[ObtainiumItemOutcome.TRACK_ONLY])
         assertEquals(1, preview.outcomeCounts[ObtainiumItemOutcome.UNSUPPORTED_APKMIRROR])
@@ -179,15 +179,18 @@ class ObtainiumImportCompletenessTest {
         assertEquals("github", pkgConflict.primarySourceLabel)
         assertEquals("F-Droid", pkgConflict.conflictingSourceLabel)
 
-        // Uninstalled F-Droid & IzzyOnDroid entries were NOT dropped: routed into watchlist candidates
+        // Uninstalled F-Droid, IzzyOnDroid & custom F-Droid entries were NOT dropped: routed into watchlist candidates
         val watchByPkg = preview.uninstalledCandidateApps.associateBy { it.packageName }
-        assertEquals(3, watchByPkg.size)
+        assertEquals(4, watchByPkg.size)
         assertEquals(ObtainiumWatchedSourceType.GIT_FORGE, watchByPkg["nodomain.freeyourgadget.gadgetbridge"]?.sourceType)
         assertNotNull(watchByPkg["nodomain.freeyourgadget.gadgetbridge"]?.binding)
         assertEquals(ObtainiumWatchedSourceType.FDROID_OFFICIAL, watchByPkg["org.fdroid.uninstalled.app"]?.sourceType)
         assertNull(watchByPkg["org.fdroid.uninstalled.app"]?.binding)
         assertEquals(ObtainiumWatchedSourceType.IZZYONDROID, watchByPkg["de.izzy.uninstalled.app"]?.sourceType)
         assertNull(watchByPkg["de.izzy.uninstalled.app"]?.binding)
+        assertEquals(ObtainiumWatchedSourceType.CUSTOM_FDROID_REPO, watchByPkg["repo.custom.one"]?.sourceType)
+        assertNull(watchByPkg["repo.custom.one"]?.binding)
+        assertEquals("https://repo.example.org/android/fdroid/repo", watchByPkg["repo.custom.one"]?.customFDroidRepoKey)
 
         // Custom F-Droid repo fingerprint conflict detected without silent overwrite
         assertEquals(1, preview.detectedFDroidRepos.size)
