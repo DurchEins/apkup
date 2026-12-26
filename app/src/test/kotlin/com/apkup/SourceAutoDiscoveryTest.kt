@@ -1263,4 +1263,171 @@ class SourceAutoDiscoveryTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `matchesPackageNameInApkFilename rejects prefix collisions and accepts exact or suffix-delimited APKs`() {
+        // Prefix collisions (add-ons, nightly, beta variants) must be rejected
+        assertFalse(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux.api_v0.50.1.apk", "com.termux"))
+        assertFalse(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux_api.apk", "com.termux"))
+        assertFalse(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("org.schabi.newpipe.nightly-1.0.apk", "org.schabi.newpipe"))
+        assertFalse(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("org.mozilla.firefox_beta-135.0.apk", "org.mozilla.firefox"))
+        assertFalse(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("app.revanced.manager.nightly-1.0.apk", "app.revanced.manager"))
+
+        // Malformed / empty inputs must be rejected
+        assertFalse(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("", "com.termux"))
+        assertFalse(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux.apk", ""))
+        assertFalse(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename(".apk", "com.termux"))
+        assertFalse(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux..apk", "com.termux"))
+        assertFalse(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux_.apk", "com.termux"))
+        assertFalse(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux__118.apk", "com.termux"))
+        assertFalse(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux.txt", "com.termux"))
+
+        // Valid exact and suffix-delimited APK filenames must be accepted
+        assertTrue(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux.apk", "com.termux"))
+        assertTrue(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux-v0.118.0.apk", "com.termux"))
+        assertTrue(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux_118.apk", "com.termux"))
+        assertTrue(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux_arm64_v8a.apk", "com.termux"))
+        assertTrue(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux.universal.apk", "com.termux"))
+        assertTrue(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("app.revanced.manager-1.0.apk", "app.revanced.manager"))
+        assertTrue(SourceAutoDiscoveryManager.matchesPackageNameInApkFilename("com.termux.api_v0.50.1.apk", "com.termux.api"))
+    }
+
+    @Test
+    fun `Stage 2 release probe does not promote prefix-colliding add-on or nightly APKs to EXACT_PACKAGE_ID`() = runBlocking {
+        val tempDir = Files.createTempDirectory("autodetect_prefix_probe").toFile()
+        try {
+            val client = OkHttpClient.Builder()
+                .addInterceptor(Interceptor { chain ->
+                    val req = chain.request()
+                    when {
+                        req.url.host == "gitlab.com" && req.url.encodedPath == "/api/v4/projects" -> {
+                            val json = """
+                                [
+                                  {
+                                    "path_with_namespace": "termux/termux-api",
+                                    "name": "termux-api",
+                                    "description": "Termux add-on for API access",
+                                    "web_url": "https://gitlab.com/termux/termux-api",
+                                    "star_count": 900,
+                                    "archived": false,
+                                    "forked_from_project": null,
+                                    "topics": ["android"]
+                                  },
+                                  {
+                                    "path_with_namespace": "termux/termux-app",
+                                    "name": "termux-app",
+                                    "description": "Termux terminal emulator for Android",
+                                    "web_url": "https://gitlab.com/termux/termux-app",
+                                    "star_count": 300,
+                                    "archived": false,
+                                    "forked_from_project": null,
+                                    "topics": ["android"]
+                                  }
+                                ]
+                            """.trimIndent()
+                            Response.Builder()
+                                .request(req)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(200)
+                                .message("OK")
+                                .body(json.toResponseBody("application/json".toMediaType()))
+                                .build()
+                        }
+                        req.url.host == "gitlab.com" && req.url.encodedPath.contains("termux-api") && req.url.encodedPath.endsWith("/releases") -> {
+                            val relJson = """
+                                {
+                                  "tag_name": "v0.50.1",
+                                  "name": "v0.50.1",
+                                  "assets": {
+                                    "links": [
+                                      {
+                                        "name": "com.termux.api_v0.50.1.apk",
+                                        "url": "https://gitlab.com/termux/termux-api/-/releases/v0.50.1/downloads/com.termux.api_v0.50.1.apk"
+                                      },
+                                      {
+                                        "name": "com.termux_api.apk",
+                                        "url": "https://gitlab.com/termux/termux-api/-/releases/v0.50.1/downloads/com.termux_api.apk"
+                                      }
+                                    ]
+                                  }
+                                }
+                            """.trimIndent()
+                            Response.Builder()
+                                .request(req)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(200)
+                                .message("OK")
+                                .body(relJson.toResponseBody("application/json".toMediaType()))
+                                .build()
+                        }
+                        req.url.host == "gitlab.com" && req.url.encodedPath.contains("termux-app") && req.url.encodedPath.endsWith("/releases") -> {
+                            val relJson = """
+                                {
+                                  "tag_name": "v0.118.0",
+                                  "name": "v0.118.0",
+                                  "assets": {
+                                    "links": [
+                                      {
+                                        "name": "com.termux-v0.118.0.apk",
+                                        "url": "https://gitlab.com/termux/termux-app/-/releases/v0.118.0/downloads/com.termux-v0.118.0.apk"
+                                      }
+                                    ]
+                                  }
+                                }
+                            """.trimIndent()
+                            Response.Builder()
+                                .request(req)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(200)
+                                .message("OK")
+                                .body(relJson.toResponseBody("application/json".toMediaType()))
+                                .build()
+                        }
+                        req.url.host == "api.github.com" -> Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body("""{"items":[]}""".toResponseBody("application/json".toMediaType()))
+                            .build()
+                        req.url.host == "codeberg.org" -> Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body("""{"data":[]}""".toResponseBody("application/json".toMediaType()))
+                            .build()
+                        else -> error("Unexpected request: ${req.url}")
+                    }
+                })
+                .build()
+
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val gson = Gson()
+            val repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            val gitLabRepo = GitLabRepository(null, client, gson, prefs, repoMappingManager, tempDir)
+            val manager = SourceAutoDiscoveryManager(
+                okHttpClient = client,
+                prefs = prefs,
+                gitLabRepository = gitLabRepo
+            )
+
+            val result = manager.discoverSources("com.termux", "Termux")
+            assertTrue(result.warnings.isEmpty())
+
+            val addon = result.candidates.first { it.binding.repo == "termux/termux-api" }
+            val mainApp = result.candidates.first { it.binding.repo == "termux/termux-app" }
+
+            assertTrue(addon.hasApkRelease)
+            assertEquals(DiscoveryEvidenceTier.RELEASE_APK_EVIDENCE, addon.evidenceTier)
+            assertFalse(SourceAutoDiscoveryManager.isSafeOneTapSave(addon))
+
+            assertTrue(mainApp.hasApkRelease)
+            assertEquals(DiscoveryEvidenceTier.EXACT_PACKAGE_ID, mainApp.evidenceTier)
+            assertTrue(SourceAutoDiscoveryManager.isSafeOneTapSave(mainApp))
+            assertEquals("termux/termux-app", result.candidates.first().binding.repo)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }
