@@ -248,7 +248,8 @@ class RootInstaller(
     private val rootCacheTtlMs: Long = DEFAULT_ROOT_CACHE_TTL_MS,
     private val probeTimeoutSeconds: Long = ProcessRootShellExecutor.DEFAULT_PROBE_TIMEOUT_SECONDS,
     private val interactiveProbeTimeoutSeconds: Long = ProcessRootShellExecutor.DEFAULT_INTERACTIVE_PROBE_TIMEOUT_SECONDS,
-    private val clockMs: () -> Long = System::currentTimeMillis
+    private val clockMs: () -> Long = System::currentTimeMillis,
+    private val userIdProvider: () -> Int = PrivilegedPmCommandBuilder::currentProcessUserId
 ) {
     companion object {
         private const val TAG = "RootInstaller"
@@ -334,6 +335,10 @@ class RootInstaller(
         if (parts.isEmpty()) {
             return RootInstallResult(false, details = "No APK parts supplied for $packageName")
         }
+        val userId = userIdProvider()
+        if (userId < 0) {
+            return RootInstallResult(false, details = "Invalid Android userId: $userId")
+        }
 
         rootInstallLock.lock()
         var tempVerifyDir: File? = null
@@ -394,12 +399,13 @@ class RootInstaller(
             }
 
             val totalSize = resolvedParts.sumOf { (_, file, _) -> file.length() }
-            val safeInstallerFlag = if (ApkIntegrityVerifier.isValidPackageName(installerPackageName)) {
-                "-i $installerPackageName "
-            } else ""
-            val downgradeFlag = if (allowDowngrade) "-d " else ""
-            val bypassLowTargetFlag = if (bypassLowTargetSdkBlock) "--bypass-low-target-sdk-block " else ""
-            val createCmd = "pm install-create -r $downgradeFlag$bypassLowTargetFlag$safeInstallerFlag-S $totalSize"
+            val createCmd = PrivilegedPmCommandBuilder.buildInstallCreateCommand(
+                userId = userId,
+                totalSizeBytes = totalSize,
+                installerPackageName = installerPackageName,
+                allowDowngrade = allowDowngrade,
+                bypassLowTargetSdkBlock = bypassLowTargetSdkBlock
+            )
             val createOut = runCatching { shellExecutor.runCommand(createCmd) }
                 .getOrElse { err ->
                     return RootInstallResult(false, details = err.message ?: "su install-create failed")
@@ -475,6 +481,10 @@ class RootInstaller(
         if (parts.isEmpty()) {
             return RootInstallResult(false, details = "No APK parts supplied for $packageName")
         }
+        val userId = userIdProvider()
+        if (userId < 0) {
+            return RootInstallResult(false, details = "Invalid Android userId: $userId")
+        }
 
         rootInstallLock.lock()
         var tempVerifyDir: File? = null
@@ -534,7 +544,26 @@ class RootInstaller(
                 )
             }
 
-            runCatching { shellExecutor.runCommand("pm uninstall $packageName") }
+            val uninstallCmd = PrivilegedPmCommandBuilder.buildUninstallCommand(
+                packageName = packageName,
+                userId = userId
+            )
+            val uninstallOut = runCatching { shellExecutor.runCommand(uninstallCmd) }
+                .getOrElse { err ->
+                    return RootInstallResult(false, details = err.message ?: "su uninstall failed")
+                }
+            val alreadyAbsent = uninstallOut.output.contains("Unknown package", ignoreCase = true) ||
+                uninstallOut.output.contains("not installed for", ignoreCase = true)
+            val uninstallSucceeded = alreadyAbsent ||
+                (uninstallOut.exitCode == 0 && !uninstallOut.output.contains("Failure", ignoreCase = true))
+            if (!uninstallSucceeded) {
+                val reason = classifyPmFailureReason(uninstallOut.output)
+                return RootInstallResult(
+                    success = false,
+                    failureReason = reason,
+                    details = "pm uninstall failed: ${uninstallOut.output}"
+                )
+            }
             return executeRootInstall(
                 packageName = packageName,
                 parts = verifiedParts,
