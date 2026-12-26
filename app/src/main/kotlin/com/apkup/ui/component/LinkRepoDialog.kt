@@ -1387,7 +1387,8 @@ internal suspend fun runTest(
                 expectedHost = binding.resolvedHost,
                 assetFilterRegex = binding.assetFilterRegex,
                 repoPath = binding.repo,
-                expectedPort = binding.resolvedPort
+                expectedPort = binding.resolvedPort,
+                allowLanHost = isLanTarget
             )
             if (apk != null) {
                 LinkRepoTestResult.Success(context.getString(R.string.link_repo_test_success, tag, apk.safeName))

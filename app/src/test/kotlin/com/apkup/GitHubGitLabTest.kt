@@ -1600,6 +1600,142 @@ class GitHubGitLabTest {
     }
 
     @Test
+    fun testGitLabExtractBestApkLinkPreFiltersUnsafeSafeLinksAndFallsBackToMarkdown() {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val repo = GitLabRepository(
+            context = null,
+            okHttpClient = OkHttpClient(),
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        // Mixed unsafe higher-priority ABI links and a safe universal link -> unsafe links must be pre-filtered out
+        val mixedLinksRelease = GitLabReleaseDto(
+            tag_name = "v2.2.0",
+            assets = GitLabAssetsDto(
+                count = 6,
+                links = listOf(
+                    GitLabLinkDto(
+                        name = "app-arm64-v8a.apk",
+                        url = "http://gitlab.com/org/app/uploads/http/app-arm64-v8a.apk",
+                        direct_asset_url = "http://gitlab.com/org/app/uploads/http/app-arm64-v8a.apk"
+                    ),
+                    GitLabLinkDto(
+                        name = "app-arm64-v8a-userinfo.apk",
+                        url = "https://user:pass@gitlab.com/org/app/uploads/app-arm64-v8a.apk",
+                        direct_asset_url = "https://user:pass@gitlab.com/org/app/uploads/app-arm64-v8a.apk"
+                    ),
+                    GitLabLinkDto(
+                        name = "app-arm64-v8a-port.apk",
+                        url = "https://gitlab.com:8443/org/app/uploads/app-arm64-v8a.apk",
+                        direct_asset_url = "https://gitlab.com:8443/org/app/uploads/app-arm64-v8a.apk"
+                    ),
+                    GitLabLinkDto(
+                        name = "app-arm64-v8a-lan.apk",
+                        url = "https://192.168.1.50/org/app/uploads/app-arm64-v8a.apk",
+                        direct_asset_url = "https://192.168.1.50/org/app/uploads/app-arm64-v8a.apk"
+                    ),
+                    GitLabLinkDto(
+                        name = "app-arm64-v8a-traversal.apk",
+                        url = "https://gitlab.com/org/app/uploads/../../evil-arm64-v8a.apk",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/../../evil-arm64-v8a.apk"
+                    ),
+                    GitLabLinkDto(
+                        name = "app-universal.apk",
+                        url = "https://gitlab.com/org/app/uploads/safe/app-universal.apk",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/safe/app-universal.apk"
+                    )
+                )
+            )
+        )
+        val safeSelected = repo.extractBestApkLink(
+            release = mixedLinksRelease,
+            expectedHost = "gitlab.com",
+            supportedAbis = arrayOf("arm64-v8a"),
+            repoPath = "org/app"
+        )
+        assertNotNull(safeSelected)
+        assertEquals("app-universal.apk", safeSelected?.name)
+        assertEquals(
+            "https://gitlab.com/org/app/uploads/safe/app-universal.apk",
+            safeSelected?.direct_asset_url
+        )
+
+        // All safeLinks unsafe -> must fall back to safe same-host Markdown link
+        val unsafeLinksWithMarkdownRelease = GitLabReleaseDto(
+            tag_name = "v2.3.0",
+            description = "Safe download: [app-arm64-v8a.apk](https://gitlab.com/org/app/uploads/hash/app-arm64-v8a.apk)",
+            assets = GitLabAssetsDto(
+                count = 2,
+                links = listOf(
+                    GitLabLinkDto(
+                        name = "app-arm64-v8a.apk",
+                        url = "http://gitlab.com/org/app/uploads/insecure/app-arm64-v8a.apk",
+                        direct_asset_url = ""
+                    ),
+                    GitLabLinkDto(
+                        name = "app-universal.apk",
+                        url = "https://gitlab.com:9443/org/app/uploads/badport/app-universal.apk",
+                        direct_asset_url = "https://gitlab.com:9443/org/app/uploads/badport/app-universal.apk"
+                    )
+                )
+            )
+        )
+        val markdownFallback = repo.extractBestApkLink(
+            release = unsafeLinksWithMarkdownRelease,
+            expectedHost = "gitlab.com",
+            supportedAbis = arrayOf("arm64-v8a"),
+            repoPath = "org/app"
+        )
+        assertNotNull(markdownFallback)
+        assertEquals(
+            "https://gitlab.com/org/app/uploads/hash/app-arm64-v8a.apk",
+            markdownFallback?.direct_asset_url
+        )
+
+        // LAN host links and Markdown uploads must respect allowLanHost parameter
+        val lanRelease = GitLabReleaseDto(
+            tag_name = "v2.4.0",
+            description = "Fallback: [app-arm64-v8a.apk](/uploads/abc123/app-arm64-v8a.apk)",
+            assets = GitLabAssetsDto(
+                count = 1,
+                links = listOf(
+                    GitLabLinkDto(
+                        name = "app-arm64-v8a.apk",
+                        url = "https://192.168.1.50:8443/org/app/uploads/app-arm64-v8a.apk",
+                        direct_asset_url = "https://192.168.1.50:8443/org/app/uploads/app-arm64-v8a.apk"
+                    )
+                )
+            )
+        )
+        assertNull(
+            repo.extractBestApkLink(
+                release = lanRelease,
+                expectedHost = "192.168.1.50",
+                supportedAbis = arrayOf("arm64-v8a"),
+                repoPath = "org/app",
+                expectedPort = 8443,
+                allowLanHost = false
+            )
+        )
+        val lanAllowed = repo.extractBestApkLink(
+            release = lanRelease,
+            expectedHost = "192.168.1.50",
+            supportedAbis = arrayOf("arm64-v8a"),
+            repoPath = "org/app",
+            expectedPort = 8443,
+            allowLanHost = true
+        )
+        assertNotNull(lanAllowed)
+        assertEquals(
+            "https://192.168.1.50:8443/org/app/uploads/app-arm64-v8a.apk",
+            lanAllowed?.direct_asset_url
+        )
+    }
+
+    @Test
     fun testGitHubAtomFallbackDecodesPercentEncodedTagsOnceAndRejectsUnsafeTags() = runBlocking {
         val prefs = Prefs(InMemoryPrefsBackend())
         val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
@@ -2016,6 +2152,238 @@ class GitHubGitLabTest {
                 supportedAbis = arrayOf("arm64-v8a"),
                 repoPath = "org/app"
             )
+        )
+    }
+
+    @Test
+    fun testGitLabProjectRelativeUploadLinksResolutionAndSecurity() {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val repo = GitLabRepository(
+            context = null,
+            okHttpClient = OkHttpClient(),
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        // Relative /-/project/<id>/uploads/ resolves with repoPath and case-insensitively
+        val projectUploadRelease = GitLabReleaseDto(
+            tag_name = "v4.0.0",
+            description = """
+                Downloads:
+                - [app-armeabi-v7a.apk](/-/project/42/uploads/aaa111/app-armeabi-v7a.apk)
+                - [app-arm64-v8a.apk](/-/PROJECT/42/UPLOADS/bbb222/app-arm64-v8a.apk?inline=false)
+            """.trimIndent(),
+            assets = GitLabAssetsDto(count = 0, links = emptyList())
+        )
+        val withRepoPath = repo.extractBestApkLink(
+            release = projectUploadRelease,
+            expectedHost = "gitlab.com",
+            supportedAbis = arrayOf("arm64-v8a", "armeabi-v7a"),
+            repoPath = "group/sub/app"
+        )
+        assertNotNull(withRepoPath)
+        assertEquals(
+            "https://gitlab.com/-/PROJECT/42/UPLOADS/bbb222/app-arm64-v8a.apk?inline=false",
+            withRepoPath?.direct_asset_url
+        )
+
+        // Works even when repoPath is null, while /uploads/ remains rejected without repoPath
+        val mixedRelativeRelease = GitLabReleaseDto(
+            tag_name = "v4.0.1",
+            description = """
+                - [app-arm64-v8a.apk](/uploads/1111/app-arm64-v8a.apk)
+                - [app-universal.apk](/-/project/12345/uploads/2222/app-universal.apk)
+            """.trimIndent(),
+            assets = GitLabAssetsDto(count = 0, links = emptyList())
+        )
+        val withoutRepoPath = repo.extractBestApkLink(
+            release = mixedRelativeRelease,
+            expectedHost = "gitlab.com",
+            supportedAbis = arrayOf("arm64-v8a"),
+            repoPath = null
+        )
+        assertNotNull(withoutRepoPath)
+        assertEquals(
+            "https://gitlab.com/-/project/12345/uploads/2222/app-universal.apk",
+            withoutRepoPath?.direct_asset_url
+        )
+
+        // LAN host with custom port respects allowLanHost for /-/project/<id>/uploads/
+        assertNull(
+            repo.extractBestApkLink(
+                release = projectUploadRelease,
+                expectedHost = "192.168.1.50",
+                supportedAbis = arrayOf("arm64-v8a"),
+                repoPath = "org/app",
+                expectedPort = 8443,
+                allowLanHost = false
+            )
+        )
+        val lanProjectUpload = repo.extractBestApkLink(
+            release = projectUploadRelease,
+            expectedHost = "192.168.1.50",
+            supportedAbis = arrayOf("arm64-v8a"),
+            repoPath = "org/app",
+            expectedPort = 8443,
+            allowLanHost = true
+        )
+        assertNotNull(lanProjectUpload)
+        assertEquals(
+            "https://192.168.1.50:8443/-/PROJECT/42/UPLOADS/bbb222/app-arm64-v8a.apk?inline=false",
+            lanProjectUpload?.direct_asset_url
+        )
+
+        // Negative security checks for /-/project/ paths: non-numeric ID, traversal, backslash, foreign host, http
+        val unsafeProjectUploadRelease = GitLabReleaseDto(
+            tag_name = "v4.0.2",
+            description = """
+                - [non-numeric.apk](/-/project/abc/uploads/1111/app.apk)
+                - [empty-id.apk](/-/project//uploads/1111/app.apk)
+                - [traversal1.apk](/-/project/42/uploads/../../evil.apk)
+                - [traversal2.apk](/-/project/42/uploads/%2e%2e/evil.apk)
+                - [backslash.apk](/-/project/42/uploads/abc\evil.apk)
+                - [wrong-prefix.apk](/other/-/project/42/uploads/1111/app.apk)
+                - [foreign.apk](https://evil.example.org/-/project/42/uploads/1111/app.apk)
+                - [http.apk](http://gitlab.com/-/project/42/uploads/1111/app.apk)
+            """.trimIndent(),
+            assets = GitLabAssetsDto(count = 0, links = emptyList())
+        )
+        assertNull(
+            repo.extractBestApkLink(
+                release = unsafeProjectUploadRelease,
+                expectedHost = "gitlab.com",
+                supportedAbis = arrayOf("arm64-v8a"),
+                repoPath = "org/app"
+            )
+        )
+
+        // Invalid repoPath must still reject resolution
+        assertNull(
+            repo.extractBestApkLink(
+                release = projectUploadRelease,
+                expectedHost = "gitlab.com",
+                supportedAbis = arrayOf("arm64-v8a"),
+                repoPath = "org/../evil"
+            )
+        )
+    }
+
+    @Test
+    fun testGitLabUpdatesEndToEndSkipsUnsafeSafeLinksAndResolvesProjectUploadFallback() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding(
+            "org.gl.mixed",
+            RepoBinding(type = "gitlab", repo = "org/mixed-app", host = "gitlab.com")
+        )
+        mappingManager.setCustomBinding(
+            "org.gl.projfallback",
+            RepoBinding(type = "gitlab", repo = "org/proj-fallback", host = "gitlab.com")
+        )
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val url = chain.request().url.toString()
+                val body = if (url.contains("mixed-app")) {
+                    """
+                    [
+                      {
+                        "name": "v3.1.0",
+                        "tag_name": "v3.1.0",
+                        "description": "",
+                        "released_at": "2026-12-12T10:00:00Z",
+                        "assets": {
+                          "count": 2,
+                          "links": [
+                            {
+                              "name": "app-arm64-v8a.apk",
+                              "url": "http://gitlab.com/org/mixed-app/uploads/unsafe/app-arm64-v8a.apk",
+                              "direct_asset_url": "http://gitlab.com/org/mixed-app/uploads/unsafe/app-arm64-v8a.apk"
+                            },
+                            {
+                              "name": "app-universal.apk",
+                              "url": "https://gitlab.com/org/mixed-app/uploads/safe/app-universal.apk",
+                              "direct_asset_url": "https://gitlab.com/org/mixed-app/uploads/safe/app-universal.apk"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                    """.trimIndent()
+                } else {
+                    """
+                    [
+                      {
+                        "name": "v3.2.0",
+                        "tag_name": "v3.2.0",
+                        "description": "Release APK: [app-universal.apk](/-/project/777/uploads/deadbeef/app-universal.apk)",
+                        "released_at": "2026-12-12T10:00:00Z",
+                        "assets": {
+                          "count": 1,
+                          "links": [
+                            {
+                              "name": "app-universal.apk",
+                              "url": "http://gitlab.com/org/proj-fallback/uploads/unsafe/app-universal.apk",
+                              "direct_asset_url": "http://gitlab.com/org/proj-fallback/uploads/unsafe/app-universal.apk"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                    """.trimIndent()
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val repo = GitLabRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+        val result = repo.updates(
+            listOf(
+                AppInstalled(
+                    name = "MixedGL",
+                    packageName = "org.gl.mixed",
+                    version = "1.0.0",
+                    versionCode = 1L
+                ),
+                AppInstalled(
+                    name = "ProjFallbackGL",
+                    packageName = "org.gl.projfallback",
+                    version = "1.0.0",
+                    versionCode = 1L
+                )
+            )
+        ).first()
+
+        assertEquals(0, result.failedRequests)
+        assertEquals(2, result.successfulRequests)
+        assertEquals(2, result.updates.size)
+
+        val mixedUpdate = result.updates.first { it.packageName == "org.gl.mixed" }
+        assertEquals("3.1.0", mixedUpdate.version)
+        assertEquals(
+            "https://gitlab.com/org/mixed-app/uploads/safe/app-universal.apk",
+            (mixedUpdate.link as Link.Url).link
+        )
+
+        val fallbackUpdate = result.updates.first { it.packageName == "org.gl.projfallback" }
+        assertEquals("3.2.0", fallbackUpdate.version)
+        assertEquals(
+            "https://gitlab.com/-/project/777/uploads/deadbeef/app-universal.apk",
+            (fallbackUpdate.link as Link.Url).link
         )
     }
 
