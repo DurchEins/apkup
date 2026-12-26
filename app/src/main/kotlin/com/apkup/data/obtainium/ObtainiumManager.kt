@@ -303,7 +303,7 @@ object ObtainiumManager {
         val sanitizedUrl: String
     )
 
-    private fun normalizeCustomRepoKey(rawBaseUrl: String): String =
+    internal fun normalizeCustomRepoKey(rawBaseUrl: String): String =
         (FDroidRepoConfig.normalizeRepoBaseUrl(rawBaseUrl) ?: rawBaseUrl.trim().trimEnd('/'))
             .lowercase(Locale.ROOT)
 
@@ -413,21 +413,6 @@ object ObtainiumManager {
                 val existingRepo = fDroidRepos[repoKey]
                 if (existingRepo == null) {
                     fDroidRepos[repoKey] = SeenRepoClaim(index = index, repo = repo, sanitizedUrl = sanitizedUrl)
-                    if (parsedSettings.includePrereleases && ApkIntegrityVerifier.isValidPackageName(pkg)) {
-                        preReleasePackages.add(pkg)
-                    }
-                    recordOutcome(
-                        ObtainiumImportItemResult(
-                            index = index,
-                            packageName = pkg,
-                            appName = repo.name,
-                            sanitizedUrl = sanitizedUrl,
-                            host = parsedHost,
-                            overrideSource = entry.overrideSource,
-                            outcome = ObtainiumItemOutcome.CUSTOM_FDROID_REPO,
-                            reasonDetail = "Custom F-Droid repository detected"
-                        )
-                    )
                 } else {
                     val existingFp = existingRepo.repo.fingerprint.trim().lowercase(Locale.ROOT)
                     val newFp = repo.fingerprint.trim().lowercase(Locale.ROOT)
@@ -470,31 +455,111 @@ object ObtainiumManager {
                                 conflictingWithIndex = existingRepo.index
                             )
                         )
-                    } else {
-                        if (existingFp.isEmpty() &&
-                            newFp.isNotEmpty() &&
-                            FDroidRepoConfig.isValidSha256Fingerprint(FDroidRepoConfig.normalizeFingerprint(newFp))
-                        ) {
-                            fDroidRepos[repoKey] = existingRepo.copy(
-                                repo = existingRepo.repo.copy(fingerprint = newFp)
-                            )
-                        }
-                        if (parsedSettings.includePrereleases && ApkIntegrityVerifier.isValidPackageName(pkg)) {
-                            preReleasePackages.add(pkg)
-                        }
-                        recordOutcome(
-                            ObtainiumImportItemResult(
-                                index = index,
-                                packageName = pkg,
-                                appName = repo.name,
-                                sanitizedUrl = sanitizedUrl,
-                                host = parsedHost,
-                                overrideSource = entry.overrideSource,
-                                outcome = ObtainiumItemOutcome.CUSTOM_FDROID_REPO,
-                                reasonDetail = "Custom F-Droid repository detected"
-                            )
+                        return@forEachIndexed
+                    } else if (existingFp.isEmpty() &&
+                        newFp.isNotEmpty() &&
+                        FDroidRepoConfig.isValidSha256Fingerprint(FDroidRepoConfig.normalizeFingerprint(newFp))
+                    ) {
+                        fDroidRepos[repoKey] = existingRepo.copy(
+                            repo = existingRepo.repo.copy(fingerprint = newFp)
                         )
                     }
+                }
+
+                if (!ApkIntegrityVerifier.isValidPackageName(pkg)) {
+                    recordOutcome(
+                        ObtainiumImportItemResult(
+                            index = index,
+                            packageName = pkg,
+                            appName = repo.name,
+                            sanitizedUrl = sanitizedUrl,
+                            host = parsedHost,
+                            overrideSource = entry.overrideSource,
+                            outcome = ObtainiumItemOutcome.CUSTOM_FDROID_REPO,
+                            reasonDetail = "Custom F-Droid repository detected"
+                        )
+                    )
+                    return@forEachIndexed
+                }
+
+                val customSourceKey = "custom_fdroid:$repoKey"
+                val existingPkg = seenPackages[pkg]
+                if (existingPkg != null) {
+                    duplicateConflicts.add(
+                        ObtainiumDuplicateConflict(
+                            packageName = pkg,
+                            appName = displayName,
+                            primaryIndex = existingPkg.index,
+                            primarySourceLabel = existingPkg.sourceLabel,
+                            primaryUrl = existingPkg.sanitizedUrl,
+                            conflictingIndex = index,
+                            conflictingSourceLabel = "F-Droid Repo",
+                            conflictingUrl = sanitizedUrl,
+                            isMultiSourceConflict = existingPkg.sourceKey != customSourceKey
+                        )
+                    )
+                    recordOutcome(
+                        ObtainiumImportItemResult(
+                            index = index,
+                            packageName = pkg,
+                            appName = displayName,
+                            sanitizedUrl = sanitizedUrl,
+                            host = parsedHost,
+                            overrideSource = entry.overrideSource,
+                            outcome = ObtainiumItemOutcome.DUPLICATE_CONFLICT,
+                            reasonDetail = "Duplicate package entry (already claimed by ${existingPkg.sourceLabel})",
+                            conflictingWithIndex = existingPkg.index
+                        )
+                    )
+                    return@forEachIndexed
+                }
+
+                seenPackages[pkg] = SeenPackageClaim(
+                    index = index,
+                    sourceLabel = "F-Droid Repo",
+                    sourceKey = customSourceKey,
+                    sanitizedUrl = sanitizedUrl
+                )
+                if (parsedSettings.includePrereleases) {
+                    preReleasePackages.add(pkg)
+                }
+
+                if (pkg in installedPackageNames) {
+                    recordOutcome(
+                        ObtainiumImportItemResult(
+                            index = index,
+                            packageName = pkg,
+                            appName = repo.name,
+                            sanitizedUrl = sanitizedUrl,
+                            host = parsedHost,
+                            overrideSource = entry.overrideSource,
+                            outcome = ObtainiumItemOutcome.CUSTOM_FDROID_REPO,
+                            reasonDetail = "Custom F-Droid repository detected"
+                        )
+                    )
+                } else {
+                    watchedCandidates.add(
+                        ObtainiumWatchedCandidate(
+                            packageName = pkg,
+                            appName = entryName.ifBlank { pkg },
+                            repoUrl = repo.baseUrl,
+                            binding = null,
+                            sourceType = ObtainiumWatchedSourceType.CUSTOM_FDROID_REPO,
+                            customFDroidRepoKey = repoKey
+                        )
+                    )
+                    recordOutcome(
+                        ObtainiumImportItemResult(
+                            index = index,
+                            packageName = pkg,
+                            appName = displayName,
+                            sanitizedUrl = sanitizedUrl,
+                            host = parsedHost,
+                            overrideSource = entry.overrideSource,
+                            outcome = ObtainiumItemOutcome.WATCHLIST_CANDIDATE,
+                            reasonDetail = "Uninstalled custom F-Droid repo watchlist candidate (${repo.name})"
+                        )
+                    )
                 }
                 return@forEachIndexed
             }
@@ -1005,21 +1070,6 @@ object ObtainiumManager {
                 val existingRepo = seenRepos[repoKey]
                 if (existingRepo == null) {
                     seenRepos[repoKey] = SeenRepoClaim(index = index, repo = repo, sanitizedUrl = sanitizedUrl)
-                    if (parsedSettings.includePrereleases && ApkIntegrityVerifier.isValidPackageName(packageName)) {
-                        prefs?.setAppPreReleaseOverride(packageName, com.apkup.data.ui.PreReleaseOverride.ALLOW)
-                    }
-                    recordOutcome(
-                        ObtainiumImportItemResult(
-                            index = index,
-                            packageName = packageName,
-                            appName = repo.name,
-                            sanitizedUrl = sanitizedUrl,
-                            host = parsedHost,
-                            overrideSource = app.overrideSource,
-                            outcome = ObtainiumItemOutcome.CUSTOM_FDROID_REPO,
-                            reasonDetail = "Custom F-Droid repository detected"
-                        )
-                    )
                 } else {
                     val existingFp = existingRepo.repo.fingerprint.trim().lowercase(Locale.ROOT)
                     val newFp = repo.fingerprint.trim().lowercase(Locale.ROOT)
@@ -1062,32 +1112,72 @@ object ObtainiumManager {
                                 conflictingWithIndex = existingRepo.index
                             )
                         )
-                    } else {
-                        if (existingFp.isEmpty() &&
-                            newFp.isNotEmpty() &&
-                            FDroidRepoConfig.isValidSha256Fingerprint(FDroidRepoConfig.normalizeFingerprint(newFp))
-                        ) {
-                            seenRepos[repoKey] = existingRepo.copy(
-                                repo = existingRepo.repo.copy(fingerprint = newFp)
+                        return@forEachIndexed
+                    } else if (existingFp.isEmpty() &&
+                        newFp.isNotEmpty() &&
+                        FDroidRepoConfig.isValidSha256Fingerprint(FDroidRepoConfig.normalizeFingerprint(newFp))
+                    ) {
+                        seenRepos[repoKey] = existingRepo.copy(
+                            repo = existingRepo.repo.copy(fingerprint = newFp)
+                        )
+                    }
+                }
+
+                if (ApkIntegrityVerifier.isValidPackageName(packageName)) {
+                    val customSourceKey = "custom_fdroid:$repoKey"
+                    val existingPkg = seenPackages[packageName]
+                    if (existingPkg != null) {
+                        duplicateConflicts.add(
+                            ObtainiumDuplicateConflict(
+                                packageName = packageName,
+                                appName = appName,
+                                primaryIndex = existingPkg.index,
+                                primarySourceLabel = existingPkg.sourceLabel,
+                                primaryUrl = existingPkg.sanitizedUrl,
+                                conflictingIndex = index,
+                                conflictingSourceLabel = "F-Droid Repo",
+                                conflictingUrl = sanitizedUrl,
+                                isMultiSourceConflict = existingPkg.sourceKey != customSourceKey
                             )
-                        }
-                        if (parsedSettings.includePrereleases && ApkIntegrityVerifier.isValidPackageName(packageName)) {
-                            prefs?.setAppPreReleaseOverride(packageName, com.apkup.data.ui.PreReleaseOverride.ALLOW)
-                        }
+                        )
                         recordOutcome(
                             ObtainiumImportItemResult(
                                 index = index,
                                 packageName = packageName,
-                                appName = repo.name,
+                                appName = appName,
                                 sanitizedUrl = sanitizedUrl,
                                 host = parsedHost,
                                 overrideSource = app.overrideSource,
-                                outcome = ObtainiumItemOutcome.CUSTOM_FDROID_REPO,
-                                reasonDetail = "Custom F-Droid repository detected"
+                                outcome = ObtainiumItemOutcome.DUPLICATE_CONFLICT,
+                                reasonDetail = "Duplicate package entry (already claimed by ${existingPkg.sourceLabel})",
+                                conflictingWithIndex = existingPkg.index
                             )
                         )
+                        return@forEachIndexed
+                    }
+                    seenPackages[packageName] = SeenPackageClaim(
+                        index = index,
+                        sourceLabel = "F-Droid Repo",
+                        sourceKey = customSourceKey,
+                        sanitizedUrl = sanitizedUrl
+                    )
+                    if (parsedSettings.includePrereleases) {
+                        prefs?.setAppPreReleaseOverride(packageName, com.apkup.data.ui.PreReleaseOverride.ALLOW)
                     }
                 }
+
+                recordOutcome(
+                    ObtainiumImportItemResult(
+                        index = index,
+                        packageName = packageName,
+                        appName = repo.name,
+                        sanitizedUrl = sanitizedUrl,
+                        host = parsedHost,
+                        overrideSource = app.overrideSource,
+                        outcome = ObtainiumItemOutcome.CUSTOM_FDROID_REPO,
+                        reasonDetail = "Custom F-Droid repository detected"
+                    )
+                )
                 return@forEachIndexed
             }
 

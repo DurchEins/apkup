@@ -73,7 +73,8 @@ enum class ObtainiumItemOutcome {
 enum class ObtainiumWatchedSourceType {
     GIT_FORGE,
     FDROID_OFFICIAL,
-    IZZYONDROID
+    IZZYONDROID,
+    CUSTOM_FDROID_REPO
 }
 
 data class ObtainiumImportItemResult(
@@ -136,7 +137,8 @@ data class ObtainiumWatchedCandidate(
     val appName: String,
     val repoUrl: String,
     val binding: RepoBinding? = null,
-    val sourceType: ObtainiumWatchedSourceType = ObtainiumWatchedSourceType.GIT_FORGE
+    val sourceType: ObtainiumWatchedSourceType = ObtainiumWatchedSourceType.GIT_FORGE,
+    val customFDroidRepoKey: String? = null
 )
 
 data class ObtainiumMatchedApp(
