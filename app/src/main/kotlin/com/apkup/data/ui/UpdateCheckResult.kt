@@ -87,7 +87,7 @@ internal fun canonicalizeAbi(raw: String): String {
         .replace('_', '-')
     return when (normalized) {
         "universal", "noarch", "any", "all", "arm64-v8a+armeabi-v7a" -> "universal"
-        "arm64-v8a", "arm64", "aarch64", "arm64-v8" -> "arm64-v8a"
+        "arm64-v8a", "arm64", "aarch64", "arm64-v8", "armv8", "armv8a", "v8a" -> "arm64-v8a"
         "armeabi-v7a", "armeabi-v7", "armv7", "armv7a", "arm-v7a", "arm" -> "armeabi-v7a"
         "armeabi" -> "armeabi"
         "x86-64", "amd64", "x64" -> "x86_64"

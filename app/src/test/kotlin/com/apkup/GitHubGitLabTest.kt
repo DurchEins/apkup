@@ -1506,6 +1506,115 @@ class GitHubGitLabTest {
     }
 
     @Test
+    fun testFindBestApkExcludesUnsignedUnalignedAndDebugVariantsWithoutBlockingRegularReleases() {
+        fun asset(name: String) = GitHubAssetDto(
+            name = name,
+            browser_download_url = "https://example.com/$name",
+            size = 16000
+        )
+
+        val excludedNames = listOf(
+            "app-arm64-v8a-unsigned.apk",
+            "app_arm64-v8a_unsigned.apk",
+            "app-unsigned-arm64-v8a.apk",
+            "app_unsigned_arm64-v8a.apk",
+            "app-arm64-v8a_unaligned.apk",
+            "app-arm64-v8a-unaligned.apk",
+            "app_debug_arm64-v8a.apk",
+            "app.debug.arm64-v8a.apk",
+            "app-debug-arm64-v8a.apk",
+            "app-arm64-v8a-debug.apk",
+            "app-arm64-v8a_debug.apk"
+        )
+
+        for (excluded in excludedNames) {
+            assertNull(
+                "Expected '$excluded' to be excluded when alone",
+                ReleaseAssetFilter.findBestApk(
+                    assets = listOf(asset(excluded)),
+                    getFilename = { it.name },
+                    supportedAbis = arrayOf("arm64-v8a")
+                )
+            )
+            // Even when the excluded variant matches primary ABI (score 100), universal release must win
+            val fallback = ReleaseAssetFilter.findBestApk(
+                assets = listOf(asset(excluded), asset("app-universal.apk")),
+                getFilename = { it.name },
+                supportedAbis = arrayOf("arm64-v8a")
+            )
+            assertEquals(
+                "Expected 'app-universal.apk' to be selected over excluded '$excluded'",
+                "app-universal.apk",
+                fallback?.name
+            )
+        }
+
+        // Regular release filenames must not be blocked
+        val regularNames = listOf(
+            "app-signed-release.apk",
+            "app-universal.apk",
+            "debuggable-arm64-v8a.apk"
+        )
+        for (regular in regularNames) {
+            val selected = ReleaseAssetFilter.findBestApk(
+                assets = listOf(asset(regular)),
+                getFilename = { it.name },
+                supportedAbis = arrayOf("arm64-v8a")
+            )
+            assertEquals("Expected regular release '$regular' not to be blocked", regular, selected?.name)
+        }
+    }
+
+    @Test
+    fun testAbiAliasesRecognizeArmv8Armv8aAndArm64V8AcrossDeviceAbis() {
+        fun asset(name: String) = GitHubAssetDto(
+            name = name,
+            browser_download_url = "https://example.com/$name",
+            size = 16000
+        )
+
+        val arm64Variants = listOf(
+            "app-armv8-release.apk",
+            "app-armv8a.apk",
+            "app-arm64-v8-release.apk"
+        )
+
+        for (variant in arm64Variants) {
+            val single = listOf(asset(variant))
+            // 64-bit ARM device accepts
+            assertEquals(
+                variant,
+                ReleaseAssetFilter.findBestApk(single, { it.name }, supportedAbis = arrayOf("arm64-v8a"))?.name
+            )
+            // 32-bit ARM device rejects
+            assertNull(
+                "Expected '$variant' to be rejected on armeabi-v7a",
+                ReleaseAssetFilter.findBestApk(single, { it.name }, supportedAbis = arrayOf("armeabi-v7a"))
+            )
+            // x86_64 device rejects
+            assertNull(
+                "Expected '$variant' to be rejected on x86_64",
+                ReleaseAssetFilter.findBestApk(single, { it.name }, supportedAbis = arrayOf("x86_64"))
+            )
+            // Dual-ABI device prefers 64-bit alias over armv7 and universal
+            val dualSelection = ReleaseAssetFilter.findBestApk(
+                assets = listOf(
+                    asset("app-universal.apk"),
+                    asset("app-armv7-release.apk"),
+                    asset(variant)
+                ),
+                getFilename = { it.name },
+                supportedAbis = arrayOf("arm64-v8a", "armeabi-v7a")
+            )
+            assertEquals(
+                "Expected '$variant' to beat armv7 and universal on dual-ABI device",
+                variant,
+                dualSelection?.name
+            )
+        }
+    }
+
+    @Test
     fun testGitLabExtractBestApkLinkResolvesHumanReadableNamesAndFallsBackToSameHostMarkdown() {
         val prefs = Prefs(InMemoryPrefsBackend())
         val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
