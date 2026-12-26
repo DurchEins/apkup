@@ -56,6 +56,7 @@ class GitLabRepository(
         private const val MAX_CONCURRENT_REQUESTS = 4
         private const val RELEASES_PER_PAGE = 10
         private const val CACHE_FILE_NAME = "gitlab_etag_cache.json"
+        private val PROJECT_UPLOAD_PATH_REGEX = Regex("""^/-/project/\d+/uploads/""", RegexOption.IGNORE_CASE)
     }
 
     private enum class CheckStatus { SUCCESS, FAILED, SKIPPED }
@@ -143,7 +144,8 @@ class GitLabRepository(
                                             assetFilterRegex = binding.assetFilterRegex,
                                             preferFossFlavor = app.installOrigin == InstallOrigin.FDROID,
                                             repoPath = binding.repo,
-                                            expectedPort = allowedCustomPort
+                                            expectedPort = allowedCustomPort,
+                                            allowLanHost = isConfiguredLanBinding
                                         ) ?: continue
                                         val downloadUrl = resolveSafeGitLabAssetUrl(
                                             rawUrl = apkLink.safeDirectAssetUrl.ifBlank { apkLink.safeUrl },
@@ -404,10 +406,20 @@ class GitLabRepository(
         preferFossFlavor: Boolean = false,
         supportedAbis: Array<String> = Build.SUPPORTED_ABIS ?: emptyArray(),
         repoPath: String? = null,
-        expectedPort: Int? = null
+        expectedPort: Int? = null,
+        allowLanHost: Boolean = false
     ): GitLabLinkDto? {
-        val linkAssets = release.safeLinks.filter {
-            resolveGitLabLinkApkFilename(it).endsWith(".apk", ignoreCase = true)
+        val linkAssets = release.safeLinks.filter { link ->
+            if (!resolveGitLabLinkApkFilename(link).endsWith(".apk", ignoreCase = true)) {
+                return@filter false
+            }
+            resolveSafeGitLabAssetUrl(
+                rawUrl = link.safeDirectAssetUrl.ifBlank { link.safeUrl },
+                expectedHost = expectedHost,
+                allowLanHost = allowLanHost,
+                expectedPort = expectedPort,
+                repoPath = repoPath
+            ) != null
         }
         if (linkAssets.isNotEmpty()) {
             val bestLink = ReleaseAssetFilter.findBestApk(
@@ -439,7 +451,13 @@ class GitLabRepository(
                     val isAllowedPort = uri.port == -1 ||
                         uri.port == 443 ||
                         (validExpectedPort != null && uri.port == validExpectedPort && matchedHost == normalizedExpectedHost)
-                    isSameHost && isAllowedPort
+                    isSameHost && isAllowedPort && resolveSafeGitLabAssetUrl(
+                        rawUrl = matchedUrl,
+                        expectedHost = expectedHost,
+                        allowLanHost = allowLanHost,
+                        expectedPort = expectedPort,
+                        repoPath = repoPath
+                    ) != null
                 }
                 .toList()
         } else {
@@ -447,17 +465,21 @@ class GitLabRepository(
         }
 
         val normalizedRepoPath = normalizeGitLabRepoPath(repoPath)
-        val relativeUploadMatches = if (normalizedExpectedHost.isNotEmpty() && normalizedRepoPath != null) {
+        val relativeUploadMatches = if (normalizedExpectedHost.isNotEmpty()) {
             val relativeUploadMarkdownRegex = Regex(
                 """\[[^\]]*]\(\s*<?(/[^/\s")<>]+(?:/[^\s")<>]*)?\.apk(?:\?[^\s")<>#]*)?)>?(?:\s+"[^"]*")?\s*\)""",
                 RegexOption.IGNORE_CASE
             )
-            val allowLanHost = RepoHostValidator.isLanHostOrLocalDomain(normalizedExpectedHost)
             relativeUploadMarkdownRegex.findAll(release.safeDescription)
                 .map { it.groupValues[1] }
                 .filter { relativePath ->
-                    relativePath.startsWith("/uploads/", ignoreCase = true) ||
-                        relativePath.startsWith("/$normalizedRepoPath/uploads/", ignoreCase = true)
+                    PROJECT_UPLOAD_PATH_REGEX.containsMatchIn(relativePath) ||
+                        (
+                            normalizedRepoPath != null && (
+                                relativePath.startsWith("/uploads/", ignoreCase = true) ||
+                                    relativePath.startsWith("/$normalizedRepoPath/uploads/", ignoreCase = true)
+                                )
+                            )
                 }
                 .mapNotNull { relativePath ->
                     resolveSafeGitLabAssetUrl(
@@ -465,7 +487,7 @@ class GitLabRepository(
                         expectedHost = expectedHost,
                         allowLanHost = allowLanHost,
                         expectedPort = expectedPort,
-                        repoPath = normalizedRepoPath
+                        repoPath = repoPath
                     )
                 }
                 .toList()
