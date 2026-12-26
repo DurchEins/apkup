@@ -2,6 +2,8 @@ package com.apkup
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.Resources
+import com.apkup.data.ui.AppInstallStatus
 import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.InstallRecoveryAction
 import com.apkup.data.ui.classifyThrowableFailureReason
@@ -10,6 +12,7 @@ import com.apkup.data.ui.resolveFailureGuidanceRes
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.ApkMirrorRepository
+import com.apkup.repository.ApkMirrorResolver
 import com.apkup.repository.AppsRepository
 import com.apkup.repository.GitHubRepository
 import com.apkup.repository.GitLabRepository
@@ -20,8 +23,10 @@ import com.apkup.repository.UpdatesRepository
 import com.apkup.service.ApkMirrorService
 import com.apkup.ui.activity.NotificationActionGate
 import com.apkup.ui.activity.NotificationActionTrampolineActivity
+import com.apkup.ui.component.buildFailureDiagnosticText
 import com.apkup.util.Badger
 import com.apkup.util.DownloadFailureException
+import com.apkup.util.DownloadNotificationManager
 import com.apkup.util.Downloader
 import com.apkup.util.InstallLog
 import com.apkup.util.InstallPart
@@ -40,15 +45,20 @@ import com.apkup.viewmodel.UpdatesViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.apkup.viewmodel.resolveInstallFailureSnackMessageRes
+import com.apkup.worker.DownloadCoordinator
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import org.junit.After
@@ -64,6 +74,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.io.ByteArrayInputStream
 import java.io.EOFException
 import java.io.File
 import java.io.IOException
@@ -512,5 +523,206 @@ class GuidedInstallSetupAndErrorRecoveryTest {
         vm.dismissShizukuSetupSheet()
         assertFalse(vm.showShizukuSetupSheet().value)
         assertFalse(vm.shizukuPermissionDenied().value)
+    }
+
+    // -------------------------------------------------------------------------
+    // Complete failure guidance coverage, central fallback & Shizuku SecurityException
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `every non-generic InstallFailureReason maps to a dedicated guidance string resource`() {
+        val allReasons = InstallFailureReason.entries
+        assertEquals(25, allReasons.size)
+        assertEquals(
+            R.string.install_failure_guidance_generic,
+            resolveFailureGuidanceRes(InstallFailureReason.GENERIC)
+        )
+
+        val specificResources = mutableMapOf<Int, InstallFailureReason>()
+        for (reason in allReasons) {
+            if (reason == InstallFailureReason.GENERIC) continue
+            val resId = resolveFailureGuidanceRes(reason)
+            assertNotEquals(
+                "Expected dedicated guidance string for $reason instead of generic fallback",
+                R.string.install_failure_guidance_generic,
+                resId
+            )
+            val previous = specificResources.put(resId, reason)
+            assertNull(
+                "Expected distinct guidance string for $reason, but collided with $previous",
+                previous
+            )
+        }
+        assertEquals(24, specificResources.size)
+    }
+
+    @Test
+    fun `DownloadCoordinator recordFailure resolves localized guidance fallback when userMessage is missing`() = runBlocking {
+        @Suppress("DEPRECATION")
+        val stubResources = object : Resources(null, null, null) {
+            override fun getString(id: Int): String = "guidance:$id"
+            override fun getString(id: Int, vararg formatArgs: Any?): String = "guidance:$id"
+        }
+        val filesDir = tempFolder.newFolder("dc_fallback_files")
+        val cacheDir = tempFolder.newFolder("dc_fallback_cache")
+        val fakeContext = object : ContextWrapper(null) {
+            override fun getApplicationContext(): Context = this
+            override fun getFilesDir(): File = filesDir
+            override fun getCacheDir(): File = cacheDir
+            override fun getPackageName(): String = "com.apkup"
+            override fun getResources(): Resources = stubResources
+            override fun getSystemService(name: String): Any? = null
+        }
+
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val installLog = InstallLog()
+        val okHttp = OkHttpClient.Builder().build()
+        val sessionInstaller = SessionInstaller(context = null, installLog = installLog, prefs = prefs)
+        val coordinator = DownloadCoordinator(
+            context = fakeContext,
+            downloader = Downloader(okHttp, okHttp),
+            installer = sessionInstaller,
+            installLog = installLog,
+            snackBar = SnackBar(),
+            stringer = Stringer(fakeContext),
+            prefs = prefs,
+            apkMirrorResolver = ApkMirrorResolver(okHttp),
+            repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
+            notificationManager = DownloadNotificationManager(fakeContext)
+        )
+        try {
+            // 1. Null userMessage (Standard / Shizuku / Root path) falls back to resolveFailureGuidanceRes
+            installLog.emitStatus(
+                AppInstallStatus(
+                    success = false,
+                    id = 501,
+                    snack = true,
+                    failureReason = InstallFailureReason.INSTALL_BLOCKED,
+                    packageName = "org.example.blocked",
+                    appName = "Blocked App",
+                    sourceName = "GitHub",
+                    userMessage = null,
+                    technicalDetail = "INSTALL_FAILED_BLOCKED"
+                )
+            )
+            // 2. Blank userMessage also triggers fallback
+            installLog.emitStatus(
+                AppInstallStatus(
+                    success = false,
+                    id = 502,
+                    snack = true,
+                    failureReason = InstallFailureReason.SIGNATURE_MISMATCH,
+                    packageName = "org.example.sig",
+                    appName = "Sig App",
+                    sourceName = "F-Droid",
+                    userMessage = "   ",
+                    technicalDetail = "INSTALL_FAILED_UPDATE_INCOMPATIBLE"
+                )
+            )
+            // 3. Explicit userMessage is preserved as-is
+            installLog.emitStatus(
+                AppInstallStatus(
+                    success = false,
+                    id = 503,
+                    snack = true,
+                    failureReason = InstallFailureReason.VERSION_DOWNGRADE,
+                    packageName = "org.example.custom",
+                    appName = "Custom App",
+                    sourceName = "GitHub",
+                    userMessage = "Explicit installer guidance",
+                    technicalDetail = "INSTALL_FAILED_VERSION_DOWNGRADE"
+                )
+            )
+
+            val deadline = System.currentTimeMillis() + 3_000L
+            while (coordinator.failedUpdatesFlow.value.size < 3 && System.currentTimeMillis() < deadline) {
+                delay(15)
+            }
+
+            val blockedFailure = coordinator.failedUpdatesFlow.value["org.example.blocked"]?.failure
+            assertNotNull(blockedFailure)
+            val expectedBlockedMsg = "guidance:${resolveFailureGuidanceRes(InstallFailureReason.INSTALL_BLOCKED)}"
+            assertEquals(expectedBlockedMsg, blockedFailure!!.userMessage)
+            val diagnosticText = buildFailureDiagnosticText(blockedFailure)
+            assertTrue(
+                "Expected non-empty Message line in diagnostic text, got:\n$diagnosticText",
+                diagnosticText.contains("Message: $expectedBlockedMsg")
+            )
+
+            val sigFailure = coordinator.failedUpdatesFlow.value["org.example.sig"]?.failure
+            assertNotNull(sigFailure)
+            assertEquals(
+                "guidance:${resolveFailureGuidanceRes(InstallFailureReason.SIGNATURE_MISMATCH)}",
+                sigFailure!!.userMessage
+            )
+
+            val customFailure = coordinator.failedUpdatesFlow.value["org.example.custom"]?.failure
+            assertNotNull(customFailure)
+            assertEquals("Explicit installer guidance", customFailure!!.userMessage)
+        } finally {
+            coordinator.close()
+            sessionInstaller.close()
+        }
+    }
+
+    @Test
+    fun `Shizuku SecurityException emits INSTALL_BLOCKED and refuses standard installer fallback`() = runBlocking {
+        val bridge = object : ShizukuBridge {
+            override fun isPackageInstalled() = true
+            override fun pingBinder() = true
+            override fun isPermissionGranted() = true
+            override fun requestPermission(requestCode: Int) = Unit
+            override fun observeEvents(onPermissionResult: (Boolean) -> Unit, onBinderChanged: () -> Unit): () -> Unit = {}
+            override suspend fun awaitPermissionResult(timeoutMs: Long) = true
+            override fun executeShizukuInstall(
+                id: Int,
+                packageName: String,
+                parts: List<InstallPart>,
+                allowDowngrade: Boolean
+            ): Boolean {
+                throw SecurityException("Blocked by device policy")
+            }
+        }
+        var fallbackInvoked = false
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            useShizukuInstaller.put(true)
+        }
+        val installLog = InstallLog()
+        val sessionInstaller = SessionInstaller(
+            context = null,
+            installLog = installLog,
+            prefs = prefs,
+            shizukuBridgeOverride = bridge,
+            packageInstallerFallbackOverride = { _, _, _ ->
+                fallbackInvoked = true
+                true
+            }
+        )
+        try {
+            val captured = mutableListOf<AppInstallStatus>()
+            val collectJob = launch {
+                captured += installLog.status().first { it.id == 901 }
+            }
+            // Give collector a moment to subscribe to SharedFlow
+            delay(20)
+
+            val result = sessionInstaller.installStreamProviders(
+                id = 901,
+                packageName = "org.example.shizuku.blocked",
+                streamProviders = listOf { ByteArrayInputStream("apk-bytes".toByteArray()) }
+            )
+            withTimeout(3_000L) { collectJob.join() }
+
+            assertFalse(result)
+            assertFalse("SecurityException in Shizuku must never fall back to standard installer", fallbackInvoked)
+            assertEquals(1, captured.size)
+            val status = captured.single()
+            assertFalse(status.success)
+            assertEquals(InstallFailureReason.INSTALL_BLOCKED, status.failureReason)
+            assertEquals("org.example.shizuku.blocked", status.packageName)
+            assertEquals("Blocked by device policy", status.technicalDetail)
+        } finally {
+            sessionInstaller.close()
+        }
     }
 }

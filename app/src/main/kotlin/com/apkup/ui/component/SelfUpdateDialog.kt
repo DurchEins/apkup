@@ -69,6 +69,7 @@ import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.InstallRecoveryAction
 import com.apkup.data.ui.UpdateFailure
 import com.apkup.data.ui.resolveDirectRecoveryActions
+import com.apkup.data.ui.resolveFailureGuidanceRes
 import com.apkup.data.ui.resolveWikiUrlForInstallFailure
 import com.apkup.util.SessionInstaller
 import kotlinx.coroutines.launch
@@ -471,14 +472,16 @@ fun SelfUpdateDialog(
                 InstallFailureReason.INTEGRITY_DOWNGRADE -> true
                 else -> false
             }
-            val failureRecord = remember(state, context.packageName) {
+            val displayMessage = state.userMessage?.takeIf { it.isNotBlank() }
+                ?: stringResource(resolveFailureGuidanceRes(state.reason))
+            val failureRecord = remember(state, context.packageName, displayMessage) {
                 UpdateFailure(
                     updateId = 0,
                     packageName = context.packageName,
                     appName = "ApkUp",
                     sourceName = "GitHub",
                     reason = state.reason,
-                    userMessage = state.userMessage,
+                    userMessage = displayMessage,
                     technicalDetail = state.technicalDetail,
                     conflictingPackageName = state.conflictingPackageName
                 )
@@ -557,27 +560,28 @@ fun SelfUpdateDialog(
                             )
                         }
 
-                        state.userMessage?.takeIf { it.isNotBlank() }?.let { msg ->
-                            Text(
-                                text = msg,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                        Text(
+                            text = displayMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
 
                         if (isSecurityError) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.install_failure_sheet_security_caution),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.padding(12.dp)
-                                )
+                            val securityCaution = stringResource(R.string.install_failure_sheet_security_caution)
+                            if (displayMessage.trim() != securityCaution.trim()) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = securityCaution,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.padding(12.dp)
+                                    )
+                                }
                             }
                         } else if (state.reason == InstallFailureReason.PACKAGE_CONFLICT) {
                             state.conflictingPackageName?.takeIf { it.isNotBlank() }?.let { otherPkg ->
@@ -588,11 +592,14 @@ fun SelfUpdateDialog(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                            Text(
-                                text = stringResource(R.string.install_failure_sheet_package_conflict_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            val packageConflictHint = stringResource(R.string.install_failure_sheet_package_conflict_hint)
+                            if (displayMessage.trim() != packageConflictHint.trim()) {
+                                Text(
+                                    text = packageConflictHint,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
 
                         state.technicalDetail?.takeIf { it.isNotBlank() }?.let { detail ->

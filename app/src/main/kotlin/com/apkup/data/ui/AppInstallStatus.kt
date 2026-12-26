@@ -410,16 +410,31 @@ internal fun classifyThrowableFailureReason(
 }
 
 internal fun resolveFailureGuidanceRes(reason: InstallFailureReason): Int = when (reason) {
+	InstallFailureReason.SIGNATURE_MISMATCH -> R.string.install_failure_guidance_signature_mismatch
+	InstallFailureReason.INTEGRITY_INVALID_ARCHIVE -> R.string.install_failure_guidance_invalid_archive
+	InstallFailureReason.INTEGRITY_HASH_MISMATCH -> R.string.install_failure_guidance_hash_mismatch
+	InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH -> R.string.install_failure_guidance_package_mismatch
+	InstallFailureReason.INTEGRITY_DOWNGRADE -> R.string.install_failure_guidance_integrity_downgrade
+	InstallFailureReason.VERSION_DOWNGRADE -> R.string.install_failure_guidance_version_downgrade
+	InstallFailureReason.PACKAGE_CONFLICT -> R.string.install_failure_sheet_package_conflict_hint
+	InstallFailureReason.COMPATIBILITY_ERROR -> R.string.install_failure_guidance_compatibility
+	InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> R.string.install_failure_guidance_low_target_sdk
+	InstallFailureReason.PLAY_INTEGRITY_PROTECTED -> R.string.install_failure_guidance_play_integrity
+	InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> R.string.permission_install_unknown_apps_message
+	InstallFailureReason.SAVE_APK_FAILED -> R.string.install_failure_guidance_save_apk
+	InstallFailureReason.ABORTED -> R.string.install_failure_guidance_aborted
+	InstallFailureReason.STORAGE_FULL -> R.string.install_failure_guidance_storage_full
+	InstallFailureReason.INSTALL_BLOCKED -> R.string.install_failure_guidance_install_blocked
+	InstallFailureReason.INVALID_PACKAGE -> R.string.install_failure_guidance_invalid_package
+	InstallFailureReason.INSTALL_TIMEOUT -> R.string.install_failure_guidance_install_timeout
+	InstallFailureReason.CONFIRMATION_FAILED -> R.string.install_failure_guidance_confirmation_failed
 	InstallFailureReason.NETWORK_OFFLINE -> R.string.install_failure_guidance_network_offline
 	InstallFailureReason.DOWNLOAD_HTTP_ERROR -> R.string.install_failure_guidance_http_error
-	InstallFailureReason.STORAGE_FULL -> R.string.install_failure_guidance_storage_full
 	InstallFailureReason.DOWNLOAD_TRUNCATED -> R.string.install_failure_guidance_truncated
 	InstallFailureReason.DOWNLOAD_OVERSIZED -> R.string.install_failure_guidance_oversized
 	InstallFailureReason.SESSION_ERROR -> R.string.install_failure_guidance_session_error
-	InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> R.string.permission_install_unknown_apps_message
 	InstallFailureReason.APKMIRROR_CLOUDFLARE_BLOCKED -> R.string.install_failure_guidance_apkmirror_cloudflare
-	InstallFailureReason.PLAY_INTEGRITY_PROTECTED -> R.string.install_failure_guidance_play_integrity
-	else -> R.string.install_failure_guidance_generic
+	InstallFailureReason.GENERIC -> R.string.install_failure_guidance_generic
 }
 
 internal fun resolveDirectRecoveryActions(
