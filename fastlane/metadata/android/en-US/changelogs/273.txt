@@ -1,0 +1,4 @@
+New in ApkUp v1.53.0:
+✨ Sort by disk size (App/Data/Cache bar), per-app update history, 3h check interval, bulk ignore & redesigned Automation & AI Assistants sheet
+🛡️ End-to-end Play Integrity protection, APKMirror Cloudflare auto-fallback, strict package matching & guided install continuation
+⚡ Shared HTTP connection pool, GitLab/Codeberg ETag caching, streaming F-Droid parser & comprehensive WCAG 2.2 accessibility upgrades
