@@ -90,6 +90,37 @@ object ApkSignatureVerifier {
 		return ApkSignatureCheckResult.Mismatch(allInstalled, allArchive)
 	}
 
+	internal fun isBaseArchiveConsistentWithApksig(
+		manifestPackageName: String,
+		pmBase: ParsedPackageSigningInfo,
+		apksig: VerifiedApkSigners
+	): Boolean {
+		if (pmBase.packageName != manifestPackageName) {
+			return false
+		}
+		if (pmBase.hasMultipleSigners != apksig.hasMultipleSigners) {
+			return false
+		}
+		val cleanCurrent = pmBase.currentSigners
+			.map(::normalizeHash)
+			.filter { it.isNotEmpty() && it != EMPTY_SHA256 }
+			.toSet()
+		val cleanHistory = pmBase.historySigners
+			.map(::normalizeHash)
+			.filter { it.isNotEmpty() && it != EMPTY_SHA256 }
+			.toSet()
+		val cleanLineage = if (cleanHistory.isEmpty()) {
+			emptySet()
+		} else {
+			cleanHistory + cleanCurrent
+		}
+		return ApkIntegrityVerifier.isPlatformAndApksigSignerAgreement(
+			pmBaseSigners = cleanCurrent,
+			apksigSigners = apksig,
+			pmLineageSigners = cleanLineage
+		)
+	}
+
 	fun verifyApkFilesAgainstInstalled(
 		context: Context,
 		packageName: String,
@@ -117,13 +148,11 @@ object ApkSignatureVerifier {
 			val apksig = ApksigVerifier.verifyApkSignature(apkFile)
 			if (manifest.isBase) {
 				val pmBase = getArchiveSigningPackageInfo(pm, apkFile.absolutePath)?.toParsedSigningInfo()
-				if (pmBase != null) {
-					if (pmBase.packageName != manifest.packageName || pmBase.currentSigners != apksig.activeSignersSha256) {
-						return ApkSignatureCheckResult.Mismatch(
-							installedSignersSha256 = installedParsed?.currentSigners.orEmpty(),
-							archiveSignersSha256 = apksig.activeSignersSha256
-						)
-					}
+				if (pmBase != null && !isBaseArchiveConsistentWithApksig(manifest.packageName, pmBase, apksig)) {
+					return ApkSignatureCheckResult.Mismatch(
+						installedSignersSha256 = installedParsed?.currentSigners.orEmpty(),
+						archiveSignersSha256 = apksig.activeSignersSha256
+					)
 				}
 			}
 			ParsedPackageSigningInfo(
