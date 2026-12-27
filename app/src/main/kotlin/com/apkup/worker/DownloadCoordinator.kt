@@ -39,6 +39,7 @@ import com.apkup.repository.ApkMirrorResolutionResult
 import com.apkup.repository.ApkMirrorResolver
 import com.apkup.repository.RepoMappingManager
 import com.apkup.service.DownloadTaskState
+import com.apkup.util.ApkExportResult
 import com.apkup.util.ApkIntegrityException
 import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.ApkSignatureCheckResult
@@ -1109,7 +1110,7 @@ class DownloadCoordinator(
                 )
                 AppJournal.record(
                     "SaveAPK",
-                    "Exported ${effectiveUpdate.packageName} v${effectiveUpdate.version} (${effectiveUpdate.source.name}, success=${exportResult.success}, safFallback=${exportResult.usedSafFallback}, safError=${exportResult.safErrorReason ?: "none"}, dest=${exportResult.displayLocation})"
+                    "Exported ${effectiveUpdate.packageName} v${effectiveUpdate.version} (${effectiveUpdate.source.name}, success=${exportResult.success}, safFallback=${exportResult.usedSafFallback}, safError=${exportResult.safErrorReason ?: "none"}, error=${exportResult.errorMessage ?: "none"}, dest=${exportResult.displayLocation})"
                 )
                 if (exportResult.success) {
                     activeTasks[update.id]?.let { finishedTask ->
@@ -1149,8 +1150,8 @@ class DownloadCoordinator(
                         packageName = effectiveUpdate.packageName,
                         appName = effectiveUpdate.name,
                         sourceName = effectiveUpdate.source.name,
-                        userMessage = msg.ifBlank { null },
-                        technicalDetail = "Export failed (destination=${exportResult.displayLocation})",
+                        userMessage = null,
+                        technicalDetail = formatApkExportFailureDetail(exportResult),
                         isSaveOnly = true
                     )
                     recordFailure(saveFailStatus, effectiveUpdate)
@@ -1956,5 +1957,25 @@ internal fun formatSaveOnlyIntegrityErrorMessage(saveError: String, causeMessage
         cause.isNotEmpty() -> cause
         else -> base
     }
+}
+
+internal fun formatApkExportFailureDetail(exportResult: ApkExportResult): String {
+    fun normalizeSegment(value: String?, maxLength: Int): String? {
+        val normalized = value?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+        if (normalized.isEmpty()) return null
+        return if (normalized.length <= maxLength) {
+            normalized
+        } else {
+            normalized.take(maxLength - 1).trimEnd() + "…"
+        }
+    }
+
+    val destination = normalizeSegment(exportResult.displayLocation, maxLength = 110).orEmpty()
+    val parts = buildList {
+        add("destination=$destination")
+        normalizeSegment(exportResult.errorMessage, maxLength = 120)?.let { add("error=$it") }
+        normalizeSegment(exportResult.safErrorReason, maxLength = 120)?.let { add("safError=$it") }
+    }
+    return "Export failed (${parts.joinToString(", ")})"
 }
 

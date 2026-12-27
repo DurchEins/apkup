@@ -6,6 +6,8 @@ import android.content.res.Resources
 import com.apkup.data.ui.AppInstallStatus
 import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.InstallRecoveryAction
+import com.apkup.data.ui.UpdateFailure
+import com.apkup.data.ui.buildGitHubIssueUrlForInstallFailure
 import com.apkup.data.ui.classifyThrowableFailureReason
 import com.apkup.data.ui.resolveDirectRecoveryActions
 import com.apkup.data.ui.resolveFailureGuidanceRes
@@ -24,6 +26,7 @@ import com.apkup.service.ApkMirrorService
 import com.apkup.ui.activity.NotificationActionGate
 import com.apkup.ui.activity.NotificationActionTrampolineActivity
 import com.apkup.ui.component.buildFailureDiagnosticText
+import com.apkup.util.ApkExportResult
 import com.apkup.util.Badger
 import com.apkup.util.DownloadFailureException
 import com.apkup.util.DownloadNotificationManager
@@ -46,6 +49,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.apkup.viewmodel.resolveInstallFailureSnackMessageRes
 import com.apkup.worker.DownloadCoordinator
+import com.apkup.worker.formatApkExportFailureDetail
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -345,6 +349,14 @@ class GuidedInstallSetupAndErrorRecoveryTest {
             resolveDirectRecoveryActions(InstallFailureReason.STORAGE_FULL)
         )
         assertEquals(
+            listOf(InstallRecoveryAction.OPEN_STORAGE_SETTINGS),
+            resolveDirectRecoveryActions(InstallFailureReason.SAVE_APK_FAILED)
+        )
+        assertEquals(
+            R.string.install_failure_guidance_save_apk,
+            resolveFailureGuidanceRes(InstallFailureReason.SAVE_APK_FAILED)
+        )
+        assertEquals(
             listOf(InstallRecoveryAction.OPEN_NETWORK_SETTINGS),
             resolveDirectRecoveryActions(InstallFailureReason.NETWORK_OFFLINE)
         )
@@ -377,6 +389,87 @@ class GuidedInstallSetupAndErrorRecoveryTest {
             R.string.install_failure_guidance_play_integrity,
             resolveFailureGuidanceRes(InstallFailureReason.PLAY_INTEGRITY_PROTECTED)
         )
+    }
+
+    @Test
+    fun `formatApkExportFailureDetail includes error and safError causes and normalizes long multiline messages`() {
+        val bothErrors = ApkExportResult(
+            success = false,
+            fileName = "Sample-v1.0.apk",
+            displayLocation = "Download/ApkUp/Sample-v1.0.apk",
+            errorMessage = "ENOSPC (No space left on device)",
+            usedSafFallback = true,
+            safErrorReason = "SecurityException: Permission denial"
+        )
+        assertEquals(
+            "Export failed (destination=Download/ApkUp/Sample-v1.0.apk, error=ENOSPC (No space left on device), safError=SecurityException: Permission denial)",
+            formatApkExportFailureDetail(bothErrors)
+        )
+
+        val storageOnly = ApkExportResult(
+            success = false,
+            fileName = "Sample-v1.0.apk",
+            displayLocation = "Download/ApkUp/Sample-v1.0.apk",
+            errorMessage = "MediaStore failed to allocate Download/ApkUp/Sample-v1.0.apk"
+        )
+        assertEquals(
+            "Export failed (destination=Download/ApkUp/Sample-v1.0.apk, error=MediaStore failed to allocate Download/ApkUp/Sample-v1.0.apk)",
+            formatApkExportFailureDetail(storageOnly)
+        )
+
+        val missingErrors = ApkExportResult(
+            success = false,
+            fileName = "Sample-v1.0.apk",
+            displayLocation = "Download/ApkUp/Sample-v1.0.apk",
+            errorMessage = "   ",
+            safErrorReason = null
+        )
+        assertEquals(
+            "Export failed (destination=Download/ApkUp/Sample-v1.0.apk)",
+            formatApkExportFailureDetail(missingErrors)
+        )
+
+        val longMultiline = ApkExportResult(
+            success = false,
+            fileName = "Sample-v1.0.apk",
+            displayLocation = "Download/ApkUp/Sample-v1.0.apk",
+            errorMessage = "Line 1\nLine 2\t" + "e".repeat(250),
+            usedSafFallback = true,
+            safErrorReason = "SafLine 1\r\nSafLine 2   " + "s".repeat(250)
+        )
+        val formattedLong = formatApkExportFailureDetail(longMultiline)
+        assertFalse("Expected single-line technical detail", formattedLong.contains('\n'))
+        assertFalse("Expected no carriage returns in technical detail", formattedLong.contains('\r'))
+        assertTrue(
+            "Expected formatted detail to stay within GitHub issue 400-char limit (was ${formattedLong.length})",
+            formattedLong.length <= 400
+        )
+        assertTrue(formattedLong.contains("destination=Download/ApkUp/Sample-v1.0.apk"))
+        assertTrue(formattedLong.contains("error=Line 1 Line 2 "))
+        assertTrue(formattedLong.contains("safError=SafLine 1 SafLine 2 "))
+
+        val failure = UpdateFailure(
+            updateId = 42,
+            packageName = "com.example.sample",
+            appName = "Sample",
+            sourceName = "GitHub",
+            reason = InstallFailureReason.SAVE_APK_FAILED,
+            userMessage = null,
+            technicalDetail = formattedLong,
+            isSaveOnly = true
+        )
+        val diagnosticText = buildFailureDiagnosticText(failure)
+        assertTrue(diagnosticText.contains("Detail: $formattedLong"))
+
+        val issueUrl = buildGitHubIssueUrlForInstallFailure(
+            failure = failure,
+            appVersion = "1.0.0",
+            androidRelease = "15",
+            sdkInt = 35
+        )
+        val decodedIssueUrl = java.net.URLDecoder.decode(issueUrl, "UTF-8")
+        assertTrue(decodedIssueUrl.contains("error=Line 1 Line 2 "))
+        assertTrue(decodedIssueUrl.contains("safError=SafLine 1 SafLine 2 "))
     }
 
     @Test

@@ -452,7 +452,8 @@ internal fun resolveDirectRecoveryActions(
 	}
 	InstallFailureReason.INSTALL_BLOCKED,
 	InstallFailureReason.CONFIRMATION_FAILED -> listOf(InstallRecoveryAction.OPEN_APP_INFO)
-	InstallFailureReason.STORAGE_FULL -> listOf(InstallRecoveryAction.OPEN_STORAGE_SETTINGS)
+	InstallFailureReason.STORAGE_FULL,
+	InstallFailureReason.SAVE_APK_FAILED -> listOf(InstallRecoveryAction.OPEN_STORAGE_SETTINGS)
 	InstallFailureReason.NETWORK_OFFLINE -> listOf(InstallRecoveryAction.OPEN_NETWORK_SETTINGS)
 	InstallFailureReason.PACKAGE_CONFLICT -> buildList {
 		val pkg = conflictingPackageName?.trim().orEmpty()
