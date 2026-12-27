@@ -1256,6 +1256,131 @@ class ApkMirrorResolverTest {
         assertTrue("Expected Failed when no release variant matches device ABI, got $failedHop", failedHop is ApkMirrorResolutionResult.Failed)
     }
 
+    @Test
+    fun testExtractVariantPageHrefIgnoresNonAbiColumnOneAndRecognizesRareAbis() {
+        // Non-ABI values in cellIdx == 1 (date, badge, counter) without minApiText fall back to regex
+        // and still prefer standalone APK over bundle.
+        val dateBadgeCounterWithoutMinApiHtml = """
+            <div class="table topmargin variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-2-0-release/app-2-0-bundle-download/">2001</a></div>
+                <div class="table-cell">May 12, 2026</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-2-0-release/app-2-0-apk-badge-android-apk-download/">2002</a></div>
+                <div class="table-cell">APK</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-2-0-release/app-2-0-counter-android-apk-download/">2003</a></div>
+                <div class="table-cell">12,345</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+            </div>
+        """.trimIndent()
+        assertEquals(
+            "/apk/vendor/app/app-2-0-release/app-2-0-apk-badge-android-apk-download/",
+            ApkMirrorResolver.extractVariantPageHref(
+                html = dateBadgeCounterWithoutMinApiHtml,
+                supportedAbis = listOf("arm64-v8a", "armeabi-v7a"),
+                deviceArchitecture = "arm64-v8a",
+                deviceApi = 34
+            )
+        )
+
+        // Non-ABI values in cellIdx == 1 with minApiText leave archText null while keeping minSdk filtering active.
+        val dateBadgeCounterWithMinApiHtml = """
+            <div class="table topmargin variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-2-0-release/app-2-0-api35-android-apk-download/">3001</a></div>
+                <div class="table-cell">May 12, 2026</div>
+                <div class="table-cell">Android 15+</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-2-0-release/app-2-0-api29-bundle-download/">3002</a></div>
+                <div class="table-cell">BUNDLE</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-2-0-release/app-2-0-api29-android-apk-download/">3003</a></div>
+                <div class="table-cell">9,876</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+            </div>
+        """.trimIndent()
+        assertEquals(
+            "/apk/vendor/app/app-2-0-release/app-2-0-api29-android-apk-download/",
+            ApkMirrorResolver.extractVariantPageHref(
+                html = dateBadgeCounterWithMinApiHtml,
+                supportedAbis = listOf("arm64-v8a"),
+                deviceArchitecture = "arm64-v8a",
+                deviceApi = 33
+            )
+        )
+        assertNull(
+            ApkMirrorResolver.extractVariantPageHref(
+                html = dateBadgeCounterWithMinApiHtml,
+                supportedAbis = listOf("arm64-v8a"),
+                deviceArchitecture = "arm64-v8a",
+                deviceApi = 28
+            )
+        )
+
+        // Rare Android ABIs (mips, mips64, riscv64) are still recognized and rejected on incompatible devices.
+        val rareAbiHtml = """
+            <div class="table topmargin variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-2-0-release/app-2-0-mips-android-apk-download/">4001</a></div>
+                <div class="table-cell">mips</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-2-0-release/app-2-0-mips64-android-apk-download/">4002</a></div>
+                <div class="table-cell">mips64</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-2-0-release/app-2-0-riscv64-android-apk-download/">4003</a></div>
+                <div class="table-cell">riscv64</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+            </div>
+        """.trimIndent()
+        assertNull(
+            ApkMirrorResolver.extractVariantPageHref(
+                html = rareAbiHtml,
+                supportedAbis = listOf("arm64-v8a", "armeabi-v7a"),
+                deviceArchitecture = "arm64-v8a",
+                deviceApi = 34
+            )
+        )
+        assertEquals(
+            "/apk/vendor/app/app-2-0-release/app-2-0-mips-android-apk-download/",
+            ApkMirrorResolver.extractVariantPageHref(
+                html = rareAbiHtml,
+                supportedAbis = listOf("mips"),
+                deviceArchitecture = "mips",
+                deviceApi = 34
+            )
+        )
+        assertEquals(
+            "/apk/vendor/app/app-2-0-release/app-2-0-riscv64-android-apk-download/",
+            ApkMirrorResolver.extractVariantPageHref(
+                html = rareAbiHtml,
+                supportedAbis = listOf("riscv64"),
+                deviceArchitecture = "riscv64",
+                deviceApi = 34
+            )
+        )
+    }
+
     // =========================================================================
     // 9. TRUSTED URL, USER-AGENT & CLOUDFLARE BYPASS INTEGRATION TESTS
     // =========================================================================

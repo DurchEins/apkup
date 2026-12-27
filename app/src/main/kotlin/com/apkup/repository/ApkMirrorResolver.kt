@@ -77,7 +77,10 @@ class ApkMirrorResolver(
             "armeabi-v7a",
             "armeabi",
             "x86_64",
-            "x86"
+            "x86",
+            "mips",
+            "mips64",
+            "riscv64"
         )
 
         private val STRICT_CF_TITLE_REGEX = Regex(
@@ -286,23 +289,15 @@ class ApkMirrorResolver(
                 val cells = row.select("div.table-cell, td")
                 var archText: String? = null
                 var minApiText: String? = null
-                var fallbackArchCandidate: String? = null
 
-                for ((cellIdx, cell) in cells.withIndex()) {
+                for (cell in cells) {
                     if (cell.select("a[href]").any { it === variantAnchor }) continue
                     val text = cell.text().trim()
                     if (text.isEmpty()) continue
                     when {
                         minApiText == null && isMinApiCell(text) -> minApiText = text
                         archText == null && isKnownAbiCell(text) -> archText = text
-                        cellIdx == 1 && fallbackArchCandidate == null &&
-                            !text.contains("dpi", ignoreCase = true) -> {
-                            fallbackArchCandidate = text
-                        }
                     }
-                }
-                if (archText == null && fallbackArchCandidate != null) {
-                    archText = fallbackArchCandidate
                 }
 
                 candidates.add(
