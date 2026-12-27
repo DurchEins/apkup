@@ -102,7 +102,8 @@ class SessionInstaller internal constructor(
     private val permissionNotificationPosterOverride: ((Int, String) -> Boolean)? = null,
     private val packageInstallerTimeoutMs: Long = 120_000L,
     private val packageInstallerRunnerOverride: (suspend (Int, String, List<InstallPart>) -> Boolean)? = null,
-    private val userIdProvider: () -> Int = PrivilegedPmCommandBuilder::currentProcessUserId
+    private val userIdProvider: () -> Int = PrivilegedPmCommandBuilder::currentProcessUserId,
+    private val playStoreOriginCheckerOverride: ((String) -> Boolean)? = null
 ) {
     constructor(
         context: Context,
@@ -752,7 +753,8 @@ class SessionInstaller internal constructor(
         id: Int,
         packageName: String,
         parts: List<InstallPart>,
-        isSelfUpdate: Boolean = false
+        isSelfUpdate: Boolean = false,
+        allowPlayOriginFallback: Boolean = false
     ): Boolean = installMutex.withLock {
         installLog.beginInstall(id)
         if (parts.isEmpty()) {
@@ -779,6 +781,7 @@ class SessionInstaller internal constructor(
 
         try {
             var pendingShizukuFallbackRes: Int? = null
+            var pendingRootFallbackRes: Int? = null
             if (prefs.useShizukuInstaller.get()) {
                 val shizukuStatus = ensureShizukuReadyAndAuthorized()
                 if (shizukuStatus == ShizukuAvailability.READY) {
@@ -848,13 +851,34 @@ class SessionInstaller internal constructor(
 
             if (prefs.useRootInstaller.get()) {
                 withContext(Dispatchers.IO) {
-                    tryRootInstall(id, packageName, verifiedParts, emitSnackOnResult = true, isSelfUpdate = isSelfUpdate)
+                    tryRootInstall(
+                        id = id,
+                        packageName = packageName,
+                        parts = verifiedParts,
+                        emitSnackOnResult = true,
+                        isSelfUpdate = isSelfUpdate,
+                        onFallbackNoticeRes = { pendingRootFallbackRes = it }
+                    )
                 }?.let { rootOutcome ->
                     return@withLock rootOutcome
                 }
             }
 
+            if (withContext(Dispatchers.IO) {
+                    blockIfPlayOriginForStandardInstaller(
+                        id = id,
+                        packageName = packageName,
+                        allowPlayOriginFallback = allowPlayOriginFallback,
+                        showSnack = !isSelfUpdate,
+                        isSelfUpdate = isSelfUpdate
+                    )
+                }
+            ) {
+                return@withLock false
+            }
+
             pendingShizukuFallbackRes?.let { notifyShizukuFallback(it) }
+            pendingRootFallbackRes?.let { notifyRootFallback(it) }
 
             if (withContext(Dispatchers.IO) {
                     blockIfLowTargetSdkForStandardInstaller(
@@ -1032,7 +1056,8 @@ class SessionInstaller internal constructor(
         packageName: String,
         parts: List<InstallPart>,
         emitSnackOnResult: Boolean,
-        isSelfUpdate: Boolean = false
+        isSelfUpdate: Boolean = false,
+        onFallbackNoticeRes: ((Int) -> Unit)? = null
     ): Boolean? {
         if (!prefs.useRootInstaller.get()) return null
         if (!rootInstaller.isRootAvailable()) {
@@ -1040,7 +1065,11 @@ class SessionInstaller internal constructor(
                 Log.w("SessionInstaller", "Root installer enabled, but su access is unavailable for $packageName")
             }
             if (emitSnackOnResult) {
-                notifyRootFallback(R.string.root_fallback_unavailable)
+                if (onFallbackNoticeRes != null) {
+                    onFallbackNoticeRes(R.string.root_fallback_unavailable)
+                } else {
+                    notifyRootFallback(R.string.root_fallback_unavailable)
+                }
             }
             return null
         }
@@ -1096,7 +1125,11 @@ class SessionInstaller internal constructor(
             Log.w("SessionInstaller", "Root installation failed for $packageName: ${rootResult.details}")
         }
         if (emitSnackOnResult) {
-            notifyRootFallback(R.string.root_fallback_failed)
+            if (onFallbackNoticeRes != null) {
+                onFallbackNoticeRes(R.string.root_fallback_failed)
+            } else {
+                notifyRootFallback(R.string.root_fallback_failed)
+            }
         }
         return null
     }
@@ -1153,6 +1186,77 @@ class SessionInstaller internal constructor(
                 id = id,
                 snack = showSnack && activeSnackBar == null,
                 failureReason = InstallFailureReason.LOW_TARGET_SDK_BLOCKED,
+                packageName = packageName,
+                userMessage = userMsg,
+                technicalDetail = detail,
+                isSelfUpdate = isSelfUpdate
+            )
+        )
+        activeSnackBar?.snackBar(scope, TextSnack(userMsg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
+        return true
+    }
+
+    private fun isPlayStoreOriginApp(packageName: String): Boolean {
+        playStoreOriginCheckerOverride?.let { return it(packageName) }
+        val ctx = context
+        if (ctx != null) {
+            return PlayIntegrityProtectionDetector.isPlayStoreOriginApp(ctx, prefs, packageName)
+        }
+        val cleanPkg = packageName.trim()
+        if (!ApkIntegrityVerifier.isValidPackageName(cleanPkg)) return false
+        val persistedOrigin = runCatching {
+            prefs.readOriginalInstallOriginsSafe()[cleanPkg]
+        }.getOrNull()?.trim().orEmpty()
+        return persistedOrigin.equals(com.apkup.data.ui.InstallOrigin.PLAY_STORE.name, ignoreCase = true) ||
+            persistedOrigin == "com.android.vending"
+    }
+
+    private fun evaluateStandardInstallerPlayOriginBlock(
+        packageName: String,
+        allowPlayOriginFallback: Boolean
+    ): String? {
+        if (allowPlayOriginFallback) return null
+        val shizukuConfigured = prefs.useShizukuInstaller.get()
+        val rootConfigured = prefs.useRootInstaller.get()
+        if (!shizukuConfigured && !rootConfigured) return null
+        if (!isPlayStoreOriginApp(packageName)) return null
+        val configuredInstallers = buildList {
+            if (shizukuConfigured) add("Shizuku")
+            if (rootConfigured) add("Root")
+        }.joinToString("/")
+        return "Blocked standard PackageInstaller fallback for Google Play Store app $packageName " +
+            "while $configuredInstallers installer is configured, to prevent overwriting com.android.vending install origin."
+    }
+
+    private fun blockIfPlayOriginForStandardInstaller(
+        id: Int,
+        packageName: String,
+        allowPlayOriginFallback: Boolean,
+        showSnack: Boolean,
+        isSelfUpdate: Boolean = false
+    ): Boolean {
+        val detail = evaluateStandardInstallerPlayOriginBlock(
+            packageName = packageName,
+            allowPlayOriginFallback = allowPlayOriginFallback
+        ) ?: return false
+        try {
+            Log.w("SessionInstaller", detail)
+        } catch (_: Throwable) {
+        }
+        AppJournal.record("Security", detail)
+        val localizedMsg = runCatching {
+            stringer?.get(R.string.install_failure_play_integrity_protected, packageName)
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+        val userMsg = localizedMsg
+            ?: "Blocked standard installer fallback for Google Play Store app $packageName to protect its Play Store origin. " +
+                "Re-enable Shizuku/Root or update via Google Play Store."
+        val activeSnackBar = snackBar?.takeIf { showSnack }
+        installLog.emitStatus(
+            AppInstallStatus(
+                success = false,
+                id = id,
+                snack = showSnack && activeSnackBar == null,
+                failureReason = InstallFailureReason.PLAY_INTEGRITY_PROTECTED,
                 packageName = packageName,
                 userMessage = userMsg,
                 technicalDetail = detail,
@@ -2241,6 +2345,18 @@ class SessionInstaller internal constructor(
                 }
             }
 
+            evaluateStandardInstallerPlayOriginBlock(
+                packageName = packageName,
+                allowPlayOriginFallback = false
+            )?.let { detail ->
+                AppJournal.record("Security", detail)
+                return@withLock RollbackInstallResult(
+                    success = false,
+                    usedRoot = false,
+                    details = listOfNotNull(shizukuErr?.takeIf { it.isNotBlank() }, detail).joinToString(" | ")
+                )
+            }
+
             evaluateStandardInstallerTargetSdkBlockForParts(parts)?.let { block ->
                 val detail = buildLowTargetSdkTechnicalDetail(block)
                 return@withLock RollbackInstallResult(
@@ -2251,7 +2367,12 @@ class SessionInstaller internal constructor(
             }
 
             val ok = kotlinx.coroutines.withTimeoutOrNull(packageInstallerTimeoutMs) {
-                installWithPackageInstaller(syntheticId, packageName, parts)
+                val override = packageInstallerFallbackOverride ?: packageInstallerRunnerOverride
+                if (override != null) {
+                    override(syntheticId, packageName, parts)
+                } else {
+                    installWithPackageInstaller(syntheticId, packageName, parts)
+                }
             } ?: false
             val detailMsg = if (!ok) {
                 shizukuErr?.takeIf { it.isNotBlank() }

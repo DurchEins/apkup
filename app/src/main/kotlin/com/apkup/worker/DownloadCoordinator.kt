@@ -238,7 +238,8 @@ class DownloadCoordinator(
         val update: AppUpdate,
         val readyFiles: List<File>,
         val expectedSha256: String?,
-        val stagingDir: File
+        val stagingDir: File,
+        val allowPlayOriginFallback: Boolean = false
     )
 
     private val taskOrder = CopyOnWriteArrayList<Int>()
@@ -1292,7 +1293,8 @@ class DownloadCoordinator(
                 update = effectiveUpdate,
                 readyFiles = readyFiles,
                 expectedSha256 = expectedSha256,
-                stagingDir = stagingDir
+                stagingDir = stagingDir,
+                allowPlayOriginFallback = bypassPairipGuard
             )
         } catch (cancelled: CancellationException) {
             if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
@@ -1534,7 +1536,12 @@ class DownloadCoordinator(
                     )
             }
             prefs.recordOriginalInstallOriginIfAbsent(update.packageName, update.installOrigin)
-            val started = installer.installParts(update.id, update.packageName, parts)
+            val started = installer.installParts(
+                id = update.id,
+                packageName = update.packageName,
+                parts = parts,
+                allowPlayOriginFallback = prepared.allowPlayOriginFallback
+            )
             AppJournal.record(
                 "Install",
                 "Submitted ${update.packageName} v${update.version} (${update.source.name}, started=$started)"
