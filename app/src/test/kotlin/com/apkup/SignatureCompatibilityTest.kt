@@ -21,6 +21,7 @@ import com.apkup.repository.RepoMappingManager
 import com.apkup.util.ApkSignatureCheckResult
 import com.apkup.util.ApkSignatureVerifier
 import com.apkup.util.ParsedPackageSigningInfo
+import com.apkup.util.VerifiedApkSigners
 import com.apkup.viewmodel.pruneSignatureMismatchedCandidate
 import com.google.gson.Gson
 import kotlinx.coroutines.flow.first
@@ -687,6 +688,199 @@ class SignatureCompatibilityTest {
                 installed = null,
                 archives = listOf(validBase, wrongSignerSplit)
             ) is ApkSignatureCheckResult.Mismatch
+        )
+    }
+
+    @Test
+    fun isBaseArchiveConsistentWithApksigAcceptsExactMatchAndVerifiedSingleSignerRotation() {
+        val pkg = "org.example.app"
+        val formattedGitHub = mastodonGitHubSha256.chunked(2).joinToString(":").uppercase()
+
+        // 1. Exact single-signer match (with hash normalization)
+        val unrotatedApksig = VerifiedApkSigners(
+            activeSignersSha256 = setOf(mastodonGitHubSha256),
+            orderedLineageSha256 = emptyList(),
+            hasMultipleSigners = false,
+            schemeUsed = "v2"
+        )
+        assertTrue(
+            ApkSignatureVerifier.isBaseArchiveConsistentWithApksig(
+                manifestPackageName = pkg,
+                pmBase = ParsedPackageSigningInfo(
+                    packageName = pkg,
+                    currentSigners = setOf(formattedGitHub),
+                    historySigners = emptySet(),
+                    hasMultipleSigners = false
+                ),
+                apksig = unrotatedApksig
+            )
+        )
+
+        // 2. Exact multi-signer match
+        val multiApksig = VerifiedApkSigners(
+            activeSignersSha256 = setOf(mastodonPlaySha256, mastodonGitHubSha256),
+            orderedLineageSha256 = emptyList(),
+            hasMultipleSigners = true,
+            schemeUsed = "v2"
+        )
+        assertTrue(
+            ApkSignatureVerifier.isBaseArchiveConsistentWithApksig(
+                manifestPackageName = pkg,
+                pmBase = ParsedPackageSigningInfo(
+                    packageName = pkg,
+                    currentSigners = setOf(mastodonGitHubSha256, mastodonPlaySha256),
+                    historySigners = emptySet(),
+                    hasMultipleSigners = true
+                ),
+                apksig = multiApksig
+            )
+        )
+
+        // 3. Valid single-signer v3/v3.1 rotation with empty PM lineage (e.g. Android 17 / HyperOS 4)
+        val rotatedApksig = VerifiedApkSigners(
+            activeSignersSha256 = setOf(rotatedNewSha256),
+            orderedLineageSha256 = listOf(mastodonGitHubSha256, rotatedNewSha256),
+            hasMultipleSigners = false,
+            schemeUsed = "v3.1"
+        )
+        assertTrue(
+            ApkSignatureVerifier.isBaseArchiveConsistentWithApksig(
+                manifestPackageName = pkg,
+                pmBase = ParsedPackageSigningInfo(
+                    packageName = pkg,
+                    currentSigners = setOf(mastodonGitHubSha256),
+                    historySigners = emptySet(),
+                    hasMultipleSigners = false
+                ),
+                apksig = rotatedApksig
+            )
+        )
+
+        // 4. Valid single-signer v3/v3.1 rotation with populated PM lineage containing both keys
+        assertTrue(
+            ApkSignatureVerifier.isBaseArchiveConsistentWithApksig(
+                manifestPackageName = pkg,
+                pmBase = ParsedPackageSigningInfo(
+                    packageName = pkg,
+                    currentSigners = setOf(mastodonGitHubSha256),
+                    historySigners = setOf(mastodonGitHubSha256, rotatedNewSha256),
+                    hasMultipleSigners = false
+                ),
+                apksig = rotatedApksig
+            )
+        )
+    }
+
+    @Test
+    fun isBaseArchiveConsistentWithApksigRejectsForeignSignerContradictoryLineageMultiSignerAndPackageMismatch() {
+        val pkg = "org.example.app"
+        val rotatedApksig = VerifiedApkSigners(
+            activeSignersSha256 = setOf(rotatedNewSha256),
+            orderedLineageSha256 = listOf(mastodonGitHubSha256, rotatedNewSha256),
+            hasMultipleSigners = false,
+            schemeUsed = "v3.1"
+        )
+
+        // 1. Foreign signer outside verified apksig lineage
+        assertFalse(
+            ApkSignatureVerifier.isBaseArchiveConsistentWithApksig(
+                manifestPackageName = pkg,
+                pmBase = ParsedPackageSigningInfo(
+                    packageName = pkg,
+                    currentSigners = setOf(mastodonPlaySha256),
+                    historySigners = emptySet(),
+                    hasMultipleSigners = false
+                ),
+                apksig = rotatedApksig
+            )
+        )
+
+        // 2. Contradictory non-empty PM lineage missing apksig's active rotated signer
+        assertFalse(
+            ApkSignatureVerifier.isBaseArchiveConsistentWithApksig(
+                manifestPackageName = pkg,
+                pmBase = ParsedPackageSigningInfo(
+                    packageName = pkg,
+                    currentSigners = setOf(mastodonGitHubSha256),
+                    historySigners = setOf(mastodonGitHubSha256),
+                    hasMultipleSigners = false
+                ),
+                apksig = rotatedApksig
+            )
+        )
+
+        // 3. Multi-signer flag mismatch (PM says multi-signer, apksig says single-signer)
+        assertFalse(
+            ApkSignatureVerifier.isBaseArchiveConsistentWithApksig(
+                manifestPackageName = pkg,
+                pmBase = ParsedPackageSigningInfo(
+                    packageName = pkg,
+                    currentSigners = setOf(rotatedNewSha256),
+                    historySigners = emptySet(),
+                    hasMultipleSigners = true
+                ),
+                apksig = rotatedApksig
+            )
+        )
+
+        // 4. Multi-signer set disagreement
+        val multiApksig = VerifiedApkSigners(
+            activeSignersSha256 = setOf(mastodonPlaySha256, mastodonGitHubSha256),
+            orderedLineageSha256 = listOf(mastodonPlaySha256, mastodonGitHubSha256),
+            hasMultipleSigners = true,
+            schemeUsed = "v2"
+        )
+        assertFalse(
+            ApkSignatureVerifier.isBaseArchiveConsistentWithApksig(
+                manifestPackageName = pkg,
+                pmBase = ParsedPackageSigningInfo(
+                    packageName = pkg,
+                    currentSigners = setOf(mastodonPlaySha256, rotatedNewSha256),
+                    historySigners = emptySet(),
+                    hasMultipleSigners = true
+                ),
+                apksig = multiApksig
+            )
+        )
+
+        // 5. Package name mismatch and null package name
+        assertFalse(
+            ApkSignatureVerifier.isBaseArchiveConsistentWithApksig(
+                manifestPackageName = pkg,
+                pmBase = ParsedPackageSigningInfo(
+                    packageName = "org.evil.other",
+                    currentSigners = setOf(rotatedNewSha256),
+                    historySigners = emptySet(),
+                    hasMultipleSigners = false
+                ),
+                apksig = rotatedApksig
+            )
+        )
+        assertFalse(
+            ApkSignatureVerifier.isBaseArchiveConsistentWithApksig(
+                manifestPackageName = pkg,
+                pmBase = ParsedPackageSigningInfo(
+                    packageName = null,
+                    currentSigners = setOf(rotatedNewSha256),
+                    historySigners = emptySet(),
+                    hasMultipleSigners = false
+                ),
+                apksig = rotatedApksig
+            )
+        )
+
+        // 6. Empty or EMPTY_SHA256 current signers
+        assertFalse(
+            ApkSignatureVerifier.isBaseArchiveConsistentWithApksig(
+                manifestPackageName = pkg,
+                pmBase = ParsedPackageSigningInfo(
+                    packageName = pkg,
+                    currentSigners = setOf(ApkSignatureVerifier.EMPTY_SHA256),
+                    historySigners = emptySet(),
+                    hasMultipleSigners = false
+                ),
+                apksig = rotatedApksig
+            )
         )
     }
 }
