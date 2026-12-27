@@ -210,8 +210,15 @@ class ApkUpAppFunctionExecutor(
         )
     }
 
-    suspend fun requestUpdateInstall(packageName: String): InstallRequestResult = withContext(Dispatchers.IO) {
-        policy.requireInstallOnCommand()
+    suspend fun requestUpdateInstall(
+        packageName: String,
+        fromBroadcast: Boolean = false
+    ): InstallRequestResult = withContext(Dispatchers.IO) {
+        if (fromBroadcast) {
+            policy.requireBroadcastInstallOnCommand()
+        } else {
+            policy.requireInstallOnCommand()
+        }
         val cleanPkg = packageName.trim()
         if (!ApkIntegrityVerifier.isValidPackageName(cleanPkg)) {
             throw ApkUpAgentException.InvalidArgument("Invalid Android package name: $cleanPkg")

@@ -57,6 +57,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import com.apkup.ui.component.RestrictedSettingsHelperCard
+import com.apkup.util.UsageStatsPermissionHelper
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -89,6 +91,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.SwapVert
@@ -362,6 +368,7 @@ fun Settings(
 	var showSupportCommunitySheet by rememberSaveable { mutableStateOf(false) }
 	var showStarredImportSheet by rememberSaveable { mutableStateOf(false) }
 	var showBackupImportSheet by rememberSaveable { mutableStateOf(false) }
+	var showAgentAutomationSheet by rememberSaveable { mutableStateOf(false) }
 	var backupHubTabIndex by rememberSaveable { mutableIntStateOf(0) }
 	var returnToBackupHubSheet by rememberSaveable { mutableStateOf(false) }
 	LaunchedEffect(configRefreshKey, showBackupImportSheet) {
@@ -680,6 +687,21 @@ fun Settings(
 		val areNotificationsEnabled = remember(configRefreshKey) {
 			NotificationManagerCompat.from(context).areNotificationsEnabled()
 		}
+		val hasUsageStatsPermission = remember(configRefreshKey) {
+			UsageStatsPermissionHelper.hasUsageStatsPermission(context)
+		}
+		var pendingUsageAccessReturn by rememberSaveable { mutableStateOf(false) }
+		var showUsageRestrictedHelp by rememberSaveable { mutableStateOf(false) }
+		LaunchedEffect(configRefreshKey, hasUsageStatsPermission) {
+			appsViewModel.refreshUsageStatsPermission(context)
+			if (hasUsageStatsPermission) {
+				pendingUsageAccessReturn = false
+				showUsageRestrictedHelp = false
+			} else if (pendingUsageAccessReturn) {
+				pendingUsageAccessReturn = false
+				showUsageRestrictedHelp = true
+			}
+		}
 
 		val openBatterySettings: () -> Unit = remember(context, isBatteryIgnoring) {
 			{
@@ -863,32 +885,21 @@ fun Settings(
 				isBatteryIgnoring = isBatteryIgnoring,
 				areNotificationsEnabled = areNotificationsEnabled,
 				hasInstallPermission = hasInstallPermission,
+				hasUsageStatsPermission = hasUsageStatsPermission,
+				showUsageRestrictedHelp = showUsageRestrictedHelp,
 				openBatterySettings = openBatterySettings,
+				onOpenUsageAccessSettings = {
+					pendingUsageAccessReturn = true
+					UsageStatsPermissionHelper.openUsageAccessSettings(context)
+				},
+				onOpenAppDetailsSettings = {
+					UsageStatsPermissionHelper.openAppDetailsSettings(context)
+				},
 				customDownloadFolderUri = customDownloadFolderUri,
 				exportSuccessWaveTick = exportSuccessWaveTick,
 				agentAutomationMasterEnabled = agentAutomationMasterEnabled,
 				broadcastAutomationEnabled = broadcastAutomationEnabled,
-				agentAutomationReadCheckEnabled = agentAutomationReadCheckEnabled,
-				agentAutomationInteractiveAskEnabled = agentAutomationInteractiveAskEnabled,
-				agentAutomationInstallOnCommandEnabled = agentAutomationInstallOnCommandEnabled,
-				onAgentMasterChanged = { enabled ->
-					viewModel.setAgentAutomationMasterEnabled(context, enabled)
-				},
-				onBroadcastAutomationChanged = { enabled ->
-					viewModel.setBroadcastAutomationEnabled(context, enabled)
-				},
-				onAgentReadCheckChanged = viewModel::setAgentAutomationReadCheckEnabled,
-				onAgentInteractiveAskChanged = viewModel::setAgentAutomationInteractiveAskEnabled,
-				onAgentInstallOnCommandChanged = viewModel::setAgentAutomationInstallOnCommandEnabled,
-				onAgentPermissionCopiedFeedback = { permissionName ->
-					snackBar.snackBar(
-						coroutineScope,
-						TextSnack(
-							resources.getString(R.string.settings_agent_automation_permission_copied, permissionName),
-							visualType = com.apkup.data.snack.SnackVisualType.SUCCESS
-						)
-					)
-				},
+				onOpenAgentAutomationHub = { showAgentAutomationSheet = true },
 				onPickDownloadFolder = { pickDownloadFolderLauncher.launch(null) },
 				onOpenIgnoredSheet = { showIgnoredAppsAndVersionsSheet = true },
 				onOpenBackupHub = { showBackupImportSheet = true }
@@ -984,6 +995,77 @@ fun Settings(
 		onLaunchExportDiagnosticLog = { exportDiagnosticLogLauncher.launch("apkup-diagnostic-log.txt") },
 		openCustomTab = openCustomTab
 	)
+
+	if (showAgentAutomationSheet) {
+		val sheetState = rememberExpandedModalSheetState()
+		@Suppress("DEPRECATION")
+		val clipboard = LocalClipboardManager.current
+		val haptic = LocalHapticFeedback.current
+		val permissionName = "${BuildConfig.APPLICATION_ID}.permission.AUTOMATION"
+		val sheetTitle = stringResource(R.string.settings_agent_automation_section)
+		ApkUpModalBottomSheet(
+			onDismissRequest = { showAgentAutomationSheet = false },
+			paneTitle = sheetTitle,
+			sheetState = sheetState,
+			containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+			contentColor = MaterialTheme.colorScheme.onSurface,
+			dragHandle = {
+				Box(
+					modifier = Modifier
+						.padding(vertical = 12.dp)
+						.width(36.dp)
+						.height(4.dp)
+						.clip(CircleShape)
+						.background(MaterialTheme.colorScheme.outlineVariant)
+				)
+			}
+		) {
+			Column(
+				modifier = Modifier
+					.fillMaxWidth()
+					.verticalScroll(rememberScrollState())
+					.navigationBarsPadding()
+					.padding(horizontal = 20.dp)
+					.padding(bottom = 28.dp),
+				verticalArrangement = Arrangement.spacedBy(14.dp)
+			) {
+				SettingsAgentAutomationContent(
+					masterEnabled = agentAutomationMasterEnabled,
+					broadcastAutomationEnabled = broadcastAutomationEnabled,
+					readCheckEnabled = agentAutomationReadCheckEnabled,
+					interactiveAskEnabled = agentAutomationInteractiveAskEnabled,
+					installOnCommandEnabled = agentAutomationInstallOnCommandEnabled,
+					permissionName = permissionName,
+					onMasterChanged = { enabled ->
+						viewModel.setAgentAutomationMasterEnabled(context, enabled)
+					},
+					onBroadcastAutomationChanged = { enabled ->
+						viewModel.setBroadcastAutomationEnabled(context, enabled)
+					},
+					onReadCheckChanged = viewModel::setAgentAutomationReadCheckEnabled,
+					onInteractiveAskChanged = viewModel::setAgentAutomationInteractiveAskEnabled,
+					onInstallOnCommandChanged = viewModel::setAgentAutomationInstallOnCommandEnabled,
+					onCopyPermission = {
+						clipboard.setText(AnnotatedString(permissionName))
+						haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+						snackBar.snackBar(
+							coroutineScope,
+							TextSnack(
+								resources.getString(R.string.settings_agent_automation_permission_copied, permissionName),
+								visualType = com.apkup.data.snack.SnackVisualType.SUCCESS
+							)
+						)
+					},
+					onOpenAutomationWiki = {
+						openCustomTab("https://github.com/DurchEins/apkup/wiki/AI-Agents,-AppFunctions-&-Automation")
+					},
+					onOpenAiWiki = {
+						openCustomTab("https://github.com/DurchEins/apkup/wiki/AI-Agents,-AppFunctions-&-Automation#4-ai-assistants-android-16-appfunctions")
+					}
+				)
+			}
+		}
+	}
 }
 }
 
@@ -2116,20 +2198,16 @@ private fun SettingsAdvancedSection(
 	isBatteryIgnoring: Boolean,
 	areNotificationsEnabled: Boolean,
 	hasInstallPermission: Boolean,
+	hasUsageStatsPermission: Boolean,
+	showUsageRestrictedHelp: Boolean,
 	openBatterySettings: () -> Unit,
+	onOpenUsageAccessSettings: () -> Unit,
+	onOpenAppDetailsSettings: () -> Unit,
 	customDownloadFolderUri: String,
 	exportSuccessWaveTick: Int,
 	agentAutomationMasterEnabled: Boolean,
 	broadcastAutomationEnabled: Boolean,
-	agentAutomationReadCheckEnabled: Boolean,
-	agentAutomationInteractiveAskEnabled: Boolean,
-	agentAutomationInstallOnCommandEnabled: Boolean,
-	onAgentMasterChanged: (Boolean) -> Unit,
-	onBroadcastAutomationChanged: (Boolean) -> Unit,
-	onAgentReadCheckChanged: (Boolean) -> Unit,
-	onAgentInteractiveAskChanged: (Boolean) -> Unit,
-	onAgentInstallOnCommandChanged: (Boolean) -> Unit,
-	onAgentPermissionCopiedFeedback: (String) -> Unit,
+	onOpenAgentAutomationHub: () -> Unit,
 	onPickDownloadFolder: () -> Unit,
 	onOpenIgnoredSheet: () -> Unit,
 	onOpenBackupHub: () -> Unit
@@ -2273,7 +2351,11 @@ private fun SettingsAdvancedSection(
 						isBatteryIgnoring = isBatteryIgnoring,
 						areNotificationsEnabled = areNotificationsEnabled,
 						hasInstallPermission = hasInstallPermission,
-						openBatterySettings = openBatterySettings
+						hasUsageStatsPermission = hasUsageStatsPermission,
+						showUsageRestrictedHelp = showUsageRestrictedHelp,
+						openBatterySettings = openBatterySettings,
+						onOpenUsageAccessSettings = onOpenUsageAccessSettings,
+						onOpenAppDetailsSettings = onOpenAppDetailsSettings
 					)
 
 					HorizontalDivider(
@@ -2297,15 +2379,7 @@ private fun SettingsAdvancedSection(
 					SettingsAdvancedAgentAutomationBlock(
 						masterEnabled = agentAutomationMasterEnabled,
 						broadcastAutomationEnabled = broadcastAutomationEnabled,
-						readCheckEnabled = agentAutomationReadCheckEnabled,
-						interactiveAskEnabled = agentAutomationInteractiveAskEnabled,
-						installOnCommandEnabled = agentAutomationInstallOnCommandEnabled,
-						onMasterChanged = onAgentMasterChanged,
-						onBroadcastAutomationChanged = onBroadcastAutomationChanged,
-						onReadCheckChanged = onAgentReadCheckChanged,
-						onInteractiveAskChanged = onAgentInteractiveAskChanged,
-						onInstallOnCommandChanged = onAgentInstallOnCommandChanged,
-						onPermissionCopiedFeedback = onAgentPermissionCopiedFeedback
+						onOpenAgentAutomationHub = onOpenAgentAutomationHub
 					)
 
 					HorizontalDivider(
@@ -2331,7 +2405,11 @@ private fun SettingsAdvancedPermissionsBlock(
 	isBatteryIgnoring: Boolean,
 	areNotificationsEnabled: Boolean,
 	hasInstallPermission: Boolean,
-	openBatterySettings: () -> Unit
+	hasUsageStatsPermission: Boolean,
+	showUsageRestrictedHelp: Boolean,
+	openBatterySettings: () -> Unit,
+	onOpenUsageAccessSettings: () -> Unit,
+	onOpenAppDetailsSettings: () -> Unit
 ) {
 	val context = LocalContext.current
 	val highlightAlpha by animateFloatAsState(
@@ -2473,6 +2551,30 @@ private fun SettingsAdvancedPermissionsBlock(
 					),
 					onClick = { openInstallUnknownAppsSettings(context) }
 				)
+				PermissionSettingItem(
+					title = stringResource(R.string.settings_usage_access_title),
+					subtitle = stringResource(
+						if (hasUsageStatsPermission) R.string.settings_usage_access_subtitle_granted
+						else R.string.settings_usage_access_subtitle_optional
+					),
+					iconRes = R.drawable.ic_storage,
+					isGranted = hasUsageStatsPermission,
+					statusText = stringResource(
+						if (hasUsageStatsPermission) R.string.settings_status_allowed
+						else R.string.settings_status_optional
+					),
+					isOptional = true,
+					onClick = onOpenUsageAccessSettings
+				)
+				AnimatedVisibility(
+					visible = showUsageRestrictedHelp && !hasUsageStatsPermission,
+					enter = if (ApkUpTheme.isReducedMotion) androidx.compose.animation.EnterTransition.None
+						else expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+					exit = if (ApkUpTheme.isReducedMotion) androidx.compose.animation.ExitTransition.None
+						else shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+				) {
+					RestrictedSettingsHelperCard(onOpenAppInfo = onOpenAppDetailsSettings)
+				}
 			}
 		}
 	}
@@ -2662,39 +2764,78 @@ private fun SettingsAdvancedBackupBlock(
 private fun SettingsAdvancedAgentAutomationBlock(
 	masterEnabled: Boolean,
 	broadcastAutomationEnabled: Boolean,
-	readCheckEnabled: Boolean,
-	interactiveAskEnabled: Boolean,
-	installOnCommandEnabled: Boolean,
-	onMasterChanged: (Boolean) -> Unit,
-	onBroadcastAutomationChanged: (Boolean) -> Unit,
-	onReadCheckChanged: (Boolean) -> Unit,
-	onInteractiveAskChanged: (Boolean) -> Unit,
-	onInstallOnCommandChanged: (Boolean) -> Unit,
-	onPermissionCopiedFeedback: (String) -> Unit
+	onOpenAgentAutomationHub: () -> Unit
 ) {
-	@Suppress("DEPRECATION")
-	val clipboard = LocalClipboardManager.current
-	val haptic = LocalHapticFeedback.current
-	val permissionName = "${BuildConfig.APPLICATION_ID}.permission.AUTOMATION"
+	val statusText = when {
+		broadcastAutomationEnabled && masterEnabled ->
+			stringResource(R.string.settings_agent_automation_status_both)
+		broadcastAutomationEnabled ->
+			stringResource(R.string.settings_agent_automation_status_automation_only)
+		masterEnabled ->
+			stringResource(R.string.settings_agent_automation_status_ai_only)
+		else ->
+			stringResource(R.string.settings_agent_automation_status_off)
+	}
 
-	SettingsAgentAutomationContent(
-		masterEnabled = masterEnabled,
-		broadcastAutomationEnabled = broadcastAutomationEnabled,
-		readCheckEnabled = readCheckEnabled,
-		interactiveAskEnabled = interactiveAskEnabled,
-		installOnCommandEnabled = installOnCommandEnabled,
-		permissionName = permissionName,
-		onMasterChanged = onMasterChanged,
-		onBroadcastAutomationChanged = onBroadcastAutomationChanged,
-		onReadCheckChanged = onReadCheckChanged,
-		onInteractiveAskChanged = onInteractiveAskChanged,
-		onInstallOnCommandChanged = onInstallOnCommandChanged,
-		onCopyPermission = {
-			clipboard.setText(AnnotatedString(permissionName))
-			haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-			onPermissionCopiedFeedback(permissionName)
+	Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+		Text(
+			text = stringResource(R.string.settings_agent_automation_section),
+			style = MaterialTheme.typography.labelLarge,
+			fontWeight = FontWeight.Bold,
+			color = MaterialTheme.colorScheme.primary
+		)
+		Text(
+			text = stringResource(R.string.settings_agent_automation_subtitle),
+			style = MaterialTheme.typography.bodySmall,
+			color = MaterialTheme.colorScheme.onSurfaceVariant
+		)
+		Surface(
+			onClick = onOpenAgentAutomationHub,
+			shape = RoundedCornerShape(14.dp),
+			color = MaterialTheme.colorScheme.surfaceContainerHigh,
+			modifier = Modifier
+				.fillMaxWidth()
+				.heightIn(min = 52.dp)
+		) {
+			Row(
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(horizontal = 14.dp, vertical = 12.dp),
+				verticalAlignment = CenterVertically,
+				horizontalArrangement = Arrangement.SpaceBetween
+			) {
+				Column(
+					modifier = Modifier
+						.weight(1f)
+						.padding(end = 10.dp),
+					verticalArrangement = Arrangement.spacedBy(2.dp)
+				) {
+					Text(
+						text = stringResource(R.string.settings_agent_automation_section),
+						style = MaterialTheme.typography.bodyMedium,
+						fontWeight = FontWeight.SemiBold,
+						color = MaterialTheme.colorScheme.onSurface
+					)
+					Text(
+						text = statusText,
+						style = MaterialTheme.typography.labelSmall,
+						color = if (broadcastAutomationEnabled || masterEnabled) {
+							MaterialTheme.colorScheme.primary
+						} else {
+							MaterialTheme.colorScheme.onSurfaceVariant
+						},
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis
+					)
+				}
+				Icon(
+					imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+					contentDescription = null,
+					tint = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			}
 		}
-	)
+	}
 }
 
 @Composable
@@ -2710,7 +2851,9 @@ internal fun SettingsAgentAutomationContent(
 	onReadCheckChanged: (Boolean) -> Unit,
 	onInteractiveAskChanged: (Boolean) -> Unit,
 	onInstallOnCommandChanged: (Boolean) -> Unit,
-	onCopyPermission: () -> Unit
+	onCopyPermission: () -> Unit,
+	onOpenAutomationWiki: () -> Unit = {},
+	onOpenAiWiki: () -> Unit = {}
 ) {
 	var copiedRecently by remember { mutableStateOf(false) }
 	LaunchedEffect(copiedRecently) {
@@ -2719,37 +2862,52 @@ internal fun SettingsAgentAutomationContent(
 			copiedRecently = false
 		}
 	}
+	val isReducedMotion = ApkUpTheme.isReducedMotion
+	val anyExternalControlEnabled = broadcastAutomationEnabled || masterEnabled
 
-	Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-		Text(
-			text = stringResource(R.string.settings_agent_automation_section),
-			style = MaterialTheme.typography.labelLarge,
-			fontWeight = FontWeight.Bold,
-			color = MaterialTheme.colorScheme.primary,
-			modifier = Modifier.semantics { heading() }
-		)
-		Text(
-			text = stringResource(R.string.settings_agent_automation_subtitle),
-			style = MaterialTheme.typography.bodySmall,
-			color = MaterialTheme.colorScheme.onSurfaceVariant
-		)
-		SwitchSetting(
-			getValue = { masterEnabled },
-			setValue = onMasterChanged,
-			text = stringResource(R.string.settings_agent_automation_master_title),
-			icon = R.drawable.ic_system,
-			subtitle = stringResource(R.string.settings_agent_automation_master_desc)
-		)
-		val isReducedMotion = ApkUpTheme.isReducedMotion
-		AnimatedVisibility(
-			visible = masterEnabled,
-			enter = if (isReducedMotion) androidx.compose.animation.EnterTransition.None else expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-			exit = if (isReducedMotion) androidx.compose.animation.ExitTransition.None else shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+	Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+		Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+			Text(
+				text = stringResource(R.string.settings_agent_automation_section),
+				style = MaterialTheme.typography.titleLarge,
+				fontWeight = FontWeight.Bold,
+				color = MaterialTheme.colorScheme.onSurface,
+				modifier = Modifier.semantics { heading() }
+			)
+			Text(
+				text = stringResource(R.string.settings_agent_automation_subtitle),
+				style = MaterialTheme.typography.bodySmall,
+				color = MaterialTheme.colorScheme.onSurfaceVariant
+			)
+		}
+
+		// 1. Primary section: External Automation (Tasker, MacroDroid, Home Assistant)
+		Surface(
+			shape = RoundedCornerShape(16.dp),
+			color = MaterialTheme.colorScheme.surfaceContainerHigh,
+			modifier = Modifier.fillMaxWidth()
 		) {
 			Column(
-				modifier = Modifier.fillMaxWidth(),
-				verticalArrangement = Arrangement.spacedBy(8.dp)
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(14.dp),
+				verticalArrangement = Arrangement.spacedBy(10.dp)
 			) {
+				Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+					Text(
+						text = stringResource(R.string.settings_agent_automation_card_automation_title),
+						style = MaterialTheme.typography.titleSmall,
+						fontWeight = FontWeight.Bold,
+						color = MaterialTheme.colorScheme.primary,
+						modifier = Modifier.semantics { heading() }
+					)
+					Text(
+						text = stringResource(R.string.settings_agent_automation_card_automation_tools),
+						style = MaterialTheme.typography.labelSmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant
+					)
+				}
+
 				SwitchSetting(
 					getValue = { broadcastAutomationEnabled },
 					setValue = onBroadcastAutomationChanged,
@@ -2757,61 +2915,6 @@ internal fun SettingsAgentAutomationContent(
 					icon = R.drawable.ic_system,
 					subtitle = stringResource(R.string.settings_agent_automation_broadcast_desc)
 				)
-				SwitchSetting(
-					getValue = { readCheckEnabled },
-					setValue = onReadCheckChanged,
-					text = stringResource(R.string.settings_agent_automation_read_title),
-					icon = R.drawable.ic_visible,
-					subtitle = stringResource(R.string.settings_agent_automation_read_desc)
-				)
-				SwitchSetting(
-					getValue = { interactiveAskEnabled },
-					setValue = onInteractiveAskChanged,
-					text = stringResource(R.string.settings_agent_automation_ask_title),
-					icon = R.drawable.ic_open_in_new,
-					subtitle = stringResource(R.string.settings_agent_automation_ask_desc)
-				)
-				SwitchSetting(
-					getValue = { installOnCommandEnabled },
-					setValue = onInstallOnCommandChanged,
-					text = stringResource(R.string.settings_agent_automation_install_title),
-					icon = R.drawable.ic_install,
-					subtitle = stringResource(R.string.settings_agent_automation_install_desc)
-				)
-
-				val noteContainer = if (installOnCommandEnabled) {
-					MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
-				} else {
-					MaterialTheme.colorScheme.surfaceContainerHigh
-				}
-				val noteContent = if (installOnCommandEnabled) {
-					MaterialTheme.colorScheme.onErrorContainer
-				} else {
-					MaterialTheme.colorScheme.onSurfaceVariant
-				}
-				Surface(
-					shape = RoundedCornerShape(12.dp),
-					color = noteContainer,
-					modifier = Modifier.fillMaxWidth()
-				) {
-					Row(
-						modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-						horizontalArrangement = Arrangement.spacedBy(10.dp),
-						verticalAlignment = CenterVertically
-					) {
-						Icon(
-							imageVector = if (installOnCommandEnabled) Icons.Filled.Warning else Icons.Filled.Info,
-							contentDescription = null,
-							tint = noteContent,
-							modifier = Modifier.size(18.dp)
-						)
-						Text(
-							text = stringResource(R.string.settings_agent_automation_security_note),
-							style = MaterialTheme.typography.bodySmall,
-							color = noteContent
-						)
-					}
-				}
 
 				AnimatedVisibility(
 					visible = broadcastAutomationEnabled,
@@ -2830,7 +2933,7 @@ internal fun SettingsAgentAutomationContent(
 								onCopyPermission()
 							},
 							shape = RoundedCornerShape(12.dp),
-							color = MaterialTheme.colorScheme.surfaceContainerHigh,
+							color = MaterialTheme.colorScheme.surfaceContainerHighest,
 							modifier = Modifier
 								.fillMaxWidth()
 								.heightIn(min = 48.dp)
@@ -2886,6 +2989,207 @@ internal fun SettingsAgentAutomationContent(
 						)
 					}
 				}
+
+				OutlinedButton(
+					onClick = onOpenAutomationWiki,
+					modifier = Modifier
+						.fillMaxWidth()
+						.heightIn(min = 48.dp)
+				) {
+					Icon(
+						imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+						contentDescription = null,
+						modifier = Modifier.size(16.dp)
+					)
+					Spacer(modifier = Modifier.width(8.dp))
+					Text(text = stringResource(R.string.settings_agent_automation_wiki_automation_button))
+				}
+			}
+		}
+
+		// 2. Shared allowed actions (shown whenever Automation OR AI Assistants is active)
+		AnimatedVisibility(
+			visible = anyExternalControlEnabled,
+			enter = if (isReducedMotion) androidx.compose.animation.EnterTransition.None else expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+			exit = if (isReducedMotion) androidx.compose.animation.ExitTransition.None else shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+		) {
+			Surface(
+				shape = RoundedCornerShape(16.dp),
+				color = MaterialTheme.colorScheme.surfaceContainerHigh,
+				modifier = Modifier.fillMaxWidth()
+			) {
+				Column(
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(14.dp),
+					verticalArrangement = Arrangement.spacedBy(8.dp)
+				) {
+					Text(
+						text = stringResource(R.string.settings_agent_automation_card_actions_title),
+						style = MaterialTheme.typography.titleSmall,
+						fontWeight = FontWeight.Bold,
+						color = MaterialTheme.colorScheme.primary,
+						modifier = Modifier.semantics { heading() }
+					)
+					SwitchSetting(
+						getValue = { readCheckEnabled },
+						setValue = onReadCheckChanged,
+						text = stringResource(R.string.settings_agent_automation_read_title),
+						icon = R.drawable.ic_visible,
+						subtitle = stringResource(R.string.settings_agent_automation_read_desc)
+					)
+					SwitchSetting(
+						getValue = { interactiveAskEnabled },
+						setValue = onInteractiveAskChanged,
+						text = stringResource(R.string.settings_agent_automation_ask_title),
+						icon = R.drawable.ic_open_in_new,
+						subtitle = stringResource(R.string.settings_agent_automation_ask_desc)
+					)
+					SwitchSetting(
+						getValue = { installOnCommandEnabled },
+						setValue = onInstallOnCommandChanged,
+						text = stringResource(R.string.settings_agent_automation_install_title),
+						icon = R.drawable.ic_install,
+						subtitle = stringResource(R.string.settings_agent_automation_install_desc)
+					)
+
+					val noteContainer = if (installOnCommandEnabled) {
+						MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+					} else {
+						MaterialTheme.colorScheme.surfaceContainer
+					}
+					val noteContent = if (installOnCommandEnabled) {
+						MaterialTheme.colorScheme.onErrorContainer
+					} else {
+						MaterialTheme.colorScheme.onSurfaceVariant
+					}
+					Surface(
+						shape = RoundedCornerShape(12.dp),
+						color = noteContainer,
+						modifier = Modifier.fillMaxWidth()
+					) {
+						Row(
+							modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+							horizontalArrangement = Arrangement.spacedBy(10.dp),
+							verticalAlignment = CenterVertically
+						) {
+							Icon(
+								imageVector = if (installOnCommandEnabled) Icons.Filled.Warning else Icons.Filled.Info,
+								contentDescription = null,
+								tint = noteContent,
+								modifier = Modifier.size(18.dp)
+							)
+							Text(
+								text = stringResource(R.string.settings_agent_automation_security_note),
+								style = MaterialTheme.typography.bodySmall,
+								color = noteContent
+							)
+						}
+					}
+				}
+			}
+		}
+
+		// 3. Secondary section: AI Assistants (Android 16+ AppFunctions — calmer styling + transparent status)
+		Surface(
+			shape = RoundedCornerShape(16.dp),
+			color = MaterialTheme.colorScheme.surfaceContainer,
+			border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+			modifier = Modifier.fillMaxWidth()
+		) {
+			Column(
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(14.dp),
+				verticalArrangement = Arrangement.spacedBy(10.dp)
+			) {
+				Row(
+					modifier = Modifier.fillMaxWidth(),
+					horizontalArrangement = Arrangement.SpaceBetween,
+					verticalAlignment = CenterVertically
+				) {
+					Text(
+						text = stringResource(R.string.settings_agent_automation_card_ai_title),
+						style = MaterialTheme.typography.titleSmall,
+						fontWeight = FontWeight.SemiBold,
+						color = MaterialTheme.colorScheme.onSurface,
+						modifier = Modifier
+							.weight(1f)
+							.padding(end = 8.dp)
+							.semantics { heading() }
+					)
+					Surface(
+						shape = RoundedCornerShape(8.dp),
+						color = MaterialTheme.colorScheme.surfaceContainerHighest
+					) {
+						Text(
+							text = stringResource(R.string.settings_agent_automation_card_ai_badge),
+							style = MaterialTheme.typography.labelSmall,
+							color = MaterialTheme.colorScheme.onSurfaceVariant,
+							modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+						)
+					}
+				}
+
+				Surface(
+					shape = RoundedCornerShape(12.dp),
+					color = MaterialTheme.colorScheme.surfaceContainerLow,
+					modifier = Modifier.fillMaxWidth()
+				) {
+					Column(
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(12.dp),
+						verticalArrangement = Arrangement.spacedBy(6.dp)
+					) {
+						Text(
+							text = buildAnnotatedString {
+								withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)) {
+									append(stringResource(R.string.settings_agent_automation_ai_works_label))
+									append(" ")
+								}
+								append(stringResource(R.string.settings_agent_automation_ai_works_body))
+							},
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onSurfaceVariant
+						)
+						Text(
+							text = buildAnnotatedString {
+								withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)) {
+									append(stringResource(R.string.settings_agent_automation_ai_limits_label))
+									append(" ")
+								}
+								append(stringResource(R.string.settings_agent_automation_ai_limits_body))
+							},
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onSurfaceVariant
+						)
+						TextButton(
+							onClick = onOpenAiWiki,
+							contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+							modifier = Modifier.heightIn(min = 48.dp)
+						) {
+							Icon(
+								imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+								contentDescription = null,
+								modifier = Modifier.size(16.dp)
+							)
+							Spacer(modifier = Modifier.width(6.dp))
+							Text(
+								text = stringResource(R.string.settings_agent_automation_wiki_ai_button),
+								style = MaterialTheme.typography.labelLarge
+							)
+						}
+					}
+				}
+
+				SwitchSetting(
+					getValue = { masterEnabled },
+					setValue = onMasterChanged,
+					text = stringResource(R.string.settings_agent_automation_master_title),
+					icon = R.drawable.ic_system,
+					subtitle = stringResource(R.string.settings_agent_automation_master_desc)
+				)
 			}
 		}
 	}
@@ -6205,6 +6509,7 @@ private fun PermissionSettingItem(
 	iconRes: Int,
 	isGranted: Boolean,
 	statusText: String,
+	isOptional: Boolean = false,
 	onClick: () -> Unit
 ) {
 	Row(
@@ -6250,15 +6555,15 @@ private fun PermissionSettingItem(
 		}
 		val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 		val isReducedMotion = ApkUpTheme.isReducedMotion
-		val targetBadgeBg = if (isGranted) {
-			if (isDark) Color(0xFF1B3820) else Color(0xFFE8F5E9)
-		} else {
-			if (isDark) Color(0xFF3E1A1A) else Color(0xFFFFEBEE)
+		val targetBadgeBg = when {
+			isGranted -> if (isDark) Color(0xFF1B3820) else Color(0xFFE8F5E9)
+			isOptional -> MaterialTheme.colorScheme.surfaceContainerHighest
+			else -> if (isDark) Color(0xFF3E1A1A) else Color(0xFFFFEBEE)
 		}
-		val targetBadgeColor = if (isGranted) {
-			if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
-		} else {
-			if (isDark) Color(0xFFFF8A80) else Color(0xFFC62828)
+		val targetBadgeColor = when {
+			isGranted -> if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
+			isOptional -> MaterialTheme.colorScheme.onSurfaceVariant
+			else -> if (isDark) Color(0xFFFF8A80) else Color(0xFFC62828)
 		}
 		val badgeBg by animateColorAsState(
 			targetValue = targetBadgeBg,

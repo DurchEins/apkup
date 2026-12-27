@@ -221,19 +221,12 @@ class SettingsViewModel(
 		prefs.agentAutomationMasterEnabled.put(enabled)
 		_agentAutomationMasterEnabledFlow.value = enabled
 		AgentServiceComponentController.syncServiceEnabled(context, enabled)
-		AgentServiceComponentController.syncAutomationReceiverEnabled(
-			context,
-			enabled && prefs.broadcastAutomationEnabled.get()
-		)
 	}
 
 	fun setBroadcastAutomationEnabled(context: Context, enabled: Boolean) {
 		prefs.broadcastAutomationEnabled.put(enabled)
 		_broadcastAutomationEnabledFlow.value = enabled
-		AgentServiceComponentController.syncAutomationReceiverEnabled(
-			context,
-			prefs.agentAutomationMasterEnabled.get() && enabled
-		)
+		AgentServiceComponentController.syncAutomationReceiverEnabled(context, enabled)
 	}
 
 	fun setAgentAutomationReadCheckEnabled(enabled: Boolean) {
