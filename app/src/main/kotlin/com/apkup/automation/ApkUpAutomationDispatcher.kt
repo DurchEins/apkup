@@ -37,7 +37,7 @@ class ApkUpAutomationDispatcher(
         if (!policy.isBroadcastAutomationEnabled()) {
             return denied("External broadcast automation is disabled in ApkUp settings.")
         }
-        if (!policy.isReadCheckAllowed()) {
+        if (!policy.isBroadcastReadCheckAllowed()) {
             return denied("Read and update-check automation is disabled in ApkUp settings.")
         }
         onScheduleCheckUpdates()
@@ -52,7 +52,7 @@ class ApkUpAutomationDispatcher(
         if (!policy.isBroadcastAutomationEnabled()) {
             return denied("External broadcast automation is disabled in ApkUp settings.")
         }
-        if (!policy.isReadCheckAllowed()) {
+        if (!policy.isBroadcastReadCheckAllowed()) {
             return denied("Read and update-check automation is disabled in ApkUp settings.")
         }
         val snapshot = onReadCachedStatus()
@@ -69,7 +69,7 @@ class ApkUpAutomationDispatcher(
         if (!policy.isBroadcastAutomationEnabled()) {
             return denied("External broadcast automation is disabled in ApkUp settings.")
         }
-        if (!policy.isInstallOnCommandAllowed()) {
+        if (!policy.isBroadcastInstallOnCommandAllowed()) {
             return denied("Command-triggered update installation is disabled in ApkUp settings.")
         }
         val cleanPackage = packageName?.trim().orEmpty()
@@ -106,7 +106,7 @@ class ApkUpAutomationDispatcher(
         if (!policy.isBroadcastAutomationEnabled()) {
             return denied("External broadcast automation is disabled in ApkUp settings.")
         }
-        if (!policy.isInstallOnCommandAllowed()) {
+        if (!policy.isBroadcastInstallOnCommandAllowed()) {
             return denied("Command-triggered update installation is disabled in ApkUp settings.")
         }
         if (!isSilentInstallerEnabled()) {

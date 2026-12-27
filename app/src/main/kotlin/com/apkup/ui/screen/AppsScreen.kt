@@ -132,6 +132,7 @@ import com.apkup.ui.component.installedAppsGridColumnCount
 import com.apkup.ui.component.rememberExpandedModalSheetState
 import com.apkup.util.Themer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -175,8 +176,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.apkup.R
+import com.apkup.ui.component.AppDiskUsageCard
+import com.apkup.ui.component.DiskUsageInlineBanner
+import com.apkup.ui.component.DiskUsageSizePill
+import com.apkup.util.AppDiskUsage
+import com.apkup.util.UsageStatsPermissionHelper
 import com.apkup.data.repomapping.RepoBinding
 import com.apkup.data.snack.TextSnack
 import com.apkup.data.ui.AppInstalled
@@ -279,6 +288,27 @@ fun AppsScreenSuccess(
 	var showApkMirrorSheet by rememberSaveable { mutableStateOf(false) }
 	val fdroidRepos by settingsViewModel.fdroidReposFlow.collectAsStateWithLifecycle()
 	var sortOrder by rememberSaveable { mutableStateOf(viewModel.getAppsSortOrder()) }
+	val context = LocalContext.current
+	val lifecycleOwner = LocalLifecycleOwner.current
+	val diskUsageByPackage by viewModel.diskUsageByPackage().collectAsStateWithLifecycle()
+	val isLoadingDiskUsage by viewModel.isLoadingDiskUsage().collectAsStateWithLifecycle()
+	val hasUsageStatsPermission by viewModel.hasUsageStatsPermission().collectAsStateWithLifecycle()
+	var diskBannerDismissed by rememberSaveable { mutableStateOf(false) }
+	var pendingUsageAccessReturn by rememberSaveable { mutableStateOf(false) }
+	var showUsageRestrictedHelp by rememberSaveable { mutableStateOf(false) }
+
+	val onGrantUsageAccess: () -> Unit = remember(context) {
+		{
+			pendingUsageAccessReturn = true
+			UsageStatsPermissionHelper.openUsageAccessSettings(context)
+		}
+	}
+	val onOpenAppInfoSettings: () -> Unit = remember(context) {
+		{
+			UsageStatsPermissionHelper.openAppDetailsSettings(context)
+		}
+	}
+
 	val snackBar: SnackBar = koinInject()
 	val themer: Themer = koinInject()
 	val configuredGridColumns by themer.appsGridColumnsFlow().collectAsStateWithLifecycle()
@@ -309,6 +339,41 @@ fun AppsScreenSuccess(
 				ScopeTab.SYSTEM -> state.apps.filter { it.isSystemApp }
 			}
 		}
+	}
+
+	LaunchedEffect(sortOrder, scopedApps, hasUsageStatsPermission) {
+		if (sortOrder == AppsSortOrder.DISK_SIZE) {
+			val installedPkgs = scopedApps.asSequence()
+				.filterNot { it.isWatchedOnly }
+				.map { it.packageName }
+				.toList()
+			viewModel.ensureDiskUsageLoaded(context, installedPkgs)
+		}
+	}
+
+	DisposableEffect(lifecycleOwner, sortOrder, scopedApps) {
+		val observer = LifecycleEventObserver { _, event ->
+			if (event == Lifecycle.Event.ON_RESUME) {
+				val changed = viewModel.refreshUsageStatsPermission(context)
+				val grantedNow = viewModel.hasUsageStatsPermission().value
+				if (grantedNow) {
+					pendingUsageAccessReturn = false
+					showUsageRestrictedHelp = false
+				} else if (pendingUsageAccessReturn) {
+					pendingUsageAccessReturn = false
+					showUsageRestrictedHelp = true
+				}
+				if ((changed || grantedNow) && sortOrder == AppsSortOrder.DISK_SIZE) {
+					val installedPkgs = scopedApps.asSequence()
+						.filterNot { it.isWatchedOnly }
+						.map { it.packageName }
+						.toList()
+					viewModel.ensureDiskUsageLoaded(context, installedPkgs, forceRefresh = changed)
+				}
+			}
+		}
+		lifecycleOwner.lifecycle.addObserver(observer)
+		onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
 	}
 
 	val (subFilterCounts, resolvedSubFilterByPkg) = remember(
@@ -358,7 +423,8 @@ fun AppsScreenSuccess(
 		builtInBindings,
 		pinnedAppSources,
 		lastInstalledUpdateSources,
-		manualAppSourceOverrides
+		manualAppSourceOverrides,
+		diskUsageByPackage
 	) {
 		filterAndSortInstalledApps(
 			apps = scopedApps,
@@ -369,7 +435,8 @@ fun AppsScreenSuccess(
 			builtInBindings = builtInBindings,
 			pinnedSources = pinnedAppSources,
 			lastInstalledUpdateSources = lastInstalledUpdateSources,
-			manualSourceOverrides = manualAppSourceOverrides
+			manualSourceOverrides = manualAppSourceOverrides,
+			diskUsageByPackage = if (sortOrder == AppsSortOrder.DISK_SIZE) diskUsageByPackage else emptyMap()
 		)
 	}
 
@@ -451,7 +518,7 @@ fun AppsScreenSuccess(
 				}
 				map
 			}
-			AppsSortOrder.LAST_UPDATED -> emptyMap()
+			AppsSortOrder.LAST_UPDATED, AppsSortOrder.DISK_SIZE -> emptyMap()
 		}
 	}
 
@@ -689,6 +756,7 @@ fun AppsScreenSuccess(
 		AppsSortOrder.NAME_DESC -> stringResource(R.string.apps_sort_name_desc)
 		AppsSortOrder.SOURCE -> stringResource(R.string.apps_sort_source)
 		AppsSortOrder.LAST_UPDATED -> stringResource(R.string.apps_sort_recent)
+		AppsSortOrder.DISK_SIZE -> stringResource(R.string.apps_sort_disk_size)
 	}
 	Row(
 		modifier = Modifier
@@ -786,6 +854,24 @@ fun AppsScreenSuccess(
 		}
 	}
 
+	// 5b. Optional inline banner for DISK_SIZE without Usage Access
+	val isReducedMotionBanner = ApkUpTheme.isReducedMotion
+	AnimatedVisibility(
+		visible = sortOrder == AppsSortOrder.DISK_SIZE && !hasUsageStatsPermission && !diskBannerDismissed,
+		enter = if (isReducedMotionBanner) androidx.compose.animation.EnterTransition.None
+			else expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+		exit = if (isReducedMotionBanner) androidx.compose.animation.ExitTransition.None
+			else shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+	) {
+		DiskUsageInlineBanner(
+			showRestrictedSettingsHelp = showUsageRestrictedHelp,
+			onGrantUsageAccess = onGrantUsageAccess,
+			onOpenAppInfo = onOpenAppInfoSettings,
+			onDismiss = { diskBannerDismissed = true },
+			modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+		)
+	}
+
 	// 6. Content: 1-Spalten-Liste vs 2-Spalten-Grid
 	if (filteredApps.isEmpty()) {
 		val hasSearchOrFilter = searchQuery.isNotBlank() || !filterState.isEmpty
@@ -831,11 +917,20 @@ fun AppsScreenSuccess(
 						contentPadding = PaddingValues(start = 14.dp, top = 4.dp, end = 14.dp, bottom = if (isAccessibleUi) 24.dp else 140.dp),
 						verticalArrangement = Arrangement.spacedBy(if (isAccessibleUi) 12.dp else 8.dp)
 					) {
-						if (sortOrder == AppsSortOrder.LAST_UPDATED) {
+						if (sortOrder == AppsSortOrder.LAST_UPDATED || sortOrder == AppsSortOrder.DISK_SIZE) {
 							items(filteredApps, key = { it.packageName }) { app ->
 								Box(modifier = Modifier.animateItem()) {
 									AppListItem(
 										app = app,
+										diskUsage = diskUsageByPackage[app.packageName],
+										showDiskSizePill = sortOrder == AppsSortOrder.DISK_SIZE,
+										isLoadingDiskUsage = isLoadingDiskUsage,
+										showUsageRestrictedHelp = showUsageRestrictedHelp,
+										onRequestDiskUsage = {
+											if (!app.isWatchedOnly) viewModel.loadSingleAppDiskUsage(context, app.packageName)
+										},
+										onGrantUsageAccess = onGrantUsageAccess,
+										onOpenAppInfo = onOpenAppInfoSettings,
 										pinnedSourceKey = pinnedAppSources[app.packageName],
 										resolvedSourceSubFilter = resolvedSubFilterByPkg[app.packageName],
 										lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
@@ -923,6 +1018,15 @@ fun AppsScreenSuccess(
 									Box(modifier = Modifier.animateItem()) {
 										AppListItem(
 											app = app,
+											diskUsage = diskUsageByPackage[app.packageName],
+											showDiskSizePill = false,
+											isLoadingDiskUsage = isLoadingDiskUsage,
+											showUsageRestrictedHelp = showUsageRestrictedHelp,
+											onRequestDiskUsage = {
+												if (!app.isWatchedOnly) viewModel.loadSingleAppDiskUsage(context, app.packageName)
+											},
+											onGrantUsageAccess = onGrantUsageAccess,
+											onOpenAppInfo = onOpenAppInfoSettings,
 											pinnedSourceKey = pinnedAppSources[app.packageName],
 											resolvedSourceSubFilter = resolvedSubFilterByPkg[app.packageName],
 											lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
@@ -979,11 +1083,20 @@ fun AppsScreenSuccess(
 							verticalArrangement = Arrangement.spacedBy(8.dp),
 							horizontalArrangement = Arrangement.spacedBy(8.dp)
 						) {
-							if (sortOrder == AppsSortOrder.LAST_UPDATED) {
+							if (sortOrder == AppsSortOrder.LAST_UPDATED || sortOrder == AppsSortOrder.DISK_SIZE) {
 								items(filteredApps, key = { it.packageName }) { app ->
 									Box(modifier = Modifier.animateItem()) {
 										AppGridItem(
 											app = app,
+											diskUsage = diskUsageByPackage[app.packageName],
+											showDiskSizePill = sortOrder == AppsSortOrder.DISK_SIZE,
+											isLoadingDiskUsage = isLoadingDiskUsage,
+											showUsageRestrictedHelp = showUsageRestrictedHelp,
+											onRequestDiskUsage = {
+												if (!app.isWatchedOnly) viewModel.loadSingleAppDiskUsage(context, app.packageName)
+											},
+											onGrantUsageAccess = onGrantUsageAccess,
+											onOpenAppInfo = onOpenAppInfoSettings,
 											pinnedSourceKey = pinnedAppSources[app.packageName],
 											resolvedSourceSubFilter = resolvedSubFilterByPkg[app.packageName],
 											lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
@@ -1052,6 +1165,15 @@ fun AppsScreenSuccess(
 										Box(modifier = Modifier.animateItem()) {
 											AppGridItem(
 												app = app,
+												diskUsage = diskUsageByPackage[app.packageName],
+												showDiskSizePill = false,
+												isLoadingDiskUsage = isLoadingDiskUsage,
+												showUsageRestrictedHelp = showUsageRestrictedHelp,
+												onRequestDiskUsage = {
+													if (!app.isWatchedOnly) viewModel.loadSingleAppDiskUsage(context, app.packageName)
+												},
+												onGrantUsageAccess = onGrantUsageAccess,
+												onOpenAppInfo = onOpenAppInfoSettings,
 												pinnedSourceKey = pinnedAppSources[app.packageName],
 												resolvedSourceSubFilter = resolvedSubFilterByPkg[app.packageName],
 												lastInstalledSourceName = lastInstalledUpdateSources[app.packageName],
@@ -1530,6 +1652,13 @@ private fun rememberRepoLinkGlowBorder(
 @Composable
 private fun AppListItem(
 	app: AppInstalled,
+	diskUsage: AppDiskUsage? = null,
+	showDiskSizePill: Boolean = false,
+	isLoadingDiskUsage: Boolean = false,
+	showUsageRestrictedHelp: Boolean = false,
+	onRequestDiskUsage: () -> Unit = {},
+	onGrantUsageAccess: () -> Unit = {},
+	onOpenAppInfo: () -> Unit = {},
 	pinnedSourceKey: String? = null,
 	resolvedSourceSubFilter: AppSourceSubFilter? = null,
 	lastInstalledSourceName: String? = null,
@@ -1754,6 +1883,12 @@ private fun AppListItem(
 								overflow = TextOverflow.Ellipsis
 							)
 						}
+						if (showDiskSizePill) {
+							DiskUsageSizePill(
+								diskUsage = diskUsage,
+								isLoading = isLoadingDiskUsage
+							)
+						}
 						AppSourceBadgeChip(
 							subFilter = resolvedSourceSubFilter,
 							origin = app.installOrigin,
@@ -1930,6 +2065,12 @@ private fun AppListItem(
 		AppActionsBottomSheet(
 			onDismiss = { showActionsSheet = false },
 			app = app,
+			diskUsage = diskUsage,
+			isLoadingDiskUsage = isLoadingDiskUsage,
+			showUsageRestrictedHelp = showUsageRestrictedHelp,
+			onRequestDiskUsage = onRequestDiskUsage,
+			onGrantUsageAccess = onGrantUsageAccess,
+			onOpenAppInfo = onOpenAppInfo,
 			repoBinding = repoBinding,
 			pinnedSourceKey = pinnedSourceKey,
 			resolvedSourceSubFilter = resolvedSourceSubFilter,
@@ -1970,6 +2111,13 @@ private fun AppListItem(
 @Composable
 private fun AppGridItem(
 	app: AppInstalled,
+	diskUsage: AppDiskUsage? = null,
+	showDiskSizePill: Boolean = false,
+	isLoadingDiskUsage: Boolean = false,
+	showUsageRestrictedHelp: Boolean = false,
+	onRequestDiskUsage: () -> Unit = {},
+	onGrantUsageAccess: () -> Unit = {},
+	onOpenAppInfo: () -> Unit = {},
 	pinnedSourceKey: String? = null,
 	resolvedSourceSubFilter: AppSourceSubFilter? = null,
 	lastInstalledSourceName: String? = null,
@@ -2195,6 +2343,13 @@ private fun AppGridItem(
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis
 				)
+				if (showDiskSizePill && !app.isWatchedOnly) {
+					DiskUsageSizePill(
+						diskUsage = diskUsage,
+						isLoading = isLoadingDiskUsage,
+						modifier = Modifier.padding(top = 2.dp)
+					)
+				}
 			}
 
 			// Footer: Version Pill + Source Badge + Relative Date
@@ -2289,6 +2444,12 @@ private fun AppGridItem(
 		AppActionsBottomSheet(
 			onDismiss = { showActionsSheet = false },
 			app = app,
+			diskUsage = diskUsage,
+			isLoadingDiskUsage = isLoadingDiskUsage,
+			showUsageRestrictedHelp = showUsageRestrictedHelp,
+			onRequestDiskUsage = onRequestDiskUsage,
+			onGrantUsageAccess = onGrantUsageAccess,
+			onOpenAppInfo = onOpenAppInfo,
 			repoBinding = repoBinding,
 			pinnedSourceKey = pinnedSourceKey,
 			resolvedSourceSubFilter = resolvedSourceSubFilter,
@@ -2330,6 +2491,12 @@ private fun AppGridItem(
 private fun AppActionsBottomSheet(
 	onDismiss: () -> Unit,
 	app: AppInstalled,
+	diskUsage: AppDiskUsage? = null,
+	isLoadingDiskUsage: Boolean = false,
+	showUsageRestrictedHelp: Boolean = false,
+	onRequestDiskUsage: () -> Unit = {},
+	onGrantUsageAccess: () -> Unit = {},
+	onOpenAppInfo: () -> Unit = {},
 	repoBinding: RepoBinding?,
 	pinnedSourceKey: String? = null,
 	resolvedSourceSubFilter: AppSourceSubFilter? = null,
@@ -2437,7 +2604,8 @@ private fun AppActionsBottomSheet(
 			// Metadata Pills: Version, Install Origin, Last Updated
 			FlowRow(
 				horizontalArrangement = Arrangement.spacedBy(6.dp),
-				verticalArrangement = Arrangement.spacedBy(6.dp)
+				verticalArrangement = Arrangement.spacedBy(6.dp),
+				itemVerticalAlignment = Alignment.CenterVertically
 			) {
 				if (app.isWatchedOnly) {
 					Surface(
@@ -2578,6 +2746,20 @@ private fun AppActionsBottomSheet(
 						)
 					}
 				}
+			}
+
+			// Storage usage card (always shown for installed apps)
+			if (!app.isWatchedOnly) {
+				LaunchedEffect(app.packageName, diskUsage?.isFullStats) {
+					onRequestDiskUsage()
+				}
+				AppDiskUsageCard(
+					diskUsage = diskUsage,
+					isLoading = isLoadingDiskUsage && diskUsage == null,
+					showRestrictedSettingsHelp = showUsageRestrictedHelp,
+					onGrantUsageAccess = onGrantUsageAccess,
+					onOpenAppInfo = onOpenAppInfo
+				)
 			}
 
 			// Tappable SHA-256 Signer Fingerprint Chip
@@ -3727,10 +3909,12 @@ fun AppsTopBar(
 	}
 
 	val configuration = LocalConfiguration.current
-	val collapseSecondaryActions =
+	val collapseWatchAction =
 		(configuration.screenWidthDp < 420 || configuration.fontScale >= 1.15f) &&
-			(onShareApps != null || onAddWatchApp != null || onStartSelectionMode != null) &&
+			onAddWatchApp != null &&
 			onRefresh != null
+	val hasOverflowActions =
+		onStartSelectionMode != null || onShareApps != null || collapseWatchAction
 
 	TopAppBar(
 		title = {
@@ -3772,38 +3956,15 @@ fun AppsTopBar(
 		),
 		windowInsets = WindowInsets(0),
 		actions = {
-			if (!collapseSecondaryActions) {
-				if (onStartSelectionMode != null) {
-					IconButton(
-						onClick = onStartSelectionMode,
-						modifier = Modifier.minimumInteractiveComponentSize()
-					) {
-						Icon(
-							imageVector = Icons.Rounded.CheckCircle,
-							contentDescription = stringResource(R.string.updates_select_action),
-							tint = MaterialTheme.colorScheme.onSurfaceVariant
-						)
-					}
-				}
-				if (onShareApps != null) {
-					IconButton(onClick = onShareApps) {
-						Icon(
-							imageVector = Icons.Filled.Share,
-							contentDescription = stringResource(R.string.apps_share_list_action),
-							tint = MaterialTheme.colorScheme.onSurfaceVariant
-						)
-					}
-				}
-				if (onAddWatchApp != null) {
-					IconButton(onClick = onAddWatchApp) {
-						com.apkup.ui.component.WatchAddEyeIcon(
-							tint = MaterialTheme.colorScheme.onSurfaceVariant,
-							accentTint = MaterialTheme.colorScheme.primary,
-							watchAddedTick = watchAddedEasterEggTick,
-							contentDescription = stringResource(R.string.apps_watch_add_action),
-							modifier = Modifier.size(24.dp)
-						)
-					}
+			if (!collapseWatchAction && onAddWatchApp != null) {
+				IconButton(onClick = onAddWatchApp) {
+					com.apkup.ui.component.WatchAddEyeIcon(
+						tint = MaterialTheme.colorScheme.onSurfaceVariant,
+						accentTint = MaterialTheme.colorScheme.primary,
+						watchAddedTick = watchAddedEasterEggTick,
+						contentDescription = stringResource(R.string.apps_watch_add_action),
+						modifier = Modifier.size(24.dp)
+					)
 				}
 			}
 			if (onToggleSearch != null) {
@@ -3840,7 +4001,8 @@ fun AppsTopBar(
 							AppsSortOrder.NAME_ASC to R.string.apps_sort_name_asc,
 							AppsSortOrder.NAME_DESC to R.string.apps_sort_name_desc,
 							AppsSortOrder.SOURCE to R.string.apps_sort_source,
-							AppsSortOrder.LAST_UPDATED to R.string.apps_sort_recent
+							AppsSortOrder.LAST_UPDATED to R.string.apps_sort_recent,
+							AppsSortOrder.DISK_SIZE to R.string.apps_sort_disk_size
 						).forEach { (option, labelRes) ->
 							DropdownMenuItem(
 								text = {
@@ -3877,7 +4039,7 @@ fun AppsTopBar(
 					RefreshIcon(stringResource(R.string.apps_refresh_action))
 				}
 			}
-			if (collapseSecondaryActions) {
+			if (hasOverflowActions) {
 				var overflowExpanded by remember { mutableStateOf(false) }
 				Box {
 					IconButton(
@@ -3912,7 +4074,7 @@ fun AppsTopBar(
 								}
 							)
 						}
-						if (onAddWatchApp != null) {
+						if (collapseWatchAction && onAddWatchApp != null) {
 							DropdownMenuItem(
 								text = { Text(stringResource(R.string.apps_watch_add_action)) },
 								leadingIcon = {

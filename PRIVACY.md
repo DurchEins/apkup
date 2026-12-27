@@ -34,6 +34,7 @@ ApkUp requests only standard Android permissions necessary for its core function
 - `UPDATE_PACKAGES_WITHOUT_USER_ACTION`: Allows seamless background updates on Android 12+ when ApkUp is the installer of record.
 - `POST_NOTIFICATIONS`: Optional permission to notify you about available updates and download progress.
 - `QUERY_ALL_PACKAGES`: Required locally on the device to inspect installed package names, version codes, and signing certificates so ApkUp can detect updates and block signature-mismatched packages before installation.
+- `PACKAGE_USAGE_STATS` (optional opt-in Usage Access): Disabled by default and never required to use ApkUp. When explicitly granted by the user, ApkUp uses it exclusively to read app storage sizes (app binary, user data, and cache) via Android's `StorageStatsManager` for disk-size sorting and the App Details storage breakdown. ApkUp **never** queries app usage durations, screen time, or launch history.
 - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`: Optional permission you can grant if you want scheduled background update checks to run reliably without aggressive OS throttling.
 - `HIDE_OVERLAY_WINDOWS`: Used to block tapjacking overlays over sensitive confirmation screens on Android 12+.
 - `FOREGROUND_SERVICE` & `FOREGROUND_SERVICE_DATA_SYNC`: Used by AndroidX `WorkManager` to run user-initiated update downloads reliably.

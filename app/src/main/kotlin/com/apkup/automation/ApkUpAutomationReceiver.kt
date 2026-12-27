@@ -103,7 +103,7 @@ class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
 
                 val isInstallAction = action == ApkUpAutomationContract.ACTION_INSTALL_UPDATE ||
                     action == ApkUpAutomationContract.ACTION_INSTALL_ALL_UPDATES
-                val policyAllowsInstall = policy.isBroadcastAutomationEnabled() && policy.isInstallOnCommandAllowed()
+                val policyAllowsInstall = policy.isBroadcastInstallOnCommandAllowed()
                 val hasValidPackageArg = action != ApkUpAutomationContract.ACTION_INSTALL_UPDATE ||
                     ApkIntegrityVerifier.isValidPackageName(packageName?.trim().orEmpty())
 

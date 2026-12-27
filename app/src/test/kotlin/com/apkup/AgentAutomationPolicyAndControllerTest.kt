@@ -181,7 +181,7 @@ class AgentAutomationPolicyAndControllerTest {
     }
 
     @Test
-    fun `master switch dominates all AppFunction and broadcast policy checks`() {
+    fun `AI assistant master switch and broadcast automation switch are independent`() {
         val prefs = Prefs(InMemoryPrefsBackend()).apply {
             agentAutomationMasterEnabled.put(false)
             broadcastAutomationEnabled.put(true)
@@ -191,17 +191,20 @@ class AgentAutomationPolicyAndControllerTest {
         }
         val policy = AgentAutomationPolicy(prefs)
 
+        // AI assistant (AppFunctions) stays fail-closed when master is off
         assertFalse(policy.isMasterEnabled())
-        assertFalse(policy.isBroadcastAutomationEnabled())
         assertFalse(policy.isReadCheckAllowed())
-        assertFalse(policy.isBroadcastReadCheckAllowed())
         assertFalse(policy.isInteractiveAskAllowed())
         assertFalse(policy.isInstallOnCommandAllowed())
-        assertFalse(policy.isBroadcastInstallOnCommandAllowed())
+
+        // Broadcast automation works independently when enabled with matching capabilities
+        assertTrue(policy.isBroadcastAutomationEnabled())
+        assertTrue(policy.isBroadcastReadCheckAllowed())
+        assertTrue(policy.isBroadcastInstallOnCommandAllowed())
     }
 
     @Test
-    fun `broadcast policy checks require master and broadcast switch plus matching capability flag`() {
+    fun `broadcast policy checks require broadcast switch plus matching capability flag`() {
         val prefs = Prefs(InMemoryPrefsBackend()).apply {
             agentAutomationMasterEnabled.put(true)
             broadcastAutomationEnabled.put(false)

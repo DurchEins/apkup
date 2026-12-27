@@ -60,7 +60,7 @@ class ApkUpAutomationDispatcherTest {
     }
 
     @Test
-    fun `all actions fail closed when master switch is disabled`() {
+    fun `broadcast automation works independently when AI master switch is disabled`() {
         val prefs = buildPrefs(master = false, broadcastAutomation = true, readCheck = true, interactiveAsk = true, installOnCommand = true)
         var checkCalls = 0
         var installPkgCalls = 0
@@ -76,14 +76,12 @@ class ApkUpAutomationDispatcherTest {
         val checkRes = dispatcher.dispatch(ApkUpAutomationContract.ACTION_CHECK_UPDATES)
         val statusRes = dispatcher.dispatch(ApkUpAutomationContract.ACTION_GET_STATUS)
         val installPkgRes = dispatcher.dispatch(ApkUpAutomationContract.ACTION_INSTALL_UPDATE, "com.example.app")
-        val installAllRes = dispatcher.dispatch(ApkUpAutomationContract.ACTION_INSTALL_ALL_UPDATES)
 
-        assertEquals(ApkUpAutomationContract.RESULT_DENIED, checkRes.resultCode)
-        assertEquals(ApkUpAutomationContract.RESULT_DENIED, statusRes.resultCode)
-        assertEquals(ApkUpAutomationContract.RESULT_DENIED, installPkgRes.resultCode)
-        assertEquals(ApkUpAutomationContract.RESULT_DENIED, installAllRes.resultCode)
-        assertEquals(0, checkCalls)
-        assertEquals(0, installPkgCalls)
+        assertEquals(ApkUpAutomationContract.RESULT_OK, checkRes.resultCode)
+        assertEquals(ApkUpAutomationContract.RESULT_OK, statusRes.resultCode)
+        assertEquals(ApkUpAutomationContract.RESULT_OK, installPkgRes.resultCode)
+        assertEquals(1, checkCalls)
+        assertEquals(1, installPkgCalls)
         assertEquals(0, installAllCalls)
     }
 

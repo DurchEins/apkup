@@ -16,10 +16,11 @@ sealed class ApkUpAgentException(message: String) : Exception(message) {
 }
 
 /**
- * Enforces ApkUp's opt-in capability gates for external AI agents and AppFunctions.
+ * Enforces ApkUp's opt-in capability gates for external broadcast automation and AI assistants (AppFunctions).
  *
- * All capabilities fail closed until the master switch and the matching capability toggle
- * are explicitly enabled by the user.
+ * Broadcast automation ([Prefs.broadcastAutomationEnabled]) and AI assistants
+ * ([Prefs.agentAutomationMasterEnabled]) are controlled independently; both fail closed until
+ * explicitly enabled by the user along with the matching capability toggle.
  */
 class AgentAutomationPolicy(
     private val prefs: Prefs
@@ -28,7 +29,7 @@ class AgentAutomationPolicy(
         runCatching { prefs.agentAutomationMasterEnabled.get() }.getOrDefault(false)
 
     fun isBroadcastAutomationEnabled(): Boolean =
-        isMasterEnabled() && runCatching { prefs.broadcastAutomationEnabled.get() }.getOrDefault(false)
+        runCatching { prefs.broadcastAutomationEnabled.get() }.getOrDefault(false)
 
     fun isReadCheckAllowed(): Boolean =
         isMasterEnabled() && runCatching { prefs.agentAutomationReadCheckEnabled.get() }.getOrDefault(false)
@@ -83,6 +84,19 @@ class AgentAutomationPolicy(
         if (!runCatching { prefs.agentAutomationInstallOnCommandEnabled.get() }.getOrDefault(false)) {
             throw ApkUpAgentException.Denied(
                 "Command-triggered update installation for external agents is disabled in ApkUp settings."
+            )
+        }
+    }
+
+    fun requireBroadcastInstallOnCommand() {
+        if (!isBroadcastAutomationEnabled()) {
+            throw ApkUpAgentException.Denied(
+                "External broadcast automation is disabled in ApkUp settings."
+            )
+        }
+        if (!runCatching { prefs.agentAutomationInstallOnCommandEnabled.get() }.getOrDefault(false)) {
+            throw ApkUpAgentException.Denied(
+                "Command-triggered update installation is disabled in ApkUp settings."
             )
         }
     }

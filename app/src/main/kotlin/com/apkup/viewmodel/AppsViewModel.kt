@@ -1,5 +1,6 @@
 package com.apkup.viewmodel
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,10 +20,14 @@ import com.apkup.prefs.Prefs
 import com.apkup.repository.AppsRepository
 import com.apkup.repository.RepoMappingManager
 import com.apkup.util.ApkIntegrityVerifier
+import com.apkup.util.AppDiskUsage
+import com.apkup.util.AppDiskUsageCalculator
 import com.apkup.util.Badger
 import com.apkup.util.ExternalUpdateTracker
+import com.apkup.util.UsageStatsPermissionHelper
 import com.apkup.util.launchWithMutex
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -62,6 +67,12 @@ class AppsViewModel(
 	private val filterStateFlow = MutableStateFlow(AppsFilterState())
 	private val scopeTabState = MutableStateFlow(ScopeTab.USER)
 	private val viewModeState = MutableStateFlow(prefs.appsViewMode.get().ifBlank { "list" })
+	private val diskUsageByPackageState = MutableStateFlow<Map<String, AppDiskUsage>>(emptyMap())
+	private val isLoadingDiskUsageState = MutableStateFlow(false)
+	private val hasUsageStatsPermissionState = MutableStateFlow(false)
+	@Volatile
+	private var diskUsageCachedWithPermission: Boolean? = null
+	private var diskUsageJob: Job? = null
 
 	val showSystemAppsFlow: StateFlow<Boolean> = prefs.showSystemAppsFlow
 	val customRepoBindingsFlow: StateFlow<Map<String, RepoBinding>> = prefs.customRepoBindingsFlow
@@ -81,6 +92,9 @@ class AppsViewModel(
 	fun filterState(): StateFlow<AppsFilterState> = filterStateFlow
 	fun scopeTab(): StateFlow<ScopeTab> = scopeTabState
 	fun viewMode(): StateFlow<String> = viewModeState
+	fun diskUsageByPackage(): StateFlow<Map<String, AppDiskUsage>> = diskUsageByPackageState
+	fun isLoadingDiskUsage(): StateFlow<Boolean> = isLoadingDiskUsageState
+	fun hasUsageStatsPermission(): StateFlow<Boolean> = hasUsageStatsPermissionState
 	fun watchedApps(): StateFlow<List<WatchedAppEntry>> = prefs.watchedAppsFlow
 	fun pinnedAppSources(): StateFlow<Map<String, String>> = prefs.pinnedAppSourcesFlow
 	fun manualAppSourceOverridesFlow(): StateFlow<Map<String, String>> = prefs.manualAppSourceOverridesFlow
@@ -108,6 +122,87 @@ class AppsViewModel(
 
 	fun setAppsSortOrder(order: AppsSortOrder) {
 		prefs.appsSortOrder.put(order.name)
+	}
+
+	fun refreshUsageStatsPermission(context: Context): Boolean {
+		val granted = UsageStatsPermissionHelper.hasUsageStatsPermission(context)
+		val previous = hasUsageStatsPermissionState.value
+		hasUsageStatsPermissionState.value = granted
+		if (diskUsageCachedWithPermission != null && diskUsageCachedWithPermission != granted) {
+			diskUsageCachedWithPermission = null
+			diskUsageByPackageState.value = emptyMap()
+		}
+		return granted != previous
+	}
+
+	fun ensureDiskUsageLoaded(
+		context: Context,
+		packageNames: Collection<String>,
+		forceRefresh: Boolean = false
+	) {
+		val appContext = context.applicationContext
+		val granted = UsageStatsPermissionHelper.hasUsageStatsPermission(appContext)
+		hasUsageStatsPermissionState.value = granted
+		val targetPackages = packageNames.filter { it.isNotBlank() }.distinct()
+		if (targetPackages.isEmpty()) return
+
+		val existing = diskUsageByPackageState.value
+		val permissionChanged = diskUsageCachedWithPermission != granted
+		val missingPackages = if (forceRefresh || permissionChanged) {
+			targetPackages
+		} else {
+			targetPackages.filterNot { it in existing }
+		}
+		if (missingPackages.isEmpty()) return
+
+		diskUsageJob?.cancel()
+		diskUsageJob = viewModelScope.launch {
+			isLoadingDiskUsageState.value = true
+			try {
+				val queried = AppDiskUsageCalculator.queryAllAppDiskUsage(
+					context = appContext,
+					packageNames = missingPackages,
+					hasUsageStatsPermission = granted
+				)
+				val base = if (forceRefresh || permissionChanged) emptyMap() else diskUsageByPackageState.value
+				diskUsageByPackageState.value = base + queried
+				diskUsageCachedWithPermission = granted
+			} finally {
+				isLoadingDiskUsageState.value = false
+			}
+		}
+	}
+
+	fun loadSingleAppDiskUsage(context: Context, packageName: String) {
+		if (packageName.isBlank()) return
+		val appContext = context.applicationContext
+		val granted = UsageStatsPermissionHelper.hasUsageStatsPermission(appContext)
+		hasUsageStatsPermissionState.value = granted
+		if (diskUsageCachedWithPermission == granted && packageName in diskUsageByPackageState.value) {
+			return
+		}
+		viewModelScope.launch {
+			val usage = AppDiskUsageCalculator.queryAppDiskUsage(
+				context = appContext,
+				packageName = packageName,
+				hasUsageStatsPermission = granted
+			)
+			if (usage != null) {
+				val base = if (diskUsageCachedWithPermission != null && diskUsageCachedWithPermission != granted) {
+					emptyMap()
+				} else {
+					diskUsageByPackageState.value
+				}
+				diskUsageByPackageState.value = base + (packageName to usage)
+				diskUsageCachedWithPermission = granted
+			}
+		}
+	}
+
+	fun invalidateDiskUsageCache() {
+		diskUsageJob?.cancel()
+		diskUsageCachedWithPermission = null
+		diskUsageByPackageState.value = emptyMap()
 	}
 
 	fun addWatchedApp(
@@ -277,6 +372,8 @@ class AppsViewModel(
 			installedApps + watchedOnlyApps
 		}
 		result.onSuccess { apps ->
+			diskUsageCachedWithPermission = null
+			diskUsageByPackageState.value = emptyMap()
 			state.value = AppsUiState.Success(apps)
 			badger.changeAppsBadge("")
 		}.onFailure { ex ->
@@ -316,6 +413,7 @@ class AppsViewModel(
 			searchQuery = "",
 			quickFilter = AppsQuickFilter.ALL,
 			sortOrder = sortOrder,
+			diskUsageByPackage = diskUsageByPackageState.value,
 			mappedPackages = getMappedPackages()
 		)
 	}

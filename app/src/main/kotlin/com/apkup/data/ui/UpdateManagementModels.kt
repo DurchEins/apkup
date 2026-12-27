@@ -431,7 +431,8 @@ enum class AppsSortOrder {
     NAME_ASC,
     NAME_DESC,
     SOURCE,
-    LAST_UPDATED
+    LAST_UPDATED,
+    DISK_SIZE
 }
 
 internal const val RECENTLY_UPDATED_WINDOW_MILLIS = 14L * 24L * 60L * 60L * 1_000L
@@ -702,6 +703,7 @@ internal fun filterInstalledApps(
     pinnedSources: Map<String, String> = emptyMap(),
     lastInstalledUpdateSources: Map<String, String> = emptyMap(),
     manualSourceOverrides: Map<String, String> = emptyMap(),
+    diskUsageByPackage: Map<String, com.apkup.util.AppDiskUsage> = emptyMap(),
     nowMillis: Long = System.currentTimeMillis()
 ): List<AppInstalled> {
     val trimmedQuery = searchQuery.trim()
@@ -755,6 +757,7 @@ internal fun filterAndSortInstalledApps(
     pinnedSources: Map<String, String> = emptyMap(),
     lastInstalledUpdateSources: Map<String, String> = emptyMap(),
     manualSourceOverrides: Map<String, String> = emptyMap(),
+    diskUsageByPackage: Map<String, com.apkup.util.AppDiskUsage> = emptyMap(),
     nowMillis: Long = System.currentTimeMillis()
 ): List<AppInstalled> {
     val filtered = filterInstalledApps(
@@ -800,6 +803,12 @@ internal fun filterAndSortInstalledApps(
             compareByDescending<AppInstalled> { it.lastUpdateTime }
                 .thenBy { it.name.trim().ifEmpty { it.packageName }.lowercase() }
         )
+        AppsSortOrder.DISK_SIZE -> filtered.sortedWith(
+            compareBy<AppInstalled> { it.isWatchedOnly || diskUsageByPackage[it.packageName] == null }
+                .thenByDescending { if (it.isWatchedOnly) -1L else diskUsageByPackage[it.packageName]?.totalBytes ?: -1L }
+                .thenBy { it.name.trim().ifEmpty { it.packageName }.lowercase() }
+                .thenBy { it.packageName.lowercase() }
+        )
     }
 }
 
@@ -808,6 +817,7 @@ internal fun filterAndSortInstalledApps(
     searchQuery: String,
     quickFilter: AppsQuickFilter,
     sortOrder: AppsSortOrder = AppsSortOrder.NAME_ASC,
+    diskUsageByPackage: Map<String, com.apkup.util.AppDiskUsage> = emptyMap(),
     nowMillis: Long = System.currentTimeMillis(),
     mappedPackages: Set<String> = emptySet()
 ): List<AppInstalled> {
@@ -835,6 +845,12 @@ internal fun filterAndSortInstalledApps(
         AppsSortOrder.LAST_UPDATED -> filtered.sortedWith(
             compareByDescending<AppInstalled> { it.lastUpdateTime }
                 .thenBy { it.name.trim().ifEmpty { it.packageName }.lowercase() }
+        )
+        AppsSortOrder.DISK_SIZE -> filtered.sortedWith(
+            compareBy<AppInstalled> { it.isWatchedOnly || diskUsageByPackage[it.packageName] == null }
+                .thenByDescending { if (it.isWatchedOnly) -1L else diskUsageByPackage[it.packageName]?.totalBytes ?: -1L }
+                .thenBy { it.name.trim().ifEmpty { it.packageName }.lowercase() }
+                .thenBy { it.packageName.lowercase() }
         )
     }
 }
