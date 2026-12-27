@@ -1,0 +1,4 @@
+Neu in ApkUp v1.53.0:
+✨ Sortierung nach Speichergröße (App/Daten/Cache-Balken), App-Changelog-Verlauf, 3h-Prüfintervall, Massen-Ignorieren & neues Automation-&-KI-Sheet
+🛡️ Stärkerer Play-Integrity- & APKMirror-Cloudflare-Schutz, automatisches Quellen-Fallback & geführte Installations-Fortsetzung
+⚡ Einheitlicher Netzwerk-Pool, ETag-Caching, schnelleres F-Droid-Streaming & WCAG-2.2-Barrierefreiheits-Upgrades
