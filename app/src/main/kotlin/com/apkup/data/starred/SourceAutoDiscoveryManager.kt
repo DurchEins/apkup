@@ -517,7 +517,7 @@ class SourceAutoDiscoveryManager(
         return candidates
     }
 
-    private fun classifySearchEvidenceTier(
+    internal fun classifySearchEvidenceTier(
         item: StarredRepoItem,
         packageName: String,
         appName: String
@@ -537,7 +537,7 @@ class SourceAutoDiscoveryManager(
         return DiscoveryEvidenceTier.NAME_SIMILARITY_SUGGESTION_ONLY
     }
 
-    private suspend fun probeCandidateReleaseApk(
+    internal suspend fun probeCandidateReleaseApk(
         candidate: AutoDetectCandidate,
         packageName: String
     ): AutoDetectCandidate {
@@ -598,7 +598,7 @@ class SourceAutoDiscoveryManager(
         }
     }
 
-    private fun applyReleaseProbeOutcome(
+    internal fun applyReleaseProbeOutcome(
         candidate: AutoDetectCandidate,
         packageName: String,
         tag: String?,

@@ -9,6 +9,7 @@ import com.apkup.data.starred.DiscoveryEvidenceTier
 import com.apkup.data.starred.RepoDiscoveryEngine
 import com.apkup.data.starred.SourceAutoDiscoveryManager
 import com.apkup.data.starred.StarredForge
+import com.apkup.data.starred.StarredRepoItem
 import com.apkup.data.ui.CodebergSource
 import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.GitLabSource
@@ -22,12 +23,14 @@ import com.apkup.ui.component.performOneTapSaveWithUndo
 import com.apkup.util.SnackBar
 import com.apkup.util.SourceHealthTracker
 import com.google.gson.Gson
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -1426,6 +1429,542 @@ class SourceAutoDiscoveryTest {
             assertEquals(DiscoveryEvidenceTier.EXACT_PACKAGE_ID, mainApp.evidenceTier)
             assertTrue(SourceAutoDiscoveryManager.isSafeOneTapSave(mainApp))
             assertEquals("termux/termux-app", result.candidates.first().binding.repo)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `sanitizeToken strips whitespace, control characters, and non-ASCII outside printable range`() {
+        assertEquals("", SourceAutoDiscoveryManager.sanitizeToken(null))
+        assertEquals("", SourceAutoDiscoveryManager.sanitizeToken(""))
+        assertEquals("", SourceAutoDiscoveryManager.sanitizeToken("   \t\r\n  "))
+        assertEquals("ghp_ValidToken123", SourceAutoDiscoveryManager.sanitizeToken("  ghp_ValidToken123  "))
+        assertEquals(
+            "glpat-abc123",
+            SourceAutoDiscoveryManager.sanitizeToken("glpat-abc\r\n\t 123\u0000\u001F\u007F")
+        )
+        assertEquals(
+            "cb_token!~+/=.-_",
+            SourceAutoDiscoveryManager.sanitizeToken("cb_token!~+/=.-_äöü€\u0080\u00A0🔑")
+        )
+    }
+
+    @Test
+    fun `isCanonicalAuthHost enforces HTTPS and exact canonical host per forge`() {
+        // Canonical HTTPS hosts (including mixed case)
+        assertTrue(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITHUB, "https://api.github.com/search/repositories".toHttpUrl()))
+        assertTrue(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITHUB, "HTTPS://API.GITHUB.COM/search/repositories".toHttpUrl()))
+        assertTrue(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITLAB, "https://gitlab.com/api/v4/projects".toHttpUrl()))
+        assertTrue(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITLAB, "https://GitLab.Com/api/v4/projects".toHttpUrl()))
+        assertTrue(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.CODEBERG, "https://codeberg.org/api/v1/repos/search".toHttpUrl()))
+        assertTrue(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.CODEBERG, "https://CODEBERG.ORG/api/v1/repos/search".toHttpUrl()))
+
+        // HTTP downgrades must be rejected
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITHUB, "http://api.github.com/search/repositories".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITLAB, "http://gitlab.com/api/v4/projects".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.CODEBERG, "http://codeberg.org/api/v1/repos/search".toHttpUrl()))
+
+        // Subdomains and foreign hosts must be rejected
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITHUB, "https://sub.api.github.com/search/repositories".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITHUB, "https://github.com/search/repositories".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITLAB, "https://sub.gitlab.com/api/v4/projects".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.CODEBERG, "https://sub.codeberg.org/api/v1/repos/search".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITHUB, "https://api.github.com.evil.example/search".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITLAB, "https://evil.example.com/api/v4/projects".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.CODEBERG, "https://evil.example.com/api/v1/repos/search".toHttpUrl()))
+
+        // Cross-forge host combinations must be rejected
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITHUB, "https://gitlab.com/api/v4/projects".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITHUB, "https://codeberg.org/api/v1/repos/search".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITLAB, "https://api.github.com/search/repositories".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.GITLAB, "https://codeberg.org/api/v1/repos/search".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.CODEBERG, "https://api.github.com/search/repositories".toHttpUrl()))
+        assertFalse(SourceAutoDiscoveryManager.isCanonicalAuthHost(StarredForge.CODEBERG, "https://gitlab.com/api/v4/projects".toHttpUrl()))
+    }
+
+    @Test
+    fun `searchForge attaches Bearer for GitHub and GitLab and token for Codeberg only on canonical HTTPS hosts`() = runBlocking {
+        val canonicalHeaders = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val canonicalClient = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                canonicalHeaders[req.url.host] = req.header("Authorization") ?: "MISSING"
+                val emptyBody = when (req.url.host) {
+                    "gitlab.com" -> "[]"
+                    "codeberg.org" -> """{"data":[]}"""
+                    else -> """{"items":[]}"""
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(emptyBody.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            githubToken.put("  ghp_canonical\r\n123  ")
+            gitlabToken.put("glpat_canonical\t456€")
+            codebergToken.put(" cb_canonical\n789 ")
+        }
+        val canonicalManager = SourceAutoDiscoveryManager(
+            okHttpClient = canonicalClient,
+            prefs = prefs
+        )
+        canonicalManager.discoverSources(packageName = "com.example.authcheck", appName = "AuthCheck")
+
+        assertEquals("Bearer ghp_canonical123", canonicalHeaders["api.github.com"])
+        assertEquals("Bearer glpat_canonical456", canonicalHeaders["gitlab.com"])
+        assertEquals("token cb_canonical789", canonicalHeaders["codeberg.org"])
+
+        // HTTP downgrades must never receive Authorization headers for any forge
+        val downgradeHeaders = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val downgradeClient = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                downgradeHeaders["${req.url.scheme}://${req.url.host}"] = req.header("Authorization") ?: "NONE"
+                val emptyBody = when (req.url.host) {
+                    "gitlab.com" -> "[]"
+                    "codeberg.org" -> """{"data":[]}"""
+                    else -> """{"items":[]}"""
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(emptyBody.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val downgradeManager = SourceAutoDiscoveryManager(
+            okHttpClient = downgradeClient,
+            prefs = prefs,
+            githubBaseUrl = "http://api.github.com",
+            gitlabBaseUrl = "http://gitlab.com",
+            codebergBaseUrl = "http://codeberg.org"
+        )
+        downgradeManager.discoverSources(packageName = "com.example.downgrade", appName = "Downgrade")
+
+        assertEquals("NONE", downgradeHeaders["http://api.github.com"])
+        assertEquals("NONE", downgradeHeaders["http://gitlab.com"])
+        assertEquals("NONE", downgradeHeaders["http://codeberg.org"])
+
+        // Non-canonical HTTPS hosts for GitLab and Codeberg must never receive Authorization headers
+        val nonCanonicalHeaders = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val nonCanonicalClient = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                nonCanonicalHeaders[req.url.host] = req.header("Authorization") ?: "NONE"
+                val emptyBody = when {
+                    req.url.encodedPath.startsWith("/api/v4") -> "[]"
+                    req.url.encodedPath.startsWith("/api/v1") -> """{"data":[]}"""
+                    else -> """{"items":[]}"""
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(emptyBody.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val nonCanonicalManager = SourceAutoDiscoveryManager(
+            okHttpClient = nonCanonicalClient,
+            prefs = prefs,
+            githubBaseUrl = "https://mirror.github.example",
+            gitlabBaseUrl = "https://gitlab.selfhosted.example",
+            codebergBaseUrl = "https://sub.codeberg.org"
+        )
+        nonCanonicalManager.discoverSources(packageName = "com.example.override", appName = "Override")
+
+        assertEquals("NONE", nonCanonicalHeaders["mirror.github.example"])
+        assertEquals("NONE", nonCanonicalHeaders["gitlab.selfhosted.example"])
+        assertEquals("NONE", nonCanonicalHeaders["sub.codeberg.org"])
+    }
+
+    @Test
+    fun `isInstallableApkName accepts valid APKs and rejects non-APK, unaligned, sources, and debug builds`() {
+        // Valid installable APKs (including path prefixes, whitespace, and uppercase)
+        assertTrue(SourceAutoDiscoveryManager.isInstallableApkName("app-release.apk"))
+        assertTrue(SourceAutoDiscoveryManager.isInstallableApkName("com.example.app-v1.2.3-arm64.apk"))
+        assertTrue(SourceAutoDiscoveryManager.isInstallableApkName("releases/v1.0/MyApp-Universal.APK"))
+        assertTrue(SourceAutoDiscoveryManager.isInstallableApkName("  dist/APP_SIGNED.APK  "))
+
+        // Non-APK filenames
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName(""))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("app-release.apk.sha256"))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("app-release.aab"))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("app-release.zip"))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("README.md"))
+
+        // Excluded build variants
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("app-release-unaligned.apk"))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("path/to/APP-UNALIGNED.APK"))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("app-sources.apk"))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("App-Sources.APK"))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("app-debug.apk"))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("dir/APP-DEBUG.APK"))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("app_debug.apk"))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("dir/app_DEBUG.apk"))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("app-debug-arm64.apk"))
+        assertFalse(SourceAutoDiscoveryManager.isInstallableApkName("dir/app-DEBUG-universal.APK"))
+    }
+
+    @Test
+    fun `classifySearchEvidenceTier classifies package ID mentions, Android hints, name similarity, and fallback`() {
+        val manager = SourceAutoDiscoveryManager(
+            okHttpClient = OkHttpClient(),
+            prefs = Prefs(InMemoryPrefsBackend())
+        )
+        val baseItem = StarredRepoItem(
+            forge = StarredForge.GITHUB,
+            fullSlug = "exampleorg/unrelated",
+            name = "unrelated",
+            description = "Plain utility",
+            language = "Rust",
+            topics = emptyList()
+        )
+
+        // Package ID in description (case-insensitive) -> REPO_METADATA
+        assertEquals(
+            DiscoveryEvidenceTier.REPO_METADATA,
+            manager.classifySearchEvidenceTier(
+                item = baseItem.copy(description = "Official repo for COM.EXAMPLE.MYAPP"),
+                packageName = "com.example.myapp",
+                appName = "MyApp"
+            )
+        )
+
+        // Package ID in topics (case-insensitive) -> REPO_METADATA
+        assertEquals(
+            DiscoveryEvidenceTier.REPO_METADATA,
+            manager.classifySearchEvidenceTier(
+                item = baseItem.copy(topics = listOf("utility", "Com.Example.MyApp")),
+                packageName = "com.example.myapp",
+                appName = "MyApp"
+            )
+        )
+
+        // Package ID as repo name (case-insensitive) -> REPO_METADATA
+        assertEquals(
+            DiscoveryEvidenceTier.REPO_METADATA,
+            manager.classifySearchEvidenceTier(
+                item = baseItem.copy(name = "COM.EXAMPLE.MYAPP"),
+                packageName = "com.example.myapp",
+                appName = "MyApp"
+            )
+        )
+
+        // Android hint via language / topic / description -> REPO_METADATA
+        assertEquals(
+            DiscoveryEvidenceTier.REPO_METADATA,
+            manager.classifySearchEvidenceTier(
+                item = baseItem.copy(language = "Kotlin"),
+                packageName = "com.example.myapp",
+                appName = "MyApp"
+            )
+        )
+        assertEquals(
+            DiscoveryEvidenceTier.REPO_METADATA,
+            manager.classifySearchEvidenceTier(
+                item = baseItem.copy(topics = listOf("android")),
+                packageName = "com.example.myapp",
+                appName = "MyApp"
+            )
+        )
+
+        // Name similarity match (appName or pkgTail >= 4) without package ID or Android hint -> NAME_SIMILARITY_SUGGESTION_ONLY
+        assertEquals(
+            DiscoveryEvidenceTier.NAME_SIMILARITY_SUGGESTION_ONLY,
+            manager.classifySearchEvidenceTier(
+                item = baseItem.copy(name = "My-App"),
+                packageName = "com.example.other",
+                appName = "MyApp"
+            )
+        )
+        assertEquals(
+            DiscoveryEvidenceTier.NAME_SIMILARITY_SUGGESTION_ONLY,
+            manager.classifySearchEvidenceTier(
+                item = baseItem.copy(name = "myapp"),
+                packageName = "com.example.myapp",
+                appName = "Different Title"
+            )
+        )
+
+        // Fallback when nothing matches -> NAME_SIMILARITY_SUGGESTION_ONLY
+        assertEquals(
+            DiscoveryEvidenceTier.NAME_SIMILARITY_SUGGESTION_ONLY,
+            manager.classifySearchEvidenceTier(
+                item = baseItem,
+                packageName = "com.example.app",
+                appName = "Different Title"
+            )
+        )
+    }
+
+    @Test
+    fun `applyReleaseProbeOutcome promotes exact package match and release APK evidence without downgrading higher tiers`() {
+        val manager = SourceAutoDiscoveryManager(
+            okHttpClient = OkHttpClient(),
+            prefs = Prefs(InMemoryPrefsBackend())
+        )
+        val baseCandidate = AutoDetectCandidate(
+            forge = StarredForge.CODEBERG,
+            binding = RepoBinding(type = "codeberg", repo = "exampleorg/cbapp"),
+            starsCount = 42,
+            isFork = false,
+            isArchived = false,
+            hasApkRelease = false,
+            latestReleaseTag = null,
+            evidenceTier = DiscoveryEvidenceTier.REPO_METADATA,
+            isFDroidMatch = false
+        )
+
+        val exactPromoted = manager.applyReleaseProbeOutcome(
+            candidate = baseCandidate,
+            packageName = "org.example.cbapp",
+            tag = "v2.0.0",
+            apkFilenames = listOf("org.example.cbapp-v2.0.0.apk")
+        )
+        assertTrue(exactPromoted.hasApkRelease)
+        assertEquals("v2.0.0", exactPromoted.latestReleaseTag)
+        assertEquals(DiscoveryEvidenceTier.EXACT_PACKAGE_ID, exactPromoted.evidenceTier)
+
+        val releaseApkPromoted = manager.applyReleaseProbeOutcome(
+            candidate = baseCandidate,
+            packageName = "org.example.cbapp",
+            tag = "v1.5.0",
+            apkFilenames = listOf("cbapp-universal-release.apk")
+        )
+        assertTrue(releaseApkPromoted.hasApkRelease)
+        assertEquals("v1.5.0", releaseApkPromoted.latestReleaseTag)
+        assertEquals(DiscoveryEvidenceTier.RELEASE_APK_EVIDENCE, releaseApkPromoted.evidenceTier)
+
+        // Already at MANIFEST_APP_ID (higher than RELEASE_APK_EVIDENCE) must not downgrade
+        val highTierCandidate = baseCandidate.copy(
+            evidenceTier = DiscoveryEvidenceTier.MANIFEST_APP_ID,
+            latestReleaseTag = "v1.0.0"
+        )
+        val preserved = manager.applyReleaseProbeOutcome(
+            candidate = highTierCandidate,
+            packageName = "org.example.cbapp",
+            tag = null,
+            apkFilenames = listOf("cbapp-universal-release.apk")
+        )
+        assertTrue(preserved.hasApkRelease)
+        assertEquals("v1.0.0", preserved.latestReleaseTag)
+        assertEquals(DiscoveryEvidenceTier.MANIFEST_APP_ID, preserved.evidenceTier)
+
+        // Empty APK list preserves tier and hasApkRelease=false
+        val noApk = manager.applyReleaseProbeOutcome(
+            candidate = baseCandidate,
+            packageName = "org.example.cbapp",
+            tag = "v1.1.0",
+            apkFilenames = emptyList()
+        )
+        assertFalse(noApk.hasApkRelease)
+        assertEquals("v1.1.0", noApk.latestReleaseTag)
+        assertEquals(DiscoveryEvidenceTier.REPO_METADATA, noApk.evidenceTier)
+    }
+
+    @Test
+    fun `Codeberg Stage 2 release probe promotes EXACT_PACKAGE_ID and RELEASE_APK_EVIDENCE and filters debug or unaligned APKs`() = runBlocking {
+        val tempDir = Files.createTempDirectory("autodetect_codeberg_probe").toFile()
+        try {
+            val client = OkHttpClient.Builder()
+                .addInterceptor(Interceptor { chain ->
+                    val req = chain.request()
+                    val body = when {
+                        req.url.host == "codeberg.org" && req.url.encodedPath == "/api/v1/repos/cborg/exact-app/releases" -> """
+                            [
+                              {
+                                "tag_name": "v2.3.0",
+                                "name": "v2.3.0",
+                                "draft": false,
+                                "prerelease": false,
+                                "assets": [
+                                  {
+                                    "name": "org.example.cbapp-v2.3.0-arm64.apk",
+                                    "browser_download_url": "https://codeberg.org/cborg/exact-app/releases/download/v2.3.0/org.example.cbapp-v2.3.0-arm64.apk",
+                                    "size": 1024
+                                  }
+                                ]
+                              }
+                            ]
+                        """.trimIndent()
+                        req.url.host == "codeberg.org" && req.url.encodedPath == "/api/v1/repos/cborg/generic-apk/releases" -> """
+                            [
+                              {
+                                "tag_name": "v1.4.0",
+                                "name": "v1.4.0",
+                                "draft": false,
+                                "prerelease": false,
+                                "assets": [
+                                  {
+                                    "name": "mytool-universal-release.apk",
+                                    "browser_download_url": "https://codeberg.org/cborg/generic-apk/releases/download/v1.4.0/mytool-universal-release.apk",
+                                    "size": 2048
+                                  }
+                                ]
+                              }
+                            ]
+                        """.trimIndent()
+                        req.url.host == "codeberg.org" && req.url.encodedPath == "/api/v1/repos/cborg/debug-only/releases" -> """
+                            [
+                              {
+                                "tag_name": "v0.9.0",
+                                "name": "v0.9.0",
+                                "draft": false,
+                                "prerelease": false,
+                                "assets": [
+                                  {
+                                    "name": "org.example.cbapp-debug.apk",
+                                    "browser_download_url": "https://codeberg.org/cborg/debug-only/releases/download/v0.9.0/org.example.cbapp-debug.apk",
+                                    "size": 512
+                                  },
+                                  {
+                                    "name": "org.example.cbapp-unaligned.apk",
+                                    "browser_download_url": "https://codeberg.org/cborg/debug-only/releases/download/v0.9.0/org.example.cbapp-unaligned.apk",
+                                    "size": 512
+                                  },
+                                  {
+                                    "name": "org.example.cbapp_debug.apk",
+                                    "browser_download_url": "https://codeberg.org/cborg/debug-only/releases/download/v0.9.0/org.example.cbapp_debug.apk",
+                                    "size": 512
+                                  },
+                                  {
+                                    "name": "org.example.cbapp-debug-arm64.apk",
+                                    "browser_download_url": "https://codeberg.org/cborg/debug-only/releases/download/v0.9.0/org.example.cbapp-debug-arm64.apk",
+                                    "size": 512
+                                  },
+                                  {
+                                    "name": "org.example.cbapp-sources.apk",
+                                    "browser_download_url": "https://codeberg.org/cborg/debug-only/releases/download/v0.9.0/org.example.cbapp-sources.apk",
+                                    "size": 512
+                                  }
+                                ]
+                              }
+                            ]
+                        """.trimIndent()
+                        else -> error("Unexpected request: ${req.url}")
+                    }
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(body.toResponseBody("application/json".toMediaType()))
+                        .build()
+                })
+                .build()
+
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val gson = Gson()
+            val repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            val codebergRepo = CodebergRepository(null, client, gson, prefs, repoMappingManager, tempDir)
+            val manager = SourceAutoDiscoveryManager(
+                okHttpClient = client,
+                prefs = prefs,
+                codebergRepository = codebergRepo
+            )
+
+            fun candidate(repo: String) = AutoDetectCandidate(
+                forge = StarredForge.CODEBERG,
+                binding = RepoBinding(type = "codeberg", repo = repo),
+                starsCount = 25,
+                isFork = false,
+                isArchived = false,
+                hasApkRelease = false,
+                latestReleaseTag = null,
+                evidenceTier = DiscoveryEvidenceTier.REPO_METADATA,
+                isFDroidMatch = false
+            )
+
+            val exactResult = manager.probeCandidateReleaseApk(candidate("cborg/exact-app"), "org.example.cbapp")
+            assertTrue(exactResult.hasApkRelease)
+            assertEquals("v2.3.0", exactResult.latestReleaseTag)
+            assertEquals(DiscoveryEvidenceTier.EXACT_PACKAGE_ID, exactResult.evidenceTier)
+            assertTrue(SourceAutoDiscoveryManager.isSafeOneTapSave(exactResult))
+
+            val releaseEvidenceResult = manager.probeCandidateReleaseApk(candidate("cborg/generic-apk"), "org.example.cbapp")
+            assertTrue(releaseEvidenceResult.hasApkRelease)
+            assertEquals("v1.4.0", releaseEvidenceResult.latestReleaseTag)
+            assertEquals(DiscoveryEvidenceTier.RELEASE_APK_EVIDENCE, releaseEvidenceResult.evidenceTier)
+            assertFalse(SourceAutoDiscoveryManager.isSafeOneTapSave(releaseEvidenceResult))
+
+            val debugOnlyResult = manager.probeCandidateReleaseApk(candidate("cborg/debug-only"), "org.example.cbapp")
+            assertFalse(debugOnlyResult.hasApkRelease)
+            assertEquals("v0.9.0", debugOnlyResult.latestReleaseTag)
+            assertEquals(DiscoveryEvidenceTier.REPO_METADATA, debugOnlyResult.evidenceTier)
+            assertFalse(SourceAutoDiscoveryManager.isSafeOneTapSave(debugOnlyResult))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `probeCandidateReleaseApk rethrows CancellationException and falls back to unchanged candidate on other Throwables`() = runBlocking {
+        val tempDir = Files.createTempDirectory("autodetect_probe_cancel").toFile()
+        try {
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val gson = Gson()
+            val repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+
+            val candidate = AutoDetectCandidate(
+                forge = StarredForge.CODEBERG,
+                binding = RepoBinding(type = "codeberg", repo = "cborg/cancel-test"),
+                starsCount = 15,
+                isFork = false,
+                isArchived = false,
+                hasApkRelease = false,
+                latestReleaseTag = null,
+                evidenceTier = DiscoveryEvidenceTier.REPO_METADATA,
+                isFDroidMatch = false
+            )
+
+            // 1. CancellationException must be rethrown, never swallowed
+            val cancellingClient = OkHttpClient.Builder()
+                .addInterceptor(Interceptor {
+                    throw CancellationException("probe cancelled")
+                })
+                .build()
+            val cancellingRepo = CodebergRepository(null, cancellingClient, gson, prefs, repoMappingManager, tempDir)
+            val cancellingManager = SourceAutoDiscoveryManager(
+                okHttpClient = cancellingClient,
+                prefs = prefs,
+                codebergRepository = cancellingRepo
+            )
+
+            var caughtCancellation: CancellationException? = null
+            try {
+                cancellingManager.probeCandidateReleaseApk(candidate, "org.example.cbapp")
+            } catch (ce: CancellationException) {
+                caughtCancellation = ce
+            }
+            assertNotNull("probeCandidateReleaseApk must rethrow CancellationException", caughtCancellation)
+
+            // 2. Non-cancellation Throwables must safely return the unchanged candidate
+            val failingClient = OkHttpClient.Builder()
+                .addInterceptor(Interceptor {
+                    throw IllegalStateException("unexpected runtime failure")
+                })
+                .build()
+            val failingRepo = CodebergRepository(null, failingClient, gson, prefs, repoMappingManager, tempDir)
+            val failingManager = SourceAutoDiscoveryManager(
+                okHttpClient = failingClient,
+                prefs = prefs,
+                codebergRepository = failingRepo
+            )
+
+            val fallbackResult = failingManager.probeCandidateReleaseApk(candidate, "org.example.cbapp")
+            assertEquals(candidate, fallbackResult)
         } finally {
             tempDir.deleteRecursively()
         }
