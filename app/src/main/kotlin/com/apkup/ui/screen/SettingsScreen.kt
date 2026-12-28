@@ -185,6 +185,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -2948,7 +2949,7 @@ internal fun SettingsAgentAutomationContent(
 					enter = if (isReducedMotion) androidx.compose.animation.EnterTransition.None else expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
 					exit = if (isReducedMotion) androidx.compose.animation.ExitTransition.None else shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
 				) {
-					val copyPermissionActionLabel = stringResource(R.string.settings_agent_automation_permission_label)
+					val copyPermissionActionLabel = stringResource(R.string.settings_agent_automation_permission_copy_action)
 					val copiedPermissionStateDesc = stringResource(R.string.settings_agent_automation_permission_copied, permissionName)
 					Column(
 						modifier = Modifier.fillMaxWidth(),
@@ -2965,9 +2966,11 @@ internal fun SettingsAgentAutomationContent(
 								.fillMaxWidth()
 								.heightIn(min = 48.dp)
 								.semantics {
+									role = Role.Button
 									onClick(label = copyPermissionActionLabel, action = null)
 									if (copiedRecently) {
 										stateDescription = copiedPermissionStateDesc
+										liveRegion = LiveRegionMode.Polite
 									}
 								}
 						) {
@@ -6696,7 +6699,7 @@ private data class SetupWarningItem(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun AutomationAndInstallBottomSheet(
+internal fun AutomationAndInstallBottomSheet(
 	selectedTabIndex: Int,
 	onSelectTabIndex: (Int) -> Unit,
 	bgChecksEnabled: Boolean,
@@ -6954,6 +6957,7 @@ private fun AutomationAndInstallBottomSheet(
 							}
 							"$modePrefix ($startFmt – $endFmt)"
 						}
+						val updateWindowTitle = stringResource(R.string.settings_update_window_title)
 						Row(
 							modifier = Modifier.fillMaxWidth(),
 							verticalAlignment = CenterVertically
@@ -6968,7 +6972,7 @@ private fun AutomationAndInstallBottomSheet(
 							) {
 								Column(modifier = Modifier.weight(1f)) {
 									Text(
-										text = stringResource(R.string.settings_update_window_title),
+										text = updateWindowTitle,
 										style = MaterialTheme.typography.bodyMedium,
 										fontWeight = FontWeight.SemiBold
 									)
@@ -6997,7 +7001,9 @@ private fun AutomationAndInstallBottomSheet(
 							Switch(
 								checked = windowEnabled,
 								onCheckedChange = onToggleWindowEnabled,
-								modifier = Modifier.padding(start = 4.dp)
+								modifier = Modifier
+									.padding(start = 4.dp)
+									.semantics { contentDescription = updateWindowTitle }
 							)
 						}
 					}
