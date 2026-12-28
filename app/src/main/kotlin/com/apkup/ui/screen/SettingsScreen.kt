@@ -158,7 +158,6 @@ import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -185,6 +184,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -745,6 +745,18 @@ fun Settings(
 			}
 		}
 
+		val openSettingsFailedText = stringResource(R.string.permission_open_settings_failed)
+		val openNotificationSettings: () -> Unit = remember(context, openSettingsFailedText) {
+			{
+				if (!SessionInstaller.openNotificationSettings(context)) {
+					viewModel.notifyTextSnack(
+						openSettingsFailedText,
+						com.apkup.data.snack.SnackVisualType.ERROR
+					)
+				}
+			}
+		}
+
 		val badger = koinInject<Badger>()
 		val resources = LocalResources.current
 		val activeIssues = remember(
@@ -770,6 +782,7 @@ fun Settings(
 				rootEnabled = rootEnabled,
 				rootAvailable = rootAvailable,
 				onOpenBatterySettings = openBatterySettings,
+				onOpenNotificationSettings = openNotificationSettings,
 				onOpenShizukuSetup = { viewModel.openShizukuSetupSheet() },
 				onRefreshRootStatus = { viewModel.refreshRootStatus() }
 			)
@@ -890,6 +903,7 @@ fun Settings(
 				hasUsageStatsPermission = hasUsageStatsPermission,
 				showUsageRestrictedHelp = showUsageRestrictedHelp,
 				openBatterySettings = openBatterySettings,
+				openNotificationSettings = openNotificationSettings,
 				onOpenUsageAccessSettings = {
 					pendingUsageAccessReturn = true
 					UsageStatsPermissionHelper.openUsageAccessSettings(context)
@@ -1073,24 +1087,6 @@ fun Settings(
 }
 }
 
-private fun openAppNotificationSettings(context: Context) {
-	runCatching {
-		val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-			putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-			addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-		}
-		context.startActivity(intent)
-	}.onFailure {
-		runCatching {
-			val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-				data = "package:${context.packageName}".toUri()
-				addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-			}
-			context.startActivity(intent)
-		}
-	}
-}
-
 private fun openInstallUnknownAppsSettings(context: Context) {
 	runCatching {
 		val intent = Intent(
@@ -1121,6 +1117,7 @@ private fun buildActiveSetupWarnings(
 	rootEnabled: Boolean,
 	rootAvailable: Boolean?,
 	onOpenBatterySettings: () -> Unit,
+	onOpenNotificationSettings: () -> Unit,
 	onOpenShizukuSetup: () -> Unit,
 	onRefreshRootStatus: () -> Unit
 ): List<SetupWarningItem> {
@@ -1145,7 +1142,7 @@ private fun buildActiveSetupWarnings(
 				subtitle = resources.getString(R.string.warning_notifications_subtitle),
 				shortName = resources.getString(R.string.settings_notifications),
 				actionText = resources.getString(R.string.warning_action_enable),
-				onClick = { openAppNotificationSettings(context) }
+				onClick = onOpenNotificationSettings
 			)
 		)
 	}
@@ -2228,6 +2225,7 @@ private fun SettingsAdvancedSection(
 	hasUsageStatsPermission: Boolean,
 	showUsageRestrictedHelp: Boolean,
 	openBatterySettings: () -> Unit,
+	openNotificationSettings: () -> Unit,
 	onOpenUsageAccessSettings: () -> Unit,
 	onOpenAppDetailsSettings: () -> Unit,
 	customDownloadFolderUri: String,
@@ -2381,6 +2379,7 @@ private fun SettingsAdvancedSection(
 						hasUsageStatsPermission = hasUsageStatsPermission,
 						showUsageRestrictedHelp = showUsageRestrictedHelp,
 						openBatterySettings = openBatterySettings,
+						openNotificationSettings = openNotificationSettings,
 						onOpenUsageAccessSettings = onOpenUsageAccessSettings,
 						onOpenAppDetailsSettings = onOpenAppDetailsSettings
 					)
@@ -2435,6 +2434,7 @@ private fun SettingsAdvancedPermissionsBlock(
 	hasUsageStatsPermission: Boolean,
 	showUsageRestrictedHelp: Boolean,
 	openBatterySettings: () -> Unit,
+	openNotificationSettings: () -> Unit,
 	onOpenUsageAccessSettings: () -> Unit,
 	onOpenAppDetailsSettings: () -> Unit
 ) {
@@ -2562,7 +2562,7 @@ private fun SettingsAdvancedPermissionsBlock(
 						if (areNotificationsEnabled) R.string.settings_status_active
 						else R.string.settings_status_disabled
 					),
-					onClick = { openAppNotificationSettings(context) }
+					onClick = openNotificationSettings
 				)
 				PermissionSettingItem(
 					title = stringResource(R.string.settings_install_unknown_apps),
@@ -2948,7 +2948,7 @@ internal fun SettingsAgentAutomationContent(
 					enter = if (isReducedMotion) androidx.compose.animation.EnterTransition.None else expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
 					exit = if (isReducedMotion) androidx.compose.animation.ExitTransition.None else shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
 				) {
-					val copyPermissionActionLabel = stringResource(R.string.settings_agent_automation_permission_label)
+					val copyPermissionActionLabel = stringResource(R.string.settings_agent_automation_permission_copy_action)
 					val copiedPermissionStateDesc = stringResource(R.string.settings_agent_automation_permission_copied, permissionName)
 					Column(
 						modifier = Modifier.fillMaxWidth(),
@@ -2965,9 +2965,11 @@ internal fun SettingsAgentAutomationContent(
 								.fillMaxWidth()
 								.heightIn(min = 48.dp)
 								.semantics {
+									role = Role.Button
 									onClick(label = copyPermissionActionLabel, action = null)
 									if (copiedRecently) {
 										stateDescription = copiedPermissionStateDesc
+										liveRegion = LiveRegionMode.Polite
 									}
 								}
 						) {
@@ -3357,7 +3359,7 @@ private fun SettingsAboutHeroCard(snackBar: SnackBar) {
 				label = "AboutEasterEggTransform"
 			) { active ->
 				if (active) {
-					val pulseScale = if (!ApkUpTheme.isReducedMotion) {
+					val pulseScaleState = if (!ApkUpTheme.isReducedMotion) {
 						val infiniteTransition = rememberInfiniteTransition(label = "HeartbeatPillPulse")
 						infiniteTransition.animateFloat(
 							initialValue = 1.0f,
@@ -3367,15 +3369,19 @@ private fun SettingsAboutHeroCard(snackBar: SnackBar) {
 								repeatMode = RepeatMode.Reverse
 							),
 							label = "HeartbeatPillScale"
-						).value
+						)
 					} else {
-						1.0f
+						null
 					}
 					Surface(
 						shape = RoundedCornerShape(50),
 						color = MaterialTheme.colorScheme.primaryContainer,
 						modifier = Modifier
-							.scale(pulseScale)
+							.graphicsLayer {
+								val scale = pulseScaleState?.value ?: 1.0f
+								scaleX = scale
+								scaleY = scale
+							}
 							.padding(vertical = 2.dp)
 					) {
 						Text(
@@ -3510,7 +3516,7 @@ private fun SettingsAboutUpdateBentoGrid(
 					) { iconState ->
 						when (iconState) {
 							1 -> {
-								val rotation = if (!ApkUpTheme.isReducedMotion) {
+								val rotationState = if (!ApkUpTheme.isReducedMotion) {
 									val spinTransition = rememberInfiniteTransition(label = "SelfUpdateRefreshSpin")
 									spinTransition.animateFloat(
 										initialValue = 0f,
@@ -3520,9 +3526,9 @@ private fun SettingsAboutUpdateBentoGrid(
 											repeatMode = RepeatMode.Restart
 										),
 										label = "SelfUpdateRotationAngle"
-									).value
+									)
 								} else {
-									0f
+									null
 								}
 								Icon(
 									painter = painterResource(R.drawable.ic_refresh),
@@ -3530,7 +3536,7 @@ private fun SettingsAboutUpdateBentoGrid(
 									tint = MaterialTheme.colorScheme.primary,
 									modifier = Modifier
 										.size(15.dp)
-										.graphicsLayer { rotationZ = rotation }
+										.graphicsLayer { rotationZ = rotationState?.value ?: 0f }
 								)
 							}
 							2 -> {
@@ -4355,7 +4361,14 @@ private fun SettingsPrimaryOverlaySheets(
 	}
 
 	if (showAutomationSheet) {
-		val bgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+		val notificationCoordinator = com.apkup.ui.component.rememberNotificationPermissionCoordinator(
+			onSettingsLaunchFailed = {
+				viewModel.notifyTextSnack(
+					openSettingsFailedText,
+					com.apkup.data.snack.SnackVisualType.ERROR
+				)
+			}
+		)
 		val bgChecksEnabled = remember(configRefreshKey) { viewModel.getBackgroundChecksEnabled() }
 		val intervalHours = remember(configRefreshKey) { viewModel.getBackgroundCheckIntervalHours() }
 		val windowEnabled = remember(configRefreshKey) { viewModel.getAutoUpdateWindowEnabled() }
@@ -4374,6 +4387,8 @@ private fun SettingsPrimaryOverlaySheets(
 			selectedTabIndex = automationTabIndex,
 			onSelectTabIndex = onAutomationTabIndexChange,
 			bgChecksEnabled = bgChecksEnabled,
+			showNotificationBlockedWarning = bgChecksEnabled && notificationCoordinator.isPermanentlyDenied,
+			onOpenNotificationSettings = { notificationCoordinator.openNotificationSettings() },
 			intervalHours = intervalHours,
 			windowEnabled = windowEnabled,
 			windowMode = windowMode,
@@ -4391,21 +4406,16 @@ private fun SettingsPrimaryOverlaySheets(
 			autoInstallChargingOnly = autoInstallChargingOnly,
 			autoUpdateDeferMode = autoUpdateDeferMode,
 			onApplyPreset = { preset ->
-				if ((preset == AutomationPreset.BALANCED || preset == AutomationPreset.FULL_AUTO) &&
-					Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-					!NotificationManagerCompat.from(context).areNotificationsEnabled()
-				) {
-					runCatching { bgLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+				if (preset == AutomationPreset.BALANCED || preset == AutomationPreset.FULL_AUTO) {
+					notificationCoordinator.requestPermission()
 				}
 				viewModel.applyAutomationPreset(preset) { onRefreshConfig() }
 			},
 			onToggleBackgroundChecks = { enabled ->
-				if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-					!NotificationManagerCompat.from(context).areNotificationsEnabled()
-				) {
-					runCatching { bgLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+				if (enabled) {
+					notificationCoordinator.requestPermission()
 				}
-				viewModel.setBackgroundChecksEnabled(enabled, bgLauncher)
+				viewModel.setBackgroundChecksEnabled(enabled)
 				onRefreshConfig()
 			},
 			onSelectIntervalHours = { hours ->
@@ -6696,10 +6706,12 @@ private data class SetupWarningItem(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun AutomationAndInstallBottomSheet(
+internal fun AutomationAndInstallBottomSheet(
 	selectedTabIndex: Int,
 	onSelectTabIndex: (Int) -> Unit,
 	bgChecksEnabled: Boolean,
+	showNotificationBlockedWarning: Boolean = false,
+	onOpenNotificationSettings: () -> Unit = {},
 	intervalHours: Int,
 	windowEnabled: Boolean,
 	windowMode: String,
@@ -6847,6 +6859,44 @@ private fun AutomationAndInstallBottomSheet(
 				}
 			}
 
+			if (showNotificationBlockedWarning) {
+				Surface(
+					shape = RoundedCornerShape(14.dp),
+					color = MaterialTheme.colorScheme.errorContainer,
+					modifier = Modifier.fillMaxWidth()
+				) {
+					Column(
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(12.dp),
+						verticalArrangement = Arrangement.spacedBy(8.dp)
+					) {
+						Text(
+							text = stringResource(R.string.notification_permission_blocked_title),
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.SemiBold,
+							color = MaterialTheme.colorScheme.onErrorContainer
+						)
+						Text(
+							text = stringResource(R.string.notification_permission_blocked_automation_desc),
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onErrorContainer
+						)
+						OutlinedButton(
+							onClick = onOpenNotificationSettings,
+							shape = CircleShape,
+							modifier = Modifier.heightIn(min = 48.dp)
+						) {
+							Text(
+								text = stringResource(R.string.notification_permission_open_settings),
+								style = MaterialTheme.typography.labelLarge,
+								fontWeight = FontWeight.SemiBold
+							)
+						}
+					}
+				}
+			}
+
 			// 2 Tabs: Suche & Netz | Installation
 			val tabTitles = listOf(
 				stringResource(R.string.settings_automation_tab_search_network),
@@ -6954,6 +7004,7 @@ private fun AutomationAndInstallBottomSheet(
 							}
 							"$modePrefix ($startFmt – $endFmt)"
 						}
+						val updateWindowTitle = stringResource(R.string.settings_update_window_title)
 						Row(
 							modifier = Modifier.fillMaxWidth(),
 							verticalAlignment = CenterVertically
@@ -6968,7 +7019,7 @@ private fun AutomationAndInstallBottomSheet(
 							) {
 								Column(modifier = Modifier.weight(1f)) {
 									Text(
-										text = stringResource(R.string.settings_update_window_title),
+										text = updateWindowTitle,
 										style = MaterialTheme.typography.bodyMedium,
 										fontWeight = FontWeight.SemiBold
 									)
@@ -6997,7 +7048,9 @@ private fun AutomationAndInstallBottomSheet(
 							Switch(
 								checked = windowEnabled,
 								onCheckedChange = onToggleWindowEnabled,
-								modifier = Modifier.padding(start = 4.dp)
+								modifier = Modifier
+									.padding(start = 4.dp)
+									.semantics { contentDescription = updateWindowTitle }
 							)
 						}
 					}
