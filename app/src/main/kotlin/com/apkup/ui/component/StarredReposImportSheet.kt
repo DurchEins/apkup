@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -319,6 +320,33 @@ fun StarredReposImportSheet(
                 }
 
                 val result = fetchResult
+                item(key = "a11y_status_announcement") {
+                    val statusAnnouncement: Pair<String?, LiveRegionMode> = when {
+                        isLoading -> stringResource(R.string.starred_import_loading) to LiveRegionMode.Polite
+                        result?.errorMessage != null -> {
+                            val errText = when (result.httpErrorCode) {
+                                401 -> stringResource(R.string.starred_import_error_auth, result.forge.displayName)
+                                403, 429 -> stringResource(R.string.starred_import_error_rate_limit, result.forge.displayName)
+                                404 -> stringResource(R.string.starred_import_error_not_found)
+                                else -> result.errorMessage
+                            }
+                            errText to LiveRegionMode.Assertive
+                        }
+                        result != null && result.candidates.isEmpty() ->
+                            stringResource(R.string.starred_import_empty) to LiveRegionMode.Polite
+                        result != null -> stringResource(
+                            R.string.starred_import_found_summary,
+                            result.totalFetched,
+                            result.candidates.count { it.matchKind == StarredMatchKind.MATCHED_INSTALLED },
+                            result.candidates.count { it.matchKind == StarredMatchKind.MATCHED_WATCHLIST }
+                        ) to LiveRegionMode.Polite
+                        else -> null to LiveRegionMode.Polite
+                    }
+                    StatusAnnouncementRegion(
+                        announcement = statusAnnouncement.first,
+                        mode = statusAnnouncement.second
+                    )
+                }
                 if (result != null) {
                     if (result.errorMessage != null) {
                         item(key = "error") {

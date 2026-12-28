@@ -52,6 +52,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -409,21 +410,34 @@ fun SelfUpdateDialog(
                     )
                 },
                 text = {
+                    val downloadLabel = stringResource(R.string.self_update_downloading, state.progressPercent)
+                    val milestoneTemplate = stringResource(R.string.a11y_self_update_download_milestone, 0)
+                    val resources = context.resources
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        ThrottledProgressAnnouncementRegion(
+                            progressPercent = if (state.progressPercent in 1..99) state.progressPercent else null,
+                            phase = "self_update_download",
+                            formatProgress = { milestone ->
+                                resources.getString(R.string.a11y_self_update_download_milestone, milestone)
+                            },
+                            indeterminateMessage = milestoneTemplate,
+                            mode = LiveRegionMode.Polite
+                        )
                         ApkUpWavyLinearProgressIndicator(
                             progress = if (state.progressPercent in 1..99) {
                                 { state.progressPercent / 100f }
                             } else {
                                 null
                             },
+                            contentDescription = downloadLabel,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
-                            text = stringResource(R.string.self_update_downloading, state.progressPercent),
+                            text = downloadLabel,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -445,6 +459,7 @@ fun SelfUpdateDialog(
                     )
                 },
                 text = {
+                    val installingText = stringResource(R.string.self_update_installing)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -452,9 +467,16 @@ fun SelfUpdateDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        ApkUpExpressiveLoadingIndicator(modifier = Modifier.size(36.dp))
+                        StatusAnnouncementRegion(
+                            announcement = installingText,
+                            mode = LiveRegionMode.Polite
+                        )
+                        ApkUpExpressiveLoadingIndicator(
+                            modifier = Modifier.size(36.dp),
+                            contentDescription = null
+                        )
                         Text(
-                            text = stringResource(R.string.self_update_installing),
+                            text = installingText,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -510,6 +532,14 @@ fun SelfUpdateDialog(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        StatusAnnouncementRegion(
+                            announcement = stringResource(
+                                R.string.a11y_self_update_failed,
+                                localizedFailureReasonLabel(state.reason),
+                                displayMessage
+                            ),
+                            mode = LiveRegionMode.Assertive
+                        )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)

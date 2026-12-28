@@ -88,9 +88,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -360,25 +363,50 @@ fun SettingsSection(
 /**
  * Material 3 Expressive-inspired wavy linear progress indicator.
  * Falls back to a standard [LinearProgressIndicator] when reduced motion is enabled.
+ * Exposes consistent [ProgressBarRangeInfo] and [contentDescription] semantics in both modes.
  */
 @Composable
 fun ApkUpWavyLinearProgressIndicator(
 	progress: (() -> Float)? = null,
 	modifier: Modifier = Modifier,
 	color: Color = MaterialTheme.colorScheme.primary,
-	trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest
+	trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+	contentDescription: String? = null
 ) {
+	val clampedProgress = progress?.invoke()?.coerceIn(0f, 1f)
+	val resolvedContentDescription = if (clampedProgress == null) {
+		contentDescription ?: stringResource(R.string.a11y_progress_loading)
+	} else {
+		contentDescription
+	}
+	val semanticsModifier = Modifier.clearAndSetSemantics {
+		progressBarRangeInfo = if (clampedProgress != null) {
+			ProgressBarRangeInfo(clampedProgress, 0f..1f)
+		} else {
+			ProgressBarRangeInfo.Indeterminate
+		}
+		if (!resolvedContentDescription.isNullOrBlank()) {
+			this.contentDescription = resolvedContentDescription
+		}
+	}
+
 	if (ApkUpTheme.isReducedMotion) {
-		if (progress != null) {
+		if (clampedProgress != null) {
 			LinearProgressIndicator(
-				progress = { progress().coerceIn(0f, 1f) },
-				modifier = modifier.height(5.dp).clip(CircleShape),
+				progress = { clampedProgress },
+				modifier = modifier
+					.then(semanticsModifier)
+					.height(5.dp)
+					.clip(CircleShape),
 				color = color,
 				trackColor = trackColor
 			)
 		} else {
 			LinearProgressIndicator(
-				modifier = modifier.height(5.dp).clip(CircleShape),
+				modifier = modifier
+					.then(semanticsModifier)
+					.height(5.dp)
+					.clip(CircleShape),
 				color = color,
 				trackColor = trackColor
 			)
@@ -408,6 +436,7 @@ fun ApkUpWavyLinearProgressIndicator(
 
 	Canvas(
 		modifier = modifier
+			.then(semanticsModifier)
 			.fillMaxWidth()
 			.height(10.dp)
 	) {
@@ -429,8 +458,8 @@ fun ApkUpWavyLinearProgressIndicator(
 
 		val startX: Float
 		val endX: Float
-		if (progress != null) {
-			val fraction = progress().coerceIn(0f, 1f)
+		if (clampedProgress != null) {
+			val fraction = clampedProgress
 			if (fraction <= 0.005f) return@Canvas
 			startX = halfStroke
 			endX = halfStroke + usableWidth * fraction
@@ -472,17 +501,31 @@ fun ApkUpWavyLinearProgressIndicator(
 /**
  * Material 3 Expressive-inspired contained loading indicator with morphing petal geometry.
  * Falls back to a calm [CircularProgressIndicator] when reduced motion is enabled.
+ *
+ * Pass [contentDescription] = `null` when a surrounding container or adjacent label already
+ * describes the loading state to avoid duplicate TalkBack announcements.
  */
 @Composable
 fun ApkUpExpressiveLoadingIndicator(
 	modifier: Modifier = Modifier.size(36.dp),
 	containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
-	indicatorColor: Color = MaterialTheme.colorScheme.onPrimaryContainer
+	indicatorColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+	contentDescription: String? = stringResource(R.string.a11y_progress_loading)
 ) {
+	val semanticsModifier = if (contentDescription != null) {
+		Modifier.clearAndSetSemantics {
+			progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+			if (contentDescription.isNotBlank()) {
+				this.contentDescription = contentDescription
+			}
+		}
+	} else {
+		Modifier.clearAndSetSemantics {}
+	}
 	Surface(
 		shape = CircleShape,
 		color = containerColor,
-		modifier = modifier
+		modifier = modifier.then(semanticsModifier)
 	) {
 		Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
 			if (ApkUpTheme.isReducedMotion) {

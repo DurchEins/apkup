@@ -26,12 +26,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -125,144 +135,187 @@ fun MultiSourceScanTray(
     val trayItems = groupScanTrayStatuses(statuses)
     if (trayItems.isEmpty()) return
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        trayItems.forEach { item ->
-            val source = item.status
-            val iconRes = item.iconRes
+    val activeNames = trayItems.filter { it.status.isScanning }.map { it.status.name.trim() }.filter { it.isNotEmpty() }
+    val failedNames = trayItems.filter { !it.status.isScanning && it.status.isError }.map { it.status.name.trim() }.filter { it.isNotEmpty() }
+    val completedCount = trayItems.count { !it.status.isScanning && !it.status.isError }
+    val totalUpdatesFound = trayItems.sumOf { it.status.updateCount.coerceAtLeast(0) }
+    val activeText = if (activeNames.isNotEmpty()) stringResource(R.string.a11y_scan_tray_active, activeNames.joinToString(", ")) else ""
+    val completedText = if (completedCount > 0) stringResource(R.string.a11y_scan_tray_completed, completedCount, trayItems.size, totalUpdatesFound) else ""
+    val failedText = if (failedNames.isNotEmpty()) stringResource(R.string.a11y_scan_tray_failed, failedNames.joinToString(", ")) else ""
+    val trayAnnouncement = formatScanTrayAnnouncement(
+        statuses = trayItems.map { it.status },
+        activeLabel = { activeText },
+        completedLabel = { _, _, _ -> completedText },
+        failedLabel = { failedText }
+    )
+    val announcementThrottler = remember { ProgressAnnouncementThrottler() }
+    var announcedSummary by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(trayAnnouncement) {
+        announcementThrottler.announceStatus(trayAnnouncement)?.let {
+            announcedSummary = it
+        }
+    }
 
-            if (source.isScanning) {
-                // Active accordion state: Expanded with icon, spinning indicator and source name
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                    modifier = Modifier
-                        .height(34.dp)
-                        .animateContentSize(
-                            animationSpec = ApkUpTheme.motion.defaultSpatialSpec()
-                        )
-                        .semantics(mergeDescendants = true) {}
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                            .height(34.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(13.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Icon(
-                            painter = painterResource(iconRes),
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = source.name,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+    Box(modifier = modifier.fillMaxWidth()) {
+        StatusAnnouncementRegion(
+            announcement = announcedSummary,
+            mode = LiveRegionMode.Polite
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            trayItems.forEach { item ->
+                val source = item.status
+                val iconRes = item.iconRes
+                val itemStateDesc = when {
+                    source.isScanning -> stringResource(R.string.a11y_scan_source_scanning)
+                    source.isError && source.updateCount > 0 ->
+                        stringResource(R.string.a11y_scan_source_updates_and_error, source.updateCount)
+                    source.updateCount > 0 ->
+                        stringResource(R.string.a11y_scan_source_updates_found, source.updateCount)
+                    source.isError -> stringResource(R.string.a11y_scan_source_error)
+                    else -> stringResource(R.string.a11y_scan_source_completed)
                 }
-            } else {
-                // Compact state: 34dp outer Box containing 32dp circular surface + unclipped floating badge
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .semantics(mergeDescendants = true) {},
-                    contentAlignment = Alignment.Center
-                ) {
+
+                if (source.isScanning) {
+                    // Active accordion state: Expanded with icon, spinning indicator and source name
                     Surface(
-                        modifier = Modifier.size(32.dp),
-                        shape = CircleShape,
-                        color = when {
-                            source.updateCount > 0 -> MaterialTheme.colorScheme.secondaryContainer
-                            source.isError -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)
-                            else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (source.updateCount > 0) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                        )
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .height(34.dp)
+                            .animateContentSize(
+                                animationSpec = ApkUpTheme.motion.defaultSpatialSpec()
+                            )
+                            .semantics(mergeDescendants = true) {
+                                stateDescription = itemStateDesc
+                            }
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .height(34.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .size(13.dp)
+                                    .clearAndSetSemantics {},
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                             Icon(
                                 painter = painterResource(iconRes),
-                                contentDescription = source.name,
-                                modifier = Modifier.size(16.dp),
-                                tint = when {
-                                    source.updateCount > 0 -> MaterialTheme.colorScheme.primary
-                                    source.isError -> MaterialTheme.colorScheme.error
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
-                                }
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = source.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
-
-                    // Floating micro-badges positioned outside the clipped surface so they are NEVER truncated
-                    if (source.updateCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .size(13.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape),
-                            contentAlignment = Alignment.Center
+                } else {
+                    // Compact state: 34dp outer Box containing 32dp circular surface + unclipped floating badge
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clearAndSetSemantics {
+                                contentDescription = source.name
+                                stateDescription = itemStateDesc
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(32.dp),
+                            shape = CircleShape,
+                            color = when {
+                                source.updateCount > 0 -> MaterialTheme.colorScheme.secondaryContainer
+                                source.isError -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)
+                                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (source.updateCount > 0) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                            )
                         ) {
-                            Text(
-                                text = "${source.updateCount}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(iconRes),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = when {
+                                        source.updateCount > 0 -> MaterialTheme.colorScheme.primary
+                                        source.isError -> MaterialTheme.colorScheme.error
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                                    }
                                 )
-                            )
+                            }
                         }
-                    } else if (source.isError) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.error)
-                                .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape)
-                        )
-                    } else {
-                        // Completed without errors or pending updates: fully round, crisp green checkmark badge
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF34A853))
-                                .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(8.dp)
+
+                        // Floating micro-badges positioned outside the clipped surface so they are NEVER truncated
+                        if (source.updateCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(13.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${source.updateCount}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                )
+                            }
+                        } else if (source.isError) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.error)
+                                    .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape)
                             )
+                        } else {
+                            // Completed without errors or pending updates: fully round, crisp green checkmark badge
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF34A853))
+                                    .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(8.dp)
+                                )
+                            }
                         }
                     }
                 }

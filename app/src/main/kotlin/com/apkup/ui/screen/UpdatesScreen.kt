@@ -228,6 +228,8 @@ import com.apkup.ui.component.GrandFestivalEmptyState
 import com.apkup.ui.component.InstallFailureDetailsSheet
 import com.apkup.ui.component.MultiSourceScanTray
 import com.apkup.ui.component.ScanSourceStatus
+import com.apkup.ui.component.StatusAnnouncementRegion
+import com.apkup.ui.component.ThrottledProgressAnnouncementRegion
 import com.apkup.ui.component.LoadingImageApp
 import com.apkup.ui.component.LinkRepoDialog
 import com.apkup.ui.component.NormalUpdateCardLayout
@@ -688,10 +690,16 @@ fun UpdatesScreenError(
 	onOpenHistory: (() -> Unit)? = null
 ) = Column(Modifier.fillMaxSize()) {
 	val handler = com.apkup.ui.component.rememberCustomTabUriHandler()
+	val errorTitle = stringResource(R.string.updates_error_title)
+	val errorMessage = stringResource(R.string.updates_error_message)
+	StatusAnnouncementRegion(
+		announcement = "$errorTitle. $errorMessage",
+		mode = LiveRegionMode.Assertive
+	)
 	UpdatesTopBar(viewModel = viewModel, onOpenHistory = onOpenHistory)
 	UpdatesMessage(
-		title = stringResource(R.string.updates_error_title),
-		message = stringResource(R.string.updates_error_message),
+		title = errorTitle,
+		message = errorMessage,
 		icon = Icons.Filled.Info,
 		actionLabel = stringResource(R.string.error_banner_wiki_help),
 		onAction = { handler.openSafeHttpsUri(resolveWikiUrlForSourceError(null)) },
@@ -1066,22 +1074,35 @@ fun UpdatesScreenSuccess(
 
 	CollapsibleScrollHeader(state = collapsibleHeaderState) {
 		Column(modifier = Modifier.fillMaxWidth()) {
+			val updatesStatusSummary = stringResource(
+				R.string.a11y_updates_status_summary,
+				displayedUpdates.size,
+				sourceCounts.size
+			)
+			val selectionStatusSummary = if (isSelectionMode) {
+				stringResource(R.string.updates_selected_count, selectedUpdateIds.size)
+			} else {
+				null
+			}
+			StatusAnnouncementRegion(
+				announcement = when {
+					selectionStatusSummary != null -> selectionStatusSummary
+					!isChecking -> updatesStatusSummary
+					else -> null
+				},
+				mode = LiveRegionMode.Polite
+			)
 			if (isAccessibleUi && !isSelectionMode) {
 				Surface(
 					modifier = Modifier
 						.fillMaxWidth()
-						.padding(horizontal = 12.dp, vertical = 4.dp)
-						.semantics { liveRegion = LiveRegionMode.Polite },
+						.padding(horizontal = 12.dp, vertical = 4.dp),
 					shape = RoundedCornerShape(14.dp),
 					color = MaterialTheme.colorScheme.surfaceContainer,
 					border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant)
 				) {
 					Text(
-						text = stringResource(
-							R.string.a11y_updates_status_summary,
-							displayedUpdates.size,
-							sourceCounts.size
-						),
+						text = updatesStatusSummary,
 						style = MaterialTheme.typography.bodyMedium,
 						fontWeight = FontWeight.SemiBold,
 						color = MaterialTheme.colorScheme.onSurface,
@@ -1224,7 +1245,7 @@ fun UpdatesScreenSuccess(
 			}
 
 			if (isChecking) {
-				UpdateCheckProgressBar(checkedApps, totalApps, activeSourceName, activeSources, sourceCounts)
+				UpdateCheckProgressBar(checkedApps, totalApps, activeSourceName, activeSources, sourceCounts, sourceErrors)
 			} else if (updates.isEmpty() && ((lastCheckedAtMillis != null && lastCheckedAtMillis > 0L) || historyEntries.isNotEmpty())) {
 				LastCheckedStatusBanner(
 					lastCheckedAtMillis = lastCheckedAtMillis,
@@ -1232,6 +1253,21 @@ fun UpdatesScreenSuccess(
 					onOpenHistory = onOpenHistory
 				)
 			}
+
+			val sourceErrorAnnouncement = if (hasSourceErrors && updates.isNotEmpty()) {
+				formatSourceErrorBanner(
+					sourceErrors = sourceErrors,
+					activeSources = activeSources,
+					isGerman = isGerman,
+					fdroidRepoNames = fdroidRepoNames
+				)
+			} else {
+				null
+			}
+			StatusAnnouncementRegion(
+				announcement = sourceErrorAnnouncement,
+				mode = LiveRegionMode.Polite
+			)
 
 			if (hasSourceErrors && updates.isNotEmpty()) {
 		val errorEntries = remember(sourceErrors) { sourceErrors.entries.toList() }
@@ -1443,22 +1479,30 @@ fun UpdatesScreenSuccess(
 
 	when {
 		isChecking && updates.isEmpty() -> UpdatesLoadingList(Modifier.weight(1f))
-		hasSourceErrors && updates.isEmpty() -> UpdatesMessage(
-			title = stringResource(R.string.updates_partial_empty_title),
-			message = formatPartialEmptyMessage(
+		hasSourceErrors && updates.isEmpty() -> {
+			val partialEmptyTitle = stringResource(R.string.updates_partial_empty_title)
+			val partialEmptyMessage = formatPartialEmptyMessage(
 				sourceErrors = sourceErrors,
 				activeSources = activeSources,
 				isGerman = isGerman,
 				fdroidRepoNames = fdroidRepoNames
-			),
-			icon = Icons.Filled.Info,
-			actionLabel = stringResource(R.string.error_banner_wiki_help),
-			onAction = {
-				val firstEntry = sourceErrors.entries.firstOrNull()
-				handler.openSafeHttpsUri(resolveWikiUrlForSourceError(firstEntry?.key, firstEntry?.value))
-			},
-			modifier = Modifier.weight(1f)
-		)
+			)
+			StatusAnnouncementRegion(
+				announcement = "$partialEmptyTitle. $partialEmptyMessage",
+				mode = LiveRegionMode.Assertive
+			)
+			UpdatesMessage(
+				title = partialEmptyTitle,
+				message = partialEmptyMessage,
+				icon = Icons.Filled.Info,
+				actionLabel = stringResource(R.string.error_banner_wiki_help),
+				onAction = {
+					val firstEntry = sourceErrors.entries.firstOrNull()
+					handler.openSafeHttpsUri(resolveWikiUrlForSourceError(firstEntry?.key, firstEntry?.value))
+				},
+				modifier = Modifier.weight(1f)
+			)
+		}
 		updates.isEmpty() -> GrandFestivalEmptyState(
 			title = stringResource(R.string.updates_empty_title),
 			message = stringResource(R.string.updates_empty_message),
@@ -1521,6 +1565,19 @@ fun UpdatesScreenSuccess(
 
 	val hasAnyFailedItem = failedUpdates.isNotEmpty()
 	val isReducedMotionDock = ApkUpTheme.isReducedMotion
+	val floatingErrorPillText = if (hasAnyFailedItem && !isSelectionMode) {
+		if (failedUpdates.size <= 1) {
+			stringResource(R.string.updates_jump_to_error)
+		} else {
+			stringResource(R.string.updates_jump_to_error_count, failedUpdates.size)
+		}
+	} else {
+		null
+	}
+	StatusAnnouncementRegion(
+		announcement = floatingErrorPillText,
+		mode = LiveRegionMode.Polite
+	)
 
 	AnimatedVisibility(
 		visible = hasAnyFailedItem && !isSelectionMode,
@@ -2383,7 +2440,8 @@ internal fun UpdatesHeroBanner(
 						ApkUpExpressiveLoadingIndicator(
 							modifier = Modifier.size(40.dp),
 							containerColor = MaterialTheme.colorScheme.primaryContainer,
-							indicatorColor = MaterialTheme.colorScheme.onPrimaryContainer
+							indicatorColor = MaterialTheme.colorScheme.onPrimaryContainer,
+							contentDescription = null
 						)
 						Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
 							val allSaveOnly = activeTasks.isNotEmpty() && activeTasks.all { it.isSaveOnly }
@@ -2457,19 +2515,41 @@ internal fun UpdatesHeroBanner(
 						(currentTask.progress.toFloat() / currentTask.total).coerceIn(0f, 1f)
 					else -> null
 				}
+				val bannerPercent = bannerFraction?.let { (it * 100f).toInt().coerceIn(0, 100) }
+				val bannerPhase = if (currentTask.isInstalling) "batch_install_$currentStep" else "batch_download_$currentStep"
+				val bannerPhaseMessage = when {
+					currentTask.isInstalling && currentTask.isSaveOnly -> "$currentAppName • ${stringResource(R.string.queue_status_saving)}"
+					currentTask.isInstalling -> "$currentAppName • ${stringResource(R.string.queue_status_installing)}"
+					currentTask.isWaitingForInstall -> "$currentAppName • ${stringResource(R.string.queue_status_waiting_install)}"
+					currentTask.isResolvingLink && currentTask.progress == 0L ->
+						"$currentAppName • ${stringResource(R.string.queue_status_resolving_apkmirror)}"
+					else -> "$currentAppName • ${stringResource(R.string.queue_status_downloading)}"
+				}
+				ThrottledProgressAnnouncementRegion(
+					progressPercent = bannerPercent,
+					phase = bannerPhase,
+					formatProgress = { milestone ->
+						resources.getString(R.string.a11y_batch_progress_milestone, currentStep, totalInRun, milestone)
+					},
+					indeterminateMessage = bannerPhaseMessage,
+					resetKey = totalInRun,
+					mode = LiveRegionMode.Polite
+				)
 				if (bannerFraction != null) {
 					ApkUpWavyLinearProgressIndicator(
 						progress = { bannerFraction },
 						modifier = Modifier.fillMaxWidth(),
 						color = MaterialTheme.colorScheme.primary,
-						trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+						trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+						contentDescription = liveSubtitle
 					)
 				} else {
 					ApkUpWavyLinearProgressIndicator(
 						progress = null,
 						modifier = Modifier.fillMaxWidth(),
 						color = MaterialTheme.colorScheme.primary,
-						trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+						trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+						contentDescription = liveSubtitle
 					)
 				}
 			}
@@ -3319,14 +3399,27 @@ private fun UpdateCheckProgressBar(
 	totalApps: Int? = null,
 	activeSourceName: String? = null,
 	activeSources: List<String> = emptyList(),
-	sourceCounts: Map<Source, Int> = emptyMap()
+	sourceCounts: Map<Source, Int> = emptyMap(),
+	sourceErrors: Map<String, String> = emptyMap()
 ) {
+	val resources = LocalResources.current
 	val resolvedActiveSource = when {
 		activeSourceName.isNullOrBlank() -> null
 		activeSourceName.equals("Google Play", ignoreCase = true) ||
 			activeSourceName.equals("Play", ignoreCase = true) -> stringResource(R.string.source_play)
 		activeSourceName.equals("APKMirror", ignoreCase = true) -> stringResource(R.string.source_apkmirror)
 		else -> activeSourceName
+	}
+	val checkProgressPercent = if (checkedApps != null && totalApps != null && totalApps > 0) {
+		val completed = checkedApps.coerceIn(0, totalApps)
+		((completed * 100) / totalApps).coerceIn(0, 100)
+	} else {
+		null
+	}
+	val indeterminateCheckText = if (!resolvedActiveSource.isNullOrBlank()) {
+		stringResource(R.string.updates_checking_source, resolvedActiveSource)
+	} else {
+		stringResource(R.string.updates_checking)
 	}
 	Surface(
 		color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -3335,16 +3428,33 @@ private fun UpdateCheckProgressBar(
 		modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
 	) {
 		Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+			ThrottledProgressAnnouncementRegion(
+				progressPercent = checkProgressPercent,
+				phase = resolvedActiveSource ?: "update_check",
+				formatProgress = { milestone ->
+					if (!resolvedActiveSource.isNullOrBlank()) {
+						resources.getString(R.string.a11y_update_check_progress_source, resolvedActiveSource, milestone)
+					} else {
+						resources.getString(R.string.a11y_update_check_progress, milestone)
+					}
+				},
+				indeterminateMessage = indeterminateCheckText,
+				mode = LiveRegionMode.Polite
+			)
 			if (checkedApps != null && totalApps != null && totalApps > 0) {
 				val completed = checkedApps.coerceIn(0, totalApps - 1)
+				val progressLabel = stringResource(R.string.updates_checking_apps, completed, totalApps)
 				Row(
 					modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
 					horizontalArrangement = Arrangement.spacedBy(10.dp),
 					verticalAlignment = Alignment.CenterVertically
 				) {
-					ApkUpExpressiveLoadingIndicator(modifier = Modifier.size(28.dp))
+					ApkUpExpressiveLoadingIndicator(
+						modifier = Modifier.size(28.dp),
+						contentDescription = null
+					)
 					Text(
-						text = stringResource(R.string.updates_checking_apps, completed, totalApps),
+						text = progressLabel,
 						style = MaterialTheme.typography.labelMedium,
 						color = MaterialTheme.colorScheme.onSurfaceVariant,
 						maxLines = 1,
@@ -3365,17 +3475,22 @@ private fun UpdateCheckProgressBar(
 					progress = if (completed > 0) ({ completed.toFloat() / totalApps }) else null,
 					modifier = Modifier.fillMaxWidth(),
 					color = MaterialTheme.colorScheme.primary,
-					trackColor = MaterialTheme.colorScheme.secondaryContainer
+					trackColor = MaterialTheme.colorScheme.secondaryContainer,
+					contentDescription = progressLabel
 				)
 			} else {
+				val checkingLabel = stringResource(R.string.updates_checking)
 				Row(
 					modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
 					horizontalArrangement = Arrangement.spacedBy(10.dp),
 					verticalAlignment = Alignment.CenterVertically
 				) {
-					ApkUpExpressiveLoadingIndicator(modifier = Modifier.size(28.dp))
+					ApkUpExpressiveLoadingIndicator(
+						modifier = Modifier.size(28.dp),
+						contentDescription = null
+					)
 					Text(
-						text = stringResource(R.string.updates_checking),
+						text = checkingLabel,
 						style = MaterialTheme.typography.labelMedium,
 						color = MaterialTheme.colorScheme.onSurfaceVariant,
 						maxLines = 1,
@@ -3396,7 +3511,8 @@ private fun UpdateCheckProgressBar(
 					progress = null,
 					modifier = Modifier.fillMaxWidth(),
 					color = MaterialTheme.colorScheme.primary,
-					trackColor = MaterialTheme.colorScheme.secondaryContainer
+					trackColor = MaterialTheme.colorScheme.secondaryContainer,
+					contentDescription = indeterminateCheckText
 				)
 			}
 
@@ -3405,7 +3521,12 @@ private fun UpdateCheckProgressBar(
 				val scanStatuses = effectiveSources.map { source ->
 					val isScanning = activeSourceName?.contains(source, ignoreCase = true) == true || activeSourceName == source
 					val count = sourceCounts.entries.firstOrNull { it.key.toString().contains(source, ignoreCase = true) }?.value ?: 0
-					ScanSourceStatus(name = source, isScanning = isScanning, updateCount = count)
+					val isError = sourceErrors.keys.any { errKey ->
+						errKey.equals(source, ignoreCase = true) ||
+							errKey.contains(source, ignoreCase = true) ||
+							source.contains(errKey, ignoreCase = true)
+					}
+					ScanSourceStatus(name = source, isScanning = isScanning, updateCount = count, isError = isError)
 				}
 				Spacer(Modifier.height(8.dp))
 				MultiSourceScanTray(statuses = scanStatuses)
@@ -4506,7 +4627,37 @@ internal fun UpdateCard(
 					isSaveOnlyTask -> stringResource(R.string.queue_status_saving)
 					else -> stringResource(R.string.installing_update)
 				}
+				val cardDownloadPercent = if (effTotal > 0L && effProgress > 0L) {
+					((effProgress * 100) / effTotal).toInt().coerceIn(0, 100)
+				} else {
+					null
+				}
+				val cardPhase = when {
+					effQueued && !effInstalling -> "queued"
+					effTotal > 0L && effProgress > 0L -> "downloading"
+					effProgress > 0L -> "downloading_indeterminate"
+					isSaveOnlyTask -> "saving"
+					else -> "installing"
+				}
+				val cardPhaseMessage = when {
+					effQueued && !effInstalling -> stringResource(R.string.queued_update)
+					effProgress > 0L -> stringResource(R.string.queue_status_downloading)
+					isSaveOnlyTask -> stringResource(R.string.queue_status_saving)
+					else -> stringResource(R.string.installing_update)
+				}
+				val cardResources = LocalResources.current
+				val cardAppName = update.name.ifBlank { update.packageName }
 				Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+					ThrottledProgressAnnouncementRegion(
+						progressPercent = cardDownloadPercent,
+						phase = cardPhase,
+						formatProgress = { milestone ->
+							cardResources.getString(R.string.a11y_download_progress_milestone, cardAppName, milestone)
+						},
+						indeterminateMessage = "$cardAppName: $cardPhaseMessage",
+						resetKey = update.id,
+						mode = LiveRegionMode.Polite
+					)
 					LiveInstallStepperPill(
 						liveTask = liveTask,
 						isCachedReady = isCachedReady,
@@ -4528,7 +4679,8 @@ internal fun UpdateCard(
 						},
 						modifier = Modifier.fillMaxWidth(),
 						color = MaterialTheme.colorScheme.primary,
-						trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+						trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+						contentDescription = cardProgressLabel
 					)
 				}
 			}
