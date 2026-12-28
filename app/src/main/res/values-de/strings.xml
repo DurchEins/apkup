@@ -448,6 +448,15 @@
     <!-- Split Settings & Compact App Management -->
     <string name="settings_apkmirror_direct_active">Direkte Downloads aktiv</string>
     <string name="settings_apkmirror_direct_inactive">Browser-Weiterleitung</string>
+    <string name="settings_play_region_subtitle_auto">Region: Automatisch (%1$s)</string>
+    <string name="settings_play_region_subtitle_manual">Region: %1$s (%2$s)</string>
+    <string name="settings_play_sheet_subtitle">Anonyme Regions- &amp; Rollout-Einstellungen</string>
+    <string name="settings_play_region_section_title">Play-Store-Region</string>
+    <string name="settings_play_region_search_label">Land oder Code suchen</string>
+    <string name="settings_play_region_auto">Automatisch (Geräteregion)</string>
+    <string name="settings_play_region_auto_desc">Nutzt deine Geräteregion (%1$s – %2$s) mit anonymem Profil</string>
+    <string name="settings_play_rollout_notice_title">Anonyme Sitzungen &amp; gestaffelte Rollouts</string>
+    <string name="settings_play_rollout_notice_desc">ApkUp fragt Google Play anonym ohne Kontologin und ohne SIM- oder Hardware-Fingerprinting ab. Kontospezifische gestaffelte Rollouts können hier daher gelegentlich etwas später erscheinen als im angemeldeten Play Store.</string>
     <string name="settings_shizuku_summary_auto">Autonome Updates aktiv</string>
     <string name="settings_shizuku_summary_silent">Stille Updates via Shizuku</string>
     <string name="settings_shizuku_summary_inactive">Erfordert laufenden Shizuku-Dienst</string>

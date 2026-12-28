@@ -266,6 +266,7 @@ class Prefs(
     val apkMirrorCustomApiKey: PrefSlot<String> = stringSlot("apkMirrorCustomApiKey", defValue = "")
 
     val usePlay: PrefSlot<Boolean> = booleanSlot("usePlay", defValue = true)
+    val playStoreRegion: PrefSlot<String> = stringSlot("playStoreRegion", defValue = "")
     val useIzzyOnDroid: PrefSlot<Boolean> = booleanSlot("useIzzyOnDroid", defValue = true)
     val useGitHub: PrefSlot<Boolean> = booleanSlot("useGitHub", defValue = true)
     val useGitLab: PrefSlot<Boolean> = booleanSlot("useGitLab", defValue = true)

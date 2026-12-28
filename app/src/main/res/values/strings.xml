@@ -410,6 +410,15 @@
     <!-- Split Settings & Compact App Management -->
     <string name="settings_apkmirror_direct_active">Direct downloads active</string>
     <string name="settings_apkmirror_direct_inactive">Browser redirect</string>
+    <string name="settings_play_region_subtitle_auto">Region: Automatic (%1$s)</string>
+    <string name="settings_play_region_subtitle_manual">Region: %1$s (%2$s)</string>
+    <string name="settings_play_sheet_subtitle">Anonymous region &amp; rollout settings</string>
+    <string name="settings_play_region_section_title">Play Store region</string>
+    <string name="settings_play_region_search_label">Search country or code</string>
+    <string name="settings_play_region_auto">Automatic (device region)</string>
+    <string name="settings_play_region_auto_desc">Uses your device region (%1$s — %2$s) with an anonymous profile</string>
+    <string name="settings_play_rollout_notice_title">Anonymous sessions &amp; staged rollouts</string>
+    <string name="settings_play_rollout_notice_desc">ApkUp queries Google Play anonymously without account sign-in or SIM/hardware fingerprinting. Account-specific staged rollouts may occasionally appear slightly later here than in the signed-in Play Store app.</string>
     <string name="settings_shizuku_summary_auto">Autonomous updates active</string>
     <string name="settings_shizuku_summary_silent">Silent updates via Shizuku</string>
     <string name="settings_shizuku_summary_inactive">Requires running Shizuku service</string>

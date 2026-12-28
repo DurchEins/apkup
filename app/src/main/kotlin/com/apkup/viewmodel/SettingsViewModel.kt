@@ -117,6 +117,7 @@ class SettingsViewModel(
 			"useApkMirror",
 			"directApkMirrorDownloads",
 			"usePlay",
+			"playStoreRegion",
 			"useIzzyOnDroid",
 			"useGitHub",
 			"useGitLab",
@@ -679,6 +680,17 @@ class SettingsViewModel(
 
 	fun getUsePlay() = prefs.usePlay.get()
 	fun setUsePlay(b: Boolean) = prefs.usePlay.put(b)
+	fun getPlayStoreRegion(): String = com.apkup.util.play.PlayStoreRegion.normalizeRegionCode(prefs.playStoreRegion.get())
+	fun setPlayStoreRegion(regionCode: String) {
+		val normalized = com.apkup.util.play.PlayStoreRegion.normalizeRegionCode(regionCode)
+		val previous = com.apkup.util.play.PlayStoreRegion.normalizeRegionCode(prefs.playStoreRegion.get())
+		if (normalized != previous) {
+			prefs.playStoreRegion.put(normalized)
+			prefs.playAuthData.put(com.apkup.prefs.StoredPlaySession())
+		} else if (prefs.playStoreRegion.get() != normalized) {
+			prefs.playStoreRegion.put(normalized)
+		}
+	}
 	fun getUseIzzyOnDroid() = prefs.useIzzyOnDroid.get()
 	fun setUseIzzyOnDroid(b: Boolean) = prefs.useIzzyOnDroid.put(b)
 
@@ -1156,6 +1168,7 @@ class SettingsViewModel(
 			useApkMirror = prefs.useApkMirror.get(),
 			directApkMirrorDownloads = prefs.directApkMirrorDownloads.get(),
 			usePlay = prefs.usePlay.get(),
+			playStoreRegion = getPlayStoreRegion(),
 			useIzzyOnDroid = prefs.useIzzyOnDroid.get(),
 			useGitHub = prefs.useGitHub.get(),
 			useGitLab = prefs.useGitLab.get(),
@@ -1391,6 +1404,7 @@ class SettingsViewModel(
 			prefs.useApkMirror.put(config.useApkMirror ?: true)
 			prefs.directApkMirrorDownloads.put(config.directApkMirrorDownloads ?: true)
 			prefs.usePlay.put(config.usePlay ?: true)
+			config.playStoreRegion?.let { setPlayStoreRegion(it) }
 			prefs.useIzzyOnDroid.put(config.useIzzyOnDroid ?: true)
 			prefs.useGitHub.put(config.useGitHub ?: true)
 			prefs.useGitLab.put(config.useGitLab ?: true)

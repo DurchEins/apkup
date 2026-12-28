@@ -356,6 +356,7 @@ fun Settings(
 	var showIgnoredAppsAndVersionsSheet by remember { mutableStateOf(false) }
 	var showChangelogSheet by remember { mutableStateOf(false) }
 	var showApkMirrorSheet by remember { mutableStateOf(false) }
+	var showPlaySettingsSheet by remember { mutableStateOf(false) }
 	var showFDroidReposSheet by remember { mutableStateOf(false) }
 	var showLanguageSheet by rememberSaveable { mutableStateOf(false) }
 	var showSourcePriorityHealthSheet by remember { mutableStateOf(false) }
@@ -842,6 +843,7 @@ fun Settings(
 				codebergTokenLive = codebergTokenLive,
 				forgeLiveNowMillis = forgeLiveNowMillis,
 				onOpenApkMirrorSheet = { showApkMirrorSheet = true },
+				onOpenPlaySettingsSheet = { showPlaySettingsSheet = true },
 				onOpenFDroidReposSheet = { showFDroidReposSheet = true },
 				onOpenGitHubTokenDialog = { showGitHubTokenDialog = true },
 				onOpenGitLabTokenDialog = { showGitLabTokenDialog = true },
@@ -953,6 +955,8 @@ fun Settings(
 		onReturnToAutomationSheetChange = { returnToAutomationSheet = it },
 		showApkMirrorSheet = showApkMirrorSheet,
 		onDismissApkMirrorSheet = { showApkMirrorSheet = false },
+		showPlaySettingsSheet = showPlaySettingsSheet,
+		onDismissPlaySettingsSheet = { showPlaySettingsSheet = false },
 		showLanguageSheet = showLanguageSheet,
 		onShowLanguageSheetChange = { showLanguageSheet = it },
 		showFDroidReposSheet = showFDroidReposSheet,
@@ -1677,6 +1681,7 @@ private fun SettingsSourcesSection(
 	codebergTokenLive: String,
 	forgeLiveNowMillis: Long,
 	onOpenApkMirrorSheet: () -> Unit,
+	onOpenPlaySettingsSheet: () -> Unit,
 	onOpenFDroidReposSheet: () -> Unit,
 	onOpenGitHubTokenDialog: () -> Unit,
 	onOpenGitLabTokenDialog: () -> Unit,
@@ -1703,11 +1708,33 @@ private fun SettingsSourcesSection(
 			} else null,
 			onClick = onOpenApkMirrorSheet
 		)
+		val playRegionOverride = remember(configRefreshKey) { viewModel.getPlayStoreRegion() }
+		val resolvedAutoPlayRegion = remember(configRefreshKey) {
+			com.apkup.repository.resolveActivePlayStoreLocale().country.ifBlank { "US" }
+		}
+		val playRegionSubtitle = if (viewModel.getUsePlay()) {
+			if (playRegionOverride.isEmpty()) {
+				stringResource(R.string.settings_play_region_subtitle_auto, resolvedAutoPlayRegion)
+			} else {
+				stringResource(
+					R.string.settings_play_region_subtitle_manual,
+					com.apkup.util.play.PlayStoreRegion.localizedDisplayName(playRegionOverride),
+					playRegionOverride
+				)
+			}
+		} else {
+			null
+		}
 		SwitchSetting(
-			{ viewModel.getUsePlay() },
-			{ viewModel.setUsePlay(it) },
-			stringResource(R.string.source_play),
-			R.drawable.ic_play
+			getValue = { viewModel.getUsePlay() },
+			setValue = { enabled ->
+				viewModel.setUsePlay(enabled)
+				onRefreshConfig()
+			},
+			text = stringResource(R.string.source_play),
+			icon = R.drawable.ic_play,
+			subtitle = playRegionSubtitle,
+			onClick = onOpenPlaySettingsSheet
 		)
 		val enabledFDroidCount = fdroidRepos.count { it.enabled }
 		SplitSwitchSetting(
@@ -4051,6 +4078,8 @@ private fun SettingsOverlaySheets(
 	onReturnToAutomationSheetChange: (Boolean) -> Unit,
 	showApkMirrorSheet: Boolean,
 	onDismissApkMirrorSheet: () -> Unit,
+	showPlaySettingsSheet: Boolean,
+	onDismissPlaySettingsSheet: () -> Unit,
 	showLanguageSheet: Boolean,
 	onShowLanguageSheetChange: (Boolean) -> Unit,
 	showFDroidReposSheet: Boolean,
@@ -4118,6 +4147,8 @@ private fun SettingsOverlaySheets(
 		onReturnToAutomationSheetChange = onReturnToAutomationSheetChange,
 		showApkMirrorSheet = showApkMirrorSheet,
 		onDismissApkMirrorSheet = onDismissApkMirrorSheet,
+		showPlaySettingsSheet = showPlaySettingsSheet,
+		onDismissPlaySettingsSheet = onDismissPlaySettingsSheet,
 		showLanguageSheet = showLanguageSheet,
 		onShowLanguageSheetChange = onShowLanguageSheetChange,
 		showFDroidReposSheet = showFDroidReposSheet,
@@ -4201,6 +4232,8 @@ private fun SettingsPrimaryOverlaySheets(
 	onReturnToAutomationSheetChange: (Boolean) -> Unit,
 	showApkMirrorSheet: Boolean,
 	onDismissApkMirrorSheet: () -> Unit,
+	showPlaySettingsSheet: Boolean,
+	onDismissPlaySettingsSheet: () -> Unit,
 	showLanguageSheet: Boolean,
 	onShowLanguageSheetChange: (Boolean) -> Unit,
 	showFDroidReposSheet: Boolean,
@@ -4446,6 +4479,21 @@ private fun SettingsPrimaryOverlaySheets(
 				onRefreshConfig()
 			},
 			onDismiss = onDismissApkMirrorSheet
+		)
+	}
+
+	if (showPlaySettingsSheet) {
+		val currentPlayRegion = remember(configRefreshKey, showPlaySettingsSheet) {
+			viewModel.getPlayStoreRegion()
+		}
+		PlayStoreSettingsBottomSheet(
+			selectedRegionCode = currentPlayRegion,
+			onSelectRegion = { chosenRegion ->
+				viewModel.setPlayStoreRegion(chosenRegion)
+				onRefreshConfig()
+				onDismissPlaySettingsSheet()
+			},
+			onDismiss = onDismissPlaySettingsSheet
 		)
 	}
 
@@ -7498,6 +7546,264 @@ private fun AppLanguageBottomSheet(
 							Text(
 								text = option.tag,
 								style = MaterialTheme.typography.labelSmall,
+								color = MaterialTheme.colorScheme.onSurfaceVariant
+							)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PlayStoreSettingsBottomSheet(
+	selectedRegionCode: String,
+	onSelectRegion: (String) -> Unit,
+	onDismiss: () -> Unit
+) {
+	val sheetState = rememberExpandedModalSheetState()
+	val normalizedSelected = com.apkup.util.play.PlayStoreRegion.normalizeRegionCode(selectedRegionCode)
+	var searchQuery by rememberSaveable { mutableStateOf("") }
+	val configuration = LocalConfiguration.current
+	val activeLocale = remember(configuration) {
+		if (configuration.locales.isEmpty) Locale.getDefault() else configuration.locales[0] ?: Locale.getDefault()
+	}
+	val autoCountryCode = remember(activeLocale) {
+		com.apkup.repository.resolveActivePlayStoreLocale(activeLocale).country.ifBlank { "US" }
+	}
+	val autoCountryName = remember(autoCountryCode, activeLocale) {
+		com.apkup.util.play.PlayStoreRegion.localizedDisplayName(autoCountryCode, activeLocale)
+	}
+	val regionItems = remember(activeLocale) {
+		com.apkup.util.play.PlayStoreRegion.SUPPORTED_REGIONS
+			.map { profile ->
+				profile.countryCode to com.apkup.util.play.PlayStoreRegion.localizedDisplayName(
+					profile.countryCode,
+					activeLocale
+				)
+			}
+			.sortedBy { (_, displayName) -> displayName.lowercase(activeLocale) }
+	}
+	val filteredRegions = remember(regionItems, searchQuery) {
+		val query = searchQuery.trim()
+		if (query.isEmpty()) {
+			regionItems
+		} else {
+			regionItems.filter { (code, displayName) ->
+				displayName.contains(query, ignoreCase = true) ||
+					code.contains(query, ignoreCase = true)
+			}
+		}
+	}
+
+	ApkUpModalBottomSheet(
+		onDismissRequest = onDismiss,
+		paneTitle = stringResource(R.string.source_play),
+		sheetState = sheetState,
+		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+		contentColor = MaterialTheme.colorScheme.onSurface,
+		dragHandle = {
+			Box(
+				modifier = Modifier
+					.padding(vertical = 12.dp)
+					.width(36.dp)
+					.height(4.dp)
+					.clip(CircleShape)
+					.background(MaterialTheme.colorScheme.outlineVariant)
+			)
+		}
+	) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.navigationBarsPadding()
+				.imePadding()
+				.padding(horizontal = 24.dp)
+				.padding(bottom = 24.dp),
+			verticalArrangement = Arrangement.spacedBy(12.dp)
+		) {
+			ModalSheetHeader(
+				title = stringResource(R.string.source_play),
+				subtitle = stringResource(R.string.settings_play_sheet_subtitle),
+				titleStyle = MaterialTheme.typography.titleMedium,
+				leadingIcon = {
+					Box(
+						modifier = Modifier
+							.size(40.dp)
+							.clip(RoundedCornerShape(12.dp))
+							.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+						contentAlignment = Alignment.Center
+					) {
+						Icon(
+							painter = painterResource(R.drawable.ic_play),
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.primary,
+							modifier = Modifier.size(22.dp)
+						)
+					}
+				}
+			)
+
+			Surface(
+				modifier = Modifier.fillMaxWidth(),
+				shape = RoundedCornerShape(14.dp),
+				color = MaterialTheme.colorScheme.surfaceContainer
+			) {
+				Row(
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(horizontal = 14.dp, vertical = 12.dp),
+					verticalAlignment = Alignment.Top,
+					horizontalArrangement = Arrangement.spacedBy(10.dp)
+				) {
+					Icon(
+						imageVector = Icons.Filled.Info,
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.primary,
+						modifier = Modifier
+							.padding(top = 2.dp)
+							.size(18.dp)
+					)
+					Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+						Text(
+							text = stringResource(R.string.settings_play_rollout_notice_title),
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.SemiBold,
+							color = MaterialTheme.colorScheme.onSurface
+						)
+						Text(
+							text = stringResource(R.string.settings_play_rollout_notice_desc),
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onSurfaceVariant
+						)
+					}
+				}
+			}
+
+			Text(
+				text = stringResource(R.string.settings_play_region_section_title),
+				style = MaterialTheme.typography.labelLarge,
+				fontWeight = FontWeight.SemiBold,
+				color = MaterialTheme.colorScheme.onSurfaceVariant
+			)
+
+			ApkUpSearchField(
+				query = searchQuery,
+				onQueryChange = { searchQuery = it },
+				label = stringResource(R.string.settings_play_region_search_label),
+				shape = RoundedCornerShape(28.dp),
+				containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+				modifier = Modifier.fillMaxWidth()
+			)
+
+			LazyColumn(
+				modifier = Modifier
+					.fillMaxWidth()
+					.weight(1f, fill = false)
+					.selectableGroup(),
+				verticalArrangement = Arrangement.spacedBy(6.dp)
+			) {
+				if (searchQuery.isBlank()) {
+					item(key = "play_region_auto") {
+						val autoSelected = normalizedSelected.isEmpty()
+						Surface(
+							shape = RoundedCornerShape(14.dp),
+							color = if (autoSelected) {
+								MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+							} else {
+								MaterialTheme.colorScheme.surfaceContainer
+							},
+							border = if (autoSelected) {
+								BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+							} else {
+								null
+							},
+							modifier = Modifier
+								.fillMaxWidth()
+								.heightIn(min = 48.dp)
+								.clip(RoundedCornerShape(14.dp))
+								.selectable(
+									selected = autoSelected,
+									role = Role.RadioButton,
+									onClick = { onSelectRegion(com.apkup.util.play.PlayStoreRegion.AUTO_REGION_CODE) }
+								)
+						) {
+							Row(
+								modifier = Modifier
+									.fillMaxWidth()
+									.heightIn(min = 48.dp)
+									.padding(horizontal = 14.dp, vertical = 10.dp),
+								verticalAlignment = Alignment.CenterVertically,
+								horizontalArrangement = Arrangement.spacedBy(12.dp)
+							) {
+								RadioButton(selected = autoSelected, onClick = null)
+								Column(modifier = Modifier.weight(1f)) {
+									Text(
+										text = stringResource(R.string.settings_play_region_auto),
+										style = MaterialTheme.typography.bodyMedium,
+										fontWeight = if (autoSelected) FontWeight.SemiBold else FontWeight.Medium,
+										color = MaterialTheme.colorScheme.onSurface
+									)
+									Text(
+										text = stringResource(
+											R.string.settings_play_region_auto_desc,
+											autoCountryName,
+											autoCountryCode
+										),
+										style = MaterialTheme.typography.bodySmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								}
+							}
+						}
+					}
+				}
+
+				items(filteredRegions, key = { (code, _) -> code }) { (code, displayName) ->
+					val isSelected = normalizedSelected == code
+					Surface(
+						shape = RoundedCornerShape(14.dp),
+						color = if (isSelected) {
+							MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+						} else {
+							MaterialTheme.colorScheme.surfaceContainer
+						},
+						border = if (isSelected) {
+							BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+						} else {
+							null
+						},
+						modifier = Modifier
+							.fillMaxWidth()
+							.heightIn(min = 48.dp)
+							.clip(RoundedCornerShape(14.dp))
+							.selectable(
+								selected = isSelected,
+								role = Role.RadioButton,
+								onClick = { onSelectRegion(code) }
+							)
+					) {
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.heightIn(min = 48.dp)
+								.padding(horizontal = 14.dp, vertical = 10.dp),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(12.dp)
+						) {
+							RadioButton(selected = isSelected, onClick = null)
+							Text(
+								text = displayName,
+								style = MaterialTheme.typography.bodyMedium,
+								fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+								color = MaterialTheme.colorScheme.onSurface,
+								modifier = Modifier.weight(1f)
+							)
+							Text(
+								text = code,
+								style = MaterialTheme.typography.labelMedium,
 								color = MaterialTheme.colorScheme.onSurfaceVariant
 							)
 						}

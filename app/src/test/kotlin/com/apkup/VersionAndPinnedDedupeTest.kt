@@ -10,6 +10,7 @@ import com.apkup.data.ui.PlaySource
 import com.apkup.data.ui.SourcePriorityKeys
 import com.apkup.data.ui.SourceUpdateResult
 import com.apkup.data.ui.combineSourceResults
+import com.apkup.data.ui.isMeaningfulVersionUpgrade
 import com.apkup.data.ui.isVerifiableVersionUpgrade
 import com.apkup.data.ui.uniqueUpdatesByPackage
 import com.apkup.repository.PreReleasePolicy
@@ -446,5 +447,49 @@ class VersionAndPinnedDedupeTest {
             isPinned = { it.source == FDroidSource }
         )
         assertEquals(listOf(fdroidPinned), deduped)
+    }
+
+    @Test
+    fun `isMeaningfulVersionUpgrade allows same versionName with higher versionCode only for PlaySource`() {
+        val playRolling = AppUpdate(
+            name = "Firefox Nightly",
+            packageName = "org.mozilla.fenix",
+            version = "138.0a1",
+            oldVersion = "138.0a1",
+            versionCode = 2016000002L,
+            oldVersionCode = 2016000001L,
+            source = PlaySource
+        )
+        assertTrue(playRolling.isMeaningfulVersionUpgrade())
+
+        // Same or lower versionCode is still rejected for PlaySource
+        assertFalse(playRolling.copy(versionCode = 2016000001L).isMeaningfulVersionUpgrade())
+        assertFalse(playRolling.copy(versionCode = 2016000000L).isMeaningfulVersionUpgrade())
+
+        // Semantic downgrade is still rejected for PlaySource despite higher versionCode
+        assertFalse(
+            playRolling.copy(
+                oldVersion = "2.1.0",
+                version = "2.0.5",
+                oldVersionCode = 210L,
+                versionCode = 220L
+            ).isMeaningfulVersionUpgrade()
+        )
+
+        // Non-Play sources remain protected against same-versionName updates
+        assertFalse(playRolling.copy(source = ApkMirrorSource).isMeaningfulVersionUpgrade())
+        assertFalse(playRolling.copy(source = GitHubSource).isMeaningfulVersionUpgrade())
+        assertFalse(playRolling.copy(source = FDroidSource).isMeaningfulVersionUpgrade())
+
+        // Background notification filter accepts Play rolling builds and rejects non-Play same-versionName updates
+        val notifiable = com.apkup.worker.filterNotifiableUpdates(
+            result = com.apkup.data.ui.UpdateCheckResult(
+                updates = listOf(playRolling, playRolling.copy(packageName = "org.example.mirror", source = ApkMirrorSource)),
+                successfulRequests = 1,
+                failedRequests = 0
+            ),
+            ignoredVersionIds = emptyList()
+        )
+        assertEquals(listOf("org.mozilla.fenix"), notifiable.map { it.packageName })
     }
 }

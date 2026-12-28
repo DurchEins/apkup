@@ -22,6 +22,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.apkup.data.ui.UpdateCheckResult
+import com.apkup.data.ui.isMeaningfulVersionUpgrade
 import com.apkup.data.ui.isWatchedApp
 import com.apkup.prefs.Prefs
 import com.apkup.repository.ApkMirrorResolver
@@ -282,12 +283,7 @@ internal fun filterNotifiableUpdates(
     val ignoredPackageSet = ignoredPackages.toSet()
     return result.updates.filter { update ->
         !update.isWatchedApp() &&
-            com.apkup.data.ui.isVerifiableVersionUpgrade(
-                installedVersion = update.oldVersion,
-                availableVersion = update.version,
-                installedVersionCode = update.oldVersionCode,
-                availableVersionCode = update.versionCode
-            ) &&
+            update.isMeaningfulVersionUpgrade() &&
             update.id !in ignoredIdSet &&
             update.packageName !in ignoredPackageSet &&
             ignoredVersionEntries.none { entry ->
