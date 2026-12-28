@@ -33,7 +33,8 @@ data class IzzyAppInfo(
     val categories: List<String> = emptyList(),
     @SerializedName(value = "sourceCode", alternate = ["source"])
     val source: String? = null,
-    val suggestedVersionCode: String? = null
+    val suggestedVersionCode: String? = null,
+    val whatsNew: String? = null
 )
 
 data class IzzyPackageInfo(
@@ -50,7 +51,8 @@ data class IzzyPackageInfo(
     val added: Long = 0L,
     val sig: String = "",
     val maxSdkVersion: Int = 0,
-    val releaseChannels: List<String>? = null
+    val releaseChannels: List<String>? = null,
+    val whatsNew: String? = null
 )
 
 /**
@@ -81,7 +83,8 @@ internal fun IzzyAppInfo.sanitized(): IzzyAppInfo = copy(
     authorName = (authorName as String?).orEmpty(),
     categories = (categories as List<String?>?).orEmpty().filterNotNull(),
     source = (source as String?)?.trim()?.takeIf { it.isNotEmpty() },
-    suggestedVersionCode = (suggestedVersionCode as String?)?.trim()?.takeIf { it.isNotEmpty() }
+    suggestedVersionCode = (suggestedVersionCode as String?)?.trim()?.takeIf { it.isNotEmpty() },
+    whatsNew = (whatsNew as String?)?.trim()?.takeIf { it.isNotEmpty() }
 )
 
 @Suppress("USELESS_CAST")
@@ -95,7 +98,8 @@ internal fun IzzyPackageInfo.sanitized(): IzzyPackageInfo = copy(
     sig = (sig as String?).orEmpty(),
     releaseChannels = (releaseChannels as List<String?>?)
         ?.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
-        ?.takeIf { it.isNotEmpty() }
+        ?.takeIf { it.isNotEmpty() },
+    whatsNew = (whatsNew as String?)?.trim()?.takeIf { it.isNotEmpty() }
 )
 
 @Suppress("USELESS_CAST")

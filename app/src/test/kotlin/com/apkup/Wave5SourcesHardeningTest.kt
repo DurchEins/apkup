@@ -1029,6 +1029,7 @@ class Wave5SourcesHardeningTest {
         assertEquals(listOf("Tools", "Utilities", "42"), lateApp.categories)
         assertEquals("https://example.org/late-src", lateApp.source)
         assertEquals("20250101", lateApp.suggestedVersionCode)
+        assertNull(lateApp.whatsNew)
 
         val malformedApp = filtered.apps.first { it.packageName == "com.example.malformedfields" }
         assertEquals("", malformedApp.name)
@@ -1039,18 +1040,21 @@ class Wave5SourcesHardeningTest {
         assertEquals(emptyList<String>(), malformedApp.categories)
         assertEquals("https://example.org/alt-source", malformedApp.source)
         assertEquals("99", malformedApp.suggestedVersionCode)
+        assertNull(malformedApp.whatsNew)
 
         val nullSuggestedApp = filtered.apps.first { it.packageName == "com.example.nullsuggested" }
         assertEquals("Null Suggested", nullSuggestedApp.name)
         assertEquals(emptyList<String>(), nullSuggestedApp.categories)
         assertNull(nullSuggestedApp.source)
         assertNull(nullSuggestedApp.suggestedVersionCode)
+        assertNull(nullSuggestedApp.whatsNew)
 
         // Unfiltered query (installedPackages == null): should include all 4 valid apps including com.example.uninstalled
         val unfiltered = FDroidIndexEngine.streamParseV1IndexFile(
             file = v1File,
             installedPackages = null,
-            gson = gson
+            gson = gson,
+            preferredLocale = Locale.US
         )
         assertEquals(
             setOf(
@@ -1061,6 +1065,8 @@ class Wave5SourcesHardeningTest {
             ),
             unfiltered.apps.map { it.packageName }.toSet()
         )
+        val unfilteredApp = unfiltered.apps.first { it.packageName == "com.example.uninstalled" }
+        assertEquals("Ignored", unfilteredApp.whatsNew)
     }
 
     @Test
