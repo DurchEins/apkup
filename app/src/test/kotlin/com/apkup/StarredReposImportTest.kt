@@ -9,7 +9,9 @@ import com.apkup.data.starred.StarredImportCandidate
 import com.apkup.data.starred.StarredMatchKind
 import com.apkup.data.starred.StarredRepoItem
 import com.apkup.data.starred.StarredReposManager
+import com.apkup.data.ui.CodebergSource
 import com.apkup.data.ui.GitHubSource
+import com.apkup.data.ui.GitLabSource
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.ui.screen.detectSuggestedProjectRepos
@@ -1202,5 +1204,362 @@ class StarredReposImportTest {
         } finally {
             cacheDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `fetchStarredRepos reports error on broken JSON, HTML, non-array object, and empty body while accepting empty array`() = runBlocking {
+        val payloads = listOf(
+            "{broken-json",
+            "<html><body>502 Bad Gateway</body></html>",
+            """{"message":"unexpected object"}""",
+            "   "
+        )
+        for (payload in payloads) {
+            val client = OkHttpClient.Builder()
+                .addInterceptor(Interceptor { chain ->
+                    val req = chain.request()
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(payload.toResponseBody("application/json".toMediaType()))
+                        .build()
+                })
+                .build()
+
+            val result = StarredReposManager.fetchStarredReposForTest(
+                okHttpClient = client,
+                forge = StarredForge.GITHUB,
+                username = "DurchEins",
+                baseApiUrlOverride = "http://localhost:8080"
+            )
+            assertNotNull("Expected errorMessage for payload: $payload", result.errorMessage)
+            assertTrue("Expected non-blank errorMessage for payload: $payload", result.errorMessage!!.isNotBlank())
+            assertTrue(result.candidates.isEmpty())
+            assertEquals(0, result.totalFetched)
+        }
+
+        // Valid empty JSON array [] must succeed cleanly without errorMessage
+        val emptyArrayClient = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("[]".toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val emptyResult = StarredReposManager.fetchStarredReposForTest(
+            okHttpClient = emptyArrayClient,
+            forge = StarredForge.GITHUB,
+            username = "DurchEins",
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertNull(emptyResult.errorMessage)
+        assertEquals(0, emptyResult.totalFetched)
+        assertTrue(emptyResult.candidates.isEmpty())
+    }
+
+    @Test
+    fun `fetchStarredRepos paginates using raw array length even when invalid entries are filtered out`() = runBlocking {
+        val requestedPages = mutableListOf<String?>()
+        // Codeberg uses perPage = 50. Page 1 has 49 valid repos + 1 invalid entry (rawCount = 50, parsed.size = 49).
+        val page1Entries = buildList {
+            for (i in 1..49) {
+                add(
+                    """{"full_name":"org/app-$i","name":"app-$i","description":"Android app $i","html_url":"https://codeberg.org/org/app-$i","language":"Kotlin","topics":["android"],"stars_count":$i,"archived":false}"""
+                )
+            }
+            add("""{"full_name":"invalid-no-slash","name":"broken"}""")
+        }
+        val page1Json = "[${page1Entries.joinToString(",")}]"
+        val page2Json = """
+            [
+              {"full_name":"org/page2-app","name":"page2-app","description":"Android app on page 2","html_url":"https://codeberg.org/org/page2-app","language":"Kotlin","topics":["android"],"stars_count":99,"archived":false}
+            ]
+        """.trimIndent()
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val page = req.url.queryParameter("page")
+                requestedPages.add(page)
+                val body = when (page) {
+                    "1" -> page1Json
+                    "2" -> page2Json
+                    else -> "[]"
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val result = StarredReposManager.fetchStarredReposForTest(
+            okHttpClient = client,
+            forge = StarredForge.CODEBERG,
+            username = "alice",
+            maxPages = 3,
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertNull(result.errorMessage)
+        assertEquals(listOf("1", "2"), requestedPages)
+        assertEquals(50, result.totalFetched)
+        assertTrue(result.candidates.any { it.item.fullSlug == "org/page2-app" })
+    }
+
+    @Test
+    fun `fetchStarredRepos does not trigger SourceHealthTracker cooldown on non-rate-limit HTTP 403`() = runBlocking {
+        // 1. HTTP 403 without any rate-limit headers
+        val plain403Client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(403)
+                    .message("Forbidden")
+                    .body("""{"message":"Resource not accessible by integration"}""".toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val plain403 = StarredReposManager.fetchStarredReposForTest(
+            okHttpClient = plain403Client,
+            forge = StarredForge.GITHUB,
+            username = "alice",
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertEquals(403, plain403.httpErrorCode)
+        assertEquals("HTTP 403", plain403.errorMessage)
+        val plain403Health = SourceHealthTracker.entriesFlow.value[GitHubSource.name]
+        assertFalse(plain403Health?.isCooldownActive() == true)
+        assertTrue(plain403Health?.lastErrorMessage.isNullOrEmpty())
+
+        // 2. HTTP 403 with remaining > 0 (permission error, not quota exhaustion)
+        SourceHealthTracker.clear()
+        val nonZeroRemainingClient = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(403)
+                    .message("Forbidden")
+                    .header("x-ratelimit-remaining", "4200")
+                    .header("x-ratelimit-limit", "5000")
+                    .body("""{"message":"Forbidden"}""".toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val perm403 = StarredReposManager.fetchStarredReposForTest(
+            okHttpClient = nonZeroRemainingClient,
+            forge = StarredForge.GITHUB,
+            username = "alice",
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertEquals(403, perm403.httpErrorCode)
+        val perm403Health = SourceHealthTracker.entriesFlow.value[GitHubSource.name]
+        assertFalse(perm403Health?.isCooldownActive() == true)
+        assertTrue(perm403Health?.lastErrorMessage.isNullOrEmpty())
+        assertEquals(4200, perm403Health?.rateLimitRemaining)
+    }
+
+    @Test
+    fun `fetchStarredRepos triggers SourceHealthTracker cooldown on HTTP 429 and rate-limited HTTP 403`() = runBlocking {
+        // 1. HTTP 429 on GitLab
+        val client429 = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(429)
+                    .message("Too Many Requests")
+                    .body("{}".toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+        val gl429 = StarredReposManager.fetchStarredReposForTest(
+            okHttpClient = client429,
+            forge = StarredForge.GITLAB,
+            username = "alice",
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertEquals(429, gl429.httpErrorCode)
+        val glHealth = SourceHealthTracker.entriesFlow.value[GitLabSource.name]
+        assertTrue(glHealth?.isCooldownActive() == true)
+        assertTrue(glHealth?.lastErrorMessage?.isNotBlank() == true)
+
+        // 2. HTTP 403 with remaining = 0 on GitHub
+        SourceHealthTracker.clear()
+        val client403Zero = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(403)
+                    .message("Forbidden")
+                    .header("x-ratelimit-remaining", "0")
+                    .header("x-ratelimit-limit", "60")
+                    .body("{}".toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+        val gh403 = StarredReposManager.fetchStarredReposForTest(
+            okHttpClient = client403Zero,
+            forge = StarredForge.GITHUB,
+            username = "alice",
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertEquals(403, gh403.httpErrorCode)
+        val ghHealth = SourceHealthTracker.entriesFlow.value[GitHubSource.name]
+        assertTrue(ghHealth?.isCooldownActive() == true)
+        assertTrue(ghHealth?.lastErrorMessage?.isNotBlank() == true)
+
+        // 3. HTTP 403 with Retry-After on Codeberg
+        SourceHealthTracker.clear()
+        val client403RetryAfter = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(403)
+                    .message("Forbidden")
+                    .header("Retry-After", "120")
+                    .body("{}".toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+        val cb403 = StarredReposManager.fetchStarredReposForTest(
+            okHttpClient = client403RetryAfter,
+            forge = StarredForge.CODEBERG,
+            username = "alice",
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertEquals(403, cb403.httpErrorCode)
+        val cbHealth = SourceHealthTracker.entriesFlow.value[CodebergSource.name]
+        assertTrue(cbHealth?.isCooldownActive() == true)
+        assertTrue(cbHealth?.lastErrorMessage?.isNotBlank() == true)
+    }
+
+    @Test
+    fun `probeApkRelease skips drafts, source-only tags, and debug APKs on GitLab and Codeberg and prefers stable over prerelease`() = runBlocking {
+        var capturedGitLabPerPage: String? = null
+        var capturedCodebergLimit: String? = null
+        var capturedGitHubFallbackPerPage: String? = null
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val path = req.url.encodedPath
+                val (code, body) = when {
+                    path == "/api/v4/projects/group%2Fapp/releases" -> {
+                        capturedGitLabPerPage = req.url.queryParameter("per_page")
+                        200 to """
+                            [
+                              {"tag_name":"v3.0-draft","draft":true,"assets":{"links":[{"name":"com.example.draft-3.0.apk","direct_asset_url":"http://localhost:8080/draft.apk"}]}},
+                              {"tag_name":"v2.9-src","assets":{"links":[]},"description":"Source-only tag with app-debug.apk"},
+                              {"tag_name":"v2.8-debug","assets":{"links":[{"name":"app-debug.apk","direct_asset_url":"http://localhost:8080/app-debug.apk"},{"name":"app-unaligned.apk","direct_asset_url":"http://localhost:8080/app-unaligned.apk"}]}},
+                              {"tag_name":"v2.7-beta1","upcoming_release":true,"assets":{"links":[{"name":"com.example.beta-2.7.apk","direct_asset_url":"http://localhost:8080/beta.apk"}]}},
+                              {"tag_name":"v2.6.0","assets":{"links":[{"name":"com.example.gitlabapp-2.6.0-universal.apk","direct_asset_url":"http://localhost:8080/stable.apk"}]}}
+                            ]
+                        """.trimIndent()
+                    }
+                    path == "/api/v1/repos/org/codeberg-stable/releases" -> {
+                        capturedCodebergLimit = req.url.queryParameter("limit")
+                        200 to """
+                            [
+                              {"tag_name":"v2.0-draft","draft":true,"prerelease":false,"assets":[{"name":"com.example.draft-2.0.apk","browser_download_url":"http://localhost:8080/draft.apk"}]},
+                              {"tag_name":"v1.9-rc1","draft":false,"prerelease":true,"assets":[{"name":"com.example.rc-1.9.apk","browser_download_url":"http://localhost:8080/rc.apk"}]},
+                              {"tag_name":"v1.8-debug","draft":false,"prerelease":false,"assets":[{"name":"app_debug.apk","browser_download_url":"http://localhost:8080/app_debug.apk"},{"name":"app-sources.apk","browser_download_url":"http://localhost:8080/app-sources.apk"}]},
+                              {"tag_name":"v1.7.0","draft":false,"prerelease":false,"assets":[{"name":"com.example.cbapp-1.7.0-arm64.apk","browser_download_url":"http://localhost:8080/cb.apk"}]}
+                            ]
+                        """.trimIndent()
+                    }
+                    path == "/api/v1/repos/org/codeberg-preonly/releases" -> {
+                        200 to """
+                            [
+                              {"tag_name":"v3.0-draft","draft":true,"prerelease":false,"assets":[{"name":"com.example.draft-3.0.apk","browser_download_url":"http://localhost:8080/draft.apk"}]},
+                              {"tag_name":"v2.0-beta1","draft":false,"prerelease":true,"assets":[{"name":"com.example.preonly-2.0.apk","browser_download_url":"http://localhost:8080/pre.apk"}]},
+                              {"tag_name":"v1.0-src","draft":false,"prerelease":false,"assets":[]}
+                            ]
+                        """.trimIndent()
+                    }
+                    path == "/repos/org/gh-fallback/releases/latest" -> 404 to "{}"
+                    path == "/repos/org/gh-fallback/releases" -> {
+                        capturedGitHubFallbackPerPage = req.url.queryParameter("per_page")
+                        200 to """
+                            [
+                              {"tag_name":"v1.3-debug","draft":false,"prerelease":false,"assets":[{"name":"app-debug-universal.apk","browser_download_url":"http://localhost:8080/d.apk"}]},
+                              {"tag_name":"v1.2-beta","draft":false,"prerelease":true,"assets":[{"name":"com.example.ghapp-1.2.apk","browser_download_url":"http://localhost:8080/gh.apk"}]}
+                            ]
+                        """.trimIndent()
+                    }
+                    else -> 404 to "{}"
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(code)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val glProbe = StarredReposManager.probeApkReleaseAndPackageIdForTest(
+            okHttpClient = client,
+            forge = StarredForge.GITLAB,
+            fullSlug = "group/app",
+            detectPackageId = true,
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertEquals("5", capturedGitLabPerPage)
+        assertTrue(glProbe.hasApkRelease)
+        assertEquals("v2.6.0", glProbe.latestTag)
+        assertEquals("com.example.gitlabapp", glProbe.detectedPackageId)
+
+        val cbStableProbe = StarredReposManager.probeApkReleaseAndPackageIdForTest(
+            okHttpClient = client,
+            forge = StarredForge.CODEBERG,
+            fullSlug = "org/codeberg-stable",
+            detectPackageId = true,
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertEquals("5", capturedCodebergLimit)
+        assertTrue(cbStableProbe.hasApkRelease)
+        assertEquals("v1.7.0", cbStableProbe.latestTag)
+        assertEquals("com.example.cbapp", cbStableProbe.detectedPackageId)
+
+        val cbPreOnlyProbe = StarredReposManager.probeApkReleaseAndPackageIdForTest(
+            okHttpClient = client,
+            forge = StarredForge.CODEBERG,
+            fullSlug = "org/codeberg-preonly",
+            detectPackageId = true,
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertTrue(cbPreOnlyProbe.hasApkRelease)
+        assertEquals("v2.0-beta1", cbPreOnlyProbe.latestTag)
+        assertEquals("com.example.preonly", cbPreOnlyProbe.detectedPackageId)
+
+        val ghFallbackProbe = StarredReposManager.probeApkReleaseAndPackageIdForTest(
+            okHttpClient = client,
+            forge = StarredForge.GITHUB,
+            fullSlug = "org/gh-fallback",
+            detectPackageId = true,
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertEquals("5", capturedGitHubFallbackPerPage)
+        assertTrue(ghFallbackProbe.hasApkRelease)
+        assertEquals("v1.2-beta", ghFallbackProbe.latestTag)
+        assertEquals("com.example.ghapp", ghFallbackProbe.detectedPackageId)
     }
 }
