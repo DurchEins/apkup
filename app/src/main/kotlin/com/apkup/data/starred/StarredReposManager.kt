@@ -89,8 +89,14 @@ object StarredReposManager {
     private const val MAX_PROBE_JSON_BYTES = 256 * 1024
     private const val MAX_SOURCE_TEXT_BYTES = 64 * 1024
     private const val DEFAULT_MAX_PAGES = 3
+    private const val RELEASE_PROBE_LIMIT = 5
     private val USERNAME_REGEX = Regex("^[A-Za-z0-9_.-]+$")
     private val APK_LINK_REGEX = Regex("""[^\s)"']+\.apk""", RegexOption.IGNORE_CASE)
+
+    internal data class ParsedStarredPage(
+        val items: List<StarredRepoItem>,
+        val rawCount: Int
+    )
 
     private val diagnosticGson by lazy {
         GsonBuilder()
@@ -241,7 +247,7 @@ object StarredReposManager {
                             errorMessage = "HTTP 401"
                         )
                     }
-                    if (response.code == 403 || response.code == 429) {
+                    if (isRateLimitResponse(forge, response)) {
                         SourceHealthTracker.recordError(
                             sourceName = forgeSourceName(forge),
                             message = "HTTP ${response.code} (${forge.displayName} starred API rate limit)",
@@ -252,6 +258,14 @@ object StarredReposManager {
                             usedToken = token.isNotEmpty(),
                             httpErrorCode = response.code,
                             errorMessage = "HTTP ${response.code}"
+                        )
+                    }
+                    if (response.code == 403) {
+                        return@withContext StarredFetchResult(
+                            forge = forge,
+                            usedToken = token.isNotEmpty(),
+                            httpErrorCode = 403,
+                            errorMessage = "HTTP 403"
                         )
                     }
                     if (response.code == 404) {
@@ -272,13 +286,9 @@ object StarredReposManager {
                     }
 
                     val bodyStr = response.body.byteStream().use { readUtf8Bounded(it, MAX_PAGE_BYTES) }
-                    val parsed = when (forge) {
-                        StarredForge.GITHUB -> parseGitHubStarredJson(bodyStr)
-                        StarredForge.GITLAB -> parseGitLabStarredJson(bodyStr)
-                        StarredForge.CODEBERG -> parseCodebergStarredJson(bodyStr)
-                    }
-                    collected.addAll(parsed)
-                    if (parsed.size < perPage) {
+                    val parsedPage = parseStarredPage(forge, bodyStr)
+                    collected.addAll(parsedPage.items)
+                    if (parsedPage.rawCount < perPage) {
                         val fdroidRepoIndex = buildFDroidRepoToPackageIndex(fdroidCacheDir)
                         return@withContext StarredFetchResult(
                             forge = forge,
@@ -380,6 +390,19 @@ object StarredReposManager {
         return builder.build()
     }
 
+    private fun isRateLimitResponse(forge: StarredForge, response: okhttp3.Response): Boolean {
+        if (response.code == 429) return true
+        if (response.code != 403) return false
+        val remainingHeader = when (forge) {
+            StarredForge.GITHUB -> response.header("x-ratelimit-remaining")
+            StarredForge.GITLAB -> response.header("RateLimit-Remaining")
+            StarredForge.CODEBERG -> response.header("X-RateLimit-Remaining")
+        }
+        val remaining = remainingHeader?.trim()?.toIntOrNull()
+        if (remaining != null && remaining <= 0) return true
+        return !response.header("Retry-After")?.trim().isNullOrEmpty()
+    }
+
     private fun recordForgeHeaders(forge: StarredForge, response: okhttp3.Response): Long {
         return when (forge) {
             StarredForge.GITHUB -> SourceHealthTracker.recordRateLimitHeaders(
@@ -409,65 +432,77 @@ object StarredReposManager {
         StarredForge.CODEBERG -> CodebergSource.name
     }
 
+    internal fun parseStarredPage(forge: StarredForge, rawJson: String): ParsedStarredPage = when (forge) {
+        StarredForge.GITHUB -> parseArrayStrict(forge, rawJson, ::mapGitHubStarredObject)
+        StarredForge.GITLAB -> parseArrayStrict(forge, rawJson, ::mapGitLabStarredObject)
+        StarredForge.CODEBERG -> parseArrayStrict(forge, rawJson, ::mapCodebergStarredObject)
+    }
+
     fun parseGitHubStarredJson(rawJson: String): List<StarredRepoItem> =
-        parseArray(rawJson) { obj ->
-            val slug = obj.safeString("full_name")
-            val segments = slug.split("/").filter { it.isNotBlank() }
-            if (segments.size != 2 || !RepoHostValidator.isValidRepoSlugSegments(segments)) return@parseArray null
-            val name = obj.safeString("name").ifBlank { segments.last() }
-            StarredRepoItem(
-                forge = StarredForge.GITHUB,
-                fullSlug = segments.joinToString("/"),
-                name = name,
-                description = obj.safeString("description"),
-                htmlUrl = obj.safeString("html_url"),
-                language = obj.safeString("language"),
-                topics = obj.safeStringList("topics"),
-                starsCount = obj.safeInt("stargazers_count"),
-                isArchived = obj.safeBoolean("archived")
-            )
-        }
+        parseArray(rawJson, ::mapGitHubStarredObject)
 
     fun parseGitLabStarredJson(rawJson: String): List<StarredRepoItem> =
-        parseArray(rawJson) { obj ->
-            val slug = obj.safeString("path_with_namespace")
-            val segments = slug.split("/").filter { it.isNotBlank() }
-            if (segments.size < 2 || !RepoHostValidator.isValidRepoSlugSegments(segments)) return@parseArray null
-            val name = obj.safeString("name").ifBlank { segments.last() }
-            val tagList = obj.safeStringList("tag_list").ifEmpty { obj.safeStringList("topics") }
-            StarredRepoItem(
-                forge = StarredForge.GITLAB,
-                fullSlug = segments.joinToString("/"),
-                name = name,
-                description = obj.safeString("description"),
-                htmlUrl = obj.safeString("web_url"),
-                language = obj.safeString("language"),
-                topics = tagList,
-                starsCount = obj.safeInt("star_count"),
-                isArchived = obj.safeBoolean("archived")
-            )
-        }
+        parseArray(rawJson, ::mapGitLabStarredObject)
 
     fun parseCodebergStarredJson(rawJson: String): List<StarredRepoItem> =
-        parseArray(rawJson) { obj ->
-            val slug = obj.safeString("full_name")
-            val segments = slug.split("/").filter { it.isNotBlank() }
-            if (segments.size != 2 || !RepoHostValidator.isValidRepoSlugSegments(segments)) return@parseArray null
-            val name = obj.safeString("name").ifBlank { segments.last() }
-            val lang = obj.safeString("language")
-            val topics = obj.safeStringList("topics")
-            StarredRepoItem(
-                forge = StarredForge.CODEBERG,
-                fullSlug = segments.joinToString("/"),
-                name = name,
-                description = obj.safeString("description"),
-                htmlUrl = obj.safeString("html_url"),
-                language = lang,
-                topics = topics,
-                starsCount = obj.safeInt("stars_count"),
-                isArchived = obj.safeBoolean("archived")
-            )
-        }
+        parseArray(rawJson, ::mapCodebergStarredObject)
+
+    private fun mapGitHubStarredObject(obj: JsonObject): StarredRepoItem? {
+        val slug = obj.safeString("full_name")
+        val segments = slug.split("/").filter { it.isNotBlank() }
+        if (segments.size != 2 || !RepoHostValidator.isValidRepoSlugSegments(segments)) return null
+        val name = obj.safeString("name").ifBlank { segments.last() }
+        return StarredRepoItem(
+            forge = StarredForge.GITHUB,
+            fullSlug = segments.joinToString("/"),
+            name = name,
+            description = obj.safeString("description"),
+            htmlUrl = obj.safeString("html_url"),
+            language = obj.safeString("language"),
+            topics = obj.safeStringList("topics"),
+            starsCount = obj.safeInt("stargazers_count"),
+            isArchived = obj.safeBoolean("archived")
+        )
+    }
+
+    private fun mapGitLabStarredObject(obj: JsonObject): StarredRepoItem? {
+        val slug = obj.safeString("path_with_namespace")
+        val segments = slug.split("/").filter { it.isNotBlank() }
+        if (segments.size < 2 || !RepoHostValidator.isValidRepoSlugSegments(segments)) return null
+        val name = obj.safeString("name").ifBlank { segments.last() }
+        val tagList = obj.safeStringList("tag_list").ifEmpty { obj.safeStringList("topics") }
+        return StarredRepoItem(
+            forge = StarredForge.GITLAB,
+            fullSlug = segments.joinToString("/"),
+            name = name,
+            description = obj.safeString("description"),
+            htmlUrl = obj.safeString("web_url"),
+            language = obj.safeString("language"),
+            topics = tagList,
+            starsCount = obj.safeInt("star_count"),
+            isArchived = obj.safeBoolean("archived")
+        )
+    }
+
+    private fun mapCodebergStarredObject(obj: JsonObject): StarredRepoItem? {
+        val slug = obj.safeString("full_name")
+        val segments = slug.split("/").filter { it.isNotBlank() }
+        if (segments.size != 2 || !RepoHostValidator.isValidRepoSlugSegments(segments)) return null
+        val name = obj.safeString("name").ifBlank { segments.last() }
+        val lang = obj.safeString("language")
+        val topics = obj.safeStringList("topics")
+        return StarredRepoItem(
+            forge = StarredForge.CODEBERG,
+            fullSlug = segments.joinToString("/"),
+            name = name,
+            description = obj.safeString("description"),
+            htmlUrl = obj.safeString("html_url"),
+            language = lang,
+            topics = topics,
+            starsCount = obj.safeInt("stars_count"),
+            isArchived = obj.safeBoolean("archived")
+        )
+    }
 
     fun matchStarredRepos(
         repos: List<StarredRepoItem>,
@@ -896,7 +931,7 @@ object StarredReposManager {
                     .addPathSegment(slugParts[0])
                     .addPathSegment(slugParts[1])
                     .addPathSegment("releases")
-                    .addQueryParameter("per_page", "1")
+                    .addQueryParameter("per_page", RELEASE_PROBE_LIMIT.toString())
                     .build()
             )
             StarredForge.GITLAB -> listOf(
@@ -904,7 +939,7 @@ object StarredReposManager {
                     .addPathSegments("api/v4/projects")
                     .addPathSegment(encodedGitLabProject)
                     .addPathSegment("releases")
-                    .addQueryParameter("per_page", "1")
+                    .addQueryParameter("per_page", RELEASE_PROBE_LIMIT.toString())
                     .build()
             )
             StarredForge.CODEBERG -> listOf(
@@ -913,70 +948,126 @@ object StarredReposManager {
                     .addPathSegment(slugParts[0])
                     .addPathSegment(slugParts[1])
                     .addPathSegment("releases")
-                    .addQueryParameter("limit", "1")
+                    .addQueryParameter("limit", RELEASE_PROBE_LIMIT.toString())
                     .build()
             )
         }
 
         val acceptHeader = if (forge == StarredForge.GITHUB) "application/vnd.github+json" else "application/json"
+        val forgeHost = baseUrl.host.lowercase(Locale.ROOT)
+        val allowLoopback = forgeHost == "localhost" || forgeHost == "127.0.0.1"
+        var fallbackPreReleaseProbe: ReleaseApkProbe? = null
+
         for (url in candidateUrls) {
             val req = newForgeApiRequest(forge, url, token, acceptHeader)
             okHttpClient.newCall(req).execute().use { resp ->
                 recordForgeHeaders(forge, resp)
                 if (resp.code == 404) return@use
-                if (!resp.isSuccessful) return ReleaseApkProbe(false, null, null, null)
+                if (!resp.isSuccessful) return fallbackPreReleaseProbe ?: ReleaseApkProbe(false, null, null, null)
                 val body = resp.body.byteStream().use { readUtf8Bounded(it, MAX_PROBE_JSON_BYTES) }
                 val el = runCatching { JsonParser.parseString(body) }.getOrNull()
-                    ?: return ReleaseApkProbe(false, null, null, null)
-                val relObj = when {
-                    el.isJsonObject -> el.asJsonObject
-                    el.isJsonArray && el.asJsonArray.size() > 0 && el.asJsonArray[0].isJsonObject ->
-                        el.asJsonArray[0].asJsonObject
-                    else -> null
-                } ?: continue
+                    ?: return fallbackPreReleaseProbe ?: ReleaseApkProbe(false, null, null, null)
+                val releaseObjects: List<JsonObject> = when {
+                    el.isJsonObject -> listOf(el.asJsonObject)
+                    el.isJsonArray -> el.asJsonArray.mapNotNull { entry ->
+                        entry?.takeIf { it.isJsonObject }?.asJsonObject
+                    }
+                    else -> emptyList()
+                }
+                if (releaseObjects.isEmpty()) return@use
 
-                val tag = relObj.safeString("tag_name").takeIf { it.isNotEmpty() }
-                val forgeHost = baseUrl.host.lowercase(Locale.ROOT)
-                val allowLoopback = forgeHost == "localhost" || forgeHost == "127.0.0.1"
-                if (forge == StarredForge.GITLAB) {
-                    val links = relObj.get("assets")?.takeIf { it.isJsonObject }
-                        ?.asJsonObject?.get("links")?.takeIf { it.isJsonArray }?.asJsonArray
-                    val linkApks = links?.mapNotNull { linkEl ->
-                        val lObj = linkEl.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
-                        val u = lObj.safeString("direct_asset_url").ifBlank { lObj.safeString("url") }
-                        val n = lObj.safeString("name")
-                        val isApk = n.endsWith(".apk", ignoreCase = true) || u.endsWith(".apk", ignoreCase = true) || APK_LINK_REGEX.containsMatchIn(u)
-                        if (isApk) {
-                            val safeUrl = u.takeIf { isSafeReleaseApkProbeUrl(it, forge, forgeHost, allowLoopback) }
-                            (n.ifBlank { u } to safeUrl)
-                        } else null
-                    }.orEmpty()
-                    val descApks = APK_LINK_REGEX.findAll(relObj.safeString("description")).map { link ->
-                        link.value to null // Never auto-probe arbitrary domains scraped from Markdown descriptions
-                    }.toList()
-                    val combined = linkApks + descApks
-                    val pkg = combined.firstNotNullOfOrNull { (label, _) -> extractPackageIdFromApkFilename(label) }
-                    val firstUrl = linkApks.firstNotNullOfOrNull { (_, dlUrl) -> dlUrl }
-                    return ReleaseApkProbe(combined.isNotEmpty(), tag, pkg, firstUrl)
-                } else {
-                    val assets = relObj.get("assets")?.takeIf { it.isJsonArray }?.asJsonArray
-                    val apkAssets = assets?.mapNotNull { assetEl ->
-                        val aObj = assetEl.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
-                        val name = aObj.safeString("name")
-                        if (!name.endsWith(".apk", ignoreCase = true)) return@mapNotNull null
-                        val dlUrl = aObj.safeString("browser_download_url")
-                            .takeIf { it.isNotEmpty() && isSafeReleaseApkProbeUrl(it, forge, forgeHost, allowLoopback) }
-                        name to dlUrl
-                    }.orEmpty()
-                    val pkg = apkAssets.firstNotNullOfOrNull { (name, _) -> extractPackageIdFromApkFilename(name) }
-                    val preferredUrl = apkAssets.firstOrNull { (name, dlUrl) ->
-                        dlUrl != null && (name.contains("universal", ignoreCase = true) || name.contains("arm64", ignoreCase = true))
-                    }?.second ?: apkAssets.firstNotNullOfOrNull { (_, dlUrl) -> dlUrl }
-                    return ReleaseApkProbe(apkAssets.isNotEmpty(), tag, pkg, preferredUrl)
+                for (relObj in releaseObjects) {
+                    if (relObj.safeBoolean("draft")) continue
+                    val probe = extractReleaseApkProbe(
+                        relObj = relObj,
+                        forge = forge,
+                        forgeHost = forgeHost,
+                        allowLoopback = allowLoopback
+                    )
+                    if (!probe.hasApk) continue
+                    val isPreRelease = relObj.safeBoolean("prerelease") ||
+                        (forge == StarredForge.GITLAB && relObj.safeBoolean("upcoming_release"))
+                    if (isPreRelease) {
+                        if (fallbackPreReleaseProbe == null) {
+                            fallbackPreReleaseProbe = probe
+                        }
+                        continue
+                    }
+                    return probe
                 }
             }
         }
-        return ReleaseApkProbe(false, null, null, null)
+        return fallbackPreReleaseProbe ?: ReleaseApkProbe(false, null, null, null)
+    }
+
+    private fun extractReleaseApkProbe(
+        relObj: JsonObject,
+        forge: StarredForge,
+        forgeHost: String,
+        allowLoopback: Boolean
+    ): ReleaseApkProbe {
+        val tag = relObj.safeString("tag_name").takeIf { it.isNotEmpty() }
+        if (forge == StarredForge.GITLAB) {
+            val links = relObj.get("assets")?.takeIf { it.isJsonObject }
+                ?.asJsonObject?.get("links")?.takeIf { it.isJsonArray }?.asJsonArray
+            val linkApks = links?.mapNotNull { linkEl ->
+                val lObj = linkEl.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                val u = lObj.safeString("direct_asset_url").ifBlank { lObj.safeString("url") }
+                val n = lObj.safeString("name")
+                val urlPath = u.substringBefore('?').substringBefore('#')
+                val nameHasApk = n.endsWith(".apk", ignoreCase = true)
+                val urlHasApk = urlPath.endsWith(".apk", ignoreCase = true)
+                val isInstallableApk = when {
+                    nameHasApk && !SourceAutoDiscoveryManager.isInstallableApkName(n) -> false
+                    urlHasApk && !SourceAutoDiscoveryManager.isInstallableApkName(urlPath) -> false
+                    nameHasApk || urlHasApk -> true
+                    else -> {
+                        val matchedLink = APK_LINK_REGEX.find(u)?.value
+                            ?.substringBefore('?')
+                            ?.substringBefore('#')
+                        matchedLink != null && SourceAutoDiscoveryManager.isInstallableApkName(matchedLink)
+                    }
+                }
+                if (isInstallableApk) {
+                    val safeUrl = u.takeIf { isSafeReleaseApkProbeUrl(it, forge, forgeHost, allowLoopback) }
+                    val label = n.takeIf { it.endsWith(".apk", ignoreCase = true) }
+                        ?: urlPath.substringAfterLast('/').ifBlank { n.ifBlank { u } }
+                    label to safeUrl
+                } else null
+            }.orEmpty()
+            val descApks = APK_LINK_REGEX.findAll(relObj.safeString("description"))
+                .map { it.value }
+                .filter { link ->
+                    SourceAutoDiscoveryManager.isInstallableApkName(
+                        link.substringBefore('?').substringBefore('#')
+                    )
+                }
+                .map { link ->
+                    link to null // Never auto-probe arbitrary domains scraped from Markdown descriptions
+                }
+                .toList()
+            val combined = linkApks + descApks
+            val pkg = combined.firstNotNullOfOrNull { (label, _) -> extractPackageIdFromApkFilename(label) }
+            val preferredUrl = linkApks.firstOrNull { (label, dlUrl) ->
+                dlUrl != null && (label.contains("universal", ignoreCase = true) || label.contains("arm64", ignoreCase = true))
+            }?.second ?: linkApks.firstNotNullOfOrNull { (_, dlUrl) -> dlUrl }
+            return ReleaseApkProbe(combined.isNotEmpty(), tag, pkg, preferredUrl)
+        } else {
+            val assets = relObj.get("assets")?.takeIf { it.isJsonArray }?.asJsonArray
+            val apkAssets = assets?.mapNotNull { assetEl ->
+                val aObj = assetEl.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                val name = aObj.safeString("name")
+                if (!SourceAutoDiscoveryManager.isInstallableApkName(name)) return@mapNotNull null
+                val dlUrl = aObj.safeString("browser_download_url")
+                    .takeIf { it.isNotEmpty() && isSafeReleaseApkProbeUrl(it, forge, forgeHost, allowLoopback) }
+                name to dlUrl
+            }.orEmpty()
+            val pkg = apkAssets.firstNotNullOfOrNull { (name, _) -> extractPackageIdFromApkFilename(name) }
+            val preferredUrl = apkAssets.firstOrNull { (name, dlUrl) ->
+                dlUrl != null && (name.contains("universal", ignoreCase = true) || name.contains("arm64", ignoreCase = true))
+            }?.second ?: apkAssets.firstNotNullOfOrNull { (_, dlUrl) -> dlUrl }
+            return ReleaseApkProbe(apkAssets.isNotEmpty(), tag, pkg, preferredUrl)
+        }
     }
 
     internal fun isSafeReleaseApkProbeUrl(
@@ -1128,6 +1219,31 @@ object StarredReposManager {
             )
         }
         return diagnosticGson.toJson(root)
+    }
+
+    private inline fun parseArrayStrict(
+        forge: StarredForge,
+        rawJson: String,
+        mapper: (JsonObject) -> StarredRepoItem?
+    ): ParsedStarredPage {
+        val trimmed = rawJson.trim()
+        if (trimmed.isEmpty()) {
+            throw IOException("Empty ${forge.displayName} starred response")
+        }
+        val el: JsonElement = try {
+            JsonParser.parseString(trimmed)
+        } catch (e: Exception) {
+            throw IOException("Invalid ${forge.displayName} starred JSON response", e)
+        }
+        if (!el.isJsonArray) {
+            throw IOException("Invalid ${forge.displayName} starred response (expected JSON array)")
+        }
+        val jsonArray = el.asJsonArray
+        val items = jsonArray.mapNotNull { entry ->
+            if (!entry.isJsonObject) return@mapNotNull null
+            mapper(entry.asJsonObject)
+        }
+        return ParsedStarredPage(items = items, rawCount = jsonArray.size())
     }
 
     private inline fun parseArray(
