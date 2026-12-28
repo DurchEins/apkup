@@ -138,4 +138,71 @@ class SourcePriorityAndPinningTest {
         assertEquals(SourcePriorityKeys.CUSTOM_FDROID, SourcePriorityKeys.fromSource(CustomFDroidSource))
         assertEquals(SourcePriorityKeys.CODEBERG, SourcePriorityKeys.fromSource(CodebergSource))
     }
+
+    @Test
+    fun `pinned FDROID and CUSTOM_FDROID win over higher versionCode from another F-Droid repo`() {
+        val pkg = "org.schabi.newpipe"
+        val newPipeSource = Source("NewPipe Repo", R.drawable.ic_izzy)
+        val fdroidCandidate = fakeUpdate(pkg = pkg, source = FDroidSource, versionCode = 995L, origin = InstallOrigin.FDROID)
+        val newPipeCandidate = fakeUpdate(pkg = pkg, source = newPipeSource, versionCode = 998L, origin = InstallOrigin.FDROID)
+        val flatMultiRepoResult = SourceUpdateResult(
+            updates = listOf(fdroidCandidate, newPipeCandidate),
+            successfulRequests = 2,
+            failedRequests = 0
+        )
+
+        val fdroidPinned = combineSourceResults(
+            results = listOf(flatMultiRepoResult),
+            packageName = AppUpdate::packageName,
+            versionCode = AppUpdate::versionCode,
+            sourcePriority = { computeUpdateSourcePriority(it, pinnedSources = mapOf(pkg to SourcePriorityKeys.FDROID)) }
+        )
+        assertEquals(1, fdroidPinned.updates.size)
+        assertEquals(FDroidSource, fdroidPinned.updates.single().source)
+        assertEquals(995L, fdroidPinned.updates.single().versionCode)
+
+        val fdroidHigher = fakeUpdate(pkg = pkg, source = FDroidSource, versionCode = 1005L, origin = InstallOrigin.FDROID)
+        val customPinned = combineSourceResults(
+            results = listOf(SourceUpdateResult(listOf(fdroidHigher, newPipeCandidate), successfulRequests = 2, failedRequests = 0)),
+            packageName = AppUpdate::packageName,
+            versionCode = AppUpdate::versionCode,
+            sourcePriority = { computeUpdateSourcePriority(it, pinnedSources = mapOf(pkg to SourcePriorityKeys.CUSTOM_FDROID)) }
+        )
+        assertEquals(1, customPinned.updates.size)
+        assertEquals(newPipeSource, customPinned.updates.single().source)
+        assertEquals(998L, customPinned.updates.single().versionCode)
+    }
+
+    @Test
+    fun `flat multi-repo F-Droid candidates and external store source are all preserved in deterministic priority order`() {
+        val pkg = "org.schabi.newpipe"
+        val newPipeSource = Source("NewPipe Repo", R.drawable.ic_izzy)
+        val fdroidCandidate = fakeUpdate(pkg = pkg, source = FDroidSource, versionCode = 995L, origin = InstallOrigin.SYSTEM)
+        val newPipeCandidate = fakeUpdate(pkg = pkg, source = newPipeSource, versionCode = 998L, origin = InstallOrigin.SYSTEM)
+        val playCandidate = fakeUpdate(pkg = pkg, source = PlaySource, versionCode = 998L, origin = InstallOrigin.SYSTEM)
+
+        val prioritySelector: (AppUpdate) -> Int = { computeUpdateSourcePriority(it) }
+        val results = listOf(
+            SourceUpdateResult(listOf(fdroidCandidate, newPipeCandidate), successfulRequests = 2, failedRequests = 0),
+            SourceUpdateResult(listOf(playCandidate), successfulRequests = 1, failedRequests = 0)
+        )
+        val combined = combineSourceResults(
+            results = results,
+            packageName = AppUpdate::packageName,
+            versionCode = AppUpdate::versionCode,
+            sourcePriority = prioritySelector
+        )
+        val enriched = enrichWithSourceAlternatives(
+            primaryUpdates = combined.updates,
+            allCandidates = results.flatMap { it.updates },
+            sourcePriority = prioritySelector
+        )
+
+        assertEquals(1, enriched.size)
+        assertEquals(PlaySource, enriched.single().source)
+        assertEquals(
+            listOf(PlaySource, FDroidSource, newPipeSource),
+            enriched.single().alternativeUpdates.map { it.source }
+        )
+    }
 }
