@@ -345,13 +345,15 @@ class DownloadCoordinator(
             ?: if (resolvedUpdateId != 0) trackedFailures["id:$resolvedUpdateId"] else null
 
         val normalizedStatus = status.trim().uppercase(java.util.Locale.ROOT).ifBlank { "FAILED" }
+        val normalizedMessage = message?.trim()?.takeIf { it.isNotEmpty() }
         val technicalDetail = "AUTOMATION_STATUS: $normalizedStatus"
         val resolvedReason = reason ?: run {
-            val derived = com.apkup.data.ui.resolveAutomationFailureReason(normalizedStatus, message)
-            if (derived == InstallFailureReason.GENERIC &&
-                existing != null &&
-                existing.failure.technicalDetail == technicalDetail
-            ) {
+            val derived = com.apkup.data.ui.resolveAutomationFailureReason(normalizedStatus, normalizedMessage)
+            val preserveExisting = existing != null &&
+                existing.failure.technicalDetail == technicalDetail &&
+                existing.failure.reason != InstallFailureReason.GENERIC &&
+                (derived == InstallFailureReason.GENERIC || existing.failure.userMessage == normalizedMessage)
+            if (preserveExisting) {
                 existing.failure.reason
             } else {
                 derived
@@ -362,7 +364,7 @@ class DownloadCoordinator(
             ?: existing?.failure?.appName.orEmpty()
         val resolvedSource = update?.source?.name?.trim()?.takeIf { it.isNotEmpty() }
             ?: existing?.failure?.sourceName.orEmpty()
-        val resolvedUserMessage = message?.trim()?.takeIf { it.isNotEmpty() }
+        val resolvedUserMessage = normalizedMessage
             ?: runCatching { stringer.get(resolveFailureGuidanceRes(resolvedReason)) }
                 .getOrNull()
                 ?.takeIf { it.isNotBlank() }

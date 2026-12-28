@@ -413,6 +413,8 @@ internal fun resolveAutomationFailureReason(
 		msg.contains("install unknown apps", ignoreCase = true) ||
 			msg.contains("REQUEST_INSTALL_PACKAGES", ignoreCase = true) ||
 			msg.contains("lacks permission", ignoreCase = true) -> InstallFailureReason.INSTALL_PERMISSION_REQUIRED
+		msg.contains("not a valid upgrade", ignoreCase = true) ||
+			msg.contains("downgrade", ignoreCase = true) -> InstallFailureReason.VERSION_DOWNGRADE
 		normalizedStatus == "INVALID_ARGUMENT" -> InstallFailureReason.INVALID_PACKAGE
 		normalizedStatus == "DENIED" -> InstallFailureReason.INSTALL_BLOCKED
 		normalizedStatus == "NOT_FOUND" -> InstallFailureReason.GENERIC

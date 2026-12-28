@@ -581,4 +581,34 @@ class StatefulPersistentFailureDetailsTest {
         assertTrue(vm.hasCompletedOnboardingFlow.value)
         assertEquals("com.example.pending", vm.pendingOpenFailureDetailsRequest.value?.packageName)
     }
+
+    @Test
+    fun `recordAutomationFailure preserves VERSION_DOWNGRADE when worker re-reports INVALID_ARGUMENT`() {
+        val ctx = createFakeContext("downgrade_preserve")
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val coordinator = createCoordinator(ctx, prefs)
+        val msg = "Cached candidate for com.example.app is not a valid upgrade."
+
+        coordinator.recordAutomationFailure(
+            packageName = "com.example.app",
+            appName = "Example App",
+            status = "INVALID_ARGUMENT",
+            message = msg,
+            reason = InstallFailureReason.VERSION_DOWNGRADE
+        )
+
+        // Simulate AutomationInstallWorker catching InvalidArgument and re-reporting with reason = null
+        coordinator.recordAutomationFailure(
+            packageName = "com.example.app",
+            appName = null,
+            status = "INVALID_ARGUMENT",
+            message = msg,
+            reason = null
+        )
+
+        val recorded = coordinator.failedUpdatesFlow.value["com.example.app"]?.failure
+        assertNotNull(recorded)
+        assertEquals(InstallFailureReason.VERSION_DOWNGRADE, recorded?.reason)
+        assertEquals("Example App", recorded?.appName)
+    }
 }
