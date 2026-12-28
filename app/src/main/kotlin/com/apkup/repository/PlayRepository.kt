@@ -14,11 +14,14 @@ import com.apkup.data.ui.cleanChangelogText
 import com.apkup.data.ui.filterNewerCandidates
 import com.apkup.data.ui.getPackageNames
 import com.apkup.data.ui.isMeaningfulVersionUpgrade
+import com.apkup.data.ui.normalizeVersionString
 import com.apkup.prefs.Prefs
 import com.apkup.prefs.StoredPlaySession
+import com.apkup.util.AppJournal
 import com.apkup.util.play.NativeDeviceInfoProvider
 import com.apkup.util.play.PlayHttpClient
 import com.apkup.util.play.PlayStatusContext
+import com.apkup.util.play.PlayStoreRegion
 import com.aurora.gplayapi.PlayClient
 import com.aurora.gplayapi.PlayException
 import com.aurora.gplayapi.device.DeviceProfile
@@ -58,7 +61,9 @@ class PlayRepository(
     private val playSessionsOverride: PlaySessions? = null,
     private val invalidateSessionOverride: (() -> Unit)? = null,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
-    private val activeLocaleProvider: () -> Locale = { resolveActivePlayStoreLocale() },
+    private val activeLocaleProvider: () -> Locale = {
+        resolveActivePlayStoreLocale(regionOverride = prefs.playStoreRegion.get())
+    },
     private val deviceProfileOverride: DeviceProfile? = null
 ) {
     companion object {
@@ -286,8 +291,15 @@ class PlayRepository(
 
             phase = "authentication"
             val authStartedAt = SystemClock.elapsedRealtime()
-            withContext(flowStatusContext) {
+            val activeSession = withContext(flowStatusContext) {
                 auth()
+            }
+            val activeSessionLocale = resolveActivePlayStoreLocale(activeSession.locale)
+            val activeRegionCode = activeSessionLocale.country.ifBlank { "US" }
+            val activeRegionMode = if (PlayStoreRegion.normalizeRegionCode(prefs.playStoreRegion.get()).isNotEmpty()) {
+                "manual"
+            } else {
+                "auto"
             }
             val authDuration = SystemClock.elapsedRealtime() - authStartedAt
             Log.i("PlayRepository", "Authentication stage completed in ${authDuration} ms.")
@@ -370,32 +382,23 @@ class PlayRepository(
             )
             phase = "update processing"
             val processingStartedAt = SystemClock.elapsedRealtime()
-            val installedByPackage = apps.associateBy { it.packageName }
-            val installedVersions = apps.associate { it.packageName to it.versionCode }
-            val newerApps = filterNewerCandidates(
-                details,
-                installedVersions,
-                packageName = { it.packageName },
-                versionCode = { it.versionCode }
+            val summary = filterAndRecordPlayUpdates(
+                apps = apps,
+                details = details,
+                activeLocale = activeSessionLocale,
+                regionMode = activeRegionMode,
+                getInstallFiles = ::getInstallFiles
             )
-            val updates = newerApps
-                .map {
-                    val installed = installedByPackage.getValue(it.packageName)
-                    it.toAppUpdate(
-                        getInstallFiles = ::getInstallFiles,
-                        oldVersion = installed.version,
-                        oldVersionCode = installed.versionCode,
-                        installOrigin = installed.installOrigin,
-                        installerPackageName = installed.installerPackageName
-                    )
-                }
-                .filter { it.isMeaningfulVersionUpgrade() }
+            val updates = summary.updates
             if (BuildConfig.DEBUG) {
                 Log.d(
                     "PlayRepository",
                     "Checked ${packageNames.size} distinct package ID(s) in " +
                         "${requestResult.successfulRequests + requestResult.failedRequests} batch(es); " +
                         "${details.size} detail(s), ${updates.size} update(s); " +
+                        "region=$activeRegionCode($activeRegionMode), locale=${activeSessionLocale.toLanguageTag()}, " +
+                        "sameVersionNameAccepted=${summary.sameVersionNameAccepted}, " +
+                        "droppedVersionCode=${summary.droppedVersionCode}, droppedVersionUpgrade=${summary.droppedVersionUpgrade}, " +
                         "${requestResult.failedRequests} failed batch(es), auth ${authDuration} ms, request ${requestDuration} ms, " +
                         "processing ${SystemClock.elapsedRealtime() - processingStartedAt} ms"
                 )
@@ -783,13 +786,26 @@ internal fun describeStoredAuthJsonFailure(exception: JsonParseException): Strin
  * Normalizes the Google Play session locale to the active device/app [Locale] (`F-15`),
  * ensuring country fallback when a language-only locale is configured.
  */
-internal fun resolveActivePlayStoreLocale(locale: Locale = Locale.getDefault()): Locale = when {
-    locale.language.isBlank() -> Locale.US
-    locale.country.isNotBlank() -> locale
-    else -> Locale.Builder()
-        .setLanguage(locale.language)
-        .setRegion(defaultCountryForLanguage(locale.language))
-        .build()
+internal fun resolveActivePlayStoreLocale(
+    locale: Locale = Locale.getDefault(),
+    regionOverride: String = ""
+): Locale {
+    val normalizedOverride = PlayStoreRegion.normalizeRegionCode(regionOverride)
+    if (normalizedOverride.isNotEmpty()) {
+        val language = locale.language.takeIf { it.isNotBlank() } ?: "en"
+        return Locale.Builder()
+            .setLanguage(language)
+            .setRegion(normalizedOverride)
+            .build()
+    }
+    return when {
+        locale.language.isBlank() -> Locale.US
+        locale.country.isNotBlank() -> locale
+        else -> Locale.Builder()
+            .setLanguage(locale.language)
+            .setRegion(defaultCountryForLanguage(locale.language))
+            .build()
+    }
 }
 
 private fun defaultCountryForLanguage(language: String): String = when (language.lowercase(Locale.ROOT)) {
@@ -797,11 +813,20 @@ private fun defaultCountryForLanguage(language: String): String = when (language
     "en" -> "US"
     "es" -> "ES"
     "fr" -> "FR"
-    "pt" -> "BR"
+    "hi" -> "IN"
+    "id" -> "ID"
     "it" -> "IT"
-    "ru" -> "RU"
-    "zh" -> "CN"
     "ja" -> "JP"
+    "ko" -> "KR"
+    "nl" -> "NL"
+    "pl" -> "PL"
+    "pt" -> "BR"
+    "ru" -> "RU"
+    "th" -> "TH"
+    "tr" -> "TR"
+    "uk" -> "UA"
+    "vi" -> "VN"
+    "zh" -> "CN"
     else -> "US"
 }
 
@@ -827,3 +852,76 @@ fun App.toAppUpdate(
     installOrigin = installOrigin,
     installerPackageName = installerPackageName
 )
+
+internal data class PlayFilterSummary(
+    val updates: List<AppUpdate>,
+    val droppedVersionCode: Int,
+    val droppedVersionUpgrade: Int,
+    val sameVersionNameAccepted: Int,
+    val droppedPackages: List<String>
+)
+
+internal fun filterAndRecordPlayUpdates(
+    apps: List<AppInstalled>,
+    details: List<App>,
+    activeLocale: Locale,
+    regionMode: String,
+    getInstallFiles: (App) -> List<AppFile>,
+    recordJournal: (tag: String, message: String) -> Unit = AppJournal::record
+): PlayFilterSummary {
+    val normalizedLocale = resolveActivePlayStoreLocale(activeLocale)
+    val regionCode = normalizedLocale.country.ifBlank { "US" }
+    val requestedCount = apps.getPackageNames().size
+    val installedByPackage = apps.associateBy { it.packageName }
+    val installedVersions = apps.associate { it.packageName to it.versionCode }
+    val newerApps = filterNewerCandidates(
+        details,
+        installedVersions,
+        packageName = { it.packageName },
+        versionCode = { it.versionCode }
+    )
+    val droppedVersionCode = (details.size - newerApps.size).coerceAtLeast(0)
+    val mappedCandidates = newerApps.map {
+        val installed = installedByPackage.getValue(it.packageName)
+        it.toAppUpdate(
+            getInstallFiles = getInstallFiles,
+            oldVersion = installed.version,
+            oldVersionCode = installed.versionCode,
+            installOrigin = installed.installOrigin,
+            installerPackageName = installed.installerPackageName
+        )
+    }
+    val (updates, droppedVersionUpgradeList) = mappedCandidates.partition { it.isMeaningfulVersionUpgrade() }
+    val sameVersionNameAccepted = updates.count { candidate ->
+        candidate.oldVersionCode > 0L &&
+            normalizeVersionString(candidate.oldVersion).isNotEmpty() &&
+            normalizeVersionString(candidate.oldVersion).equals(
+                normalizeVersionString(candidate.version),
+                ignoreCase = true
+            )
+    }
+    val droppedPackages = droppedVersionUpgradeList
+        .map { it.packageName }
+        .distinct()
+        .take(5)
+    val sampleSuffix = if (droppedPackages.isNotEmpty()) {
+        ", droppedPackages=[${droppedPackages.joinToString(", ")}]"
+    } else {
+        ""
+    }
+    recordJournal(
+        "Updates",
+        "Google Play filter summary: region=$regionCode($regionMode), " +
+            "locale=${normalizedLocale.toLanguageTag()}, " +
+            "requested=$requestedCount, responses=${details.size}, accepted=${updates.size}, " +
+            "sameVersionNameAccepted=$sameVersionNameAccepted, " +
+            "dropped(versionCode=$droppedVersionCode, versionUpgrade=${droppedVersionUpgradeList.size})$sampleSuffix"
+    )
+    return PlayFilterSummary(
+        updates = updates,
+        droppedVersionCode = droppedVersionCode,
+        droppedVersionUpgrade = droppedVersionUpgradeList.size,
+        sameVersionNameAccepted = sameVersionNameAccepted,
+        droppedPackages = droppedPackages
+    )
+}

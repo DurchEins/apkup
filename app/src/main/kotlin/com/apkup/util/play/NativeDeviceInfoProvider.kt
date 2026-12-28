@@ -123,6 +123,7 @@ class NativeDeviceInfoProvider(context: Context) : ContextWrapper(context) {
             activeLocale: Locale = Locale.getDefault()
         ): Properties {
             val normalizedLocale = resolveActivePlayStoreLocale(activeLocale)
+            val regionProfile = PlayStoreRegion.profileForCountry(normalizedLocale.country)
             val localeCode = normalizedLocale.toLanguageTag().replace('-', '_').ifBlank { "en_US" }
             val localesCsv = listOf(localeCode, "en_US").distinct().joinToString(",")
             return Properties().apply {
@@ -163,9 +164,9 @@ class NativeDeviceInfoProvider(context: Context) : ContextWrapper(context) {
                 setProperty("Vending.version", "82201710")
                 setProperty("Vending.versionString", "22.0.17-21 [0] [PR] 332555730")
                 setProperty("Roaming", "mobile-notroaming")
-                setProperty("TimeZone", "UTC")
-                setProperty("CellOperator", "310")
-                setProperty("SimOperator", "38")
+                setProperty("TimeZone", regionProfile.timeZone)
+                setProperty("CellOperator", regionProfile.cellOperator)
+                setProperty("SimOperator", regionProfile.simOperator)
             }
         }
     }

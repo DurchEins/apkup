@@ -48,7 +48,8 @@ internal fun isVerifiableVersionUpgrade(
 	installedVersion: String,
 	availableVersion: String,
 	installedVersionCode: Long,
-	availableVersionCode: Long
+	availableVersionCode: Long,
+	allowSameVersionName: Boolean = false
 ): Boolean {
 	if (installedVersionCode == -1L) return availableVersionCode > 0L && normalizeVersionString(availableVersion).isNotEmpty()
 	if (availableVersionCode <= 0L || installedVersionCode <= 0L) return false
@@ -58,7 +59,7 @@ internal fun isVerifiableVersionUpgrade(
 	val normalizedInstalled = normalizeVersionString(installedVersion)
 	if (normalizedInstalled.isNotEmpty()) {
 		if (normalizedInstalled.equals(normalizedAvailable, ignoreCase = true)) {
-			return false
+			return allowSameVersionName
 		}
 		// Reject semantic downgrades and prerelease-over-stable downgrades even if versionCode is higher
 		if (com.apkup.data.repomapping.ReleaseAssetFilter.isNewer(availableVersion, installedVersion)) {
@@ -72,7 +73,8 @@ fun AppUpdate.isMeaningfulVersionUpgrade(): Boolean = isVerifiableVersionUpgrade
 	installedVersion = oldVersion,
 	availableVersion = version,
 	installedVersionCode = oldVersionCode,
-	availableVersionCode = versionCode
+	availableVersionCode = versionCode,
+	allowSameVersionName = source == PlaySource
 )
 
 fun AppUpdate.isWatchedApp(): Boolean = oldVersionCode < 0L

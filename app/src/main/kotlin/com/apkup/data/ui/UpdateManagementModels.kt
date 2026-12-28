@@ -127,6 +127,7 @@ data class ApkUpBackupConfig(
     val useApkMirror: Boolean? = true,
     val directApkMirrorDownloads: Boolean? = true,
     val usePlay: Boolean? = true,
+    val playStoreRegion: String? = null,
     val useIzzyOnDroid: Boolean? = true,
     val useGitHub: Boolean? = true,
     val useGitLab: Boolean? = true,
