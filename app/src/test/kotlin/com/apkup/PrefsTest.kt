@@ -90,6 +90,18 @@ class PrefsTest {
     }
 
     @Test
+    fun notificationPermissionRequestedFlagDefaultsToFalseAndPersists() {
+        val storage = InMemoryPrefsBackend()
+        val firstRunPrefs = Prefs(storage)
+
+        assertFalse(firstRunPrefs.hasRequestedNotificationPermission.get())
+        firstRunPrefs.hasRequestedNotificationPermission.put(true)
+
+        val reopenedPrefs = Prefs(storage)
+        assertTrue(reopenedPrefs.hasRequestedNotificationPermission.get())
+    }
+
+    @Test
     fun clearIncompatibleVersionAndClearAllIncompatibleVersionsUpdateStorageAndCache() {
         val storage = InMemoryPrefsBackend()
         val prefs = Prefs(storage)

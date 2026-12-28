@@ -455,6 +455,10 @@
     <string name="warning_notifications_title">Notifications disabled</string>
     <string name="warning_notifications_subtitle">No alerts for new app updates</string>
     <string name="warning_action_enable">Enable</string>
+    <string name="notification_permission_blocked_title">Notifications are blocked</string>
+    <string name="notification_permission_blocked_automation_desc">Background checks are active, but Android is blocking update alerts. Enable notifications in system settings.</string>
+    <string name="notification_permission_blocked_updates_snack">Notifications are blocked — update progress and results won\'t appear.</string>
+    <string name="notification_permission_open_settings">Open settings</string>
     <string name="warning_battery_title">Battery optimization active</string>
     <string name="warning_battery_subtitle">Background checks may be delayed</string>
     <string name="warning_action_exempt">Exempt</string>

@@ -286,6 +286,10 @@
     <string name="permission_install_restricted_settings_hint">Hinweis ab Android 13: Falls der Schalter ausgegraut ist, öffne die App-Info, tippe oben rechts auf das ⋮-Menü und wähle „Eingeschränkte Einstellungen zulassen“.</string>
     <string name="permission_open_app_info_button">App-Info öffnen</string>
     <string name="permission_open_settings_failed">Systemeinstellungen konnten auf diesem Gerät nicht geöffnet werden.</string>
+    <string name="notification_permission_blocked_title">Benachrichtigungen sind blockiert</string>
+    <string name="notification_permission_blocked_automation_desc">Hintergrund-Checks sind aktiv, aber Android blockiert Update-Hinweise. Aktiviere Benachrichtigungen in den Systemeinstellungen.</string>
+    <string name="notification_permission_blocked_updates_snack">Benachrichtigungen sind blockiert — Update-Fortschritt und Ergebnisse werden nicht angezeigt.</string>
+    <string name="notification_permission_open_settings">Einstellungen öffnen</string>
 
     <!-- Foreground Download & Install Worker -->
     <string name="notification_channel_downloads">Downloads &amp; Installationen</string>

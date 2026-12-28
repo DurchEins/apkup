@@ -745,6 +745,18 @@ fun Settings(
 			}
 		}
 
+		val openSettingsFailedText = stringResource(R.string.permission_open_settings_failed)
+		val openNotificationSettings: () -> Unit = remember(context, openSettingsFailedText) {
+			{
+				if (!SessionInstaller.openNotificationSettings(context)) {
+					viewModel.notifyTextSnack(
+						openSettingsFailedText,
+						com.apkup.data.snack.SnackVisualType.ERROR
+					)
+				}
+			}
+		}
+
 		val badger = koinInject<Badger>()
 		val resources = LocalResources.current
 		val activeIssues = remember(
@@ -770,6 +782,7 @@ fun Settings(
 				rootEnabled = rootEnabled,
 				rootAvailable = rootAvailable,
 				onOpenBatterySettings = openBatterySettings,
+				onOpenNotificationSettings = openNotificationSettings,
 				onOpenShizukuSetup = { viewModel.openShizukuSetupSheet() },
 				onRefreshRootStatus = { viewModel.refreshRootStatus() }
 			)
@@ -890,6 +903,7 @@ fun Settings(
 				hasUsageStatsPermission = hasUsageStatsPermission,
 				showUsageRestrictedHelp = showUsageRestrictedHelp,
 				openBatterySettings = openBatterySettings,
+				openNotificationSettings = openNotificationSettings,
 				onOpenUsageAccessSettings = {
 					pendingUsageAccessReturn = true
 					UsageStatsPermissionHelper.openUsageAccessSettings(context)
@@ -1073,24 +1087,6 @@ fun Settings(
 }
 }
 
-private fun openAppNotificationSettings(context: Context) {
-	runCatching {
-		val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-			putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-			addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-		}
-		context.startActivity(intent)
-	}.onFailure {
-		runCatching {
-			val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-				data = "package:${context.packageName}".toUri()
-				addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-			}
-			context.startActivity(intent)
-		}
-	}
-}
-
 private fun openInstallUnknownAppsSettings(context: Context) {
 	runCatching {
 		val intent = Intent(
@@ -1121,6 +1117,7 @@ private fun buildActiveSetupWarnings(
 	rootEnabled: Boolean,
 	rootAvailable: Boolean?,
 	onOpenBatterySettings: () -> Unit,
+	onOpenNotificationSettings: () -> Unit,
 	onOpenShizukuSetup: () -> Unit,
 	onRefreshRootStatus: () -> Unit
 ): List<SetupWarningItem> {
@@ -1145,7 +1142,7 @@ private fun buildActiveSetupWarnings(
 				subtitle = resources.getString(R.string.warning_notifications_subtitle),
 				shortName = resources.getString(R.string.settings_notifications),
 				actionText = resources.getString(R.string.warning_action_enable),
-				onClick = { openAppNotificationSettings(context) }
+				onClick = onOpenNotificationSettings
 			)
 		)
 	}
@@ -2228,6 +2225,7 @@ private fun SettingsAdvancedSection(
 	hasUsageStatsPermission: Boolean,
 	showUsageRestrictedHelp: Boolean,
 	openBatterySettings: () -> Unit,
+	openNotificationSettings: () -> Unit,
 	onOpenUsageAccessSettings: () -> Unit,
 	onOpenAppDetailsSettings: () -> Unit,
 	customDownloadFolderUri: String,
@@ -2381,6 +2379,7 @@ private fun SettingsAdvancedSection(
 						hasUsageStatsPermission = hasUsageStatsPermission,
 						showUsageRestrictedHelp = showUsageRestrictedHelp,
 						openBatterySettings = openBatterySettings,
+						openNotificationSettings = openNotificationSettings,
 						onOpenUsageAccessSettings = onOpenUsageAccessSettings,
 						onOpenAppDetailsSettings = onOpenAppDetailsSettings
 					)
@@ -2435,6 +2434,7 @@ private fun SettingsAdvancedPermissionsBlock(
 	hasUsageStatsPermission: Boolean,
 	showUsageRestrictedHelp: Boolean,
 	openBatterySettings: () -> Unit,
+	openNotificationSettings: () -> Unit,
 	onOpenUsageAccessSettings: () -> Unit,
 	onOpenAppDetailsSettings: () -> Unit
 ) {
@@ -2562,7 +2562,7 @@ private fun SettingsAdvancedPermissionsBlock(
 						if (areNotificationsEnabled) R.string.settings_status_active
 						else R.string.settings_status_disabled
 					),
-					onClick = { openAppNotificationSettings(context) }
+					onClick = openNotificationSettings
 				)
 				PermissionSettingItem(
 					title = stringResource(R.string.settings_install_unknown_apps),
@@ -4355,7 +4355,14 @@ private fun SettingsPrimaryOverlaySheets(
 	}
 
 	if (showAutomationSheet) {
-		val bgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+		val notificationCoordinator = com.apkup.ui.component.rememberNotificationPermissionCoordinator(
+			onSettingsLaunchFailed = {
+				viewModel.notifyTextSnack(
+					openSettingsFailedText,
+					com.apkup.data.snack.SnackVisualType.ERROR
+				)
+			}
+		)
 		val bgChecksEnabled = remember(configRefreshKey) { viewModel.getBackgroundChecksEnabled() }
 		val intervalHours = remember(configRefreshKey) { viewModel.getBackgroundCheckIntervalHours() }
 		val windowEnabled = remember(configRefreshKey) { viewModel.getAutoUpdateWindowEnabled() }
@@ -4374,6 +4381,8 @@ private fun SettingsPrimaryOverlaySheets(
 			selectedTabIndex = automationTabIndex,
 			onSelectTabIndex = onAutomationTabIndexChange,
 			bgChecksEnabled = bgChecksEnabled,
+			showNotificationBlockedWarning = bgChecksEnabled && notificationCoordinator.isPermanentlyDenied,
+			onOpenNotificationSettings = { notificationCoordinator.openNotificationSettings() },
 			intervalHours = intervalHours,
 			windowEnabled = windowEnabled,
 			windowMode = windowMode,
@@ -4391,21 +4400,16 @@ private fun SettingsPrimaryOverlaySheets(
 			autoInstallChargingOnly = autoInstallChargingOnly,
 			autoUpdateDeferMode = autoUpdateDeferMode,
 			onApplyPreset = { preset ->
-				if ((preset == AutomationPreset.BALANCED || preset == AutomationPreset.FULL_AUTO) &&
-					Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-					!NotificationManagerCompat.from(context).areNotificationsEnabled()
-				) {
-					runCatching { bgLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+				if (preset == AutomationPreset.BALANCED || preset == AutomationPreset.FULL_AUTO) {
+					notificationCoordinator.requestPermission()
 				}
 				viewModel.applyAutomationPreset(preset) { onRefreshConfig() }
 			},
 			onToggleBackgroundChecks = { enabled ->
-				if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-					!NotificationManagerCompat.from(context).areNotificationsEnabled()
-				) {
-					runCatching { bgLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+				if (enabled) {
+					notificationCoordinator.requestPermission()
 				}
-				viewModel.setBackgroundChecksEnabled(enabled, bgLauncher)
+				viewModel.setBackgroundChecksEnabled(enabled)
 				onRefreshConfig()
 			},
 			onSelectIntervalHours = { hours ->
@@ -6700,6 +6704,8 @@ private fun AutomationAndInstallBottomSheet(
 	selectedTabIndex: Int,
 	onSelectTabIndex: (Int) -> Unit,
 	bgChecksEnabled: Boolean,
+	showNotificationBlockedWarning: Boolean = false,
+	onOpenNotificationSettings: () -> Unit = {},
 	intervalHours: Int,
 	windowEnabled: Boolean,
 	windowMode: String,
@@ -6844,6 +6850,44 @@ private fun AutomationAndInstallBottomSheet(
 						color = MaterialTheme.colorScheme.onPrimaryContainer,
 						modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
 					)
+				}
+			}
+
+			if (showNotificationBlockedWarning) {
+				Surface(
+					shape = RoundedCornerShape(14.dp),
+					color = MaterialTheme.colorScheme.errorContainer,
+					modifier = Modifier.fillMaxWidth()
+				) {
+					Column(
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(12.dp),
+						verticalArrangement = Arrangement.spacedBy(8.dp)
+					) {
+						Text(
+							text = stringResource(R.string.notification_permission_blocked_title),
+							style = MaterialTheme.typography.labelLarge,
+							fontWeight = FontWeight.SemiBold,
+							color = MaterialTheme.colorScheme.onErrorContainer
+						)
+						Text(
+							text = stringResource(R.string.notification_permission_blocked_automation_desc),
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onErrorContainer
+						)
+						OutlinedButton(
+							onClick = onOpenNotificationSettings,
+							shape = CircleShape,
+							modifier = Modifier.heightIn(min = 48.dp)
+						) {
+							Text(
+								text = stringResource(R.string.notification_permission_open_settings),
+								style = MaterialTheme.typography.labelLarge,
+								fontWeight = FontWeight.SemiBold
+							)
+						}
+					}
 				}
 			}
 
