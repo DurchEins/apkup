@@ -122,42 +122,44 @@ class GitLabRepository(
                                         allowLanHost = isConfiguredLanBinding,
                                         allowCustomPort = isManualCustom
                                     )
-                                    var builtUpdate: AppUpdate? = null
-                                    for (release in releases) {
-                                        val candidateTag = release.safeTagName.ifBlank { release.safeName }
-                                        val cleanCandidate = ReleaseAssetFilter.cleanVersionString(candidateTag)
-                                        if (!preReleasePolicy.isCandidateAllowed(
-                                                packageName = app.packageName,
-                                                versionOrTag = candidateTag.ifBlank { cleanCandidate },
-                                                isExplicitPreRelease = release.upcoming_release
-                                            )
-                                        ) {
-                                            continue
+                                    val allowPreReleases = preReleasePolicy.shouldAllowPreReleases(app.packageName)
+                                    val selected = ForgeReleaseSelector.selectBest(
+                                        releases = releases,
+                                        preReleasePolicy = preReleasePolicy,
+                                        packageName = app.packageName,
+                                        includePreReleases = allowPreReleases,
+                                        installedVersion = app.version,
+                                        isDraft = { false },
+                                        isExplicitPreRelease = { it.upcoming_release },
+                                        versionOrTag = { it.safeTagName.ifBlank { it.safeName } },
+                                        selectAsset = { release ->
+                                            val apkLink = extractBestApkLink(
+                                                release = release,
+                                                expectedHost = binding.resolvedHost,
+                                                requiredSubstring = binding.assetFilter,
+                                                assetFilterRegex = binding.assetFilterRegex,
+                                                preferFossFlavor = app.installOrigin == InstallOrigin.FDROID,
+                                                repoPath = binding.repo,
+                                                expectedPort = allowedCustomPort,
+                                                allowLanHost = isConfiguredLanBinding
+                                            ) ?: return@selectBest null
+                                            val downloadUrl = resolveSafeGitLabAssetUrl(
+                                                rawUrl = apkLink.safeDirectAssetUrl.ifBlank { apkLink.safeUrl },
+                                                expectedHost = binding.resolvedHost,
+                                                allowLanHost = isConfiguredLanBinding,
+                                                expectedPort = allowedCustomPort,
+                                                repoPath = binding.repo
+                                            ) ?: return@selectBest null
+                                            apkLink to downloadUrl
                                         }
-                                        if (!ReleaseAssetFilter.isNewer(app.version, cleanCandidate)) {
-                                            continue
-                                        }
-                                        val apkLink = extractBestApkLink(
-                                            release = release,
-                                            expectedHost = binding.resolvedHost,
-                                            requiredSubstring = binding.assetFilter,
-                                            assetFilterRegex = binding.assetFilterRegex,
-                                            preferFossFlavor = app.installOrigin == InstallOrigin.FDROID,
-                                            repoPath = binding.repo,
-                                            expectedPort = allowedCustomPort,
-                                            allowLanHost = isConfiguredLanBinding
-                                        ) ?: continue
-                                        val downloadUrl = resolveSafeGitLabAssetUrl(
-                                            rawUrl = apkLink.safeDirectAssetUrl.ifBlank { apkLink.safeUrl },
-                                            expectedHost = binding.resolvedHost,
-                                            allowLanHost = isConfiguredLanBinding,
-                                            expectedPort = allowedCustomPort,
-                                            repoPath = binding.repo
-                                        ) ?: continue
-                                        val candidateUpdate = AppUpdate(
+                                    )
+                                    val builtUpdate = selected?.let { selection ->
+                                        val release = selection.release
+                                        val (_, downloadUrl) = selection.apk
+                                        AppUpdate(
                                             name = app.name,
                                             packageName = app.packageName,
-                                            version = cleanCandidate,
+                                            version = selection.cleanVersion,
                                             oldVersion = app.version,
                                             versionCode = maxOf(1L, app.versionCode + 1L),
                                             oldVersionCode = app.versionCode,
@@ -168,11 +170,7 @@ class GitLabRepository(
                                             updatedOn = (release.released_at as String?).orEmpty(),
                                             installOrigin = app.installOrigin,
                                             installerPackageName = app.installerPackageName
-                                        )
-                                        if (candidateUpdate.isMeaningfulVersionUpgrade()) {
-                                            builtUpdate = candidateUpdate
-                                            break
-                                        }
+                                        ).takeIf { it.isMeaningfulVersionUpgrade() }
                                     }
                                     AppCheckOutcome(status = CheckStatus.SUCCESS, update = builtUpdate)
                                 } catch (ce: CancellationException) {

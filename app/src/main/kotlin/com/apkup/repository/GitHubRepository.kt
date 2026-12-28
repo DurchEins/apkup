@@ -100,6 +100,7 @@ class GitHubRepository(
     }
 
     private val releaseCache = ConcurrentHashMap<String, CachedRelease>()
+    private val preReleasePolicy = PreReleasePolicy(prefs)
     private val cachePersistLock = Any()
     @Volatile
     private var persistentCacheLoaded = false
@@ -211,7 +212,7 @@ class GitHubRepository(
                 val now = System.currentTimeMillis()
                 val reposToPrefetch = LinkedHashMap<String, Pair<String, String>>()
                 for ((app, binding) in mappedEntries) {
-                    if (prefs.shouldAllowPreReleases(app.packageName)) continue
+                    if (preReleasePolicy.shouldAllowPreReleases(app.packageName)) continue
                     val slug = parseOwnerAndRepo(binding.repo) ?: continue
                     val key = "${slug.first}/${slug.second}"
                     val cached = releaseCache[key]
@@ -276,7 +277,7 @@ class GitHubRepository(
                         val outcome = requestSemaphore.withPermit {
                             val slugPair = parseOwnerAndRepo(binding.repo)
                             val normalizedKey = slugPair?.let { "${it.first}/${it.second}" }
-                            val allowPreReleases = prefs.shouldAllowPreReleases(app.packageName)
+                            val allowPreReleases = preReleasePolicy.shouldAllowPreReleases(app.packageName)
                             if (normalizedKey != null &&
                                 (normalizedKey in notFoundSlugs || (!allowPreReleases && normalizedKey in noStableReleaseSlugs))
                             ) {
@@ -289,9 +290,15 @@ class GitHubRepository(
                                         packageName = app.packageName,
                                         assetFilter = binding.assetFilter,
                                         assetFilterRegex = binding.assetFilterRegex,
-                                        preferFossFlavor = app.installOrigin == InstallOrigin.FDROID
+                                        preferFossFlavor = app.installOrigin == InstallOrigin.FDROID,
+                                        installedVersion = app.version
                                     )
-                                    val built = if (release != null && !release.draft && (allowPreReleases || !release.prerelease)) {
+                                    val built = if (release != null && isReleaseAllowed(
+                                            release = release,
+                                            includePreReleases = allowPreReleases,
+                                            packageName = app.packageName
+                                        )
+                                    ) {
                                         buildAppUpdate(app, binding, release)
                                     } else {
                                         null
@@ -306,7 +313,7 @@ class GitHubRepository(
                                             if (!atomFallbackBlocked && atomFallbackCount < MAX_ATOM_FALLBACK_PER_SCAN) {
                                                 if (atomFallbackCount > 0) delay(ATOM_FALLBACK_STAGGER_MS)
                                                 atomFallbackCount++
-                                                val allowPre = prefs.shouldAllowPreReleases(app.packageName)
+                                                val allowPre = preReleasePolicy.shouldAllowPreReleases(app.packageName)
                                                 val atomRes = fetchReleaseViaAtomFallback(
                                                     owner = slugPair.first,
                                                     repoName = slugPair.second,
@@ -314,7 +321,8 @@ class GitHubRepository(
                                                     packageName = app.packageName,
                                                     assetFilter = binding.assetFilter,
                                                     assetFilterRegex = binding.assetFilterRegex,
-                                                    preferFossFlavor = app.installOrigin == InstallOrigin.FDROID
+                                                    preferFossFlavor = app.installOrigin == InstallOrigin.FDROID,
+                                                    installedVersion = app.version
                                                 )
                                                 if (atomRes.rateLimited) atomFallbackBlocked = true
                                                 atomRes.release
@@ -327,8 +335,13 @@ class GitHubRepository(
                                     }
 
                                     if (fallbackRelease != null) {
-                                        val allowPre = prefs.shouldAllowPreReleases(app.packageName)
-                                        val built = if (!fallbackRelease.draft && (allowPre || !fallbackRelease.prerelease)) {
+                                        val allowPre = preReleasePolicy.shouldAllowPreReleases(app.packageName)
+                                        val built = if (isReleaseAllowed(
+                                                release = fallbackRelease,
+                                                includePreReleases = allowPre,
+                                                packageName = app.packageName
+                                            )
+                                        ) {
                                             buildAppUpdate(app, binding, fallbackRelease)
                                         } else {
                                             null
@@ -808,43 +821,69 @@ class GitHubRepository(
         )
     }
 
+    private fun isReleaseAllowed(
+        release: GitHubReleaseDto,
+        includePreReleases: Boolean,
+        packageName: String?
+    ): Boolean = ForgeReleaseSelector.isCandidateAllowed(
+        preReleasePolicy = preReleasePolicy,
+        packageName = packageName,
+        includePreReleases = includePreReleases,
+        isDraft = release.draft,
+        isExplicitPreRelease = release.prerelease,
+        versionOrTag = release.safeTagName.ifBlank { release.safeName }
+    )
+
     private fun selectReleaseCandidate(
         candidates: List<GitHubReleaseDto>,
         includePreReleases: Boolean,
         packageName: String?,
         assetFilter: String?,
         assetFilterRegex: String?,
-        preferFossFlavor: Boolean
+        preferFossFlavor: Boolean,
+        installedVersion: String? = null
     ): GitHubReleaseDto? {
-        val channelAllowed = candidates.filter { release ->
-            if (release.draft) return@filter false
-            if (!includePreReleases) {
-                !release.prerelease
-            } else if (packageName != null) {
-                val candidateTag = release.safeTagName.ifBlank { release.safeName }
-                prefs.isPreReleaseCandidateAllowed(
+        val selected = ForgeReleaseSelector.selectBest(
+            releases = candidates,
+            preReleasePolicy = preReleasePolicy,
+            packageName = packageName,
+            includePreReleases = includePreReleases,
+            installedVersion = installedVersion,
+            isDraft = { it.draft },
+            isExplicitPreRelease = { it.prerelease },
+            versionOrTag = { it.safeTagName.ifBlank { it.safeName } },
+            selectAsset = { release ->
+                findMatchingApk(
+                    release = release,
                     packageName = packageName,
-                    versionOrTag = candidateTag,
-                    isPrereleaseFlag = release.prerelease
+                    assetFilter = assetFilter,
+                    assetFilterRegex = assetFilterRegex,
+                    preferFossFlavor = preferFossFlavor
                 )
-            } else {
-                true
             }
-        }
-        val matched = channelAllowed.firstOrNull { release ->
-            findMatchingApk(
-                release = release,
-                packageName = packageName,
-                assetFilter = assetFilter,
-                assetFilterRegex = assetFilterRegex,
-                preferFossFlavor = preferFossFlavor
-            ) != null
-        }
-        if (matched != null) return matched
+        )
+        if (selected != null) return selected.release
         if (packageName == null && assetFilter.isNullOrBlank() && assetFilterRegex.isNullOrBlank()) {
-            return channelAllowed.firstOrNull { release ->
-                release.safeAssets.any { a -> a.safeName.endsWith(".apk", ignoreCase = true) }
-            } ?: channelAllowed.firstOrNull()
+            return ForgeReleaseSelector.selectBestAllowedRelease(
+                releases = candidates,
+                preReleasePolicy = preReleasePolicy,
+                packageName = null,
+                includePreReleases = includePreReleases,
+                isDraft = { it.draft },
+                isExplicitPreRelease = { it.prerelease },
+                versionOrTag = { it.safeTagName.ifBlank { it.safeName } },
+                predicate = { release ->
+                    release.safeAssets.any { a -> a.safeName.endsWith(".apk", ignoreCase = true) }
+                }
+            ) ?: ForgeReleaseSelector.selectBestAllowedRelease(
+                releases = candidates,
+                preReleasePolicy = preReleasePolicy,
+                packageName = null,
+                includePreReleases = includePreReleases,
+                isDraft = { it.draft },
+                isExplicitPreRelease = { it.prerelease },
+                versionOrTag = { it.safeTagName.ifBlank { it.safeName } }
+            )
         }
         return null
     }
@@ -856,7 +895,8 @@ class GitHubRepository(
         packageName: String?,
         assetFilter: String?,
         assetFilterRegex: String?,
-        preferFossFlavor: Boolean
+        preferFossFlavor: Boolean,
+        installedVersion: String? = null
     ): GitHubReleaseDto? {
         val listCacheKey = "$owner/$repoName#pre"
         val cached = releaseCache[listCacheKey]
@@ -867,7 +907,8 @@ class GitHubRepository(
                 packageName = packageName,
                 assetFilter = assetFilter,
                 assetFilterRegex = assetFilterRegex,
-                preferFossFlavor = preferFossFlavor
+                preferFossFlavor = preferFossFlavor,
+                installedVersion = installedVersion
             )
         }
 
@@ -910,7 +951,8 @@ class GitHubRepository(
                     packageName = packageName,
                     assetFilter = assetFilter,
                     assetFilterRegex = assetFilterRegex,
-                    preferFossFlavor = preferFossFlavor
+                    preferFossFlavor = preferFossFlavor,
+                    installedVersion = installedVersion
                 )
             }
 
@@ -965,7 +1007,8 @@ class GitHubRepository(
                 packageName = packageName,
                 assetFilter = assetFilter,
                 assetFilterRegex = assetFilterRegex,
-                preferFossFlavor = preferFossFlavor
+                preferFossFlavor = preferFossFlavor,
+                installedVersion = installedVersion
             )
         }
     }
@@ -976,7 +1019,8 @@ class GitHubRepository(
         packageName: String? = null,
         assetFilter: String? = null,
         assetFilterRegex: String? = null,
-        preferFossFlavor: Boolean = false
+        preferFossFlavor: Boolean = false,
+        installedVersion: String? = null
     ): GitHubReleaseDto? = withContext(Dispatchers.IO) {
         val (owner, repoName) = parseOwnerAndRepo(repo) ?: return@withContext null
         if (includePreReleases) {
@@ -987,7 +1031,8 @@ class GitHubRepository(
                 packageName = packageName,
                 assetFilter = assetFilter,
                 assetFilterRegex = assetFilterRegex,
-                preferFossFlavor = preferFossFlavor
+                preferFossFlavor = preferFossFlavor,
+                installedVersion = installedVersion
             )
         }
 
@@ -997,8 +1042,7 @@ class GitHubRepository(
         if (cached != null && System.currentTimeMillis() - cached.timestamp < WARM_CACHE_WINDOW_MS) {
             val primary = cached.primaryRelease()
             if (primary != null &&
-                !primary.draft &&
-                !primary.prerelease &&
+                isReleaseAllowed(primary, includePreReleases = false, packageName = packageName) &&
                 !cached.assetsTruncated &&
                 findMatchingApk(
                     release = primary,
@@ -1017,10 +1061,13 @@ class GitHubRepository(
                 packageName = packageName,
                 assetFilter = assetFilter,
                 assetFilterRegex = assetFilterRegex,
-                preferFossFlavor = preferFossFlavor
+                preferFossFlavor = preferFossFlavor,
+                installedVersion = installedVersion
             )
             return@withContext listCandidate ?: primary?.takeIf {
-                packageName == null && !hasAssetFilter && !it.draft && !it.prerelease
+                packageName == null &&
+                    !hasAssetFilter &&
+                    isReleaseAllowed(it, includePreReleases = false, packageName = null)
             }
         }
 
@@ -1032,7 +1079,8 @@ class GitHubRepository(
                 packageName = packageName,
                 assetFilter = assetFilter,
                 assetFilterRegex = assetFilterRegex,
-                preferFossFlavor = preferFossFlavor
+                preferFossFlavor = preferFossFlavor,
+                installedVersion = installedVersion
             )
         }
 
@@ -1113,8 +1161,7 @@ class GitHubRepository(
 
         val (release, assetsTruncated) = singleReleaseResult
         if (release != null &&
-            !release.draft &&
-            !release.prerelease &&
+            isReleaseAllowed(release, includePreReleases = false, packageName = packageName) &&
             !assetsTruncated &&
             findMatchingApk(
                 release = release,
@@ -1134,9 +1181,12 @@ class GitHubRepository(
             packageName = packageName,
             assetFilter = assetFilter,
             assetFilterRegex = assetFilterRegex,
-            preferFossFlavor = preferFossFlavor
+            preferFossFlavor = preferFossFlavor,
+            installedVersion = installedVersion
         )
-        listCandidate ?: release?.takeIf { packageName == null && !it.draft && !it.prerelease }
+        listCandidate ?: release?.takeIf {
+            packageName == null && isReleaseAllowed(it, includePreReleases = false, packageName = null)
+        }
     }
 
     private data class AtomFallbackResult(
@@ -1183,7 +1233,8 @@ class GitHubRepository(
         packageName: String? = null,
         assetFilter: String? = null,
         assetFilterRegex: String? = null,
-        preferFossFlavor: Boolean = false
+        preferFossFlavor: Boolean = false,
+        installedVersion: String? = null
     ): AtomFallbackResult = withContext(Dispatchers.IO) {
         return@withContext runCatching {
             val atomHttpUrl = HttpUrl.Builder()
@@ -1211,6 +1262,8 @@ class GitHubRepository(
             if (entries.isEmpty()) return@runCatching AtomFallbackResult()
 
             val seenTags = HashSet<String>()
+            val matchedCandidates = mutableListOf<GitHubReleaseDto>()
+            var bestMatchedVersion: String? = null
             var probedTags = 0
             for (entry in entries) {
                 val linkHref = entry.selectFirst("link[href]")?.attr("href").orEmpty()
@@ -1226,13 +1279,21 @@ class GitHubRepository(
                 val clean = ReleaseAssetFilter.cleanVersionString(decodedTag)
                 val isPre = ReleaseAssetFilter.isPreReleaseVersion(decodedTag) ||
                     ReleaseAssetFilter.isPreReleaseVersion(clean)
-                if (isPre && !includePreReleases) continue
-                if (includePreReleases && packageName != null && !prefs.isPreReleaseCandidateAllowed(
+                if (!ForgeReleaseSelector.isCandidateAllowed(
+                        preReleasePolicy = preReleasePolicy,
                         packageName = packageName,
-                        versionOrTag = decodedTag,
-                        isPrereleaseFlag = isPre
+                        includePreReleases = includePreReleases,
+                        isDraft = false,
+                        isExplicitPreRelease = isPre,
+                        versionOrTag = decodedTag
                     )
                 ) {
+                    continue
+                }
+                if (installedVersion != null && !ReleaseAssetFilter.isNewer(installedVersion, clean)) {
+                    continue
+                }
+                if (bestMatchedVersion != null && ReleaseAssetFilter.compareVersions(clean, bestMatchedVersion) <= 0) {
                     continue
                 }
                 if (probedTags >= MAX_ATOM_TAG_PROBES) break
@@ -1256,7 +1317,16 @@ class GitHubRepository(
                     .build()
                 val html = okHttpClient.newCall(assetsReq).execute().use { resp ->
                     if (resp.code == 403 || resp.code == 429) {
-                        return@runCatching AtomFallbackResult(rateLimited = true)
+                        val bestSoFar = selectReleaseCandidate(
+                            candidates = matchedCandidates,
+                            includePreReleases = includePreReleases,
+                            packageName = packageName,
+                            assetFilter = assetFilter,
+                            assetFilterRegex = assetFilterRegex,
+                            preferFossFlavor = preferFossFlavor,
+                            installedVersion = installedVersion
+                        )
+                        return@runCatching AtomFallbackResult(release = bestSoFar, rateLimited = true)
                     }
                     if (!resp.isSuccessful) return@use null
                     resp.body.byteStream().use { readUtf8Bounded(it, MAX_ATOM_OR_HTML_BYTES) }
@@ -1291,10 +1361,24 @@ class GitHubRepository(
                         preferFossFlavor = preferFossFlavor
                     ) != null
                 ) {
-                    return@runCatching AtomFallbackResult(release = candidate)
+                    matchedCandidates.add(candidate)
+                    if (bestMatchedVersion == null ||
+                        ReleaseAssetFilter.compareVersions(clean, bestMatchedVersion) > 0
+                    ) {
+                        bestMatchedVersion = clean
+                    }
                 }
             }
-            AtomFallbackResult()
+            val selected = selectReleaseCandidate(
+                candidates = matchedCandidates,
+                includePreReleases = includePreReleases,
+                packageName = packageName,
+                assetFilter = assetFilter,
+                assetFilterRegex = assetFilterRegex,
+                preferFossFlavor = preferFossFlavor,
+                installedVersion = installedVersion
+            )
+            AtomFallbackResult(release = selected)
         }.getOrElse { ce ->
             if (ce is CancellationException) throw ce
             AtomFallbackResult()

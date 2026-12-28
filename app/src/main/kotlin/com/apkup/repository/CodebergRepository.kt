@@ -68,11 +68,13 @@ class CodebergRepository(
         val failureReason: String? = null
     )
 
-    private val releaseCache = PersistentForgeReleaseCache<GitHubReleaseDto>(
+    private val releaseCache = PersistentForgeReleaseCache<List<GitHubReleaseDto>>(
         cacheFileProvider = { (cacheDirectory ?: context?.cacheDir)?.let { File(it, CACHE_FILE_NAME) } },
         gson = gson,
-        valueType = GitHubReleaseDto::class.java
+        valueType = object : TypeToken<List<GitHubReleaseDto>>() {}.type,
+        isValueValid = { list -> list.none { @Suppress("SENSELESS_COMPARISON") it == null } }
     )
+    private val preReleasePolicy = PreReleasePolicy(prefs)
 
     fun updates(
         apps: List<AppInstalled>,
@@ -116,79 +118,69 @@ class CodebergRepository(
                                 AppCheckOutcome(status = CheckStatus.SKIPPED)
                             } else {
                                 try {
-                                    val allowPreReleases = prefs.shouldAllowPreReleases(app.packageName)
+                                    val allowPreReleases = preReleasePolicy.shouldAllowPreReleases(app.packageName)
                                     val allowedCustomPort = binding.resolvedPort?.takeIf { isManualCustom }
-                                    val release = fetchLatestRelease(
+                                    val releases = fetchReleases(
                                         binding = binding,
                                         allowLanHost = isConfiguredLanBinding,
                                         includePreReleases = allowPreReleases,
                                         allowCustomPort = isManualCustom
                                     )
-                                    var builtUpdate: AppUpdate? = null
-                                    if (release != null) {
-                                        val candidateTag = release.safeTagName.ifBlank { release.safeName }
-                                        val cleanCandidate = ReleaseAssetFilter.cleanVersionString(candidateTag)
-
-                                        if (ReleaseAssetFilter.isNewer(app.version, cleanCandidate)) {
-                                            val bestApk = ReleaseAssetFilter.findBestApk(
-                                                assets = release.safeAssets,
-                                                getFilename = { it.safeName },
-                                                requiredSubstring = binding.assetFilter,
-                                                assetFilterRegex = binding.assetFilterRegex,
-                                                preferFossFlavor = app.installOrigin == InstallOrigin.FDROID
+                                    val selected = ForgeReleaseSelector.selectBestWithAssetFilter(
+                                        releases = releases,
+                                        preReleasePolicy = preReleasePolicy,
+                                        packageName = app.packageName,
+                                        includePreReleases = allowPreReleases,
+                                        installedVersion = app.version,
+                                        assetFilter = binding.assetFilter,
+                                        assetFilterRegex = binding.assetFilterRegex,
+                                        preferFossFlavor = app.installOrigin == InstallOrigin.FDROID,
+                                        isDraft = { it.draft },
+                                        isExplicitPreRelease = { it.prerelease },
+                                        versionOrTag = { it.safeTagName.ifBlank { it.safeName } },
+                                        assetsOf = { it.safeAssets },
+                                        assetFilename = { it.safeName },
+                                        isAssetValid = { asset ->
+                                            isAllowedDownloadUrl(
+                                                downloadUrl = asset.safeDownloadUrl,
+                                                binding = binding,
+                                                isConfiguredLanBinding = isConfiguredLanBinding,
+                                                allowedCustomPort = allowedCustomPort
                                             )
-                                            val downloadUrl = bestApk?.safeDownloadUrl.orEmpty()
-                                            val downloadUri = runCatching { URI.create(downloadUrl) }.getOrNull()
-                                            val normalizedDownloadHost = RepoHostValidator.normalizeHost(downloadUri?.host)
-                                            val normalizedBindingHost = RepoHostValidator.normalizeHost(binding.resolvedHost)
-                                            val isAllowedDownloadHost =
-                                                if (RepoHostValidator.isLanHostOrLocalDomain(normalizedDownloadHost)) {
-                                                    isConfiguredLanBinding && normalizedDownloadHost == normalizedBindingHost
-                                                } else {
-                                                    RepoHostValidator.isAllowedRepoHost(normalizedDownloadHost, allowLanHosts = false)
-                                                }
-                                            val isAllowedDownloadPort = downloadUri != null && (
-                                                downloadUri.port == -1 ||
-                                                    downloadUri.port == 443 ||
-                                                    (allowedCustomPort != null &&
-                                                        downloadUri.port == allowedCustomPort &&
-                                                        normalizedDownloadHost == normalizedBindingHost)
-                                                )
-                                            if (bestApk != null &&
-                                                downloadUrl.startsWith("https://", ignoreCase = true) &&
-                                                downloadUri != null &&
-                                                downloadUri.userInfo == null &&
-                                                isAllowedDownloadPort &&
-                                                isAllowedDownloadHost
-                                            ) {
-                                                val expectedSha256 = ApkIntegrityVerifier.normalizeSha256Hex(bestApk.digest)
-                                                val candidateUpdate = AppUpdate(
-                                                    name = app.name,
-                                                    packageName = app.packageName,
-                                                    version = cleanCandidate,
-                                                    oldVersion = app.version,
-                                                    versionCode = maxOf(1L, app.versionCode + 1),
-                                                    oldVersionCode = app.versionCode,
-                                                    source = CodebergSource,
-                                                    link = Link.Url(
-                                                        link = downloadUrl,
-                                                        size = bestApk.size,
-                                                        expectedSha256 = expectedSha256
-                                                    ),
-                                                    whatsNew = release.safeBody,
-                                                    totalSize = bestApk.size,
-                                                    updatedOn = (release.published_at as String?).orEmpty(),
-                                                    installOrigin = app.installOrigin,
-                                                    installerPackageName = app.installerPackageName
-                                                )
-                                                if (candidateUpdate.isMeaningfulVersionUpgrade()) {
-                                                    builtUpdate = candidateUpdate
-                                                    Log.i(TAG, "Valid Codeberg update found for ${app.packageName}: v$cleanCandidate (${bestApk.safeName})")
-                                                }
-                                            }
-                                        } else if (BuildConfig.DEBUG) {
-                                            Log.d(TAG, "App ${app.packageName} is up to date against Codeberg release $cleanCandidate")
                                         }
+                                    )
+                                    var builtUpdate: AppUpdate? = null
+                                    if (selected != null) {
+                                        val release = selected.release
+                                        val bestApk = selected.apk
+                                        val cleanCandidate = selected.cleanVersion
+                                        val downloadUrl = bestApk.safeDownloadUrl
+                                        val expectedSha256 = ApkIntegrityVerifier.normalizeSha256Hex(bestApk.digest)
+                                        val candidateUpdate = AppUpdate(
+                                            name = app.name,
+                                            packageName = app.packageName,
+                                            version = cleanCandidate,
+                                            oldVersion = app.version,
+                                            versionCode = maxOf(1L, app.versionCode + 1),
+                                            oldVersionCode = app.versionCode,
+                                            source = CodebergSource,
+                                            link = Link.Url(
+                                                link = downloadUrl,
+                                                size = bestApk.size,
+                                                expectedSha256 = expectedSha256
+                                            ),
+                                            whatsNew = release.safeBody,
+                                            totalSize = bestApk.size,
+                                            updatedOn = (release.published_at as String?).orEmpty(),
+                                            installOrigin = app.installOrigin,
+                                            installerPackageName = app.installerPackageName
+                                        )
+                                        if (candidateUpdate.isMeaningfulVersionUpgrade()) {
+                                            builtUpdate = candidateUpdate
+                                            Log.i(TAG, "Valid Codeberg update found for ${app.packageName}: v$cleanCandidate (${bestApk.safeName})")
+                                        }
+                                    } else if (BuildConfig.DEBUG && releases.isNotEmpty()) {
+                                        Log.d(TAG, "App ${app.packageName} has no compatible newer Codeberg release")
                                     }
                                     AppCheckOutcome(status = CheckStatus.SUCCESS, update = builtUpdate)
                                 } catch (e: CancellationException) {
@@ -308,23 +300,88 @@ class CodebergRepository(
         )
     }
 
+    private fun isAllowedDownloadUrl(
+        downloadUrl: String,
+        binding: RepoBinding,
+        isConfiguredLanBinding: Boolean,
+        allowedCustomPort: Int?
+    ): Boolean {
+        if (!downloadUrl.startsWith("https://", ignoreCase = true)) return false
+        val downloadUri = runCatching { URI.create(downloadUrl) }.getOrNull() ?: return false
+        if (downloadUri.userInfo != null) return false
+        val normalizedDownloadHost = RepoHostValidator.normalizeHost(downloadUri.host)
+        val normalizedBindingHost = RepoHostValidator.normalizeHost(binding.resolvedHost)
+        val isAllowedDownloadHost =
+            if (RepoHostValidator.isLanHostOrLocalDomain(normalizedDownloadHost)) {
+                isConfiguredLanBinding && normalizedDownloadHost == normalizedBindingHost
+            } else {
+                RepoHostValidator.isAllowedRepoHost(normalizedDownloadHost, allowLanHosts = false)
+            }
+        val isAllowedDownloadPort = downloadUri.port == -1 ||
+            downloadUri.port == 443 ||
+            (allowedCustomPort != null &&
+                downloadUri.port == allowedCustomPort &&
+                normalizedDownloadHost == normalizedBindingHost)
+        return isAllowedDownloadPort && isAllowedDownloadHost
+    }
+
     internal suspend fun fetchLatestRelease(
         binding: RepoBinding,
         allowLanHost: Boolean = false,
         includePreReleases: Boolean = false,
         clientOverride: OkHttpClient? = null,
         allowCustomPort: Boolean = allowLanHost
-    ): GitHubReleaseDto? = withContext(Dispatchers.IO) {
+    ): GitHubReleaseDto? {
+        val releases = fetchReleases(
+            binding = binding,
+            allowLanHost = allowLanHost,
+            includePreReleases = includePreReleases,
+            clientOverride = clientOverride,
+            allowCustomPort = allowCustomPort
+        )
+        if (releases.isEmpty()) return null
+        val selected = ForgeReleaseSelector.selectBestWithAssetFilter(
+            releases = releases,
+            preReleasePolicy = preReleasePolicy,
+            packageName = null,
+            includePreReleases = includePreReleases,
+            assetFilter = binding.assetFilter,
+            assetFilterRegex = binding.assetFilterRegex,
+            isDraft = { it.draft },
+            isExplicitPreRelease = { it.prerelease },
+            versionOrTag = { it.safeTagName.ifBlank { it.safeName } },
+            assetsOf = { it.safeAssets },
+            assetFilename = { it.safeName }
+        )
+        if (selected != null) return selected.release
+        return ForgeReleaseSelector.selectBestAllowedRelease(
+            releases = releases,
+            preReleasePolicy = preReleasePolicy,
+            packageName = null,
+            includePreReleases = includePreReleases,
+            isDraft = { it.draft },
+            isExplicitPreRelease = { it.prerelease },
+            versionOrTag = { it.safeTagName.ifBlank { it.safeName } }
+        )
+    }
+
+    internal suspend fun fetchReleases(
+        binding: RepoBinding,
+        allowLanHost: Boolean = false,
+        includePreReleases: Boolean = false,
+        clientOverride: OkHttpClient? = null,
+        allowCustomPort: Boolean = allowLanHost
+    ): List<GitHubReleaseDto> = withContext(Dispatchers.IO) {
         val host = binding.resolvedHost.trim().lowercase(Locale.ROOT)
         if (!RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = allowLanHost)) {
-            return@withContext null
+            return@withContext emptyList()
         }
         val rawParts = binding.repo.trim().trim('/').split('/').filter { it.isNotBlank() }
-        if (rawParts.size != 2) return@withContext null
+        if (rawParts.size != 2) return@withContext emptyList()
         val owner = rawParts[0]
         val repoName = rawParts[1].removeSuffix(".git")
         if (!RepoHostValidator.isValidRepoSlugSegments(listOf(owner, repoName))) {
-            return@withContext null
+            return@withContext emptyList()
         }
         val repo = "$owner/$repoName"
         val configuredPort = binding.resolvedPort?.takeIf { allowCustomPort }
@@ -371,7 +428,7 @@ class CodebergRepository(
             }
             if (response.code == 404) {
                 Log.w(TAG, "Repository or releases not found for $host/$repo (HTTP 404)")
-                return@withContext null
+                return@withContext emptyList()
             }
             if (response.code == 401 || response.code == 403) {
                 Log.w(TAG, "Codeberg/Forgejo auth or rate limit (${response.code}) for $host/$repo")
@@ -385,23 +442,16 @@ class CodebergRepository(
             val listType = object : TypeToken<List<GitHubReleaseDto>>() {}.type
             val releases: List<GitHubReleaseDto> = try {
                 gson.fromJson<List<GitHubReleaseDto>>(response.body.charStream(), listType)
+                    ?.filterNotNull()
                     ?: throw IOException("Empty or null JSON response when fetching Codeberg/Forgejo releases for $repo")
             } catch (e: JsonParseException) {
                 throw IOException("Invalid JSON response when fetching Codeberg/Forgejo releases for $repo", e)
             }
 
-            val chosen = if (includePreReleases) {
-                releases.firstOrNull { !it.draft && it.safeAssets.any { a -> a.safeName.endsWith(".apk", ignoreCase = true) } }
-                    ?: releases.firstOrNull { !it.draft }
-            } else {
-                releases.firstOrNull { !it.draft && !it.prerelease && it.safeAssets.any { a -> a.safeName.endsWith(".apk", ignoreCase = true) } }
-                    ?: releases.firstOrNull { !it.draft && !it.prerelease }
+            if (releases.isNotEmpty() || etag != null) {
+                releaseCache.put(cacheKey, etag, releases)
             }
-
-            if (chosen != null) {
-                releaseCache.put(cacheKey, etag, chosen)
-            }
-            chosen
+            releases
         }
     }
 }

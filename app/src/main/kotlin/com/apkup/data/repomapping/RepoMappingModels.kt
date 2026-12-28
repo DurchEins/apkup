@@ -585,7 +585,7 @@ object ReleaseAssetFilter {
         // vendor build metadata such as "(260400-1038320082)" or "-34 [0] [PR] 1037598933" is not pre-release.
         val cleanedSuffix = suffixPart
             .takeIf { it.isNotEmpty() && PRE_RELEASE_TOKEN_REGEX.containsMatchIn(it) }
-            ?.trimStart('-', '_', '.')
+            ?.trimStart('-', '_', '.', '/', ':')
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 
@@ -598,7 +598,7 @@ object ReleaseAssetFilter {
     }
 
     private val PRE_RELEASE_TOKEN_REGEX = Regex(
-        "(?:^|[.\\-_+\\s(\\[]|(?<=\\d))(alpha|beta|rc|nightly|canary|dev|preview|snapshot|pre|experimental)\\d*(?:$|[.\\-_+\\s)\\]])",
+        "(?:^|[.\\-_+:/\\s(\\[]|(?<=\\d))(alpha|beta|rc|nightly|canary|dev|preview|snapshot|pre|experimental)\\d*(?:$|[.\\-_+:/\\s)\\]])",
         RegexOption.IGNORE_CASE
     )
 
@@ -644,34 +644,46 @@ object ReleaseAssetFilter {
     fun isBareBuildNumberTag(parsed: ParsedSemVer): Boolean =
         parsed.segments.size == 1 && parsed.segments[0] >= 100_000L
 
+    private fun isMultiSegmentSemVer(parsed: ParsedSemVer): Boolean =
+        parsed.segments.size >= 2 && parsed.segments[0] < 10_000L
+
+    internal fun compareParsedVersions(a: ParsedSemVer, b: ParsedSemVer): Int {
+        if (a.segments.isEmpty() && b.segments.isEmpty()) return 0
+        if (a.segments.isEmpty()) return -1
+        if (b.segments.isEmpty()) return 1
+
+        // Guard against bare date/build-number tags (e.g. "v2026072802") falsely beating a
+        // multi-segment semantic version (e.g. "2.4.0-261014").
+        if (isMultiSegmentSemVer(b) && isBareBuildNumberTag(a)) return -1
+        if (isMultiSegmentSemVer(a) && isBareBuildNumberTag(b)) return 1
+
+        val maxLen = maxOf(a.segments.size, b.segments.size)
+        for (i in 0 until maxLen) {
+            val segA = a.segments.getOrElse(i) { 0L }
+            val segB = b.segments.getOrElse(i) { 0L }
+            if (segA != segB) return segA.compareTo(segB)
+        }
+
+        // A final release is newer than a pre-release with same numeric segments (SemVer 2.0 Section 11.3)
+        if (a.preRelease == null && b.preRelease != null) return 1
+        if (a.preRelease != null && b.preRelease == null) return -1
+
+        if (a.preRelease != null && b.preRelease != null) {
+            return comparePreRelease(a.preRelease, b.preRelease)
+        }
+
+        return 0
+    }
+
+    fun compareVersions(a: String, b: String): Int =
+        compareParsedVersions(parseSemVer(a), parseSemVer(b))
+
     fun isNewer(currentVersion: String, candidateTag: String): Boolean {
         if (currentVersion.isBlank()) return cleanVersionString(candidateTag).isNotBlank()
         val current = parseSemVer(currentVersion)
         val candidate = parseSemVer(candidateTag)
         if (candidate.segments.isEmpty()) return false
-
-        // Guard against bare date/build-number tags (e.g. "v2026072802") falsely beating a
-        // multi-segment semantic version (e.g. "2.4.0-261014").
-        if (current.segments.size >= 2 && current.segments[0] < 10_000L && isBareBuildNumberTag(candidate)) {
-            return false
-        }
-
-        val maxLen = maxOf(current.segments.size, candidate.segments.size)
-        for (i in 0 until maxLen) {
-            val c = current.segments.getOrElse(i) { 0L }
-            val n = candidate.segments.getOrElse(i) { 0L }
-            if (n != c) return n > c
-        }
-
-        // A final release is newer than a pre-release with same numeric segments (SemVer 2.0 Section 11.3)
-        if (current.preRelease != null && candidate.preRelease == null) return true
-        if (current.preRelease == null && candidate.preRelease != null) return false
-
-        if (current.preRelease != null && candidate.preRelease != null) {
-            return comparePreRelease(candidate.preRelease, current.preRelease) > 0
-        }
-
-        return false
+        return compareParsedVersions(candidate, current) > 0
     }
 
     private fun preReleaseMaturityRank(tokenLower: String): Int = when (tokenLower) {
