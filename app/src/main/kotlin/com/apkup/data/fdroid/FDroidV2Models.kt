@@ -74,7 +74,8 @@ data class FDroidV2VersionEntry(
     val added: Long = 0L,
     val file: FDroidV2FileRef? = null,
     val manifest: FDroidV2Manifest? = null,
-    val releaseChannels: List<String>? = null
+    val releaseChannels: List<String>? = null,
+    val whatsNew: JsonElement? = null
 )
 
 data class FDroidV2FileRef(
@@ -210,6 +211,7 @@ fun FDroidV2Index.toIzzyIndexResponse(preferredLocale: Locale = Locale.getDefaul
             val releaseChannels = (ver.releaseChannels as List<String?>?)
                 ?.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
                 ?.takeIf { it.isNotEmpty() }
+            val whatsNew = ver.whatsNew.getPreferredText(preferredLocale).takeIf { it.isNotEmpty() }
 
             IzzyPackageInfo(
                 versionName = versionName,
@@ -225,7 +227,8 @@ fun FDroidV2Index.toIzzyIndexResponse(preferredLocale: Locale = Locale.getDefaul
                 added = ver.added,
                 sig = "",
                 maxSdkVersion = manifest.usesSdk?.maxSdkVersion ?: 0,
-                releaseChannels = releaseChannels
+                releaseChannels = releaseChannels,
+                whatsNew = whatsNew
             )
         }
         if (pkgVersions.isNotEmpty()) {

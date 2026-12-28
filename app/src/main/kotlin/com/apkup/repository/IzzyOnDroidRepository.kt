@@ -20,6 +20,7 @@ import com.apkup.data.ui.Link
 import com.apkup.data.ui.Source
 import com.apkup.data.ui.SourceUpdateResult
 import com.apkup.data.ui.canonicalizeAbi
+import com.apkup.data.ui.cleanChangelogText
 import com.apkup.data.ui.isMeaningfulVersionUpgrade
 import com.apkup.data.ui.isVerifiableVersionUpgrade
 import com.apkup.prefs.Prefs
@@ -289,7 +290,8 @@ class IzzyOnDroidRepository(
                         if (!downloadUrl.startsWith("https://", ignoreCase = true)) continue
 
                         val displayName = appInfo?.name?.takeIf { it.isNotBlank() } ?: app.name
-                        val whatsNew = appInfo?.summary.orEmpty()
+                        val whatsNew = cleanChangelogText(candidate.whatsNew)
+                            .ifBlank { cleanChangelogText(appInfo?.whatsNew) }
 
                         val update = AppUpdate(
                             name = displayName,

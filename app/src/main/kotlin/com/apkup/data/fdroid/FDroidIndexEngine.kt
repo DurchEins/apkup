@@ -373,12 +373,14 @@ object FDroidIndexEngine {
     fun streamParseV1IndexFile(
         file: File,
         installedPackages: Set<String>?,
-        gson: Gson
+        gson: Gson,
+        preferredLocale: Locale = Locale.getDefault()
     ): IzzyIndexResponse = streamParseV1IndexInternal(
         file = file,
         installedPackages = installedPackages,
         gson = gson,
-        digest = null
+        digest = null,
+        preferredLocale = preferredLocale
     )
 
     /**
@@ -389,14 +391,16 @@ object FDroidIndexEngine {
     fun streamParseV1IndexFileWithSha256(
         file: File,
         installedPackages: Set<String>?,
-        gson: Gson
+        gson: Gson,
+        preferredLocale: Locale = Locale.getDefault()
     ): ParsedIndexWithSha256 {
         val digest = MessageDigest.getInstance("SHA-256")
         val index = streamParseV1IndexInternal(
             file = file,
             installedPackages = installedPackages,
             gson = gson,
-            digest = digest
+            digest = digest,
+            preferredLocale = preferredLocale
         )
         val sha256 = digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
         return ParsedIndexWithSha256(index = index, sha256 = sha256)
@@ -406,7 +410,8 @@ object FDroidIndexEngine {
         file: File,
         installedPackages: Set<String>?,
         gson: Gson,
-        digest: MessageDigest?
+        digest: MessageDigest?,
+        preferredLocale: Locale
     ): IzzyIndexResponse {
         val bufferedIn = FileInputStream(file).buffered(32_768)
         val streamIn: InputStream = if (digest != null) DigestInputStream(bufferedIn, digest) else bufferedIn
@@ -438,7 +443,7 @@ object FDroidIndexEngine {
                                 } else if (reader.peek() == JsonToken.BEGIN_ARRAY) {
                                     reader.beginArray()
                                     while (reader.hasNext()) {
-                                        readV1AppIfMatched(reader, installedPackages)?.let(apps::add)
+                                        readV1AppIfMatched(reader, installedPackages, preferredLocale)?.let(apps::add)
                                     }
                                     reader.endArray()
                                 } else {
@@ -506,13 +511,15 @@ object FDroidIndexEngine {
 
     /**
      * Streams a single element of the F-Droid V1 `apps` array directly via [JsonReader] without
-     * materializing a Gson DOM tree. Unknown/nested fields (such as `localized`) are skipped
-     * immediately, and once a non-matching or blank `packageName` is observed, all remaining fields
-     * in the object are skipped directly via [JsonReader.skipValue].
+     * materializing a Gson DOM tree. Within `localized`, only the best locale-matched scalar
+     * `whatsNew` string is retained while large fields (such as `description` or `phoneScreenshots`)
+     * are skipped immediately via [JsonReader.skipValue]. Once a non-matching or blank `packageName`
+     * is observed, all remaining fields in the object are skipped directly via [JsonReader.skipValue].
      */
     private fun readV1AppIfMatched(
         reader: JsonReader,
-        installedPackages: Set<String>?
+        installedPackages: Set<String>?,
+        preferredLocale: Locale
     ): IzzyAppInfo? {
         when (reader.peek()) {
             JsonToken.NULL -> {
@@ -535,6 +542,7 @@ object FDroidIndexEngine {
         var categories: List<String>? = null
         var source: String? = null
         var suggestedVersionCode: String? = null
+        var whatsNew: String? = null
         var skipRemaining = false
 
         reader.beginObject()
@@ -561,6 +569,7 @@ object FDroidIndexEngine {
                 "categories" -> categories = readStringList(reader)
                 "sourceCode", "source" -> source = readScalarAsString(reader)
                 "suggestedVersionCode" -> suggestedVersionCode = readScalarAsString(reader)
+                "localized" -> whatsNew = readV1LocalizedWhatsNew(reader, preferredLocale)
                 else -> reader.skipValue()
             }
         }
@@ -581,8 +590,93 @@ object FDroidIndexEngine {
             authorName = authorName.orEmpty(),
             categories = categories.orEmpty(),
             source = source,
-            suggestedVersionCode = suggestedVersionCode
+            suggestedVersionCode = suggestedVersionCode,
+            whatsNew = whatsNew
         ).sanitized()
+    }
+
+    /**
+     * Selectively streams a V1 `localized` object and keeps only the single highest-priority
+     * non-blank `whatsNew` scalar matching [preferredLocale] (exact tag, language prefix,
+     * `en-US`, `en`, or first available non-empty entry). All other localized keys are skipped
+     * immediately via [JsonReader.skipValue].
+     */
+    private fun readV1LocalizedWhatsNew(
+        reader: JsonReader,
+        preferredLocale: Locale
+    ): String? {
+        when (reader.peek()) {
+            JsonToken.NULL -> {
+                reader.nextNull()
+                return null
+            }
+            JsonToken.BEGIN_OBJECT -> Unit
+            else -> {
+                reader.skipValue()
+                return null
+            }
+        }
+
+        val preferredLang = preferredLocale.language.lowercase(Locale.ROOT)
+        val preferredTag = preferredLocale.toLanguageTag()
+        var bestWhatsNew: String? = null
+        var bestPriority = Int.MAX_VALUE
+
+        reader.beginObject()
+        while (reader.hasNext()) {
+            val localeKey = reader.nextName()
+            if (reader.peek() != JsonToken.BEGIN_OBJECT) {
+                reader.skipValue()
+                continue
+            }
+            val priority = v1LocaleMatchPriority(localeKey, preferredTag, preferredLang)
+            if (priority >= bestPriority) {
+                reader.skipValue()
+                continue
+            }
+
+            var candidateWhatsNew: String? = null
+            reader.beginObject()
+            while (reader.hasNext()) {
+                if (reader.nextName() == "whatsNew") {
+                    val value = readScalarAsString(reader)?.trim()
+                    if (!value.isNullOrEmpty()) {
+                        candidateWhatsNew = value
+                    }
+                } else {
+                    reader.skipValue()
+                }
+            }
+            reader.endObject()
+
+            if (candidateWhatsNew != null) {
+                bestWhatsNew = candidateWhatsNew
+                bestPriority = priority
+            }
+        }
+        reader.endObject()
+        return bestWhatsNew
+    }
+
+    private fun v1LocaleMatchPriority(
+        localeKey: String,
+        preferredTag: String,
+        preferredLang: String
+    ): Int {
+        if (preferredTag.isNotBlank() && localeKey.equals(preferredTag, ignoreCase = true)) {
+            return 0
+        }
+        if (preferredLang.isNotEmpty() && (
+                localeKey.equals(preferredLang, ignoreCase = true) ||
+                    localeKey.startsWith("$preferredLang-", ignoreCase = true) ||
+                    localeKey.startsWith("${preferredLang}_", ignoreCase = true)
+                )
+        ) {
+            return 1
+        }
+        if (localeKey == "en-US") return 2
+        if (localeKey == "en") return 3
+        return 4
     }
 
     private fun readScalarAsString(reader: JsonReader): String? = when (reader.peek()) {

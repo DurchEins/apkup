@@ -642,7 +642,9 @@ class FDroidSinglePassHashingTest {
         val streamingWithSha = FDroidIndexEngine.streamParseV1IndexFileWithSha256(indexFile, installed, gson)
         assertEquals(expectedSha, streamingWithSha.sha256)
         assertEquals(streamingIndex, streamingWithSha.index)
-        assertEquals(legacyApps, streamingIndex.apps)
+        // Streaming parser additionally extracts localized.<locale>.whatsNew, unlike the legacy DOM DTO mapping
+        assertEquals(legacyApps, streamingIndex.apps.map { it.copy(whatsNew = null) })
+        assertEquals(localizedChangelog, streamingIndex.apps.single().whatsNew)
         assertEquals(1, streamingIndex.apps.size)
         assertEquals("42", streamingIndex.apps.single().suggestedVersionCode)
         assertEquals("https://example.org/target", streamingIndex.apps.single().source)
