@@ -62,13 +62,13 @@ data class RepoDiscoveryMatch(
 object RepoDiscoveryEngine {
 
     private val GRADLE_APP_ID_REGEX = Regex(
-        """applicationId\s*(?:[=(]\s*)?["']([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)["']"""
+        """\bapplicationId\s*(?:[=(]\s*)?["']([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)["']"""
     )
     private val GRADLE_NAMESPACE_REGEX = Regex(
-        """namespace\s*(?:[=(]\s*)?["']([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)["']"""
+        """\bnamespace\s*(?:[=(]\s*)?["']([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)["']"""
     )
     private val MANIFEST_PKG_REGEX = Regex(
-        """package\s*=\s*["']([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)["']"""
+        """\bpackage\s*=\s*["']([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)["']"""
     )
     private val SETTINGS_INCLUDE_QUOTED_REGEX = Regex("""["'](:[A-Za-z0-9_.:-]+)["']""")
     private val ANDROID_LIBRARY_PLUGIN_REGEX = Regex(
@@ -85,7 +85,7 @@ object RepoDiscoveryEngine {
     private val PURE_VERSION_SEGMENT_REGEX = Regex("""^[vV]\d+$""")
     private val VALID_PKG_SEGMENT_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9_]*$""")
     private val LOWERCASE_DOMAIN_PREFIX_REGEX = Regex("""^[a-z][a-z0-9]+$""")
-    private val GENERIC_PKG_PREFIXES = setOf("app", "build", "signed", "release", "debug", "universal")
+    private val GENERIC_PKG_PREFIXES = setOf("build", "signed", "release", "debug", "universal")
     private val APK_FILENAME_SUFFIX_TOKENS = setOf(
         "universal",
         "arm64",

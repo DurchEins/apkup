@@ -1969,4 +1969,160 @@ class SourceAutoDiscoveryTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `matchesPackageNameInApkFilename accepts suffix-named packages and rejects prefix collisions`() {
+        // Suffix-named package IDs (e.g. ending in .release) must match exact and suffix-delimited APKs
+        assertTrue(
+            SourceAutoDiscoveryManager.matchesPackageNameInApkFilename(
+                "de.mm20.launcher2.release-1.35.0.apk",
+                "de.mm20.launcher2.release"
+            )
+        )
+        assertTrue(
+            SourceAutoDiscoveryManager.matchesPackageNameInApkFilename(
+                "de.mm20.launcher2.release.apk",
+                "de.mm20.launcher2.release"
+            )
+        )
+        assertTrue(
+            SourceAutoDiscoveryManager.matchesPackageNameInApkFilename(
+                "de.mm20.launcher2.release_arm64.apk",
+                "de.mm20.launcher2.release"
+            )
+        )
+        assertTrue(
+            SourceAutoDiscoveryManager.matchesPackageNameInApkFilename(
+                "app.mihon-0.16.5.apk",
+                "app.mihon"
+            )
+        )
+        assertTrue(
+            SourceAutoDiscoveryManager.matchesPackageNameInApkFilename(
+                "app.revanced.manager.flutter-1.25.0.apk",
+                "app.revanced.manager.flutter"
+            )
+        )
+
+        // Prefix collisions against suffix-named and app-prefix packages must still be rejected
+        assertFalse(
+            SourceAutoDiscoveryManager.matchesPackageNameInApkFilename(
+                "de.mm20.launcher2.release.nightly-1.0.apk",
+                "de.mm20.launcher2.release"
+            )
+        )
+        assertFalse(
+            SourceAutoDiscoveryManager.matchesPackageNameInApkFilename(
+                "de.mm20.launcher2.release_beta.apk",
+                "de.mm20.launcher2.release"
+            )
+        )
+        assertFalse(
+            SourceAutoDiscoveryManager.matchesPackageNameInApkFilename(
+                "app.revanced.manager.nightly-1.0.apk",
+                "app.revanced.manager"
+            )
+        )
+        assertFalse(
+            SourceAutoDiscoveryManager.matchesPackageNameInApkFilename(
+                "com.termux.api_v0.50.1.apk",
+                "com.termux"
+            )
+        )
+    }
+
+    @Test
+    fun `Stage 2 release probe promotes suffix-named package to EXACT_PACKAGE_ID and safe one-tap save`() = runBlocking {
+        val tempDir = Files.createTempDirectory("autodetect_suffix_probe").toFile()
+        try {
+            val client = OkHttpClient.Builder()
+                .addInterceptor(Interceptor { chain ->
+                    val req = chain.request()
+                    when {
+                        req.url.host == "gitlab.com" && req.url.encodedPath == "/api/v4/projects" -> {
+                            val json = """
+                                [
+                                  {
+                                    "path_with_namespace": "mm20/kvaesitso",
+                                    "name": "Kvaesitso",
+                                    "description": "A search-focused Android launcher",
+                                    "web_url": "https://gitlab.com/mm20/kvaesitso",
+                                    "star_count": 1500,
+                                    "archived": false,
+                                    "forked_from_project": null,
+                                    "topics": ["android"]
+                                  }
+                                ]
+                            """.trimIndent()
+                            Response.Builder()
+                                .request(req)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(200)
+                                .message("OK")
+                                .body(json.toResponseBody("application/json".toMediaType()))
+                                .build()
+                        }
+                        req.url.host == "gitlab.com" && req.url.encodedPath.contains("kvaesitso") && req.url.encodedPath.endsWith("/releases") -> {
+                            val relJson = """
+                                {
+                                  "tag_name": "v1.35.0",
+                                  "name": "v1.35.0",
+                                  "assets": {
+                                    "links": [
+                                      {
+                                        "name": "de.mm20.launcher2.release-1.35.0.apk",
+                                        "url": "https://gitlab.com/mm20/kvaesitso/-/releases/v1.35.0/downloads/de.mm20.launcher2.release-1.35.0.apk"
+                                      }
+                                    ]
+                                  }
+                                }
+                            """.trimIndent()
+                            Response.Builder()
+                                .request(req)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(200)
+                                .message("OK")
+                                .body(relJson.toResponseBody("application/json".toMediaType()))
+                                .build()
+                        }
+                        req.url.host == "api.github.com" -> Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body("""{"items":[]}""".toResponseBody("application/json".toMediaType()))
+                            .build()
+                        req.url.host == "codeberg.org" -> Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body("""{"data":[]}""".toResponseBody("application/json".toMediaType()))
+                            .build()
+                        else -> error("Unexpected request: ${req.url}")
+                    }
+                })
+                .build()
+
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val gson = Gson()
+            val repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            val gitLabRepo = GitLabRepository(null, client, gson, prefs, repoMappingManager, tempDir)
+            val manager = SourceAutoDiscoveryManager(
+                okHttpClient = client,
+                prefs = prefs,
+                gitLabRepository = gitLabRepo
+            )
+
+            val result = manager.discoverSources("de.mm20.launcher2.release", "Kvaesitso")
+            assertTrue(result.warnings.isEmpty())
+
+            val candidate = result.candidates.first { it.binding.repo == "mm20/kvaesitso" }
+            assertTrue(candidate.hasApkRelease)
+            assertEquals(DiscoveryEvidenceTier.EXACT_PACKAGE_ID, candidate.evidenceTier)
+            assertTrue(SourceAutoDiscoveryManager.isSafeOneTapSave(candidate))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }

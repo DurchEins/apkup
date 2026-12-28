@@ -1562,4 +1562,82 @@ class StarredReposImportTest {
         assertEquals("v1.2-beta", ghFallbackProbe.latestTag)
         assertEquals("com.example.ghapp", ghFallbackProbe.detectedPackageId)
     }
+
+    @Test
+    fun `extractPackageIdFromApkFilename and probeApkReleaseAndPackageId support app-prefix packages`() = runBlocking {
+        assertEquals(
+            "app.revanced.manager",
+            StarredReposManager.extractPackageIdFromApkFilename("app.revanced.manager-1.0.apk")
+        )
+        assertNull(StarredReposManager.extractPackageIdFromApkFilename("app.universal-release.apk"))
+        assertNull(StarredReposManager.extractPackageIdFromApkFilename("app.release.apk"))
+        assertNull(StarredReposManager.extractPackageIdFromApkFilename("App.release.apk"))
+
+        val mihonGradle = """
+            plugins {
+                id("com.android.application")
+            }
+            android {
+                test_applicationId = "com.example.ignored"
+                namespace = "app.mihon"
+                defaultConfig {
+                    applicationId = "app.mihon"
+                }
+            }
+        """.trimIndent()
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val path = req.url.encodedPath
+                val (code, body) = when {
+                    path == "/repos/mihonapp/mihon/releases/latest" -> 200 to """
+                        {
+                          "tag_name": "v0.16.5",
+                          "assets": [
+                            { "name": "mihon-v0.16.5.apk" }
+                          ]
+                        }
+                    """.trimIndent()
+                    path == "/repos/mihonapp/mihon/contents/app/build.gradle.kts" -> 200 to mihonGradle
+                    path == "/repos/GrapheneOS/Camera/releases/latest" -> 200 to """
+                        {
+                          "tag_name": "79",
+                          "assets": [
+                            { "name": "app.grapheneos.camera-v79.apk" }
+                          ]
+                        }
+                    """.trimIndent()
+                    else -> 404 to "{}"
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(code)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            })
+            .build()
+
+        val mihonProbe = StarredReposManager.probeApkReleaseAndPackageIdForTest(
+            okHttpClient = client,
+            forge = StarredForge.GITHUB,
+            fullSlug = "mihonapp/mihon",
+            detectPackageId = true,
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertTrue(mihonProbe.hasApkRelease)
+        assertEquals("app.mihon", mihonProbe.detectedPackageId)
+
+        val cameraProbe = StarredReposManager.probeApkReleaseAndPackageIdForTest(
+            okHttpClient = client,
+            forge = StarredForge.GITHUB,
+            fullSlug = "GrapheneOS/Camera",
+            detectPackageId = true,
+            baseApiUrlOverride = "http://localhost:8080"
+        )
+        assertTrue(cameraProbe.hasApkRelease)
+        assertEquals("app.grapheneos.camera", cameraProbe.detectedPackageId)
+    }
 }
