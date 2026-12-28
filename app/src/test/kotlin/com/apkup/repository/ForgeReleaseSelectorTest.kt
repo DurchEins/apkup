@@ -443,7 +443,7 @@ class ForgeReleaseSelectorTest {
             prefs = prefs,
             repoMappingManager = manager,
             cacheDirectory = cacheDir,
-            supportedAbisProvider = { arrayOf("arm64-v8a") }
+            supportedAbisProvider = { arrayOf("arm64-v8a", "armeabi-v7a") }
         )
         val result1 = repo1.updates(listOf(app)).first()
         assertEquals(0, result1.failedRequests)
@@ -457,7 +457,7 @@ class ForgeReleaseSelectorTest {
             prefs = prefs,
             repoMappingManager = manager,
             cacheDirectory = cacheDir,
-            supportedAbisProvider = { arrayOf("arm64-v8a") }
+            supportedAbisProvider = { arrayOf("arm64-v8a", "armeabi-v7a") }
         )
         val result2 = repo2.updates(listOf(app)).first()
         assertEquals(0, result2.failedRequests)

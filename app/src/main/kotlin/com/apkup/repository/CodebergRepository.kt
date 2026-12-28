@@ -350,6 +350,7 @@ class CodebergRepository(
             includePreReleases = includePreReleases,
             assetFilter = binding.assetFilter,
             assetFilterRegex = binding.assetFilterRegex,
+            supportedAbis = supportedAbisProvider(),
             isDraft = { it.draft },
             isExplicitPreRelease = { it.prerelease },
             versionOrTag = { it.safeTagName.ifBlank { it.safeName } },
