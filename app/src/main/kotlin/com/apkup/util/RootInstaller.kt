@@ -5,7 +5,9 @@ import android.util.Log
 import com.apkup.BuildConfig
 import com.apkup.data.ui.InstallFailureReason
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -209,7 +211,8 @@ class RootInstaller(
     private val probeTimeoutSeconds: Long = ProcessRootShellExecutor.DEFAULT_PROBE_TIMEOUT_SECONDS,
     private val interactiveProbeTimeoutSeconds: Long = ProcessRootShellExecutor.DEFAULT_INTERACTIVE_PROBE_TIMEOUT_SECONDS,
     private val clockMs: () -> Long = System::currentTimeMillis,
-    private val userIdProvider: () -> Int = PrivilegedPmCommandBuilder::currentProcessUserId
+    private val userIdProvider: () -> Int = PrivilegedPmCommandBuilder::currentProcessUserId,
+    private val maxStreamStagingBytes: Long = Downloader.MAX_APK_DOWNLOAD_BYTES
 ) {
     companion object {
         private const val TAG = "RootInstaller"
@@ -230,6 +233,36 @@ class RootInstaller(
 
         internal fun sanitizePartName(raw: String, index: Int): String =
             ApkIntegrityVerifier.sanitizePartFileName(raw, index)
+
+        internal fun copyStreamBounded(
+            input: InputStream,
+            out: OutputStream,
+            alreadyStagedBytes: Long,
+            maxTotalBytes: Long = Downloader.MAX_APK_DOWNLOAD_BYTES,
+            bufferSize: Int = DEFAULT_BUFFER_SIZE
+        ): Long {
+            require(maxTotalBytes >= 0L) { "maxTotalBytes must be non-negative" }
+            val safeAlreadyStaged = alreadyStagedBytes.coerceAtLeast(0L)
+            if (safeAlreadyStaged > maxTotalBytes) {
+                throw IOException("Root staged APK payload exceeds maximum allowed size ($maxTotalBytes bytes)")
+            }
+            var copied = 0L
+            val buffer = ByteArray(bufferSize)
+            var read = input.read(buffer)
+            while (read >= 0) {
+                if (read > 0) {
+                    val nextCopied = copied + read
+                    if (nextCopied > maxTotalBytes - safeAlreadyStaged) {
+                        throw IOException("Root staged APK payload exceeds maximum allowed size ($maxTotalBytes bytes)")
+                    }
+                    out.write(buffer, 0, read)
+                    copied = nextCopied
+                }
+                read = input.read(buffer)
+            }
+            out.flush()
+            return copied
+        }
     }
 
     private val rootProbeLock = Any()
@@ -305,10 +338,22 @@ class RootInstaller(
         try {
             val resolvedParts = mutableListOf<Triple<String, File, String?>>()
             val usedNames = HashSet<String>(parts.size)
+            val maxBytes = maxStreamStagingBytes.coerceAtLeast(0L)
+            var totalStagedBytes = 0L
             parts.forEachIndexed { index, part ->
                 val safeName = ApkIntegrityVerifier.uniqueSafePartFileName(part.name, index, usedNames)
                 val backing = part.backingFile
                 if (backing != null && backing.isFile && backing.length() > 0L) {
+                    val fileSize = backing.length()
+                    if (fileSize > maxBytes - totalStagedBytes) {
+                        tempVerifyDir?.let { runCatching { it.deleteRecursively() } }
+                        tempVerifyDir = null
+                        return RootInstallResult(
+                            success = false,
+                            details = "Root staged APK payload exceeds maximum allowed size ($maxBytes bytes)"
+                        )
+                    }
+                    totalStagedBytes += fileSize
                     resolvedParts += Triple(safeName, backing, part.expectedSha256)
                 } else {
                     val verifyDir = tempVerifyDir ?: run {
@@ -321,12 +366,26 @@ class RootInstaller(
                     val stagedFile = File(verifyDir, safeName)
                     val raw = part.openStream()
                         ?: return RootInstallResult(false, details = "Null stream for $packageName ($safeName)")
-                    raw.use { input ->
-                        stagedFile.outputStream().use { out ->
-                            input.copyTo(out, DEFAULT_BUFFER_SIZE)
-                            out.flush()
+                    val copied = try {
+                        raw.use { input ->
+                            stagedFile.outputStream().use { out ->
+                                copyStreamBounded(
+                                    input = input,
+                                    out = out,
+                                    alreadyStagedBytes = totalStagedBytes,
+                                    maxTotalBytes = maxBytes
+                                )
+                            }
                         }
+                    } catch (e: IOException) {
+                        tempVerifyDir?.let { runCatching { it.deleteRecursively() } }
+                        tempVerifyDir = null
+                        return RootInstallResult(
+                            success = false,
+                            details = e.message ?: "Stream staging failed for $packageName ($safeName)"
+                        )
                     }
+                    totalStagedBytes += copied
                     if (!stagedFile.isFile || stagedFile.length() <= 0L) {
                         return RootInstallResult(false, details = "Empty stream for $packageName ($safeName)")
                     }
@@ -452,10 +511,22 @@ class RootInstaller(
             val verifiedParts = mutableListOf<InstallPart>()
             val stagedFiles = mutableListOf<Pair<File, String?>>()
             val usedNames = HashSet<String>(parts.size)
+            val maxBytes = maxStreamStagingBytes.coerceAtLeast(0L)
+            var totalStagedBytes = 0L
             parts.forEachIndexed { index, part ->
                 val safeName = ApkIntegrityVerifier.uniqueSafePartFileName(part.name, index, usedNames)
                 val backing = part.backingFile
                 val stagedFile = if (backing != null && backing.isFile && backing.length() > 0L) {
+                    val fileSize = backing.length()
+                    if (fileSize > maxBytes - totalStagedBytes) {
+                        tempVerifyDir?.let { runCatching { it.deleteRecursively() } }
+                        tempVerifyDir = null
+                        return RootInstallResult(
+                            success = false,
+                            details = "Root staged APK payload exceeds maximum allowed size ($maxBytes bytes)"
+                        )
+                    }
+                    totalStagedBytes += fileSize
                     backing
                 } else {
                     val verifyDir = tempVerifyDir ?: run {
@@ -468,12 +539,26 @@ class RootInstaller(
                     val target = File(verifyDir, safeName)
                     val raw = part.openStream()
                         ?: return RootInstallResult(false, details = "Null stream for $packageName ($safeName)")
-                    raw.use { input ->
-                        target.outputStream().use { out ->
-                            input.copyTo(out, DEFAULT_BUFFER_SIZE)
-                            out.flush()
+                    val copied = try {
+                        raw.use { input ->
+                            target.outputStream().use { out ->
+                                copyStreamBounded(
+                                    input = input,
+                                    out = out,
+                                    alreadyStagedBytes = totalStagedBytes,
+                                    maxTotalBytes = maxBytes
+                                )
+                            }
                         }
+                    } catch (e: IOException) {
+                        tempVerifyDir?.let { runCatching { it.deleteRecursively() } }
+                        tempVerifyDir = null
+                        return RootInstallResult(
+                            success = false,
+                            details = e.message ?: "Stream staging failed for $packageName ($safeName)"
+                        )
                     }
+                    totalStagedBytes += copied
                     if (!target.isFile || target.length() <= 0L) {
                         return RootInstallResult(false, details = "Empty stream for $packageName ($safeName)")
                     }
