@@ -2,9 +2,22 @@
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="@color/widget_ripple">
     <item>
-        <shape android:shape="rectangle">
-            <solid android:color="@color/widget_surface" />
-            <corners android:radius="24dp" />
-        </shape>
+        <selector>
+            <item android:state_focused="true">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/widget_surface" />
+                    <stroke
+                        android:width="3dp"
+                        android:color="@color/widget_focus_ring" />
+                    <corners android:radius="24dp" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/widget_surface" />
+                    <corners android:radius="24dp" />
+                </shape>
+            </item>
+        </selector>
     </item>
 </ripple>
