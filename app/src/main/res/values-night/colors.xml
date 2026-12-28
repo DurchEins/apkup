@@ -7,4 +7,5 @@
     <color name="widget_on_primary_container">#EADDFF</color>
     <color name="widget_outline">#938F99</color>
     <color name="widget_ripple">#33FFFFFF</color>
+    <color name="widget_focus_ring">#D0BCFF</color>
 </resources>

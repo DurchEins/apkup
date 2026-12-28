@@ -380,7 +380,7 @@ class AccessibilityAuditTest {
     }
 
     @Test
-    fun `Widget light and night colors meet WCAG 2_2 AA contrast and API 31+ palettes define widget_outline`() {
+    fun `Widget light and night colors meet WCAG 2_2 AA contrast and API 31+ palettes define widget_outline and widget_focus_ring`() {
         val resRoot = locateResRoot()
         val requiredTokens = listOf(
             "widget_surface",
@@ -389,7 +389,8 @@ class AccessibilityAuditTest {
             "widget_primary_container",
             "widget_on_primary_container",
             "widget_outline",
-            "widget_ripple"
+            "widget_ripple",
+            "widget_focus_ring"
         )
 
         for (qualifiers in listOf("values", "values-night")) {
@@ -403,11 +404,14 @@ class AccessibilityAuditTest {
             val primaryContainer = parseHexColor(colors.getValue("widget_primary_container"))
             val onPrimaryContainer = parseHexColor(colors.getValue("widget_on_primary_container"))
             val outline = parseHexColor(colors.getValue("widget_outline"))
+            val focusRing = parseHexColor(colors.getValue("widget_focus_ring"))
 
             assertContrast("$qualifiers widget_on_surface/widget_surface", onSurface, surface, 4.5)
             assertContrast("$qualifiers widget_on_surface_variant/widget_surface", onSurfaceVariant, surface, 4.5)
             assertContrast("$qualifiers widget_on_primary_container/widget_primary_container", onPrimaryContainer, primaryContainer, 4.5)
             assertContrast("$qualifiers widget_outline/widget_surface", outline, surface, 3.0)
+            assertContrast("$qualifiers widget_focus_ring/widget_surface", focusRing, surface, 3.0)
+            assertContrast("$qualifiers widget_focus_ring/widget_primary_container", focusRing, primaryContainer, 3.0)
         }
 
         for (qualifiers in listOf("values-v31", "values-night-v31")) {
@@ -418,74 +422,172 @@ class AccessibilityAuditTest {
         }
     }
 
+    private fun isDescendantOf(node: org.w3c.dom.Node, ancestor: org.w3c.dom.Node): Boolean {
+        var current = node.parentNode
+        while (current != null) {
+            if (current === ancestor) return true
+            current = current.parentNode
+        }
+        return false
+    }
+
+    private fun assertFocusRingSelector(drawableFile: File) {
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(drawableFile)
+        val selectors = doc.getElementsByTagName("selector")
+        assertTrue("${drawableFile.name} must define a <selector> for focus state", selectors.length >= 1)
+
+        val items = doc.getElementsByTagName("item")
+        var foundFocusedStroke = false
+        for (i in 0 until items.length) {
+            val item = items.item(i) as? org.w3c.dom.Element ?: continue
+            if (item.getAttribute("android:state_focused") == "true") {
+                val strokes = item.getElementsByTagName("stroke")
+                assertTrue("${drawableFile.name} focused state must define a <stroke>", strokes.length >= 1)
+                val strokeAttrs = strokes.item(0).attributes
+                val strokeWidthDp = parseDimenValue(strokeAttrs?.getNamedItem("android:width")?.nodeValue, "dp")
+                assertTrue(
+                    "${drawableFile.name} focus ring stroke must be 2dp..3dp, was ${strokeWidthDp}dp",
+                    strokeWidthDp in 2f..3f
+                )
+                assertEquals(
+                    "@color/widget_focus_ring",
+                    strokeAttrs?.getNamedItem("android:color")?.nodeValue
+                )
+                foundFocusedStroke = true
+            }
+        }
+        assertTrue("${drawableFile.name} must define an <item android:state_focused=\"true\"> with focus ring", foundFocusedStroke)
+    }
+
     @Test
-    fun `Homescreen widget XML enforces scaling, touch target, TalkBack semantics, and pill border`() {
+    fun `Homescreen widget XML enforces scaling, touch target, TalkBack semantics, focus ring, and clean drawables`() {
         val resRoot = locateResRoot()
         val factory = DocumentBuilderFactory.newInstance()
 
-        // 1. Metadata: minResizeHeight >= 110dp
+        // 1. Metadata: minimum dimensions >= 180dp x 140dp and 3x2 target cells for 200% text scaling
         val infoDoc = factory.newDocumentBuilder().parse(File(resRoot, "xml/updates_widget_info.xml"))
         val providerEl = infoDoc.documentElement
-        val minResizeHeight = parseDimenValue(
-            providerEl.attributes?.getNamedItem("android:minResizeHeight")?.nodeValue,
-            "dp"
-        )
-        assertTrue("Expected minResizeHeight >= 110dp, was ${minResizeHeight}dp", minResizeHeight >= 110f)
+        val minWidth = parseDimenValue(providerEl.attributes?.getNamedItem("android:minWidth")?.nodeValue, "dp")
+        val minResizeWidth = parseDimenValue(providerEl.attributes?.getNamedItem("android:minResizeWidth")?.nodeValue, "dp")
+        val minHeight = parseDimenValue(providerEl.attributes?.getNamedItem("android:minHeight")?.nodeValue, "dp")
+        val minResizeHeight = parseDimenValue(providerEl.attributes?.getNamedItem("android:minResizeHeight")?.nodeValue, "dp")
+        val targetCellWidth = providerEl.attributes?.getNamedItem("android:targetCellWidth")?.nodeValue?.toIntOrNull() ?: 0
+        val targetCellHeight = providerEl.attributes?.getNamedItem("android:targetCellHeight")?.nodeValue?.toIntOrNull() ?: 0
 
-        // 2. Layout: padding, badge typography, 48dp touch target, live region, autoSize, progress a11y
+        assertTrue("Expected minWidth >= 180dp, was ${minWidth}dp", minWidth >= 180f)
+        assertTrue("Expected minResizeWidth >= 180dp, was ${minResizeWidth}dp", minResizeWidth >= 180f)
+        assertTrue("Expected minHeight >= 140dp, was ${minHeight}dp", minHeight >= 140f)
+        assertTrue("Expected minResizeHeight >= 140dp, was ${minResizeHeight}dp", minResizeHeight >= 140f)
+        assertTrue("Expected targetCellWidth >= 3, was $targetCellWidth", targetCellWidth >= 3)
+        assertTrue("Expected targetCellHeight >= 2, was $targetCellHeight", targetCellHeight >= 2)
+
+        // 2. Layout: sibling open area + refresh container, free text scaling, 48dp target, TalkBack semantics
         val layoutDoc = factory.newDocumentBuilder().parse(File(resRoot, "layout/widget_updates.xml"))
-        val rootEl = layoutDoc.documentElement
-        val paddingVertical = parseDimenValue(
-            rootEl.attributes?.getNamedItem("android:paddingVertical")?.nodeValue,
-            "dp"
-        )
-        assertTrue("Expected widget_root paddingVertical <= 10dp, was ${paddingVertical}dp", paddingVertical <= 10f)
+        val linearLayouts = layoutDoc.getElementsByTagName("LinearLayout")
+        var openAreaNode: org.w3c.dom.Element? = null
+        for (i in 0 until linearLayouts.length) {
+            val el = linearLayouts.item(i) as? org.w3c.dom.Element ?: continue
+            if (el.getAttribute("android:id") == "@+id/widget_open_area") {
+                openAreaNode = el
+                break
+            }
+        }
+        assertTrue("widget_open_area sibling container not found in widget_updates.xml", openAreaNode != null)
+        val openArea = openAreaNode!!
+        val paddingVertical = parseDimenValue(openArea.getAttribute("android:paddingVertical").ifEmpty { null }, "dp")
+        assertTrue("Expected widget_open_area paddingVertical <= 10dp, was ${paddingVertical}dp", paddingVertical <= 10f)
+        assertEquals("@drawable/widget_updates_bg", openArea.getAttribute("android:background"))
+        assertEquals("true", openArea.getAttribute("android:clickable"))
+        assertEquals("true", openArea.getAttribute("android:focusable"))
 
         val textViews = layoutDoc.getElementsByTagName("TextView")
         var foundPreviewBadge = false
         var foundStatusTitle = false
+        var foundLastChecked = false
+        var openAreaTextViewCount = 0
         for (i in 0 until textViews.length) {
-            val el = textViews.item(i)
+            val el = textViews.item(i) as? org.w3c.dom.Element ?: continue
             val attrs = el.attributes ?: continue
             val id = attrs.getNamedItem("android:id")?.nodeValue
             val text = attrs.getNamedItem("android:text")?.nodeValue
+            if (isDescendantOf(el, openArea)) {
+                openAreaTextViewCount++
+                assertEquals(
+                    "All decorative TextView children inside widget_open_area must set importantForAccessibility=\"no\"",
+                    "no",
+                    attrs.getNamedItem("android:importantForAccessibility")?.nodeValue
+                )
+            }
             if (text == "@string/widget_updates_preview_badge") {
                 foundPreviewBadge = true
                 val sizeSp = parseDimenValue(attrs.getNamedItem("android:textSize")?.nodeValue, "sp")
                 assertTrue("Preview badge textSize must be >= 12sp, was ${sizeSp}sp", sizeSp >= 12f)
                 assertEquals("1", attrs.getNamedItem("android:maxLines")?.nodeValue)
                 assertEquals("end", attrs.getNamedItem("android:ellipsize")?.nodeValue)
+                assertEquals(
+                    "@drawable/widget_updates_badge_bg",
+                    attrs.getNamedItem("android:background")?.nodeValue
+                )
             }
             if (id == "@+id/widget_status_title") {
                 foundStatusTitle = true
                 val marginTopDp = parseDimenValue(attrs.getNamedItem("android:layout_marginTop")?.nodeValue, "dp")
                 assertTrue("Expected widget_status_title layout_marginTop <= 4dp, was ${marginTopDp}dp", marginTopDp <= 4f)
                 assertEquals("polite", attrs.getNamedItem("android:accessibilityLiveRegion")?.nodeValue)
-                assertEquals("uniform", attrs.getNamedItem("android:autoSizeTextType")?.nodeValue)
-                assertEquals("12sp", attrs.getNamedItem("android:autoSizeMinTextSize")?.nodeValue)
-                assertEquals("18sp", attrs.getNamedItem("android:autoSizeMaxTextSize")?.nodeValue)
+                assertEquals(null, attrs.getNamedItem("android:autoSizeTextType"))
+                assertEquals(null, attrs.getNamedItem("android:autoSizeMinTextSize"))
+                assertEquals(null, attrs.getNamedItem("android:autoSizeMaxTextSize"))
+                assertEquals(null, attrs.getNamedItem("android:autoSizeStepGranularity"))
+                val maxLines = attrs.getNamedItem("android:maxLines")?.nodeValue?.toIntOrNull() ?: 0
+                assertTrue("widget_status_title must allow >= 2 lines, was $maxLines", maxLines >= 2)
+            }
+            if (id == "@+id/widget_last_checked") {
+                foundLastChecked = true
+                val maxLines = attrs.getNamedItem("android:maxLines")?.nodeValue?.toIntOrNull() ?: 0
+                assertTrue("widget_last_checked must allow >= 2 lines for 200% text scaling, was $maxLines", maxLines >= 2)
             }
         }
+        assertEquals("Expected 4 TextView children inside widget_open_area", 4, openAreaTextViewCount)
         assertTrue("Preview badge TextView not found in widget_updates.xml", foundPreviewBadge)
         assertTrue("widget_status_title TextView not found in widget_updates.xml", foundStatusTitle)
+        assertTrue("widget_last_checked TextView not found in widget_updates.xml", foundLastChecked)
 
         val frameLayouts = layoutDoc.getElementsByTagName("FrameLayout")
         assertTrue("Expected refresh FrameLayout container in widget_updates.xml", frameLayouts.length >= 1)
-        val refreshContainerAttrs = frameLayouts.item(0).attributes
+        val refreshContainer = frameLayouts.item(0)
+        val refreshContainerAttrs = refreshContainer.attributes
         val touchWidthDp = parseDimenValue(refreshContainerAttrs?.getNamedItem("android:layout_width")?.nodeValue, "dp")
         val touchHeightDp = parseDimenValue(refreshContainerAttrs?.getNamedItem("android:layout_height")?.nodeValue, "dp")
         assertTrue("Refresh touch target width must be >= 48dp, was ${touchWidthDp}dp", touchWidthDp >= 48f)
         assertTrue("Refresh touch target height must be >= 48dp, was ${touchHeightDp}dp", touchHeightDp >= 48f)
+        assertEquals(
+            "Refresh FrameLayout must not duplicate android:background",
+            null,
+            refreshContainerAttrs?.getNamedItem("android:background")
+        )
+        assertFalse(
+            "Refresh container must be a sibling of widget_open_area, not nested inside it",
+            isDescendantOf(refreshContainer, openArea)
+        )
 
         val imageButtons = layoutDoc.getElementsByTagName("ImageButton")
         var foundRefreshButton = false
         for (i in 0 until imageButtons.length) {
-            val attrs = imageButtons.item(i).attributes ?: continue
+            val btnNode = imageButtons.item(i)
+            val attrs = btnNode.attributes ?: continue
             if (attrs.getNamedItem("android:id")?.nodeValue == "@+id/widget_refresh_button") {
                 foundRefreshButton = true
                 assertEquals(
                     "@string/widget_updates_refresh_cd",
                     attrs.getNamedItem("android:contentDescription")?.nodeValue
+                )
+                assertEquals(
+                    "@drawable/widget_updates_pill_bg",
+                    attrs.getNamedItem("android:background")?.nodeValue
+                )
+                assertFalse(
+                    "widget_refresh_button must not be nested inside widget_open_area",
+                    isDescendantOf(btnNode, openArea)
                 )
             }
         }
@@ -502,13 +604,58 @@ class AccessibilityAuditTest {
         }
         assertTrue("widget_refresh_progress not found in widget_updates.xml", foundProgressBar)
 
-        // 3. Drawable: pill background includes 1dp stroke with @color/widget_outline
+        // 3. Drawables: focus ring selectors on interactive backgrounds + static badge background without ripple
+        assertFocusRingSelector(File(resRoot, "drawable/widget_updates_bg.xml"))
+        assertFocusRingSelector(File(resRoot, "drawable/widget_updates_pill_bg.xml"))
+
         val pillDoc = factory.newDocumentBuilder().parse(File(resRoot, "drawable/widget_updates_pill_bg.xml"))
-        val strokes = pillDoc.getElementsByTagName("stroke")
-        assertTrue("widget_updates_pill_bg.xml must define a <stroke> for WCAG 3:1 boundary contrast", strokes.length >= 1)
-        val strokeAttrs = strokes.item(0).attributes
-        assertEquals("1dp", strokeAttrs?.getNamedItem("android:width")?.nodeValue)
-        assertEquals("@color/widget_outline", strokeAttrs?.getNamedItem("android:color")?.nodeValue)
+        val pillItems = pillDoc.getElementsByTagName("item")
+        var foundDefaultPillOutline = false
+        for (i in 0 until pillItems.length) {
+            val item = pillItems.item(i) as? org.w3c.dom.Element ?: continue
+            if (item.getAttribute("android:state_focused").isEmpty() && item.parentNode?.nodeName == "selector") {
+                val strokes = item.getElementsByTagName("stroke")
+                if (strokes.length >= 1) {
+                    val strokeAttrs = strokes.item(0).attributes
+                    assertEquals("1dp", strokeAttrs?.getNamedItem("android:width")?.nodeValue)
+                    assertEquals("@color/widget_outline", strokeAttrs?.getNamedItem("android:color")?.nodeValue)
+                    foundDefaultPillOutline = true
+                }
+            }
+        }
+        assertTrue("widget_updates_pill_bg.xml default state must preserve 1dp @color/widget_outline stroke", foundDefaultPillOutline)
+
+        val badgeFile = File(resRoot, "drawable/widget_updates_badge_bg.xml")
+        assertTrue("Missing static drawable widget_updates_badge_bg.xml", badgeFile.isFile)
+        val badgeDoc = factory.newDocumentBuilder().parse(badgeFile)
+        assertEquals("Preview badge drawable must not use <ripple>", 0, badgeDoc.getElementsByTagName("ripple").length)
+        val badgeStrokes = badgeDoc.getElementsByTagName("stroke")
+        assertTrue("widget_updates_badge_bg.xml must define a 1dp outline stroke", badgeStrokes.length >= 1)
+        assertEquals("1dp", badgeStrokes.item(0).attributes?.getNamedItem("android:width")?.nodeValue)
+        assertEquals("@color/widget_outline", badgeStrokes.item(0).attributes?.getNamedItem("android:color")?.nodeValue)
+
+        // 4. Provider: click handler and contentDescription bound to widget_open_area, not widget_root
+        val providerSource = File(locateKotlinRoot(), "com/apkup/widget/UpdatesWidgetProvider.kt").readText()
+        assertFalse(
+            "UpdatesWidgetProvider must not bind setOnClickPendingIntent to widget_root",
+            providerSource.contains("setOnClickPendingIntent(R.id.widget_root")
+        )
+        assertFalse(
+            "UpdatesWidgetProvider must not bind setContentDescription to widget_root",
+            providerSource.contains("setContentDescription(R.id.widget_root")
+        )
+        assertTrue(
+            "UpdatesWidgetProvider must bind openPendingIntent to widget_open_area",
+            providerSource.contains("setOnClickPendingIntent(R.id.widget_open_area, openPendingIntent)")
+        )
+        assertTrue(
+            "UpdatesWidgetProvider must bind rootContentDescription to widget_open_area",
+            providerSource.contains("setContentDescription(R.id.widget_open_area, rootContentDescription)")
+        )
+        assertTrue(
+            "UpdatesWidgetProvider must bind refreshPendingIntent to widget_refresh_button",
+            providerSource.contains("setOnClickPendingIntent(R.id.widget_refresh_button, refreshPendingIntent)")
+        )
     }
 
     @Test
@@ -1387,5 +1534,72 @@ class AccessibilityAuditTest {
                 !badgeText.isNullOrBlank()
             )
         }
+    }
+
+    @Test
+    fun `Targeted control semantics fixes preserve localized action strings and Compose accessibility contracts`() {
+        val resDir = locateResRoot()
+        val enXml = File(resDir, "values/strings.xml").readText()
+        val deXml = File(resDir, "values-de/strings.xml").readText()
+
+        for (key in listOf("settings_agent_automation_permission_copy_action", "apps_fingerprint_copy_action")) {
+            assertTrue("Missing $key in values/strings.xml", enXml.contains("""name="$key""""))
+            assertTrue("Missing $key in values-de/strings.xml", deXml.contains("""name="$key""""))
+        }
+        assertTrue(
+            "settings_agent_automation_permission_label must remain intact in values/strings.xml",
+            enXml.contains("""name="settings_agent_automation_permission_label">Automation runtime permission (dangerous)</string>""")
+        )
+        assertTrue(
+            "settings_agent_automation_permission_label must remain intact in values-de/strings.xml",
+            deXml.contains("""name="settings_agent_automation_permission_label">Automatisierungs-Laufzeitberechtigung (dangerous)</string>""")
+        )
+
+        val kotlinRoot = locateKotlinMainRoot()
+
+        // 1. Update window switch contentDescription in SettingsScreen.kt
+        val settingsSource = File(kotlinRoot, "com/apkup/ui/screen/SettingsScreen.kt").readText()
+        val updateWindowStart = settingsSource.indexOf("val updateWindowTitle = stringResource(R.string.settings_update_window_title)")
+        assertTrue("Expected updateWindowTitle binding in SettingsScreen.kt", updateWindowStart >= 0)
+        val updateWindowBlock = settingsSource.substring(updateWindowStart, (updateWindowStart + 1800).coerceAtMost(settingsSource.length))
+        assertTrue(
+            "Update window Switch must set contentDescription = updateWindowTitle",
+            updateWindowBlock.contains("contentDescription = updateWindowTitle")
+        )
+        assertTrue(
+            "Update window left config row must keep clickable(role = Role.Button, onClick = onOpenWindowConfig)",
+            updateWindowBlock.contains(".clickable(role = Role.Button, onClick = onOpenWindowConfig)")
+        )
+
+        // 2. Agent automation permission copy surface in SettingsScreen.kt
+        val agentStart = settingsSource.indexOf("val copyPermissionActionLabel = stringResource(R.string.settings_agent_automation_permission_copy_action)")
+        assertTrue("Expected settings_agent_automation_permission_copy_action in SettingsAgentAutomationContent", agentStart >= 0)
+        val agentBlock = settingsSource.substring(agentStart, (agentStart + 1000).coerceAtMost(settingsSource.length))
+        assertTrue("Permission copy surface must expose role = Role.Button", agentBlock.contains("role = Role.Button"))
+        assertTrue("Permission copy surface must pass copyPermissionActionLabel to onClick", agentBlock.contains("onClick(label = copyPermissionActionLabel, action = null)"))
+        assertTrue("Permission copy surface must set stateDescription = copiedPermissionStateDesc", agentBlock.contains("stateDescription = copiedPermissionStateDesc"))
+        assertTrue("Permission copy surface must set liveRegion = LiveRegionMode.Polite", agentBlock.contains("liveRegion = LiveRegionMode.Polite"))
+
+        // 3. Pin source Surface in UpdatesScreen.kt
+        val updatesSource = File(kotlinRoot, "com/apkup/ui/screen/UpdatesScreen.kt").readText()
+        val pinStart = updatesSource.indexOf("val pinDesc = if (isPinnedToActive)")
+        assertTrue("Expected pinDesc block in UpdatesScreen.kt", pinStart >= 0)
+        val pinBlock = updatesSource.substring(pinStart, (pinStart + 1400).coerceAtMost(updatesSource.length))
+        assertTrue("Pin source Surface must use Modifier.toggleable with Role.Switch", pinBlock.contains(".toggleable(") && pinBlock.contains("role = Role.Switch"))
+        assertTrue("Pin source Surface must keep contentDescription = pinDesc", pinBlock.contains("contentDescription = pinDesc"))
+        assertFalse("Pin source Surface must not set selected = isPinnedToActive", pinBlock.contains("selected = isPinnedToActive"))
+
+        // 4. CopyableFingerprintPill in AppsScreen.kt
+        val appsSource = File(kotlinRoot, "com/apkup/ui/screen/AppsScreen.kt").readText()
+        val fpStart = appsSource.indexOf("internal fun CopyableFingerprintPill(")
+        assertTrue("Expected CopyableFingerprintPill in AppsScreen.kt", fpStart >= 0)
+        val fpEnd = appsSource.indexOf("\n@VisibleForTesting", startIndex = fpStart + 1).takeIf { it > fpStart } ?: (fpStart + 2500).coerceAtMost(appsSource.length)
+        val fpBlock = appsSource.substring(fpStart, fpEnd)
+        assertTrue("CopyableFingerprintPill must use R.string.apps_fingerprint_copy_action", fpBlock.contains("R.string.apps_fingerprint_copy_action"))
+        assertTrue("CopyableFingerprintPill must expose role = Role.Button", fpBlock.contains("role = Role.Button"))
+        assertTrue("CopyableFingerprintPill must set onClick action label", fpBlock.contains("onClick(label = copyActionLabel, action = null)"))
+        assertTrue("CopyableFingerprintPill must enforce minimumInteractiveComponentSize()", fpBlock.contains("minimumInteractiveComponentSize()"))
+        assertTrue("CopyableFingerprintPill must set stateDescription = copiedStateDesc", fpBlock.contains("stateDescription = copiedStateDesc"))
+        assertTrue("CopyableFingerprintPill must set liveRegion = LiveRegionMode.Polite", fpBlock.contains("liveRegion = LiveRegionMode.Polite"))
     }
 }
