@@ -1330,6 +1330,73 @@ class AccessibilityAuditTest {
     }
 
     @Test
+    fun `Targeted control semantics fixes preserve localized action strings and Compose accessibility contracts`() {
+        val resDir = locateResRoot()
+        val enXml = File(resDir, "values/strings.xml").readText()
+        val deXml = File(resDir, "values-de/strings.xml").readText()
+
+        for (key in listOf("settings_agent_automation_permission_copy_action", "apps_fingerprint_copy_action")) {
+            assertTrue("Missing $key in values/strings.xml", enXml.contains("""name="$key""""))
+            assertTrue("Missing $key in values-de/strings.xml", deXml.contains("""name="$key""""))
+        }
+        assertTrue(
+            "settings_agent_automation_permission_label must remain intact in values/strings.xml",
+            enXml.contains("""name="settings_agent_automation_permission_label">Automation runtime permission (dangerous)</string>""")
+        )
+        assertTrue(
+            "settings_agent_automation_permission_label must remain intact in values-de/strings.xml",
+            deXml.contains("""name="settings_agent_automation_permission_label">Automatisierungs-Laufzeitberechtigung (dangerous)</string>""")
+        )
+
+        val kotlinRoot = locateKotlinMainRoot()
+
+        // 1. Update window switch contentDescription in SettingsScreen.kt
+        val settingsSource = File(kotlinRoot, "com/apkup/ui/screen/SettingsScreen.kt").readText()
+        val updateWindowStart = settingsSource.indexOf("val updateWindowTitle = stringResource(R.string.settings_update_window_title)")
+        assertTrue("Expected updateWindowTitle binding in SettingsScreen.kt", updateWindowStart >= 0)
+        val updateWindowBlock = settingsSource.substring(updateWindowStart, (updateWindowStart + 1800).coerceAtMost(settingsSource.length))
+        assertTrue(
+            "Update window Switch must set contentDescription = updateWindowTitle",
+            updateWindowBlock.contains("contentDescription = updateWindowTitle")
+        )
+        assertTrue(
+            "Update window left config row must keep clickable(role = Role.Button, onClick = onOpenWindowConfig)",
+            updateWindowBlock.contains(".clickable(role = Role.Button, onClick = onOpenWindowConfig)")
+        )
+
+        // 2. Agent automation permission copy surface in SettingsScreen.kt
+        val agentStart = settingsSource.indexOf("val copyPermissionActionLabel = stringResource(R.string.settings_agent_automation_permission_copy_action)")
+        assertTrue("Expected settings_agent_automation_permission_copy_action in SettingsAgentAutomationContent", agentStart >= 0)
+        val agentBlock = settingsSource.substring(agentStart, (agentStart + 1000).coerceAtMost(settingsSource.length))
+        assertTrue("Permission copy surface must expose role = Role.Button", agentBlock.contains("role = Role.Button"))
+        assertTrue("Permission copy surface must pass copyPermissionActionLabel to onClick", agentBlock.contains("onClick(label = copyPermissionActionLabel, action = null)"))
+        assertTrue("Permission copy surface must set stateDescription = copiedPermissionStateDesc", agentBlock.contains("stateDescription = copiedPermissionStateDesc"))
+        assertTrue("Permission copy surface must set liveRegion = LiveRegionMode.Polite", agentBlock.contains("liveRegion = LiveRegionMode.Polite"))
+
+        // 3. Pin source Surface in UpdatesScreen.kt
+        val updatesSource = File(kotlinRoot, "com/apkup/ui/screen/UpdatesScreen.kt").readText()
+        val pinStart = updatesSource.indexOf("val pinDesc = if (isPinnedToActive)")
+        assertTrue("Expected pinDesc block in UpdatesScreen.kt", pinStart >= 0)
+        val pinBlock = updatesSource.substring(pinStart, (pinStart + 1400).coerceAtMost(updatesSource.length))
+        assertTrue("Pin source Surface must use Modifier.toggleable with Role.Switch", pinBlock.contains(".toggleable(") && pinBlock.contains("role = Role.Switch"))
+        assertTrue("Pin source Surface must keep contentDescription = pinDesc", pinBlock.contains("contentDescription = pinDesc"))
+        assertFalse("Pin source Surface must not set selected = isPinnedToActive", pinBlock.contains("selected = isPinnedToActive"))
+
+        // 4. CopyableFingerprintPill in AppsScreen.kt
+        val appsSource = File(kotlinRoot, "com/apkup/ui/screen/AppsScreen.kt").readText()
+        val fpStart = appsSource.indexOf("internal fun CopyableFingerprintPill(")
+        assertTrue("Expected CopyableFingerprintPill in AppsScreen.kt", fpStart >= 0)
+        val fpEnd = appsSource.indexOf("\n@VisibleForTesting", startIndex = fpStart + 1).takeIf { it > fpStart } ?: (fpStart + 2500).coerceAtMost(appsSource.length)
+        val fpBlock = appsSource.substring(fpStart, fpEnd)
+        assertTrue("CopyableFingerprintPill must use R.string.apps_fingerprint_copy_action", fpBlock.contains("R.string.apps_fingerprint_copy_action"))
+        assertTrue("CopyableFingerprintPill must expose role = Role.Button", fpBlock.contains("role = Role.Button"))
+        assertTrue("CopyableFingerprintPill must set onClick action label", fpBlock.contains("onClick(label = copyActionLabel, action = null)"))
+        assertTrue("CopyableFingerprintPill must enforce minimumInteractiveComponentSize()", fpBlock.contains("minimumInteractiveComponentSize()"))
+        assertTrue("CopyableFingerprintPill must set stateDescription = copiedStateDesc", fpBlock.contains("stateDescription = copiedStateDesc"))
+        assertTrue("CopyableFingerprintPill must set liveRegion = LiveRegionMode.Polite", fpBlock.contains("liveRegion = LiveRegionMode.Polite"))
+    }
+
+    @Test
     fun `NewlyUpdatedPulseDot uses theme warning tokens, accessible text badge, and localized semantics across all 34 locales`() {
         val appsScreenSource = File(locateKotlinMainRoot(), "com/apkup/ui/screen/AppsScreen.kt").readText()
         val fnStart = appsScreenSource.indexOf("fun NewlyUpdatedPulseDot(")

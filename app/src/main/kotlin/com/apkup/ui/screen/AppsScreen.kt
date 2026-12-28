@@ -161,10 +161,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -1471,6 +1474,9 @@ internal fun CopyableFingerprintPill(
 	val clipboard = LocalClipboardManager.current
 	val haptics = LocalHapticFeedback.current
 	val isReducedMotion = ApkUpTheme.isReducedMotion
+	val isAccessibleUi = ApkUpTheme.isAccessibleUi
+	val copyActionLabel = stringResource(R.string.apps_fingerprint_copy_action)
+	val copiedStateDesc = stringResource(R.string.apps_fingerprint_copied)
 	var copied by remember(fingerprint) { mutableStateOf(false) }
 	LaunchedEffect(copied) {
 		if (copied) {
@@ -1496,6 +1502,16 @@ internal fun CopyableFingerprintPill(
 			else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
 		),
 		modifier = modifier
+			.minimumInteractiveComponentSize()
+			.then(if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier)
+			.semantics {
+				role = Role.Button
+				onClick(label = copyActionLabel, action = null)
+				if (copied) {
+					stateDescription = copiedStateDesc
+					liveRegion = LiveRegionMode.Polite
+				}
+			}
 	) {
 		AnimatedContent(
 			targetState = copied,
