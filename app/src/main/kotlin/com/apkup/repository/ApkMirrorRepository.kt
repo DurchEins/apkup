@@ -424,9 +424,57 @@ class ApkMirrorRepository(
             RegexOption.IGNORE_CASE
         )
 
-        internal fun stripTrailingParenthesizedSuffixes(title: String, maxGroups: Int = 6): String {
+        private val PARENTHESIZED_PRE_RELEASE_REGEX = Regex(
+            """^(?:alpha|beta|rc|dev|preview|canary|nightly|snapshot|pre(?:[\s._-]*release)?|experimental)(?:[\s._-]*[0-9]+)?$""",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val WEAR_FORM_FACTOR_REGEX = Regex(
+            """(?:^|[^a-z0-9])(?:wear[\s_-]?os|android[\s_-]wear)(?:$|[^a-z0-9])""",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val TV_FORM_FACTOR_REGEX = Regex(
+            """(?:^|[^a-z0-9])(?:android[\s_-]tv|google[\s_-]tv)(?:$|[^a-z0-9])""",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val GENERIC_PACKAGE_SEGMENTS = setOf(
+            "com", "org", "net", "io", "co", "me", "tv", "de", "uk", "eu", "ru", "jp", "cn",
+            "kr", "br", "fr", "it", "es", "nl", "ch", "at", "au", "ca", "in", "gov", "edu",
+            "mil", "info", "biz", "xyz", "app", "apps", "android", "mobile", "client", "prod",
+            "release", "free", "pro", "lite", "beta", "alpha", "dev", "example", "main",
+            "core", "common", "plus", "mini", "official", "inc", "ltd", "llc", "corp"
+        )
+
+        private val BROAD_VENDOR_PACKAGE_SEGMENTS = setOf(
+            "google", "samsung", "microsoft", "xiaomi", "huawei", "amazon", "meta",
+            "facebook", "adobe", "sony"
+        )
+
+        private data class StrippedTitleSuffixes(
+            val baseTitle: String,
+            val preReleaseMarkers: List<String>
+        )
+
+        private data class ParsedKeylessRow(
+            val title: String,
+            val lowerTitle: String,
+            val parsedUrl: okhttp3.HttpUrl,
+            val vendorSlug: String,
+            val appSlug: String
+        )
+
+        internal fun stripTrailingParenthesizedSuffixes(title: String, maxGroups: Int = 6): String =
+            extractTrailingParenthesizedSuffixes(title, maxGroups).baseTitle
+
+        private fun extractTrailingParenthesizedSuffixes(
+            title: String,
+            maxGroups: Int = 6
+        ): StrippedTitleSuffixes {
             var end = title.length
             var stripped = 0
+            val reversedPreReleaseMarkers = mutableListOf<String>()
             while (stripped < maxGroups) {
                 while (end > 0 && title[end - 1].isWhitespace()) {
                     end--
@@ -434,13 +482,144 @@ class ApkMirrorRepository(
                 if (end == 0 || title[end - 1] != ')') break
                 val openIdx = title.lastIndexOf('(', startIndex = end - 2)
                 if (openIdx < 0) break
+                val groupContent = collapseWhitespace(title.substring(openIdx + 1, end - 1))
+                if (groupContent.isNotEmpty() && PARENTHESIZED_PRE_RELEASE_REGEX.matches(groupContent)) {
+                    reversedPreReleaseMarkers.add(groupContent.lowercase(Locale.ROOT))
+                }
                 end = openIdx
                 stripped++
             }
             while (end > 0 && title[end - 1].isWhitespace()) {
                 end--
             }
-            return title.substring(0, end)
+            return StrippedTitleSuffixes(
+                baseTitle = title.substring(0, end),
+                preReleaseMarkers = reversedPreReleaseMarkers.asReversed()
+            )
+        }
+
+        private fun collapseWhitespace(raw: String): String {
+            val sb = StringBuilder(raw.length)
+            var inSpace = true
+            for (ch in raw) {
+                if (ch.isWhitespace()) {
+                    if (!inSpace) {
+                        sb.append(' ')
+                        inSpace = true
+                    }
+                } else {
+                    sb.append(ch)
+                    inSpace = false
+                }
+            }
+            if (sb.isNotEmpty() && sb[sb.length - 1] == ' ') {
+                sb.setLength(sb.length - 1)
+            }
+            return sb.toString()
+        }
+
+        private fun extractAlphanumericTokens(text: String): List<String> {
+            val tokens = ArrayList<String>()
+            var start = -1
+            for (i in text.indices) {
+                val ch = text[i]
+                if (ch.isLetterOrDigit()) {
+                    if (start < 0) start = i
+                } else if (start >= 0) {
+                    tokens.add(text.substring(start, i))
+                    start = -1
+                }
+            }
+            if (start >= 0) {
+                tokens.add(text.substring(start))
+            }
+            return tokens
+        }
+
+        private fun compactAlphanumeric(text: String): String {
+            val sb = StringBuilder(text.length)
+            for (ch in text) {
+                if (ch.isLetterOrDigit()) sb.append(ch)
+            }
+            return sb.toString()
+        }
+
+        private fun commonPrefixLength(a: String, b: String): Int {
+            val limit = minOf(a.length, b.length)
+            var i = 0
+            while (i < limit && a[i] == b[i]) {
+                i++
+            }
+            return i
+        }
+
+        private fun packageSegmentMatchesToken(segment: String, token: String): Boolean {
+            if (segment == token) return true
+            if (segment.length >= 4 && token.contains(segment)) return true
+            if (token.length >= 4 && segment.contains(token)) return true
+            return segment.length >= 5 && token.length >= 5 && commonPrefixLength(segment, token) >= 5
+        }
+
+        private fun isKeylessFormFactorCompatible(rawTitle: String, encodedPath: String): Boolean {
+            val inferredCapabilities = mutableListOf<String>()
+            if (WEAR_FORM_FACTOR_REGEX.containsMatchIn(rawTitle) ||
+                WEAR_FORM_FACTOR_REGEX.containsMatchIn(encodedPath)
+            ) {
+                inferredCapabilities.add("wear_standalone")
+            }
+            if (TV_FORM_FACTOR_REGEX.containsMatchIn(rawTitle) ||
+                TV_FORM_FACTOR_REGEX.containsMatchIn(encodedPath)
+            ) {
+                inferredCapabilities.add("leanback_standalone")
+            }
+            return isCompatibleFormFactor(inferredCapabilities, isAndroidTv = false)
+        }
+
+        private fun matchesKeylessAppRow(
+            row: ParsedKeylessRow,
+            appNamePrefix: String,
+            appNameCompact: String,
+            meaningfulPackageSegments: List<String>,
+            appSpecificPackageSegments: List<String>,
+            isSingleAppFamily: Boolean
+        ): Boolean {
+            val appSlugSpaced = row.appSlug.replace('-', ' ')
+            if (appNamePrefix.length >= 3) {
+                if (row.lowerTitle.contains(appNamePrefix) || appSlugSpaced.contains(appNamePrefix)) {
+                    return true
+                }
+                if (appNameCompact.length >= 3 && row.appSlug.isNotEmpty() &&
+                    compactAlphanumeric(row.appSlug).contains(appNameCompact)
+                ) {
+                    return true
+                }
+            }
+
+            if (meaningfulPackageSegments.isEmpty()) return false
+
+            val titleTokens = extractAlphanumericTokens(row.lowerTitle)
+            val appSlugTokens = if (row.appSlug.isNotEmpty()) extractAlphanumericTokens(row.appSlug) else emptyList()
+            val primarySegments = appSpecificPackageSegments.ifEmpty { meaningfulPackageSegments }
+
+            if (primarySegments.any { seg ->
+                    appSlugTokens.any { packageSegmentMatchesToken(seg, it) } ||
+                        titleTokens.any { packageSegmentMatchesToken(seg, it) }
+                }
+            ) {
+                return true
+            }
+
+            if (isSingleAppFamily && row.vendorSlug.isNotEmpty() && row.appSlug.isNotEmpty()) {
+                val vendorTokens = extractAlphanumericTokens(row.vendorSlug)
+                if (meaningfulPackageSegments.any { seg ->
+                        vendorTokens.any { packageSegmentMatchesToken(seg, it) }
+                    }
+                ) {
+                    return true
+                }
+            }
+
+            return false
         }
 
         @Suppress("SENSELESS_COMPARISON")
@@ -511,10 +690,11 @@ class ApkMirrorRepository(
             if (html.isBlank()) return null
             val doc = Jsoup.parse(html, "https://www.apkmirror.com")
             val rows = doc.select("div.appRow")
+            val parsedRows = ArrayList<ParsedKeylessRow>(rows.size)
             for (row in rows) {
                 val anchor = row.selectFirst("h5.appRowTitle a[href]") ?: continue
                 val title = anchor.attr("title").ifBlank { anchor.text() }.trim()
-                val lowerTitle = title.lowercase(Locale.ROOT)
+                if (title.isEmpty()) continue
 
                 val href = anchor.absUrl("href").ifBlank {
                     val rel = anchor.attr("href").trim()
@@ -523,41 +703,95 @@ class ApkMirrorRepository(
                 val parsedUrl = href.toHttpUrlOrNull() ?: continue
                 if (!WebKitCookieJar.isTrustedApkMirrorHttpUrl(parsedUrl)) continue
 
-                // Ensure the row either matches the app name prefix or only a single app matched the package query
-                val appNamePrefix = app.name.trim().lowercase(Locale.ROOT)
-                if (appNamePrefix.length >= 3 && !lowerTitle.contains(appNamePrefix) && rows.size > 2) {
+                // Reject incompatible smartwatch / TV variants before stripping parenthesized suffixes
+                if (!isKeylessFormFactorCompatible(title, parsedUrl.encodedPath)) continue
+
+                val pathSegments = parsedUrl.pathSegments
+                    .map { it.trim().lowercase(Locale.ROOT) }
+                    .filter { it.isNotEmpty() }
+                val vendorSlug = if (pathSegments.size >= 3 && pathSegments[0] == "apk") pathSegments[1] else ""
+                val appSlug = if (pathSegments.size >= 3 && pathSegments[0] == "apk") pathSegments[2] else ""
+
+                parsedRows.add(
+                    ParsedKeylessRow(
+                        title = title,
+                        lowerTitle = title.lowercase(Locale.ROOT),
+                        parsedUrl = parsedUrl,
+                        vendorSlug = vendorSlug,
+                        appSlug = appSlug
+                    )
+                )
+            }
+            if (parsedRows.isEmpty()) return null
+
+            val appNamePrefix = app.name.trim().lowercase(Locale.ROOT)
+            val appNameCompact = compactAlphanumeric(appNamePrefix)
+            val meaningfulPackageSegments = extractAlphanumericTokens(app.packageName.lowercase(Locale.ROOT))
+                .filter { it.length >= 3 && it !in GENERIC_PACKAGE_SEGMENTS }
+            val appSpecificPackageSegments = meaningfulPackageSegments
+                .filter { it !in BROAD_VENDOR_PACKAGE_SEGMENTS }
+
+            val distinctAppFamilies = parsedRows.mapNotNull {
+                if (it.vendorSlug.isNotEmpty() && it.appSlug.isNotEmpty()) "${it.vendorSlug}/${it.appSlug}" else null
+            }.toSet()
+            val isSingleAppFamily = distinctAppFamilies.size == 1 &&
+                parsedRows.all { it.vendorSlug.isNotEmpty() && it.appSlug.isNotEmpty() }
+
+            var bestCandidate: AppUpdate? = null
+            for (row in parsedRows) {
+                if (!matchesKeylessAppRow(
+                        row = row,
+                        appNamePrefix = appNamePrefix,
+                        appNameCompact = appNameCompact,
+                        meaningfulPackageSegments = meaningfulPackageSegments,
+                        appSpecificPackageSegments = appSpecificPackageSegments,
+                        isSingleAppFamily = isSingleAppFamily
+                    )
+                ) {
                     continue
                 }
 
-                val normalizedTitle = stripTrailingParenthesizedSuffixes(title)
-                val versionMatch = VERSION_SUFFIX_REGEX.find(normalizedTitle)?.groupValues?.getOrNull(1)?.trim() ?: continue
+                val stripped = extractTrailingParenthesizedSuffixes(row.title)
+                val baseVersion = VERSION_SUFFIX_REGEX.find(stripped.baseTitle)
+                    ?.groupValues?.getOrNull(1)?.trim() ?: continue
+                val candidateVersion = if (stripped.preReleaseMarkers.isNotEmpty() &&
+                    !ReleaseAssetFilter.isPreReleaseVersion(baseVersion)
+                ) {
+                    "$baseVersion ${stripped.preReleaseMarkers.joinToString(" ")}"
+                } else {
+                    baseVersion
+                }
+
                 val preReleaseAllowed = if (preReleasePolicy != null) {
-                    preReleasePolicy.isCandidateAllowed(app.packageName, versionMatch) &&
-                        (!ReleaseAssetFilter.isPreReleaseVersion(title) ||
-                            preReleasePolicy.isCandidateAllowed(app.packageName, title))
+                    preReleasePolicy.isCandidateAllowed(app.packageName, candidateVersion) &&
+                        (!ReleaseAssetFilter.isPreReleaseVersion(row.title) ||
+                            preReleasePolicy.isCandidateAllowed(app.packageName, row.title))
                 } else {
                     allowPreReleases || (
-                        !ReleaseAssetFilter.isPreReleaseVersion(versionMatch) &&
-                            !ReleaseAssetFilter.isPreReleaseVersion(title)
+                        !ReleaseAssetFilter.isPreReleaseVersion(candidateVersion) &&
+                            !ReleaseAssetFilter.isPreReleaseVersion(row.title)
                         )
                 }
                 if (!preReleaseAllowed) continue
-                if (!ReleaseAssetFilter.isNewer(app.version, versionMatch)) continue
+                if (!ReleaseAssetFilter.isNewer(app.version, candidateVersion)) continue
 
-                return AppUpdate(
+                val candidate = AppUpdate(
                     name = app.name,
                     packageName = app.packageName,
-                    version = versionMatch,
+                    version = candidateVersion,
                     oldVersion = app.version,
                     versionCode = maxOf(1L, app.versionCode + 1L),
                     oldVersionCode = app.versionCode,
                     source = ApkMirrorSource,
-                    link = Link.Url(parsedUrl.toString()),
+                    link = Link.Url(row.parsedUrl.toString()),
                     installOrigin = app.installOrigin,
                     installerPackageName = app.installerPackageName
                 )
+                if (bestCandidate == null || ReleaseAssetFilter.isNewer(bestCandidate.version, candidate.version)) {
+                    bestCandidate = candidate
+                }
             }
-            return null
+            return bestCandidate
         }
 
         private fun readBoundedUtf8(input: InputStream, maxBytes: Int): String {

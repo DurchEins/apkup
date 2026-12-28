@@ -2,6 +2,7 @@ package com.apkup
 
 import com.apkup.data.apkmirror.AppExistsRequest
 import com.apkup.data.apkmirror.AppExistsResponse
+import com.apkup.data.repomapping.ReleaseAssetFilter
 import com.apkup.data.ui.ApkMirrorSource
 import com.apkup.data.ui.AppInstalled
 import com.apkup.data.ui.AppUpdate
@@ -21,6 +22,7 @@ import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.ApkMirrorRepository
 import com.apkup.repository.ApkMirrorResolver
+import com.apkup.repository.PreReleasePolicy
 import com.apkup.service.ApkMirrorService
 import com.apkup.util.Downloader
 import com.apkup.util.formatAutoUpdateSummary
@@ -122,6 +124,258 @@ class ApkMirrorFallbackAndKeylessTest {
         )
         assertNotNull("Space-separated beta must be parsed when pre-releases are enabled", allowedBeta)
         assertEquals("4.1.1288 beta", allowedBeta!!.version)
+    }
+
+    @Test
+    fun parseKeylessSearchHtmlMatchesLocalizedAppNamesWithMoreThanTwoRows() {
+        val messagesHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/messenger-google-inc/messenger-google-inc-20250110-release/" title="Google Messages 2025.01.10 (Android 10+)">Google Messages 2025.01.10</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/messenger-google-inc/messenger-google-inc-20250115-release/" title="Google Messages 2025.01.15 (Android 10+)">Google Messages 2025.01.15</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/messenger-google-inc/messenger-google-inc-20250112-release/" title="Google Messages 2025.01.12 (Android 10+)">Google Messages 2025.01.12</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        val localizedMessages = AppInstalled(
+            name = "Nachrichten",
+            packageName = "com.google.android.apps.messaging",
+            version = "2025.01.01",
+            versionCode = 100L,
+            persistedOriginalOrigin = InstallOrigin.APKMIRROR.name
+        )
+
+        val messagesUpdate = ApkMirrorRepository.parseKeylessSearchHtml(messagesHtml, localizedMessages)
+        assertNotNull("Localized German app name must match English APKMirror rows when > 2 rows exist", messagesUpdate)
+        assertEquals("2025.01.15", messagesUpdate!!.version)
+
+        val dialerHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/google-phone/google-phone-154-0-release/" title="Phone by Google 154.0">Phone by Google 154.0</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/google-phone/google-phone-155-0-release/" title="Phone by Google 155.0">Phone by Google 155.0</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/google-phone/google-phone-153-0-release/" title="Phone by Google 153.0">Phone by Google 153.0</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        val localizedDialer = AppInstalled(
+            name = "Telefon",
+            packageName = "com.google.android.dialer",
+            version = "152.0",
+            versionCode = 152L,
+            persistedOriginalOrigin = InstallOrigin.APKMIRROR.name
+        )
+
+        val dialerUpdate = ApkMirrorRepository.parseKeylessSearchHtml(dialerHtml, localizedDialer)
+        assertNotNull("Single app-family vendor match must succeed for localized app names", dialerUpdate)
+        assertEquals("155.0", dialerUpdate!!.version)
+    }
+
+    @Test
+    fun parseKeylessSearchHtmlRejectsUnrelatedFuzzyMatchesEvenWithTwoOrFewerRows() {
+        val unrelatedHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/other-studio/random-flashlight/random-flashlight-9-9-9-release/" title="Random Flashlight 9.9.9">Random Flashlight 9.9.9</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/another-dev/unrelated-tool/unrelated-tool-5-0-0-release/" title="Unrelated Tool 5.0.0">Unrelated Tool 5.0.0</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        val app = AppInstalled(
+            name = "Meine Notizen",
+            packageName = "com.acme.notes",
+            version = "1.0.0",
+            versionCode = 10L,
+            persistedOriginalOrigin = InstallOrigin.APKMIRROR.name
+        )
+
+        val parsed = ApkMirrorRepository.parseKeylessSearchHtml(unrelatedHtml, app)
+        assertNull("Unrelated fuzzy hits must be rejected even when rows.size <= 2", parsed)
+    }
+
+    @Test
+    fun parseKeylessSearchHtmlFiltersWearOsAndAndroidTvVariants() {
+        val app = AppInstalled(
+            name = "Nachrichten",
+            packageName = "com.google.android.apps.messaging",
+            version = "2025.01.01",
+            versionCode = 100L,
+            persistedOriginalOrigin = InstallOrigin.APKMIRROR.name
+        )
+        val incompatibleOnlyHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/messenger-google-inc/messenger-google-inc-20250201-wear-os-release/" title="Google Messages 2025.02.01 (Wear OS)">Google Messages 2025.02.01 (Wear OS)</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/messenger-google-inc/messenger-google-inc-20250202-release/" title="Google Messages 2025.02.02 (Android Wear)">Google Messages 2025.02.02 (Android Wear)</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/messenger-google-inc/messenger-google-inc-20250203-release/" title="Google Messages 2025.02.03 (Android TV)">Google Messages 2025.02.03 (Android TV)</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/messenger-google-inc/messenger-google-inc-20250204-google-tv-release/" title="Google Messages 2025.02.04">Google Messages 2025.02.04</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        assertNull(
+            "Incompatible Wear OS and TV releases must be rejected",
+            ApkMirrorRepository.parseKeylessSearchHtml(incompatibleOnlyHtml, app)
+        )
+
+        val mixedFormFactorHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/messenger-google-inc/messenger-google-inc-20250210-release/" title="Google Messages 2025.02.10 (Wear OS)">Google Messages 2025.02.10 (Wear OS)</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/messenger-google-inc/messenger-google-inc-20250205-release/" title="Google Messages 2025.02.05 (Android 10+)">Google Messages 2025.02.05 (Android 10+)</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        val selectedPhone = ApkMirrorRepository.parseKeylessSearchHtml(mixedFormFactorHtml, app)
+        assertNotNull("Compatible phone release must still be selected when Wear OS row is higher", selectedPhone)
+        assertEquals("2025.02.05", selectedPhone!!.version)
+    }
+
+    @Test
+    fun parseKeylessSearchHtmlPreservesParenthesizedPreReleaseMarkersWithoutUpdateLoop() {
+        val searchHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/signal-foundation/signal/signal-7-22-0-beta-release/" title="Signal 7.22.0 (beta) (arm64-v8a) (Android 10+)">Signal 7.22.0 (beta) (arm64-v8a) (Android 10+)</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        val olderStable = AppInstalled(
+            name = "Signal",
+            packageName = "org.thoughtcrime.securesms",
+            version = "7.20.0",
+            versionCode = 7200L,
+            persistedOriginalOrigin = InstallOrigin.APKMIRROR.name
+        )
+
+        val blockedWhenDisabled = ApkMirrorRepository.parseKeylessSearchHtml(
+            html = searchHtml,
+            app = olderStable,
+            allowPreReleases = false
+        )
+        assertNull("Parenthesized (beta) must be skipped when pre-releases are disabled", blockedWhenDisabled)
+
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.includePreReleasesGlobal.put(true)
+        prefs.preReleaseChannels.put(listOf(ReleaseAssetFilter.PreReleaseChannel.BETA))
+        val policy = PreReleasePolicy(prefs)
+
+        val allowedBeta = ApkMirrorRepository.parseKeylessSearchHtml(
+            html = searchHtml,
+            app = olderStable,
+            allowPreReleases = true,
+            preReleasePolicy = policy
+        )
+        assertNotNull("Parenthesized (beta) must be parsed when BETA channel is allowed", allowedBeta)
+        assertEquals("7.22.0 beta", allowedBeta!!.version)
+        assertTrue(
+            "AppUpdate.version must retain pre-release status for downstream UpdatesRepository filtering",
+            ReleaseAssetFilter.isPreReleaseVersion(allowedBeta.version)
+        )
+        assertTrue(policy.isCandidateAllowed(olderStable.packageName, allowedBeta.version))
+
+        val sameBetaInstalled = olderStable.copy(version = "7.22.0-beta", versionCode = 7220L)
+        val noLoop = ApkMirrorRepository.parseKeylessSearchHtml(
+            html = searchHtml,
+            app = sameBetaInstalled,
+            allowPreReleases = true,
+            preReleasePolicy = policy
+        )
+        assertNull("Already installed 7.22.0-beta must not trigger an update loop against 7.22.0 (beta)", noLoop)
+
+        val alphaHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/signal-foundation/signal/signal-7-23-0-alpha-release/" title="Signal 7.23.0 (alpha) (Android 10+)">Signal 7.23.0 (alpha) (Android 10+)</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        assertNull(
+            "Parenthesized (alpha) must be rejected when only BETA channel is enabled",
+            ApkMirrorRepository.parseKeylessSearchHtml(
+                html = alphaHtml,
+                app = olderStable,
+                allowPreReleases = true,
+                preReleasePolicy = policy
+            )
+        )
+    }
+
+    @Test
+    fun parseKeylessSearchHtmlSelectsHighestCompatibleVersionAndKeepsFirstOnTie() {
+        val app = AppInstalled(
+            name = "Signal",
+            packageName = "org.thoughtcrime.securesms",
+            version = "7.20.0",
+            versionCode = 7200L,
+            persistedOriginalOrigin = InstallOrigin.APKMIRROR.name
+        )
+        val multiRowHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/signal-foundation/signal/signal-7-21-0-release/" title="Signal 7.21.0 (Android 10+)">Signal 7.21.0</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/signal-foundation/signal/signal-7-23-0-first-release/" title="Signal 7.23.0 (Android 10+)">Signal 7.23.0</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/signal-foundation/signal/signal-7-22-5-release/" title="Signal 7.22.5 (Android 10+)">Signal 7.22.5</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/signal-foundation/signal/signal-7-23-0-second-release/" title="Signal 7.23.0 (Android 10+)">Signal 7.23.0</a>
+              </h5>
+            </div>
+        """.trimIndent()
+
+        val parsed = ApkMirrorRepository.parseKeylessSearchHtml(multiRowHtml, app)
+        assertNotNull(parsed)
+        assertEquals("7.23.0", parsed!!.version)
+        assertEquals(
+            "On version tie, the first-listed row must be preserved",
+            "https://www.apkmirror.com/apk/signal-foundation/signal/signal-7-23-0-first-release/",
+            (parsed.link as Link.Url).link
+        )
     }
 
     @Test
