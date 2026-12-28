@@ -1069,7 +1069,7 @@
     <string name="install_failure_blocked">Installation of %1$s was blocked by the system.</string>
     <string name="install_failure_invalid_package">%1$s could not be installed because the package is invalid.</string>
     <string name="install_failure_timeout">Installation of %1$s timed out.</string>
-    <string name="install_failure_confirmation_failed">Could not open the installation confirmation for %1$s.</string>
+    <string name="install_failure_confirmation_failed">Could not open the installation confirmation for %1$s. Notifications may be blocked — enable them or keep ApkUp in the foreground.</string>
     <string name="install_failure_snack_details_action">Details</string>
     <string name="warning_shizuku_permission_title">Shizuku permission missing</string>
     <string name="warning_shizuku_permission_subtitle">Tap to grant ApkUp access in Shizuku</string>
@@ -1194,9 +1194,10 @@
     <string name="install_failure_guidance_install_blocked">Android or a device policy (such as Play Protect, restricted settings, or a work profile) blocked this installation. Open App Info to check restrictions or allow installation.</string>
     <string name="install_failure_guidance_invalid_package">Android rejected the APK as an invalid or incomplete package. Retry the download or try another update source.</string>
     <string name="install_failure_guidance_install_timeout">The installation did not finish in time or the confirmation prompt expired. Keep the screen on and tap Retry.</string>
-    <string name="install_failure_guidance_confirmation_failed">Android could not open the installation confirmation dialog. Open App Info to check permissions and notifications, or retry while ApkUp is in the foreground.</string>
+    <string name="install_failure_guidance_confirmation_failed">Android could not open the installation confirmation dialog, often because notifications or the install confirmation channel are blocked. Open Notification settings to enable them, or retry while ApkUp is in the foreground.</string>
     <string name="install_failure_guidance_generic">The update could not be completed. Check the technical details or try again.</string>
     <string name="install_failure_action_install_settings">Install settings</string>
+    <string name="install_failure_action_notification_settings">Notification settings</string>
     <string name="install_failure_action_installer_settings">Installer settings</string>
     <string name="install_failure_action_app_info">App Info</string>
     <string name="install_failure_action_storage_settings">Storage settings</string>

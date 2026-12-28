@@ -5,11 +5,13 @@ import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.ApkMirrorSource
 import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.InstallFailureReason
+import com.apkup.data.ui.InstallRecoveryAction
 import com.apkup.data.ui.JumpToErrorAction
 import com.apkup.data.ui.UpdateFailure
 import com.apkup.data.ui.applyInstallStatusToFailures
 import com.apkup.data.ui.buildGitHubIssueUrlForInstallFailure
 import com.apkup.data.ui.isUpdateFailed
+import com.apkup.data.ui.resolveDirectRecoveryActions
 import com.apkup.data.ui.resolveJumpToErrorAction
 import com.apkup.data.ui.resolveWikiUrlForInstallFailure
 import com.apkup.data.ui.shouldShowReportIssueButton
@@ -350,5 +352,20 @@ class InstallFailureTrackingTest {
         assertTrue(applyInstallStatusToFailures(emptyMap(), selfUpdateFailure, listOf(regularUpdate)).isEmpty())
         assertEquals(initialFailures, applyInstallStatusToFailures(initialFailures, selfUpdateFailure, listOf(regularUpdate)))
         assertEquals(initialFailures, applyInstallStatusToFailures(initialFailures, selfUpdateSuccess, listOf(regularUpdate)))
+    }
+
+    @Test
+    fun `resolveDirectRecoveryActions prioritizes OPEN_NOTIFICATION_SETTINGS before OPEN_APP_INFO for CONFIRMATION_FAILED`() {
+        assertEquals(
+            listOf(
+                InstallRecoveryAction.OPEN_NOTIFICATION_SETTINGS,
+                InstallRecoveryAction.OPEN_APP_INFO
+            ),
+            resolveDirectRecoveryActions(InstallFailureReason.CONFIRMATION_FAILED)
+        )
+        assertEquals(
+            listOf(InstallRecoveryAction.OPEN_APP_INFO),
+            resolveDirectRecoveryActions(InstallFailureReason.INSTALL_BLOCKED)
+        )
     }
 }
