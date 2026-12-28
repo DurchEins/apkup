@@ -158,7 +158,6 @@ import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -3360,7 +3359,7 @@ private fun SettingsAboutHeroCard(snackBar: SnackBar) {
 				label = "AboutEasterEggTransform"
 			) { active ->
 				if (active) {
-					val pulseScale = if (!ApkUpTheme.isReducedMotion) {
+					val pulseScaleState = if (!ApkUpTheme.isReducedMotion) {
 						val infiniteTransition = rememberInfiniteTransition(label = "HeartbeatPillPulse")
 						infiniteTransition.animateFloat(
 							initialValue = 1.0f,
@@ -3370,15 +3369,19 @@ private fun SettingsAboutHeroCard(snackBar: SnackBar) {
 								repeatMode = RepeatMode.Reverse
 							),
 							label = "HeartbeatPillScale"
-						).value
+						)
 					} else {
-						1.0f
+						null
 					}
 					Surface(
 						shape = RoundedCornerShape(50),
 						color = MaterialTheme.colorScheme.primaryContainer,
 						modifier = Modifier
-							.scale(pulseScale)
+							.graphicsLayer {
+								val scale = pulseScaleState?.value ?: 1.0f
+								scaleX = scale
+								scaleY = scale
+							}
 							.padding(vertical = 2.dp)
 					) {
 						Text(
@@ -3513,7 +3516,7 @@ private fun SettingsAboutUpdateBentoGrid(
 					) { iconState ->
 						when (iconState) {
 							1 -> {
-								val rotation = if (!ApkUpTheme.isReducedMotion) {
+								val rotationState = if (!ApkUpTheme.isReducedMotion) {
 									val spinTransition = rememberInfiniteTransition(label = "SelfUpdateRefreshSpin")
 									spinTransition.animateFloat(
 										initialValue = 0f,
@@ -3523,9 +3526,9 @@ private fun SettingsAboutUpdateBentoGrid(
 											repeatMode = RepeatMode.Restart
 										),
 										label = "SelfUpdateRotationAngle"
-									).value
+									)
 								} else {
-									0f
+									null
 								}
 								Icon(
 									painter = painterResource(R.drawable.ic_refresh),
@@ -3533,7 +3536,7 @@ private fun SettingsAboutUpdateBentoGrid(
 									tint = MaterialTheme.colorScheme.primary,
 									modifier = Modifier
 										.size(15.dp)
-										.graphicsLayer { rotationZ = rotation }
+										.graphicsLayer { rotationZ = rotationState?.value ?: 0f }
 								)
 							}
 							2 -> {
