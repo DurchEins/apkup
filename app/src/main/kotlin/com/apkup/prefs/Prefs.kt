@@ -558,6 +558,9 @@ class Prefs(
 
     companion object {
         const val MAX_UPDATE_HISTORY_ENTRIES = 50
+        const val MAX_PERSISTED_UPDATE_FAILURES = 25
+        const val UPDATE_FAILURE_RETENTION_MS = 7L * 24L * 60L * 60L * 1_000L
+        internal const val KEY_PERSISTED_UPDATE_FAILURES = "persistedUpdateFailures"
         private const val DEDUP_WINDOW_MILLIS = 5L * 60L * 1_000L
         private val UNSET_CACHE = Any()
     }
@@ -1506,6 +1509,82 @@ class Prefs(
                 .also { cachedIncompatibleVersionKeySet = it }
         }
         return "$pkg:$versionCode" in keySet
+    }
+
+    fun readPersistedUpdateFailuresSafe(
+        nowMs: Long = System.currentTimeMillis()
+    ): List<com.apkup.data.ui.UpdateFailure> = synchronized(lock) {
+        val raw = runCatching { backend.getString(KEY_PERSISTED_UPDATE_FAILURES, null) }.getOrNull()
+        if (raw.isNullOrBlank()) return@synchronized emptyList()
+
+        val parsedArray = runCatching {
+            com.google.gson.JsonParser.parseString(raw).takeIf { it.isJsonArray }?.asJsonArray
+        }.getOrNull()
+        if (parsedArray == null) {
+            runCatching { backend.putString(KEY_PERSISTED_UPDATE_FAILURES, "[]") }
+            return@synchronized emptyList()
+        }
+
+        val validByKey = LinkedHashMap<String, com.apkup.data.ui.UpdateFailure>()
+        var droppedAny = false
+        for (element in parsedArray) {
+            val dto = runCatching {
+                if (element == null || !element.isJsonObject) {
+                    null
+                } else {
+                    gson.fromJson(element, com.apkup.data.ui.PersistedUpdateFailure::class.java)
+                }
+            }.getOrNull()
+            val failure = com.apkup.data.ui.FailurePersistenceSanitizer.fromPersisted(dto)
+            if (failure == null || nowMs - failure.timestampMs > UPDATE_FAILURE_RETENTION_MS) {
+                droppedAny = true
+                continue
+            }
+            val existing = validByKey[failure.stableKey]
+            if (existing == null || failure.timestampMs >= existing.timestampMs) {
+                validByKey[failure.stableKey] = failure
+            } else {
+                droppedAny = true
+            }
+        }
+
+        val bounded = validByKey.values
+            .sortedByDescending { it.timestampMs }
+            .take(MAX_PERSISTED_UPDATE_FAILURES)
+        if (droppedAny || bounded.size != validByKey.size) {
+            writePersistedUpdateFailuresInternal(bounded, nowMs)
+        }
+        bounded
+    }
+
+    fun writePersistedUpdateFailures(
+        failures: Collection<com.apkup.data.ui.UpdateFailure>,
+        nowMs: Long = System.currentTimeMillis()
+    ) = synchronized(lock) {
+        writePersistedUpdateFailuresInternal(failures, nowMs)
+    }
+
+    private fun writePersistedUpdateFailuresInternal(
+        failures: Collection<com.apkup.data.ui.UpdateFailure>,
+        nowMs: Long
+    ) {
+        val deduped = LinkedHashMap<String, com.apkup.data.ui.PersistedUpdateFailure>()
+        val sanitized = failures
+            .asSequence()
+            .filter { nowMs - it.timestampMs <= UPDATE_FAILURE_RETENTION_MS }
+            .sortedByDescending { it.timestampMs }
+            .mapNotNull { com.apkup.data.ui.FailurePersistenceSanitizer.toPersisted(it) }
+        for (entry in sanitized) {
+            val key = entry.packageName?.trim().orEmpty().ifBlank { "id:${entry.updateId}" }
+            if (key !in deduped) {
+                deduped[key] = entry
+                if (deduped.size >= MAX_PERSISTED_UPDATE_FAILURES) break
+            }
+        }
+        runCatching {
+            val payload = gson.toJson(deduped.values.toList())
+            backend.putString(KEY_PERSISTED_UPDATE_FAILURES, payload)
+        }
     }
 
     /**

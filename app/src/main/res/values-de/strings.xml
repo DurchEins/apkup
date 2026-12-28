@@ -1015,6 +1015,8 @@
     <string name="install_failure_wiki_action">Hilfe im Wiki</string>
     <string name="install_failure_report_issue_action">Auf GitHub melden</string>
     <string name="install_failure_copied_snack">Fehlerdetails kopiert</string>
+    <string name="install_failure_details_unavailable">Fehlerdetails für dieses Update sind nicht mehr verfügbar.</string>
+    <string name="install_failure_details_unavailable_for_package">Fehlerdetails für %1$s sind nicht mehr verfügbar.</string>
     <string name="install_failure_show_card">In Liste zeigen</string>
     <string name="install_failure_retry">Erneut versuchen</string>
     <string name="install_failure_retry_blocked">Trotzdem versuchen</string>

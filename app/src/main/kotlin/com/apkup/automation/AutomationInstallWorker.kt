@@ -50,13 +50,15 @@ class AutomationInstallWorker(
             isInstallAllowed: () -> Boolean,
             requestInstall: suspend (String) -> InstallRequestResult,
             appJournal: AppJournal?,
-            onNotifyFailure: (packageName: String, appName: String?, status: String, message: String) -> Unit
+            onNotifyFailure: (packageName: String, appName: String?, status: String, message: String) -> Unit,
+            onRecordFailure: (packageName: String, appName: String?, status: String, message: String) -> Unit = { _, _, _, _ -> }
         ): Result {
             val cleanPackage = packageName?.trim().orEmpty()
             if (!isInstallAllowed()) {
                 val message = "Skipped automation install: command-triggered installation is disabled in ApkUp settings."
                 runCatching { Log.i(TAG, message) }
                 appJournal?.log(TAG, "Rejected automation install for ${cleanPackage.ifEmpty { "<unknown>" }} (DENIED): $message")
+                onRecordFailure(cleanPackage, null, "DENIED", message)
                 onNotifyFailure(cleanPackage, null, "DENIED", message)
                 return Result.failure(
                     workDataOf(
@@ -70,6 +72,7 @@ class AutomationInstallWorker(
                 val message = "Skipped automation install: invalid Android package name."
                 runCatching { Log.w(TAG, "$message ('$cleanPackage')") }
                 appJournal?.log(TAG, "Rejected automation install for invalid package '$cleanPackage' (INVALID_ARGUMENT): $message")
+                onRecordFailure(cleanPackage, null, "INVALID_ARGUMENT", message)
                 onNotifyFailure(cleanPackage, null, "INVALID_ARGUMENT", message)
                 return Result.failure(
                     workDataOf(
@@ -107,6 +110,7 @@ class AutomationInstallWorker(
                             Log.w(TAG, "Automation install failed for $cleanPackage ($status): $message")
                         }
                         appJournal?.log(TAG, "Failed automation install for $cleanPackage ($status): $message")
+                        onRecordFailure(cleanPackage, result.appName, status, message)
                         onNotifyFailure(cleanPackage, result.appName, status, message)
                         Result.failure(
                             workDataOf(
@@ -130,6 +134,7 @@ class AutomationInstallWorker(
                         Log.w(TAG, "Automation install rejected for $cleanPackage ($status): $message")
                     }
                     appJournal?.log(TAG, "Rejected automation install for $cleanPackage ($status): $message")
+                    onRecordFailure(cleanPackage, null, status, message)
                     onNotifyFailure(cleanPackage, null, status, message)
                     Result.failure(
                         workDataOf(
@@ -147,6 +152,7 @@ class AutomationInstallWorker(
     private val executor: ApkUpAppFunctionExecutor by inject()
     private val appJournal: AppJournal by inject()
     private val updatesNotification: UpdatesNotification by inject()
+    private val downloadCoordinator: com.apkup.worker.DownloadCoordinator by inject()
 
     override suspend fun doWork(): Result = executeInstall(
         packageName = inputData.getString(KEY_PACKAGE_NAME),
@@ -155,6 +161,14 @@ class AutomationInstallWorker(
         appJournal = appJournal,
         onNotifyFailure = { pkg, appName, status, message ->
             updatesNotification.showAutomationInstallFailureNotification(
+                packageName = pkg,
+                appName = appName,
+                status = status,
+                message = message
+            )
+        },
+        onRecordFailure = { pkg, appName, status, message ->
+            downloadCoordinator.recordAutomationFailure(
                 packageName = pkg,
                 appName = appName,
                 status = status,

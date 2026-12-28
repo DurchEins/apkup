@@ -185,7 +185,8 @@ class DownloadCoordinator(
     private val rollbackBackupManager: com.apkup.util.RollbackBackupManager? = null,
     private val integrityVerifierOverride: ((expectedPackageName: String, stagedFiles: List<Pair<File, String?>>, verifyAgainstInstalled: Boolean) -> Unit)? = null,
     private val signatureVerifierOverride: ((packageName: String, apkFiles: List<File>) -> ApkSignatureCheckResult)? = null,
-    private val isAppInForegroundOverride: (() -> Boolean)? = null
+    private val isAppInForegroundOverride: (() -> Boolean)? = null,
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
     companion object {
         private const val TAG = "DownloadCoordinator"
@@ -264,6 +265,7 @@ class DownloadCoordinator(
     private var lastNotificationRefreshMs = 0L
 
     init {
+        restorePersistedFailures()
         observeInstallEvents()
     }
 
@@ -299,13 +301,118 @@ class DownloadCoordinator(
     }
 
     fun dismissFailure(stableKey: String) {
-        val removed = trackedFailures.remove(stableKey)
-        retryingPreviousCounts.remove(stableKey)
-        if (removed != null) {
-            if (removed.failure.updateId != 0) {
-                retryingPreviousCounts.remove("id:${removed.failure.updateId}")
+        val normalizedKey = stableKey.trim()
+        if (normalizedKey.isEmpty()) return
+        val keysToRemove = trackedFailures.entries.mapNotNull { (key, entry) ->
+            if (key == normalizedKey ||
+                entry.failure.packageName == normalizedKey ||
+                entry.failure.stableKey == normalizedKey
+            ) {
+                key to entry
+            } else {
+                null
+            }
+        }
+        if (keysToRemove.isNotEmpty()) {
+            for ((key, removed) in keysToRemove) {
+                trackedFailures.remove(key)
+                retryingPreviousCounts.remove(key)
+                retryingPreviousCounts.remove(removed.failure.stableKey)
+                if (removed.failure.updateId != 0) {
+                    retryingPreviousCounts.remove("id:${removed.failure.updateId}")
+                }
             }
             publishFailedUpdates()
+        }
+    }
+
+    fun recordAutomationFailure(
+        packageName: String,
+        appName: String? = null,
+        status: String,
+        message: String?,
+        reason: InstallFailureReason? = null,
+        update: AppUpdate? = null,
+        fallbackUrl: String? = null,
+        timestampMs: Long = clock()
+    ) {
+        val resolvedPackage = packageName.trim().ifBlank { update?.packageName?.trim().orEmpty() }
+        val resolvedUpdateId = update?.id ?: 0
+        if (resolvedPackage.isBlank() && resolvedUpdateId == 0) return
+
+        val candidateKey = resolvedPackage.ifBlank { "id:$resolvedUpdateId" }
+        val existing = trackedFailures[candidateKey]
+            ?: if (resolvedUpdateId != 0) trackedFailures["id:$resolvedUpdateId"] else null
+
+        val normalizedStatus = status.trim().uppercase(java.util.Locale.ROOT).ifBlank { "FAILED" }
+        val normalizedMessage = message?.trim()?.takeIf { it.isNotEmpty() }
+        val technicalDetail = "AUTOMATION_STATUS: $normalizedStatus"
+        val resolvedReason = reason ?: run {
+            val derived = com.apkup.data.ui.resolveAutomationFailureReason(normalizedStatus, normalizedMessage)
+            val preserveExisting = existing != null &&
+                existing.failure.technicalDetail == technicalDetail &&
+                existing.failure.reason != InstallFailureReason.GENERIC &&
+                (derived == InstallFailureReason.GENERIC || existing.failure.userMessage == normalizedMessage)
+            if (preserveExisting) {
+                existing.failure.reason
+            } else {
+                derived
+            }
+        }
+        val resolvedName = appName?.trim()?.takeIf { it.isNotEmpty() }
+            ?: update?.name?.trim()?.takeIf { it.isNotEmpty() }
+            ?: existing?.failure?.appName.orEmpty()
+        val resolvedSource = update?.source?.name?.trim()?.takeIf { it.isNotEmpty() }
+            ?: existing?.failure?.sourceName.orEmpty()
+        val resolvedUserMessage = normalizedMessage
+            ?: runCatching { stringer.get(resolveFailureGuidanceRes(resolvedReason)) }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+        val resolvedFallbackUrl = fallbackUrl?.trim()?.takeIf { it.isNotEmpty() }
+            ?: existing?.failure?.fallbackUrl
+        val finalUpdateId = resolvedUpdateId.takeIf { it != 0 } ?: (existing?.failure?.updateId ?: 0)
+
+        val failure = UpdateFailure(
+            updateId = finalUpdateId,
+            packageName = resolvedPackage,
+            appName = resolvedName,
+            sourceName = resolvedSource,
+            reason = resolvedReason,
+            userMessage = resolvedUserMessage,
+            technicalDetail = technicalDetail,
+            conflictingPackageName = null,
+            isSaveOnly = false,
+            timestampMs = timestampMs,
+            retryCount = existing?.failure?.retryCount ?: 0,
+            fallbackUrl = resolvedFallbackUrl
+        )
+        if (failure.packageName.isNotBlank() && failure.updateId != 0) {
+            trackedFailures.remove("id:${failure.updateId}")
+        }
+        trackedFailures[failure.stableKey] = TrackedUpdateFailure(
+            failure = failure,
+            update = update ?: existing?.update,
+            retryableInBatch = false
+        )
+        publishFailedUpdates()
+    }
+
+    private fun restorePersistedFailures() {
+        val restored = runCatching { prefs.readPersistedUpdateFailuresSafe(clock()) }.getOrDefault(emptyList())
+        if (restored.isEmpty()) return
+        synchronized(trackedFailures) {
+            for (failure in restored) {
+                trackedFailures[failure.stableKey] = TrackedUpdateFailure(
+                    failure = failure,
+                    update = null,
+                    retryableInBatch = failure.isRetryableInBatch
+                )
+            }
+            val snapshot = trackedFailures.toMap()
+            _failedUpdatesFlow.value = snapshot
+            _failedBatchUpdatesFlow.value = snapshot.values
+                .filter { it.retryableInBatch }
+                .mapNotNull { it.update }
         }
     }
 
@@ -442,12 +549,31 @@ class DownloadCoordinator(
     }
 
     private fun publishFailedUpdates() {
-        synchronized(trackedFailures) {
-            val snapshot = trackedFailures.toMap()
-            _failedUpdatesFlow.value = snapshot
-            _failedBatchUpdatesFlow.value = snapshot.values
+        val nowMs = clock()
+        val snapshot = synchronized(trackedFailures) {
+            val expiredKeys = trackedFailures.entries.mapNotNull { (key, entry) ->
+                if (nowMs - entry.failure.timestampMs > Prefs.UPDATE_FAILURE_RETENTION_MS) key else null
+            }
+            expiredKeys.forEach { trackedFailures.remove(it) }
+            if (trackedFailures.size > Prefs.MAX_PERSISTED_UPDATE_FAILURES) {
+                val keysToDrop = trackedFailures.entries
+                    .sortedByDescending { it.value.failure.timestampMs }
+                    .drop(Prefs.MAX_PERSISTED_UPDATE_FAILURES)
+                    .map { it.key }
+                keysToDrop.forEach { trackedFailures.remove(it) }
+            }
+            val current = trackedFailures.toMap()
+            _failedUpdatesFlow.value = current
+            _failedBatchUpdatesFlow.value = current.values
                 .filter { it.retryableInBatch }
                 .mapNotNull { it.update }
+            current
+        }
+        runCatching {
+            prefs.writePersistedUpdateFailures(
+                failures = snapshot.values.map { it.failure },
+                nowMs = nowMs
+            )
         }
     }
 

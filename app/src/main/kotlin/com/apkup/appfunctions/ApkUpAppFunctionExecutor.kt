@@ -214,42 +214,107 @@ class ApkUpAppFunctionExecutor(
         packageName: String,
         fromBroadcast: Boolean = false
     ): InstallRequestResult = withContext(Dispatchers.IO) {
-        if (fromBroadcast) {
-            policy.requireBroadcastInstallOnCommand()
-        } else {
-            policy.requireInstallOnCommand()
-        }
         val cleanPkg = packageName.trim()
+        try {
+            if (fromBroadcast) {
+                policy.requireBroadcastInstallOnCommand()
+            } else {
+                policy.requireInstallOnCommand()
+            }
+        } catch (e: ApkUpAgentException.Denied) {
+            if (cleanPkg.isNotEmpty()) {
+                downloadCoordinator.recordAutomationFailure(
+                    packageName = cleanPkg,
+                    status = "DENIED",
+                    message = e.message,
+                    reason = com.apkup.data.ui.InstallFailureReason.INSTALL_BLOCKED
+                )
+            }
+            throw e
+        }
         if (!ApkIntegrityVerifier.isValidPackageName(cleanPkg)) {
-            throw ApkUpAgentException.InvalidArgument("Invalid Android package name: $cleanPkg")
+            val msg = "Invalid Android package name: $cleanPkg"
+            if (cleanPkg.isNotEmpty()) {
+                downloadCoordinator.recordAutomationFailure(
+                    packageName = cleanPkg,
+                    status = "INVALID_ARGUMENT",
+                    message = msg,
+                    reason = com.apkup.data.ui.InstallFailureReason.INVALID_PACKAGE
+                )
+            }
+            throw ApkUpAgentException.InvalidArgument(msg)
         }
         if (cleanPkg in runCatching { prefs.ignoredApps.get() }.getOrDefault(emptyList())) {
-            throw ApkUpAgentException.Denied("Updates for $cleanPkg are currently ignored by user settings.")
+            val msg = "Updates for $cleanPkg are currently ignored by user settings."
+            downloadCoordinator.recordAutomationFailure(
+                packageName = cleanPkg,
+                status = "DENIED",
+                message = msg,
+                reason = com.apkup.data.ui.InstallFailureReason.INSTALL_BLOCKED
+            )
+            throw ApkUpAgentException.Denied(msg)
         }
         val installedApps = (installedAppsOverride?.invoke() ?: appsRepository.getApps()).getOrNull()
         val restored = updatesRepository.restoreCachedResult(installedApps)
-            ?: throw ApkUpAgentException.NotFound(
-                "No cached update check results found. Run checkForUpdates before requesting an install."
-            )
+            ?: run {
+                val msg = "No cached update check results found. Run checkForUpdates before requesting an install."
+                downloadCoordinator.recordAutomationFailure(
+                    packageName = cleanPkg,
+                    status = "NOT_FOUND",
+                    message = msg,
+                    reason = com.apkup.data.ui.InstallFailureReason.GENERIC
+                )
+                throw ApkUpAgentException.NotFound(msg)
+            }
         val candidate = restored.second.updates.firstOrNull { it.packageName == cleanPkg }
-            ?: throw ApkUpAgentException.NotFound(
-                "No pending update found for $cleanPkg."
-            )
+            ?: run {
+                val msg = "No pending update found for $cleanPkg."
+                downloadCoordinator.recordAutomationFailure(
+                    packageName = cleanPkg,
+                    status = "NOT_FOUND",
+                    message = msg,
+                    reason = com.apkup.data.ui.InstallFailureReason.GENERIC
+                )
+                throw ApkUpAgentException.NotFound(msg)
+            }
         val isCurrentlyInstalled = installedApps?.any {
             it.packageName == cleanPkg && !it.isWatchedOnly && it.versionCode >= 0L
         } == true
         if (candidate.isWatchedApp() || !isCurrentlyInstalled) {
-            throw ApkUpAgentException.Denied(
-                "Watchlist or uninstalled apps ($cleanPkg) cannot be installed via automation; open ApkUp to perform the initial installation manually."
+            val msg = "Watchlist or uninstalled apps ($cleanPkg) cannot be installed via automation; open ApkUp to perform the initial installation manually."
+            downloadCoordinator.recordAutomationFailure(
+                packageName = cleanPkg,
+                appName = candidate.name,
+                status = "DENIED",
+                message = msg,
+                reason = com.apkup.data.ui.InstallFailureReason.INSTALL_BLOCKED,
+                update = candidate
             )
+            throw ApkUpAgentException.Denied(msg)
         }
         if (pairipProtectedChecker(cleanPkg)) {
-            throw ApkUpAgentException.Denied(
-                "Updates for $cleanPkg are protected by Google Play Integrity (Pairip) and must be installed via Google Play Store."
+            val msg = "Updates for $cleanPkg are protected by Google Play Integrity (Pairip) and must be installed via Google Play Store."
+            downloadCoordinator.recordAutomationFailure(
+                packageName = cleanPkg,
+                appName = candidate.name,
+                status = "DENIED",
+                message = msg,
+                reason = com.apkup.data.ui.InstallFailureReason.PLAY_INTEGRITY_PROTECTED,
+                update = candidate
             )
+            throw ApkUpAgentException.Denied(msg)
         }
         if (!candidate.isMeaningfulVersionUpgrade()) {
-            throw ApkUpAgentException.InvalidArgument("Cached candidate for $cleanPkg is not a valid upgrade.")
+            val msg = "Cached candidate for $cleanPkg is not a valid upgrade."
+            downloadCoordinator.recordAutomationFailure(
+                packageName = cleanPkg,
+                appName = candidate.name,
+                status = "INVALID_ARGUMENT",
+                message = msg,
+                reason = com.apkup.data.ui.InstallFailureReason.VERSION_DOWNGRADE,
+                update = candidate
+            )
+            throw ApkUpAgentException.InvalidArgument(msg)
         }
         val ignoredVersionIds = runCatching { prefs.ignoredVersions.get() }.getOrDefault(emptyList())
         val ignoredEntries = runCatching { prefs.readIgnoredVersionEntriesSafe() }.getOrDefault(emptyList())
@@ -257,32 +322,72 @@ class ApkUpAppFunctionExecutor(
                 it.matchesUpdate(candidate.packageName, candidate.versionCode, candidate.version, candidate.id)
             }
         ) {
-            throw ApkUpAgentException.Denied("This update version for $cleanPkg is skipped by user preferences.")
+            val msg = "This update version for $cleanPkg is skipped by user preferences."
+            downloadCoordinator.recordAutomationFailure(
+                packageName = cleanPkg,
+                appName = candidate.name,
+                status = "DENIED",
+                message = msg,
+                reason = com.apkup.data.ui.InstallFailureReason.INSTALL_BLOCKED,
+                update = candidate
+            )
+            throw ApkUpAgentException.Denied(msg)
         }
 
         val directApkMirror = runCatching { prefs.directApkMirrorDownloads.get() }.getOrDefault(false)
         if (!candidate.isDirectInstallable(directApkMirror)) {
+            val msg = "This update requires interactive browser download; open ApkUp to continue."
+            val fallbackUrl = (candidate.link as? com.apkup.data.ui.Link.Url)?.link
+            downloadCoordinator.recordAutomationFailure(
+                packageName = candidate.packageName,
+                appName = candidate.name.ifBlank { candidate.packageName },
+                status = "BROWSER_REQUIRED",
+                message = msg,
+                reason = com.apkup.data.ui.InstallFailureReason.GENERIC,
+                update = candidate,
+                fallbackUrl = fallbackUrl
+            )
             return@withContext InstallRequestResult(
                 packageName = candidate.packageName,
                 appName = candidate.name.ifBlank { candidate.packageName },
                 targetVersion = candidate.version,
                 status = "BROWSER_REQUIRED",
                 requiresUserConfirmation = true,
-                message = "This update requires interactive browser download; open ApkUp to continue."
+                message = msg
             )
         }
 
         val preflight = installPreflight.checkSingleInstall()
         if (!preflight.isReady) {
+            val preflightReason = if (preflight is InstallPreflightResult.PermissionRequired) {
+                com.apkup.data.ui.InstallFailureReason.INSTALL_PERMISSION_REQUIRED
+            } else {
+                com.apkup.data.ui.InstallFailureReason.INSTALL_BLOCKED
+            }
+            downloadCoordinator.recordAutomationFailure(
+                packageName = cleanPkg,
+                appName = candidate.name,
+                status = "DENIED",
+                message = preflight.message,
+                reason = preflightReason,
+                update = candidate
+            )
             throw ApkUpAgentException.Denied(preflight.message)
         }
         val silentConfiguredOffline = preflight is InstallPreflightResult.ReadyWithUserConfirmation &&
             (preflight.silentInstallerConfiguredOffline ||
                 runCatching { prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get() }.getOrDefault(false))
         if (silentConfiguredOffline && playStoreOriginChecker(cleanPkg)) {
-            throw ApkUpAgentException.Denied(
-                "Configured silent installer (Shizuku or Root) is not ready. Updating Google Play app $cleanPkg via the standard installer would overwrite its Play Store origin."
+            val msg = "Configured silent installer (Shizuku or Root) is not ready. Updating Google Play app $cleanPkg via the standard installer would overwrite its Play Store origin."
+            downloadCoordinator.recordAutomationFailure(
+                packageName = cleanPkg,
+                appName = candidate.name,
+                status = "DENIED",
+                message = msg,
+                reason = com.apkup.data.ui.InstallFailureReason.INSTALL_BLOCKED,
+                update = candidate
             )
+            throw ApkUpAgentException.Denied(msg)
         }
 
         downloadCoordinator.enqueue(candidate, saveOnly = false)

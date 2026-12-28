@@ -730,35 +730,59 @@ fun UpdatesScreenSuccess(
 	var highlightedFailurePackage by remember { mutableStateOf<String?>(null) }
 	var showFailureSheet by remember { mutableStateOf(false) }
 	var focusedFailureKey by remember { mutableStateOf<String?>(null) }
+	val pendingOpenFailureDetails by viewModel.pendingOpenFailureDetailsRequest.collectAsStateWithLifecycle()
+	val hasCompletedOnboarding by viewModel.hasCompletedOnboardingFlow.collectAsStateWithLifecycle()
+	val unavailableDetailsMsg = stringResource(R.string.install_failure_details_unavailable)
+	val resources = androidx.compose.ui.platform.LocalResources.current
 	LaunchedEffect(trackedFailures.isEmpty()) {
 		if (trackedFailures.isEmpty()) {
 			showFailureSheet = false
 			focusedFailureKey = null
 		}
 	}
-	LaunchedEffect(viewModel) {
-		viewModel.openFailureDetailsEvents.collect { request ->
-			val latestFailures = currentFailedUpdates
-			val targetFailure = latestFailures.values.firstOrNull { failure ->
-				(request.packageName.isNotBlank() && failure.packageName == request.packageName) ||
-					(request.updateId != 0 && failure.updateId == request.updateId)
-			}
-			if (targetFailure != null) {
-				focusedFailureKey = targetFailure.stableKey
-				if (targetFailure.packageName.isNotBlank()) {
-					jumpTargetPackage = targetFailure.packageName
-					highlightedFailurePackage = targetFailure.packageName
+	LaunchedEffect(pendingOpenFailureDetails, hasCompletedOnboarding) {
+		val request = pendingOpenFailureDetails ?: return@LaunchedEffect
+		if (!hasCompletedOnboarding) return@LaunchedEffect
+		when (val outcome = com.apkup.data.ui.resolveOpenFailureDetailsOutcome(request, currentFailedUpdates)) {
+			is com.apkup.data.ui.OpenFailureDetailsOutcome.OpenTarget -> {
+				focusedFailureKey = outcome.failure.stableKey
+				if (outcome.failure.packageName.isNotBlank()) {
+					jumpTargetPackage = outcome.failure.packageName
+					highlightedFailurePackage = outcome.failure.packageName
 					jumpToErrorTick++
 				}
 				showFailureSheet = true
-			} else if (latestFailures.isNotEmpty()) {
+			}
+			com.apkup.data.ui.OpenFailureDetailsOutcome.OpenAll -> {
 				focusedFailureKey = null
 				showFailureSheet = true
 			}
+			is com.apkup.data.ui.OpenFailureDetailsOutcome.MissingRequestedFailure -> {
+				val message = if (outcome.packageName.isNotBlank()) {
+					resources.getString(
+						R.string.install_failure_details_unavailable_for_package,
+						outcome.packageName
+					)
+				} else {
+					unavailableDetailsMsg
+				}
+				snackScope.launch {
+					snackBar.emit(
+						com.apkup.data.snack.TextSnack(
+							message = message,
+							visualType = com.apkup.data.snack.SnackVisualType.INFO
+						)
+					)
+				}
+			}
 		}
+		viewModel.consumePendingOpenFailureDetailsRequest(request)
 	}
+	var previousIsChecking by remember { mutableStateOf(isChecking) }
 	LaunchedEffect(isChecking) {
-		if (isChecking) {
+		val startedChecking = !previousIsChecking && isChecking
+		previousIsChecking = isChecking
+		if (startedChecking && pendingOpenFailureDetails == null) {
 			highlightedFailurePackage = null
 			focusedFailureKey = null
 			showFailureSheet = false

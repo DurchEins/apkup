@@ -63,11 +63,8 @@ import com.apkup.worker.DownloadCoordinator
 import com.apkup.worker.DownloadWorkerIssueType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -75,6 +72,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 
 class UpdatesViewModel(
 	private val updatesRepository: UpdatesRepository,
@@ -173,11 +171,23 @@ class UpdatesViewModel(
 	private val _readyUpdateIds = MutableStateFlow<Set<Int>>(emptySet())
 	val readyUpdateIds: StateFlow<Set<Int>> = _readyUpdateIds.asStateFlow()
 
-	private val _openFailureDetailsEvents = MutableSharedFlow<OpenFailureDetailsRequest>(extraBufferCapacity = 4)
-	val openFailureDetailsEvents: SharedFlow<OpenFailureDetailsRequest> = _openFailureDetailsEvents.asSharedFlow()
+	private val openFailureDetailsRequestSeq = AtomicLong(0L)
+	private val _pendingOpenFailureDetailsRequest = MutableStateFlow<OpenFailureDetailsRequest?>(null)
+	val pendingOpenFailureDetailsRequest: StateFlow<OpenFailureDetailsRequest?> =
+		_pendingOpenFailureDetailsRequest.asStateFlow()
+
+	val hasCompletedOnboardingFlow: StateFlow<Boolean> = prefs.hasCompletedOnboardingFlow
 
 	fun requestOpenFailureDetails(packageName: String = "", updateId: Int = 0) {
-		_openFailureDetailsEvents.tryEmit(OpenFailureDetailsRequest(packageName = packageName, updateId = updateId))
+		_pendingOpenFailureDetailsRequest.value = OpenFailureDetailsRequest(
+			packageName = packageName.trim(),
+			updateId = updateId,
+			requestId = openFailureDetailsRequestSeq.incrementAndGet()
+		)
+	}
+
+	fun consumePendingOpenFailureDetailsRequest(request: OpenFailureDetailsRequest) {
+		_pendingOpenFailureDetailsRequest.compareAndSet(request, null)
 	}
 
 	private val emptyActiveTasks = MutableStateFlow<Map<Int, DownloadTaskState>>(emptyMap())
