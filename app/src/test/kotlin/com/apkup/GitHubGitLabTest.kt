@@ -650,13 +650,13 @@ class GitHubGitLabTest {
                         ]
                       },
                       {
-                        "tag_name": "v2.0.0-nightly.1",
-                        "name": "v2.0.0-nightly.1",
+                        "tag_name": "v2.0.1-nightly.1",
+                        "name": "v2.0.1-nightly.1",
                         "draft": false,
                         "prerelease": true,
                         "published_at": "2026-12-09T10:00:00Z",
                         "assets": [
-                          { "name": "app-universal.apk", "browser_download_url": "https://github.com/org/shared-app/releases/download/v2.0.0-nightly.1/app-universal.apk", "size": 1200 }
+                          { "name": "app-universal.apk", "browser_download_url": "https://github.com/org/shared-app/releases/download/v2.0.1-nightly.1/app-universal.apk", "size": 1200 }
                         ]
                       },
                       {
@@ -707,7 +707,7 @@ class GitHubGitLabTest {
 
         val nightlyUpdate = result.updates.firstOrNull { it.packageName == "com.example.nightly" }
         assertNotNull("Override ALLOW user should receive nightly release", nightlyUpdate)
-        assertEquals("2.0.0-nightly.1", nightlyUpdate?.version)
+        assertEquals("2.0.1-nightly.1", nightlyUpdate?.version)
     }
 
     @Test
