@@ -442,7 +442,8 @@ class ForgeReleaseSelectorTest {
             gson = gson,
             prefs = prefs,
             repoMappingManager = manager,
-            cacheDirectory = cacheDir
+            cacheDirectory = cacheDir,
+            supportedAbisProvider = { arrayOf("arm64-v8a") }
         )
         val result1 = repo1.updates(listOf(app)).first()
         assertEquals(0, result1.failedRequests)
@@ -455,7 +456,8 @@ class ForgeReleaseSelectorTest {
             gson = gson,
             prefs = prefs,
             repoMappingManager = manager,
-            cacheDirectory = cacheDir
+            cacheDirectory = cacheDir,
+            supportedAbisProvider = { arrayOf("arm64-v8a") }
         )
         val result2 = repo2.updates(listOf(app)).first()
         assertEquals(0, result2.failedRequests)
