@@ -383,5 +383,96 @@ class IzzyOnDroidTest {
             tempFile.delete()
         }
     }
+
+    @Test
+    fun updatesEmitsFlatMultiRepoCandidatesWithEmptyAlternatives() = runBlocking {
+        val tempDir = java.nio.file.Files.createTempDirectory("izzy_multirepo_flat").toFile()
+        try {
+            val prefs = Prefs(com.apkup.prefs.InMemoryPrefsBackend())
+            prefs.useIzzyOnDroid.put(true)
+            prefs.setFDroidRepoEnabled(com.apkup.data.fdroid.FDroidRepoConfig.ID_IZZYONDROID, false)
+            prefs.setFDroidRepoEnabled(com.apkup.data.fdroid.FDroidRepoConfig.ID_FDROID_OFFICIAL, true)
+            prefs.setFDroidRepoEnabled(com.apkup.data.fdroid.FDroidRepoConfig.ID_NEWPIPE, true)
+
+            val apkShaA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            val apkShaB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            val fdroidDir = java.io.File(tempDir, com.apkup.data.fdroid.FDroidRepoConfig.ID_FDROID_OFFICIAL).apply { mkdirs() }
+            val newPipeDir = java.io.File(tempDir, com.apkup.data.fdroid.FDroidRepoConfig.ID_NEWPIPE).apply { mkdirs() }
+
+            java.io.File(fdroidDir, "index-v1.json").writeText(
+                """
+                {
+                  "repo": { "name": "F-Droid", "timestamp": 1700000000 },
+                  "apps": [ { "packageName": "org.schabi.newpipe", "name": "NewPipe" } ],
+                  "packages": {
+                    "org.schabi.newpipe": [
+                      {
+                        "versionName": "0.27.0",
+                        "versionCode": 995,
+                        "size": 10000000,
+                        "apkName": "org.schabi.newpipe_995.apk",
+                        "hash": "$apkShaA",
+                        "hashType": "sha256",
+                        "signer": "$validSha256",
+                        "minSdkVersion": 0
+                      }
+                    ]
+                  }
+                }
+                """.trimIndent(),
+                Charsets.UTF_8
+            )
+            java.io.File(newPipeDir, "index-v1.json").writeText(
+                """
+                {
+                  "repo": { "name": "NewPipe Repo", "timestamp": 1700000000 },
+                  "apps": [ { "packageName": "org.schabi.newpipe", "name": "NewPipe" } ],
+                  "packages": {
+                    "org.schabi.newpipe": [
+                      {
+                        "versionName": "0.27.2",
+                        "versionCode": 998,
+                        "size": 10500000,
+                        "apkName": "org.schabi.newpipe_998.apk",
+                        "hash": "$apkShaB",
+                        "hashType": "sha256",
+                        "signer": "$validSha256",
+                        "minSdkVersion": 0
+                      }
+                    ]
+                  }
+                }
+                """.trimIndent(),
+                Charsets.UTF_8
+            )
+
+            val offlineClient = OkHttpClient.Builder()
+                .addInterceptor { throw java.io.IOException("offline test") }
+                .build()
+            val multiRepo = IzzyOnDroidRepository(
+                okHttpClient = offlineClient,
+                gson = gson,
+                prefs = prefs,
+                cacheDirectory = tempDir
+            )
+            val installed = AppInstalled(
+                name = "NewPipe",
+                packageName = "org.schabi.newpipe",
+                version = "0.26.0",
+                versionCode = 990L,
+                signatureSha256 = validSha256
+            )
+
+            val result = multiRepo.updates(listOf(installed)).first()
+
+            assertEquals(2, result.updates.size)
+            assertEquals(setOf("F-Droid", "NewPipe Repo"), result.updates.map { it.source.name }.toSet())
+            assertTrue("Flat multi-repo candidates must have empty alternativeUpdates", result.updates.all { it.alternativeUpdates.isEmpty() })
+            assertEquals(995L, result.updates.first { it.source == com.apkup.data.ui.FDroidSource }.versionCode)
+            assertEquals(998L, result.updates.first { it.source.name == "NewPipe Repo" }.versionCode)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }
 

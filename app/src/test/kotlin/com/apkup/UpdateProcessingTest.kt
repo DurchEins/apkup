@@ -932,6 +932,173 @@ class UpdateProcessingTest {
         }
     }
 
+    @Test
+    fun runSourceChecksHandlesFlatMultiRepoFDroidPinningAlternativesPreReleasesAndUniqueHealthCount() = runBlocking {
+        val prefs = com.apkup.prefs.Prefs(com.apkup.prefs.InMemoryPrefsBackend())
+        prefs.includePreReleasesGlobal.put(false)
+        val gson = com.google.gson.Gson()
+        val httpClient = okhttp3.OkHttpClient()
+        val tempCacheDir = java.nio.file.Files.createTempDirectory("apkup_multirepo_pipeline_test").toFile()
+        try {
+            val fakeContext = android.content.ContextWrapper(null)
+            val mappingManager = com.apkup.repository.RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            val apkMirrorService = object : com.apkup.service.ApkMirrorService {
+                override suspend fun appExists(
+                    request: com.apkup.data.apkmirror.AppExistsRequest
+                ): com.apkup.data.apkmirror.AppExistsResponse =
+                    com.apkup.data.apkmirror.AppExistsResponse(_data = emptyList(), status = 200)
+            }
+            val updatesRepo = com.apkup.repository.UpdatesRepository(
+                appsRepository = com.apkup.repository.AppsRepository(context = fakeContext, prefs = prefs),
+                apkMirrorRepository = com.apkup.repository.ApkMirrorRepository(apkMirrorService, null, httpClient, prefs),
+                playRepository = com.apkup.repository.PlayRepository(
+                    fakeContext,
+                    com.apkup.util.play.PlayHttpClient(okhttp3.Cache(tempCacheDir, 1024L * 1024L)),
+                    gson,
+                    prefs
+                ),
+                izzyOnDroidRepository = com.apkup.repository.IzzyOnDroidRepository(null, httpClient, gson, prefs, mappingManager),
+                gitHubRepository = com.apkup.repository.GitHubRepository(null, httpClient, gson, prefs, mappingManager),
+                gitLabRepository = com.apkup.repository.GitLabRepository(null, httpClient, gson, prefs, mappingManager),
+                prefs = prefs,
+                repoMappingManager = mappingManager
+            )
+
+            val newPipeSource = Source("NewPipe Repo", R.drawable.ic_izzy)
+            val pinnedPkg = "org.example.pinned"
+            val preReleasePkg = "org.example.prerelease"
+            prefs.pinnedAppSources.put(mapOf(pinnedPkg to com.apkup.data.ui.SourcePriorityKeys.FDROID))
+
+            val appsToCheck = listOf(
+                AppInstalled(
+                    name = "Pinned App",
+                    packageName = pinnedPkg,
+                    version = "1.0.0",
+                    versionCode = 100L,
+                    installerPackageName = "org.fdroid.fdroid"
+                ),
+                AppInstalled(
+                    name = "PreRelease App",
+                    packageName = preReleasePkg,
+                    version = "1.0.0",
+                    versionCode = 100L,
+                    installerPackageName = "org.fdroid.fdroid"
+                )
+            )
+
+            val fdroidPinnedCandidate = AppUpdate(
+                name = "Pinned App",
+                packageName = pinnedPkg,
+                version = "2.0.0",
+                oldVersion = "1.0.0",
+                versionCode = 200L,
+                oldVersionCode = 100L,
+                source = com.apkup.data.ui.FDroidSource,
+                link = Link.Url("https://f-droid.org/repo/pinned_200.apk"),
+                installOrigin = InstallOrigin.FDROID
+            )
+            val newPipeHigherCandidate = AppUpdate(
+                name = "Pinned App",
+                packageName = pinnedPkg,
+                version = "2.1.0",
+                oldVersion = "1.0.0",
+                versionCode = 210L,
+                oldVersionCode = 100L,
+                source = newPipeSource,
+                link = Link.Url("https://archive.newpipe.net/fdroid/repo/pinned_210.apk"),
+                installOrigin = InstallOrigin.FDROID
+            )
+            val githubCandidate = AppUpdate(
+                name = "Pinned App",
+                packageName = pinnedPkg,
+                version = "2.2.0",
+                oldVersion = "1.0.0",
+                versionCode = 220L,
+                oldVersionCode = 100L,
+                source = com.apkup.data.ui.GitHubSource,
+                link = Link.Url("https://github.com/example/pinned/releases/download/v2.2.0/app.apk"),
+                installOrigin = InstallOrigin.FDROID
+            )
+
+            val blockedPreReleaseCandidate = AppUpdate(
+                name = "PreRelease App",
+                packageName = preReleasePkg,
+                version = "3.0.0-beta.1",
+                oldVersion = "1.0.0",
+                versionCode = 300L,
+                oldVersionCode = 100L,
+                source = newPipeSource,
+                link = Link.Url("https://archive.newpipe.net/fdroid/repo/pre_300.apk"),
+                installOrigin = InstallOrigin.FDROID
+            )
+            val stableFDroidCandidate = AppUpdate(
+                name = "PreRelease App",
+                packageName = preReleasePkg,
+                version = "2.0.0",
+                oldVersion = "1.0.0",
+                versionCode = 200L,
+                oldVersionCode = 100L,
+                source = com.apkup.data.ui.FDroidSource,
+                link = Link.Url("https://f-droid.org/repo/pre_200.apk"),
+                installOrigin = InstallOrigin.FDROID
+            )
+
+            val fdroidMultiRepoResult = SourceUpdateResult(
+                updates = listOf(
+                    fdroidPinnedCandidate,
+                    newPipeHigherCandidate,
+                    blockedPreReleaseCandidate,
+                    stableFDroidCandidate
+                ),
+                successfulRequests = 2,
+                failedRequests = 0
+            )
+            val githubResult = SourceUpdateResult(
+                updates = listOf(githubCandidate),
+                successfulRequests = 1,
+                failedRequests = 0
+            )
+
+            val healthSourceName = "F-Droid / IzzyOnDroid (test-unique)"
+            val emissions = mutableListOf<UpdateCheckResult<AppUpdate>>()
+            updatesRepo.runSourceChecks(
+                appsToCheck = appsToCheck,
+                sourceChecks = listOf(
+                    healthSourceName to { fdroidMultiRepoResult },
+                    "GitHub" to { githubResult }
+                ),
+                emit = { emissions += it }
+            )
+
+            val finalUpdates = emissions.last().updates.associateBy { it.packageName }
+            assertEquals(2, finalUpdates.size)
+
+            // 1. Pinned FDROID wins over higher versionCode from NewPipe Repo and GitHub,
+            //    and all 3 distinct sources remain in alternativeUpdates in deterministic priority order.
+            val pinnedWinner = finalUpdates.getValue(pinnedPkg)
+            assertEquals(com.apkup.data.ui.FDroidSource, pinnedWinner.source)
+            assertEquals(200L, pinnedWinner.versionCode)
+            assertEquals(
+                listOf(com.apkup.data.ui.FDroidSource, newPipeSource, com.apkup.data.ui.GitHubSource),
+                pinnedWinner.alternativeUpdates.map { it.source }
+            )
+
+            // 2. Blocked pre-release from one F-Droid repo is filtered out while stable F-Droid candidate survives.
+            val stableWinner = finalUpdates.getValue(preReleasePkg)
+            assertEquals(com.apkup.data.ui.FDroidSource, stableWinner.source)
+            assertEquals("2.0.0", stableWinner.version)
+            assertEquals(200L, stableWinner.versionCode)
+            assertTrue(stableWinner.alternativeUpdates.isEmpty())
+
+            // 3. Health outcome reports unique package count (2), not raw multi-repo candidate count (4).
+            val healthEntry = com.apkup.util.SourceHealthTracker.entriesFlow.value[healthSourceName]
+            org.junit.Assert.assertNotNull(healthEntry)
+            assertEquals(2, healthEntry!!.lastFoundUpdates)
+        } finally {
+            tempCacheDir.deleteRecursively()
+        }
+    }
+
     private data class VersionCandidate(
         val packageName: String,
         val versionCode: Long,
