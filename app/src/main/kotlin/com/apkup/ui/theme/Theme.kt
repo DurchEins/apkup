@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
@@ -305,7 +306,8 @@ private object ReducedApkUpMotionScheme : ApkUpMotionScheme {
 
 private val LocalApkUpExtendedColors = staticCompositionLocalOf { LightExtendedColors }
 private val LocalApkUpMotionScheme = staticCompositionLocalOf<ApkUpMotionScheme> { ExpressiveApkUpMotionScheme }
-private val LocalApkUpReducedMotion = staticCompositionLocalOf { false }
+@VisibleForTesting
+internal val LocalApkUpReducedMotion = staticCompositionLocalOf { false }
 private val LocalApkUpHighContrast = staticCompositionLocalOf { false }
 private val LocalApkUpAccessibleUi = staticCompositionLocalOf { false }
 

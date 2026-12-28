@@ -253,6 +253,7 @@ class AccessibilityAuditTest {
             "a11y_error_banner_previous",
             "a11y_error_banner_next",
             "apps_refresh_action",
+            "apps_newly_updated_badge",
             "settings_language_title",
             "settings_language_system",
             "settings_language_system_desc",
@@ -1326,5 +1327,65 @@ class AccessibilityAuditTest {
             "Expected OnboardingSourceConsentDialog to use OnboardingThemeChoiceGroup for both theme groups, found $invocations",
             invocations >= 2
         )
+    }
+
+    @Test
+    fun `NewlyUpdatedPulseDot uses theme warning tokens, accessible text badge, and localized semantics across all 34 locales`() {
+        val appsScreenSource = File(locateKotlinMainRoot(), "com/apkup/ui/screen/AppsScreen.kt").readText()
+        val fnStart = appsScreenSource.indexOf("fun NewlyUpdatedPulseDot(")
+        assertTrue("NewlyUpdatedPulseDot not found in AppsScreen.kt", fnStart >= 0)
+        val braceIdx = appsScreenSource.indexOf('{', startIndex = fnStart)
+        assertTrue("Could not find body of NewlyUpdatedPulseDot", braceIdx >= 0)
+        val fnEnd = extractBalancedDelimitedBlock(appsScreenSource, braceIdx, '{', '}')
+        val fnBody = appsScreenSource.substring(fnStart, fnEnd)
+
+        assertFalse(
+            "NewlyUpdatedPulseDot must not hardcode Color(0xFFF59E0B)",
+            fnBody.contains("0xFFF59E0B", ignoreCase = true)
+        )
+        assertTrue(
+            "NewlyUpdatedPulseDot must bind R.string.apps_newly_updated_badge",
+            fnBody.contains("R.string.apps_newly_updated_badge")
+        )
+        assertTrue(
+            "NewlyUpdatedPulseDot must use ApkUpTheme.colors.warning for dot indicator",
+            fnBody.contains("ApkUpTheme.colors.warning")
+        )
+        assertTrue(
+            "NewlyUpdatedPulseDot must render an accessible badge with warningContainer/onWarningContainer when ApkUpTheme.isAccessibleUi is true",
+            fnBody.contains("ApkUpTheme.isAccessibleUi") &&
+                fnBody.contains("ApkUpTheme.colors.warningContainer") &&
+                fnBody.contains("ApkUpTheme.colors.onWarningContainer")
+        )
+        val contentDescCount = Regex("""\bcontentDescription\s*=""").findAll(fnBody).count()
+        assertTrue(
+            "NewlyUpdatedPulseDot must declare contentDescription semantics on both reduced-motion and animated dot branches, found $contentDescCount",
+            contentDescCount >= 2
+        )
+
+        val resRoot = locateResRoot()
+        val localeDirs = resRoot.listFiles()
+            ?.filter { it.isDirectory && (it.name == "values" || it.name.startsWith("values-")) && File(it, "strings.xml").isFile }
+            ?.sortedBy { it.name }
+            .orEmpty()
+        assertEquals("Expected 34 Android locale string directories", 34, localeDirs.size)
+
+        val factory = DocumentBuilderFactory.newInstance()
+        for (dir in localeDirs) {
+            val doc = factory.newDocumentBuilder().parse(File(dir, "strings.xml"))
+            val nodes = doc.getElementsByTagName("string")
+            var badgeText: String? = null
+            for (i in 0 until nodes.length) {
+                val el = nodes.item(i)
+                if (el.attributes?.getNamedItem("name")?.nodeValue == "apps_newly_updated_badge") {
+                    badgeText = el.textContent.orEmpty().trim()
+                    break
+                }
+            }
+            assertTrue(
+                "Missing or blank apps_newly_updated_badge in ${dir.name}/strings.xml",
+                !badgeText.isNullOrBlank()
+            )
+        }
     }
 }
