@@ -605,18 +605,13 @@ private fun OnboardingSourceConsentDialog(
     var useGitHub by rememberSaveable { mutableStateOf(initialGitHub) }
     var useGitLab by rememberSaveable { mutableStateOf(initialGitLab) }
 
-    fun readPermissionStates(): Triple<Boolean, Boolean, Boolean> {
+    fun readPermissionStates(): Pair<Boolean, Boolean> {
         val canInstall = runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
-        val notifGranted = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            NotificationManagerCompat.from(context).areNotificationsEnabled()
-        } else {
-            true
-        }
         val batteryIgnored = runCatching {
             val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? PowerManager
             pm?.isIgnoringBatteryOptimizations(context.packageName) == true
         }.getOrDefault(false)
-        return Triple(canInstall, notifGranted, batteryIgnored)
+        return canInstall to batteryIgnored
     }
 
     var permStates by remember { mutableStateOf(readPermissionStates()) }
@@ -630,15 +625,10 @@ private fun OnboardingSourceConsentDialog(
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
 
-    var hasRequestedNotificationPermission by rememberSaveable { mutableStateOf(false) }
-    val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        permStates = readPermissionStates()
-        if (!granted && !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            hasRequestedNotificationPermission = true
-        }
-    }
+    val notificationCoordinator = com.apkup.ui.component.rememberNotificationPermissionCoordinator(
+        onPermanentlyDenied = { openSettings -> openSettings() },
+        onSettingsLaunchFailed = onSettingsLaunchFailed
+    )
 
     val stepTitle = when (currentStep) {
         0 -> stringResource(R.string.onboarding_step_design_title)
@@ -799,7 +789,8 @@ private fun OnboardingSourceConsentDialog(
                     }
 
                     else -> {
-                        val (canInstall, notifGranted, batteryIgnored) = permStates
+                        val (canInstall, batteryIgnored) = permStates
+                        val notifGranted = notificationCoordinator.isGranted
                         Text(
                             text = stringResource(R.string.onboarding_step_permissions_desc),
                             style = MaterialTheme.typography.bodyMedium,
@@ -855,21 +846,7 @@ private fun OnboardingSourceConsentDialog(
                                 title = stringResource(R.string.onboarding_perm_notifications_title),
                                 subtitle = stringResource(R.string.onboarding_perm_notifications_desc),
                                 granted = notifGranted,
-                                onRequest = {
-                                    if (hasRequestedNotificationPermission) {
-                                        if (!SessionInstaller.openNotificationSettings(context)) {
-                                            onSettingsLaunchFailed()
-                                        }
-                                    } else {
-                                        hasRequestedNotificationPermission = true
-                                        val launched = runCatching {
-                                            notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                                        }.isSuccess
-                                        if (!launched && !SessionInstaller.openNotificationSettings(context)) {
-                                            onSettingsLaunchFailed()
-                                        }
-                                    }
-                                }
+                                onRequest = { notificationCoordinator.requestPermission() }
                             )
                         }
                         OnboardingPermissionRow(

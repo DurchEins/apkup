@@ -1,6 +1,5 @@
 package com.apkup.viewmodel
 
-import androidx.activity.compose.ManagedActivityResultLauncher
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -1144,11 +1143,7 @@ class SettingsViewModel(
 	fun setAppLanguageTag(context: android.content.Context, tag: String): String =
 		AppLocaleManager.applyLanguageTag(context, tag, prefs)
 
-	fun setBackgroundChecksEnabled(
-		b: Boolean,
-		@Suppress("UNUSED_PARAMETER")
-		launcher: ManagedActivityResultLauncher<String, Boolean>? = null
-	) {
+	fun setBackgroundChecksEnabled(b: Boolean) {
 		prefs.enableBackgroundChecks.put(b)
 		if (b) {
 			workManager?.let { UpdatesWorker.launch(it, replaceExisting = true) }
