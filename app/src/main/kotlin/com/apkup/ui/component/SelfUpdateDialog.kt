@@ -664,6 +664,7 @@ fun SelfUpdateDialog(
                                                     false
                                                 }
                                             }
+                                            InstallRecoveryAction.OPEN_INSTALLER_SETTINGS,
                                             InstallRecoveryAction.OPEN_IN_BROWSER,
                                             InstallRecoveryAction.OPEN_IN_PLAY_STORE,
                                             InstallRecoveryAction.IGNORE_APP -> false

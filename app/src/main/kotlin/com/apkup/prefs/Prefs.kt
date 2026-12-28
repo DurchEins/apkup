@@ -217,6 +217,9 @@ class Prefs(
     val hasSeenInstallPermissionPrompt: PrefSlot<Boolean> =
         booleanSlot("hasSeenInstallPermissionPrompt", defValue = false)
 
+    val hasRequestedNotificationPermission: PrefSlot<Boolean> =
+        booleanSlot("hasRequestedNotificationPermission", defValue = false)
+
     val hasCompletedOnboarding: PrefSlot<Boolean> = booleanSlot(
         key = "hasCompletedOnboarding",
         defValue = false,

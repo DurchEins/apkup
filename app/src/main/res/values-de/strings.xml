@@ -286,6 +286,10 @@
     <string name="permission_install_restricted_settings_hint">Hinweis ab Android 13: Falls der Schalter ausgegraut ist, öffne die App-Info, tippe oben rechts auf das ⋮-Menü und wähle „Eingeschränkte Einstellungen zulassen“.</string>
     <string name="permission_open_app_info_button">App-Info öffnen</string>
     <string name="permission_open_settings_failed">Systemeinstellungen konnten auf diesem Gerät nicht geöffnet werden.</string>
+    <string name="notification_permission_blocked_title">Benachrichtigungen sind blockiert</string>
+    <string name="notification_permission_blocked_automation_desc">Hintergrund-Checks sind aktiv, aber Android blockiert Update-Hinweise. Aktiviere Benachrichtigungen in den Systemeinstellungen.</string>
+    <string name="notification_permission_blocked_updates_snack">Benachrichtigungen sind blockiert — Update-Fortschritt und Ergebnisse werden nicht angezeigt.</string>
+    <string name="notification_permission_open_settings">Einstellungen öffnen</string>
 
     <!-- Foreground Download & Install Worker -->
     <string name="notification_channel_downloads">Downloads &amp; Installationen</string>
@@ -728,6 +732,7 @@
     <string name="apps_peek_signature">Signatur-SHA-256</string>
     <string name="apps_peek_last_updated">Zuletzt aktualisiert</string>
     <string name="apps_fingerprint_copied">Fingerabdruck kopiert</string>
+    <string name="apps_fingerprint_copy_action">SHA-256-Fingerabdruck kopieren</string>
     <string name="apps_newly_updated_badge">Kürzlich aktualisiert</string>
     <string name="updates_more_actions_cd">Weitere Update-Aktionen</string>
     <string name="a11y_state_expanded">Aufgeklappt</string>
@@ -1115,6 +1120,7 @@
     <string name="settings_agent_automation_install_desc">Erlaubt Assistenten oder Automatisierungs-Regeln, verfügbare App-Updates einzureihen.</string>
     <string name="settings_agent_automation_security_note">Jedes per Assistent oder Regel angestoßene Update durchläuft weiterhin die vollständige Prüfsummen- und Signaturprüfung von ApkUp. Beim Import eines Backups werden diese Schalter immer aus Sicherheitsgründen zurückgesetzt.</string>
     <string name="settings_agent_automation_permission_label">Automatisierungs-Laufzeitberechtigung (dangerous)</string>
+    <string name="settings_agent_automation_permission_copy_action">Automatisierungs-Berechtigung kopieren</string>
     <string name="settings_agent_automation_permission_hint">Android erteilt diese Berechtigung nicht automatisch bei der Installation. Automatisierungs-Apps müssen sie zur Laufzeit anfordern oder per adb shell pm grant &lt;Paket&gt; %1$s erhalten.</string>
     <string name="settings_agent_automation_permission_copied">Berechtigungsname kopiert: %1$s</string>
     <string name="fdroid_repo_error_invalid_url">Ungültige HTTPS-Repository-URL</string>
@@ -1144,6 +1150,8 @@
     <string name="dialog_root_offline_open_settings">Einstellungen öffnen</string>
     <string name="install_failure_play_integrity_protected">%1$s nutzt den Google-Play-Integritätsschutz (Pairip) und wurde blockiert, um eine Play-Store-Sperre zu verhindern. Bitte über den Google Play Store aktualisieren.</string>
     <string name="install_failure_reason_play_integrity">Google Play Integritätsschutz (Pairip)</string>
+    <string name="install_failure_play_origin_fallback_blocked">Fallback auf den Standard-Installer für %1$s blockiert, da Shizuku oder Root derzeit nicht bereit ist. Starte Shizuku/Root neu, um die Play-Store-Herkunft zu schützen, oder aktualisiere über den Google Play Store.</string>
+    <string name="install_failure_reason_play_origin_fallback">Shizuku/Root nicht bereit (Play-Store-Herkunft geschützt)</string>
     <string name="notification_auto_update_pairip_only_title">Update über Google Play erforderlich</string>
     <string name="notification_auto_update_pairip_only_desc">%1$d App(s) wegen Google-Play-Integritätsschutz (Pairip) übersprungen.</string>
     <string name="notification_auto_update_partial_pairip_desc">%1$d aktualisiert • %2$d erfordern Google Play</string>
@@ -1180,6 +1188,7 @@
     <string name="install_failure_guidance_confirmation_failed">Android konnte den Installations-Bestätigungsdialog nicht öffnen. Öffne die App-Info, um Berechtigungen und Benachrichtigungen zu prüfen, oder versuche es erneut, während ApkUp im Vordergrund ist.</string>
     <string name="install_failure_guidance_generic">Das Update konnte nicht abgeschlossen werden. Prüfe die technischen Details oder versuche es erneut.</string>
     <string name="install_failure_action_install_settings">Installations-Einstellungen</string>
+    <string name="install_failure_action_installer_settings">Installer-Einstellungen</string>
     <string name="install_failure_action_app_info">App-Info</string>
     <string name="install_failure_action_storage_settings">Speicher-Einstellungen</string>
     <string name="install_failure_action_network_settings">Netzwerk-Einstellungen</string>
@@ -1189,6 +1198,7 @@
     <string name="install_failure_action_open_play_store">Im Play Store öffnen</string>
     <string name="install_failure_action_ignore_app">App ignorieren</string>
     <string name="install_failure_guidance_play_integrity">Diese App nutzt den Google-Play-Integritätsschutz (Pairip) und kann nicht sicher außerhalb des Play Stores aktualisiert werden. Öffne sie zum Aktualisieren im Play Store oder ignoriere sie in ApkUp.</string>
+    <string name="install_failure_guidance_play_origin_fallback">Shizuku oder Root ist in den Einstellungen aktiviert, war aber nicht bereit. ApkUp hat den Standard-Installer blockiert, um die Google-Play-Store-Herkunft dieser App zu schützen. Öffne die Installer-Einstellungen, um Shizuku/Root neu zu starten oder zu prüfen, und tippe auf „Erneut versuchen“, oder aktualisiere die App über den Google Play Store.</string>
     <string name="install_failure_reason_apkmirror_cloudflare">Cloudflare-Schutz (APKMirror)</string>
     <string name="install_failure_apkmirror_cloudflare">%1$s erfordert eine Sicherheitsprüfung im Browser auf APKMirror – tippe auf Fehlerdetails, um im Browser zu öffnen.</string>
     <string name="install_failure_guidance_apkmirror_cloudflare">APKMirror verlangt für diese App eine interaktive Cloudflare-Prüfung und keine Alternativquelle hat dieses Update gemeldet. Tippe auf „Im Browser öffnen“, um die Prüfung zu bestätigen und die APK dort herunterzuladen, oder aktiviere eine weitere Quelle wie Google Play.</string>

@@ -29,6 +29,7 @@ enum class InstallFailureReason {
 	COMPATIBILITY_ERROR,
 	LOW_TARGET_SDK_BLOCKED,
 	PLAY_INTEGRITY_PROTECTED,
+	PLAY_ORIGIN_FALLBACK_BLOCKED,
 	INSTALL_PERMISSION_REQUIRED,
 	SAVE_APK_FAILED,
 	ABORTED,
@@ -48,6 +49,7 @@ enum class InstallFailureReason {
 
 enum class InstallRecoveryAction {
 	OPEN_INSTALL_SETTINGS,
+	OPEN_INSTALLER_SETTINGS,
 	OPEN_APP_INFO,
 	OPEN_STORAGE_SETTINGS,
 	OPEN_NETWORK_SETTINGS,
@@ -449,7 +451,8 @@ internal fun resolveWikiUrlForInstallFailure(failure: UpdateFailure): String? {
 		InstallFailureReason.PLAY_INTEGRITY_PROTECTED,
 		InstallFailureReason.NETWORK_OFFLINE,
 		InstallFailureReason.DOWNLOAD_OVERSIZED -> null
-		InstallFailureReason.LOW_TARGET_SDK_BLOCKED ->
+		InstallFailureReason.LOW_TARGET_SDK_BLOCKED,
+		InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED ->
 			"https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation"
 		InstallFailureReason.INSTALL_PERMISSION_REQUIRED ->
 			"https://github.com/DurchEins/apkup/wiki/Installing-Unknown-Apps"
@@ -507,6 +510,7 @@ internal fun shouldShowReportIssueButton(failure: UpdateFailure): Boolean =
 		failure.reason != InstallFailureReason.VERSION_DOWNGRADE &&
 		failure.reason != InstallFailureReason.LOW_TARGET_SDK_BLOCKED &&
 		failure.reason != InstallFailureReason.PLAY_INTEGRITY_PROTECTED &&
+		failure.reason != InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED &&
 		failure.reason != InstallFailureReason.INSTALL_PERMISSION_REQUIRED &&
 		failure.reason != InstallFailureReason.INSTALL_BLOCKED &&
 		failure.reason != InstallFailureReason.NETWORK_OFFLINE &&
@@ -591,6 +595,7 @@ internal fun resolveFailureGuidanceRes(reason: InstallFailureReason): Int = when
 	InstallFailureReason.COMPATIBILITY_ERROR -> R.string.install_failure_guidance_compatibility
 	InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> R.string.install_failure_guidance_low_target_sdk
 	InstallFailureReason.PLAY_INTEGRITY_PROTECTED -> R.string.install_failure_guidance_play_integrity
+	InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED -> R.string.install_failure_guidance_play_origin_fallback
 	InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> R.string.permission_install_unknown_apps_message
 	InstallFailureReason.SAVE_APK_FAILED -> R.string.install_failure_guidance_save_apk
 	InstallFailureReason.ABORTED -> R.string.install_failure_guidance_aborted
@@ -644,6 +649,13 @@ internal fun resolveDirectRecoveryActions(
 		if (pkg.isNotEmpty() && ApkIntegrityVerifier.isValidPackageName(pkg)) {
 			add(InstallRecoveryAction.OPEN_IN_PLAY_STORE)
 			add(InstallRecoveryAction.IGNORE_APP)
+		}
+	}
+	InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED -> buildList {
+		add(InstallRecoveryAction.OPEN_INSTALLER_SETTINGS)
+		val pkg = packageName?.trim().orEmpty()
+		if (pkg.isNotEmpty() && ApkIntegrityVerifier.isValidPackageName(pkg)) {
+			add(InstallRecoveryAction.OPEN_IN_PLAY_STORE)
 		}
 	}
 	else -> emptyList()

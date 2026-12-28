@@ -1858,6 +1858,7 @@ internal fun resolveInstallFailureSnackMessageRes(reason: InstallFailureReason?)
 		InstallFailureReason.COMPATIBILITY_ERROR -> R.string.install_failure_compatibility
 		InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> R.string.install_failure_low_target_sdk
 		InstallFailureReason.PLAY_INTEGRITY_PROTECTED -> R.string.install_failure_play_integrity_protected
+		InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED -> R.string.install_failure_play_origin_fallback_blocked
 		InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> R.string.install_failure_permission_required
 		InstallFailureReason.SAVE_APK_FAILED -> R.string.install_failure_save_apk
 		InstallFailureReason.ABORTED -> R.string.install_failure_aborted
