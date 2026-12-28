@@ -1,6 +1,7 @@
 package com.apkup.repository
 
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import com.apkup.BuildConfig
@@ -51,7 +52,8 @@ class CodebergRepository(
     private val gson: Gson,
     private val prefs: Prefs,
     private val repoMappingManager: RepoMappingManager? = null,
-    private val cacheDirectory: File? = null
+    private val cacheDirectory: File? = null,
+    private val supportedAbisProvider: () -> Array<String> = { Build.SUPPORTED_ABIS ?: emptyArray() }
 ) {
     companion object {
         private const val TAG = "CodebergRepository"
@@ -135,6 +137,7 @@ class CodebergRepository(
                                         assetFilter = binding.assetFilter,
                                         assetFilterRegex = binding.assetFilterRegex,
                                         preferFossFlavor = app.installOrigin == InstallOrigin.FDROID,
+                                        supportedAbis = supportedAbisProvider(),
                                         isDraft = { it.draft },
                                         isExplicitPreRelease = { it.prerelease },
                                         versionOrTag = { it.safeTagName.ifBlank { it.safeName } },
