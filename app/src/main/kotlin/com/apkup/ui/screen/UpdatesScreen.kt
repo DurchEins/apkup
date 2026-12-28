@@ -1647,6 +1647,11 @@ fun UpdatesScreenSuccess(
 				val launched = when (action) {
 					com.apkup.data.ui.InstallRecoveryAction.OPEN_INSTALL_SETTINGS ->
 						com.apkup.util.SessionInstaller.openInstallPermissionSettings(context)
+					com.apkup.data.ui.InstallRecoveryAction.OPEN_INSTALLER_SETTINGS -> {
+						showFailureSheet = false
+						onOpenSettings()
+						true
+					}
 					com.apkup.data.ui.InstallRecoveryAction.OPEN_APP_INFO ->
 						com.apkup.util.SessionInstaller.openAppInfoSettings(context)
 					com.apkup.data.ui.InstallRecoveryAction.OPEN_STORAGE_SETTINGS ->
