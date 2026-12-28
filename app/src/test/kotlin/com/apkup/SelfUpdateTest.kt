@@ -146,6 +146,41 @@ class SelfUpdateTest {
     }
 
     @Test
+    fun isEligibleApkAssetAndSelectBestApkAssetUseUnifiedFilterRules() {
+        val baseUrl = "https://github.com/DurchEins/apkup/releases/download/v1.55.0"
+        fun asset(name: String, url: String = "$baseUrl/${name.replace(" ", "%20")}") = com.apkup.data.selfupdate.GitHubAsset(
+            name = name,
+            size = 10_000_000L,
+            browser_download_url = url
+        )
+
+        val excludedAssets = listOf(
+            asset("ApkUp-v1.55.0_debug.apk"),
+            asset("ApkUp-v1.55.0-debug-arm64.apk"),
+            asset("ApkUp-v1.55.0_unsigned.apk"),
+            asset("ApkUp-v1.55.0-unaligned-arm64.apk"),
+            asset("ApkUp-v1.55.0 (unaligned).apk"),
+            asset("ApkUp-v1.55.0.apk", url = "https://evil.example.com/ApkUp-v1.55.0.apk")
+        )
+        for (excluded in excludedAssets) {
+            assertFalse("Expected '${excluded.name}' (${excluded.browser_download_url}) to be ineligible", repo.isEligibleApkAsset(excluded))
+        }
+
+        val regular = asset("ApkUp-v1.47.0-beta.1-build238.apk")
+        assertTrue(repo.isEligibleApkAsset(regular))
+
+        val selected = repo.selectBestApkAsset(
+            assets = excludedAssets + listOf(
+                asset("ApkUp-v1.55.0-x86+x86_64.apk"),
+                asset("ApkUp-v1.55.0-universal.apk"),
+                asset("ApkUp-v1.55.0 (arm64-v8a).apk")
+            ),
+            supportedAbis = arrayOf("arm64-v8a")
+        )
+        assertEquals("ApkUp-v1.55.0 (arm64-v8a).apk", selected?.safeName)
+    }
+
+    @Test
     fun extractCleanReleaseNotesStripsSubTagsPreservesLinksAndDropsFooterDetails() {
         val sampleBody = """
             <div align="center">

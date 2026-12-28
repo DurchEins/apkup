@@ -1,7 +1,9 @@
 package com.apkup.repository
 
+import android.os.Build
 import android.util.Log
 import com.apkup.BuildConfig
+import com.apkup.data.repomapping.ReleaseAssetFilter
 import com.apkup.data.selfupdate.GitHubAsset
 import com.apkup.data.selfupdate.GitHubRelease
 import com.apkup.data.selfupdate.SelfUpdateInfo
@@ -34,7 +36,8 @@ class SelfUpdateRepository(
     private val releasesEndpointUrl: String = GITHUB_RELEASES_LIST_URL,
     private val prefs: Prefs? = null,
     private val webLatestReleaseUrl: String = GITHUB_LATEST_WEB_URL,
-    private val cacheDirectory: File? = null
+    private val cacheDirectory: File? = null,
+    private val supportedAbisProvider: () -> Array<String> = { Build.SUPPORTED_ABIS ?: emptyArray() }
 ) {
     companion object {
         const val GITHUB_RELEASES_LIST_URL =
@@ -334,10 +337,16 @@ class SelfUpdateRepository(
         }
     }
 
-    internal fun checkViaWebReleaseFallback(currentVersionName: String): SelfUpdateInfo? =
-        (evaluateWebReleaseFallback(currentVersionName) as? WebFallbackOutcome.UpdateAvailable)?.info
+    internal fun checkViaWebReleaseFallback(
+        currentVersionName: String,
+        supportedAbis: Array<String> = supportedAbisProvider()
+    ): SelfUpdateInfo? =
+        (evaluateWebReleaseFallback(currentVersionName, supportedAbis) as? WebFallbackOutcome.UpdateAvailable)?.info
 
-    internal fun evaluateWebReleaseFallback(currentVersionName: String): WebFallbackOutcome {
+    internal fun evaluateWebReleaseFallback(
+        currentVersionName: String,
+        supportedAbis: Array<String> = supportedAbisProvider()
+    ): WebFallbackOutcome {
         return runCatching {
             val latestReq = Request.Builder()
                 .url(webLatestReleaseUrl)
@@ -409,9 +418,7 @@ class SelfUpdateRepository(
                     browser_download_url = absUrl
                 )
             }
-            val apkAsset = assetLinks.filter { isEligibleApkAsset(it) }
-                .firstOrNull { it.safeName.startsWith("ApkUp-", ignoreCase = true) }
-                ?: assetLinks.firstOrNull { isEligibleApkAsset(it) }
+            val apkAsset = selectBestApkAsset(assetLinks, supportedAbis)
                 ?: return@runCatching WebFallbackOutcome.Unavailable
 
             val syntheticRelease = GitHubRelease(
@@ -455,7 +462,8 @@ class SelfUpdateRepository(
     internal fun selectNewestEligibleRelease(
         releases: List<GitHubRelease>,
         currentVersionName: String,
-        includePreReleases: Boolean = false
+        includePreReleases: Boolean = false,
+        supportedAbis: Array<String> = supportedAbisProvider()
     ): Triple<GitHubRelease, String, GitHubAsset>? {
         var best: Triple<GitHubRelease, String, GitHubAsset>? = null
 
@@ -467,10 +475,7 @@ class SelfUpdateRepository(
             if (isPreRelease && !includePreReleases) continue
             if (!isNewerVersion(currentVersionName, candidateTag)) continue
 
-            val candidateAssets = release.safeAssets.filter { isEligibleApkAsset(it) }
-            val apkAsset = candidateAssets.firstOrNull {
-                it.safeName.startsWith("ApkUp-", ignoreCase = true)
-            } ?: candidateAssets.firstOrNull() ?: continue
+            val apkAsset = selectBestApkAsset(release.safeAssets, supportedAbis) ?: continue
 
             val currentBest = best
             if (currentBest == null || isNewerVersion(currentBest.second, candidateTag)) {
@@ -480,12 +485,31 @@ class SelfUpdateRepository(
         return best
     }
 
+    internal fun selectBestApkAsset(
+        assets: List<GitHubAsset>,
+        supportedAbis: Array<String> = supportedAbisProvider()
+    ): GitHubAsset? {
+        val trustedAssets = assets.filter { isTrustedDownloadUrl(it.safeDownloadUrl) }
+        if (trustedAssets.isEmpty()) return null
+
+        val apkUpPreferred = trustedAssets.filter {
+            it.safeName.startsWith("ApkUp-", ignoreCase = true)
+        }
+        return ReleaseAssetFilter.findBestApk(
+            assets = apkUpPreferred,
+            getFilename = { it.safeName },
+            supportedAbis = supportedAbis
+        ) ?: ReleaseAssetFilter.findBestApk(
+            assets = trustedAssets,
+            getFilename = { it.safeName },
+            supportedAbis = supportedAbis
+        )
+    }
+
     internal fun isEligibleApkAsset(asset: GitHubAsset): Boolean {
-        val lower = asset.safeName.lowercase(Locale.ROOT)
-        return lower.endsWith(".apk") &&
-            !lower.endsWith("-debug.apk") &&
-            !lower.endsWith("-unaligned.apk") &&
-            !lower.endsWith("-unsigned.apk") &&
+        val name = asset.safeName
+        return name.endsWith(".apk", ignoreCase = true) &&
+            !ReleaseAssetFilter.isExcludedApkFilename(name) &&
             isTrustedDownloadUrl(asset.safeDownloadUrl)
     }
 

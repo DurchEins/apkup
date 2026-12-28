@@ -924,4 +924,116 @@ class SelfUpdateRepositoryTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun `selectNewestEligibleRelease delegates to ReleaseAssetFilter excluding infix variants and selecting best ABI ApkUp asset`() {
+        val baseUrl = "https://github.com/DurchEins/apkup/releases/download/v1.60.0"
+        val release = GitHubRelease(
+            tag_name = "v1.60.0",
+            name = "ApkUp v1.60.0",
+            body = "Release notes",
+            prerelease = false,
+            draft = false,
+            assets = listOf(
+                GitHubAsset(name = "ApkUp-v1.60.0_debug.apk", size = 1L, browser_download_url = "$baseUrl/ApkUp-v1.60.0_debug.apk"),
+                GitHubAsset(name = "ApkUp-v1.60.0-debug-arm64-v8a.apk", size = 1L, browser_download_url = "$baseUrl/ApkUp-v1.60.0-debug-arm64-v8a.apk"),
+                GitHubAsset(name = "ApkUp-v1.60.0_unsigned.apk", size = 1L, browser_download_url = "$baseUrl/ApkUp-v1.60.0_unsigned.apk"),
+                GitHubAsset(name = "ApkUp-v1.60.0-unaligned-arm64-v8a.apk", size = 1L, browser_download_url = "$baseUrl/ApkUp-v1.60.0-unaligned-arm64-v8a.apk"),
+                GitHubAsset(name = "ApkUp-v1.60.0 (unaligned).apk", size = 1L, browser_download_url = "$baseUrl/ApkUp-v1.60.0%20(unaligned).apk"),
+                GitHubAsset(name = "ApkUp-v1.60.0-arm64-v8a.apk", size = 1L, browser_download_url = "https://evil.example.com/ApkUp-v1.60.0-arm64-v8a.apk"),
+                GitHubAsset(name = "ApkUp-v1.60.0-x86+x86_64.apk", size = 1L, browser_download_url = "$baseUrl/ApkUp-v1.60.0-x86+x86_64.apk"),
+                GitHubAsset(name = "other-v1.60.0-arm64-v8a.apk", size = 1L, browser_download_url = "$baseUrl/other-v1.60.0-arm64-v8a.apk"),
+                GitHubAsset(name = "ApkUp-v1.60.0-universal.apk", size = 1L, browser_download_url = "$baseUrl/ApkUp-v1.60.0-universal.apk"),
+                GitHubAsset(name = "ApkUp-v1.60.0-arm64-v8a+armeabi-v7a.apk", size = 1L, browser_download_url = "$baseUrl/ApkUp-v1.60.0-arm64-v8a+armeabi-v7a.apk")
+            )
+        )
+
+        val arm64Repo = SelfUpdateRepository(
+            okHttpClient = OkHttpClient(),
+            gson = Gson(),
+            supportedAbisProvider = { arrayOf("arm64-v8a") }
+        )
+        val arm64Selected = arm64Repo.selectNewestEligibleRelease(
+            releases = listOf(release),
+            currentVersionName = "1.59.0"
+        )
+        assertNotNull(arm64Selected)
+        assertEquals("ApkUp-v1.60.0-arm64-v8a+armeabi-v7a.apk", arm64Selected!!.third.safeName)
+
+        // When only incompatible ApkUp- ABI assets exist, fallback to other trusted compatible APK if present
+        val fallbackRelease = GitHubRelease(
+            tag_name = "v1.60.0",
+            name = "ApkUp v1.60.0",
+            assets = listOf(
+                GitHubAsset(name = "ApkUp-v1.60.0-x86+x86_64.apk", size = 1L, browser_download_url = "$baseUrl/ApkUp-v1.60.0-x86+x86_64.apk"),
+                GitHubAsset(name = "other-v1.60.0-arm64-v8a.apk", size = 1L, browser_download_url = "$baseUrl/other-v1.60.0-arm64-v8a.apk")
+            )
+        )
+        val fallbackSelected = arm64Repo.selectNewestEligibleRelease(
+            releases = listOf(fallbackRelease),
+            currentVersionName = "1.59.0"
+        )
+        assertNotNull(fallbackSelected)
+        assertEquals("other-v1.60.0-arm64-v8a.apk", fallbackSelected!!.third.safeName)
+
+        // When all trusted assets are incompatible or excluded, release is skipped
+        val incompatibleOnlyRelease = GitHubRelease(
+            tag_name = "v1.60.0",
+            name = "ApkUp v1.60.0",
+            assets = listOf(
+                GitHubAsset(name = "ApkUp-v1.60.0-x86+x86_64.apk", size = 1L, browser_download_url = "$baseUrl/ApkUp-v1.60.0-x86+x86_64.apk"),
+                GitHubAsset(name = "ApkUp-v1.60.0-unaligned-arm64-v8a.apk", size = 1L, browser_download_url = "$baseUrl/ApkUp-v1.60.0-unaligned-arm64-v8a.apk")
+            )
+        )
+        assertNull(
+            arm64Repo.selectNewestEligibleRelease(
+                releases = listOf(incompatibleOnlyRelease),
+                currentVersionName = "1.59.0"
+            )
+        )
+    }
+
+    @Test
+    fun `evaluateWebReleaseFallback excludes infix debug unsigned unaligned untrusted assets and picks best ABI ApkUp asset`() {
+        val baseUrl = "https://github.com/DurchEins/apkup/releases/download/v1.61.0"
+        val html = """
+            <html><body>
+              <a href="$baseUrl/ApkUp-v1.61.0_debug.apk">debug</a>
+              <a href="$baseUrl/ApkUp-v1.61.0-debug-arm64-v8a.apk">debug arm64</a>
+              <a href="$baseUrl/ApkUp-v1.61.0_unsigned.apk">unsigned</a>
+              <a href="$baseUrl/ApkUp-v1.61.0-unaligned-arm64-v8a.apk">unaligned</a>
+              <a href="https://evil.example.com/DurchEins/apkup/releases/download/v1.61.0/ApkUp-v1.61.0-arm64-v8a.apk">evil</a>
+              <a href="$baseUrl/ApkUp-v1.61.0-x86+x86_64.apk">x86</a>
+              <a href="$baseUrl/ApkUp-v1.61.0-universal.apk">universal</a>
+              <a href="$baseUrl/ApkUp-v1.61.0-arm64-v8a.apk">arm64</a>
+            </body></html>
+        """.trimIndent()
+
+        val arm64Repo = SelfUpdateRepository(
+            okHttpClient = webFallbackClientForFinalUrl(
+                finalUrl = "https://github.com/DurchEins/apkup/releases/tag/v1.61.0",
+                expandedAssetsHtml = html
+            ),
+            gson = Gson(),
+            webLatestReleaseUrl = SelfUpdateRepository.GITHUB_LATEST_WEB_URL,
+            supportedAbisProvider = { arrayOf("arm64-v8a") }
+        )
+
+        val outcome = arm64Repo.evaluateWebReleaseFallback("1.60.0")
+        assertTrue(outcome is SelfUpdateRepository.WebFallbackOutcome.UpdateAvailable)
+        assertEquals(
+            "$baseUrl/ApkUp-v1.61.0-arm64-v8a.apk",
+            (outcome as SelfUpdateRepository.WebFallbackOutcome.UpdateAvailable).info.downloadUrl
+        )
+
+        val x86Outcome = arm64Repo.evaluateWebReleaseFallback(
+            currentVersionName = "1.60.0",
+            supportedAbis = arrayOf("x86_64")
+        )
+        assertTrue(x86Outcome is SelfUpdateRepository.WebFallbackOutcome.UpdateAvailable)
+        assertEquals(
+            "$baseUrl/ApkUp-v1.61.0-x86+x86_64.apk",
+            (x86Outcome as SelfUpdateRepository.WebFallbackOutcome.UpdateAvailable).info.downloadUrl
+        )
+    }
 }

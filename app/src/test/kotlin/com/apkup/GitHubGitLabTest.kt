@@ -1553,9 +1553,14 @@ class GitHubGitLabTest {
         val regularNames = listOf(
             "app-signed-release.apk",
             "app-universal.apk",
-            "debuggable-arm64-v8a.apk"
+            "debuggable-arm64-v8a.apk",
+            "ApkUp-v1.47.0-beta.1-build238.apk"
         )
         for (regular in regularNames) {
+            assertFalse(
+                "Expected isExcludedApkFilename('$regular') to be false",
+                ReleaseAssetFilter.isExcludedApkFilename(regular)
+            )
             val selected = ReleaseAssetFilter.findBestApk(
                 assets = listOf(asset(regular)),
                 getFilename = { it.name },
@@ -1563,6 +1568,133 @@ class GitHubGitLabTest {
             )
             assertEquals("Expected regular release '$regular' not to be blocked", regular, selected?.name)
         }
+    }
+
+    @Test
+    fun testFindBestApkRecognizesPlusSpaceParenthesesAndBracketAbiDelimiters() {
+        fun asset(name: String) = GitHubAssetDto(
+            name = name,
+            browser_download_url = "https://example.com/$name",
+            size = 16000
+        )
+
+        val compatibleArm64Names = listOf(
+            "app-1.0-arm64-v8a+armeabi-v7a.apk",
+            "app (arm64-v8a).apk",
+            "app [arm64-v8a].apk",
+            "app arm64-v8a.apk"
+        )
+        for (name in compatibleArm64Names) {
+            val selected = ReleaseAssetFilter.findBestApk(
+                assets = listOf(asset("app-universal.apk"), asset(name)),
+                getFilename = { it.name },
+                supportedAbis = arrayOf("arm64-v8a")
+            )
+            assertEquals(
+                "Expected '$name' to beat universal on arm64-v8a device",
+                name,
+                selected?.name
+            )
+        }
+
+        // Single primary ABI (100) > multi-ABI with primary (90) > secondary ABI (80) > universal (60)
+        val multiVsSecondary = ReleaseAssetFilter.findBestApk(
+            assets = listOf(
+                asset("app-universal.apk"),
+                asset("app-1.0-armeabi-v7a.apk"),
+                asset("app-1.0-arm64-v8a+armeabi-v7a.apk")
+            ),
+            getFilename = { it.name },
+            supportedAbis = arrayOf("arm64-v8a", "armeabi-v7a")
+        )
+        assertEquals("app-1.0-arm64-v8a+armeabi-v7a.apk", multiVsSecondary?.name)
+
+        val singleVsMulti = ReleaseAssetFilter.findBestApk(
+            assets = listOf(
+                asset("app-1.0-arm64-v8a+armeabi-v7a.apk"),
+                asset("app (arm64-v8a).apk")
+            ),
+            getFilename = { it.name },
+            supportedAbis = arrayOf("arm64-v8a", "armeabi-v7a")
+        )
+        assertEquals("app (arm64-v8a).apk", singleVsMulti?.name)
+
+        // Incompatible multi-ABI and delimited x86/x86_64 APKs must return null on arm64-v8a-only device
+        val incompatibleNames = listOf(
+            "app-x86+x86_64.apk",
+            "app-1.0-x86+x86_64.apk",
+            "app (x86_64).apk",
+            "app [x86_64].apk",
+            "app x86_64.apk"
+        )
+        for (name in incompatibleNames) {
+            assertNull(
+                "Expected incompatible '$name' to be rejected on arm64-v8a-only device",
+                ReleaseAssetFilter.findBestApk(
+                    assets = listOf(asset(name)),
+                    getFilename = { it.name },
+                    supportedAbis = arrayOf("arm64-v8a")
+                )
+            )
+        }
+    }
+
+    @Test
+    fun testFindBestApkExcludesInfixAndDelimitedUnalignedAndHandlesEmptySupportedAbis() {
+        fun asset(name: String) = GitHubAssetDto(
+            name = name,
+            browser_download_url = "https://example.com/$name",
+            size = 16000
+        )
+
+        val unalignedVariants = listOf(
+            "app-unaligned-arm64-v8a.apk",
+            "app-1.0-unaligned-release.apk",
+            "app (unaligned).apk",
+            "app [unaligned].apk",
+            "app unaligned.apk",
+            "app+unaligned+arm64-v8a.apk"
+        )
+        for (variant in unalignedVariants) {
+            assertTrue(
+                "Expected isExcludedApkFilename('$variant') to be true",
+                ReleaseAssetFilter.isExcludedApkFilename(variant)
+            )
+            assertNull(
+                "Expected '$variant' to be excluded when alone",
+                ReleaseAssetFilter.findBestApk(
+                    assets = listOf(asset(variant)),
+                    getFilename = { it.name },
+                    supportedAbis = arrayOf("arm64-v8a")
+                )
+            )
+            val fallback = ReleaseAssetFilter.findBestApk(
+                assets = listOf(asset(variant), asset("app-universal.apk")),
+                getFilename = { it.name },
+                supportedAbis = arrayOf("arm64-v8a")
+            )
+            assertEquals("app-universal.apk", fallback?.name)
+        }
+
+        // Empty supportedAbis (e.g., JVM unit tests where Build.SUPPORTED_ABIS is null) must not reject ABI-tagged APKs
+        val onlyArm64 = ReleaseAssetFilter.findBestApk(
+            assets = listOf(asset("app-arm64-v8a.apk")),
+            getFilename = { it.name },
+            supportedAbis = emptyArray()
+        )
+        assertEquals("app-arm64-v8a.apk", onlyArm64?.name)
+
+        // When supportedAbis is empty and universal is available, universal wins over ABI-specific while excluded APKs stay blocked
+        val universalPreferred = ReleaseAssetFilter.findBestApk(
+            assets = listOf(
+                asset("app-unaligned-arm64-v8a.apk"),
+                asset("app-x86_64.apk"),
+                asset("app-universal.apk")
+            ),
+            getFilename = { it.name },
+            supportedAbis = emptyArray()
+        )
+        assertEquals("app-universal.apk", universalPreferred?.name)
     }
 
     @Test

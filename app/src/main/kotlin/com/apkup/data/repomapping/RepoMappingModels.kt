@@ -170,28 +170,39 @@ object ReleaseAssetFilter {
         val regex: Regex
     )
 
+    private const val TOKEN_DELIMITER_CLASS = "[._+\\s()\\[\\]-]"
+
     private val PRECOMPILED_ABI_PATTERNS: List<AbiAliasPattern> = KNOWN_INCOMPATIBLE_ABIS
         .flatMap { (canonicalAbi, aliases) ->
             aliases.map { alias ->
                 AbiAliasPattern(
                     canonicalAbi = canonicalAbi,
                     alias = alias,
-                    regex = Regex("(?<=^|[._-])${Regex.escape(alias)}(?=[._-]|\\.apk$)")
+                    regex = Regex("(?<=^|$TOKEN_DELIMITER_CLASS)${Regex.escape(alias)}(?=$TOKEN_DELIMITER_CLASS|\\.apk$)")
                 )
             }
         }
         .sortedByDescending { it.alias.length }
 
     private fun flavorTokenRegex(token: String): Regex =
-        Regex("(^|[._-])${Regex.escape(token)}([._-]|\\.apk$)")
+        Regex("(?:^|$TOKEN_DELIMITER_CLASS)${Regex.escape(token)}(?:$TOKEN_DELIMITER_CLASS|\\.apk$)")
 
     private val DEBUG_FLAVOR_REGEX: Regex = flavorTokenRegex("debug")
+    private val UNALIGNED_FLAVOR_REGEX: Regex = flavorTokenRegex("unaligned")
     private val UNSIGNED_FLAVOR_REGEX: Regex = flavorTokenRegex("unsigned")
     private val HUAWEI_FLAVOR_REGEX: Regex = flavorTokenRegex("huawei")
     private val FOSS_FLAVOR_REGEXES: List<Regex> =
         listOf("foss", "libre", "fdroid", "nogms").map(::flavorTokenRegex)
     private val PROPRIETARY_FLAVOR_REGEXES: List<Regex> =
         listOf("gplay", "gms", "playstore", "proprietary").map(::flavorTokenRegex)
+
+    fun isExcludedApkFilename(filename: String): Boolean {
+        val lower = filename.lowercase(Locale.ROOT)
+        return UNALIGNED_FLAVOR_REGEX.containsMatchIn(lower) ||
+            lower.endsWith("-sources.apk") ||
+            UNSIGNED_FLAVOR_REGEX.containsMatchIn(lower) ||
+            DEBUG_FLAVOR_REGEX.containsMatchIn(lower)
+    }
 
     private data class RegexGroupState(
         var hasQuantifier: Boolean = false,
@@ -462,12 +473,7 @@ object ReleaseAssetFilter {
             val filename = getFilename(asset).lowercase(Locale.ROOT)
 
             // Exclude non-installable, unsigned, or debug APK types (F-09)
-            if (filename.endsWith("-unaligned.apk") ||
-                filename.endsWith("_unaligned.apk") ||
-                filename.endsWith("-sources.apk") ||
-                UNSIGNED_FLAVOR_REGEX.containsMatchIn(filename) ||
-                DEBUG_FLAVOR_REGEX.containsMatchIn(filename)
-            ) {
+            if (isExcludedApkFilename(filename)) {
                 return@mapNotNull null
             }
 
@@ -487,14 +493,18 @@ object ReleaseAssetFilter {
             }
 
             val baseScore = if (detectedAbis.isNotEmpty()) {
-                val compatibleAbis = detectedAbis.filter { it in deviceSupportedAbis }
-                if (compatibleAbis.isEmpty()) {
-                    return@mapNotNull null
-                }
-                when {
-                    primaryAbi in compatibleAbis && detectedAbis.size == 1 -> 100
-                    primaryAbi in compatibleAbis -> 90
-                    else -> 80
+                if (deviceSupportedAbis.isEmpty()) {
+                    if (primaryAbi in detectedAbis) 45 else 40
+                } else {
+                    val compatibleAbis = detectedAbis.filter { it in deviceSupportedAbis }
+                    if (compatibleAbis.isEmpty()) {
+                        return@mapNotNull null
+                    }
+                    when {
+                        primaryAbi in compatibleAbis && detectedAbis.size == 1 -> 100
+                        primaryAbi in compatibleAbis -> 90
+                        else -> 80
+                    }
                 }
             } else {
                 val isExplicitUniversal = filename.contains("universal")
