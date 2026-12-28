@@ -344,18 +344,19 @@ class UpdatesRepository(
                         AppJournal.record("Updates", "$sourceName failure details: $failure")
                     }
                     val elapsedMs = SystemClock.elapsedRealtime() - sourceStartedAt
+                    val uniqueUpdateCount = countUniqueUpdatePackages(result.updates)
                     recordSourceHealthOutcome(sourceName, result, elapsedMs)
                     if (BuildConfig.DEBUG) {
                         Log.d(
                             "UpdatesRepository",
                             "$sourceName completed: ${result.successfulRequests} request(s) succeeded, " +
-                                "${result.failedRequests} failed, ${result.updates.size} update(s) returned in " +
+                                "${result.failedRequests} failed, $uniqueUpdateCount update(s) returned in " +
                                 "$elapsedMs ms"
                         )
                     }
                     AppJournal.record(
                         "Updates",
-                        "$sourceName finished: ok=${result.successfulRequests}, fail=${result.failedRequests}, updates=${result.updates.size} (${elapsedMs}ms)"
+                        "$sourceName finished: ok=${result.successfulRequests}, fail=${result.failedRequests}, updates=$uniqueUpdateCount (${elapsedMs}ms)"
                     )
                     sourceName to result
                 }
@@ -761,6 +762,7 @@ internal fun enrichWithSourceAlternatives(
             .sortedWith(
                 compareByDescending<AppUpdate> { sourcePriority(it) }
                     .thenByDescending { it.versionCode }
+                    .thenBy { it.source.name }
             )
         if (distinctSources.size > 1) {
             primary.copy(alternativeUpdates = distinctSources)
@@ -768,6 +770,20 @@ internal fun enrichWithSourceAlternatives(
             primary
         }
     }
+}
+
+internal fun countUniqueUpdatePackages(updates: List<*>): Int {
+    if (updates.isEmpty()) return 0
+    val seenPackages = HashSet<String>(updates.size)
+    var nonAppUpdates = 0
+    for (item in updates) {
+        if (item is AppUpdate) {
+            seenPackages.add(item.packageName)
+        } else {
+            nonAppUpdates++
+        }
+    }
+    return seenPackages.size + nonAppUpdates
 }
 
 internal fun recordSourceHealthOutcome(
@@ -787,7 +803,7 @@ internal fun recordSourceHealthOutcome(
     } else {
         com.apkup.util.SourceHealthTracker.recordSuccess(
             sourceName = sourceName,
-            foundUpdates = result.updates.size,
+            foundUpdates = countUniqueUpdatePackages(result.updates),
             durationMillis = elapsedMs,
             nowMillis = nowMillis
         )

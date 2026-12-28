@@ -491,6 +491,7 @@ internal fun localizedFailureReasonLabel(reason: InstallFailureReason): String =
 @Composable
 internal fun localizedRecoveryActionLabel(action: InstallRecoveryAction): String = when (action) {
     InstallRecoveryAction.OPEN_INSTALL_SETTINGS -> stringResource(R.string.install_failure_action_install_settings)
+    InstallRecoveryAction.OPEN_NOTIFICATION_SETTINGS -> stringResource(R.string.install_failure_action_notification_settings)
     InstallRecoveryAction.OPEN_INSTALLER_SETTINGS -> stringResource(R.string.install_failure_action_installer_settings)
     InstallRecoveryAction.OPEN_APP_INFO -> stringResource(R.string.install_failure_action_app_info)
     InstallRecoveryAction.OPEN_STORAGE_SETTINGS -> stringResource(R.string.install_failure_action_storage_settings)

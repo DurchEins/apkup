@@ -18,6 +18,7 @@ import com.apkup.repository.GitLabRepository
 import com.apkup.repository.KnownRepoEntry
 import com.apkup.repository.RepoMappingManager
 import com.apkup.repository.recordSourceHealthOutcome
+import com.apkup.util.Rfc3986Decoder
 import com.apkup.util.SourceHealthTracker
 import com.google.gson.Gson
 import com.google.gson.JsonParser
@@ -2080,6 +2081,129 @@ class GitHubGitLabTest {
         assertEquals(0, result.failedRequests)
         assertEquals(1, result.updates.size)
         assertEquals("1.2.0+build1", result.updates.single().version)
+    }
+
+    @Test
+    fun testGitHubAtomFallbackDecodesEncodedAssetFilenamesRejectsTraversalAndMatchesFilters() = runBlocking {
+        // Direct Rfc3986Decoder.decodeFileName checks
+        assertEquals("App arm64-v8a.apk", Rfc3986Decoder.decodeFileName("App%20arm64-v8a.apk"))
+        assertEquals("App-1.2+3.apk", Rfc3986Decoder.decodeFileName("App-1.2%2B3.apk"))
+        assertEquals("App-1.2+3.apk", Rfc3986Decoder.decodeFileName("App-1.2+3.apk"))
+        assertNull(Rfc3986Decoder.decodeFileName("App%2Fevil.apk"))
+        assertNull(Rfc3986Decoder.decodeFileName("App%5Cevil.apk"))
+        assertNull(Rfc3986Decoder.decodeFileName("%2E%2E"))
+        assertNull(Rfc3986Decoder.decodeFileName("%2e"))
+        assertNull(Rfc3986Decoder.decodeFileName("."))
+        assertNull(Rfc3986Decoder.decodeFileName(".."))
+        assertNull(Rfc3986Decoder.decodeFileName("   "))
+        assertNull(Rfc3986Decoder.decodeFileName("App%00.apk"))
+
+        val spaceAssetUrl = "https://github.com/org/atom-assets/releases/download/v1.3.0/App%20arm64-v8a.apk?download=1#frag"
+        val plusAssetUrl = "https://github.com/org/atom-assets/releases/download/v1.3.0/App-1.3%2B4.apk"
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val url = req.url.toString()
+                when {
+                    url.startsWith("https://api.github.com/") -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(403)
+                        .message("Forbidden")
+                        .header("x-ratelimit-remaining", "0")
+                        .body("""{"message":"API rate limit exceeded"}""".toResponseBody("application/json".toMediaType()))
+                        .build()
+                    url == "https://github.com/org/atom-assets/releases.atom" -> {
+                        val atomXml = """
+                            <?xml version="1.0" encoding="UTF-8"?>
+                            <feed xmlns="http://www.w3.org/2005/Atom">
+                              <entry>
+                                <id>tag:github.com,2008:Repository/1/v1.3.0</id>
+                                <updated>2026-12-01T10:00:00Z</updated>
+                                <link rel="alternate" type="text/html" href="https://github.com/org/atom-assets/releases/tag/v1.3.0"/>
+                                <title>v1.3.0</title>
+                              </entry>
+                            </feed>
+                        """.trimIndent()
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(atomXml.toResponseBody("application/atom+xml".toMediaType()))
+                            .build()
+                    }
+                    url == "https://github.com/org/atom-assets/releases/expanded_assets/v1.3.0" -> {
+                        val html = """
+                            <html><body>
+                              <a href="/org/atom-assets/releases/download/v1.3.0/evil%2F..%2FApp%20arm64-v8a.apk">slash</a>
+                              <a href="/org/atom-assets/releases/download/v1.3.0/evil%5CApp%20arm64-v8a.apk">backslash</a>
+                              <a href="/org/atom-assets/releases/download/v1.3.0/%2E%2E">dotdot</a>
+                              <a href="/org/atom-assets/releases/download/v1.3.0/App%20arm64-v8a.apk?download=1#frag">space</a>
+                              <a href="/org/atom-assets/releases/download/v1.3.0/App-1.3%2B4.apk">plus</a>
+                            </body></html>
+                        """.trimIndent()
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(html.toResponseBody("text/html".toMediaType()))
+                            .build()
+                    }
+                    else -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(404)
+                        .message("Not Found")
+                        .body("".toResponseBody("text/plain".toMediaType()))
+                        .build()
+                }
+            }
+            .build()
+
+        // 1. Substring assetFilter with space matches decoded "App arm64-v8a.apk"
+        val prefs1 = Prefs(InMemoryPrefsBackend())
+        val mapping1 = RepoMappingManager(context = null, prefs = prefs1, gson = gson)
+        mapping1.setCustomBinding(
+            "com.example.atomspace",
+            RepoBinding(type = "github", repo = "org/atom-assets", assetFilter = "App arm64-v8a")
+        )
+        val repo1 = GitHubRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs1,
+            repoMappingManager = mapping1
+        )
+        val spaceResult = repo1.updates(
+            listOf(AppInstalled(name = "AtomSpace", packageName = "com.example.atomspace", version = "1.0.0", versionCode = 1L))
+        ).first()
+        assertEquals(0, spaceResult.failedRequests)
+        assertEquals(1, spaceResult.updates.size)
+        assertEquals(Link.Url(spaceAssetUrl), spaceResult.updates.single().link)
+
+        // 2. Regex assetFilterRegex with literal '+' matches decoded "App-1.3+4.apk"
+        val prefs2 = Prefs(InMemoryPrefsBackend())
+        val mapping2 = RepoMappingManager(context = null, prefs = prefs2, gson = gson)
+        mapping2.setCustomBinding(
+            "com.example.atomplusasset",
+            RepoBinding(type = "github", repo = "org/atom-assets", assetFilterRegex = """^App-1\.3\+4\.apk$""")
+        )
+        val repo2 = GitHubRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs2,
+            repoMappingManager = mapping2
+        )
+        val plusResult = repo2.updates(
+            listOf(AppInstalled(name = "AtomPlusAsset", packageName = "com.example.atomplusasset", version = "1.0.0", versionCode = 1L))
+        ).first()
+        assertEquals(0, plusResult.failedRequests)
+        assertEquals(1, plusResult.updates.size)
+        assertEquals(Link.Url(plusAssetUrl), plusResult.updates.single().link)
     }
 
     @Test

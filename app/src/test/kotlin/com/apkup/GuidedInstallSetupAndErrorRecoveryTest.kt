@@ -345,6 +345,14 @@ class GuidedInstallSetupAndErrorRecoveryTest {
             resolveDirectRecoveryActions(InstallFailureReason.INSTALL_PERMISSION_REQUIRED, isAndroid13Plus = false)
         )
         assertEquals(
+            listOf(InstallRecoveryAction.OPEN_NOTIFICATION_SETTINGS, InstallRecoveryAction.OPEN_APP_INFO),
+            resolveDirectRecoveryActions(InstallFailureReason.CONFIRMATION_FAILED)
+        )
+        assertEquals(
+            listOf(InstallRecoveryAction.OPEN_APP_INFO),
+            resolveDirectRecoveryActions(InstallFailureReason.INSTALL_BLOCKED)
+        )
+        assertEquals(
             listOf(InstallRecoveryAction.OPEN_STORAGE_SETTINGS),
             resolveDirectRecoveryActions(InstallFailureReason.STORAGE_FULL)
         )

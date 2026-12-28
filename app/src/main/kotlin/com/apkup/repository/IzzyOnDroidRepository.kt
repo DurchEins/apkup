@@ -317,22 +317,16 @@ class IzzyOnDroidRepository(
                     }
 
                     if (perRepoCandidates.isNotEmpty()) {
-                        val sorted = perRepoCandidates.sortedByDescending { it.versionCode }
-                        val best = sorted.first()
-                        val merged = if (sorted.size > 1) {
-                            best.copy(alternativeUpdates = sorted)
-                        } else {
-                            best
-                        }
-                        updates.add(merged)
+                        updates.addAll(perRepoCandidates)
                     }
                 }
                 onBatchSuccess(batch.map { it.packageName })
             }
 
+            val uniqueUpdatePackages = updates.mapTo(HashSet()) { it.packageName }.size
             Log.i(
                 "IzzyOnDroidRepository",
-                "Found ${updates.size} verified F-Droid/Izzy update(s) across ${repoIndexes.size} repo(s) in ${SystemClock.elapsedRealtime() - startedAt} ms"
+                "Found $uniqueUpdatePackages verified F-Droid/Izzy update(s) across ${repoIndexes.size} repo(s) in ${SystemClock.elapsedRealtime() - startedAt} ms"
             )
 
             emit(
