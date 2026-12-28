@@ -193,6 +193,7 @@ class UpdatesRepository(
             val normalizedPriorityOrder = SourcePriorityKeys.normalizeOrder(prefs.readSourcePriorityOrderSafe())
             val normalizedPriorityScores = buildSourcePriorityScoreMap(normalizedPriorityOrder)
             val appsByPackage = appsToCheck.associateBy { it.packageName }
+            val watchedByPkg = prefs.readWatchedAppsSafe().associateBy { it.packageName }
             val prioritySelector: (AppUpdate) -> Int = { candidate ->
                 computeUpdateSourcePriority(
                     update = candidate,
@@ -203,35 +204,39 @@ class UpdatesRepository(
                 )
             }
 
+            fun filterSourceResult(sourceResult: SourceUpdateResult<AppUpdate>): SourceUpdateResult<AppUpdate> {
+                if (sourceResult.updates.isEmpty()) return sourceResult
+                val filteredUpdates = sourceResult.updates.filter { candidate ->
+                    if (!candidate.isMeaningfulVersionUpgrade()) return@filter false
+                    if (!preReleasePolicy.isCandidateAllowed(candidate.packageName, candidate.version)) {
+                        return@filter false
+                    }
+                    if (candidate.oldVersionCode < 0L) {
+                        val watchedEntry = watchedByPkg[candidate.packageName]
+                        if (watchedEntry != null && !watchedEntry.isCandidateUnseen(candidate.version, candidate.versionCode)) {
+                            return@filter false
+                        }
+                    }
+                    true
+                }
+                return if (filteredUpdates.size == sourceResult.updates.size) {
+                    sourceResult
+                } else {
+                    sourceResult.copy(updates = filteredUpdates)
+                }
+            }
+
             fun computeCombinedSnapshot(): UpdateCheckResult<AppUpdate> {
                 onSnapshotRecomputed()
-                val watchedByPkg = prefs.readWatchedAppsSafe().associateBy { it.packageName }
-                val filteredResults = sourceResults.map { sourceResult ->
-                    sourceResult.copy(
-                        updates = sourceResult.updates.filter { candidate ->
-                            if (!candidate.isMeaningfulVersionUpgrade()) return@filter false
-                            if (!preReleasePolicy.isCandidateAllowed(candidate.packageName, candidate.version)) {
-                                return@filter false
-                            }
-                            if (candidate.oldVersionCode < 0L) {
-                                val watchedEntry = watchedByPkg[candidate.packageName]
-                                if (watchedEntry != null && !watchedEntry.isCandidateUnseen(candidate.version, candidate.versionCode)) {
-                                    return@filter false
-                                }
-                            }
-                            true
-                        }
-                    )
-                }
                 val combined = combineSourceResults(
-                    filteredResults,
+                    sourceResults,
                     packageName = AppUpdate::packageName,
                     versionCode = AppUpdate::versionCode,
                     sourcePriority = prioritySelector
                 )
                 val enrichedUpdates = enrichWithSourceAlternatives(
                     primaryUpdates = combined.updates,
-                    allCandidates = filteredResults.flatMap { it.updates },
+                    allCandidates = sourceResults.flatMap { it.updates },
                     sourcePriority = prioritySelector
                 ).map { update ->
                     val installed = appsByPackage[update.packageName]
@@ -275,7 +280,12 @@ class UpdatesRepository(
             val emitMutex = Mutex()
             val initialVisibleChecked = visibleCheckedApps(progressTracker.checkedApps(), totalApps, isChecking = true)
             val initialActiveSource = progressTracker.activeSourceName()
-            var latestSourceSnapshot = computeCombinedSnapshot().copy(
+            val initialSnapshot = computeCombinedSnapshot()
+            var lastCombinedUpdates: List<AppUpdate> = initialSnapshot.updates
+            var totalSuccessfulRequests = 0
+            var totalFailedRequests = 0
+            val accumulatedSourceErrors = LinkedHashMap<String, String>()
+            var latestSourceSnapshot = initialSnapshot.copy(
                 isChecking = true,
                 checkedApps = initialVisibleChecked,
                 totalApps = totalAppsOrNull,
@@ -334,18 +344,19 @@ class UpdatesRepository(
                         AppJournal.record("Updates", "$sourceName failure details: $failure")
                     }
                     val elapsedMs = SystemClock.elapsedRealtime() - sourceStartedAt
+                    val uniqueUpdateCount = countUniqueUpdatePackages(result.updates)
                     recordSourceHealthOutcome(sourceName, result, elapsedMs)
                     if (BuildConfig.DEBUG) {
                         Log.d(
                             "UpdatesRepository",
                             "$sourceName completed: ${result.successfulRequests} request(s) succeeded, " +
-                                "${result.failedRequests} failed, ${result.updates.size} update(s) returned in " +
+                                "${result.failedRequests} failed, $uniqueUpdateCount update(s) returned in " +
                                 "$elapsedMs ms"
                         )
                     }
                     AppJournal.record(
                         "Updates",
-                        "$sourceName finished: ok=${result.successfulRequests}, fail=${result.failedRequests}, updates=${result.updates.size} (${elapsedMs}ms)"
+                        "$sourceName finished: ok=${result.successfulRequests}, fail=${result.failedRequests}, updates=$uniqueUpdateCount (${elapsedMs}ms)"
                     )
                     sourceName to result
                 }
@@ -355,10 +366,37 @@ class UpdatesRepository(
                 val (completed, result) = awaitNextCompleted(pending)
                 pending.remove(completed)
                 progressTracker.markSourceFinished(result.first)
-                sourceResults += result.second
+                val filteredResult = filterSourceResult(result.second)
+                sourceResults += filteredResult
+                totalSuccessfulRequests += filteredResult.successfulRequests
+                totalFailedRequests += filteredResult.failedRequests
+                if (
+                    filteredResult.sourceName.isNotBlank() &&
+                    (filteredResult.failedRequests > 0 || !filteredResult.failureSummary.isNullOrBlank())
+                ) {
+                    accumulatedSourceErrors[filteredResult.sourceName] =
+                        filteredResult.failureSummary?.takeIf { it.isNotBlank() } ?: "request failed"
+                }
                 val isStillChecking = pending.isNotEmpty()
                 // Heavy snapshot recomputation runs outside emitMutex so parallel batch callbacks are never blocked.
-                val recomputedBase = computeCombinedSnapshot()
+                // Skip full recomputation when the completed source contributed no valid updates, keeping
+                // lastCombinedUpdates' reference intact so UpdatesViewModel.setSuccess() can take its fast-path.
+                val recomputedBase = if (filteredResult.updates.isNotEmpty()) {
+                    computeCombinedSnapshot().also { snapshot ->
+                        lastCombinedUpdates = snapshot.updates
+                    }
+                } else {
+                    UpdateCheckResult(
+                        updates = lastCombinedUpdates,
+                        successfulRequests = totalSuccessfulRequests,
+                        failedRequests = totalFailedRequests,
+                        sourceErrors = if (accumulatedSourceErrors.isEmpty()) {
+                            emptyMap()
+                        } else {
+                            accumulatedSourceErrors.toMap()
+                        }
+                    )
+                }
                 if (!isStillChecking) {
                     val finalVisibleChecked = visibleCheckedApps(
                         checkedApps = progressTracker.checkedApps(),
@@ -724,6 +762,7 @@ internal fun enrichWithSourceAlternatives(
             .sortedWith(
                 compareByDescending<AppUpdate> { sourcePriority(it) }
                     .thenByDescending { it.versionCode }
+                    .thenBy { it.source.name }
             )
         if (distinctSources.size > 1) {
             primary.copy(alternativeUpdates = distinctSources)
@@ -731,6 +770,20 @@ internal fun enrichWithSourceAlternatives(
             primary
         }
     }
+}
+
+internal fun countUniqueUpdatePackages(updates: List<*>): Int {
+    if (updates.isEmpty()) return 0
+    val seenPackages = HashSet<String>(updates.size)
+    var nonAppUpdates = 0
+    for (item in updates) {
+        if (item is AppUpdate) {
+            seenPackages.add(item.packageName)
+        } else {
+            nonAppUpdates++
+        }
+    }
+    return seenPackages.size + nonAppUpdates
 }
 
 internal fun recordSourceHealthOutcome(
@@ -750,7 +803,7 @@ internal fun recordSourceHealthOutcome(
     } else {
         com.apkup.util.SourceHealthTracker.recordSuccess(
             sourceName = sourceName,
-            foundUpdates = result.updates.size,
+            foundUpdates = countUniqueUpdatePackages(result.updates),
             durationMillis = elapsedMs,
             nowMillis = nowMillis
         )

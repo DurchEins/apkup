@@ -1,5 +1,6 @@
 package com.apkup
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -384,6 +385,50 @@ class InstallFailureSnackbarAndClassificationTest {
         )
         assertEquals(InstallFailureReason.CONFIRMATION_FAILED, bgFailReason)
         assertTrue(bgFailDetail.orEmpty().contains("notification", ignoreCase = true))
+
+        // 5. Background confirmation with muted channel (IMPORTANCE_NONE) -> fails fast with CONFIRMATION_FAILED (no timeout)
+        var mutedChannelReason: InstallFailureReason? = null
+        var mutedChannelDetail: String? = null
+        installer.handlePendingUserAction(
+            context = fakeContext,
+            id = 14,
+            packageName = "com.example.app",
+            confirmIntent = Intent("android.content.pm.action.CONFIRM_INSTALL"),
+            sessionToken = "tok-5",
+            isAppInForeground = false,
+            resolveSystemActivity = { true },
+            postNotification = { intent ->
+                installer.postConfirmationNotification(
+                    context = fakeContext,
+                    id = 14,
+                    packageName = "com.example.app",
+                    confirmIntent = intent,
+                    sessionToken = "tok-5",
+                    notificationsEnabledOverride = { true },
+                    channelImportanceOverride = { NotificationManager.IMPORTANCE_NONE }
+                )
+            },
+            notificationBlockStateResolver = {
+                SessionInstaller.resolveConfirmNotificationBlockState(
+                    context = fakeContext,
+                    notificationsEnabledOverride = { true },
+                    channelImportanceOverride = { NotificationManager.IMPORTANCE_NONE }
+                )
+            },
+            onFailure = { reason, detail ->
+                mutedChannelReason = reason
+                mutedChannelDetail = detail
+            }
+        )
+        assertEquals(InstallFailureReason.CONFIRMATION_FAILED, mutedChannelReason)
+        assertTrue(
+            "Muted channel technicalDetail must mention confirmation channel ID",
+            mutedChannelDetail.orEmpty().contains(SessionInstaller.CONFIRM_NOTIFICATION_CHANNEL_ID)
+        )
+        assertTrue(
+            "Muted channel technicalDetail must mention IMPORTANCE_NONE",
+            mutedChannelDetail.orEmpty().contains("IMPORTANCE_NONE")
+        )
     }
 
     @Test
@@ -640,12 +685,24 @@ class InstallFailureSnackbarAndClassificationTest {
             "install_failure_invalid_package",
             "install_failure_timeout",
             "install_failure_confirmation_failed",
+            "install_failure_guidance_confirmation_failed",
+            "install_failure_action_notification_settings",
             "install_failure_snack_details_action"
         )
         for (key in requiredKeys) {
             assertTrue("Missing '$key' in values/strings.xml", enContent.contains("name=\"$key\""))
             assertTrue("Missing '$key' in values-de/strings.xml", deContent.contains("name=\"$key\""))
         }
+
+        val enSnackLine = enContent.lines().first { it.contains("name=\"install_failure_confirmation_failed\"") }
+        val deSnackLine = deContent.lines().first { it.contains("name=\"install_failure_confirmation_failed\"") }
+        assertTrue("English confirmation_failed snackbar must mention notifications", enSnackLine.contains("notification", ignoreCase = true))
+        assertTrue("German confirmation_failed snackbar must mention Benachrichtigungen", deSnackLine.contains("Benachrichtigungen", ignoreCase = true))
+
+        val enGuidanceLine = enContent.lines().first { it.contains("name=\"install_failure_guidance_confirmation_failed\"") }
+        val deGuidanceLine = deContent.lines().first { it.contains("name=\"install_failure_guidance_confirmation_failed\"") }
+        assertTrue("English confirmation_failed guidance must mention Notification settings", enGuidanceLine.contains("Notification settings", ignoreCase = true))
+        assertTrue("German confirmation_failed guidance must mention Benachrichtigungseinstellungen", deGuidanceLine.contains("Benachrichtigungseinstellungen", ignoreCase = true))
     }
 
     private fun buildMinimalZipApkBytes(): ByteArray {

@@ -15,7 +15,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -74,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -82,7 +82,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -373,15 +373,14 @@ fun ApkUpWavyLinearProgressIndicator(
 	trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 	contentDescription: String? = null
 ) {
-	val clampedProgress = progress?.invoke()?.coerceIn(0f, 1f)
-	val resolvedContentDescription = if (clampedProgress == null) {
+	val resolvedContentDescription = if (progress == null) {
 		contentDescription ?: stringResource(R.string.a11y_progress_loading)
 	} else {
 		contentDescription
 	}
 	val semanticsModifier = Modifier.clearAndSetSemantics {
-		progressBarRangeInfo = if (clampedProgress != null) {
-			ProgressBarRangeInfo(clampedProgress, 0f..1f)
+		progressBarRangeInfo = if (progress != null) {
+			ProgressBarRangeInfo(progress().coerceIn(0f, 1f), 0f..1f)
 		} else {
 			ProgressBarRangeInfo.Indeterminate
 		}
@@ -391,9 +390,9 @@ fun ApkUpWavyLinearProgressIndicator(
 	}
 
 	if (ApkUpTheme.isReducedMotion) {
-		if (clampedProgress != null) {
+		if (progress != null) {
 			LinearProgressIndicator(
-				progress = { clampedProgress },
+				progress = { progress().coerceIn(0f, 1f) },
 				modifier = modifier
 					.then(semanticsModifier)
 					.height(5.dp)
@@ -415,7 +414,7 @@ fun ApkUpWavyLinearProgressIndicator(
 	}
 
 	val infiniteTransition = rememberInfiniteTransition(label = "WavyProgress")
-	val phase by infiniteTransition.animateFloat(
+	val phaseState = infiniteTransition.animateFloat(
 		initialValue = 0f,
 		targetValue = (2f * PI).toFloat(),
 		animationSpec = infiniteRepeatable(
@@ -424,78 +423,92 @@ fun ApkUpWavyLinearProgressIndicator(
 		),
 		label = "WavyPhase"
 	)
-	val indeterminateOffset by infiniteTransition.animateFloat(
-		initialValue = -0.35f,
-		targetValue = 1.0f,
-		animationSpec = infiniteRepeatable(
-			animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
-			repeatMode = RepeatMode.Restart
-		),
-		label = "WavyIndeterminate"
-	)
+	val indeterminateOffsetState = if (progress == null) {
+		infiniteTransition.animateFloat(
+			initialValue = -0.35f,
+			targetValue = 1.0f,
+			animationSpec = infiniteRepeatable(
+				animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+				repeatMode = RepeatMode.Restart
+			),
+			label = "WavyIndeterminate"
+		)
+	} else {
+		null
+	}
 
-	Canvas(
+	Spacer(
 		modifier = modifier
 			.then(semanticsModifier)
 			.fillMaxWidth()
 			.height(10.dp)
-	) {
-		val strokePx = 3.5.dp.toPx()
-		val centerY = size.height / 2f
-		val amplitudePx = ((size.height - strokePx) / 2f).coerceAtMost(2.5.dp.toPx())
-		val wavelengthPx = 22.dp.toPx()
-		val halfStroke = strokePx / 2f
-		val usableWidth = (size.width - strokePx).coerceAtLeast(1f)
+			.drawWithCache {
+				val strokePx = 3.5.dp.toPx()
+				val centerY = size.height / 2f
+				val amplitudePx = ((size.height - strokePx) / 2f).coerceAtMost(2.5.dp.toPx())
+				val wavelengthPx = 22.dp.toPx()
+				val halfStroke = strokePx / 2f
+				val usableWidth = (size.width - strokePx).coerceAtLeast(1f)
+				val trackStart = Offset(halfStroke, centerY)
+				val trackEnd = Offset(size.width - halfStroke, centerY)
+				val waveStroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+				val wavePath = Path()
+				val twoPiOverWavelength = (2f * PI.toFloat()) / wavelengthPx
 
-		// Track
-		drawLine(
-			color = trackColor,
-			start = Offset(halfStroke, centerY),
-			end = Offset(size.width - halfStroke, centerY),
-			strokeWidth = strokePx,
-			cap = StrokeCap.Round
-		)
+				onDrawBehind {
+					// Track
+					drawLine(
+						color = trackColor,
+						start = trackStart,
+						end = trackEnd,
+						strokeWidth = strokePx,
+						cap = StrokeCap.Round
+					)
 
-		val startX: Float
-		val endX: Float
-		if (clampedProgress != null) {
-			val fraction = clampedProgress
-			if (fraction <= 0.005f) return@Canvas
-			startX = halfStroke
-			endX = halfStroke + usableWidth * fraction
-		} else {
-			val segStart = indeterminateOffset.coerceIn(0f, 1f)
-			val segEnd = (indeterminateOffset + 0.35f).coerceIn(0f, 1f)
-			if (segEnd <= segStart) return@Canvas
-			startX = halfStroke + usableWidth * segStart
-			endX = halfStroke + usableWidth * segEnd
-		}
+					val startX: Float
+					val endX: Float
+					if (progress != null) {
+						val fraction = progress().coerceIn(0f, 1f)
+						if (fraction <= 0.005f) return@onDrawBehind
+						startX = halfStroke
+						endX = halfStroke + usableWidth * fraction
+					} else {
+						val indeterminateOffset = indeterminateOffsetState?.value ?: 0f
+						val segStart = indeterminateOffset.coerceIn(0f, 1f)
+						val segEnd = (indeterminateOffset + 0.35f).coerceIn(0f, 1f)
+						if (segEnd <= segStart) return@onDrawBehind
+						startX = halfStroke + usableWidth * segStart
+						endX = halfStroke + usableWidth * segEnd
+					}
 
-		val wavePath = Path()
-		val stepPx = 3f
-		var x = startX
-		var first = true
-		while (x <= endX) {
-			val angle = ((x / wavelengthPx) * 2f * PI.toFloat()) - phase
-			val y = centerY + sin(angle) * amplitudePx
-			if (first) {
-				wavePath.moveTo(x, y)
-				first = false
-			} else {
-				wavePath.lineTo(x, y)
+					val phase = phaseState.value
+					wavePath.reset()
+					val stepPx = 3f
+					var x = startX
+					var first = true
+					while (x <= endX) {
+						val angle = (x * twoPiOverWavelength) - phase
+						val y = centerY + sin(angle) * amplitudePx
+						if (first) {
+							wavePath.moveTo(x, y)
+							first = false
+						} else {
+							wavePath.lineTo(x, y)
+						}
+						x += stepPx
+					}
+					if (!first) {
+						val endAngle = (endX * twoPiOverWavelength) - phase
+						wavePath.lineTo(endX, centerY + sin(endAngle) * amplitudePx)
+						drawPath(
+							path = wavePath,
+							color = color,
+							style = waveStroke
+						)
+					}
+				}
 			}
-			x += stepPx
-		}
-		if (!first) {
-			val endAngle = ((endX / wavelengthPx) * 2f * PI.toFloat()) - phase
-			wavePath.lineTo(endX, centerY + sin(endAngle) * amplitudePx)
-			drawPath(
-				path = wavePath,
-				color = color,
-				style = Stroke(width = strokePx, cap = StrokeCap.Round)
-			)
-		}
-	}
+	)
 }
 
 /**
@@ -536,7 +549,7 @@ fun ApkUpExpressiveLoadingIndicator(
 				)
 			} else {
 				val infiniteTransition = rememberInfiniteTransition(label = "ExpressiveLoader")
-				val rotation by infiniteTransition.animateFloat(
+				val rotationState = infiniteTransition.animateFloat(
 					initialValue = 0f,
 					targetValue = 360f,
 					animationSpec = infiniteRepeatable(
@@ -545,7 +558,7 @@ fun ApkUpExpressiveLoadingIndicator(
 					),
 					label = "ExpressiveLoaderRotation"
 				)
-				val morphPulse by infiniteTransition.animateFloat(
+				val morphPulseState = infiniteTransition.animateFloat(
 					initialValue = 0.88f,
 					targetValue = 1.0f,
 					animationSpec = infiniteRepeatable(
@@ -554,23 +567,34 @@ fun ApkUpExpressiveLoadingIndicator(
 					),
 					label = "ExpressiveLoaderPulse"
 				)
-				Canvas(modifier = Modifier.fillMaxSize(0.55f)) {
-					val radius = (size.minDimension / 2f) * morphPulse
-					val center = Offset(size.width / 2f, size.height / 2f)
-					val path = Path()
-					val points = 36
-					for (i in 0..points) {
-						val theta = (i.toFloat() / points) * (2f * PI.toFloat())
-						val r = radius * (0.82f + 0.18f * cos(4f * theta))
-						val px = center.x + r * cos(theta)
-						val py = center.y + r * sin(theta)
-						if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-					}
-					path.close()
-					rotate(rotation, pivot = center) {
-						drawPath(path = path, color = indicatorColor)
-					}
-				}
+				Spacer(
+					modifier = Modifier
+						.fillMaxSize(0.55f)
+						.drawWithCache {
+							val baseRadius = size.minDimension / 2f
+							val center = Offset(size.width / 2f, size.height / 2f)
+							val petalPath = Path().apply {
+								val points = 36
+								for (i in 0..points) {
+									val theta = (i.toFloat() / points) * (2f * PI.toFloat())
+									val r = baseRadius * (0.82f + 0.18f * cos(4f * theta))
+									val px = center.x + r * cos(theta)
+									val py = center.y + r * sin(theta)
+									if (i == 0) moveTo(px, py) else lineTo(px, py)
+								}
+								close()
+							}
+							onDrawBehind {
+								val pulse = morphPulseState.value
+								withTransform({
+									scale(scaleX = pulse, scaleY = pulse, pivot = center)
+									rotate(degrees = rotationState.value, pivot = center)
+								}) {
+									drawPath(path = petalPath, color = indicatorColor)
+								}
+							}
+						}
+				)
 			}
 		}
 	}

@@ -1578,9 +1578,30 @@ internal fun NewlyUpdatedPulseDot(
 		lastUpdateTime > 0L && (System.currentTimeMillis() - lastUpdateTime) <= 24L * 60L * 60L * 1000L
 	}
 	if (!isRecent) return
+	val badgeLabel = stringResource(R.string.apps_newly_updated_badge)
+	if (ApkUpTheme.isAccessibleUi) {
+		Surface(
+			modifier = modifier,
+			shape = RoundedCornerShape(8.dp),
+			color = ApkUpTheme.colors.warningContainer,
+			contentColor = ApkUpTheme.colors.onWarningContainer
+		) {
+			Text(
+				text = badgeLabel,
+				style = MaterialTheme.typography.labelSmall,
+				fontWeight = FontWeight.SemiBold,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+				modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+			)
+		}
+		return
+	}
+	val dotColor = ApkUpTheme.colors.warning
 	if (ApkUpTheme.isReducedMotion) {
 		Box(
 			modifier = modifier
+				.semantics { contentDescription = badgeLabel }
 				.size(7.dp)
 				.graphicsLayer {
 					scaleX = 1f
@@ -1588,7 +1609,7 @@ internal fun NewlyUpdatedPulseDot(
 					alpha = 0.9f
 				}
 				.clip(CircleShape)
-				.background(Color(0xFFF59E0B))
+				.background(dotColor)
 		)
 		return
 	}
@@ -1613,6 +1634,7 @@ internal fun NewlyUpdatedPulseDot(
 	)
 	Box(
 		modifier = modifier
+			.semantics { contentDescription = badgeLabel }
 			.size(7.dp)
 			.graphicsLayer {
 				val pulseScale = pulseScaleState.value
@@ -1621,7 +1643,7 @@ internal fun NewlyUpdatedPulseDot(
 				alpha = pulseAlphaState.value
 			}
 			.clip(CircleShape)
-			.background(Color(0xFFF59E0B))
+			.background(dotColor)
 	)
 }
 

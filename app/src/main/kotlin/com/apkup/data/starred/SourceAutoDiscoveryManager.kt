@@ -517,7 +517,7 @@ class SourceAutoDiscoveryManager(
         return candidates
     }
 
-    private fun classifySearchEvidenceTier(
+    internal fun classifySearchEvidenceTier(
         item: StarredRepoItem,
         packageName: String,
         appName: String
@@ -537,7 +537,7 @@ class SourceAutoDiscoveryManager(
         return DiscoveryEvidenceTier.NAME_SIMILARITY_SUGGESTION_ONLY
     }
 
-    private suspend fun probeCandidateReleaseApk(
+    internal suspend fun probeCandidateReleaseApk(
         candidate: AutoDetectCandidate,
         packageName: String
     ): AutoDetectCandidate {
@@ -598,7 +598,7 @@ class SourceAutoDiscoveryManager(
         }
     }
 
-    private fun applyReleaseProbeOutcome(
+    internal fun applyReleaseProbeOutcome(
         candidate: AutoDetectCandidate,
         packageName: String,
         tag: String?,
@@ -836,8 +836,8 @@ class SourceAutoDiscoveryManager(
             val target = packageName.trim()
             if (target.isEmpty()) return false
             val extracted = RepoDiscoveryEngine.extractPackageIdFromApkFilename(filename)
-            if (extracted != null) {
-                return extracted.equals(target, ignoreCase = true)
+            if (extracted != null && extracted.equals(target, ignoreCase = true)) {
+                return true
             }
             val clean = filename.trim().substringAfterLast('/')
             if (!clean.endsWith(".apk", ignoreCase = true)) return false

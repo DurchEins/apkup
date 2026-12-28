@@ -419,7 +419,7 @@ fun SelfUpdateDialog(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         ThrottledProgressAnnouncementRegion(
-                            progressPercent = if (state.progressPercent in 1..99) state.progressPercent else null,
+                            progressPercent = if (state.progressPercent in 1..100) state.progressPercent else null,
                             phase = "self_update_download",
                             formatProgress = { milestone ->
                                 resources.getString(R.string.a11y_self_update_download_milestone, milestone)
@@ -680,6 +680,8 @@ fun SelfUpdateDialog(
                                         val launched = when (action) {
                                             InstallRecoveryAction.OPEN_INSTALL_SETTINGS ->
                                                 SessionInstaller.openInstallPermissionSettings(context)
+                                            InstallRecoveryAction.OPEN_NOTIFICATION_SETTINGS ->
+                                                SessionInstaller.openNotificationSettings(context)
                                             InstallRecoveryAction.OPEN_APP_INFO ->
                                                 SessionInstaller.openAppInfoSettings(context)
                                             InstallRecoveryAction.OPEN_STORAGE_SETTINGS ->
@@ -694,6 +696,7 @@ fun SelfUpdateDialog(
                                                     false
                                                 }
                                             }
+                                            InstallRecoveryAction.OPEN_INSTALLER_SETTINGS,
                                             InstallRecoveryAction.OPEN_IN_BROWSER,
                                             InstallRecoveryAction.OPEN_IN_PLAY_STORE,
                                             InstallRecoveryAction.IGNORE_APP -> false

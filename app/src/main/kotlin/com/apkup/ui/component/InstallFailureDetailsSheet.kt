@@ -470,6 +470,7 @@ internal fun localizedFailureReasonLabel(reason: InstallFailureReason): String =
     InstallFailureReason.COMPATIBILITY_ERROR -> stringResource(R.string.install_failure_reason_compat)
     InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> stringResource(R.string.install_failure_reason_low_target_sdk)
     InstallFailureReason.PLAY_INTEGRITY_PROTECTED -> stringResource(R.string.install_failure_reason_play_integrity)
+    InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED -> stringResource(R.string.install_failure_reason_play_origin_fallback)
     InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> stringResource(R.string.install_failure_reason_permission)
     InstallFailureReason.SAVE_APK_FAILED -> stringResource(R.string.install_failure_reason_save)
     InstallFailureReason.ABORTED -> stringResource(R.string.install_failure_reason_aborted)
@@ -490,6 +491,8 @@ internal fun localizedFailureReasonLabel(reason: InstallFailureReason): String =
 @Composable
 internal fun localizedRecoveryActionLabel(action: InstallRecoveryAction): String = when (action) {
     InstallRecoveryAction.OPEN_INSTALL_SETTINGS -> stringResource(R.string.install_failure_action_install_settings)
+    InstallRecoveryAction.OPEN_NOTIFICATION_SETTINGS -> stringResource(R.string.install_failure_action_notification_settings)
+    InstallRecoveryAction.OPEN_INSTALLER_SETTINGS -> stringResource(R.string.install_failure_action_installer_settings)
     InstallRecoveryAction.OPEN_APP_INFO -> stringResource(R.string.install_failure_action_app_info)
     InstallRecoveryAction.OPEN_STORAGE_SETTINGS -> stringResource(R.string.install_failure_action_storage_settings)
     InstallRecoveryAction.OPEN_NETWORK_SETTINGS -> stringResource(R.string.install_failure_action_network_settings)
