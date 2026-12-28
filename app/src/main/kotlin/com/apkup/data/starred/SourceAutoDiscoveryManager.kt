@@ -836,8 +836,8 @@ class SourceAutoDiscoveryManager(
             val target = packageName.trim()
             if (target.isEmpty()) return false
             val extracted = RepoDiscoveryEngine.extractPackageIdFromApkFilename(filename)
-            if (extracted != null) {
-                return extracted.equals(target, ignoreCase = true)
+            if (extracted != null && extracted.equals(target, ignoreCase = true)) {
+                return true
             }
             val clean = filename.trim().substringAfterLast('/')
             if (!clean.endsWith(".apk", ignoreCase = true)) return false

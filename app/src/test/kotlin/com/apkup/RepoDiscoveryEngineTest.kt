@@ -383,4 +383,95 @@ class RepoDiscoveryEngineTest {
             ranked.map { it.item.fullSlug }
         )
     }
+
+    @Test
+    fun `extractSourcePackageIdMatch and extractStructuredSourcePackageIds accept app-prefix package IDs and enforce word boundaries`() {
+        val gradleTwoSeg = """
+            android {
+                namespace = "app.mihon"
+                defaultConfig {
+                    test_applicationId = "com.example.ignored.test"
+                    applicationId = "app.mihon"
+                }
+            }
+        """.trimIndent()
+        val twoSegMatch = RepoDiscoveryEngine.extractSourcePackageIdMatch(gradleTwoSeg)
+        assertEquals("app.mihon", twoSegMatch.applicationId)
+        assertEquals("app.mihon", twoSegMatch.fallbackNamespace)
+        assertEquals("app.mihon", twoSegMatch.bestPackageId)
+
+        val gradleMultiSeg = """
+            android {
+                app_namespace = "com.example.ignored.ns"
+                namespace = "app.lawnchair"
+                defaultConfig {
+                    applicationId("app.revanced.manager.flutter")
+                }
+            }
+        """.trimIndent()
+        val multiSegMatch = RepoDiscoveryEngine.extractSourcePackageIdMatch(gradleMultiSeg)
+        assertEquals("app.revanced.manager.flutter", multiSegMatch.applicationId)
+        assertEquals("app.lawnchair", multiSegMatch.fallbackNamespace)
+
+        val structured = RepoDiscoveryEngine.extractStructuredSourcePackageIds(gradleMultiSeg)
+        assertEquals(
+            listOf("app.revanced.manager.flutter", "app.lawnchair"),
+            structured.mapNotNull { it.packageName }
+        )
+
+        val manifestSource = """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+                subpackage="com.example.ignored.sub"
+                package="app.grapheneos.camera">
+            </manifest>
+        """.trimIndent()
+        val manifestMatch = RepoDiscoveryEngine.extractSourcePackageIdMatch(manifestSource)
+        assertNull(manifestMatch.applicationId)
+        assertEquals("app.grapheneos.camera", manifestMatch.fallbackNamespace)
+        assertEquals("app.grapheneos.camera", manifestMatch.bestPackageId)
+
+        val compoundOnlySource = """
+            test_applicationId = "com.example.test"
+            app_namespace = "com.example.ns"
+            subpackage="com.example.sub"
+        """.trimIndent()
+        val compoundMatch = RepoDiscoveryEngine.extractSourcePackageIdMatch(compoundOnlySource)
+        assertNull(compoundMatch.applicationId)
+        assertNull(compoundMatch.fallbackNamespace)
+        assertTrue(RepoDiscoveryEngine.extractStructuredSourcePackageIds(compoundOnlySource).isEmpty())
+
+        // Remaining generic build prefixes must still be rejected
+        val genericBuildSource = """
+            android {
+                namespace = "build.example.ns"
+                defaultConfig {
+                    applicationId = "release.example.id"
+                }
+            }
+        """.trimIndent()
+        assertNull(RepoDiscoveryEngine.extractSourcePackageIdMatch(genericBuildSource).bestPackageId)
+    }
+
+    @Test
+    fun `extractPackageIdFromApkFilename accepts valid app-prefix APKs and rejects generic build names`() {
+        assertEquals(
+            "app.revanced.manager",
+            RepoDiscoveryEngine.extractPackageIdFromApkFilename("app.revanced.manager-1.0.apk")
+        )
+        assertEquals(
+            "app.revanced.manager.flutter",
+            RepoDiscoveryEngine.extractPackageIdFromApkFilename("app.revanced.manager.flutter-1.25.0-universal.apk")
+        )
+        assertEquals(
+            "app.grapheneos.camera",
+            RepoDiscoveryEngine.extractPackageIdFromApkFilename("app.grapheneos.camera-v79.apk")
+        )
+
+        assertNull(RepoDiscoveryEngine.extractPackageIdFromApkFilename("app.universal-release.apk"))
+        assertNull(RepoDiscoveryEngine.extractPackageIdFromApkFilename("app.release.apk"))
+        assertNull(RepoDiscoveryEngine.extractPackageIdFromApkFilename("App.release.apk"))
+        assertNull(RepoDiscoveryEngine.extractPackageIdFromApkFilename("app.universal.release.apk"))
+        assertNull(RepoDiscoveryEngine.extractPackageIdFromApkFilename("app.mihon-1.0.apk"))
+        assertNull(RepoDiscoveryEngine.extractPackageIdFromApkFilename("release.example.client-1.0.apk"))
+    }
 }
