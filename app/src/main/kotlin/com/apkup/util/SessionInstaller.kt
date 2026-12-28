@@ -1315,7 +1315,7 @@ class SessionInstaller internal constructor(
         }
         AppJournal.record("Security", detail)
         val localizedMsg = runCatching {
-            stringer?.get(R.string.install_failure_play_integrity_protected, packageName)
+            stringer?.get(R.string.install_failure_play_origin_fallback_blocked, packageName)
         }.getOrNull()?.takeIf { it.isNotBlank() }
         val userMsg = localizedMsg
             ?: "Blocked standard installer fallback for Google Play Store app $packageName to protect its Play Store origin. " +
@@ -1326,7 +1326,7 @@ class SessionInstaller internal constructor(
                 success = false,
                 id = id,
                 snack = showSnack && activeSnackBar == null,
-                failureReason = InstallFailureReason.PLAY_INTEGRITY_PROTECTED,
+                failureReason = InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED,
                 packageName = packageName,
                 userMessage = userMsg,
                 technicalDetail = detail,

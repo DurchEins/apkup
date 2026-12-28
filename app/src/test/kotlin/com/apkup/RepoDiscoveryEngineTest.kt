@@ -383,4 +383,349 @@ class RepoDiscoveryEngineTest {
             ranked.map { it.item.fullSlug }
         )
     }
+
+    @Test
+    fun `findUnambiguousLocalInstalledMatch rejects empty maps, invalid slugs, and short repo names`() {
+        val validItem = StarredRepoItem(
+            forge = StarredForge.GITHUB,
+            fullSlug = "cooldev/mytool",
+            name = "mytool",
+            language = "Kotlin"
+        )
+        assertNull(
+            RepoDiscoveryEngine.findUnambiguousLocalInstalledMatch(
+                item = validItem,
+                installedAppsByPkg = emptyMap(),
+                alreadyBoundPackages = emptySet()
+            )
+        )
+
+        val invalidSlugs = listOf("", "/", "onlyrepo", "   /   ")
+        for (slug in invalidSlugs) {
+            assertNull(
+                "Invalid slug '$slug' must not match",
+                RepoDiscoveryEngine.findUnambiguousLocalInstalledMatch(
+                    item = validItem.copy(fullSlug = slug),
+                    installedAppsByPkg = mapOf("com.cooldev.onlyrepo" to "onlyrepo"),
+                    alreadyBoundPackages = emptySet()
+                )
+            )
+        }
+
+        val shortRepoSlugs = listOf("cooldev/abc", "cooldev/a-b-c", "cooldev/foo.git")
+        for (slug in shortRepoSlugs) {
+            assertNull(
+                "Repo name shorter than 4 normalized chars ('$slug') must not match",
+                RepoDiscoveryEngine.findUnambiguousLocalInstalledMatch(
+                    item = validItem.copy(fullSlug = slug),
+                    installedAppsByPkg = mapOf(
+                        "com.cooldev.abc" to "abc",
+                        "com.cooldev.foo" to "foo"
+                    ),
+                    alreadyBoundPackages = emptySet()
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `findUnambiguousLocalInstalledMatch rejects ambiguity and respects alreadyBoundPackages`() {
+        val item = StarredRepoItem(
+            forge = StarredForge.GITHUB,
+            fullSlug = "someorg/mytool",
+            name = "mytool",
+            language = "Kotlin"
+        )
+        val installed = mapOf(
+            "com.alpha.mytool" to "MyTool",
+            "com.beta.mytool" to "MyTool"
+        )
+
+        // Two matching unbound apps are ambiguous -> singleOrNull() returns null
+        assertNull(
+            RepoDiscoveryEngine.findUnambiguousLocalInstalledMatch(
+                item = item,
+                installedAppsByPkg = installed,
+                alreadyBoundPackages = emptySet()
+            )
+        )
+
+        // Binding one of the two resolves ambiguity to the remaining unbound package
+        assertEquals(
+            "com.beta.mytool",
+            RepoDiscoveryEngine.findUnambiguousLocalInstalledMatch(
+                item = item,
+                installedAppsByPkg = installed,
+                alreadyBoundPackages = setOf("com.alpha.mytool")
+            )
+        )
+
+        // When the only matching app is already bound -> null
+        assertNull(
+            RepoDiscoveryEngine.findUnambiguousLocalInstalledMatch(
+                item = item,
+                installedAppsByPkg = mapOf("com.alpha.mytool" to "MyTool"),
+                alreadyBoundPackages = setOf("com.alpha.mytool")
+            )
+        )
+    }
+
+    @Test
+    fun `findUnambiguousLocalInstalledMatch enforces GENERIC_LOCAL_REPO_NAMES and owner or Android hint guards`() {
+        val genericNames = listOf("app", "apps", "android", "mobile", "client", "manager")
+        for (generic in genericNames) {
+            val genericItem = StarredRepoItem(
+                forge = StarredForge.GITHUB,
+                fullSlug = "cooldev/$generic",
+                name = generic,
+                language = "Kotlin",
+                topics = listOf("android")
+            )
+            // Even with Android hint, generic repo names without owner token in package must be rejected
+            assertNull(
+                "Generic repo '$generic' without owner token must be rejected",
+                RepoDiscoveryEngine.findUnambiguousLocalInstalledMatch(
+                    item = genericItem,
+                    installedAppsByPkg = mapOf("com.unrelated.$generic" to generic),
+                    alreadyBoundPackages = emptySet()
+                )
+            )
+
+            // With owner token in package name, generic repo names (length >= 4) match cleanly
+            if (generic.length >= 4) {
+                assertEquals(
+                    "com.cooldev.$generic",
+                    RepoDiscoveryEngine.findUnambiguousLocalInstalledMatch(
+                        item = genericItem,
+                        installedAppsByPkg = mapOf("com.cooldev.$generic" to generic),
+                        alreadyBoundPackages = emptySet()
+                    )
+                )
+            }
+        }
+
+        // Non-generic repo without Android hint and without owner token -> rejected
+        val noHintItem = StarredRepoItem(
+            forge = StarredForge.GITHUB,
+            fullSlug = "otherorg/mytool.git",
+            name = "mytool",
+            language = "",
+            description = ""
+        )
+        assertNull(
+            RepoDiscoveryEngine.findUnambiguousLocalInstalledMatch(
+                item = noHintItem,
+                installedAppsByPkg = mapOf("com.unrelated.mytool" to "MyTool"),
+                alreadyBoundPackages = emptySet()
+            )
+        )
+
+        // Same non-generic repo with Android hint -> accepted (also verifies .git suffix stripping)
+        assertEquals(
+            "com.unrelated.mytool",
+            RepoDiscoveryEngine.findUnambiguousLocalInstalledMatch(
+                item = noHintItem.copy(language = "Kotlin"),
+                installedAppsByPkg = mapOf("com.unrelated.mytool" to "MyTool"),
+                alreadyBoundPackages = emptySet()
+            )
+        )
+
+        // Same non-generic repo without Android hint but with owner token in package -> accepted
+        assertEquals(
+            "com.otherorg.mytool",
+            RepoDiscoveryEngine.findUnambiguousLocalInstalledMatch(
+                item = noHintItem,
+                installedAppsByPkg = mapOf("com.otherorg.mytool" to "MyTool"),
+                alreadyBoundPackages = emptySet()
+            )
+        )
+    }
+
+    @Test
+    fun `streamIndexV2RepoMappings handles early exit, invalid package names, and unexpected JSON types`() {
+        val tempDir = Files.createTempDirectory("repo_discovery_stream_v2").toFile()
+        try {
+            // 1. Early-exit when onEntry returns false
+            val earlyExitFile = File(tempDir, "early-v2.json").apply {
+                writeText(
+                    """
+                    {
+                      "packages": {
+                        "org.example.first": {
+                          "metadata": { "sourceCode": "https://github.com/org/first" }
+                        },
+                        "org.example.second": {
+                          "metadata": { "sourceCode": "https://github.com/org/second" }
+                        }
+                      }
+                    }
+                    """.trimIndent()
+                )
+            }
+            val earlyCollected = mutableListOf<Pair<String, String>>()
+            RepoDiscoveryEngine.streamIndexV2RepoMappings(earlyExitFile) { repoKey, pkg ->
+                earlyCollected += repoKey to pkg
+                false
+            }
+            assertEquals(listOf("github.com/org/first" to "org.example.first"), earlyCollected)
+
+            // 2. Invalid package names & unexpected field/object types mixed with valid entries
+            val mixedFile = File(tempDir, "mixed-v2.json").apply {
+                writeText(
+                    """
+                    {
+                      "ignoredRootField": [1, 2, 3],
+                      "packages": {
+                        "notapkg": {
+                          "metadata": { "sourceCode": "https://github.com/org/invalid1" }
+                        },
+                        "123.invalid.pkg": {
+                          "metadata": { "sourceCode": "https://github.com/org/invalid2" }
+                        },
+                        "com.bad..pkg": {
+                          "metadata": { "sourceCode": "https://github.com/org/invalid3" }
+                        },
+                        "org.example.nonObjectPkg": "not-an-object",
+                        "org.example.nonObjectMetadata": {
+                          "metadata": ["not", "an", "object"]
+                        },
+                        "org.example.nonStringSource": {
+                          "metadata": { "sourceCode": 12345, "extra": true },
+                          "versions": {}
+                        },
+                        "org.example.valid": {
+                          "metadata": {
+                            "name": { "en-US": "Valid" },
+                            "sourceCode": "https://codeberg.org/ValidOrg/ValidApp.git"
+                          }
+                        }
+                      }
+                    }
+                    """.trimIndent()
+                )
+            }
+            val mixedCollected = mutableListOf<Pair<String, String>>()
+            RepoDiscoveryEngine.streamIndexV2RepoMappings(mixedFile) { repoKey, pkg ->
+                mixedCollected += repoKey to pkg
+                true
+            }
+            assertEquals(listOf("codeberg.org/validorg/validapp" to "org.example.valid"), mixedCollected)
+
+            // 3. Unexpected root & top-level packages types
+            val unexpectedPayloads = listOf(
+                "[]",
+                "\"just-a-string\"",
+                """{"packages": []}""",
+                """{"packages": "not-an-object"}""",
+                """{"packages": null}"""
+            )
+            for ((idx, payload) in unexpectedPayloads.withIndex()) {
+                val f = File(tempDir, "unexpected-v2-$idx.json").apply { writeText(payload) }
+                val collected = mutableListOf<Pair<String, String>>()
+                RepoDiscoveryEngine.streamIndexV2RepoMappings(f) { repoKey, pkg ->
+                    collected += repoKey to pkg
+                    true
+                }
+                assertTrue("Expected empty result for payload $payload", collected.isEmpty())
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `streamIndexV1RepoMappings handles early exit, invalid package names, and unexpected JSON types`() {
+        val tempDir = Files.createTempDirectory("repo_discovery_stream_v1").toFile()
+        try {
+            // 1. Early-exit when onEntry returns false
+            val earlyExitFile = File(tempDir, "early-v1.json").apply {
+                writeText(
+                    """
+                    {
+                      "apps": [
+                        {
+                          "packageName": "org.example.first",
+                          "sourceCode": "https://github.com/org/first"
+                        },
+                        {
+                          "packageName": "org.example.second",
+                          "sourceCode": "https://github.com/org/second"
+                        }
+                      ]
+                    }
+                    """.trimIndent()
+                )
+            }
+            val earlyCollected = mutableListOf<Pair<String, String>>()
+            RepoDiscoveryEngine.streamIndexV1RepoMappings(earlyExitFile) { repoKey, pkg ->
+                earlyCollected += repoKey to pkg
+                false
+            }
+            assertEquals(listOf("github.com/org/first" to "org.example.first"), earlyCollected)
+
+            // 2. Invalid package names & unexpected element/field types mixed with valid entries
+            val mixedFile = File(tempDir, "mixed-v1.json").apply {
+                writeText(
+                    """
+                    {
+                      "repo": { "version": 1 },
+                      "apps": [
+                        "not-an-object",
+                        123,
+                        null,
+                        [],
+                        {
+                          "packageName": "notapkg",
+                          "sourceCode": "https://github.com/org/invalid1"
+                        },
+                        {
+                          "packageName": "123.invalid.pkg",
+                          "sourceCode": "https://github.com/org/invalid2"
+                        },
+                        {
+                          "packageName": 42,
+                          "sourceCode": "https://github.com/org/invalid3"
+                        },
+                        {
+                          "packageName": "org.example.badsource",
+                          "sourceCode": { "url": "https://github.com/org/bad" }
+                        },
+                        {
+                          "extra": ["skipped"],
+                          "packageName": "org.example.valid",
+                          "sourceCode": "https://gitlab.com/ValidGroup/ValidApp/-/tree/main"
+                        }
+                      ]
+                    }
+                    """.trimIndent()
+                )
+            }
+            val mixedCollected = mutableListOf<Pair<String, String>>()
+            RepoDiscoveryEngine.streamIndexV1RepoMappings(mixedFile) { repoKey, pkg ->
+                mixedCollected += repoKey to pkg
+                true
+            }
+            assertEquals(listOf("gitlab.com/validgroup/validapp" to "org.example.valid"), mixedCollected)
+
+            // 3. Unexpected root & top-level apps types
+            val unexpectedPayloads = listOf(
+                "[]",
+                "12345",
+                """{"apps": {}}""",
+                """{"apps": "not-an-array"}""",
+                """{"apps": null}"""
+            )
+            for ((idx, payload) in unexpectedPayloads.withIndex()) {
+                val f = File(tempDir, "unexpected-v1-$idx.json").apply { writeText(payload) }
+                val collected = mutableListOf<Pair<String, String>>()
+                RepoDiscoveryEngine.streamIndexV1RepoMappings(f) { repoKey, pkg ->
+                    collected += repoKey to pkg
+                    true
+                }
+                assertTrue("Expected empty result for payload $payload", collected.isEmpty())
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }
