@@ -170,6 +170,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -177,7 +178,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -5063,7 +5063,6 @@ internal fun UpdateDetailsSheetContent(
 				state = rememberTooltipState()
 			) {
 				Surface(
-					onClick = { onTogglePinSource(if (isPinnedToActive) null else activeSourceKey) },
 					shape = CircleShape,
 					color = if (isPinnedToActive) {
 						MaterialTheme.colorScheme.secondaryContainer
@@ -5074,11 +5073,16 @@ internal fun UpdateDetailsSheetContent(
 						BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
 					} else null,
 					modifier = Modifier
+						.minimumInteractiveComponentSize()
 						.sizeIn(minWidth = sourceRowMinHeight, minHeight = sourceRowMinHeight)
+						.clip(CircleShape)
+						.toggleable(
+							value = isPinnedToActive,
+							role = Role.Switch,
+							onValueChange = { onTogglePinSource(if (isPinnedToActive) null else activeSourceKey) }
+						)
 						.semantics {
 							contentDescription = pinDesc
-							role = Role.Switch
-							selected = isPinnedToActive
 						}
 				) {
 					Box(contentAlignment = Alignment.Center) {
