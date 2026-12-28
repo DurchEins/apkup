@@ -1,8 +1,11 @@
 package com.apkup
 
 import android.app.Activity
+import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.content.res.Resources
 import android.provider.Settings
 import com.apkup.data.snack.SnackVisualType
@@ -262,6 +265,116 @@ class SessionInstallerBalTest {
             notificationsEnabledOverride = { false }
         )
         assertFalse("Disabled notifications must fail fast without throwing or blocking", posted)
+    }
+
+    @Test
+    fun `postConfirmationNotification fails fast when confirm channel has IMPORTANCE_NONE`() {
+        val fakeCtx = createStubContext(tempFolder.newFolder("confirm_chan_files"), tempFolder.newFolder("confirm_chan_cache"))
+        val installer = SessionInstaller(
+            context = fakeCtx,
+            installLog = InstallLog(),
+            prefs = Prefs(InMemoryPrefsBackend())
+        )
+        val posted = installer.postConfirmationNotification(
+            context = fakeCtx,
+            id = 43,
+            packageName = "org.example.app",
+            confirmIntent = Intent("android.content.pm.action.CONFIRM_INSTALL"),
+            sessionToken = "tok-muted",
+            notificationsEnabledOverride = { true },
+            channelImportanceOverride = { NotificationManager.IMPORTANCE_NONE }
+        )
+        assertFalse("Muted confirmation channel (IMPORTANCE_NONE) must fail fast instead of hanging until timeout", posted)
+    }
+
+    @Test
+    fun `postInstallPermissionNotification fails fast when confirm channel has IMPORTANCE_NONE`() {
+        val fakeCtx = createStubContext(tempFolder.newFolder("perm_chan_files"), tempFolder.newFolder("perm_chan_cache"))
+        val installer = SessionInstaller(
+            context = fakeCtx,
+            installLog = InstallLog(),
+            prefs = Prefs(InMemoryPrefsBackend())
+        )
+        val posted = installer.postInstallPermissionNotification(
+            context = fakeCtx,
+            id = 44,
+            packageName = "org.example.app",
+            notificationsEnabledOverride = { true },
+            channelImportanceOverride = { NotificationManager.IMPORTANCE_NONE }
+        )
+        assertFalse("Muted confirmation channel (IMPORTANCE_NONE) must fail fast for install permission notification", posted)
+    }
+
+    @Test
+    fun `openNotificationSettingsWithStarter prefers channel settings when only channel is blocked and falls back gracefully`() {
+        val fakeCtx = createStubContext(tempFolder.newFolder("notif_settings_files"), tempFolder.newFolder("notif_settings_cache"))
+
+        // 1. Channel blocked -> opens ACTION_CHANNEL_NOTIFICATION_SETTINGS directly
+        val channelCalls = mutableListOf<Triple<String, String, String?>>()
+        assertTrue(
+            SessionInstaller.openNotificationSettingsWithStarter(
+                context = fakeCtx,
+                channelBlockStateOverride = { SessionInstaller.NotificationBlockState.CONFIRM_CHANNEL_BLOCKED }
+            ) { _, action, pkg, channelId ->
+                channelCalls += Triple(action, pkg, channelId)
+            }
+        )
+        assertEquals(
+            listOf(
+                Triple(
+                    Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS,
+                    "com.apkup",
+                    SessionInstaller.CONFIRM_NOTIFICATION_CHANNEL_ID
+                )
+            ),
+            channelCalls
+        )
+
+        // 2. Channel blocked but channel settings activity unavailable -> falls back to app notification settings
+        val fallbackAppCalls = mutableListOf<Triple<String, String, String?>>()
+        assertTrue(
+            SessionInstaller.openNotificationSettingsWithStarter(
+                context = fakeCtx,
+                channelBlockStateOverride = { SessionInstaller.NotificationBlockState.CONFIRM_CHANNEL_BLOCKED }
+            ) { _, action, pkg, channelId ->
+                fallbackAppCalls += Triple(action, pkg, channelId)
+                if (action == Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS) {
+                    throw ActivityNotFoundException("Channel settings unsupported")
+                }
+            }
+        )
+        assertEquals(
+            listOf(
+                Triple(
+                    Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS,
+                    "com.apkup",
+                    SessionInstaller.CONFIRM_NOTIFICATION_CHANNEL_ID
+                ),
+                Triple(Settings.ACTION_APP_NOTIFICATION_SETTINGS, "com.apkup", null)
+            ),
+            fallbackAppCalls
+        )
+
+        // 3. Both notification settings activities unavailable -> falls back to App Info
+        val fallbackAppInfoCalls = mutableListOf<String>()
+        assertTrue(
+            SessionInstaller.openNotificationSettingsWithStarter(
+                context = fakeCtx,
+                channelBlockStateOverride = { SessionInstaller.NotificationBlockState.APP_NOTIFICATIONS_DISABLED }
+            ) { _, action, _, _ ->
+                fallbackAppInfoCalls += action
+                if (action != Settings.ACTION_APPLICATION_DETAILS_SETTINGS) {
+                    throw ActivityNotFoundException("Unsupported: $action")
+                }
+            }
+        )
+        assertEquals(
+            listOf(
+                Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+            ),
+            fallbackAppInfoCalls
+        )
     }
 
     @Test

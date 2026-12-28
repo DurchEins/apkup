@@ -125,6 +125,12 @@ class SessionInstaller internal constructor(
         targetSdkResolverOverride = null
     )
 
+    internal enum class NotificationBlockState {
+        ALLOWED,
+        APP_NOTIFICATIONS_DISABLED,
+        CONFIRM_CHANNEL_BLOCKED
+    }
+
     companion object {
         const val INSTALL_ACTION = "com.apkup.action.PACKAGE_INSTALL_STATUS"
         const val INSTALL_CANCEL_ACTION = "com.apkup.action.PACKAGE_INSTALL_CANCEL"
@@ -215,17 +221,81 @@ class SessionInstaller internal constructor(
             }
         }
 
-        fun openNotificationSettings(context: Context): Boolean {
+        internal fun resolveConfirmNotificationBlockState(
+            context: Context,
+            notificationsEnabledOverride: (() -> Boolean)? = null,
+            channelImportanceOverride: (() -> Int?)? = null
+        ): NotificationBlockState {
+            val notificationsEnabled = notificationsEnabledOverride?.invoke()
+                ?: runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(false)
+            if (!notificationsEnabled) {
+                return NotificationBlockState.APP_NOTIFICATIONS_DISABLED
+            }
+            val channelImportance = if (channelImportanceOverride != null) {
+                channelImportanceOverride()
+            } else {
+                val notificationManager = runCatching {
+                    context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                }.getOrNull()
+                runCatching {
+                    notificationManager?.getNotificationChannel(CONFIRM_NOTIFICATION_CHANNEL_ID)?.importance
+                }.getOrNull()
+            }
+            if (channelImportance == NotificationManager.IMPORTANCE_NONE) {
+                return NotificationBlockState.CONFIRM_CHANNEL_BLOCKED
+            }
+            return NotificationBlockState.ALLOWED
+        }
+
+        fun openNotificationSettings(context: Context): Boolean =
+            openNotificationSettingsWithStarter(context) { ctx, action, pkgName, channelId ->
+                val intent = when (action) {
+                    Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS -> Intent(action).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, pkgName)
+                        if (!channelId.isNullOrBlank()) {
+                            putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                        }
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    Settings.ACTION_APP_NOTIFICATION_SETTINGS -> Intent(action).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, pkgName)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    else -> buildAppInfoSettingsIntent(ctx, pkgName)
+                }
+                ctx.startActivity(intent)
+            }
+
+        internal fun openNotificationSettingsWithStarter(
+            context: Context,
+            channelBlockStateOverride: (() -> NotificationBlockState)? = null,
+            starter: (context: Context, action: String, packageName: String, channelId: String?) -> Unit
+        ): Boolean {
             val pkgName = runCatching { context.packageName }.getOrNull()?.takeIf { it.isNotBlank() }
                 ?: BuildConfig.APPLICATION_ID
+            val blockState = channelBlockStateOverride?.invoke()
+                ?: resolveConfirmNotificationBlockState(context)
+
+            if (blockState == NotificationBlockState.CONFIRM_CHANNEL_BLOCKED) {
+                val openedChannel = runCatching {
+                    starter(
+                        context,
+                        Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS,
+                        pkgName,
+                        CONFIRM_NOTIFICATION_CHANNEL_ID
+                    )
+                }.isSuccess
+                if (openedChannel) return true
+            }
+
             val openedPrimary = runCatching {
-                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                    putExtra(Settings.EXTRA_APP_PACKAGE, pkgName)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(intent)
+                starter(context, Settings.ACTION_APP_NOTIFICATION_SETTINGS, pkgName, null)
             }.isSuccess
-            return openedPrimary || openAppInfoSettings(context, pkgName)
+            if (openedPrimary) return true
+
+            return runCatching {
+                starter(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgName, null)
+            }.isSuccess
         }
 
         fun openBatteryOptimizationSettings(context: Context): Boolean {
@@ -1976,6 +2046,9 @@ class SessionInstaller internal constructor(
         postNotification: (Intent) -> Boolean = { intent ->
             postConfirmationNotification(context, id, packageName, intent, sessionToken)
         },
+        notificationBlockStateResolver: () -> NotificationBlockState = {
+            resolveConfirmNotificationBlockState(context)
+        },
         onFailure: (InstallFailureReason, String) -> Unit
     ) {
         if (confirmIntent == null) {
@@ -2006,6 +2079,7 @@ class SessionInstaller internal constructor(
                 }.onFailure { error ->
                     runCatching { Log.w("InstallerReceiver", "Direct foreground launch failed ($error); trying notification") }
                     if (!postNotification(confirmIntent)) {
+                        val blockState = notificationBlockStateResolver()
                         val detail = buildString {
                             append("Confirmation prompt launch failed (")
                             append(error.javaClass.simpleName)
@@ -2014,6 +2088,13 @@ class SessionInstaller internal constructor(
                                 append(error.message)
                             }
                             append(") and fallback notification could not be posted")
+                            when (blockState) {
+                                NotificationBlockState.CONFIRM_CHANNEL_BLOCKED ->
+                                    append(" because notification channel '$CONFIRM_NOTIFICATION_CHANNEL_ID' is muted or blocked (IMPORTANCE_NONE)")
+                                NotificationBlockState.APP_NOTIFICATIONS_DISABLED ->
+                                    append(" because app notifications are disabled")
+                                NotificationBlockState.ALLOWED -> Unit
+                            }
                         }
                         onFailure(InstallFailureReason.CONFIRMATION_FAILED, detail)
                     }
@@ -2022,10 +2103,15 @@ class SessionInstaller internal constructor(
         } else {
             scope.launch(Dispatchers.Main) {
                 if (!postNotification(confirmIntent)) {
-                    onFailure(
-                        InstallFailureReason.CONFIRMATION_FAILED,
-                        "Background installation confirmation notification could not be posted"
-                    )
+                    val detail = when (notificationBlockStateResolver()) {
+                        NotificationBlockState.CONFIRM_CHANNEL_BLOCKED ->
+                            "Background installation confirmation notification could not be posted because notification channel '$CONFIRM_NOTIFICATION_CHANNEL_ID' is muted or blocked (IMPORTANCE_NONE)"
+                        NotificationBlockState.APP_NOTIFICATIONS_DISABLED ->
+                            "Background installation confirmation notification could not be posted because app notifications are disabled"
+                        NotificationBlockState.ALLOWED ->
+                            "Background installation confirmation notification could not be posted"
+                    }
+                    onFailure(InstallFailureReason.CONFIRMATION_FAILED, detail)
                 }
             }
         }
@@ -2033,22 +2119,40 @@ class SessionInstaller internal constructor(
 
     /**
      * Posts a high-priority install confirmation notification when backgrounded.
-     * Returns `false` immediately if notifications are disabled (`POST_NOTIFICATIONS` denied),
+     * Returns `false` immediately if notifications are disabled (`POST_NOTIFICATIONS` denied)
+     * or if the confirmation notification channel is muted (`NotificationManager.IMPORTANCE_NONE`),
      * preventing a 120-second silent hang per app (HIGH-16).
      */
-    private fun postConfirmationNotification(
+    internal fun postConfirmationNotification(
         context: Context,
         id: Int,
         packageName: String,
         confirmIntent: Intent,
-        sessionToken: String
+        sessionToken: String,
+        notificationsEnabledOverride: (() -> Boolean)? = null,
+        channelImportanceOverride: (() -> Int?)? = null
     ): Boolean {
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            Log.w("SessionInstaller", "Notifications disabled while app is in background; failing fast instead of hanging.")
-            return false
+        when (resolveConfirmNotificationBlockState(context, notificationsEnabledOverride, channelImportanceOverride)) {
+            NotificationBlockState.APP_NOTIFICATIONS_DISABLED -> {
+                runCatching {
+                    Log.w("SessionInstaller", "Notifications disabled while app is in background; failing fast instead of hanging.")
+                }
+                return false
+            }
+            NotificationBlockState.CONFIRM_CHANNEL_BLOCKED -> {
+                runCatching {
+                    Log.w(
+                        "SessionInstaller",
+                        "Notification channel $CONFIRM_NOTIFICATION_CHANNEL_ID is blocked (IMPORTANCE_NONE) while app is in background; failing fast instead of hanging."
+                    )
+                }
+                return false
+            }
+            NotificationBlockState.ALLOWED -> Unit
         }
 
-        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return false
         val channel = NotificationChannel(
             CONFIRM_NOTIFICATION_CHANNEL_ID,
             context.getString(R.string.notification_install_channel_name),
@@ -2057,6 +2161,18 @@ class SessionInstaller internal constructor(
             description = context.getString(R.string.notification_install_channel_desc)
         }
         notificationManager.createNotificationChannel(channel)
+
+        val postCreateImportance = channelImportanceOverride?.invoke()
+            ?: runCatching { notificationManager.getNotificationChannel(CONFIRM_NOTIFICATION_CHANNEL_ID)?.importance }.getOrNull()
+        if (postCreateImportance == NotificationManager.IMPORTANCE_NONE) {
+            runCatching {
+                Log.w(
+                    "SessionInstaller",
+                    "Notification channel $CONFIRM_NOTIFICATION_CHANNEL_ID is blocked (IMPORTANCE_NONE) after channel check; failing fast instead of hanging."
+                )
+            }
+            return false
+        }
 
         val balOptions = buildBackgroundActivityLaunchOptions()
         val pendingIntent = if (balOptions != null) {
@@ -2110,19 +2226,32 @@ class SessionInstaller internal constructor(
     /**
      * Posts a single, deduplicated BAL-safe notification when the standard installer fallback
      * needs `REQUEST_INSTALL_PACKAGES` while ApkUp is in the background.
-     * Returns `false` immediately if notifications are disabled.
+     * Returns `false` immediately if notifications or the confirmation channel are disabled.
      */
     internal fun postInstallPermissionNotification(
         context: Context,
         id: Int,
         packageName: String,
-        notificationsEnabledOverride: (() -> Boolean)? = null
+        notificationsEnabledOverride: (() -> Boolean)? = null,
+        channelImportanceOverride: (() -> Int?)? = null
     ): Boolean {
-        val notificationsEnabled = notificationsEnabledOverride?.invoke()
-            ?: runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(false)
-        if (!notificationsEnabled) {
-            Log.w("SessionInstaller", "Notifications disabled while app is in background; skipping install permission notification for $packageName ($id).")
-            return false
+        when (resolveConfirmNotificationBlockState(context, notificationsEnabledOverride, channelImportanceOverride)) {
+            NotificationBlockState.APP_NOTIFICATIONS_DISABLED -> {
+                runCatching {
+                    Log.w("SessionInstaller", "Notifications disabled while app is in background; skipping install permission notification for $packageName ($id).")
+                }
+                return false
+            }
+            NotificationBlockState.CONFIRM_CHANNEL_BLOCKED -> {
+                runCatching {
+                    Log.w(
+                        "SessionInstaller",
+                        "Notification channel $CONFIRM_NOTIFICATION_CHANNEL_ID is blocked (IMPORTANCE_NONE); skipping install permission notification for $packageName ($id)."
+                    )
+                }
+                return false
+            }
+            NotificationBlockState.ALLOWED -> Unit
         }
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -2135,6 +2264,18 @@ class SessionInstaller internal constructor(
             description = context.getString(R.string.notification_install_channel_desc)
         }
         notificationManager.createNotificationChannel(channel)
+
+        val postCreateImportance = channelImportanceOverride?.invoke()
+            ?: runCatching { notificationManager.getNotificationChannel(CONFIRM_NOTIFICATION_CHANNEL_ID)?.importance }.getOrNull()
+        if (postCreateImportance == NotificationManager.IMPORTANCE_NONE) {
+            runCatching {
+                Log.w(
+                    "SessionInstaller",
+                    "Notification channel $CONFIRM_NOTIFICATION_CHANNEL_ID is blocked (IMPORTANCE_NONE) after channel check; skipping install permission notification for $packageName ($id)."
+                )
+            }
+            return false
+        }
 
         val settingsIntent = buildInstallPermissionSettingsIntent(context)
         val balOptions = buildBackgroundActivityLaunchOptions()

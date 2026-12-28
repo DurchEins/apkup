@@ -650,6 +650,8 @@ fun SelfUpdateDialog(
                                         val launched = when (action) {
                                             InstallRecoveryAction.OPEN_INSTALL_SETTINGS ->
                                                 SessionInstaller.openInstallPermissionSettings(context)
+                                            InstallRecoveryAction.OPEN_NOTIFICATION_SETTINGS ->
+                                                SessionInstaller.openNotificationSettings(context)
                                             InstallRecoveryAction.OPEN_APP_INFO ->
                                                 SessionInstaller.openAppInfoSettings(context)
                                             InstallRecoveryAction.OPEN_STORAGE_SETTINGS ->

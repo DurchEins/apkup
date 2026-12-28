@@ -48,6 +48,7 @@ enum class InstallFailureReason {
 
 enum class InstallRecoveryAction {
 	OPEN_INSTALL_SETTINGS,
+	OPEN_NOTIFICATION_SETTINGS,
 	OPEN_APP_INFO,
 	OPEN_STORAGE_SETTINGS,
 	OPEN_NETWORK_SETTINGS,
@@ -450,8 +451,11 @@ internal fun resolveDirectRecoveryActions(
 			add(InstallRecoveryAction.OPEN_APP_INFO)
 		}
 	}
-	InstallFailureReason.INSTALL_BLOCKED,
-	InstallFailureReason.CONFIRMATION_FAILED -> listOf(InstallRecoveryAction.OPEN_APP_INFO)
+	InstallFailureReason.INSTALL_BLOCKED -> listOf(InstallRecoveryAction.OPEN_APP_INFO)
+	InstallFailureReason.CONFIRMATION_FAILED -> listOf(
+		InstallRecoveryAction.OPEN_NOTIFICATION_SETTINGS,
+		InstallRecoveryAction.OPEN_APP_INFO
+	)
 	InstallFailureReason.STORAGE_FULL,
 	InstallFailureReason.SAVE_APK_FAILED -> listOf(InstallRecoveryAction.OPEN_STORAGE_SETTINGS)
 	InstallFailureReason.NETWORK_OFFLINE -> listOf(InstallRecoveryAction.OPEN_NETWORK_SETTINGS)

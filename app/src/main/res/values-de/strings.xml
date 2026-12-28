@@ -1053,7 +1053,7 @@
     <string name="install_failure_blocked">Die Installation von %1$s wurde vom System blockiert.</string>
     <string name="install_failure_invalid_package">%1$s konnte nicht installiert werden, da das Paket ungültig ist.</string>
     <string name="install_failure_timeout">Zeitüberschreitung bei der Installation von %1$s.</string>
-    <string name="install_failure_confirmation_failed">Der Bestätigungsdialog für %1$s konnte nicht geöffnet werden.</string>
+    <string name="install_failure_confirmation_failed">Der Bestätigungsdialog für %1$s konnte nicht geöffnet werden. Benachrichtigungen sind möglicherweise blockiert – aktiviere sie oder halte ApkUp im Vordergrund.</string>
     <string name="install_failure_snack_details_action">Details</string>
     <string name="warning_shizuku_permission_title">Shizuku-Berechtigung fehlt</string>
     <string name="warning_shizuku_permission_subtitle">Tippen, um ApkUp den Shizuku-Zugriff zu erlauben</string>
@@ -1175,9 +1175,10 @@
     <string name="install_failure_guidance_install_blocked">Android oder eine Geräterichtlinie (z. B. Play Protect, eingeschränkte Einstellungen oder ein Arbeitsprofil) hat diese Installation blockiert. Öffne die App-Info, um Einschränkungen zu prüfen oder die Installation zuzulassen.</string>
     <string name="install_failure_guidance_invalid_package">Android hat die APK als ungültiges oder unvollständiges Paket abgelehnt. Lade das Update erneut herunter oder wähle eine andere Quelle.</string>
     <string name="install_failure_guidance_install_timeout">Die Installation wurde nicht rechtzeitig abgeschlossen oder der Bestätigungsdialog ist abgelaufen. Lass den Bildschirm aktiv und tippe auf „Erneut versuchen“.</string>
-    <string name="install_failure_guidance_confirmation_failed">Android konnte den Installations-Bestätigungsdialog nicht öffnen. Öffne die App-Info, um Berechtigungen und Benachrichtigungen zu prüfen, oder versuche es erneut, während ApkUp im Vordergrund ist.</string>
+    <string name="install_failure_guidance_confirmation_failed">Android konnte den Installations-Bestätigungsdialog nicht öffnen, häufig weil Benachrichtigungen oder der Bestätigungskanal blockiert sind. Öffne die Benachrichtigungseinstellungen, um sie zu aktivieren, oder versuche es erneut, während ApkUp im Vordergrund ist.</string>
     <string name="install_failure_guidance_generic">Das Update konnte nicht abgeschlossen werden. Prüfe die technischen Details oder versuche es erneut.</string>
     <string name="install_failure_action_install_settings">Installations-Einstellungen</string>
+    <string name="install_failure_action_notification_settings">Benachrichtigungseinstellungen</string>
     <string name="install_failure_action_app_info">App-Info</string>
     <string name="install_failure_action_storage_settings">Speicher-Einstellungen</string>
     <string name="install_failure_action_network_settings">Netzwerk-Einstellungen</string>
