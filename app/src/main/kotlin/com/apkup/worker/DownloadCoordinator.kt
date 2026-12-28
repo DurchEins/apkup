@@ -182,7 +182,10 @@ class DownloadCoordinator(
     private val workSchedulerOverride: ((ExistingWorkPolicy, OneTimeWorkRequest) -> Unit)? = null,
     private val isNetworkAvailableOverride: (() -> Boolean)? = null,
     private val compatibilityCheckerOverride: ((File) -> com.apkup.util.ApkCompatibilityResult)? = null,
-    private val rollbackBackupManager: com.apkup.util.RollbackBackupManager? = null
+    private val rollbackBackupManager: com.apkup.util.RollbackBackupManager? = null,
+    private val integrityVerifierOverride: ((expectedPackageName: String, stagedFiles: List<Pair<File, String?>>, verifyAgainstInstalled: Boolean) -> Unit)? = null,
+    private val signatureVerifierOverride: ((packageName: String, apkFiles: List<File>) -> ApkSignatureCheckResult)? = null,
+    private val isAppInForegroundOverride: (() -> Boolean)? = null
 ) {
     companion object {
         private const val TAG = "DownloadCoordinator"
@@ -1077,12 +1080,17 @@ class DownloadCoordinator(
             val isSaveOnly = saveOnlyTaskIds.remove(update.id) || activeTasks[update.id]?.isSaveOnly == true
             val bypassPairipGuard = pairipBypassTaskIds.remove(update.id) || bypassPairipGuardOverride
 
-            ApkIntegrityVerifier.verifyStagedApkFiles(
-                context = appContext,
-                expectedPackageName = effectiveUpdate.packageName,
-                stagedFiles = readyFiles.map { it to expectedSha256 },
-                verifyAgainstInstalled = !isSaveOnly
-            )
+            val stagedWithHashes = readyFiles.map { it to expectedSha256 }
+            if (integrityVerifierOverride != null) {
+                integrityVerifierOverride.invoke(effectiveUpdate.packageName, stagedWithHashes, !isSaveOnly)
+            } else {
+                ApkIntegrityVerifier.verifyStagedApkFiles(
+                    context = appContext,
+                    expectedPackageName = effectiveUpdate.packageName,
+                    stagedFiles = stagedWithHashes,
+                    verifyAgainstInstalled = !isSaveOnly
+                )
+            }
             if (!wasCached) {
                 downloader.markStagingReady(stagingDir, effectiveUpdate.versionCode)
             }
@@ -1225,11 +1233,12 @@ class DownloadCoordinator(
                 prefs.clearIncompatibleVersion(effectiveUpdate.packageName, effectiveUpdate.versionCode)
             }
 
-            val sigCheck = ApkSignatureVerifier.verifyApkFilesAgainstInstalled(
-                context = appContext,
-                packageName = effectiveUpdate.packageName,
-                apkFiles = readyFiles
-            )
+            val sigCheck = signatureVerifierOverride?.invoke(effectiveUpdate.packageName, readyFiles)
+                ?: ApkSignatureVerifier.verifyApkFilesAgainstInstalled(
+                    context = appContext,
+                    packageName = effectiveUpdate.packageName,
+                    apkFiles = readyFiles
+                )
             if (sigCheck is ApkSignatureCheckResult.Mismatch) {
                 AppJournal.record(
                     "Install",
@@ -1310,7 +1319,7 @@ class DownloadCoordinator(
             }
             val appLabel = effectiveUpdate.name.ifBlank { effectiveUpdate.packageName }
             val wasSaveOnly = saveOnlyTaskIds.remove(update.id) || activeTasks[update.id]?.isSaveOnly == true
-            val isSingleForegroundAttempt = AppLifecycleTracker.isAppInForeground && activeTasks.size <= 1
+            val isSingleForegroundAttempt = (isAppInForegroundOverride?.invoke() ?: AppLifecycleTracker.isAppInForeground) && activeTasks.size <= 1
             val detailMsg = runCatching {
                 stringer.get(R.string.install_failure_apkmirror_cloudflare_detail, appLabel)
             }.getOrNull()?.takeIf { it.isNotBlank() }
@@ -1348,7 +1357,7 @@ class DownloadCoordinator(
             if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
                 runCatching { stagingDir.deleteRecursively() }
             }
-            val isSingleForegroundAttempt = AppLifecycleTracker.isAppInForeground && activeTasks.size <= 1
+            val isSingleForegroundAttempt = (isAppInForegroundOverride?.invoke() ?: AppLifecycleTracker.isAppInForeground) && activeTasks.size <= 1
             if (isSingleForegroundAttempt) {
                 snackBar.emit(TextSnack(stringer.get(R.string.apkmirror_resolution_failed_fallback), visualType = com.apkup.data.snack.SnackVisualType.WARNING))
                 com.apkup.util.ExternalUpdateTracker.markOpened(effectiveUpdate, prefs = prefs)
