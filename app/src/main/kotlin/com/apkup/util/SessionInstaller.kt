@@ -1537,24 +1537,28 @@ class SessionInstaller internal constructor(
                 val safeFileName = ApkIntegrityVerifier.uniqueSafePartFileName(part.name, index, usedNames)
                 val existingBacking = part.backingFile
                 if (existingBacking != null && existingBacking.isFile && existingBacking.length() > 0L) {
-                    totalBytes += existingBacking.length()
+                    val fileSize = existingBacking.length()
+                    if (fileSize > Downloader.MAX_APK_DOWNLOAD_BYTES - totalBytes) {
+                        throw IOException(
+                            "Shizuku staged APK payload exceeds maximum allowed size (${Downloader.MAX_APK_DOWNLOAD_BYTES} bytes)"
+                        )
+                    }
+                    totalBytes += fileSize
                     installLog.emitProgress(AppInstallProgress(id, totalBytes))
                     safeFileName to existingBacking
                 } else {
                     val rawStream = part.openStream()
                         ?: throw IOException("Download stream returned null for $packageName (part $safeFileName)")
-                    val stream = wrapStreamIfGzip(rawStream)
                     val partFile = File(tempDir, safeFileName)
-                    stream.use { input ->
+                    rawStream.use { input ->
                         partFile.outputStream().use { output ->
-                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                            var read = input.read(buffer)
-                            while (read >= 0) {
-                                output.write(buffer, 0, read)
-                                totalBytes += read
-                                installLog.emitProgress(AppInstallProgress(id, totalBytes))
-                                read = input.read(buffer)
-                            }
+                            totalBytes += input.copyToAndNotify(
+                                out = output,
+                                id = id,
+                                installLog = installLog,
+                                total = totalBytes,
+                                maxTotalBytes = Downloader.MAX_APK_DOWNLOAD_BYTES
+                            )
                             output.flush()
                         }
                     }
@@ -1906,21 +1910,19 @@ class SessionInstaller internal constructor(
                 val sessionId = packageInstaller.createSession(params)
                 createdSessionId = sessionId
                 activeSessions[id] = sessionId
-                var totalBytes = 0L
                 packageInstaller.openSession(sessionId).use { session ->
-                    parts.forEachIndexed { index, part ->
-                        val safePartName = ApkIntegrityVerifier.sanitizePartFileName(part.name, index)
-                        val rawStream = part.openStream()
-                            ?: throw IOException("Download stream returned null for $packageName (part $safePartName)")
-                        val stream = wrapStreamIfGzip(rawStream)
-                        stream.use { input ->
-                            val partSize = if (part.sizeBytes > 0L && stream !is java.util.zip.GZIPInputStream) part.sizeBytes else -1L
-                            session.openWrite(safePartName, 0, partSize).use { output ->
-                                totalBytes += input.copyToAndNotify(output, id, installLog, totalBytes)
-                                session.fsync(output)
-                            }
+                    writeVerifiedPartsToSession(
+                        id = id,
+                        packageName = packageName,
+                        parts = parts,
+                        installLog = installLog,
+                        openWrite = { safePartName, partSize ->
+                            session.openWrite(safePartName, 0, partSize)
+                        },
+                        fsync = { output ->
+                            session.fsync(output)
                         }
-                    }
+                    )
 
                     val broadcastIntent = Intent("$INSTALL_ACTION.$id").apply {
                         setPackage(ctx.packageName)
@@ -2434,20 +2436,67 @@ private enum class ShizukuAvailability {
     PERMISSION_DENIED
 }
 
+internal fun writeVerifiedPartsToSession(
+    id: Int,
+    packageName: String,
+    parts: List<InstallPart>,
+    installLog: InstallLog,
+    maxTotalBytes: Long = Downloader.MAX_APK_DOWNLOAD_BYTES,
+    openWrite: (partName: String, sizeBytes: Long) -> OutputStream,
+    fsync: (OutputStream) -> Unit = {}
+): Long {
+    var totalBytes = 0L
+    parts.forEachIndexed { index, part ->
+        val safePartName = ApkIntegrityVerifier.sanitizePartFileName(part.name, index)
+        val rawStream = part.openStream()
+            ?: throw IOException("Download stream returned null for $packageName (part $safePartName)")
+        val partSize = part.backingFile
+            ?.takeIf { it.isFile && it.length() > 0L }
+            ?.length()
+            ?: part.sizeBytes.takeIf { it > 0L }
+            ?: -1L
+        rawStream.use { input ->
+            openWrite(safePartName, partSize).use { output ->
+                totalBytes += input.copyToAndNotify(
+                    out = output,
+                    id = id,
+                    installLog = installLog,
+                    total = totalBytes,
+                    maxTotalBytes = maxTotalBytes
+                )
+                fsync(output)
+            }
+        }
+    }
+    return totalBytes
+}
+
 fun InputStream.copyToAndNotify(
     out: OutputStream,
     id: Int,
     installLog: InstallLog,
     total: Long,
-    bufferSize: Int = DEFAULT_BUFFER_SIZE
+    bufferSize: Int = DEFAULT_BUFFER_SIZE,
+    maxTotalBytes: Long = Downloader.MAX_APK_DOWNLOAD_BYTES
 ): Long {
+    require(maxTotalBytes >= 0L) { "maxTotalBytes must be non-negative" }
+    val safeTotal = total.coerceAtLeast(0L)
+    if (safeTotal > maxTotalBytes) {
+        throw IOException("Install stream exceeds maximum allowed size ($maxTotalBytes bytes)")
+    }
     var bytesCopied: Long = 0
     val buffer = ByteArray(bufferSize)
     var bytes = read(buffer)
     while (bytes >= 0) {
-        out.write(buffer, 0, bytes)
-        bytesCopied += bytes
-        installLog.emitProgress(AppInstallProgress(id, progress = total + bytesCopied))
+        if (bytes > 0) {
+            val nextCopied = bytesCopied + bytes
+            if (nextCopied > maxTotalBytes - safeTotal) {
+                throw IOException("Install stream exceeds maximum allowed size ($maxTotalBytes bytes)")
+            }
+            out.write(buffer, 0, bytes)
+            bytesCopied = nextCopied
+            installLog.emitProgress(AppInstallProgress(id, progress = safeTotal + bytesCopied))
+        }
         bytes = read(buffer)
     }
     return bytesCopied
