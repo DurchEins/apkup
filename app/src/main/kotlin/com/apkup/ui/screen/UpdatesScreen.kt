@@ -170,6 +170,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -177,7 +178,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -718,6 +718,9 @@ fun UpdatesScreenSuccess(
 	val snackBar: com.apkup.util.SnackBar = koinInject()
 	val snackScope = rememberCoroutineScope()
 	val copiedDetailsMsg = stringResource(R.string.install_failure_copied_snack)
+	val openSettingsFailedMsg = stringResource(R.string.permission_open_settings_failed)
+	val notifBlockedSnackMsg = stringResource(R.string.notification_permission_blocked_updates_snack)
+	val openSettingsActionLabel = stringResource(R.string.notification_permission_open_settings)
 	val trackedFailures by viewModel.failedUpdatesFlow.collectAsStateWithLifecycle()
 	val failedUpdates = remember(trackedFailures) { trackedFailures.mapValues { it.value.failure } }
 	val currentFailedUpdates by androidx.compose.runtime.rememberUpdatedState(failedUpdates)
@@ -778,19 +781,30 @@ fun UpdatesScreenSuccess(
 		onDispose { view.keepScreenOn = false }
 	}
 
-	val notificationPermissionLauncher = rememberLauncherForActivityResult(
-		ActivityResultContracts.RequestPermission()
-	) {}
-	val requestNotificationPermissionIfNeeded: () -> Unit = remember(context, notificationPermissionLauncher) {
-		{
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-				if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-					runCatching {
-						notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-					}
+	val notificationCoordinator = com.apkup.ui.component.rememberNotificationPermissionCoordinator(
+		onPermanentlyDenied = { openSettings ->
+			if (com.apkup.ui.component.NotificationPermissionSessionState.tryConsumeUpdatesBlockedSnack()) {
+				snackScope.launch {
+					snackBar.emit(
+						TextSnack(
+							message = notifBlockedSnackMsg,
+							actionLabel = openSettingsActionLabel,
+							duration = androidx.compose.material3.SnackbarDuration.Long,
+							visualType = SnackVisualType.WARNING,
+							onAction = { openSettings() }
+						)
+					)
 				}
 			}
+		},
+		onSettingsLaunchFailed = {
+			snackScope.launch {
+				snackBar.emit(TextSnack(openSettingsFailedMsg, visualType = SnackVisualType.ERROR))
+			}
 		}
+	)
+	val requestNotificationPermissionIfNeeded: () -> Unit = remember(notificationCoordinator) {
+		{ notificationCoordinator.requestPermission() }
 	}
 
 	val activeTasksMap by viewModel.activeTasksFlow.collectAsStateWithLifecycle()
@@ -1585,7 +1599,6 @@ fun UpdatesScreenSuccess(
 					.thenByDescending { it.timestampMs }
 			)
 		}
-		val openSettingsFailedMsg = stringResource(R.string.permission_open_settings_failed)
 		InstallFailureDetailsSheet(
 			failures = orderedFailures,
 			displayedUpdates = displayedUpdates,
@@ -1649,6 +1662,11 @@ fun UpdatesScreenSuccess(
 						com.apkup.util.SessionInstaller.openInstallPermissionSettings(context)
 					com.apkup.data.ui.InstallRecoveryAction.OPEN_NOTIFICATION_SETTINGS ->
 						com.apkup.util.SessionInstaller.openNotificationSettings(context)
+					com.apkup.data.ui.InstallRecoveryAction.OPEN_INSTALLER_SETTINGS -> {
+						showFailureSheet = false
+						onOpenSettings()
+						true
+					}
 					com.apkup.data.ui.InstallRecoveryAction.OPEN_APP_INFO ->
 						com.apkup.util.SessionInstaller.openAppInfoSettings(context)
 					com.apkup.data.ui.InstallRecoveryAction.OPEN_STORAGE_SETTINGS ->
@@ -5065,7 +5083,6 @@ internal fun UpdateDetailsSheetContent(
 				state = rememberTooltipState()
 			) {
 				Surface(
-					onClick = { onTogglePinSource(if (isPinnedToActive) null else activeSourceKey) },
 					shape = CircleShape,
 					color = if (isPinnedToActive) {
 						MaterialTheme.colorScheme.secondaryContainer
@@ -5076,11 +5093,16 @@ internal fun UpdateDetailsSheetContent(
 						BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
 					} else null,
 					modifier = Modifier
+						.minimumInteractiveComponentSize()
 						.sizeIn(minWidth = sourceRowMinHeight, minHeight = sourceRowMinHeight)
+						.clip(CircleShape)
+						.toggleable(
+							value = isPinnedToActive,
+							role = Role.Switch,
+							onValueChange = { onTogglePinSource(if (isPinnedToActive) null else activeSourceKey) }
+						)
 						.semantics {
 							contentDescription = pinDesc
-							role = Role.Switch
-							selected = isPinnedToActive
 						}
 				) {
 					Box(contentAlignment = Alignment.Center) {

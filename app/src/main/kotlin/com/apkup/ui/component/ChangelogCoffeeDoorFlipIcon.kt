@@ -6,14 +6,13 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -30,6 +29,19 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 private const val SIDE_NOTE_CYCLE_MS = 4_800
+private val BUG_LEG_Y_FACTORS = floatArrayOf(-0.55f, 0f, 0.55f)
+
+private class ChangelogDoorIconDrawCache(
+    val strokeW: Float,
+    val baseStroke: Stroke,
+    val smileStroke: Stroke,
+    val cupStroke: Stroke,
+    val handleStroke: Stroke,
+    val steamStroke: Stroke,
+    val smilePath: Path,
+    val handlePath: Path,
+    val steamPath: Path
+)
 
 /**
  * Compact 20dp transparent DE-1 side-note icon shown beside the changelog's closing "Kleine Randnotiz" entry:
@@ -45,68 +57,122 @@ fun ChangelogCoffeeDoorFlipIcon(
     previewPhase: Float? = null
 ) {
     val isReducedMotion = ApkUpTheme.isReducedMotion || ApkUpTheme.isAccessibleUi
-    val phase: Float = when {
-        previewPhase != null -> previewPhase.coerceIn(0f, 1f)
-        isReducedMotion -> 0.78f
-        else -> {
-            val transition = rememberInfiniteTransition(label = "ChangelogCoffeeDoorFlip")
-            val animated by transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = SIDE_NOTE_CYCLE_MS, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "SideNoteCyclePhase"
-            )
-            animated
-        }
+    val animatedPhaseState: State<Float>? = if (previewPhase == null && !isReducedMotion) {
+        val transition = rememberInfiniteTransition(label = "ChangelogCoffeeDoorFlip")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = SIDE_NOTE_CYCLE_MS, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "SideNoteCyclePhase"
+        )
+    } else {
+        null
     }
 
     val accentColor = MaterialTheme.colorScheme.primary
     val bugColor = MaterialTheme.colorScheme.error
     val cupFill = MaterialTheme.colorScheme.surfaceContainerLow
 
-    Box(modifier = modifier.size(20.dp)) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val showFront = phase < 0.44f || phase >= 0.96f
-            val flipScaleX = when {
-                phase in 0.38f..0.44f -> ((0.44f - phase) / 0.06f).coerceIn(0.02f, 1f)
-                phase in 0.44f..0.52f -> ((phase - 0.44f) / 0.08f).coerceIn(0.02f, 1f)
-                phase in 0.90f..0.96f -> ((0.96f - phase) / 0.06f).coerceIn(0.02f, 1f)
-                phase >= 0.96f -> ((phase - 0.96f) / 0.04f).coerceIn(0.02f, 1f)
-                else -> 1f
-            }
+    Box(
+        modifier = modifier
+            .size(20.dp)
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val strokeW = (w * 0.055f).coerceAtLeast(1.1f)
+                val faceCx = w * 0.34f
+                val faceCy = h * 0.52f
+                val faceR = w * 0.26f
+                val cupLeft = w * 0.67f
+                val cupTop = h * 0.44f
+                val cupW = w * 0.22f
+                val cupH = h * 0.28f
 
-            withTransform({
-                scale(scaleX = flipScaleX, scaleY = 1f, pivot = center)
-            }) {
-                if (showFront) {
-                    drawBugExitingDoorFrame(
-                        phase = if (phase >= 0.96f) 0f else phase,
-                        doorAccent = accentColor,
-                        bugColor = bugColor
-                    )
-                } else {
-                    drawWinkingSmileyWithOneCupFrame(
-                        phase = phase,
-                        accent = accentColor,
-                        cupFill = cupFill
-                    )
+                val drawCache = ChangelogDoorIconDrawCache(
+                    strokeW = strokeW,
+                    baseStroke = Stroke(width = strokeW),
+                    smileStroke = Stroke(width = strokeW * 0.9f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    cupStroke = Stroke(width = strokeW * 0.95f),
+                    handleStroke = Stroke(width = strokeW * 0.85f, cap = StrokeCap.Round),
+                    steamStroke = Stroke(width = strokeW * 0.75f, cap = StrokeCap.Round),
+                    smilePath = Path().apply {
+                        moveTo(faceCx - faceR * 0.38f, faceCy + faceR * 0.24f)
+                        quadraticTo(
+                            faceCx,
+                            faceCy + faceR * 0.58f,
+                            faceCx + faceR * 0.38f,
+                            faceCy + faceR * 0.24f
+                        )
+                    },
+                    handlePath = Path().apply {
+                        moveTo(cupLeft + cupW, cupTop + cupH * 0.24f)
+                        cubicTo(
+                            cupLeft + cupW + w * 0.09f,
+                            cupTop + cupH * 0.24f,
+                            cupLeft + cupW + w * 0.09f,
+                            cupTop + cupH * 0.72f,
+                            cupLeft + cupW,
+                            cupTop + cupH * 0.72f
+                        )
+                    },
+                    steamPath = Path().apply {
+                        val sx = cupLeft + cupW * 0.5f
+                        moveTo(sx, cupTop - h * 0.06f)
+                        quadraticTo(sx + w * 0.045f, cupTop - h * 0.13f, sx, cupTop - h * 0.20f)
+                    }
+                )
+
+                onDrawBehind {
+                    val phase = when {
+                        previewPhase != null -> previewPhase.coerceIn(0f, 1f)
+                        isReducedMotion -> 0.78f
+                        else -> animatedPhaseState?.value ?: 0.78f
+                    }
+                    val showFront = phase < 0.44f || phase >= 0.96f
+                    val flipScaleX = when {
+                        phase in 0.38f..0.44f -> ((0.44f - phase) / 0.06f).coerceIn(0.02f, 1f)
+                        phase in 0.44f..0.52f -> ((phase - 0.44f) / 0.08f).coerceIn(0.02f, 1f)
+                        phase in 0.90f..0.96f -> ((0.96f - phase) / 0.06f).coerceIn(0.02f, 1f)
+                        phase >= 0.96f -> ((phase - 0.96f) / 0.04f).coerceIn(0.02f, 1f)
+                        else -> 1f
+                    }
+
+                    withTransform({
+                        scale(scaleX = flipScaleX, scaleY = 1f, pivot = center)
+                    }) {
+                        if (showFront) {
+                            drawBugExitingDoorFrame(
+                                phase = if (phase >= 0.96f) 0f else phase,
+                                doorAccent = accentColor,
+                                bugColor = bugColor,
+                                cache = drawCache
+                            )
+                        } else {
+                            drawWinkingSmileyWithOneCupFrame(
+                                phase = phase,
+                                accent = accentColor,
+                                cupFill = cupFill,
+                                cache = drawCache
+                            )
+                        }
+                    }
                 }
             }
-        }
-    }
+    )
 }
 
 private fun DrawScope.drawBugExitingDoorFrame(
     phase: Float,
     doorAccent: Color,
-    bugColor: Color
+    bugColor: Color,
+    cache: ChangelogDoorIconDrawCache
 ) {
     val w = size.width
     val h = size.height
-    val strokeW = (w * 0.055f).coerceAtLeast(1.1f)
+    val strokeW = cache.strokeW
 
     // Small door on the right
     val doorLeft = w * 0.62f
@@ -124,7 +190,7 @@ private fun DrawScope.drawBugExitingDoorFrame(
         topLeft = Offset(doorLeft, doorTop),
         size = Size(doorW, doorH),
         cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
-        style = Stroke(width = strokeW)
+        style = cache.baseStroke
     )
     // Door knob
     drawCircle(
@@ -152,7 +218,7 @@ private fun DrawScope.drawBugExitingDoorFrame(
             color = bugColor.copy(alpha = bugAlpha),
             topLeft = Offset(bx - bugRadiusX, by - bugRadiusY),
             size = Size(bugRadiusX * 2f, bugRadiusY * 2f),
-            style = Stroke(width = strokeW)
+            style = cache.baseStroke
         )
         drawCircle(
             color = bugColor.copy(alpha = bugAlpha),
@@ -160,7 +226,7 @@ private fun DrawScope.drawBugExitingDoorFrame(
             center = Offset(bx, by - bugRadiusY - w * 0.03f)
         )
         val legColor = bugColor.copy(alpha = bugAlpha)
-        listOf(-0.55f, 0f, 0.55f).forEach { yFactor ->
+        for (yFactor in BUG_LEG_Y_FACTORS) {
             val ly = by + bugRadiusY * yFactor
             drawLine(
                 color = legColor,
@@ -183,11 +249,11 @@ private fun DrawScope.drawBugExitingDoorFrame(
 private fun DrawScope.drawWinkingSmileyWithOneCupFrame(
     phase: Float,
     accent: Color,
-    cupFill: Color
+    cupFill: Color,
+    cache: ChangelogDoorIconDrawCache
 ) {
     val w = size.width
     val h = size.height
-    val strokeW = (w * 0.055f).coerceAtLeast(1.1f)
 
     // Left: Friendly smiley
     val faceCx = w * 0.34f
@@ -202,7 +268,7 @@ private fun DrawScope.drawWinkingSmileyWithOneCupFrame(
         color = accent,
         radius = faceR,
         center = Offset(faceCx, faceCy),
-        style = Stroke(width = strokeW)
+        style = cache.baseStroke
     )
     // Left eye
     val eyeR = w * 0.036f
@@ -224,19 +290,10 @@ private fun DrawScope.drawWinkingSmileyWithOneCupFrame(
         size = Size(eyeR * 2f, eyeR * 2f * rightEyeScaleY)
     )
     // Warm smile
-    val smilePath = Path().apply {
-        moveTo(faceCx - faceR * 0.38f, faceCy + faceR * 0.24f)
-        quadraticTo(
-            faceCx,
-            faceCy + faceR * 0.58f,
-            faceCx + faceR * 0.38f,
-            faceCy + faceR * 0.24f
-        )
-    }
     drawPath(
-        path = smilePath,
+        path = cache.smilePath,
         color = accent,
-        style = Stroke(width = strokeW * 0.9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        style = cache.smileStroke
     )
 
     // Right: Strictly ONE coffee cup + gentle steam
@@ -255,35 +312,19 @@ private fun DrawScope.drawWinkingSmileyWithOneCupFrame(
         topLeft = Offset(cupLeft, cupTop),
         size = Size(cupW, cupH),
         cornerRadius = CornerRadius(w * 0.045f, w * 0.045f),
-        style = Stroke(width = strokeW * 0.95f)
+        style = cache.cupStroke
     )
     // Cup handle
-    val handlePath = Path().apply {
-        moveTo(cupLeft + cupW, cupTop + cupH * 0.24f)
-        cubicTo(
-            cupLeft + cupW + w * 0.09f,
-            cupTop + cupH * 0.24f,
-            cupLeft + cupW + w * 0.09f,
-            cupTop + cupH * 0.72f,
-            cupLeft + cupW,
-            cupTop + cupH * 0.72f
-        )
-    }
     drawPath(
-        path = handlePath,
+        path = cache.handlePath,
         color = accent,
-        style = Stroke(width = strokeW * 0.85f, cap = StrokeCap.Round)
+        style = cache.handleStroke
     )
     // Tiny steam line
     val steamAlpha = 0.55f + 0.35f * sin((phase * 2f * PI).toFloat())
-    val steamPath = Path().apply {
-        val sx = cupLeft + cupW * 0.5f
-        moveTo(sx, cupTop - h * 0.06f)
-        quadraticTo(sx + w * 0.045f, cupTop - h * 0.13f, sx, cupTop - h * 0.20f)
-    }
     drawPath(
-        path = steamPath,
+        path = cache.steamPath,
         color = accent.copy(alpha = steamAlpha.coerceIn(0.3f, 0.95f)),
-        style = Stroke(width = strokeW * 0.75f, cap = StrokeCap.Round)
+        style = cache.steamStroke
     )
 }

@@ -1,8 +1,10 @@
 package com.apkup.util
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.os.Build
 import java.io.File
 
@@ -20,6 +22,12 @@ internal data class ParsedPackageSigningInfo(
 	val currentSigners: Set<String>,
 	val historySigners: Set<String>,
 	val hasMultipleSigners: Boolean = false
+)
+
+internal data class SigningInfoSnapshot(
+	val apkContentsSigners: List<Signature>?,
+	val signingCertificateHistory: List<Signature>?,
+	val hasMultipleSigners: Boolean
 )
 
 object ApkSignatureVerifier {
@@ -254,9 +262,14 @@ object ApkSignatureVerifier {
 		info.getSignatureSha256().let(::normalizeHash).takeIf { it.isNotEmpty() && it != EMPTY_SHA256 }
 	}.getOrNull()
 
-	private fun getInstalledSigningPackageInfo(pm: PackageManager, packageName: String): PackageInfo? =
+	@SuppressLint("NewApi")
+	internal fun getInstalledSigningPackageInfo(
+		pm: PackageManager,
+		packageName: String,
+		sdkInt: Int = Build.VERSION.SDK_INT
+	): PackageInfo? =
 		try {
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
 				pm.getPackageInfo(
 					packageName,
 					PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
@@ -269,15 +282,20 @@ object ApkSignatureVerifier {
 			null
 		}
 
-	private fun getArchiveSigningPackageInfo(pm: PackageManager, archivePath: String): PackageInfo? =
+	@SuppressLint("NewApi")
+	internal fun getArchiveSigningPackageInfo(
+		pm: PackageManager,
+		archivePath: String,
+		sdkInt: Int = Build.VERSION.SDK_INT
+	): PackageInfo? =
 		runCatching {
 			@Suppress("DEPRECATION")
-			val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			val flags = if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
 				PackageManager.GET_SIGNING_CERTIFICATES
 			} else {
 				PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
 			}
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
 				pm.getPackageArchiveInfo(
 					archivePath,
 					PackageManager.PackageInfoFlags.of(flags.toLong())
@@ -288,15 +306,27 @@ object ApkSignatureVerifier {
 			}
 		}.getOrNull()
 
-	private fun extractSignerSets(info: PackageInfo): Triple<Set<String>, Set<String>, Boolean> {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-			val signing = info.signingInfo
+	internal fun extractSignerSets(
+		info: PackageInfo,
+		sdkInt: Int = Build.VERSION.SDK_INT,
+		signingInfoProvider: (PackageInfo) -> SigningInfoSnapshot? = { pkgInfo ->
+			pkgInfo.signingInfo?.let { signing ->
+				SigningInfoSnapshot(
+					apkContentsSigners = signing.apkContentsSigners?.toList(),
+					signingCertificateHistory = signing.signingCertificateHistory?.toList(),
+					hasMultipleSigners = signing.hasMultipleSigners()
+				)
+			}
+		}
+	): Triple<Set<String>, Set<String>, Boolean> {
+		if (sdkInt >= Build.VERSION_CODES.P) {
+			val signing = signingInfoProvider(info)
 			if (signing != null) {
 				val current = signing.apkContentsSigners
 					?.map { it.toByteArray().toSha256() }
 					?.toSet()
 					.orEmpty()
-				val history = if (signing.hasMultipleSigners()) {
+				val history = if (signing.hasMultipleSigners) {
 					emptySet()
 				} else {
 					signing.signingCertificateHistory
@@ -304,7 +334,7 @@ object ApkSignatureVerifier {
 						?.toSet()
 						.orEmpty()
 				}
-				return Triple(current, history, signing.hasMultipleSigners())
+				return Triple(current, history, signing.hasMultipleSigners)
 			}
 		}
 		@Suppress("DEPRECATION")

@@ -397,6 +397,24 @@ class GuidedInstallSetupAndErrorRecoveryTest {
             R.string.install_failure_guidance_play_integrity,
             resolveFailureGuidanceRes(InstallFailureReason.PLAY_INTEGRITY_PROTECTED)
         )
+        assertEquals(
+            listOf(InstallRecoveryAction.OPEN_INSTALLER_SETTINGS, InstallRecoveryAction.OPEN_IN_PLAY_STORE),
+            resolveDirectRecoveryActions(
+                InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED,
+                packageName = "com.example.playapp"
+            )
+        )
+        assertEquals(
+            listOf(InstallRecoveryAction.OPEN_INSTALLER_SETTINGS),
+            resolveDirectRecoveryActions(
+                InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED,
+                packageName = "invalid pkg"
+            )
+        )
+        assertEquals(
+            R.string.install_failure_guidance_play_origin_fallback,
+            resolveFailureGuidanceRes(InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED)
+        )
     }
 
     @Test
@@ -633,7 +651,7 @@ class GuidedInstallSetupAndErrorRecoveryTest {
     @Test
     fun `every non-generic InstallFailureReason maps to a dedicated guidance string resource`() {
         val allReasons = InstallFailureReason.entries
-        assertEquals(25, allReasons.size)
+        assertEquals(26, allReasons.size)
         assertEquals(
             R.string.install_failure_guidance_generic,
             resolveFailureGuidanceRes(InstallFailureReason.GENERIC)
@@ -654,7 +672,7 @@ class GuidedInstallSetupAndErrorRecoveryTest {
                 previous
             )
         }
-        assertEquals(24, specificResources.size)
+        assertEquals(25, specificResources.size)
     }
 
     @Test
