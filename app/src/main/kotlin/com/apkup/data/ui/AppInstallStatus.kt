@@ -59,8 +59,135 @@ enum class InstallRecoveryAction {
 
 data class OpenFailureDetailsRequest(
 	val packageName: String = "",
-	val updateId: Int = 0
+	val updateId: Int = 0,
+	val requestId: Long = 0L
 )
+
+sealed class OpenFailureDetailsOutcome {
+	data class OpenTarget(val failure: UpdateFailure) : OpenFailureDetailsOutcome()
+	data object OpenAll : OpenFailureDetailsOutcome()
+	data class MissingRequestedFailure(val packageName: String) : OpenFailureDetailsOutcome()
+}
+
+data class PersistedUpdateFailure(
+	val updateId: Int = 0,
+	val packageName: String? = null,
+	val appName: String? = null,
+	val sourceName: String? = null,
+	val reasonName: String? = null,
+	val userMessage: String? = null,
+	val technicalDetail: String? = null,
+	val conflictingPackageName: String? = null,
+	val isSaveOnly: Boolean = false,
+	val timestampMs: Long = 0L,
+	val retryCount: Int = 0,
+	val fallbackUrl: String? = null
+)
+
+internal object FailurePersistenceSanitizer {
+	private const val MAX_USER_MESSAGE_LENGTH = 500
+	private const val MAX_TECHNICAL_DETAIL_LENGTH = 400
+	private const val MAX_LABEL_LENGTH = 180
+	private const val MAX_FALLBACK_URL_LENGTH = 300
+
+	private val STACKTRACE_LINE_REGEX = Regex("""^\s*(?:at\s+[\w.$]+\(.*\)|\.\.\.\s*\d+\s+more)\s*$""")
+	private val PRIVATE_PATH_REGEX = Regex(
+		"""(?:/data/(?:user/\d+|data)|/storage/emulated/\d+|/sdcard)/[^\s,;)'"]+""",
+		RegexOption.IGNORE_CASE
+	)
+	private val AUTH_BEARER_REGEX = Regex(
+		"""(authorization\s*[:=]\s*bearer\s+)\S+""",
+		RegexOption.IGNORE_CASE
+	)
+	private val BEARER_TOKEN_REGEX = Regex(
+		"""(\bbearer\s+)[A-Za-z0-9._\-+/=]{8,}""",
+		RegexOption.IGNORE_CASE
+	)
+	private val QUERY_SECRET_REGEX = Regex(
+		"""([?&](?:token|key|api_key|apikey|access_token|auth|secret|signature|sig)=)[^&\s]+""",
+		RegexOption.IGNORE_CASE
+	)
+	private val KV_SECRET_REGEX = Regex(
+		"""\b(token|api_key|apikey|access_token|secret|password)\s*([:=])\s*\S+""",
+		RegexOption.IGNORE_CASE
+	)
+
+	fun sanitizeText(raw: String?, maxLength: Int): String? {
+		if (raw.isNullOrBlank()) return null
+		val filteredLines = raw
+			.lineSequence()
+			.map { it.trimEnd() }
+			.filter { line -> line.isNotBlank() && !STACKTRACE_LINE_REGEX.matches(line) }
+			.toList()
+		if (filteredLines.isEmpty()) return null
+		val joined = filteredLines.joinToString("\n")
+		val redacted = joined
+			.replace(PRIVATE_PATH_REGEX, "<private-path>")
+			.replace(AUTH_BEARER_REGEX, "$1<redacted>")
+			.replace(BEARER_TOKEN_REGEX, "$1<redacted>")
+			.replace(QUERY_SECRET_REGEX, "$1<redacted>")
+			.replace(KV_SECRET_REGEX, "$1$2<redacted>")
+			.trim()
+		return redacted.takeIf { it.isNotEmpty() }?.take(maxLength)
+	}
+
+	fun sanitizeFallbackUrl(raw: String?): String? {
+		val trimmed = raw?.trim().orEmpty()
+		if (trimmed.isEmpty() || !trimmed.startsWith("https://", ignoreCase = true)) return null
+		val withoutQuery = trimmed.substringBefore('?').substringBefore('#').trim()
+		return withoutQuery.takeIf { it.length > "https://".length }?.take(MAX_FALLBACK_URL_LENGTH)
+	}
+
+	fun sanitizeConflictingPackageName(raw: String?): String? {
+		val trimmed = raw?.trim().orEmpty()
+		return trimmed.takeIf { it.isNotEmpty() && ApkIntegrityVerifier.isValidPackageName(it) }
+	}
+
+	fun toPersisted(failure: UpdateFailure): PersistedUpdateFailure? {
+		val cleanPkg = failure.packageName.trim().take(MAX_LABEL_LENGTH)
+		if (cleanPkg.isEmpty() && failure.updateId == 0) return null
+		if (failure.timestampMs <= 0L) return null
+		return PersistedUpdateFailure(
+			updateId = failure.updateId,
+			packageName = cleanPkg,
+			appName = failure.appName.trim().take(MAX_LABEL_LENGTH),
+			sourceName = failure.sourceName.trim().take(MAX_LABEL_LENGTH),
+			reasonName = failure.reason.name,
+			userMessage = sanitizeText(failure.userMessage, MAX_USER_MESSAGE_LENGTH),
+			technicalDetail = sanitizeText(failure.technicalDetail, MAX_TECHNICAL_DETAIL_LENGTH),
+			conflictingPackageName = sanitizeConflictingPackageName(failure.conflictingPackageName),
+			isSaveOnly = failure.isSaveOnly,
+			timestampMs = failure.timestampMs,
+			retryCount = failure.retryCount.coerceAtLeast(0),
+			fallbackUrl = sanitizeFallbackUrl(failure.fallbackUrl)
+		)
+	}
+
+	fun fromPersisted(dto: PersistedUpdateFailure?): UpdateFailure? {
+		if (dto == null) return null
+		val cleanPkg = dto.packageName?.trim().orEmpty().take(MAX_LABEL_LENGTH)
+		val updateId = dto.updateId
+		if (cleanPkg.isEmpty() && updateId == 0) return null
+		if (dto.timestampMs <= 0L) return null
+		val reason = dto.reasonName?.trim()?.let { name ->
+			InstallFailureReason.entries.firstOrNull { it.name == name }
+		} ?: InstallFailureReason.GENERIC
+		return UpdateFailure(
+			updateId = updateId,
+			packageName = cleanPkg,
+			appName = dto.appName?.trim().orEmpty().take(MAX_LABEL_LENGTH),
+			sourceName = dto.sourceName?.trim().orEmpty().take(MAX_LABEL_LENGTH),
+			reason = reason,
+			userMessage = sanitizeText(dto.userMessage, MAX_USER_MESSAGE_LENGTH),
+			technicalDetail = sanitizeText(dto.technicalDetail, MAX_TECHNICAL_DETAIL_LENGTH),
+			conflictingPackageName = sanitizeConflictingPackageName(dto.conflictingPackageName),
+			isSaveOnly = dto.isSaveOnly,
+			timestampMs = dto.timestampMs,
+			retryCount = dto.retryCount.coerceAtLeast(0),
+			fallbackUrl = sanitizeFallbackUrl(dto.fallbackUrl)
+		)
+	}
+}
 
 data class AppInstallStatus(
 	val success: Boolean,
@@ -244,6 +371,50 @@ internal fun isUpdateFailed(update: AppUpdate, failures: Map<String, UpdateFailu
 	return failures.values.any { failure ->
 		failure.updateId != 0 &&
 			(failure.updateId == update.id || update.alternativeUpdates.any { it.id == failure.updateId })
+	}
+}
+
+internal fun resolveOpenFailureDetailsOutcome(
+	request: OpenFailureDetailsRequest,
+	failures: Map<String, UpdateFailure>
+): OpenFailureDetailsOutcome {
+	val requestedPackage = request.packageName.trim()
+	val hasSpecificTarget = requestedPackage.isNotEmpty() || request.updateId != 0
+	if (hasSpecificTarget) {
+		val targetFailure = failures.values.firstOrNull { failure ->
+			(requestedPackage.isNotEmpty() && failure.packageName == requestedPackage) ||
+				(request.updateId != 0 && failure.updateId == request.updateId)
+		}
+		return if (targetFailure != null) {
+			OpenFailureDetailsOutcome.OpenTarget(targetFailure)
+		} else {
+			OpenFailureDetailsOutcome.MissingRequestedFailure(packageName = requestedPackage)
+		}
+	}
+	return if (failures.isNotEmpty()) {
+		OpenFailureDetailsOutcome.OpenAll
+	} else {
+		OpenFailureDetailsOutcome.MissingRequestedFailure(packageName = "")
+	}
+}
+
+internal fun resolveAutomationFailureReason(
+	status: String,
+	message: String?
+): InstallFailureReason {
+	val normalizedStatus = status.trim().uppercase(java.util.Locale.ROOT)
+	val msg = message.orEmpty()
+	return when {
+		msg.contains("Play Integrity", ignoreCase = true) ||
+			msg.contains("Pairip", ignoreCase = true) -> InstallFailureReason.PLAY_INTEGRITY_PROTECTED
+		msg.contains("install unknown apps", ignoreCase = true) ||
+			msg.contains("REQUEST_INSTALL_PACKAGES", ignoreCase = true) ||
+			msg.contains("lacks permission", ignoreCase = true) -> InstallFailureReason.INSTALL_PERMISSION_REQUIRED
+		normalizedStatus == "INVALID_ARGUMENT" -> InstallFailureReason.INVALID_PACKAGE
+		normalizedStatus == "DENIED" -> InstallFailureReason.INSTALL_BLOCKED
+		normalizedStatus == "NOT_FOUND" -> InstallFailureReason.GENERIC
+		normalizedStatus == "BROWSER_REQUIRED" -> InstallFailureReason.GENERIC
+		else -> InstallFailureReason.GENERIC
 	}
 }
 

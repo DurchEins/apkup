@@ -404,7 +404,7 @@ class InstallFailureSnackbarAndClassificationTest {
     }
 
     @Test
-    fun `UpdatesViewModel sendInstallSnack attaches Details action and emits openFailureDetailsEvents on click`() = runBlocking {
+    fun `UpdatesViewModel sendInstallSnack attaches Details action and sets pendingOpenFailureDetailsRequest on click`() = runBlocking {
         val prefs = Prefs(InMemoryPrefsBackend())
         val installLog = InstallLog()
         val snackBar = SnackBar()
@@ -474,12 +474,9 @@ class InstallFailureSnackbarAndClassificationTest {
         val restoredUpdate = vm.state().value.updates().single()
         val updateId = restoredUpdate.id
 
-        // 1. Failure status -> Long ERROR TextSnack with Details action that emits OpenFailureDetailsRequest
+        // 1. Failure status -> Long ERROR TextSnack with Details action that sets pendingOpenFailureDetailsRequest
         val failSnackDeferred = async(start = CoroutineStart.UNDISPATCHED) {
             snackBar.flow().first() as TextSnack
-        }
-        val openEventDeferred = async(start = CoroutineStart.UNDISPATCHED) {
-            vm.openFailureDetailsEvents.first()
         }
 
         installLog.beginInstall(updateId)
@@ -501,12 +498,14 @@ class InstallFailureSnackbarAndClassificationTest {
         assertTrue(failSnack.message.contains(R.string.install_failure_timeout.toString()))
         assertNotNull(failSnack.onAction)
 
+        assertNull(vm.pendingOpenFailureDetailsRequest.value)
         failSnack.onAction!!.invoke()
-        val openEvent = withTimeout(2_000L) { openEventDeferred.await() }
-        assertEquals(
-            OpenFailureDetailsRequest(packageName = "org.thoughtcrime.securesms", updateId = updateId),
-            openEvent
-        )
+        val openRequest = vm.pendingOpenFailureDetailsRequest.value
+        assertNotNull(openRequest)
+        assertEquals("org.thoughtcrime.securesms", openRequest!!.packageName)
+        assertEquals(updateId, openRequest.updateId)
+        vm.consumePendingOpenFailureDetailsRequest(openRequest)
+        assertNull(vm.pendingOpenFailureDetailsRequest.value)
 
         // 2. When snack = false (e.g., SessionInstaller already posted snackbar), no duplicate snack is emitted
         val noDuplicate = withTimeoutOrNull(150L) {

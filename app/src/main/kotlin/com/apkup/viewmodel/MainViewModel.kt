@@ -492,11 +492,9 @@ class MainViewModel(
                 return
             }
             navigateTo(navController, Screen.Updates.route)
-            if (prefs.hasCompletedOnboarding.get()) {
-                updatesViewModel.requestOpenFailureDetails(
-                    packageName = verified.failurePackageName.orEmpty()
-                )
-            }
+            updatesViewModel.requestOpenFailureDetails(
+                packageName = verified.failurePackageName.orEmpty()
+            )
             return
         }
 

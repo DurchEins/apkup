@@ -1021,6 +1021,8 @@
     <string name="install_failure_wiki_action">Wiki help</string>
     <string name="install_failure_report_issue_action">Report on GitHub</string>
     <string name="install_failure_copied_snack">Error details copied</string>
+    <string name="install_failure_details_unavailable">Error details for this update are no longer available.</string>
+    <string name="install_failure_details_unavailable_for_package">Error details for %1$s are no longer available.</string>
     <string name="install_failure_show_card">Show in list</string>
     <string name="install_failure_retry">Retry</string>
     <string name="install_failure_retry_blocked">Retry anyway</string>
