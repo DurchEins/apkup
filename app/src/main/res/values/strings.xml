@@ -1222,4 +1222,25 @@
     <string name="a11y_error_banner_previous">Previous source error</string>
     <string name="a11y_error_banner_next">Next source error</string>
     <string name="apps_refresh_action">Refresh apps</string>
+    <string name="a11y_progress_loading">Loading</string>
+    <string name="a11y_progress_percent">Progress %1$d%%</string>
+    <string name="a11y_nav_checking_updates">Checking for updates</string>
+    <string name="a11y_scan_source_scanning">Scanning</string>
+    <string name="a11y_scan_source_completed">Completed, no updates found</string>
+    <string name="a11y_scan_source_updates_found">%1$d updates found</string>
+    <string name="a11y_scan_source_error">Error checking source</string>
+    <string name="a11y_scan_source_updates_and_error">%1$d updates found, source reported an error</string>
+    <string name="a11y_scan_tray_active">Checking %1$s</string>
+    <string name="a11y_scan_tray_completed">%1$d of %2$d sources completed, %3$d updates found</string>
+    <string name="a11y_scan_tray_failed">Source error: %1$s</string>
+    <string name="a11y_update_check_progress">Checking updates, %1$d%% complete</string>
+    <string name="a11y_update_check_progress_source">Checking %1$s, %2$d%% complete</string>
+    <string name="a11y_download_progress_milestone">Downloading %1$s, %2$d%%</string>
+    <string name="a11y_batch_progress_milestone">Batch update %1$d of %2$d, %3$d%%</string>
+    <string name="a11y_self_update_download_milestone">Downloading ApkUp update, %1$d%%</string>
+    <string name="a11y_self_update_failed">Update failed: %1$s. %2$s</string>
+    <string name="a11y_apps_filter_results">%1$d apps shown, sorted by %2$s</string>
+    <string name="a11y_link_repo_auto_detect_found">%1$d repository matches found</string>
+    <string name="a11y_shizuku_status_summary">Shizuku status: %1$s, %2$s, %3$s</string>
+    <string name="a11y_root_status_summary">Root status: %1$s. %2$s</string>
 </resources>

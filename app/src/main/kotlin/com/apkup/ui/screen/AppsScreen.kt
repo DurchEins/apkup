@@ -128,6 +128,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import com.apkup.ui.component.AutoResizeText
+import com.apkup.ui.component.StatusAnnouncementRegion
 import com.apkup.ui.component.installedAppsGridColumnCount
 import com.apkup.ui.component.rememberExpandedModalSheetState
 import com.apkup.util.Themer
@@ -775,6 +776,16 @@ fun AppsScreenSuccess(
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.spacedBy(8.dp)
 		) {
+			val filterResultAnnouncement = when {
+				isSelectionMode -> stringResource(R.string.updates_selected_count, selectedApps.size)
+				!filterState.isEmpty || searchQuery.isNotBlank() || state.apps.isNotEmpty() ->
+					stringResource(R.string.a11y_apps_filter_results, filteredApps.size, activeSortLabel)
+				else -> null
+			}
+			StatusAnnouncementRegion(
+				announcement = filterResultAnnouncement,
+				mode = LiveRegionMode.Polite
+			)
 			Text(
 				text = stringResource(R.string.apps_sort_count_label, filteredApps.size, activeSortLabel),
 				style = MaterialTheme.typography.labelMedium,

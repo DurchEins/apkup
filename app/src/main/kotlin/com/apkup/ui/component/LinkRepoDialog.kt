@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -459,6 +460,30 @@ internal fun LinkRepoSheetContent(
 
         // 10A (#67) Auto-detect section
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val autoDetectAnnouncement = when {
+                isAutoDetecting -> stringResource(R.string.link_repo_auto_detect_searching)
+                autoDetectResult != null -> {
+                    val warningMessages = autoDetectResult.warnings.map { warning ->
+                        when (warning.kind) {
+                            AutoDetectForgeWarningKind.RATE_LIMITED ->
+                                stringResource(R.string.link_repo_auto_detect_rate_limited, warning.forge.displayName)
+                            AutoDetectForgeWarningKind.NETWORK_OR_HTTP_ERROR ->
+                                stringResource(R.string.link_repo_auto_detect_forge_error, warning.forge.displayName)
+                        }
+                    }
+                    val resultSummary = if (autoDetectResult.candidates.isEmpty()) {
+                        stringResource(R.string.link_repo_auto_detect_empty)
+                    } else {
+                        stringResource(R.string.a11y_link_repo_auto_detect_found, autoDetectResult.candidates.size)
+                    }
+                    (warningMessages + resultSummary).joinToString(". ")
+                }
+                else -> null
+            }
+            StatusAnnouncementRegion(
+                announcement = autoDetectAnnouncement,
+                mode = LiveRegionMode.Polite
+            )
             if (isAutoDetecting) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),

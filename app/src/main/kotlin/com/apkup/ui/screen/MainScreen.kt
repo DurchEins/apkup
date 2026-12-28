@@ -100,10 +100,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -1477,8 +1479,14 @@ fun AccessibleDockedBottomBar(
                                         )
                                     }
                                 } else if (isLiveChecking) {
+                                    val checkingUpdatesCd = stringResource(R.string.a11y_nav_checking_updates)
                                     CircularProgressIndicator(
-                                        modifier = Modifier.size(14.dp),
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clearAndSetSemantics {
+                                                contentDescription = checkingUpdatesCd
+                                                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                                            },
                                         strokeWidth = 2.dp,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -1688,8 +1696,14 @@ private fun NavigationBadgeBox(
                     }
                 }
             } else if (isLoadingUpdates) {
+                val checkingUpdatesCd = stringResource(R.string.a11y_nav_checking_updates)
                 CircularProgressIndicator(
-                    modifier = Modifier.size(10.dp),
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clearAndSetSemantics {
+                            contentDescription = checkingUpdatesCd
+                            progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                        },
                     strokeWidth = 1.5.dp,
                     color = MaterialTheme.colorScheme.primary
                 )

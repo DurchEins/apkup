@@ -219,6 +219,7 @@ import com.apkup.data.fdroid.FDroidRepoValidationException
 import com.apkup.data.obtainium.ObtainiumImportPreview
 import com.apkup.data.ui.AppsUiState
 import com.apkup.R
+import com.apkup.ui.component.StatusAnnouncementRegion
 import com.apkup.ui.theme.ApkUpTheme
 import com.apkup.ui.theme.THEME_ACCESSIBILITY
 import com.apkup.data.selfupdate.SelfUpdateState
@@ -5223,6 +5224,19 @@ private fun ApiTokenBottomSheet(
 					}
 
 					val currentResult = validationResult
+					val tokenStatusAnnouncement: Pair<String?, LiveRegionMode> = when {
+						isVerifying || isSaving ->
+							stringResource(R.string.token_validation_checking) to LiveRegionMode.Polite
+						currentResult is TokenValidationResult.Invalid ->
+							formatValidationMessage(currentResult) to LiveRegionMode.Assertive
+						currentResult != null ->
+							formatValidationMessage(currentResult) to LiveRegionMode.Polite
+						else -> null to LiveRegionMode.Polite
+					}
+					StatusAnnouncementRegion(
+						announcement = tokenStatusAnnouncement.first,
+						mode = tokenStatusAnnouncement.second
+					)
 					if (currentResult != null) {
 						val bannerBg = when (currentResult) {
 							is TokenValidationResult.Valid -> MaterialTheme.colorScheme.primaryContainer
@@ -5240,9 +5254,7 @@ private fun ApiTokenBottomSheet(
 							is TokenValidationResult.Error -> Icons.Default.Info
 						}
 						Surface(
-							modifier = Modifier
-								.fillMaxWidth()
-								.semantics { liveRegion = LiveRegionMode.Polite },
+							modifier = Modifier.fillMaxWidth(),
 							shape = RoundedCornerShape(14.dp),
 							color = bannerBg
 						) {
@@ -5447,15 +5459,37 @@ private fun ShizukuSetupBottomSheet(
 			}
 
 			// Step 1: Shizuku App installed
+			val shizukuStep1Status = stringResource(
+				if (status.isInstalled) R.string.shizuku_status_installed else R.string.shizuku_status_not_installed
+			)
+			val shizukuStep2Status = stringResource(
+				if (status.isBinderRunning) R.string.shizuku_status_running else R.string.shizuku_status_not_running
+			)
+			val shizukuStep3Status = stringResource(
+				if (status.isPermissionGranted) R.string.shizuku_status_granted else R.string.shizuku_status_missing_permission
+			)
+			val shizukuSummaryText = stringResource(
+				R.string.a11y_shizuku_status_summary,
+				shizukuStep1Status,
+				shizukuStep2Status,
+				shizukuStep3Status
+			)
+			val shizukuAnnouncement = if (showRecheckedFeedback) {
+				"${stringResource(R.string.shizuku_setup_rechecked_feedback)}. $shizukuSummaryText"
+			} else {
+				shizukuSummaryText
+			}
+			StatusAnnouncementRegion(
+				announcement = shizukuAnnouncement,
+				mode = LiveRegionMode.Polite
+			)
 			ShizukuStepCard(
 				stepNumber = 1,
 				title = stringResource(R.string.shizuku_step1_title),
 				description = stringResource(
 					if (status.isInstalled) R.string.shizuku_step1_desc_ok else R.string.shizuku_step1_desc_missing
 				),
-				statusBadgeText = stringResource(
-					if (status.isInstalled) R.string.shizuku_status_installed else R.string.shizuku_status_not_installed
-				),
+				statusBadgeText = shizukuStep1Status,
 				isCompleted = status.isInstalled,
 				actionLabel = if (!status.isInstalled) stringResource(R.string.shizuku_step1_action) else null,
 				onActionClick = onOpenPlayStore
@@ -5468,9 +5502,7 @@ private fun ShizukuSetupBottomSheet(
 				description = stringResource(
 					if (status.isBinderRunning) R.string.shizuku_step2_desc_ok else R.string.shizuku_step2_desc_missing
 				),
-				statusBadgeText = stringResource(
-					if (status.isBinderRunning) R.string.shizuku_status_running else R.string.shizuku_status_not_running
-				),
+				statusBadgeText = shizukuStep2Status,
 				isCompleted = status.isBinderRunning,
 				actionLabel = if (status.isInstalled && !status.isBinderRunning) {
 					stringResource(R.string.shizuku_step2_action)
@@ -5489,9 +5521,7 @@ private fun ShizukuSetupBottomSheet(
 						else -> R.string.shizuku_step3_desc_missing
 					}
 				),
-				statusBadgeText = stringResource(
-					if (status.isPermissionGranted) R.string.shizuku_status_granted else R.string.shizuku_status_missing_permission
-				),
+				statusBadgeText = shizukuStep3Status,
 				isCompleted = status.isPermissionGranted,
 				actionLabel = if (status.isBinderRunning && !status.isPermissionGranted) {
 					stringResource(R.string.shizuku_step3_action)
@@ -5621,6 +5651,16 @@ private fun RootSetupBottomSheet(
 			)
 
 			val isGranted = effectiveRootAvailable == true
+			val rootSummaryText = stringResource(R.string.a11y_root_status_summary, statusTitle, statusDesc)
+			val rootAnnouncement = if (showRecheckedFeedback) {
+				"${stringResource(R.string.shizuku_setup_rechecked_feedback)}. $rootSummaryText"
+			} else {
+				rootSummaryText
+			}
+			StatusAnnouncementRegion(
+				announcement = rootAnnouncement,
+				mode = LiveRegionMode.Polite
+			)
 			Surface(
 				modifier = Modifier.fillMaxWidth(),
 				shape = RoundedCornerShape(20.dp),

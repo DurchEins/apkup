@@ -5,6 +5,10 @@ import androidx.compose.ui.graphics.Color
 import com.apkup.data.snack.TextSnack
 import com.apkup.data.ui.cleanChangelogSpeechText
 import com.apkup.data.ui.cleanChangelogText
+import com.apkup.ui.component.ProgressAnnouncementThrottler
+import com.apkup.ui.component.ScanSourceStatus
+import com.apkup.ui.component.formatProgressMilestoneText
+import com.apkup.ui.component.formatScanTrayAnnouncement
 import com.apkup.ui.theme.A11yDarkColors
 import com.apkup.ui.theme.A11yDarkExtendedColors
 import com.apkup.ui.theme.A11yLightColors
@@ -1477,6 +1481,147 @@ class AccessibilityAuditTest {
     }
 
     @Test
+    fun `ProgressAnnouncementThrottler throttles continuous progress streams to 0 25 50 75 100 milestones and phase changes`() {
+        val throttler = ProgressAnnouncementThrottler()
+        val emitted = mutableListOf<String>()
+
+        for (pct in 0..100) {
+            throttler.announceProgress(percent = pct, phase = "download") { milestone ->
+                "Downloading $milestone%"
+            }?.let(emitted::add)
+        }
+
+        assertEquals(
+            listOf(
+                "Downloading 0%",
+                "Downloading 25%",
+                "Downloading 50%",
+                "Downloading 75%",
+                "Downloading 100%"
+            ),
+            emitted
+        )
+
+        // Duplicate 100% or backwards jitter within the same phase must not re-fire
+        assertEquals(null, throttler.announceProgress(100, "download") { "Downloading $it%" })
+        assertEquals(null, throttler.announceProgress(98, "download") { "Downloading $it%" })
+
+        // Discrete phase transition fires immediately and allows milestone progression again
+        assertEquals(
+            "Installing 0%",
+            throttler.announceProgress(10, "install") { "Installing $it%" }
+        )
+        assertEquals(
+            "Installing 50%",
+            throttler.announceProgress(62, "install") { "Installing $it%" }
+        )
+
+        // Out-of-range percentages clamp cleanly
+        throttler.reset()
+        assertEquals(0, throttler.resolveMilestone(-15))
+        assertEquals(100, throttler.resolveMilestone(145))
+
+        // announceStatus deduplicates consecutive identical messages and ignores blanks
+        assertEquals(null, throttler.announceStatus("   "))
+        assertEquals("3 updates found", throttler.announceStatus("3 updates found"))
+        assertEquals(null, throttler.announceStatus("3 updates found"))
+        assertEquals("4 updates found", throttler.announceStatus("4 updates found"))
+    }
+
+    @Test
+    fun `Status text formatting helpers produce concise speech output for scan tray and progress milestones`() {
+        val statuses = listOf(
+            ScanSourceStatus(name = "GitHub", isScanning = true, updateCount = 0, isError = false),
+            ScanSourceStatus(name = "F-Droid", isScanning = false, updateCount = 2, isError = false),
+            ScanSourceStatus(name = "APKMirror", isScanning = false, updateCount = 0, isError = true)
+        )
+
+        val summary = formatScanTrayAnnouncement(
+            statuses = statuses,
+            activeLabel = { "Checking $it" },
+            completedLabel = { completed, total, updates -> "$completed of $total sources completed, $updates updates found" },
+            failedLabel = { "Source error: $it" }
+        )
+
+        assertEquals(
+            "Checking GitHub. Source error: APKMirror. 1 of 3 sources completed, 2 updates found",
+            summary
+        )
+        assertEquals(
+            null,
+            formatScanTrayAnnouncement(
+                statuses = emptyList(),
+                activeLabel = { it },
+                completedLabel = { _, _, _ -> "" },
+                failedLabel = { it }
+            )
+        )
+
+        assertEquals(
+            "Checking updates, 50%, GitHub",
+            formatProgressMilestoneText(50, "Checking updates", "GitHub")
+        )
+        assertEquals(
+            "Downloading 75%",
+            formatProgressMilestoneText(75, "Downloading 75%")
+        )
+    }
+
+    @Test
+    fun `All new live region and progress EN and DE string keys exist with matching format placeholders`() {
+        val requiredEnDeKeys = mapOf(
+            "a11y_progress_loading" to emptyList(),
+            "a11y_progress_percent" to listOf("%1\$d"),
+            "a11y_nav_checking_updates" to emptyList(),
+            "a11y_scan_source_scanning" to emptyList(),
+            "a11y_scan_source_completed" to emptyList(),
+            "a11y_scan_source_updates_found" to listOf("%1\$d"),
+            "a11y_scan_source_error" to emptyList(),
+            "a11y_scan_source_updates_and_error" to listOf("%1\$d"),
+            "a11y_scan_tray_active" to listOf("%1\$s"),
+            "a11y_scan_tray_completed" to listOf("%1\$d", "%2\$d", "%3\$d"),
+            "a11y_scan_tray_failed" to listOf("%1\$s"),
+            "a11y_update_check_progress" to listOf("%1\$d"),
+            "a11y_update_check_progress_source" to listOf("%1\$s", "%2\$d"),
+            "a11y_download_progress_milestone" to listOf("%1\$s", "%2\$d"),
+            "a11y_batch_progress_milestone" to listOf("%1\$d", "%2\$d", "%3\$d"),
+            "a11y_self_update_download_milestone" to listOf("%1\$d"),
+            "a11y_self_update_failed" to listOf("%1\$s", "%2\$s"),
+            "a11y_apps_filter_results" to listOf("%1\$d", "%2\$s"),
+            "a11y_link_repo_auto_detect_found" to listOf("%1\$d"),
+            "a11y_shizuku_status_summary" to listOf("%1\$s", "%2\$s", "%3\$s"),
+            "a11y_root_status_summary" to listOf("%1\$s", "%2\$s")
+        )
+
+        val resRoot = locateResRoot()
+        val factory = DocumentBuilderFactory.newInstance()
+
+        for (dirName in listOf("values", "values-de")) {
+            val stringsFile = File(resRoot, "$dirName/strings.xml")
+            assertTrue("Missing $dirName/strings.xml", stringsFile.isFile)
+            val doc = factory.newDocumentBuilder().parse(stringsFile)
+            val nodes = doc.getElementsByTagName("string")
+            val valuesByName = mutableMapOf<String, String>()
+            for (i in 0 until nodes.length) {
+                val el = nodes.item(i)
+                val key = el.attributes?.getNamedItem("name")?.nodeValue ?: continue
+                valuesByName[key] = el.textContent.orEmpty().trim()
+            }
+
+            for ((key, placeholders) in requiredEnDeKeys) {
+                val value = valuesByName[key]
+                assertTrue("Missing key '$key' in $dirName/strings.xml", !value.isNullOrBlank())
+                for (placeholder in placeholders) {
+                    assertTrue(
+                        "Key '$key' in $dirName/strings.xml must contain placeholder '$placeholder', got: '$value'",
+                        value!!.contains(placeholder)
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun `NewlyUpdatedPulseDot uses theme warning tokens, accessible text badge, and localized semantics across all 34 locales`() {
         val appsScreenSource = File(locateKotlinMainRoot(), "com/apkup/ui/screen/AppsScreen.kt").readText()
         val fnStart = appsScreenSource.indexOf("fun NewlyUpdatedPulseDot(")
@@ -1534,6 +1679,29 @@ class AccessibilityAuditTest {
                 !badgeText.isNullOrBlank()
             )
         }
+    }
+
+    @Test
+    fun `Custom progress indicators and MultiSourceScanTray expose progressBarRangeInfo, stateDescription, and liveRegion`() {
+        val designComponents = File(locateKotlinRoot(), "com/apkup/ui/component/DesignComponents.kt").readText()
+        assertTrue(
+            "ApkUpWavyLinearProgressIndicator must set progressBarRangeInfo",
+            designComponents.contains("progressBarRangeInfo = if (progress != null)")
+        )
+        assertTrue(
+            "ApkUpExpressiveLoadingIndicator must set ProgressBarRangeInfo.Indeterminate",
+            designComponents.contains("progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate")
+        )
+
+        val scanTray = File(locateKotlinRoot(), "com/apkup/ui/component/MultiSourceScanTray.kt").readText()
+        assertTrue(
+            "MultiSourceScanTray must set stateDescription for source states",
+            scanTray.contains("stateDescription = itemStateDesc")
+        )
+        assertTrue(
+            "MultiSourceScanTray must emit StatusAnnouncementRegion for summarized scan updates",
+            scanTray.contains("StatusAnnouncementRegion(")
+        )
     }
 
     @Test
