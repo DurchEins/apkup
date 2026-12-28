@@ -728,6 +728,7 @@
     <string name="apps_peek_signature">Signatur-SHA-256</string>
     <string name="apps_peek_last_updated">Zuletzt aktualisiert</string>
     <string name="apps_fingerprint_copied">Fingerabdruck kopiert</string>
+    <string name="apps_fingerprint_copy_action">SHA-256-Fingerabdruck kopieren</string>
     <string name="apps_newly_updated_badge">Kürzlich aktualisiert</string>
     <string name="updates_more_actions_cd">Weitere Update-Aktionen</string>
     <string name="a11y_state_expanded">Aufgeklappt</string>
@@ -1113,6 +1114,7 @@
     <string name="settings_agent_automation_install_desc">Erlaubt Assistenten oder Automatisierungs-Regeln, verfügbare App-Updates einzureihen.</string>
     <string name="settings_agent_automation_security_note">Jedes per Assistent oder Regel angestoßene Update durchläuft weiterhin die vollständige Prüfsummen- und Signaturprüfung von ApkUp. Beim Import eines Backups werden diese Schalter immer aus Sicherheitsgründen zurückgesetzt.</string>
     <string name="settings_agent_automation_permission_label">Automatisierungs-Laufzeitberechtigung (dangerous)</string>
+    <string name="settings_agent_automation_permission_copy_action">Automatisierungs-Berechtigung kopieren</string>
     <string name="settings_agent_automation_permission_hint">Android erteilt diese Berechtigung nicht automatisch bei der Installation. Automatisierungs-Apps müssen sie zur Laufzeit anfordern oder per adb shell pm grant &lt;Paket&gt; %1$s erhalten.</string>
     <string name="settings_agent_automation_permission_copied">Berechtigungsname kopiert: %1$s</string>
     <string name="fdroid_repo_error_invalid_url">Ungültige HTTPS-Repository-URL</string>
