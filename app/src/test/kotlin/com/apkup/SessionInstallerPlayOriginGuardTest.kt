@@ -36,6 +36,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -577,7 +578,9 @@ class SessionInstallerPlayOriginGuardTest {
             "Standard installer must NOT be called without explicit bypassPairipGuard",
             standardInstallerCalls.isEmpty()
         )
-        val tracked = coordinator.failedUpdatesFlow.value["com.play.protected"]
+        val tracked = withTimeout(5_000L) {
+            coordinator.failedUpdatesFlow.first { it.containsKey("com.play.protected") }["com.play.protected"]
+        }
         assertNotNull("Blocked Play-Origin fallback must be recorded as failure", tracked)
         assertEquals(InstallFailureReason.PLAY_INTEGRITY_PROTECTED, tracked!!.failure.reason)
 
