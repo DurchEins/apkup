@@ -8,7 +8,14 @@ import com.apkup.data.ui.AppUpdate
 import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.InstallOrigin
+import com.apkup.data.ui.InstallRecoveryAction
 import com.apkup.data.ui.Link
+import com.apkup.data.ui.UpdateFailure
+import com.apkup.data.ui.resolveDirectRecoveryActions
+import com.apkup.data.ui.resolveFailureGuidanceRes
+import com.apkup.data.ui.resolveWikiUrlForInstallFailure
+import com.apkup.data.ui.shouldShowReportIssueButton
+import com.apkup.viewmodel.resolveInstallFailureSnackMessageRes
 import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.ApkMirrorResolver
@@ -244,9 +251,13 @@ class SessionInstallerPlayOriginGuardTest {
         assertEquals(1, shizuku.executeCalls)
         assertEquals("PackageInstaller must NOT be called", 0, standardInstallerCalls.get())
         assertTrue("Generic Shizuku fallback notice must be suppressed", fallbackNotices.isEmpty())
-        assertEquals(InstallFailureReason.PLAY_INTEGRITY_PROTECTED, emittedStatus?.failureReason)
+        assertEquals(InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED, emittedStatus?.failureReason)
         assertEquals("com.ai.venice", emittedStatus?.packageName)
         assertFalse(emittedStatus?.success ?: true)
+        assertFalse(
+            "Fallback user message must not misdiagnose as Pairip",
+            emittedStatus?.userMessage.orEmpty().contains("Pairip", ignoreCase = true)
+        )
     }
 
     @Test
@@ -289,8 +300,12 @@ class SessionInstallerPlayOriginGuardTest {
         assertFalse("installParts must abort when Root falls back for Play Store app", result)
         assertEquals("PackageInstaller must NOT be called", 0, standardInstallerCalls.get())
         assertTrue("Generic Root fallback notice must be suppressed", fallbackNotices.isEmpty())
-        assertEquals(InstallFailureReason.PLAY_INTEGRITY_PROTECTED, emittedStatus?.failureReason)
+        assertEquals(InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED, emittedStatus?.failureReason)
         assertEquals("ai.x.grok", emittedStatus?.packageName)
+        assertFalse(
+            "Fallback user message must not misdiagnose as Pairip",
+            emittedStatus?.userMessage.orEmpty().contains("Pairip", ignoreCase = true)
+        )
     }
 
     @Test
@@ -582,7 +597,8 @@ class SessionInstallerPlayOriginGuardTest {
             coordinator.failedUpdatesFlow.first { it.containsKey("com.play.protected") }["com.play.protected"]
         }
         assertNotNull("Blocked Play-Origin fallback must be recorded as failure", tracked)
-        assertEquals(InstallFailureReason.PLAY_INTEGRITY_PROTECTED, tracked!!.failure.reason)
+        assertEquals(InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED, tracked!!.failure.reason)
+        assertTrue("PLAY_ORIGIN_FALLBACK_BLOCKED must be retryable in batch", tracked.retryableInBatch)
 
         // 2) Explicit user confirmation via enqueue(..., bypassPairipGuard = true) -> forwarded to installParts
         val confirmedUpdate = sampleUpdate(
@@ -596,5 +612,93 @@ class SessionInstallerPlayOriginGuardTest {
 
         assertEquals(listOf("com.play.confirmed"), standardInstallerCalls)
         assertNull(coordinator.failedUpdatesFlow.value["com.play.confirmed"])
+    }
+
+    @Test
+    fun `PLAY_ORIGIN_FALLBACK_BLOCKED is separated from PLAY_INTEGRITY_PROTECTED with batch retry, Shizuku wiki, and direct recovery actions`() {
+        val fallbackFailure = UpdateFailure(
+            updateId = 1001,
+            packageName = "com.example.playapp",
+            appName = "Play App",
+            sourceName = "APKMirror",
+            reason = InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED,
+            userMessage = "Blocked standard installer fallback",
+            technicalDetail = "Shizuku offline",
+            retryCount = 3
+        )
+        val pairipFailure = fallbackFailure.copy(
+            updateId = 1002,
+            reason = InstallFailureReason.PLAY_INTEGRITY_PROTECTED
+        )
+
+        // Batch retryability & permanent security error classification
+        assertFalse(fallbackFailure.isPermanentSecurityError)
+        assertTrue(
+            "PLAY_ORIGIN_FALLBACK_BLOCKED must allow batch retry after Shizuku/Root restart",
+            fallbackFailure.isRetryableInBatch
+        )
+        assertFalse(
+            "Real Pairip (PLAY_INTEGRITY_PROTECTED) must remain non-retryable in batch",
+            pairipFailure.isRetryableInBatch
+        )
+
+        // Wiki URL & report issue suppression
+        assertEquals(
+            "https://github.com/DurchEins/apkup/wiki/Shizuku-&-Background-Installation",
+            resolveWikiUrlForInstallFailure(fallbackFailure)
+        )
+        assertNull(resolveWikiUrlForInstallFailure(pairipFailure))
+        assertFalse(
+            "PLAY_ORIGIN_FALLBACK_BLOCKED must not show report issue button",
+            shouldShowReportIssueButton(fallbackFailure)
+        )
+        assertFalse(shouldShowReportIssueButton(pairipFailure))
+
+        // Direct recovery actions
+        assertEquals(
+            listOf(
+                InstallRecoveryAction.OPEN_INSTALLER_SETTINGS,
+                InstallRecoveryAction.OPEN_IN_PLAY_STORE
+            ),
+            resolveDirectRecoveryActions(
+                reason = InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED,
+                packageName = "com.example.playapp"
+            )
+        )
+        assertEquals(
+            listOf(InstallRecoveryAction.OPEN_INSTALLER_SETTINGS),
+            resolveDirectRecoveryActions(
+                reason = InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED,
+                packageName = "invalid pkg"
+            )
+        )
+        assertEquals(
+            listOf(
+                InstallRecoveryAction.OPEN_IN_PLAY_STORE,
+                InstallRecoveryAction.IGNORE_APP
+            ),
+            resolveDirectRecoveryActions(
+                reason = InstallFailureReason.PLAY_INTEGRITY_PROTECTED,
+                packageName = "com.example.playapp"
+            )
+        )
+
+        // Dedicated guidance & snackbar resources
+        assertEquals(
+            R.string.install_failure_guidance_play_origin_fallback,
+            resolveFailureGuidanceRes(InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED)
+        )
+        assertEquals(
+            R.string.install_failure_guidance_play_integrity,
+            resolveFailureGuidanceRes(InstallFailureReason.PLAY_INTEGRITY_PROTECTED)
+        )
+        assertEquals(
+            R.string.install_failure_play_origin_fallback_blocked,
+            resolveInstallFailureSnackMessageRes(InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED)
+        )
+        assertEquals(
+            R.string.install_failure_play_integrity_protected,
+            resolveInstallFailureSnackMessageRes(InstallFailureReason.PLAY_INTEGRITY_PROTECTED)
+        )
     }
 }

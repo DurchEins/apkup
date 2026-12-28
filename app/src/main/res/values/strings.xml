@@ -1159,6 +1159,8 @@
     <string name="dialog_root_offline_open_settings">Open settings</string>
     <string name="install_failure_play_integrity_protected">%1$s uses Google Play Integrity Protection (Pairip) and was blocked to prevent a Play Store lock. Update it via Google Play Store.</string>
     <string name="install_failure_reason_play_integrity">Google Play Integrity Protection (Pairip)</string>
+    <string name="install_failure_play_origin_fallback_blocked">Blocked standard installer fallback for %1$s because Shizuku or Root is currently unavailable. Restart Shizuku/Root to protect its Play Store origin, or update via Google Play Store.</string>
+    <string name="install_failure_reason_play_origin_fallback">Shizuku/Root unavailable (Play Store origin protected)</string>
     <string name="notification_auto_update_pairip_only_title">Google Play update required</string>
     <string name="notification_auto_update_pairip_only_desc">%1$d app(s) skipped due to Google Play Integrity protection (Pairip).</string>
     <string name="notification_auto_update_partial_pairip_desc">%1$d updated • %2$d require Google Play</string>
@@ -1195,6 +1197,7 @@
     <string name="install_failure_guidance_confirmation_failed">Android could not open the installation confirmation dialog. Open App Info to check permissions and notifications, or retry while ApkUp is in the foreground.</string>
     <string name="install_failure_guidance_generic">The update could not be completed. Check the technical details or try again.</string>
     <string name="install_failure_action_install_settings">Install settings</string>
+    <string name="install_failure_action_installer_settings">Installer settings</string>
     <string name="install_failure_action_app_info">App Info</string>
     <string name="install_failure_action_storage_settings">Storage settings</string>
     <string name="install_failure_action_network_settings">Network settings</string>
@@ -1204,6 +1207,7 @@
     <string name="install_failure_action_open_play_store">Open in Play Store</string>
     <string name="install_failure_action_ignore_app">Ignore app</string>
     <string name="install_failure_guidance_play_integrity">This app uses Google Play Integrity Protection (Pairip) and cannot be safely updated outside the Play Store. Open it in Google Play to update, or ignore it in ApkUp.</string>
+    <string name="install_failure_guidance_play_origin_fallback">Shizuku or Root is configured in Settings but was not ready, so ApkUp blocked the standard Android installer to protect this app\'s Google Play Store origin. Open Installer settings to restart or check Shizuku/Root and tap Retry, or update via Google Play Store.</string>
     <string name="install_failure_reason_apkmirror_cloudflare">Cloudflare protection (APKMirror)</string>
     <string name="install_failure_apkmirror_cloudflare">%1$s requires a browser security check on APKMirror — tap Error details to open in browser.</string>
     <string name="install_failure_guidance_apkmirror_cloudflare">APKMirror requires an interactive Cloudflare verification for this app and no alternative source offered this update. Tap “Open in browser” to complete the check and download the APK manually, or enable another update source such as Google Play.</string>
