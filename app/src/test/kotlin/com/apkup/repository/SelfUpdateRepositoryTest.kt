@@ -1036,4 +1036,256 @@ class SelfUpdateRepositoryTest {
             (x86Outcome as SelfUpdateRepository.WebFallbackOutcome.UpdateAvailable).info.downloadUrl
         )
     }
+
+    @Test
+    fun `parseVersion and isNewerVersion support 4-segment and arbitrary-length versions`() {
+        val parsed = repo.parseVersion("v1.2.3.4-beta.2 (42)")
+        assertEquals(listOf(1L, 2L, 3L, 4L), parsed.segments)
+        assertEquals(1, parsed.major)
+        assertEquals(2, parsed.minor)
+        assertEquals(3, parsed.patch)
+        assertEquals("beta.2", parsed.preRelease)
+        assertEquals(42, parsed.buildNumber)
+
+        assertTrue(repo.isNewerVersion("1.2.3.3", "1.2.3.4"))
+        assertFalse(repo.isNewerVersion("1.2.3.4", "1.2.3.3"))
+        assertFalse(repo.isNewerVersion("1.2.3.4", "1.2.3.4"))
+        assertTrue(repo.isNewerVersion("1.2.3", "1.2.3.1"))
+        assertFalse(repo.isNewerVersion("1.2.3.1", "1.2.3"))
+        assertFalse(repo.isNewerVersion("1.2.3.0", "1.2.3"))
+        assertFalse(repo.isNewerVersion("1.2.3", "1.2.3.0"))
+        assertTrue(repo.isNewerVersion("1.2.3.4.0", "1.2.3.4.1"))
+        assertTrue(repo.isNewerVersion("1.2.3.4-beta.1", "1.2.3.4"))
+        assertTrue(repo.isNewerVersion("1.2.3.4 (10)", "1.2.3.4 (11)"))
+    }
+
+    @Test
+    fun `parseReleasesPayload rejects primitive JSON values and malformed HTML with IOException`() {
+        val invalidPayloads = listOf(
+            "\"just a string\"",
+            "12345",
+            "true",
+            "null",
+            "<html><body>Captive Portal</body></html>",
+            ""
+        )
+        for (payload in invalidPayloads) {
+            val result = runCatching { repo.parseReleasesPayload(payload) }
+            assertTrue(
+                "Expected IOException for payload '$payload', got $result",
+                result.exceptionOrNull() is java.io.IOException
+            )
+        }
+    }
+
+    @Test
+    fun `corrupt HTTP 200 response with ETag does not overwrite valid cache and subsequent 403 and 429 serve intact cache`() = runBlocking {
+        val cacheDir = tempFolder.newFolder("corrupt_200_cache")
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val step = AtomicInteger(0)
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                when (step.incrementAndGet()) {
+                    1 -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .header("ETag", "\"etag-good\"")
+                        .body(singleReleaseJson("v1.55.0").toResponseBody("application/json".toMediaType()))
+                        .build()
+                    2 -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .header("ETag", "\"etag-bad-html\"")
+                        .body("<html>Captive Portal</html>".toResponseBody("text/html".toMediaType()))
+                        .build()
+                    3 -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .header("ETag", "\"etag-bad-primitive\"")
+                        .body("\"rate limited\"".toResponseBody("application/json".toMediaType()))
+                        .build()
+                    4 -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(403)
+                        .message("Forbidden")
+                        .body("{}".toResponseBody("application/json".toMediaType()))
+                        .build()
+                    else -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(429)
+                        .message("Too Many Requests")
+                        .body("{}".toResponseBody("application/json".toMediaType()))
+                        .build()
+                }
+            })
+            .build()
+
+        val testRepo = SelfUpdateRepository(
+            okHttpClient = client,
+            gson = Gson(),
+            releasesEndpointUrl = SelfUpdateRepository.GITHUB_RELEASES_LIST_URL,
+            prefs = prefs,
+            webLatestReleaseUrl = "",
+            cacheDirectory = cacheDir
+        )
+
+        // 1. Prime cache with valid HTTP 200 + ETag
+        val initial = testRepo.checkForUpdate("1.50.0").getOrThrow()
+        assertEquals("1.55.0", initial?.versionName)
+        assertEquals("\"etag-good\"", prefs.selfUpdateReleasesEtag.get())
+
+        // 2. Corrupt HTML HTTP 200 with ETag must fail and preserve the valid cache
+        val htmlResult = testRepo.checkForUpdate("1.50.0")
+        assertTrue("Expected failure on HTML 200 payload", htmlResult.isFailure)
+        assertEquals("\"etag-good\"", prefs.selfUpdateReleasesEtag.get())
+
+        // 3. Corrupt JSON primitive HTTP 200 with ETag must fail and preserve the valid cache
+        val primitiveResult = testRepo.checkForUpdate("1.50.0")
+        assertTrue("Expected failure on primitive JSON 200 payload", primitiveResult.isFailure)
+        assertEquals("\"etag-good\"", prefs.selfUpdateReleasesEtag.get())
+
+        // 4. Subsequent HTTP 403 still serves the intact cached release
+        val fallback403 = testRepo.checkForUpdate("1.50.0").getOrThrow()
+        assertEquals("1.55.0", fallback403?.versionName)
+
+        // 5. Subsequent HTTP 429 also serves the intact cached release
+        val fallback429 = testRepo.checkForUpdate("1.50.0").getOrThrow()
+        assertEquals("1.55.0", fallback429?.versionName)
+    }
+
+    @Test
+    fun `manually corrupted disk cache is cleared and rejected on HTTP 403 and 429`() = runBlocking {
+        for (statusCode in listOf(403, 429)) {
+            val cacheDir = tempFolder.newFolder("corrupt_disk_$statusCode")
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val etag = "\"etag-$statusCode\""
+            prefs.selfUpdateReleasesEtag.put(etag)
+            val cacheFile = File(cacheDir, "self_update_releases_cache.json")
+            cacheFile.writeText(
+                """{"etag":${Gson().toJson(etag)},"payload":"<html>corrupt disk cache</html>"}"""
+            )
+
+            val client = OkHttpClient.Builder()
+                .addInterceptor(Interceptor { chain ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(statusCode)
+                        .message("Rate Limited")
+                        .body("{}".toResponseBody("application/json".toMediaType()))
+                        .build()
+                })
+                .build()
+
+            val testRepo = SelfUpdateRepository(
+                okHttpClient = client,
+                gson = Gson(),
+                releasesEndpointUrl = SelfUpdateRepository.GITHUB_RELEASES_LIST_URL,
+                prefs = prefs,
+                webLatestReleaseUrl = "",
+                cacheDirectory = cacheDir
+            )
+
+            val result = testRepo.checkForUpdate("1.50.0")
+            assertTrue("Expected failure for corrupt disk cache on HTTP $statusCode", result.isFailure)
+            assertFalse("Corrupt disk cache file should be deleted on HTTP $statusCode", cacheFile.exists())
+            assertEquals("ETag preference should be cleared on HTTP $statusCode", "", prefs.selfUpdateReleasesEtag.get())
+        }
+    }
+
+    @Test
+    fun `evaluateWebReleaseFallback decodes percent-encoded asset names rejects traversal and matches SHA256SUMS with spaces and plus`() {
+        val baseUrl = "https://github.com/DurchEins/apkup/releases/download/v1.62.0"
+        val spaceHash = "1111111111111111111111111111111111111111111111111111111111111111"
+        val plusHash = "2222222222222222222222222222222222222222222222222222222222222222"
+
+        val encodedSpaceApkUrl = "$baseUrl/ApkUp%201.62.0%20arm64-v8a.apk?download=1#top"
+        val encodedPlusApkUrl = "$baseUrl/ApkUp-1.62.0%2B4-x86_64.apk"
+        val sha256SumsUrl = "$baseUrl/SHA256SUMS"
+
+        val html = """
+            <html><body>
+              <a href="$baseUrl/ApkUp%2F..%2Fevil-arm64-v8a.apk">slash traversal</a>
+              <a href="$baseUrl/ApkUp%5Cevil-arm64-v8a.apk">backslash traversal</a>
+              <a href="$baseUrl/%2E%2E">dotdot</a>
+              <a href="$encodedSpaceApkUrl">space apk</a>
+              <a href="$encodedPlusApkUrl">plus apk</a>
+              <a href="$sha256SumsUrl">SHA256SUMS</a>
+            </body></html>
+        """.trimIndent()
+
+        val sha256SumsBody = """
+            $spaceHash  ApkUp 1.62.0 arm64-v8a.apk
+            $plusHash *ApkUp-1.62.0+4-x86_64.apk
+        """.trimIndent()
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val url = req.url.toString()
+                when {
+                    url.contains("/expanded_assets/") -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(html.toResponseBody("text/html".toMediaType()))
+                        .build()
+                    url == sha256SumsUrl -> Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(sha256SumsBody.toResponseBody("text/plain".toMediaType()))
+                        .build()
+                    else -> {
+                        val redirected = req.newBuilder()
+                            .url("https://github.com/DurchEins/apkup/releases/tag/v1.62.0".toHttpUrl())
+                            .build()
+                        Response.Builder()
+                            .request(redirected)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body("<html>ok</html>".toResponseBody("text/html".toMediaType()))
+                            .build()
+                    }
+                }
+            })
+            .build()
+
+        val testRepo = SelfUpdateRepository(
+            okHttpClient = client,
+            gson = Gson(),
+            webLatestReleaseUrl = SelfUpdateRepository.GITHUB_LATEST_WEB_URL
+        )
+
+        val arm64Outcome = testRepo.evaluateWebReleaseFallback(
+            currentVersionName = "1.61.0",
+            supportedAbis = arrayOf("arm64-v8a")
+        )
+        assertTrue(arm64Outcome is SelfUpdateRepository.WebFallbackOutcome.UpdateAvailable)
+        val arm64Info = (arm64Outcome as SelfUpdateRepository.WebFallbackOutcome.UpdateAvailable).info
+        assertEquals(encodedSpaceApkUrl, arm64Info.downloadUrl)
+        assertEquals(spaceHash, arm64Info.expectedSha256)
+
+        val x86Outcome = testRepo.evaluateWebReleaseFallback(
+            currentVersionName = "1.61.0",
+            supportedAbis = arrayOf("x86_64")
+        )
+        assertTrue(x86Outcome is SelfUpdateRepository.WebFallbackOutcome.UpdateAvailable)
+        val x86Info = (x86Outcome as SelfUpdateRepository.WebFallbackOutcome.UpdateAvailable).info
+        assertEquals(encodedPlusApkUrl, x86Info.downloadUrl)
+        assertEquals(plusHash, x86Info.expectedSha256)
+    }
 }

@@ -17,6 +17,7 @@ import com.apkup.data.ui.SourceUpdateResult
 import com.apkup.data.ui.isMeaningfulVersionUpgrade
 import com.apkup.prefs.Prefs
 import com.apkup.util.ApkIntegrityVerifier
+import com.apkup.util.Rfc3986Decoder
 import com.apkup.util.SourceHealthTracker
 import com.apkup.util.readUtf8Bounded
 import com.google.gson.Gson
@@ -44,7 +45,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -1194,37 +1194,7 @@ class GitHubRepository(
         val rateLimited: Boolean = false
     )
 
-    internal fun decodeRfc3986Tag(raw: String): String? {
-        val bytes = ByteArrayOutputStream(raw.length)
-        var i = 0
-        var literalStart = 0
-        while (i < raw.length) {
-            if (raw[i] == '%' && i + 2 < raw.length) {
-                val hi = Character.digit(raw[i + 1], 16)
-                val lo = Character.digit(raw[i + 2], 16)
-                if (hi >= 0 && lo >= 0) {
-                    if (literalStart < i) {
-                        bytes.write(raw.substring(literalStart, i).toByteArray(Charsets.UTF_8))
-                    }
-                    bytes.write((hi shl 4) or lo)
-                    i += 3
-                    literalStart = i
-                    continue
-                }
-            }
-            i++
-        }
-        if (literalStart < raw.length) {
-            bytes.write(raw.substring(literalStart).toByteArray(Charsets.UTF_8))
-        }
-        val rawDecoded = bytes.toString(Charsets.UTF_8.name())
-        if (rawDecoded.any { Character.isISOControl(it) }) return null
-        val decoded = rawDecoded.trim()
-        if (decoded.isEmpty()) return null
-        if (decoded == "." || decoded == ".." || decoded.contains("..")) return null
-        if (decoded.split('/', '\\').any { it == "." || it == ".." }) return null
-        return decoded
-    }
+    internal fun decodeRfc3986Tag(raw: String): String? = Rfc3986Decoder.decodeTag(raw)
 
     private suspend fun fetchReleaseViaAtomFallback(
         owner: String,
@@ -1336,8 +1306,8 @@ class GitHubRepository(
                 val assets = htmlDoc.select("a[href]").mapNotNull { el ->
                     val absUrl = el.absUrl("href").trim()
                     if (!isAllowedGitHubAssetUrl(absUrl)) return@mapNotNull null
-                    val fileName = absUrl.substringAfterLast('/').substringBefore('?')
-                    if (fileName.isBlank()) return@mapNotNull null
+                    val rawFileName = absUrl.substringBefore('#').substringBefore('?').substringAfterLast('/')
+                    val fileName = Rfc3986Decoder.decodeFileName(rawFileName) ?: return@mapNotNull null
                     GitHubAssetDto(
                         name = fileName,
                         size = 0L,

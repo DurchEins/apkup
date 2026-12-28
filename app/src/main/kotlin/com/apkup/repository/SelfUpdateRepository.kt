@@ -10,6 +10,7 @@ import com.apkup.data.selfupdate.SelfUpdateInfo
 import com.apkup.data.ui.GitHubSource
 import com.apkup.prefs.Prefs
 import com.apkup.util.ApkIntegrityVerifier
+import com.apkup.util.Rfc3986Decoder
 import com.apkup.util.SourceHealthTracker
 import com.apkup.util.readUtf8Bounded
 import com.google.gson.Gson
@@ -315,7 +316,13 @@ class SelfUpdateRepository(
                         }
                     }
                     if (cachedJson.isNotBlank()) {
-                        cachedJson
+                        val validCached = runCatching { parseReleasesPayload(cachedJson) }.isSuccess
+                        if (validCached) {
+                            cachedJson
+                        } else {
+                            clearReleasesCache()
+                            throw IOException("HTTP ${response.code} when checking GitHub releases (cached payload invalid)")
+                        }
                     } else {
                         throw IOException("HTTP ${response.code} when checking GitHub releases")
                     }
@@ -327,6 +334,7 @@ class SelfUpdateRepository(
                     val freshJson = response.body.byteStream().use { input ->
                         readUtf8Bounded(input, MAX_RELEASES_JSON_BYTES)
                     }
+                    parseReleasesPayload(freshJson)
                     val freshEtag = response.header("ETag").orEmpty().trim()
                     if (freshEtag.isNotBlank()) {
                         writeCachedReleasesJson(freshJson, freshEtag)
@@ -410,8 +418,8 @@ class SelfUpdateRepository(
                 ) {
                     return@mapNotNull null
                 }
-                val fileName = absUrl.substringAfterLast('/').substringBefore('?')
-                if (fileName.isBlank()) return@mapNotNull null
+                val rawFileName = absUrl.substringBefore('#').substringBefore('?').substringAfterLast('/')
+                val fileName = Rfc3986Decoder.decodeFileName(rawFileName) ?: return@mapNotNull null
                 GitHubAsset(
                     name = fileName,
                     size = 0L,
@@ -442,17 +450,28 @@ class SelfUpdateRepository(
     }
 
     internal fun parseReleasesPayload(rawJson: String): List<GitHubRelease> {
-        val element: JsonElement = gson.fromJson(rawJson, JsonElement::class.java)
-            ?: throw IOException("Could not parse GitHub release JSON")
+        val element: JsonElement = try {
+            gson.fromJson(rawJson, JsonElement::class.java)
+        } catch (e: Exception) {
+            throw IOException("Could not parse GitHub release JSON", e)
+        } ?: throw IOException("Could not parse GitHub release JSON")
         return when {
             element.isJsonArray -> {
                 val listType = object : TypeToken<List<GitHubRelease>>() {}.type
-                gson.fromJson<List<GitHubRelease>>(element, listType).orEmpty()
+                try {
+                    gson.fromJson<List<GitHubRelease>>(element, listType).orEmpty().filterNotNull()
+                } catch (e: Exception) {
+                    throw IOException("Could not parse GitHub release JSON array", e)
+                }
             }
             element.isJsonObject -> {
-                listOfNotNull(gson.fromJson(element, GitHubRelease::class.java))
+                try {
+                    listOfNotNull(gson.fromJson(element, GitHubRelease::class.java))
+                } catch (e: Exception) {
+                    throw IOException("Could not parse GitHub release JSON object", e)
+                }
             }
-            else -> emptyList()
+            else -> throw IOException("Unexpected JSON payload type for GitHub releases")
         }
     }
 
@@ -545,17 +564,17 @@ class SelfUpdateRepository(
                     readUtf8Bounded(input, MAX_SHA256_SIDECAR_BYTES)
                 }
                 val hashRegex = Regex("\\b([0-9a-fA-F]{64})\\b")
-                val matchingLine = snippet.lineSequence().firstOrNull { line ->
-                    val fileCol = line.trim()
-                        .split(Regex("\\s+"))
-                        .lastOrNull()
-                        ?.removePrefix("*")
-                        ?.substringAfterLast('/')
-                    fileCol != null && fileCol.equals(apkAsset.safeName, ignoreCase = true)
+                val sha256LineRegex = Regex("^([0-9a-fA-F]{64})\\s+\\*?(.+)$")
+                val matchingHash = snippet.lineSequence().firstNotNullOfOrNull { line ->
+                    val match = sha256LineRegex.matchEntire(line.trim()) ?: return@firstNotNullOfOrNull null
+                    val fileCol = match.groupValues[2].trim().substringAfterLast('/')
+                    if (fileCol.equals(apkAsset.safeName, ignoreCase = true)) {
+                        match.groupValues[1]
+                    } else {
+                        null
+                    }
                 }
-                val token = matchingLine?.let { line ->
-                    hashRegex.find(line)?.groupValues?.getOrNull(1)
-                } ?: if (exactSidecar != null) {
+                val token = matchingHash ?: if (exactSidecar != null) {
                     hashRegex.find(snippet)?.groupValues?.getOrNull(1)
                 } else {
                     null
@@ -566,12 +585,14 @@ class SelfUpdateRepository(
     }
 
     internal data class ParsedVersion(
-        val major: Int,
-        val minor: Int,
-        val patch: Int,
+        val segments: List<Long>,
         val preRelease: String?,
         val buildNumber: Int = 0
-    )
+    ) {
+        val major: Int get() = segments.getOrNull(0)?.toInt() ?: 0
+        val minor: Int get() = segments.getOrNull(1)?.toInt() ?: 0
+        val patch: Int get() = segments.getOrNull(2)?.toInt() ?: 0
+    }
 
     private fun cleanVersionString(versionStr: String): String {
         var clean = versionStr
@@ -599,7 +620,7 @@ class SelfUpdateRepository(
         val parts = base.split(".")
         return parts.isNotEmpty() && parts.all { part ->
             val trimmed = part.trim()
-            trimmed.isNotEmpty() && trimmed.all { it.isDigit() } && trimmed.toIntOrNull() != null
+            trimmed.isNotEmpty() && trimmed.all { it.isDigit() } && trimmed.toLongOrNull() != null
         }
     }
 
@@ -614,20 +635,21 @@ class SelfUpdateRepository(
         val clean = cleanVersionString(versionStr)
         val baseAndPre = clean.split("-", limit = 2)
         val baseParts = baseAndPre[0].trim().split(".")
-        val major = baseParts.getOrNull(0)?.trim()?.toIntOrNull() ?: 0
-        val minor = baseParts.getOrNull(1)?.trim()?.toIntOrNull() ?: 0
-        val patch = baseParts.getOrNull(2)?.trim()?.toIntOrNull() ?: 0
+        val segments = baseParts.map { it.trim().toLongOrNull() ?: 0L }
         val preRelease = baseAndPre.getOrNull(1)?.trim()?.trimEnd('-')?.takeIf { it.isNotEmpty() }
-        return ParsedVersion(major, minor, patch, preRelease, buildNum)
+        return ParsedVersion(segments = segments, preRelease = preRelease, buildNumber = buildNum)
     }
 
     internal fun isNewerVersion(currentVersionName: String, candidateTagName: String): Boolean {
         val current = parseVersion(currentVersionName)
         val candidate = parseVersion(candidateTagName)
 
-        if (candidate.major != current.major) return candidate.major > current.major
-        if (candidate.minor != current.minor) return candidate.minor > current.minor
-        if (candidate.patch != current.patch) return candidate.patch > current.patch
+        val maxSegments = maxOf(current.segments.size, candidate.segments.size)
+        for (i in 0 until maxSegments) {
+            val currentSeg = current.segments.getOrElse(i) { 0L }
+            val candidateSeg = candidate.segments.getOrElse(i) { 0L }
+            if (candidateSeg != currentSeg) return candidateSeg > currentSeg
+        }
 
         if (current.preRelease != null && candidate.preRelease == null) return true
         if (current.preRelease == null && candidate.preRelease != null) return false
