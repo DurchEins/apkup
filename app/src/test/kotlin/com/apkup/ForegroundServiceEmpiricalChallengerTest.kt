@@ -91,7 +91,7 @@ class ForegroundServiceEmpiricalChallengerTest {
         val totalBytes = 500_000L
         val bytesEmitted = AtomicInteger(0)
         val downloadAborted = AtomicBoolean(false)
-        val cancelTriggerLatch = CountDownLatch(1)
+        val cancelGate = com.apkup.testutil.SyncGate()
 
         val interceptor = Interceptor { chain ->
             val req = chain.request()
@@ -109,11 +109,10 @@ class ForegroundServiceEmpiricalChallengerTest {
                     emitted += toEmit
                     bytesEmitted.addAndGet(toEmit.toInt())
 
-                    // Trigger cancellation once 20KB has been transferred
-                    if (emitted >= 20_000L && cancelTriggerLatch.count > 0) {
-                        cancelTriggerLatch.countDown()
+                    // Trigger cancellation once 20KB has been transferred and hold stream until cancel() runs
+                    if (emitted >= 20_000L && !cancelGate.isReleased()) {
+                        cancelGate.enterAndAwaitRelease(5_000L)
                     }
-                    Thread.sleep(2)
                     return toEmit
                 }
 
@@ -154,11 +153,12 @@ class ForegroundServiceEmpiricalChallengerTest {
         }
 
         // Wait until at least 20KB is transferred
-        assertTrue("Stream must start transferring bytes", cancelTriggerLatch.await(5, TimeUnit.SECONDS))
+        assertTrue("Stream must start transferring bytes", cancelGate.awaitEntered(5_000L))
         assertTrue("Call tag must be active in Downloader registry", downloader.isCallActive(callTag))
 
         // Adversarial cancel call
         val didCancel = downloader.cancel(callTag)
+        cancelGate.release()
         assertTrue("cancel(tag) must return true for active call", didCancel)
 
         // Coroutine must abort with CancellationException
@@ -183,14 +183,13 @@ class ForegroundServiceEmpiricalChallengerTest {
 
     @Test
     fun testCancellationBeforeResponseReturnsThrowsCancellationExceptionAndCleansUp() = runBlocking {
-        val interceptLatch = CountDownLatch(1)
+        val headerGate = com.apkup.testutil.SyncGate()
         val interceptor = Interceptor { chain ->
-            interceptLatch.countDown()
-            // Simulate slow server response header delay
-            while (!chain.call().isCanceled()) {
-                Thread.sleep(10)
+            headerGate.enterAndAwaitRelease(5_000L)
+            if (chain.call().isCanceled()) {
+                throw IOException("Canceled")
             }
-            throw IOException("Canceled")
+            throw IOException("Expected call to be canceled before release")
         }
 
         val testClient = OkHttpClient.Builder().addInterceptor(interceptor).build()
@@ -208,10 +207,11 @@ class ForegroundServiceEmpiricalChallengerTest {
             )
         }
 
-        assertTrue("Must enter interceptor", interceptLatch.await(5, TimeUnit.SECONDS))
+        assertTrue("Must enter interceptor", headerGate.awaitEntered(5_000L))
         assertTrue("Call tag must be registered before execute finishes", downloader.isCallActive(callTag))
 
         downloader.cancel(callTag)
+        headerGate.release()
 
         try {
             downloadJob.await()
@@ -227,21 +227,23 @@ class ForegroundServiceEmpiricalChallengerTest {
     @Test
     fun testCoroutineScopeCancellationAbortsOkHttpStreamAndPurgesFile() = runBlocking {
         val totalBytes = 300_000L
-        val bytesReadLatch = CountDownLatch(1)
+        val streamGate = com.apkup.testutil.SyncGate()
 
         val interceptor = Interceptor { chain ->
             val req = chain.request()
             val fakeSource = object : Source {
                 private var emitted = 0L
                 override fun read(sink: Buffer, byteCount: Long): Long {
+                    if (chain.call().isCanceled()) {
+                        throw IOException("Canceled")
+                    }
                     if (emitted >= totalBytes) return -1L
                     val toEmit = minOf(byteCount, 4096L, totalBytes - emitted)
                     sink.write(ByteArray(toEmit.toInt()) { 0x42 })
                     emitted += toEmit
-                    if (emitted >= 10_000L && bytesReadLatch.count > 0) {
-                        bytesReadLatch.countDown()
+                    if (emitted >= 10_000L && !streamGate.isReleased()) {
+                        streamGate.enterAndAwaitRelease(5_000L)
                     }
-                    Thread.sleep(5)
                     return toEmit
                 }
                 override fun timeout(): Timeout = Timeout.NONE
@@ -276,9 +278,10 @@ class ForegroundServiceEmpiricalChallengerTest {
             )
         }
 
-        assertTrue(bytesReadLatch.await(5, TimeUnit.SECONDS))
-        // Cancel the coroutine directly
+        assertTrue(streamGate.awaitEntered(5_000L))
+        // Cancel the coroutine directly and release the stream read gate
         job.cancel()
+        streamGate.release()
         job.join()
 
         assertFalse("Target file must be deleted when coroutine is cancelled", targetFile.exists())
@@ -554,7 +557,8 @@ class ForegroundServiceEmpiricalChallengerTest {
 
     @Test
     fun testThrottlingElapsedMillisecondsWindow() {
-        val manager = DownloadNotificationManager(FakeContext())
+        val clock = com.apkup.testutil.ManualClock(10_000L)
+        val manager = DownloadNotificationManager(FakeContext(), clockMillis = clock::nowMillis)
 
         // First call records time
         assertFalse(manager.shouldThrottle(10))
@@ -562,10 +566,12 @@ class ForegroundServiceEmpiricalChallengerTest {
         // Immediate call with same percent -> throttled
         assertTrue(manager.shouldThrottle(10))
 
-        // Sleep past 250ms throttle window
-        Thread.sleep(260)
+        // Just under 250ms throttle window -> still throttled
+        clock.advanceBy(249L)
+        assertTrue(manager.shouldThrottle(10))
 
-        // Same percent after 250ms must now pass
+        // Advance past 250ms throttle window -> passes deterministically
+        clock.advanceBy(1L)
         assertFalse("Same percent after 250ms elapsed must pass", manager.shouldThrottle(10))
     }
 

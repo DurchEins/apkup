@@ -190,8 +190,12 @@ object SolarScheduleCalculator {
         val sunriseSec = window.sunriseMinutes * 60L
         val sunsetSec = window.sunsetMinutes * 60L
 
-        val candidates = listOf(sunriseSec, sunsetSec, sunriseSec + 86_400L)
-        val nextSec = candidates.first { it > currentSec }
+        val nextSec = listOf(
+            sunriseSec,
+            sunsetSec,
+            sunriseSec + 86_400L,
+            sunsetSec + 86_400L
+        ).filter { it > currentSec }.min()
         return ((nextSec - currentSec) * 1_000L).coerceAtLeast(1_000L)
     }
 

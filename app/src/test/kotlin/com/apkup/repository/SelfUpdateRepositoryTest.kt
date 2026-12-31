@@ -1288,4 +1288,25 @@ class SelfUpdateRepositoryTest {
         assertEquals(encodedPlusApkUrl, x86Info.downloadUrl)
         assertEquals(plusHash, x86Info.expectedSha256)
     }
+
+    @Test
+    fun `isNewerVersion ranks shorthand -a and -b pre-releases consistently and rejects legacy build-number downgrades`() {
+        // Shorthand -a (alpha) and -b (beta) ranking chain
+        assertTrue(repo.isNewerVersion("1.50.0-nightly.3", "1.50.0-a1"))
+        assertTrue(repo.isNewerVersion("1.50.0-a1", "1.50.0-a2"))
+        assertFalse(repo.isNewerVersion("1.50.0-a.2", "1.50.0-a2"))
+        assertTrue(repo.isNewerVersion("1.50.0-a9", "1.50.0-b1"))
+        assertTrue(repo.isNewerVersion("1.50.0-alpha.9", "1.50.0-b.1"))
+        assertTrue(repo.isNewerVersion("1.50.0-a.9", "1.50.0-beta.1"))
+        assertTrue(repo.isNewerVersion("1.50.0-b2", "1.50.0-b10"))
+        assertTrue(repo.isNewerVersion("1.50.0-b10", "1.50.0-rc.1"))
+        assertTrue(repo.isNewerVersion("1.50.0-b10", "1.50.0"))
+        assertFalse(repo.isNewerVersion("1.50.0-b2", "1.50.0-a9"))
+
+        // Legacy parenthesized "(build)" tie-breaker rejects downgrades and equal builds
+        assertFalse(repo.isNewerVersion("1.46.0 (232)", "1.46.0 (231)"))
+        assertFalse(repo.isNewerVersion("1.46.0 (232)", "1.46.0 (232)"))
+        assertFalse(repo.isNewerVersion("1.46.0 (232)", "1.46.0"))
+        assertTrue(repo.isNewerVersion("1.46.0 (232)", "1.46.0 (233)"))
+    }
 }

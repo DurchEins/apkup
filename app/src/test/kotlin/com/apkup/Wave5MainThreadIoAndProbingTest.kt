@@ -373,10 +373,15 @@ class Wave5MainThreadIoAndProbingTest {
             assertEquals(1, finishCount.get())
 
             // Case 2: exception in cancelExecutor still calls PendingResult.finish() in finally
+            // Swallow expected test exception in isolated scope handler so it does not leak to JVM defaultUncaughtExceptionHandler
+            val isolatedThrowScope = kotlinx.coroutines.CoroutineScope(
+                kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> }
+            )
             val throwingFinished = CountDownLatch(1)
             val throwingFinishCount = AtomicInteger(0)
             val throwingReceiver = DownloadCancelReceiver().apply {
                 this.ioDispatcher = ioDispatcher
+                this.ioScopeOverride = isolatedThrowScope
                 this.goAsyncFactory = {
                     object : PendingBroadcastHandle {
                         override fun finish() {

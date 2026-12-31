@@ -39,7 +39,8 @@ class PrefsColdStartPerformanceTest {
 
     private class CountingPrefsBackend(
         private val delegate: InMemoryPrefsBackend = InMemoryPrefsBackend(),
-        private val simulatedDecryptLatencyMs: Long = 0L
+        private val simulatedDecryptLatencyMs: Long = 0L,
+        private val mainThreadClock: com.apkup.testutil.ManualClock? = null
     ) : PrefsBackend {
         val getStringCalls = AtomicInteger(0)
         val getBooleanCalls = AtomicInteger(0)
@@ -61,9 +62,9 @@ class PrefsColdStartPerformanceTest {
         private fun recordRead() {
             if (Thread.currentThread().name.startsWith("fake-main-thread")) {
                 mainThreadReadCalls.incrementAndGet()
-            }
-            if (simulatedDecryptLatencyMs > 0L) {
-                Thread.sleep(simulatedDecryptLatencyMs)
+                if (simulatedDecryptLatencyMs > 0L) {
+                    mainThreadClock?.advanceBy(simulatedDecryptLatencyMs)
+                }
             }
         }
 
@@ -367,23 +368,22 @@ class PrefsColdStartPerformanceTest {
         val context = fakeContextWithPrefs()
         val sharedPrefs = InMemorySharedPreferences()
         val createCount = AtomicInteger(0)
-        val startGate = CountDownLatch(1)
+        val overlapBarrier = com.apkup.testutil.ConcurrencyBarrier(parties = 4)
         val pool = Executors.newFixedThreadPool(4)
 
         try {
             val futures = (1..4).map {
                 pool.submit(
                     Callable {
-                        startGate.await(2, TimeUnit.SECONDS)
+                        overlapBarrier.arriveAndOverlap()
                         TinkSecurePrefsBackend.createOrGet(context) {
                             createCount.incrementAndGet()
-                            Thread.sleep(25)
+                            Thread.yield()
                             TinkSecurePrefsBackend(sharedPrefs, aead = null)
                         }
                     }
                 )
             }
-            startGate.countDown()
             val instances = futures.map { it.get(5, TimeUnit.SECONDS) }
 
             assertEquals("Concurrent prewarming and UI access must initialize backend exactly once", 1, createCount.get())
@@ -415,9 +415,9 @@ class PrefsColdStartPerformanceTest {
         try {
             val backendRef = AtomicReference<PrefsBackend?>(null)
             val prefsRef = AtomicReference<Prefs?>(null)
+            val backendInitGate = com.apkup.testutil.SyncGate()
 
             val job = withContext(fakeMainDispatcher) {
-                val mainStartNs = System.nanoTime()
                 val launchedJob = App.launchAsyncStartupTasks(
                     scope = startupScope,
                     context = context,
@@ -426,7 +426,7 @@ class PrefsColdStartPerformanceTest {
                             backendRef.get() ?: run {
                                 backendInitCount.incrementAndGet()
                                 backendInitThread.set(Thread.currentThread().name)
-                                Thread.sleep(30) // simulated Keystore IPC
+                                backendInitGate.enterAndAwaitRelease(5_000L)
                                 instrumented.also { backendRef.set(it) }
                             }
                         }
@@ -441,11 +441,15 @@ class PrefsColdStartPerformanceTest {
                         cleanupThread.set(Thread.currentThread().name)
                     }
                 )
-                val mainElapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - mainStartNs)
-                assertTrue("Main-thread startup launch should be non-blocking (was ${mainElapsedMs}ms)", mainElapsedMs < 20L)
+                assertFalse(
+                    "Main-thread startup launch must return without waiting for background backend init",
+                    backendInitGate.isReleased()
+                )
                 launchedJob
             }
 
+            assertTrue("Background backend init should enter IO gate", backendInitGate.awaitEntered(5_000L))
+            backendInitGate.release()
             // Wait for background IO startup to complete
             job.join()
 
@@ -483,10 +487,15 @@ class PrefsColdStartPerformanceTest {
 
         try {
             // --- BEFORE (legacy eager baseline on fake-main-thread): Keystore init + 19 eager StateFlow reads + 1 migration read ---
-            val beforeBackend = CountingPrefsBackend(rawStorage, simulatedDecryptLatencyMs = simulatedDecryptPerEntryMs)
+            val beforeClock = com.apkup.testutil.ManualClock(0L)
+            val beforeBackend = CountingPrefsBackend(
+                rawStorage,
+                simulatedDecryptLatencyMs = simulatedDecryptPerEntryMs,
+                mainThreadClock = beforeClock
+            )
             val beforeMainBlockMs = withContext(fakeMainDispatcher) {
-                val startNs = System.nanoTime()
-                Thread.sleep(simulatedKeystoreInitMs) // TinkSecurePrefsBackend.create()
+                val startMs = beforeClock.nowMillis()
+                beforeClock.advanceBy(simulatedKeystoreInitMs) // TinkSecurePrefsBackend.create()
                 val legacyPrefs = Prefs(beforeBackend)
                 // Simulate previous 19 eager MutableStateFlow initializers + 1 migration read
                 legacyPrefs.ignoredAppsFlow.value
@@ -509,23 +518,32 @@ class PrefsColdStartPerformanceTest {
                 legacyPrefs.appPreReleaseOverridesFlow.value
                 legacyPrefs.updateHistoryFlow.value
                 legacyPrefs.migrateLegacyCustomFDroidRepos()
-                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNs)
+                beforeClock.nowMillis() - startMs
             }
             val beforeReads = beforeBackend.totalReadCalls()
 
             // --- AFTER (lazy StateFlows + async IO prewarming) ---
             val freshStorage = InMemoryPrefsBackend()
             populateAll19StateFlowEntries(freshStorage)
-            val afterBackend = CountingPrefsBackend(freshStorage, simulatedDecryptLatencyMs = simulatedDecryptPerEntryMs)
+            val afterClock = com.apkup.testutil.ManualClock(0L)
+            val afterBackend = CountingPrefsBackend(
+                freshStorage,
+                simulatedDecryptLatencyMs = simulatedDecryptPerEntryMs,
+                mainThreadClock = afterClock
+            )
+            val afterInitGate = com.apkup.testutil.SyncGate()
             val context = fakeContextWithPrefs()
             var afterConstructorReads = -1
             val afterMainBlockMs = withContext(fakeMainDispatcher) {
-                val startNs = System.nanoTime()
+                val startMs = afterClock.nowMillis()
                 val job = App.launchAsyncStartupTasks(
                     scope = startupScope,
                     context = context,
                     backendProvider = {
-                        Thread.sleep(simulatedKeystoreInitMs)
+                        if (Thread.currentThread().name.startsWith("fake-main-thread")) {
+                            afterClock.advanceBy(simulatedKeystoreInitMs)
+                        }
+                        afterInitGate.enterAndAwaitRelease(5_000L)
                         afterBackend
                     },
                     prefsProvider = {
@@ -535,10 +553,13 @@ class PrefsColdStartPerformanceTest {
                     },
                     sdkInt = 34
                 )
-                val elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNs)
+                assertFalse("Async startup must return before IO backend gate releases", afterInitGate.isReleased())
+                val elapsed = afterClock.nowMillis() - startMs
                 // Return elapsed main-thread block time before awaiting IO completion
                 elapsed to job
             }.let { (elapsed, job) ->
+                assertTrue("Background prewarming should enter backendProvider on IO", afterInitGate.awaitEntered(5_000L))
+                afterInitGate.release()
                 job.join()
                 elapsed
             }

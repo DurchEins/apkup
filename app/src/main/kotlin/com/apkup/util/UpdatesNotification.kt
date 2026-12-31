@@ -18,6 +18,152 @@ internal data class AutoUpdateSummaryContent(
     val bigText: String
 )
 
+internal data class CheckProgressDecision(
+    val useSourceTitle: Boolean,
+    val cleanActiveSource: String?,
+    val hasDeterminateProgress: Boolean,
+    val clampedCheckedApps: Int,
+    val progressMax: Int,
+    val progressCurrent: Int,
+    val indeterminate: Boolean
+)
+
+internal fun resolveCheckProgressDecision(
+    checkedApps: Int?,
+    totalApps: Int?,
+    activeSource: String?
+): CheckProgressDecision {
+    val cleanSource = activeSource?.takeIf { it.isNotBlank() }
+    val determinate = checkedApps != null && totalApps != null && totalApps > 0
+    val clampedTextChecked = if (determinate) checkedApps!!.coerceAtMost(totalApps!!) else 0
+    val clampedBarChecked = if (determinate) checkedApps!!.coerceIn(0, totalApps!!) else 0
+    return CheckProgressDecision(
+        useSourceTitle = cleanSource != null,
+        cleanActiveSource = cleanSource,
+        hasDeterminateProgress = determinate,
+        clampedCheckedApps = clampedTextChecked,
+        progressMax = if (determinate) totalApps!! else 0,
+        progressCurrent = clampedBarChecked,
+        indeterminate = !determinate
+    )
+}
+
+internal fun shouldAttachInstallAllAction(
+    installerConfigured: Boolean,
+    installerReady: Boolean,
+    num: Int
+): Boolean = installerConfigured && installerReady && num > 0
+
+internal data class AbortNotificationSpec(
+    val titleRes: Int,
+    val descRes: Int,
+    val attachStorageSettingsAction: Boolean
+)
+
+internal fun resolveAbortNotificationSpec(reason: AutoUpdateAbortReason): AbortNotificationSpec {
+    val (titleRes, descRes) = when (reason) {
+        AutoUpdateAbortReason.SHIZUKU_NOT_RUNNING ->
+            R.string.notification_auto_update_aborted_title to R.string.notification_auto_update_abort_shizuku_not_running
+        AutoUpdateAbortReason.SHIZUKU_PERMISSION_MISSING ->
+            R.string.notification_auto_update_aborted_title to R.string.notification_auto_update_abort_shizuku_permission
+        AutoUpdateAbortReason.ROOT_UNAVAILABLE ->
+            R.string.notification_auto_update_aborted_title to R.string.notification_auto_update_abort_root_unavailable
+        AutoUpdateAbortReason.LOW_BATTERY ->
+            R.string.notification_auto_update_paused_title to R.string.notification_auto_update_abort_low_battery
+        AutoUpdateAbortReason.LOW_STORAGE ->
+            R.string.notification_auto_update_paused_title to R.string.notification_auto_update_abort_low_storage
+    }
+    return AbortNotificationSpec(
+        titleRes = titleRes,
+        descRes = descRes,
+        attachStorageSettingsAction = reason == AutoUpdateAbortReason.LOW_STORAGE
+    )
+}
+
+internal data class AutomationFailureNotificationSpec(
+    val displayName: String,
+    val isBrowserRequired: Boolean,
+    val customMessage: String?,
+    val notificationId: Int
+)
+
+internal fun computeAutomationFailureNotificationId(
+    packageName: String,
+    baseId: Int = 6100
+): Int = baseId + (packageName.hashCode() and 0x0FFF)
+
+internal fun resolveAutomationFailureNotificationSpec(
+    packageName: String,
+    appName: String?,
+    status: String,
+    message: String,
+    fallbackAppName: String
+): AutomationFailureNotificationSpec {
+    val displayName = appName?.takeIf { it.isNotBlank() }
+        ?: packageName.ifBlank { fallbackAppName }
+    val isBrowserRequired = status == "BROWSER_REQUIRED"
+    return AutomationFailureNotificationSpec(
+        displayName = displayName,
+        isBrowserRequired = isBrowserRequired,
+        customMessage = message.takeIf { it.isNotBlank() },
+        notificationId = computeAutomationFailureNotificationId(packageName)
+    )
+}
+
+internal enum class AutoUpdateSummaryRoute {
+    NO_OP,
+    DELEGATE_UPDATE_COUNT,
+    SHOW_SUMMARY
+}
+
+internal data class AutoUpdateSummaryDecision(
+    val route: AutoUpdateSummaryRoute,
+    val updated: List<String>,
+    val manual: List<String>,
+    val pairip: List<String>,
+    val cloudflare: List<String>,
+    val attachRetryAction: Boolean,
+    val retryFailedPackages: List<String>
+)
+
+internal fun resolveAutoUpdateSummaryDecision(
+    updatedAppNames: List<String>,
+    manualRequiredAppNames: List<String>,
+    manualRequiredPackageNames: List<String>,
+    pairipSkippedAppNames: List<String>,
+    cloudflareBlockedAppNames: List<String>
+): AutoUpdateSummaryDecision {
+    val updated = updatedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    val cloudflare = cloudflareBlockedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    val cloudflareSet = cloudflare.toSet()
+    val manual = manualRequiredAppNames.map { it.trim() }.filter { it.isNotEmpty() && it !in cloudflareSet }.distinct()
+    val pairip = pairipSkippedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    val cleanedRetryPackages = manualRequiredPackageNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+    val route = when {
+        updated.isEmpty() && manual.isEmpty() && pairip.isEmpty() && cloudflare.isEmpty() ->
+            AutoUpdateSummaryRoute.NO_OP
+        updated.isEmpty() && pairip.isEmpty() && cloudflare.isEmpty() ->
+            AutoUpdateSummaryRoute.DELEGATE_UPDATE_COUNT
+        else ->
+            AutoUpdateSummaryRoute.SHOW_SUMMARY
+    }
+
+    return AutoUpdateSummaryDecision(
+        route = route,
+        updated = updated,
+        manual = manual,
+        pairip = pairip,
+        cloudflare = cloudflare,
+        attachRetryAction = route == AutoUpdateSummaryRoute.SHOW_SUMMARY && manual.isNotEmpty(),
+        retryFailedPackages = if (route == AutoUpdateSummaryRoute.SHOW_SUMMARY && manual.isNotEmpty()) {
+            cleanedRetryPackages
+        } else {
+            emptyList()
+        }
+    )
+}
+
 internal fun formatAutoUpdateSummary(
     updatedAppNames: List<String>,
     manualRequiredAppNames: List<String>,
@@ -208,18 +354,18 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
     ): Notification {
         createCheckProgressChannel()
 
-        val title = if (!activeSource.isNullOrBlank()) {
-            context.getString(R.string.notification_check_title_source, activeSource)
+        val decision = resolveCheckProgressDecision(checkedApps, totalApps, activeSource)
+        val title = if (decision.useSourceTitle) {
+            context.getString(R.string.notification_check_title_source, decision.cleanActiveSource)
         } else {
             context.getString(R.string.notification_check_title)
         }
 
-        val hasDeterminateProgress = checkedApps != null && totalApps != null && totalApps > 0
-        val contentText = if (hasDeterminateProgress) {
+        val contentText = if (decision.hasDeterminateProgress) {
             context.getString(
                 R.string.notification_check_progress_text,
-                checkedApps.coerceAtMost(totalApps),
-                totalApps
+                decision.clampedCheckedApps,
+                decision.progressMax
             )
         } else {
             context.getString(R.string.updates_checking)
@@ -234,9 +380,9 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setProgress(
-                if (hasDeterminateProgress) totalApps else 0,
-                if (hasDeterminateProgress) checkedApps.coerceIn(0, totalApps) else 0,
-                !hasDeterminateProgress
+                decision.progressMax,
+                decision.progressCurrent,
+                decision.indeterminate
             )
             .setContentIntent(openUpdatesPendingIntent(requestCode = 1))
             .build()
@@ -312,7 +458,7 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
         val sessionInstaller = runCatching { koin?.getOrNull<SessionInstaller>() }.getOrNull()
         val installerConfigured = prefs != null && (prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get())
         val installerReady = silentInstallerReadyOverride ?: (sessionInstaller?.isSilentInstallerReady() ?: false)
-        if (installerConfigured && installerReady && num > 0) {
+        if (shouldAttachInstallAllAction(installerConfigured, installerReady, num)) {
             val installIntent = Intent(context, com.apkup.worker.NotificationInstallAllReceiver::class.java).apply {
                 setPackage(context.packageName)
             }
@@ -337,28 +483,17 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
         if (!areNotificationsEnabled()) return
         createNotificationChannel()
 
-        val (titleRes, descRes) = when (reason) {
-            AutoUpdateAbortReason.SHIZUKU_NOT_RUNNING ->
-                R.string.notification_auto_update_aborted_title to R.string.notification_auto_update_abort_shizuku_not_running
-            AutoUpdateAbortReason.SHIZUKU_PERMISSION_MISSING ->
-                R.string.notification_auto_update_aborted_title to R.string.notification_auto_update_abort_shizuku_permission
-            AutoUpdateAbortReason.ROOT_UNAVAILABLE ->
-                R.string.notification_auto_update_aborted_title to R.string.notification_auto_update_abort_root_unavailable
-            AutoUpdateAbortReason.LOW_BATTERY ->
-                R.string.notification_auto_update_paused_title to R.string.notification_auto_update_abort_low_battery
-            AutoUpdateAbortReason.LOW_STORAGE ->
-                R.string.notification_auto_update_paused_title to R.string.notification_auto_update_abort_low_storage
-        }
-        val desc = context.getString(descRes)
+        val spec = resolveAbortNotificationSpec(reason)
+        val desc = context.getString(spec.descRes)
         val builder = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_install)
-            .setContentTitle(context.getString(titleRes))
+            .setContentTitle(context.getString(spec.titleRes))
             .setContentText(desc)
             .setStyle(NotificationCompat.BigTextStyle().bigText(desc))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(openUpdatesPendingIntent(requestCode = 7))
             .setAutoCancel(true)
-        if (reason == AutoUpdateAbortReason.LOW_STORAGE) {
+        if (spec.attachStorageSettingsAction) {
             val storageIntent = SessionInstaller.buildStorageSettingsIntent(context)
             val storagePendingIntent = PendingIntent.getActivity(
                 context,
@@ -385,21 +520,24 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
         if (!areNotificationsEnabled()) return
         createNotificationChannel()
 
-        val displayName = appName?.takeIf { it.isNotBlank() }
-            ?: packageName.ifBlank { context.getString(R.string.app_name) }
-        val title = if (status == "BROWSER_REQUIRED") {
-            context.getString(R.string.notification_automation_browser_required_title, displayName)
+        val spec = resolveAutomationFailureNotificationSpec(
+            packageName = packageName,
+            appName = appName,
+            status = status,
+            message = message,
+            fallbackAppName = context.getString(R.string.app_name)
+        )
+        val title = if (spec.isBrowserRequired) {
+            context.getString(R.string.notification_automation_browser_required_title, spec.displayName)
         } else {
-            context.getString(R.string.notification_automation_install_failed_title, displayName)
+            context.getString(R.string.notification_automation_install_failed_title, spec.displayName)
         }
-        val contentText = message.ifBlank {
-            if (status == "BROWSER_REQUIRED") {
-                context.getString(R.string.notification_automation_browser_required_text)
-            } else {
-                context.getString(R.string.notification_automation_install_failed_text)
-            }
+        val contentText = spec.customMessage ?: if (spec.isBrowserRequired) {
+            context.getString(R.string.notification_automation_browser_required_text)
+        } else {
+            context.getString(R.string.notification_automation_install_failed_text)
         }
-        val notificationId = AUTOMATION_FAILURE_NOTIFICATION_BASE_ID + (packageName.hashCode() and 0x0FFF)
+        val notificationId = spec.notificationId
         val detailsIntent = NotificationActionTrampolineActivity.createIntent(
             context = context,
             action = OPEN_FAILURE_DETAILS_ACTION,
@@ -477,16 +615,27 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
         pairipSkippedAppNames: List<String>,
         cloudflareBlockedAppNames: List<String>
     ) {
-        val updated = updatedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val cloudflare = cloudflareBlockedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val manual = manualRequiredAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val pairip = pairipSkippedAppNames.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        if (updated.isEmpty() && manual.isEmpty() && pairip.isEmpty() && cloudflare.isEmpty()) return
-        if (updated.isEmpty() && pairip.isEmpty() && cloudflare.isEmpty()) {
-            showUpdateNotification(manual.size)
-            return
+        val decision = resolveAutoUpdateSummaryDecision(
+            updatedAppNames = updatedAppNames,
+            manualRequiredAppNames = manualRequiredAppNames,
+            manualRequiredPackageNames = manualRequiredPackageNames,
+            pairipSkippedAppNames = pairipSkippedAppNames,
+            cloudflareBlockedAppNames = cloudflareBlockedAppNames
+        )
+        when (decision.route) {
+            AutoUpdateSummaryRoute.NO_OP -> return
+            AutoUpdateSummaryRoute.DELEGATE_UPDATE_COUNT -> {
+                showUpdateNotification(decision.manual.size)
+                return
+            }
+            AutoUpdateSummaryRoute.SHOW_SUMMARY -> Unit
         }
         if (!areNotificationsEnabled()) return
+
+        val updated = decision.updated
+        val manual = decision.manual
+        val pairip = decision.pairip
+        val cloudflare = decision.cloudflare
 
         val summary = formatAutoUpdateSummary(
             updatedAppNames = updated,
@@ -548,11 +697,8 @@ open class UpdatesNotification(private val context: Context) : AutoUpdateNotifie
             .setContentIntent(openUpdatesPendingIntent(requestCode = 2))
             .setAutoCancel(true)
 
-        if (manual.isNotEmpty()) {
-            val failedPackages = manualRequiredPackageNames
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .distinct()
+        if (decision.attachRetryAction) {
+            val failedPackages = decision.retryFailedPackages
             val retryIntent = NotificationActionTrampolineActivity.createIntent(
                 context = context,
                 action = RETRY_FAILED_ACTION,

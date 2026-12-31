@@ -354,13 +354,17 @@ class UpdatesWidgetProviderAsyncTest {
             }.handleRefresh(context, UpdatesWidgetProvider.ACTION_REFRESH_WIDGET)
             assertTrue(warmupRefreshDone.await(2, TimeUnit.SECONDS))
 
+            val callerThread = Thread.currentThread()
+            val callerClock = com.apkup.testutil.ManualClock(0L)
+
             // Baseline ("before"): synchronous slow Prefs work directly on caller thread
-            val syncStartNs = System.nanoTime()
-            Thread.sleep(simulatedPrefsDelayMs)
-            val syncElapsedMs = (System.nanoTime() - syncStartNs) / 1_000_000.0
+            val syncStartMs = callerClock.nowMillis()
+            callerClock.advanceBy(simulatedPrefsDelayMs)
+            val syncElapsedMs = (callerClock.nowMillis() - syncStartMs).toDouble()
 
             // "After" 1: UpdatesWidgetProvider.handleUpdate
             val updateDone = CountDownLatch(1)
+            val updateGate = com.apkup.testutil.SyncGate()
             val provider = UpdatesWidgetProvider().apply {
                 this.ioDispatcher = ioDispatcher
                 this.goAsyncFactory = {
@@ -371,16 +375,23 @@ class UpdatesWidgetProviderAsyncTest {
                     }
                 }
                 this.updateWidgetsExecutor = { _, _, _, _ ->
-                    Thread.sleep(simulatedPrefsDelayMs)
+                    if (Thread.currentThread() === callerThread) {
+                        callerClock.advanceBy(simulatedPrefsDelayMs)
+                    }
+                    updateGate.enterAndAwaitRelease(2_000L)
                 }
             }
-            val onUpdateStartNs = System.nanoTime()
+            val onUpdateStartMs = callerClock.nowMillis()
             provider.handleUpdate(context, manager, intArrayOf(1))
-            val onUpdateCallerMs = (System.nanoTime() - onUpdateStartNs) / 1_000_000.0
+            assertFalse("handleUpdate must return before background executor finishes", updateGate.isReleased())
+            val onUpdateCallerMs = (callerClock.nowMillis() - onUpdateStartMs).toDouble()
+            assertTrue(updateGate.awaitEntered(2_000L))
+            updateGate.release()
             assertTrue(updateDone.await(2, TimeUnit.SECONDS))
 
             // "After" 2: WidgetRefreshReceiver.handleRefresh
             val refreshDone = CountDownLatch(1)
+            val refreshGate = com.apkup.testutil.SyncGate()
             val receiver = WidgetRefreshReceiver().apply {
                 this.ioDispatcher = ioDispatcher
                 this.goAsyncFactory = {
@@ -391,25 +402,38 @@ class UpdatesWidgetProviderAsyncTest {
                     }
                 }
                 this.updateWidgetDataExecutor = { _, _ ->
-                    Thread.sleep(simulatedPrefsDelayMs)
+                    if (Thread.currentThread() === callerThread) {
+                        callerClock.advanceBy(simulatedPrefsDelayMs)
+                    }
+                    refreshGate.enterAndAwaitRelease(2_000L)
                 }
                 this.launchImmediateExecutor = { _ -> }
             }
-            val onReceiveStartNs = System.nanoTime()
+            val onReceiveStartMs = callerClock.nowMillis()
             receiver.handleRefresh(context, UpdatesWidgetProvider.ACTION_REFRESH_WIDGET)
-            val onReceiveCallerMs = (System.nanoTime() - onReceiveStartNs) / 1_000_000.0
+            assertFalse("handleRefresh must return before background executor finishes", refreshGate.isReleased())
+            val onReceiveCallerMs = (callerClock.nowMillis() - onReceiveStartMs).toDouble()
+            assertTrue(refreshGate.awaitEntered(2_000L))
+            refreshGate.release()
             assertTrue(refreshDone.await(2, TimeUnit.SECONDS))
 
             // "After" 3: UpdatesWidgetProvider.notifyWidgetDataChanged
             val notifyDone = CountDownLatch(1)
+            val notifyGate = com.apkup.testutil.SyncGate()
             UpdatesWidgetProvider.notifyDispatcher = ioDispatcher
             UpdatesWidgetProvider.notifyExecutor = { _, _ ->
-                Thread.sleep(simulatedPrefsDelayMs)
+                if (Thread.currentThread() === callerThread) {
+                    callerClock.advanceBy(simulatedPrefsDelayMs)
+                }
+                notifyGate.enterAndAwaitRelease(2_000L)
                 notifyDone.countDown()
             }
-            val notifyStartNs = System.nanoTime()
+            val notifyStartMs = callerClock.nowMillis()
             UpdatesWidgetProvider.notifyWidgetDataChanged(context, isChecking = true)
-            val notifyCallerMs = (System.nanoTime() - notifyStartNs) / 1_000_000.0
+            assertFalse("notifyWidgetDataChanged must return before background executor finishes", notifyGate.isReleased())
+            val notifyCallerMs = (callerClock.nowMillis() - notifyStartMs).toDouble()
+            assertTrue(notifyGate.awaitEntered(2_000L))
+            notifyGate.release()
             assertTrue(notifyDone.await(2, TimeUnit.SECONDS))
 
             println(

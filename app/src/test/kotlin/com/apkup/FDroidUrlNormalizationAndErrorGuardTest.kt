@@ -497,4 +497,49 @@ class FDroidUrlNormalizationAndErrorGuardTest {
         }
         assertEquals("Each FDroidRepoError should map to a unique string resource", mappedIds.size, mappedIds.toSet().size)
     }
+
+    @Test
+    fun `normalizeFingerprint and parseShareInput enforce colon-space normalization and explicit-over-query-over-preset precedence`() {
+        val rawColonSpaced = "  aa:bb cc:dd:" + "11".repeat(28) + "  "
+        val expectedUpper = "AABBCCDD" + "11".repeat(28)
+        assertEquals(expectedUpper, FDroidRepoConfig.normalizeFingerprint(rawColonSpaced))
+        assertEquals("", FDroidRepoConfig.normalizeFingerprint(null))
+        assertTrue(FDroidRepoConfig.isValidSha256Fingerprint(expectedUpper))
+        assertFalse(FDroidRepoConfig.isValidSha256Fingerprint(expectedUpper.dropLast(1)))
+        assertFalse(FDroidRepoConfig.isValidSha256Fingerprint(expectedUpper.replaceFirst('A', 'G')))
+
+        val queryFp = "22".repeat(32)
+        val explicitFp = "33".repeat(32)
+
+        // 1. Uppercase ?FINGERPRINT= query parameter is extracted and normalized
+        val fromUpperQuery = FDroidRepoConfig.parseShareInput(
+            rawUrl = "https://custom.example.org/fdroid/repo?FINGERPRINT=${queryFp.lowercase(Locale.ROOT)}"
+        ).getOrThrow()
+        assertEquals(queryFp, fromUpperQuery.fingerprint)
+
+        // 2. explicitFingerprint takes precedence over query parameter
+        val explicitWins = FDroidRepoConfig.parseShareInput(
+            rawUrl = "https://custom.example.org/fdroid/repo?fingerprint=$queryFp",
+            explicitFingerprint = explicitFp.chunked(2).joinToString(":")
+        ).getOrThrow()
+        assertEquals(explicitFp, explicitWins.fingerprint)
+
+        // 3. Valid explicitFingerprint on a preset URL overrides preset auto-fill, while blank falls back to preset
+        val presetOverridden = FDroidRepoConfig.parseShareInput(
+            rawUrl = "https://f-droid.org/repo",
+            explicitFingerprint = explicitFp
+        ).getOrThrow()
+        assertEquals(explicitFp, presetOverridden.fingerprint)
+
+        // 4. Invalid explicitFingerprint fails closed even if query parameter is valid
+        val badExplicit = FDroidRepoConfig.parseShareInput(
+            rawUrl = "https://custom.example.org/fdroid/repo?fingerprint=$queryFp",
+            explicitFingerprint = "INVALID"
+        )
+        assertTrue(badExplicit.isFailure)
+        assertEquals(
+            FDroidRepoError.INVALID_FINGERPRINT,
+            (badExplicit.exceptionOrNull() as FDroidRepoValidationException).error
+        )
+    }
 }

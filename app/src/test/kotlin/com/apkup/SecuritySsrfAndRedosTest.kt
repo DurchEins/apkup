@@ -126,6 +126,51 @@ class SecuritySsrfAndRedosTest {
     }
 
     @Test
+    fun `RepoHostValidator enforces IPv4-translated, NAT64, and 6to4 embedded IPv4 SSRF rules across allowLanHosts modes`() {
+        // 1. IPv4-translated ::ffff:0:0:0/96 (RFC 2765: bytes 8..9 = ffff, 10..11 = 0000, 12..15 = IPv4)
+        val alwaysBlockedTranslated = listOf(
+            "0:0:0:0:ffff:0:127.0.0.1",
+            "0:0:0:0:ffff:0:7f00:0001",
+            "[0:0:0:0:ffff:0:127.0.0.1]",
+            "0:0:0:0:ffff:0:169.254.169.254",
+            "0:0:0:0:ffff:0:a9fe:a9fe",
+            "0:0:0:0:ffff:0:0.0.0.0"
+        )
+        for (host in alwaysBlockedTranslated) {
+            assertFalse("Must block translated '$host' (allowLanHosts=false)", RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = false))
+            assertFalse("Must block translated '$host' (allowLanHosts=true)", RepoHostValidator.isAllowedRepoHost(host, allowLanHosts = true))
+        }
+
+        // 2. Embedded RFC1918 LAN IPs in IPv4-translated (::ffff:0:0:0/96), NAT64 (64:ff9b::/96), and 6to4 (2002::/16)
+        val embeddedLanHosts = listOf(
+            "0:0:0:0:ffff:0:192.168.1.50",
+            "0:0:0:0:ffff:0:10.0.0.5",
+            "0:0:0:0:ffff:0:172.16.10.1",
+            "64:ff9b::192.168.1.50",
+            "64:ff9b::10.0.0.5",
+            "64:ff9b::ac10:0001",
+            "2002:c0a8:0132::1", // 192.168.1.50
+            "2002:0a00:0005::1", // 10.0.0.5
+            "2002:ac1f:ffff::1"  // 172.31.255.255
+        )
+        for (lan in embeddedLanHosts) {
+            assertFalse("Must block embedded LAN '$lan' when allowLanHosts=false", RepoHostValidator.isAllowedRepoHost(lan, allowLanHosts = false))
+            assertTrue("Must allow embedded LAN '$lan' when allowLanHosts=true", RepoHostValidator.isAllowedRepoHost(lan, allowLanHosts = true))
+        }
+
+        // 3. Embedded public IPv4 (93.184.216.34 = 5db8:d822) allowed regardless of allowLanHosts
+        val embeddedPublicHosts = listOf(
+            "0:0:0:0:ffff:0:93.184.216.34",
+            "64:ff9b::93.184.216.34",
+            "2002:5db8:d822::1"
+        )
+        for (pub in embeddedPublicHosts) {
+            assertTrue("Must allow embedded public '$pub' (allowLanHosts=false)", RepoHostValidator.isAllowedRepoHost(pub, allowLanHosts = false))
+            assertTrue("Must allow embedded public '$pub' (allowLanHosts=true)", RepoHostValidator.isAllowedRepoHost(pub, allowLanHosts = true))
+        }
+    }
+
+    @Test
     fun `SsrfSafeDns blocks private loopback and metadata DNS resolutions for public hosts while allowing configured LAN`() {
         val publicAddr = InetAddress.getByAddress(byteArrayOf(93, 184.toByte(), 216.toByte(), 34))
         val loopbackV4 = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))

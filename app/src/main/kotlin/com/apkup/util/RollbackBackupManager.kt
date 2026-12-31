@@ -330,7 +330,15 @@ class RollbackBackupManager(
      * Exports a stored rollback backup to a user-selected SAF [destinationUri].
      * Single-APK backups are written directly as `.apk`; split backups are bundled as `.apks` (ZIP).
      */
-    fun exportBackupToUri(packageName: String, destinationUri: Uri): Boolean {
+    fun exportBackupToUri(packageName: String, destinationUri: Uri): Boolean =
+        exportBackupToStream(packageName) {
+            context.contentResolver.openOutputStream(destinationUri)
+        }
+
+    internal fun exportBackupToStream(
+        packageName: String,
+        streamOpener: () -> java.io.OutputStream?
+    ): Boolean {
         val apks = rwLock.read {
             val dir = getPackageBackupDir(packageName) ?: return false
             dir.listFiles { f -> f.isFile && f.name.endsWith(".apk", ignoreCase = true) }
@@ -339,7 +347,7 @@ class RollbackBackupManager(
         }
         if (apks.isEmpty()) return false
         return runCatching {
-            val outStream = context.contentResolver.openOutputStream(destinationUri) ?: return false
+            val outStream = streamOpener() ?: return false
             outStream.use { rawOut ->
                 if (apks.size == 1) {
                     apks.first().inputStream().use { input -> input.copyTo(rawOut, COPY_BUFFER_SIZE) }

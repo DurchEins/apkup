@@ -319,9 +319,8 @@ class CoreSecurityFixesTest {
             )
         )
         coordinator.enqueue(badHashSaveOnly, saveOnly = true)
-        val deadline = System.currentTimeMillis() + 5_000L
-        while (coordinator.activeTasksFlow.value.isNotEmpty() && System.currentTimeMillis() < deadline) {
-            Thread.sleep(20)
+        withTimeout(5_000L) {
+            coordinator.activeTasksFlow.first { it.isEmpty() }
         }
         assertFalse(coordinator.hasSaveOnlyTask(801))
 
@@ -354,9 +353,8 @@ class CoreSecurityFixesTest {
             )
             coordinator.enqueue(validSaveOnly, saveOnly = true)
             assertEquals("Fallback App", eventDeferred.await())
-            val waitDeadline = System.currentTimeMillis() + 5_000L
-            while (coordinator.activeTasksFlow.value.isNotEmpty() && System.currentTimeMillis() < waitDeadline) {
-                Thread.sleep(20)
+            withTimeout(5_000L) {
+                coordinator.activeTasksFlow.first { it.isEmpty() }
             }
             assertFalse(coordinator.hasSaveOnlyTask(802))
             assertTrue(emittedSnacks.none { it.visualType == SnackVisualType.SUCCESS })

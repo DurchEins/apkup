@@ -224,9 +224,8 @@ class Wave5InstallerHardeningTest {
         // User grants root in Magisk and taps re-check within TTL
         suGranted = true
         vm.refreshRootStatus()
-        val deadline = System.currentTimeMillis() + 3_000L
-        while (vm.rootAvailable().value != true && System.currentTimeMillis() < deadline) {
-            Thread.sleep(15)
+        withTimeout(3_000L) {
+            vm.rootAvailable().first { it == true }
         }
         assertEquals(true, vm.rootAvailable().value)
     }
@@ -301,9 +300,8 @@ class Wave5InstallerHardeningTest {
         val vm = SettingsViewModel(prefs = prefs, sessionInstaller = sessionInstaller).also { viewModelsToClear += it }
 
         vm.refreshRootStatus()
-        val deadline = System.currentTimeMillis() + 3_000L
-        while (vm.rootAvailable().value != false && System.currentTimeMillis() < deadline) {
-            Thread.sleep(15)
+        withTimeout(3_000L) {
+            vm.rootAvailable().first { it == false }
         }
 
         assertEquals(false, vm.rootAvailable().value)
@@ -605,10 +603,7 @@ class Wave5InstallerHardeningTest {
             cancelCoord.failedBatchUpdatesFlow.value.map { it.packageName }.toSet()
         )
         assertTrue(cancelCoord.activeTasksFlow.value.isEmpty())
-        val deadline = System.currentTimeMillis() + 3_000L
-        while (unready403.exists() && System.currentTimeMillis() < deadline) {
-            Thread.sleep(20)
-        }
+        com.apkup.testutil.awaitCondition(3_000L) { !unready403.exists() }
         assertTrue("Verified .ready staging dir must be kept on worker cancel", staging402.exists())
         assertFalse("Unready partial staging dir must be cleaned up", unready403.exists())
     }
@@ -1547,8 +1542,7 @@ class Wave5InstallerHardeningTest {
         )
         assertTrue(vm.restoreCacheImmediately())
 
-        vm.retryPackagesByName(listOf("com.example.missing"))
-        Thread.sleep(50)
+        vm.retryPackagesByNameAsync(listOf("com.example.missing")).join()
         assertTrue(coordinator.activeTasksFlow.value.isEmpty())
     }
 
@@ -1584,12 +1578,13 @@ class Wave5InstallerHardeningTest {
 
         val activeDownloads = AtomicInteger(0)
         val maxConcurrentDownloads = AtomicInteger(0)
+        val downloadBarrier = com.apkup.testutil.ConcurrencyBarrier(parties = 3)
         val okHttp = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 val cur = activeDownloads.incrementAndGet()
                 maxConcurrentDownloads.accumulateAndGet(cur, ::maxOf)
                 try {
-                    Thread.sleep(90)
+                    downloadBarrier.arriveAndOverlap()
                     Response.Builder()
                         .request(chain.request())
                         .protocol(Protocol.HTTP_1_1)
@@ -1789,6 +1784,8 @@ class Wave5InstallerHardeningTest {
         val activeShizuku = AtomicInteger(0)
         val maxConcurrentShizuku = AtomicInteger(0)
         val firstStarted = CompletableDeferred<Unit>()
+        val allowPermissionGrant = CompletableDeferred<Unit>()
+        val waitersDispatched = CountDownLatch(2)
 
         val bridge = object : ShizukuBridge {
             override fun isPackageInstalled() = true
@@ -1799,7 +1796,7 @@ class Wave5InstallerHardeningTest {
             override suspend fun awaitPermissionResult(timeoutMs: Long): Boolean {
                 permissionPrompts.incrementAndGet()
                 firstStarted.complete(Unit)
-                delay(70L)
+                allowPermissionGrant.await()
                 granted.set(true)
                 return true
             }
@@ -1807,7 +1804,7 @@ class Wave5InstallerHardeningTest {
                 val cur = activeShizuku.incrementAndGet()
                 maxConcurrentShizuku.accumulateAndGet(cur, ::maxOf)
                 try {
-                    Thread.sleep(60L)
+                    Thread.yield()
                     return true
                 } finally {
                     activeShizuku.decrementAndGet()
@@ -1825,8 +1822,17 @@ class Wave5InstallerHardeningTest {
 
         val first = async(Dispatchers.IO) { installer.installParts(701, "com.example.s1", part()) }
         withTimeout(2_000L) { firstStarted.await() }
-        val second = async(Dispatchers.IO) { installer.installParts(702, "com.example.s2", part()) }
-        val silent = async(Dispatchers.IO) { installer.installPartsSilently(703, "com.example.s3", part()) }
+        val second = async(Dispatchers.IO) {
+            waitersDispatched.countDown()
+            installer.installParts(702, "com.example.s2", part())
+        }
+        val silent = async(Dispatchers.IO) {
+            waitersDispatched.countDown()
+            installer.installPartsSilently(703, "com.example.s3", part())
+        }
+        assertTrue(waitersDispatched.await(2, TimeUnit.SECONDS))
+        Thread.yield()
+        allowPermissionGrant.complete(Unit)
 
         val results = awaitAll(first, second, silent)
         assertEquals(listOf(true, true, true), results)
@@ -1840,6 +1846,7 @@ class Wave5InstallerHardeningTest {
         val maxConcurrentSuInstalls = AtomicInteger(0)
         val firstInstallEntered = CountDownLatch(1)
         val allowFirstInstallFinish = CountDownLatch(1)
+        val t2AndT3Dispatched = CountDownLatch(2)
         val probeCompletedWhileLocked = AtomicBoolean(false)
 
         val executor = object : RootShellExecutor {
@@ -1862,7 +1869,7 @@ class Wave5InstallerHardeningTest {
                     return RootCommandOutput(0, "Success: created install session [102]")
                 }
                 if (command.startsWith("pm install-commit")) {
-                    Thread.sleep(30L)
+                    Thread.yield()
                     activeSuInstalls.decrementAndGet()
                     return RootCommandOutput(0, "Success")
                 }
@@ -1888,6 +1895,7 @@ class Wave5InstallerHardeningTest {
         }
         val t2 = Thread {
             val file = tempFolder.newFile("root_13.apk").apply { writeBytes(ByteArray(13) { 2 }) }
+            t2AndT3Dispatched.countDown()
             val res = rootInstaller.executeRootInstall(
                 packageName = "com.example.root.fail",
                 parts = listOf(InstallPart("base.apk", file.length(), backingFile = file) { file.inputStream() })
@@ -1896,6 +1904,7 @@ class Wave5InstallerHardeningTest {
         }
         val t3 = Thread {
             val file = tempFolder.newFile("root_15.apk").apply { writeBytes(ByteArray(15) { 3 }) }
+            t2AndT3Dispatched.countDown()
             val res = rootInstaller.executeRootInstall(
                 packageName = "com.example.root.three",
                 parts = listOf(InstallPart("base.apk", file.length(), backingFile = file) { file.inputStream() })
@@ -1918,7 +1927,8 @@ class Wave5InstallerHardeningTest {
 
         t2.start()
         t3.start()
-        Thread.sleep(60L)
+        assertTrue(t2AndT3Dispatched.await(3, TimeUnit.SECONDS))
+        Thread.yield()
         allowFirstInstallFinish.countDown()
 
         t1.join(5_000L)
@@ -1965,7 +1975,6 @@ class Wave5InstallerHardeningTest {
 
         val okHttp = OkHttpClient.Builder()
             .addInterceptor { chain ->
-                Thread.sleep(40)
                 Response.Builder()
                     .request(chain.request())
                     .protocol(Protocol.HTTP_1_1)

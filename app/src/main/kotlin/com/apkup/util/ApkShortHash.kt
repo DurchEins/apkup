@@ -46,6 +46,18 @@ internal fun computeShortApkSha256(apkPath: String, lastUpdateTime: Long = 0L): 
 	return digest
 }
 
+internal fun clearShortApkHashCacheForTest() {
+	ApkShortHashCache.byPathAndTimestamp.clear()
+}
+
+internal fun shortApkHashCacheSizeForTest(): Int =
+	ApkShortHashCache.byPathAndTimestamp.size
+
+internal fun isShortApkHashCachedForTest(apkPath: String, lastUpdateTime: Long): Boolean =
+	synchronized(ApkShortHashCache.byPathAndTimestamp) {
+		ApkShortHashCache.byPathAndTimestamp.containsKey("$apkPath@$lastUpdateTime")
+	}
+
 internal fun formatVersionWithShortHash(
 	version: String,
 	versionCode: Long = -1L,

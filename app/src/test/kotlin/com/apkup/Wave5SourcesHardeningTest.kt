@@ -443,11 +443,14 @@ class Wave5SourcesHardeningTest {
 
     @Test
     fun `PlayHttpClient isolates HTTP status codes across concurrent Dispatchers IO coroutines`() = runBlocking {
+        val overlapParties = minOf(4, Runtime.getRuntime().availableProcessors().coerceAtLeast(2))
+        val overlapBarrier = com.apkup.testutil.ConcurrencyBarrier(parties = overlapParties)
         val mockClient = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 val code = chain.request().url.queryParameter("code")?.toInt() ?: 200
-                // Stagger responses slightly so threads interleave on Dispatchers.IO
-                Thread.sleep(if (code == 429) 15L else 5L)
+                // Deterministically overlap concurrent callers and yield so threads interleave
+                overlapBarrier.arriveAndOverlap()
+                if (code == 429) Thread.yield()
                 Response.Builder()
                     .request(chain.request())
                     .protocol(Protocol.HTTP_1_1)
