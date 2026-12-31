@@ -1558,9 +1558,9 @@ fun FloatingCapsuleDock(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .selectableGroup()
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1575,7 +1575,7 @@ fun FloatingCapsuleDock(
                     onClick = { mainViewModel.navigateTo(navController, screen.route) },
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
+                        .heightIn(min = 60.dp)
                 )
             }
         }
@@ -1681,7 +1681,6 @@ private fun NavigationBadgeBox(
                 val displayText = if (isWarning) "!" else formatCapsuleBadge(badge)
                 val isReducedMotion = ApkUpTheme.isReducedMotion
                 val isAccessibleUi = ApkUpTheme.isAccessibleUi
-        val useAccessibleBottomBar = isAccessibleUi || ApkUpTheme.isLargeFontScale
                 val badgeDesc = if (isWarning) {
                     stringResource(R.string.a11y_nav_badge_attention)
                 } else {
@@ -1785,7 +1784,7 @@ fun CapsuleDockItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .fillMaxHeight()
+            .heightIn(min = 60.dp)
             .clip(CircleShape)
             .semantics {
                 role = Role.Tab
