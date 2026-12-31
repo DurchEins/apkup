@@ -46,6 +46,7 @@ class ApkUpAppFunctionExecutor(
     private val pendingIntentFactory: (destination: String, packageName: String?) -> PendingIntent? = { _, _ -> null },
     private val installedAppsOverride: (suspend () -> Result<List<AppInstalled>>)? = null,
     private val updateCheckFlowOverride: (() -> Flow<UpdateCheckResult<AppUpdate>>)? = null,
+    private val cachedResultOverride: ((List<AppInstalled>?) -> Pair<Long, UpdateCheckResult<AppUpdate>>?)? = null,
     private val pairipProtectedChecker: (String) -> Boolean = { false },
     private val playStoreOriginChecker: (String) -> Boolean = { false }
 ) {
@@ -120,7 +121,8 @@ class ApkUpAppFunctionExecutor(
         policy.requireReadCheck()
         val effectiveLimit = normalizeLimit(limit, DEFAULT_UPDATES_LIMIT, MAX_UPDATES_LIMIT)
         val installedApps = (installedAppsOverride?.invoke() ?: appsRepository.getApps()).getOrNull()
-        val restored = updatesRepository.restoreCachedResult(installedApps)
+        val restored = cachedResultOverride?.invoke(installedApps)
+            ?: updatesRepository.restoreCachedResult(installedApps)
         val directApkMirror = runCatching { prefs.directApkMirrorDownloads.get() }.getOrDefault(false)
         val visibleUpdates = restored?.second?.updates
             .orEmpty()
@@ -255,7 +257,8 @@ class ApkUpAppFunctionExecutor(
             throw ApkUpAgentException.Denied(msg)
         }
         val installedApps = (installedAppsOverride?.invoke() ?: appsRepository.getApps()).getOrNull()
-        val restored = updatesRepository.restoreCachedResult(installedApps)
+        val restored = cachedResultOverride?.invoke(installedApps)
+            ?: updatesRepository.restoreCachedResult(installedApps)
             ?: run {
                 val msg = "No cached update check results found. Run checkForUpdates before requesting an install."
                 downloadCoordinator.recordAutomationFailure(
@@ -384,7 +387,7 @@ class ApkUpAppFunctionExecutor(
                 appName = candidate.name,
                 status = "DENIED",
                 message = msg,
-                reason = com.apkup.data.ui.InstallFailureReason.INSTALL_BLOCKED,
+                reason = com.apkup.data.ui.InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED,
                 update = candidate
             )
             throw ApkUpAgentException.Denied(msg)

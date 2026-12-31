@@ -16,6 +16,7 @@ import java.net.SocketTimeoutException
 import java.net.URLEncoder
 import java.net.UnknownHostException
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLException
 
 enum class InstallFailureReason {
@@ -410,6 +411,7 @@ internal fun resolveAutomationFailureReason(
 	return when {
 		msg.contains("Play Integrity", ignoreCase = true) ||
 			msg.contains("Pairip", ignoreCase = true) -> InstallFailureReason.PLAY_INTEGRITY_PROTECTED
+		msg.contains("Play Store origin", ignoreCase = true) -> InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED
 		msg.contains("install unknown apps", ignoreCase = true) ||
 			msg.contains("REQUEST_INSTALL_PACKAGES", ignoreCase = true) ||
 			msg.contains("lacks permission", ignoreCase = true) -> InstallFailureReason.INSTALL_PERMISSION_REQUIRED
@@ -567,15 +569,25 @@ internal fun classifyThrowableFailureReason(
 		if (Regex("""\bHTTP\s+[45]\d{2}\b""", RegexOption.IGNORE_CASE).containsMatchIn(msg)) {
 			return InstallFailureReason.DOWNLOAD_HTTP_ERROR
 		}
-		if (current is InterruptedIOException ||
+		val isTimeoutSignal = current is InterruptedIOException ||
+			current is TimeoutException ||
 			msg.contains("timeout", ignoreCase = true) ||
-			msg.contains("timed out", ignoreCase = true) ||
+			msg.contains("timed out", ignoreCase = true)
+		if (isTimeoutSignal) {
+			return if (isInstallPhase) {
+				InstallFailureReason.INSTALL_TIMEOUT
+			} else {
+				InstallFailureReason.NETWORK_OFFLINE
+			}
+		}
+		if (!isInstallPhase && (
 			msg.contains("network", ignoreCase = true) ||
-			msg.contains("offline", ignoreCase = true) ||
-			msg.contains("unreachable", ignoreCase = true) ||
-			msg.contains("connection reset", ignoreCase = true) ||
-			msg.contains("connection refused", ignoreCase = true) ||
-			msg.contains("unable to resolve host", ignoreCase = true)
+				msg.contains("offline", ignoreCase = true) ||
+				msg.contains("unreachable", ignoreCase = true) ||
+				msg.contains("connection reset", ignoreCase = true) ||
+				msg.contains("connection refused", ignoreCase = true) ||
+				msg.contains("unable to resolve host", ignoreCase = true)
+			)
 		) {
 			return InstallFailureReason.NETWORK_OFFLINE
 		}
@@ -657,6 +669,7 @@ internal fun resolveDirectRecoveryActions(
 			add(InstallRecoveryAction.IGNORE_APP)
 		}
 	}
+	InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> listOf(InstallRecoveryAction.OPEN_INSTALLER_SETTINGS)
 	InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED -> buildList {
 		add(InstallRecoveryAction.OPEN_INSTALLER_SETTINGS)
 		val pkg = packageName?.trim().orEmpty()

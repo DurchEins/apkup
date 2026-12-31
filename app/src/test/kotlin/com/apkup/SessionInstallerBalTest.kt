@@ -546,6 +546,13 @@ class SessionInstallerBalTest {
         // 1. Background: INSTALL_PERMISSION_REQUIRED must NOT open the foreground dialog
         vm.setAppInForeground(false)
         assertFalse(vm.showInstallPermissionDialog.value)
+        val bgSnackDeferred = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeout(5_000L) {
+                snackBar.flow()
+                    .filterIsInstance<TextSnack>()
+                    .first()
+            }
+        }
         installLog.beginInstall(restoredUpdate.id)
         assertTrue(
             installLog.emitStatus(
@@ -558,7 +565,7 @@ class SessionInstallerBalTest {
                 )
             )
         )
-        Thread.sleep(100)
+        bgSnackDeferred.await()
         assertFalse("Background failure must not trigger foreground dialog", vm.showInstallPermissionDialog.value)
 
         // 2. Foreground: INSTALL_PERMISSION_REQUIRED opens InstallPermissionDialog and emits error snackbar

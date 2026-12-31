@@ -2,6 +2,8 @@ package com.apkup.automation
 
 import com.apkup.prefs.Prefs
 import com.apkup.util.SessionInstaller
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Typed runtime preflight outcome for external automation and AppFunctions install requests.
@@ -67,11 +69,17 @@ class AutomationInstallPreflight(
      * Succeeds silently if a configured silent installer is actually ready at runtime;
      * otherwise falls back to standard PackageInstaller if `REQUEST_INSTALL_PACKAGES` is granted.
      */
-    suspend fun checkSingleInstall(): InstallPreflightResult {
+    suspend fun checkSingleInstall(silentCheckTimeoutMs: Long? = null): InstallPreflightResult {
         val silentConfigured = runCatching { isSilentInstallerConfiguredProvider() }.getOrDefault(false)
         val silentReady = if (silentConfigured) {
-            runCatching { isSilentInstallerReadyProvider() }
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            runCatching {
+                if (silentCheckTimeoutMs != null) {
+                    withTimeoutOrNull(silentCheckTimeoutMs) { isSilentInstallerReadyProvider() } ?: false
+                } else {
+                    isSilentInstallerReadyProvider()
+                }
+            }
+                .onFailure { if (it is CancellationException) throw it }
                 .getOrDefault(false)
         } else {
             false
@@ -105,15 +113,21 @@ class AutomationInstallPreflight(
      * Checks readiness for an unattended batch installation (`ACTION_INSTALL_ALL_UPDATES`),
      * which requires Shizuku or Root to be both configured and ready at runtime.
      */
-    suspend fun checkBatchInstall(): InstallPreflightResult {
+    suspend fun checkBatchInstall(silentCheckTimeoutMs: Long? = null): InstallPreflightResult {
         val silentConfigured = runCatching { isSilentInstallerConfiguredProvider() }.getOrDefault(false)
         if (!silentConfigured) {
             return InstallPreflightResult.SilentInstallerNotReady(
                 message = "Batch installation requires Shizuku or Root installer to be enabled in ApkUp settings."
             )
         }
-        val silentReady = runCatching { isSilentInstallerReadyProvider() }
-            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        val silentReady = runCatching {
+            if (silentCheckTimeoutMs != null) {
+                withTimeoutOrNull(silentCheckTimeoutMs) { isSilentInstallerReadyProvider() } ?: false
+            } else {
+                isSilentInstallerReadyProvider()
+            }
+        }
+            .onFailure { if (it is CancellationException) throw it }
             .getOrDefault(false)
         return if (silentReady) {
             InstallPreflightResult.ReadySilent()

@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Process
 import android.provider.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Helper for checking and requesting optional [Manifest.permission.PACKAGE_USAGE_STATS]
@@ -30,6 +32,10 @@ object UsageStatsPermissionHelper {
             context.checkCallingOrSelfPermission(Manifest.permission.PACKAGE_USAGE_STATS) ==
                 PackageManager.PERMISSION_GRANTED
         }
+    }
+
+    suspend fun hasUsageStatsPermissionAsync(context: Context): Boolean = withContext(Dispatchers.IO) {
+        hasUsageStatsPermission(context.applicationContext ?: context)
     }
 
     internal fun resolveAppOpsMode(

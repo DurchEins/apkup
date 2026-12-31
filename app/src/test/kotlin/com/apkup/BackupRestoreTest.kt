@@ -81,9 +81,8 @@ class BackupRestoreTest {
     }
 
     private fun waitUntil(timeoutMs: Long = 3_000L, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!condition() && System.currentTimeMillis() < deadline) {
-            Thread.sleep(15)
+        kotlinx.coroutines.runBlocking {
+            com.apkup.testutil.awaitCondition(timeoutMs = timeoutMs, predicate = condition)
         }
     }
 

@@ -6,6 +6,13 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Process
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -96,6 +103,8 @@ object AppDiskUsageCalculator {
         querySingleSync(pm, storageStatsManager, packageName, hasUsageStatsPermission)
     }
 
+    private const val MAX_CONCURRENT_DISK_QUERIES = 4
+
     suspend fun queryAllAppDiskUsage(
         context: Context,
         packageNames: Collection<String>,
@@ -108,11 +117,35 @@ object AppDiskUsageCalculator {
         } else {
             null
         }
-        val result = HashMap<String, AppDiskUsage>(packageNames.size)
-        for (pkg in packageNames) {
-            val usage = querySingleSync(pm, storageStatsManager, pkg, hasUsageStatsPermission)
-            if (usage != null) {
-                result[pkg] = usage
+        queryAllWithConcurrency(
+            packageNames = packageNames,
+            maxConcurrency = MAX_CONCURRENT_DISK_QUERIES
+        ) { pkg ->
+            querySingleSync(pm, storageStatsManager, pkg, hasUsageStatsPermission)
+        }
+    }
+
+    internal suspend fun queryAllWithConcurrency(
+        packageNames: Collection<String>,
+        maxConcurrency: Int = MAX_CONCURRENT_DISK_QUERIES,
+        querySingle: suspend (String) -> AppDiskUsage?
+    ): Map<String, AppDiskUsage> = coroutineScope {
+        if (packageNames.isEmpty()) return@coroutineScope emptyMap()
+        val gate = Semaphore(maxConcurrency.coerceAtLeast(1))
+        val pairs = packageNames.map { pkg ->
+            async {
+                currentCoroutineContext().ensureActive()
+                gate.withPermit {
+                    currentCoroutineContext().ensureActive()
+                    val usage = querySingle(pkg)
+                    if (usage != null) pkg to usage else null
+                }
+            }
+        }.awaitAll()
+        val result = HashMap<String, AppDiskUsage>(pairs.size)
+        for (entry in pairs) {
+            if (entry != null) {
+                result[entry.first] = entry.second
             }
         }
         result

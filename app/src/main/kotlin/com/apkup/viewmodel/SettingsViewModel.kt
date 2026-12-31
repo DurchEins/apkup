@@ -88,6 +88,18 @@ data class BackupImportResult(
 	val rootResetForSecurity: Boolean = false
 )
 
+sealed class SettingsImportPreview {
+	data class Obtainium(val preview: ObtainiumImportPreview) : SettingsImportPreview()
+	data object ObtainiumInvalid : SettingsImportPreview()
+	data class AppWatcher(val summary: com.apkup.util.AppWatcherImportSummary) : SettingsImportPreview()
+	data object AppWatcherInvalid : SettingsImportPreview()
+	data class ApkUpBackup(
+		val rawJson: String,
+		val diff: SettingsViewModel.BackupDiffPreview
+	) : SettingsImportPreview()
+	data class RawFallback(val rawJson: String) : SettingsImportPreview()
+}
+
 class SettingsViewModel(
 	private val prefs: Prefs,
 	@Suppress("UNUSED_PARAMETER")
@@ -470,6 +482,68 @@ class SettingsViewModel(
 		}
 	}
 
+	val isImportRunningFlow = MutableStateFlow(false)
+
+	fun runImportAsync(
+		onFinished: () -> Unit = {},
+		block: () -> Unit
+	) {
+		if (!isImportRunningFlow.compareAndSet(false, true)) return
+		viewModelScope.launch(Dispatchers.IO) {
+			try {
+				block()
+			} finally {
+				isImportRunningFlow.value = false
+				withContext(Dispatchers.Main) {
+					onFinished()
+				}
+			}
+		}
+	}
+
+	suspend fun classifyAndPreviewImportJson(
+		rawJson: String,
+		installedPackages: Set<String>
+	): SettingsImportPreview = withContext(Dispatchers.Default) {
+		if (rawJson.length > MAX_BACKUP_JSON_CHARS) {
+			return@withContext SettingsImportPreview.RawFallback(rawJson)
+		}
+		val parsedEl = runCatching {
+			JsonParser.parseString(rawJson.trim())
+		}.getOrNull() ?: return@withContext SettingsImportPreview.RawFallback(rawJson)
+
+		if (parsedEl.isJsonArray) {
+			return@withContext if (com.apkup.util.AppWatcherImporter.isAppWatcherJson(rawJson)) {
+				val summary = previewAppWatcherJson(rawJson, installedPackages)
+				if (summary == null) SettingsImportPreview.AppWatcherInvalid
+				else SettingsImportPreview.AppWatcher(summary)
+			} else {
+				SettingsImportPreview.RawFallback(rawJson)
+			}
+		}
+		if (!parsedEl.isJsonObject) {
+			return@withContext SettingsImportPreview.RawFallback(rawJson)
+		}
+		val parsedObj = parsedEl.asJsonObject
+		when {
+			ObtainiumManager.isObtainiumJson(rawJson) -> {
+				val preview = ObtainiumManager.buildImportPreview(rawJson, installedPackages)
+				if (preview == null) SettingsImportPreview.ObtainiumInvalid
+				else SettingsImportPreview.Obtainium(preview)
+			}
+			com.apkup.util.AppWatcherImporter.isAppWatcherJson(rawJson) -> {
+				val summary = previewAppWatcherJson(rawJson, installedPackages)
+				if (summary == null) SettingsImportPreview.AppWatcherInvalid
+				else SettingsImportPreview.AppWatcher(summary)
+			}
+			else -> {
+				val diff = previewBackupJsonFromObject(parsedObj)
+				if (diff != null) SettingsImportPreview.ApkUpBackup(rawJson, diff)
+				else SettingsImportPreview.RawFallback(rawJson)
+			}
+		}
+	}
+
 	fun applyAutomationPreset(
 		preset: com.apkup.data.ui.AutomationPreset,
 		onApplied: (() -> Unit)? = null
@@ -489,6 +563,8 @@ class SettingsViewModel(
 			onApplied?.invoke()
 			return
 		}
+
+		if (isCheckingRootFlow.value) return
 
 		val status = sessionInstaller?.getShizukuSetupStatus() ?: ShizukuSetupStatus()
 		shizukuSetupStatusFlow.value = status
@@ -519,6 +595,12 @@ class SettingsViewModel(
 			pendingEnableOnReady = false
 			applySilentInstallMethod(silentMethod)
 			setAutoInstallUpdates(silentMethod != SilentInstallMethod.STANDARD)
+			if (silentMethod == SilentInstallMethod.STANDARD) {
+				notifySnack(
+					R.string.automation_preset_fallback_standard,
+					com.apkup.data.snack.SnackVisualType.WARNING
+				)
+			}
 			workManager?.let { UpdatesWorker.launch(it, replaceExisting = true) }
 			onApplied?.invoke()
 		}
@@ -527,11 +609,19 @@ class SettingsViewModel(
 		if (status.isReady || cachedRoot != null) {
 			applyWithRootFlag(cachedRoot == true)
 		} else {
+			isCheckingRootFlow.value = true
 			viewModelScope.launch(Dispatchers.IO) {
-				val probedRoot = sessionInstaller?.testRootAvailability() ?: false
-				rootAvailableFlow.value = probedRoot
-				withContext(Dispatchers.Main) {
-					applyWithRootFlag(probedRoot)
+				try {
+					val probedRoot = sessionInstaller?.testRootAvailability(
+						forceRefresh = false,
+						interactive = true
+					) ?: false
+					rootAvailableFlow.value = probedRoot
+					withContext(Dispatchers.Main) {
+						applyWithRootFlag(probedRoot)
+					}
+				} finally {
+					isCheckingRootFlow.value = false
 				}
 			}
 		}
@@ -1242,15 +1332,19 @@ class SettingsViewModel(
 	)
 
 	fun previewBackupJson(rawJson: String): BackupDiffPreview? {
-		if (rawJson.length > MAX_BACKUP_JSON_CHARS ||
-			ObtainiumManager.isObtainiumJson(rawJson) ||
-			com.apkup.util.AppWatcherImporter.isAppWatcherJson(rawJson) ||
-			!isValidApkUpBackupJson(rawJson)
-		) {
-			return null
-		}
+		if (rawJson.length > MAX_BACKUP_JSON_CHARS) return null
+		val obj = runCatching {
+			val el = JsonParser.parseString(rawJson.trim())
+			if (el.isJsonObject) el.asJsonObject else null
+		}.getOrNull() ?: return null
+		return previewBackupJsonFromObject(obj)
+	}
+
+	private fun previewBackupJsonFromObject(obj: com.google.gson.JsonObject): BackupDiffPreview? {
+		if (obj.has("apps") || obj.has("settingsObtainX")) return null
+		if (!APKUP_BACKUP_SPECIFIC_KEYS.any { obj.has(it) }) return null
 		return runCatching {
-			val config = gson.fromJson(rawJson, ApkUpBackupConfig::class.java) ?: return null
+			val config = gson.fromJson(obj, ApkUpBackupConfig::class.java) ?: return null
 			if (!config.isSupportedSchemaVersion) return null
 			val currentRepos = prefs.readCustomRepoBindingsSafe()
 			val backupRepos = config.customRepoBindings.orEmpty()
@@ -1803,13 +1897,13 @@ class SettingsViewModel(
 		var enableFDroidForWatched = preview.enableOfficialFDroid
 		var enableIzzyForWatched = preview.enableIzzyOnDroid
 		val requiredCustomRepoKeys = linkedSetOf<String>()
+		val watchedToAdd = mutableListOf<WatchedAppEntry>()
+		val nowMillis = System.currentTimeMillis()
 		for (candidate in selectedWatched) {
-			prefs.addWatchedApp(
-				WatchedAppEntry(
-					packageName = candidate.packageName,
-					appName = candidate.appName,
-					addedAtMillis = System.currentTimeMillis()
-				)
+			watchedToAdd += WatchedAppEntry(
+				packageName = candidate.packageName,
+				appName = candidate.appName,
+				addedAtMillis = nowMillis
 			)
 			candidate.binding?.let { newBindings[candidate.packageName] = it }
 			when (candidate.sourceType) {
@@ -1825,6 +1919,9 @@ class SettingsViewModel(
 				ObtainiumWatchedSourceType.GIT_FORGE -> Unit
 			}
 			importedWatchedCount++
+		}
+		if (watchedToAdd.isNotEmpty()) {
+			prefs.addWatchedAppsBatch(watchedToAdd)
 		}
 
 		if (newBindings.isNotEmpty()) {
@@ -1894,11 +1991,12 @@ class SettingsViewModel(
 					.forEach { add(it.packageName) }
 			}
 		}
-		preview.preReleasePackages
+		val preReleaseBatch = preview.preReleasePackages
 			.filter { it in importedPreReleasePkgs }
-			.forEach { pkg ->
-				prefs.setAppPreReleaseOverride(pkg, com.apkup.data.ui.PreReleaseOverride.ALLOW)
-			}
+			.associateWith { com.apkup.data.ui.PreReleaseOverride.ALLOW }
+		if (preReleaseBatch.isNotEmpty()) {
+			prefs.setAppPreReleaseOverridesBatch(preReleaseBatch)
+		}
 
 		val enabledStoreCount = (if (enableFDroidForWatched) 1 else 0) + (if (enableIzzyForWatched) 1 else 0)
 		val totalReposImported = importedReposCount + enabledStoreCount
@@ -2006,6 +2104,8 @@ class SettingsViewModel(
 		}
 
 		val newBindings = mutableMapOf<String, RepoBinding>()
+		val watchedToAdd = mutableListOf<WatchedAppEntry>()
+		val nowMillis = System.currentTimeMillis()
 		for ((pkg, candidate) in uniqueByPkg) {
 			newBindings[pkg] = candidate.binding
 			if (pkg in installedPackages) {
@@ -2013,15 +2113,16 @@ class SettingsViewModel(
 			} else {
 				val displayName = candidate.matchedAppName?.trim()?.takeIf { it.isNotEmpty() }
 					?: candidate.item.name.trim().ifBlank { pkg }
-				prefs.addWatchedApp(
-					WatchedAppEntry(
-						packageName = pkg,
-						appName = displayName,
-						addedAtMillis = System.currentTimeMillis()
-					)
+				watchedToAdd += WatchedAppEntry(
+					packageName = pkg,
+					appName = displayName,
+					addedAtMillis = nowMillis
 				)
 				watchedAddedCount++
 			}
+		}
+		if (watchedToAdd.isNotEmpty()) {
+			prefs.addWatchedAppsBatch(watchedToAdd)
 		}
 
 		if (newBindings.isNotEmpty()) {
@@ -2200,9 +2301,7 @@ class SettingsViewModel(
 	}
 
 	fun applyAppWatcherImport(summary: com.apkup.util.AppWatcherImportSummary) {
-		summary.addedEntries.forEach { entry ->
-			prefs.addWatchedApp(entry)
-		}
+		prefs.addWatchedAppsBatch(summary.addedEntries)
 		val msg = stringer?.let { str ->
 			runCatching {
 				str.get(

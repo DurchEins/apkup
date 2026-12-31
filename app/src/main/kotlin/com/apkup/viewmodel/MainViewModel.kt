@@ -222,7 +222,6 @@ class MainViewModel(
             val dl = downloader ?: return@launch
             val inst = sessionInstaller ?: return@launch
             if (!inst.isSilentInstallerReadyAsync() && !inst.canRequestPackageInstalls()) {
-                _selfUpdateState.value = SelfUpdateState.Idle
                 if (onPermissionMissing != null) {
                     onPermissionMissing()
                 } else {

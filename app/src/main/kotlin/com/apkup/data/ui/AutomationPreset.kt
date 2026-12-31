@@ -25,16 +25,24 @@ fun resolveSilentInstallMethod(
     else -> SilentInstallMethod.STANDARD
 }
 
+fun resolveConfiguredInstallMethod(
+    useShizuku: Boolean,
+    useRoot: Boolean
+): SilentInstallMethod = when {
+    useShizuku -> SilentInstallMethod.SHIZUKU
+    useRoot -> SilentInstallMethod.ROOT
+    else -> SilentInstallMethod.STANDARD
+}
+
 fun resolveCurrentInstallMethod(
     useShizuku: Boolean,
     shizukuReady: Boolean,
     useRoot: Boolean,
     rootAvailable: Boolean?
-): SilentInstallMethod = when {
-    useShizuku && shizukuReady -> SilentInstallMethod.SHIZUKU
-    useRoot && (rootAvailable != false) -> SilentInstallMethod.ROOT
-    else -> SilentInstallMethod.STANDARD
-}
+): SilentInstallMethod = resolveConfiguredInstallMethod(
+    useShizuku = useShizuku,
+    useRoot = useRoot
+)
 
 fun detectAutomationPreset(
     bgChecksEnabled: Boolean,

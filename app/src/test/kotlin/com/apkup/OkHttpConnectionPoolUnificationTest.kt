@@ -54,8 +54,8 @@ class OkHttpConnectionPoolUnificationTest {
         val defaultUserAgent = "ApkUp/${BuildConfig.VERSION_NAME}"
 
         val centralClient = createCentralOkHttpClient(sharedHttpCache, dnsGuard, redirectGuard)
-        val downloaderClient = createDownloaderClient(centralClient, sharedHttpCache)
-        val auroraClient = createAuroraDownloaderClient(centralClient, sharedHttpCache)
+        val downloaderClient = createDownloaderClient(centralClient)
+        val auroraClient = createAuroraDownloaderClient(centralClient)
         val apkMirrorDownloadClient = createApkMirrorDownloadClient(centralClient, cookieJar)
         val apkMirrorResolverClient = createApkMirrorResolverClient(centralClient, cookieJar)
         val apkMirrorResolver = ApkMirrorResolver(client = apkMirrorResolverClient)
@@ -91,8 +91,8 @@ class OkHttpConnectionPoolUnificationTest {
 
         // 2. Cache separation
         assertSame(sharedHttpCache, centralClient.cache)
-        assertSame(sharedHttpCache, downloaderClient.cache)
-        assertSame(sharedHttpCache, auroraClient.cache)
+        assertNull("downloaderClient must not inherit http_cache", downloaderClient.cache)
+        assertNull("auroraClient must not inherit http_cache", auroraClient.cache)
         assertSame(sharedHttpCache, playOkHttpClient.cache)
         assertNull("apkMirrorDownloadClient must not inherit http_cache", apkMirrorDownloadClient.cache)
         assertNull("apkMirrorResolverClient must not inherit http_cache", apkMirrorResolverClient.cache)
@@ -245,7 +245,7 @@ class OkHttpConnectionPoolUnificationTest {
             val resolverClient = createApkMirrorResolverClient(baseClient, cookieJar)
             val resolver = ApkMirrorResolver(client = resolverClient)
             val apkMirrorDownloadClient = createApkMirrorDownloadClient(baseClient, cookieJar)
-            val standardDownloadClient = createDownloaderClient(baseClient, sharedCache)
+            val standardDownloadClient = createDownloaderClient(baseClient)
 
             repeat(4) { server.enqueue(MockResponse().setBody("reused-$it")) }
 
@@ -299,7 +299,7 @@ class OkHttpConnectionPoolUnificationTest {
                 .addUserAgentInterceptor(defaultUserAgent)
                 .build()
 
-            val auroraClient = createAuroraDownloaderClient(baseClient, sharedCache)
+            val auroraClient = createAuroraDownloaderClient(baseClient)
             val apkMirrorDownloadClient = createApkMirrorDownloadClient(baseClient, CookieJar.NO_COOKIES)
             val playHttpClient = PlayHttpClient(cache = sharedCache, baseOkHttpClient = baseClient)
             val imageHttpClient = App.buildImageHttpClient(baseClient, appCacheDir)
