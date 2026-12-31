@@ -883,4 +883,25 @@ class CodebergRepositoryTest {
             result.failureSummary!!.contains("429")
         )
     }
+
+    @Test
+    fun inactiveCodebergReturnsZeroSuccessfulRequestsWhenNoAppsMapped() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val manager = RepoMappingManager(context = null, prefs = prefs, gson = Gson())
+        val failClient = OkHttpClient.Builder().addInterceptor {
+            error("Network should not be called when no apps map to Codeberg")
+        }.build()
+        val repo = CodebergRepository(
+            okHttpClient = failClient,
+            gson = Gson(),
+            prefs = prefs,
+            repoMappingManager = manager
+        )
+        val result = repo.updates(
+            listOf(AppInstalled(name = "Unmapped", packageName = "org.example.unmapped.cb", version = "1.0.0", versionCode = 1L))
+        ).first()
+        assertEquals(0, result.successfulRequests)
+        assertEquals(0, result.failedRequests)
+        assertTrue(result.updates.isEmpty())
+    }
 }

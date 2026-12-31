@@ -248,4 +248,117 @@ class PlayRepositoryUpdatesCooldownTest {
             repo.isPlayCooldownActive()
         )
     }
+
+    @Test
+    fun authHttp429InUpdatesEnforcesCooldownImmediately() = runBlocking {
+        val okHttp = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(ByteArray(0).toResponseBody("application/x-protobuf".toMediaType()))
+                .build()
+        }.build()
+        val playHttpClient = PlayHttpClient(
+            cache = Cache(tempFolder.newFolder("play_auth429_cache_${System.nanoTime()}"), 512L * 1024L),
+            okHttpClientOverride = okHttp
+        )
+        val repo = PlayRepository(
+            context = fakeContext,
+            playHttpClient = playHttpClient,
+            gson = gson,
+            prefs = Prefs(InMemoryPrefsBackend()),
+            playSessionsOverride = object : PlaySessions {
+                override suspend fun session(): PlaySession {
+                    throw com.aurora.gplayapi.PlayException.RateLimited(429, "Dispenser HTTP 429")
+                }
+            },
+            activeLocaleProvider = { Locale.US },
+            deviceProfileOverride = DeviceRegistry.default
+        )
+
+        val result = repo.updates(testApps(5, "com.example.auth429")).first()
+
+        assertEquals(0, result.successfulRequests)
+        assertEquals(1, result.failedRequests)
+        assertTrue("Auth HTTP 429 must immediately activate Play cooldown", repo.isPlayCooldownActive())
+        assertTrue(repo.getRemainingPlayCooldownMs() >= PlayRepository.DEFAULT_PLAY_COOLDOWN_MS - 5_000L)
+    }
+
+    @Test
+    fun refreshAuthHttp429HaltsRemainingBatchesWhileTransportTimeoutDoesNotFalseTriggerCooldown() = runBlocking {
+        // Case A: refreshAuth hits HTTP 429 -> activates cooldown and stops remaining batches
+        val mintCalls = AtomicInteger(0)
+        val batchCalls = AtomicInteger(0)
+        val okHttp = OkHttpClient.Builder().addInterceptor { chain ->
+            batchCalls.incrementAndGet()
+            Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(401)
+                .message("Unauthorized")
+                .body(ByteArray(0).toResponseBody("application/x-protobuf".toMediaType()))
+                .build()
+        }.build()
+        val repo429 = PlayRepository(
+            context = fakeContext,
+            playHttpClient = PlayHttpClient(
+                cache = Cache(tempFolder.newFolder("play_refresh429_${System.nanoTime()}"), 512L * 1024L),
+                okHttpClientOverride = okHttp
+            ),
+            gson = gson,
+            prefs = Prefs(InMemoryPrefsBackend()),
+            playSessionsOverride = object : PlaySessions {
+                override suspend fun session(): PlaySession {
+                    val n = mintCalls.incrementAndGet()
+                    if (n == 1) return createSession("3c9c9a9b9f000001")
+                    throw com.aurora.gplayapi.PlayException.RateLimited(429, "Refresh HTTP 429")
+                }
+            },
+            activeLocaleProvider = { Locale.US },
+            deviceProfileOverride = DeviceRegistry.default
+        )
+
+        val result429 = repo429.updates(testApps(60, "com.example.refresh429")).first()
+        assertTrue("Refresh HTTP 429 must activate Play cooldown", repo429.isPlayCooldownActive())
+        assertEquals(0, result429.successfulRequests)
+        assertTrue("Remaining batches must stop after refresh 429, failed=${result429.failedRequests}", result429.failedRequests in 1..2)
+
+        // Case B: batch hits single 429, then refreshAuth throws SocketTimeoutException -> isolated PlayStatusContext prevents false cooldown!
+        val mintCallsTimeout = AtomicInteger(0)
+        val okHttpSingle429 = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(429)
+                .message("Too Many Requests")
+                .body(ByteArray(0).toResponseBody("application/x-protobuf".toMediaType()))
+                .build()
+        }.build()
+        val repoTimeout = PlayRepository(
+            context = fakeContext,
+            playHttpClient = PlayHttpClient(
+                cache = Cache(tempFolder.newFolder("play_refreshtimeout_${System.nanoTime()}"), 512L * 1024L),
+                okHttpClientOverride = okHttpSingle429
+            ),
+            gson = gson,
+            prefs = Prefs(InMemoryPrefsBackend()),
+            playSessionsOverride = object : PlaySessions {
+                override suspend fun session(): PlaySession {
+                    val n = mintCallsTimeout.incrementAndGet()
+                    if (n == 1) return createSession("3c9c9a9b9f000002")
+                    throw java.net.SocketTimeoutException("dispenser timed out")
+                }
+            },
+            activeLocaleProvider = { Locale.US },
+            deviceProfileOverride = DeviceRegistry.default
+        )
+
+        repoTimeout.updates(testApps(1, "com.example.refreshtimeout")).first()
+        assertFalse(
+            "SocketTimeoutException in refreshAuth must NOT trigger Play cooldown from stale batch 429 status",
+            repoTimeout.isPlayCooldownActive()
+        )
+    }
 }

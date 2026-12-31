@@ -446,6 +446,14 @@ class PackageCapabilitiesPrecomputeTest {
 		)
 		val updatesRepo = createUpdatesRepository(context, prefs, appsRepo, baseDir)
 
+		// Register the watched app in prefs so #9 restoreCachedResult retains it as an active watch entry
+		prefs.addWatchedApp(
+			com.apkup.data.ui.WatchedAppEntry(
+				packageName = "com.example.watched",
+				appName = "Watched App"
+			)
+		)
+
 		// Seed a legacy cached snapshot (all capability flags initially false)
 		prefs.writeCachedSnapshot(
 			CachedUpdateSnapshot(

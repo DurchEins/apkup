@@ -15,6 +15,7 @@ import com.apkup.data.ui.GitLabSource
 import com.apkup.data.ui.InstallOrigin
 import com.apkup.data.ui.IzzyOnDroidSource
 import com.apkup.data.ui.Link
+import com.apkup.data.ui.PINNED_SOURCE_PRIORITY_THRESHOLD
 import com.apkup.data.ui.PlaySource
 import com.apkup.data.ui.SourcePriorityKeys
 import com.apkup.data.ui.SourceUpdateResult
@@ -479,15 +480,38 @@ class UpdatesRepository(
         val prioritySelector: (AppUpdate) -> Int = { candidate ->
             computeUpdateSourcePriority(candidate, repoMappingManager, pinnedSources, priorityOrder)
         }
+        val primaryComparator = compareByDescending<AppUpdate> {
+            prioritySelector(it) >= PINNED_SOURCE_PRIORITY_THRESHOLD
+        }
+            .thenByDescending { it.versionCode }
+            .thenByDescending { prioritySelector(it) }
+            .thenBy { it.source.name }
         val alternativeComparator = compareByDescending<AppUpdate> { prioritySelector(it) }
             .thenByDescending { it.versionCode }
+            .thenBy { it.source.name }
 
         fun isWatchedCandidateEligible(candidate: AppUpdate): Boolean {
             if (candidate.oldVersionCode >= 0L) return true
-            val watchedEntry = watchedEntriesByPkg[candidate.packageName] ?: return true
+            val watchedEntry = watchedEntriesByPkg[candidate.packageName] ?: return false
             return watchedEntry.isCandidateUnseen(candidate.version, candidate.versionCode)
         }
 
+        fun mergeAndSelectPrimary(eligiblePool: List<AppUpdate>): AppUpdate? {
+            if (eligiblePool.isEmpty()) return null
+            val distinctBySource = eligiblePool
+                .groupBy { it.source.name }
+                .values
+                .map { sameSource -> sameSource.maxByOrNull { it.versionCode }!! }
+            val winner = distinctBySource.sortedWith(primaryComparator).firstOrNull() ?: return null
+            val sortedAlternatives = if (distinctBySource.size > 1) {
+                distinctBySource.sortedWith(alternativeComparator)
+            } else {
+                emptyList()
+            }
+            return winner.copy(alternativeUpdates = sortedAlternatives)
+        }
+
+        val showSystemApps = prefs.showSystemApps.get()
         val restoredUpdates = snapshot.updates
             .orEmpty()
             .map { dto ->
@@ -497,78 +521,66 @@ class UpdatesRepository(
             }
             .mapNotNull { update ->
                 if (installedByPackage == null) {
-                    val eligibleAlternatives = update.alternativeUpdates
-                        .filter { alt ->
-                            preReleasePolicy.isCandidateAllowed(alt.packageName, alt.version) &&
-                                alt.isMeaningfulVersionUpgrade() &&
-                                isWatchedCandidateEligible(alt)
+                    val primaryClean = update.copy(alternativeUpdates = emptyList())
+                    val eligiblePool = buildList {
+                        if (preReleasePolicy.isCandidateAllowed(primaryClean.packageName, primaryClean.version) &&
+                            primaryClean.isMeaningfulVersionUpgrade() &&
+                            isWatchedCandidateEligible(primaryClean)
+                        ) {
+                            add(primaryClean)
                         }
-                        .sortedWith(alternativeComparator)
-
-                    val primaryEligible = preReleasePolicy.isCandidateAllowed(update.packageName, update.version) &&
-                        update.isMeaningfulVersionUpgrade() &&
-                        isWatchedCandidateEligible(update)
-
-                    if (primaryEligible) {
-                        update.copy(
-                            alternativeUpdates = if (eligibleAlternatives.size > 1) eligibleAlternatives else emptyList()
-                        )
-                    } else {
-                        val fallbackPrimary = eligibleAlternatives.firstOrNull() ?: return@mapNotNull null
-                        fallbackPrimary.copy(
-                            alternativeUpdates = if (eligibleAlternatives.size > 1) eligibleAlternatives else emptyList()
-                        )
+                        for (alt in update.alternativeUpdates) {
+                            val altClean = alt.copy(alternativeUpdates = emptyList())
+                            if (preReleasePolicy.isCandidateAllowed(altClean.packageName, altClean.version) &&
+                                altClean.isMeaningfulVersionUpgrade() &&
+                                isWatchedCandidateEligible(altClean)
+                            ) {
+                                add(altClean)
+                            }
+                        }
                     }
+                    mergeAndSelectPrimary(eligiblePool)
                 } else {
                     val installed = installedByPackage[update.packageName]
                         ?: watchedByPackage[update.packageName]
                         ?: return@mapNotNull null
                     if (installed.ignored) return@mapNotNull null
-                    val compatibleAlternatives = update.alternativeUpdates.map { alt ->
-                        val refreshedAlt = alt.copy(
-                            name = installed.name.ifBlank { alt.name },
+                    if (!showSystemApps && !installed.isWatchedOnly && installed.isSystemApp) {
+                        return@mapNotNull null
+                    }
+                    fun refreshCandidate(candidate: AppUpdate): AppUpdate {
+                        val refreshed = candidate.copy(
+                            name = installed.name.ifBlank { candidate.name },
                             oldVersion = installed.version,
                             oldVersionCode = installed.versionCode,
                             installOrigin = installed.installOrigin,
-                            installerPackageName = installed.installerPackageName
+                            installerPackageName = installed.installerPackageName,
+                            alternativeUpdates = emptyList()
                         )
-                        refreshedAlt.copy(
-                            canUninstall = resolveUpdateCanUninstall(refreshedAlt, installed),
-                            hasLauncherIntent = resolveUpdateHasLauncherIntent(refreshedAlt, installed)
-                        )
-                    }.filter { alt ->
-                        preReleasePolicy.isCandidateAllowed(alt.packageName, alt.version) &&
-                            alt.isMeaningfulVersionUpgrade() &&
-                            isCachedSourceCompatible(alt, installed) &&
-                            isWatchedCandidateEligible(alt)
-                    }.sortedWith(alternativeComparator)
-
-                    val primaryBase = update.copy(
-                        name = installed.name.ifBlank { update.name },
-                        oldVersion = installed.version,
-                        oldVersionCode = installed.versionCode,
-                        installOrigin = installed.installOrigin,
-                        installerPackageName = installed.installerPackageName,
-                        alternativeUpdates = if (compatibleAlternatives.size > 1) compatibleAlternatives else emptyList()
-                    )
-                    val primaryRefreshed = primaryBase.copy(
-                        canUninstall = resolveUpdateCanUninstall(primaryBase, installed),
-                        hasLauncherIntent = resolveUpdateHasLauncherIntent(primaryBase, installed)
-                    )
-
-                    val primaryEligible = preReleasePolicy.isCandidateAllowed(primaryRefreshed.packageName, primaryRefreshed.version) &&
-                        isCachedSourceCompatible(primaryRefreshed, installed) &&
-                        primaryRefreshed.isMeaningfulVersionUpgrade() &&
-                        isWatchedCandidateEligible(primaryRefreshed)
-
-                    if (primaryEligible) {
-                        primaryRefreshed
-                    } else {
-                        val fallbackPrimary = compatibleAlternatives.firstOrNull() ?: return@mapNotNull null
-                        fallbackPrimary.copy(
-                            alternativeUpdates = if (compatibleAlternatives.size > 1) compatibleAlternatives else emptyList()
+                        return refreshed.copy(
+                            canUninstall = resolveUpdateCanUninstall(refreshed, installed),
+                            hasLauncherIntent = resolveUpdateHasLauncherIntent(refreshed, installed)
                         )
                     }
+                    fun isEligibleForInstalled(candidate: AppUpdate): Boolean =
+                        preReleasePolicy.isCandidateAllowed(candidate.packageName, candidate.version) &&
+                            isCachedSourceCompatible(candidate, installed) &&
+                            candidate.isMeaningfulVersionUpgrade() &&
+                            isWatchedCandidateEligible(candidate)
+
+                    val eligiblePool = buildList {
+                        val primaryRefreshed = refreshCandidate(update)
+                        if (isEligibleForInstalled(primaryRefreshed)) {
+                            add(primaryRefreshed)
+                        }
+                        for (alt in update.alternativeUpdates) {
+                            val altRefreshed = refreshCandidate(alt)
+                            if (isEligibleForInstalled(altRefreshed)) {
+                                add(altRefreshed)
+                            }
+                        }
+                    }
+                    mergeAndSelectPrimary(eligiblePool)
                 }
             }
         val checkResult = UpdateCheckResult(
@@ -792,6 +804,13 @@ internal fun recordSourceHealthOutcome(
     elapsedMs: Long,
     nowMillis: Long = System.currentTimeMillis()
 ) {
+    if (result.failureSummary == null &&
+        result.failedRequests == 0 &&
+        result.successfulRequests == 0 &&
+        result.updates.isEmpty()
+    ) {
+        return
+    }
     if (result.failureSummary != null || result.failedRequests > 0) {
         val errorMessage = result.failureSummary?.takeIf { it.isNotBlank() }
             ?: "${result.failedRequests} request(s) failed"

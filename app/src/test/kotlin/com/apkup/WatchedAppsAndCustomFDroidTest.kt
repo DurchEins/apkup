@@ -16,6 +16,8 @@ import com.apkup.prefs.InMemoryPrefsBackend
 import com.apkup.prefs.Prefs
 import com.apkup.repository.IzzyOnDroidRepository
 import com.google.gson.Gson
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -271,5 +273,28 @@ class WatchedAppsAndCustomFDroidTest {
         assertFalse(semVerSeenVsNonSemVerCandidate.isCandidateUnseen("nightly", 100L))
         assertTrue(semVerSeenVsNonSemVerCandidate.isCandidateUnseen("", 101L))
         assertFalse(semVerSeenVsNonSemVerCandidate.isCandidateUnseen("", 100L))
+    }
+
+    @Test
+    fun inactiveCustomFDroidReposReturnsZeroSuccessfulRequests() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.writeCustomFDroidRepos(emptyList())
+        val failClient = OkHttpClient.Builder().addInterceptor {
+            error("Network should not be called when no custom F-Droid repos are enabled")
+        }.build()
+        val repo = com.apkup.repository.CustomFDroidReposRepository(
+            okHttpClient = failClient,
+            gson = Gson(),
+            prefs = prefs
+        )
+        val result = repo.updates(
+            listOf(
+                AppInstalled(name = "A", packageName = "com.example.a", version = "1.0", versionCode = 1L),
+                AppInstalled(name = "B", packageName = "com.example.b", version = "1.0", versionCode = 1L)
+            )
+        ).first()
+        assertEquals(0, result.successfulRequests)
+        assertEquals(0, result.failedRequests)
+        assertTrue(result.updates.isEmpty())
     }
 }
