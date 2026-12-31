@@ -1,6 +1,7 @@
 ---
-import { getBaseUrl } from '../utils/site';
+import { Picture } from 'astro:assets';
 import { SITE } from '../data/content';
+import { getHeroScreenshot } from '../data/screenshots';
 import { DEFAULT_LOCALE, LOCALE_META, getTranslations, localePath, type Locale } from '../i18n';
 
 interface Props {
@@ -9,8 +10,8 @@ interface Props {
 
 const { lang = DEFAULT_LOCALE } = Astro.props;
 const t = getTranslations(lang);
-const base = getBaseUrl();
 const screenshotDir = LOCALE_META[lang].screenshotDir;
+const heroScreenshot = getHeroScreenshot(screenshotDir);
 const trustValues = ['100%', '7+', 'v2 / v3', 'AES-256'];
 ---
 
@@ -129,14 +130,16 @@ const trustValues = ['100%', '7+', 'v2 / v3', 'AES-256'];
 
     <div class="hero-visual">
       <div class="phone-frame">
-        <img
+        <Picture
           class="phone-screen"
-          src={`${base}assets/screenshots/${screenshotDir}/01_updates.png`}
+          src={heroScreenshot}
+          formats={['avif', 'webp']}
+          widths={[300, 600, 900]}
+          sizes="(max-width: 380px) 84vw, 300px"
           alt={t.hero.screenAlt}
-          width="360"
-          height="780"
           loading="eager"
           decoding="async"
+          fetchpriority="high"
         />
       </div>
     </div>
@@ -457,8 +460,9 @@ const trustValues = ['100%', '7+', 'v2 / v3', 'AES-256'];
     box-shadow: var(--shadow-elevated);
   }
 
-  .phone-screen {
+  .phone-frame :global(.phone-screen) {
     width: 100%;
+    height: auto;
     border-radius: 24px;
     outline: 1px solid var(--img-ring);
     outline-offset: -1px;

@@ -270,6 +270,9 @@ h1,
 h2,
 h3 {
   text-wrap: balance;
+  overflow-wrap: break-word;
+  -webkit-hyphens: auto;
+  hyphens: auto;
 }
 
 p {
@@ -796,6 +799,27 @@ p {
   }
   .btn-danger:active:not(:disabled) {
     transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  [aria-selected='true'],
+  [aria-pressed='true'],
+  [aria-checked='true'],
+  [aria-current='page'],
+  [aria-current='location'],
+  [aria-current='true'] {
+    forced-color-adjust: none;
+    background-color: Highlight !important;
+    color: HighlightText !important;
+    border-color: Highlight !important;
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 3px !important;
   }
 }
 
@@ -1774,8 +1798,9 @@ p {
     box-shadow: var(--shadow-elevated);
   }
 
-  .phone-screen {
+  .phone-frame .phone-screen {
     width: 100%;
+    height: auto;
     border-radius: 24px;
     outline: 1px solid var(--img-ring);
     outline-offset: -1px;
@@ -2275,6 +2300,23 @@ p {
     }
   }
 
+  @media (forced-colors: active) {
+    .nav-links a.is-current {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      outline: 2px solid CanvasText;
+      outline-offset: -2px;
+    }
+
+    .nav-links a.is-current::after {
+      forced-color-adjust: none;
+      background-color: HighlightText;
+      border-top: 1px solid Highlight;
+      box-shadow: none;
+    }
+  }
+
 /* src/components/PermissionsSection.astro */
 .privacy-inline-links {
     display: flex;
@@ -2766,9 +2808,28 @@ p {
 
   .screen-slot img {
     width: 100%;
+    height: auto;
     border-radius: 24px;
     outline: 1px solid var(--img-ring);
     outline-offset: -1px;
+  }
+
+  @media (forced-colors: active) {
+    .tab-btn.is-active,
+    .showcase-pause-btn[aria-pressed='true'] {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+      outline: 2px solid CanvasText;
+      outline-offset: -2px;
+    }
+
+    .tab-btn.is-active::after {
+      forced-color-adjust: none;
+      background-color: HighlightText;
+      border-top: 1px solid Highlight;
+    }
   }
 
   @media (max-width: 900px) {
@@ -3067,6 +3128,16 @@ p {
 
   @media (prefers-reduced-motion: reduce) {
     .quick-compat-result.is-ok { animation: none; }
+  }
+
+  @media (forced-colors: active) {
+    .mode-pill.is-active {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      outline: 2px solid CanvasText;
+      outline-offset: -2px;
+    }
   }
 
 /* src/components/ValidationField.astro */
@@ -3481,6 +3552,17 @@ p {
 
   .cl-list strong {
     color: var(--text);
+  }
+
+  @media (forced-colors: active) {
+    .cl-filter-chip.is-active {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+      outline: 2px solid CanvasText;
+      outline-offset: -2px;
+    }
   }
 
 /* src/views/ComparePage.astro */
@@ -5082,6 +5164,52 @@ p {
     }
   }
 
+  @media (forced-colors: active) {
+    .kao-progress-track {
+      forced-color-adjust: none;
+      background-color: Canvas;
+      border: 1px solid CanvasText;
+    }
+
+    .kao-progress-fill {
+      forced-color-adjust: none;
+      background: Highlight;
+      background-color: Highlight;
+    }
+
+    #kao-steps-list .sl-num {
+      border: 1.5px solid ButtonText;
+    }
+
+    #kao-steps-list li.is-done {
+      border: 2px solid Highlight;
+    }
+
+    .kao-trap-tab.is-active,
+    .kao-q-btn.is-selected,
+    .kao-col-safe-th .dt-col-toggle[aria-pressed='true'] {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+      outline: 2px solid CanvasText;
+      outline-offset: -2px;
+    }
+
+    .kao-table.is-col-safe-hl th:nth-child(3),
+    .kao-table.is-col-safe-hl td:nth-child(3) {
+      border-inline: 2px solid Highlight;
+    }
+
+    .kao-table.is-col-safe-hl thead th:nth-child(3) {
+      border-block-start: 2px solid Highlight;
+    }
+
+    .kao-table.is-col-safe-hl tbody tr:last-child td:nth-child(3) {
+      border-block-end: 2px solid Highlight;
+    }
+  }
+
 /* src/views/PrivacyPage.astro */
 .subpage-wrap {
     max-width: 860px;
@@ -5495,6 +5623,15 @@ p {
     .wiki-nav-super.has-search-hits > .wiki-super-btn,
     .wiki-subnav li a.is-search-active-sub {
       border-inline-start: 3px solid Highlight;
+    }
+
+    .wiki-tab-btn.is-active {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+      outline: 2px solid CanvasText;
+      outline-offset: -2px;
     }
   }
 

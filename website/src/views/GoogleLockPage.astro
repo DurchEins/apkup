@@ -1801,4 +1801,50 @@ const lockSchema = {
       transform: none;
     }
   }
+
+  @media (forced-colors: active) {
+    .kao-progress-track {
+      forced-color-adjust: none;
+      background-color: Canvas;
+      border: 1px solid CanvasText;
+    }
+
+    .kao-progress-fill {
+      forced-color-adjust: none;
+      background: Highlight;
+      background-color: Highlight;
+    }
+
+    #kao-steps-list .sl-num {
+      border: 1.5px solid ButtonText;
+    }
+
+    #kao-steps-list li.is-done {
+      border: 2px solid Highlight;
+    }
+
+    .kao-trap-tab.is-active,
+    .kao-q-btn.is-selected,
+    .kao-col-safe-th :global(.dt-col-toggle[aria-pressed='true']) {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+      outline: 2px solid CanvasText;
+      outline-offset: -2px;
+    }
+
+    :global(.kao-table.is-col-safe-hl) th:nth-child(3),
+    :global(.kao-table.is-col-safe-hl) td:nth-child(3) {
+      border-inline: 2px solid Highlight;
+    }
+
+    :global(.kao-table.is-col-safe-hl) thead th:nth-child(3) {
+      border-block-start: 2px solid Highlight;
+    }
+
+    :global(.kao-table.is-col-safe-hl) tbody tr:last-child td:nth-child(3) {
+      border-block-end: 2px solid Highlight;
+    }
+  }
 </style>

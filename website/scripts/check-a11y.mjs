@@ -321,6 +321,121 @@ function checkDevModeHudStyles() {
   }
 }
 
+function checkHeadingWrappingStyles() {
+  const globalCssPath = join(srcDir, 'styles', 'global.css');
+  const globalCss = readFileSync(globalCssPath, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  const headingRuleMatch = globalCss.match(/(?:^|\n)\s*h1\s*,\s*h2\s*,\s*h3\s*\{([^}]*)\}/);
+  if (!headingRuleMatch) {
+    errors.push('src/styles/global.css: Missing shared h1, h2, h3 rule');
+  } else {
+    const body = headingRuleMatch[1];
+    if (!/\boverflow-wrap\s*:\s*break-word\s*;/i.test(body)) {
+      errors.push('src/styles/global.css: h1, h2, h3 must define overflow-wrap: break-word (WCAG 1.4.10 / 1.4.12)');
+    }
+    if (!/-webkit-hyphens\s*:\s*auto\s*;/i.test(body)) {
+      errors.push('src/styles/global.css: h1, h2, h3 must define -webkit-hyphens: auto (WCAG 1.4.10 / 1.4.12)');
+    }
+    if (!/(?:^|[\s;])hyphens\s*:\s*auto\s*;/i.test(body)) {
+      errors.push('src/styles/global.css: h1, h2, h3 must define hyphens: auto (WCAG 1.4.10 / 1.4.12)');
+    }
+  }
+
+  const checkNoOverride = (relFile, selectorRe, label) => {
+    const fullPath = join(srcDir, ...relFile.split('/'));
+    const raw = readFileSync(fullPath, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const m = raw.match(selectorRe);
+    if (m) {
+      const body = m[1];
+      if (/\boverflow-wrap\s*:\s*normal\b/i.test(body)) {
+        errors.push(`src/${relFile}: ${label} must not override overflow-wrap with normal (WCAG 1.4.10 / 1.4.12)`);
+      }
+      if (/\b(?:-webkit-)?hyphens\s*:\s*(?:manual|none)\b/i.test(body)) {
+        errors.push(`src/${relFile}: ${label} must not disable hyphens: auto with manual/none (WCAG 1.4.10 / 1.4.12)`);
+      }
+    }
+  };
+
+  checkNoOverride('styles/global.css', /(?:^|\n)\s*\.section-title\s*\{([^}]*)\}/, '.section-title');
+  checkNoOverride('components/Hero.astro', /(?:^|\n)\s*\.hero-title\s*\{([^}]*)\}/, '.hero-title');
+  checkNoOverride('views/AccessibilityPage.astro', /(?:^|\n)\s*\.a11y-title\s*\{([^}]*)\}/, '.a11y-title');
+}
+
+function extractForcedColorsBlocks(cssText) {
+  const cleaned = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+  const blocks = [];
+  const re = /@media\s*\(\s*forced-colors\s*:\s*active\s*\)\s*\{/gi;
+  let m;
+  while ((m = re.exec(cleaned)) !== null) {
+    let depth = 1;
+    let i = m.index + m[0].length;
+    while (i < cleaned.length && depth > 0) {
+      if (cleaned[i] === '{') depth++;
+      else if (cleaned[i] === '}') depth--;
+      i++;
+    }
+    blocks.push(cleaned.slice(m.index + m[0].length, i - 1));
+  }
+  return blocks.join('\n');
+}
+
+function checkForcedColorsStyles() {
+  const globalCss = readFileSync(join(srcDir, 'styles', 'global.css'), 'utf8');
+  const globalFc = extractForcedColorsBlocks(globalCss);
+  if (!globalFc) {
+    errors.push('src/styles/global.css: Missing @media (forced-colors: active) block (WCAG 1.4.1 / 1.4.11)');
+  } else {
+    const requiredAttrs = [
+      "[aria-selected='true']",
+      "[aria-pressed='true']",
+      "[aria-current='page']",
+      "[aria-current='location']",
+      "[aria-current='true']",
+    ];
+    for (const attr of requiredAttrs) {
+      if (!globalFc.includes(attr)) {
+        errors.push(`src/styles/global.css: @media (forced-colors: active) missing selector ${attr}`);
+      }
+    }
+    for (const sysColor of ['Highlight', 'HighlightText', 'CanvasText']) {
+      if (!new RegExp(`\\b${sysColor}\\b`).test(globalFc)) {
+        errors.push(`src/styles/global.css: @media (forced-colors: active) must use CSS system color ${sysColor}`);
+      }
+    }
+  }
+
+  const componentChecks = [
+    {
+      rel: 'components/Navbar.astro',
+      patterns: [/\.nav-links\s+a\.is-current::after/],
+      desc: '.nav-links a.is-current::after forced-colors rule',
+    },
+    {
+      rel: 'components/ScreenShowcase.astro',
+      patterns: [/\.tab-btn\.is-active::after/],
+      desc: '.tab-btn.is-active::after forced-colors rule',
+    },
+    {
+      rel: 'views/GoogleLockPage.astro',
+      patterns: [/\.kao-progress-fill\b/, /\.kao-table\.is-col-safe-hl\b/, /\bHighlight\b/],
+      desc: '.kao-progress-fill & .kao-table.is-col-safe-hl forced-colors rules with Highlight',
+    },
+    {
+      rel: 'views/WikiPage.astro',
+      patterns: [/\.wiki-tab-btn\.is-active\b/, /\bHighlight\b/],
+      desc: '.wiki-tab-btn.is-active forced-colors rule with Highlight',
+    },
+  ];
+
+  for (const item of componentChecks) {
+    const raw = readFileSync(join(srcDir, ...item.rel.split('/')), 'utf8');
+    const fc = extractForcedColorsBlocks(raw);
+    if (!fc || !item.patterns.every((re) => re.test(fc))) {
+      errors.push(`src/${item.rel}: Missing ${item.desc} inside @media (forced-colors: active) (WCAG 1.4.1 / 1.4.11)`);
+    }
+  }
+}
+
 function stripTags(str) {
   return str.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -476,6 +591,42 @@ function auditHtmlFiles() {
 
     if (/\btabindex="[1-9][0-9]*"/i.test(html)) {
       errors.push(`${rel}: Positive tabindex found (disrupts keyboard order)`);
+    }
+
+    // Check non-blocking Google Fonts & early theme script ordering (BaseLayout pages)
+    if (html.includes('fonts.googleapis.com')) {
+      const themeScriptIdx = html.indexOf('__apkupApplyThemeMode');
+      const fontsIdx = html.indexOf('fonts.googleapis.com');
+      if (themeScriptIdx !== -1 && fontsIdx < themeScriptIdx) {
+        errors.push(`${rel}: Google Fonts appears before __apkupApplyThemeMode inline script (delays theme/lang init)`);
+      }
+      const htmlWithoutNoscript = html.replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, '');
+      const fontStylesheetRe = /<link\b[^>]*href=["']https:\/\/fonts\.googleapis\.com\/css2[^"']*["'][^>]*>/gi;
+      let flm;
+      let sawPrintFontLink = false;
+      while ((flm = fontStylesheetRe.exec(htmlWithoutNoscript)) !== null) {
+        const tag = flm[0];
+        if (/\brel=["']stylesheet["']/i.test(tag)) {
+          if (!/\bmedia=["']print["']/i.test(tag)) {
+            errors.push(`${rel}: Render-blocking Google Fonts stylesheet without media="print": ${tag.slice(0, 120)}`);
+          } else {
+            sawPrintFontLink = true;
+          }
+        }
+        if (/JetBrains\+Mono:wght@[0-9;]*600/.test(tag) || !/JetBrains\+Mono:wght@400;500;700(?=&|["'])/.test(tag)) {
+          errors.push(`${rel}: Expected JetBrains+Mono:wght@400;500;700 in Google Fonts URL`);
+        }
+      }
+      if (!sawPrintFontLink) {
+        errors.push(`${rel}: Missing non-blocking Google Fonts <link rel="stylesheet" media="print" ...>`);
+      }
+      if (!/<noscript\b[^>]*>[\s\S]*?fonts\.googleapis\.com\/css2[\s\S]*?<\/noscript>/i.test(html)) {
+        errors.push(`${rel}: Missing <noscript> fallback stylesheet for Google Fonts`);
+      }
+    }
+
+    if (/assets\/screenshots\/(?:en|de)\//i.test(html)) {
+      errors.push(`${rel}: Found unoptimized legacy assets/screenshots/{en,de}/ reference (must use astro:assets _astro/)`);
     }
 
     // Disallow interactive controls, headings, or div containers nested inside <summary>
@@ -886,6 +1037,8 @@ auditTokens();
 checkWikiSearchStyles();
 checkGoogleLockChecklistStyles();
 checkDevModeHudStyles();
+checkHeadingWrappingStyles();
+checkForcedColorsStyles();
 checkScopedThemeSelectors();
 checkInfiniteAnimations();
 checkHeaderHeightFeedbackLoop();

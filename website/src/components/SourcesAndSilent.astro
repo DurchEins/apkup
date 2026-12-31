@@ -465,4 +465,14 @@ const wikiSourcesHref = localePath(lang, 'wiki/#doc-sources');
   @media (prefers-reduced-motion: reduce) {
     .quick-compat-result.is-ok { animation: none; }
   }
+
+  @media (forced-colors: active) {
+    .mode-pill.is-active {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      outline: 2px solid CanvasText;
+      outline-offset: -2px;
+    }
+  }
 </style>
