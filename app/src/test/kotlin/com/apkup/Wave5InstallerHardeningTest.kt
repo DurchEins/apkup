@@ -1973,8 +1973,12 @@ class Wave5InstallerHardeningTest {
         File(staging911, "base.apk").writeBytes(apkBytes)
         Downloader.markStagingReady(staging911, 200L + 911)
 
+        val firstInstallStartedLatch = CountDownLatch(1)
         val okHttp = OkHttpClient.Builder()
             .addInterceptor { chain ->
+                // Deterministically wait until pre-staged 911 holds the install lock so 912/913
+                // always queue behind 911 without relying on wall-clock sleeps.
+                firstInstallStartedLatch.await(5, TimeUnit.SECONDS)
                 Response.Builder()
                     .request(chain.request())
                     .protocol(Protocol.HTTP_1_1)
@@ -1997,6 +2001,7 @@ class Wave5InstallerHardeningTest {
             packageInstallerFallbackOverride = { id, _, _ ->
                 installedIds += id
                 if (id == 911) {
+                    firstInstallStartedLatch.countDown()
                     firstInstallEntered.complete(Unit)
                     releaseFirstInstall.await()
                 }
@@ -2014,6 +2019,7 @@ class Wave5InstallerHardeningTest {
             apkMirrorResolver = ApkMirrorResolver(client = okHttp, minDelayMs = 0L),
             repoMappingManager = RepoMappingManager(context = null, prefs = prefs, gson = Gson()),
             notificationManager = DownloadNotificationManager(fakeContext),
+            preDownloadRangeProbeOverride = { com.apkup.data.starred.RemoteApkMetadata() },
             compatibilityCheckerOverride = { target ->
                 com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
                     target = target,
