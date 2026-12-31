@@ -247,7 +247,8 @@ class DownloadCoordinator(
         val readyFiles: List<File>,
         val expectedSha256: String?,
         val stagingDir: File,
-        val allowPlayOriginFallback: Boolean = false
+        val allowPlayOriginFallback: Boolean = false,
+        val verifiedBundle: com.apkup.util.VerifiedApkBundle? = null
     )
 
     private val taskOrder = CopyOnWriteArrayList<Int>()
@@ -904,6 +905,7 @@ class DownloadCoordinator(
 
         try {
             val isSaveOnlyTask = saveOnlyTaskIds.contains(update.id) || activeTasks[update.id]?.isSaveOnly == true
+            val precomputedSha256ByFile = ConcurrentHashMap<File, String>()
             val (readyFiles, wasCached) = downloadSemaphore.withPermit {
                 val cached = downloader.getReadyStagingFiles(storageDir, effectiveUpdate.id, effectiveUpdate.versionCode)
                 if (cached != null && cached.isNotEmpty()) {
@@ -988,7 +990,7 @@ class DownloadCoordinator(
                         }
                     }
                     val downloaded = try {
-                        downloadUpdateFiles(effectiveUpdate, stagingDir, onDownloadProgress)
+                        downloadUpdateFiles(effectiveUpdate, stagingDir, onDownloadProgress, precomputedSha256ByFile)
                     } catch (apkMirrorErr: Exception) {
                         val isApkMirrorFallbackErr = apkMirrorErr is ApkMirrorChallengeFallbackException ||
                             apkMirrorErr is ApkMirrorDirectResolutionException
@@ -1028,7 +1030,8 @@ class DownloadCoordinator(
                                 )
                             }
                             refreshNotification(force = true)
-                            downloadUpdateFiles(effectiveUpdate, stagingDir, onDownloadProgress)
+                            precomputedSha256ByFile.clear()
+                            downloadUpdateFiles(effectiveUpdate, stagingDir, onDownloadProgress, precomputedSha256ByFile)
                         } else {
                             throw apkMirrorErr
                         }
@@ -1050,18 +1053,24 @@ class DownloadCoordinator(
             val bypassPairipGuard = pairipBypassTaskIds.remove(update.id) || bypassPairipGuardOverride
 
             val stagedWithHashes = readyFiles.map { it to expectedSha256 }
-            if (integrityVerifierOverride != null) {
+            val verifiedBundle = if (integrityVerifierOverride != null) {
                 integrityVerifierOverride.invoke(effectiveUpdate.packageName, stagedWithHashes, !isSaveOnly)
+                null
             } else {
-                ApkIntegrityVerifier.verifyStagedApkFiles(
+                ApkIntegrityVerifier.verifyAndInspectStagedBundle(
                     context = appContext,
                     expectedPackageName = effectiveUpdate.packageName,
                     stagedFiles = stagedWithHashes,
+                    precomputedSha256ByFile = precomputedSha256ByFile,
                     verifyAgainstInstalled = !isSaveOnly
                 )
             }
             if (!wasCached) {
-                downloader.markStagingReady(stagingDir, effectiveUpdate.versionCode)
+                val precomputedByName = buildMap<String, String> {
+                    precomputedSha256ByFile.forEach { (f, sha) -> put(f.name, sha) }
+                    verifiedBundle?.allArtifacts?.forEach { artifact -> put(artifact.file.name, artifact.sha256) }
+                }
+                downloader.markStagingReady(stagingDir, effectiveUpdate.versionCode, precomputedByName)
             }
 
             if (isSaveOnly) {
@@ -1144,6 +1153,7 @@ class DownloadCoordinator(
 
             val compatTarget = if (readyFiles.size == 1) readyFiles.first() else stagingDir
             val compat = compatibilityCheckerOverride?.invoke(compatTarget)
+                ?: verifiedBundle?.compatibility
                 ?: com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
                     context = appContext,
                     target = compatTarget
@@ -1210,12 +1220,18 @@ class DownloadCoordinator(
                 )
             }
 
-            val sigCheck = signatureVerifierOverride?.invoke(effectiveUpdate.packageName, readyFiles)
-                ?: ApkSignatureVerifier.verifyApkFilesAgainstInstalled(
-                    context = appContext,
-                    packageName = effectiveUpdate.packageName,
-                    apkFiles = readyFiles
-                )
+            val sigCheck = when {
+                signatureVerifierOverride != null ->
+                    signatureVerifierOverride.invoke(effectiveUpdate.packageName, readyFiles)
+                verifiedBundle != null ->
+                    ApkSignatureCheckResult.Compatible // Already cryptographically verified in single-pass VerifiedApkBundle
+                else ->
+                    ApkSignatureVerifier.verifyApkFilesAgainstInstalled(
+                        context = appContext,
+                        packageName = effectiveUpdate.packageName,
+                        apkFiles = readyFiles
+                    )
+            }
             if (sigCheck is ApkSignatureCheckResult.Mismatch) {
                 AppJournal.record(
                     "Install",
@@ -1280,7 +1296,8 @@ class DownloadCoordinator(
                 readyFiles = readyFiles,
                 expectedSha256 = expectedSha256,
                 stagingDir = stagingDir,
-                allowPlayOriginFallback = bypassPairipGuard
+                allowPlayOriginFallback = bypassPairipGuard,
+                verifiedBundle = verifiedBundle
             )
         } catch (cancelled: CancellationException) {
             if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
@@ -1357,7 +1374,8 @@ class DownloadCoordinator(
             val wasSaveOnly = saveOnlyTaskIds.remove(update.id) || activeTasks[update.id]?.isSaveOnly == true
             val isSigMismatch = integrityErr.reason == ApkIntegrityException.Reason.SIGNATURE_MISMATCH
             if (isSigMismatch && !wasSaveOnly && !integrityErr.isInternalVerifierError) {
-                val installedSha = ApkSignatureVerifier.getInstalledPrimarySha256(appContext, update.packageName)
+                val installedSha = integrityErr.installedSignersSha256.firstOrNull()
+                    ?: ApkSignatureVerifier.getInstalledPrimarySha256(appContext, update.packageName)
                 recordIncompatibleRepoIfApplicable(update, installedSha)
             }
             val mappedReason = when (integrityErr.reason) {
@@ -1504,10 +1522,11 @@ class DownloadCoordinator(
             refreshNotification(force = true)
 
             val parts = readyFiles.map { file ->
+                val pinned = prepared.verifiedBundle?.findArtifactFor(file)
                 InstallPart(
                     name = file.name,
-                    sizeBytes = file.length(),
-                    expectedSha256 = prepared.expectedSha256,
+                    sizeBytes = pinned?.sizeBytes ?: file.length(),
+                    expectedSha256 = pinned?.sha256 ?: prepared.expectedSha256,
                     backingFile = file,
                     openStream = { file.inputStream() }
                 )
@@ -1532,7 +1551,8 @@ class DownloadCoordinator(
                 id = update.id,
                 packageName = update.packageName,
                 parts = parts,
-                allowPlayOriginFallback = prepared.allowPlayOriginFallback
+                allowPlayOriginFallback = prepared.allowPlayOriginFallback,
+                verifiedBundle = prepared.verifiedBundle
             )
             AppJournal.record(
                 "Install",
@@ -1589,7 +1609,8 @@ class DownloadCoordinator(
     private suspend fun downloadUpdateFiles(
         update: AppUpdate,
         stagingDir: File,
-        onProgress: (current: Long, total: Long) -> Unit
+        onProgress: (current: Long, total: Long) -> Unit,
+        precomputedSha256ByFile: MutableMap<File, String> = ConcurrentHashMap()
     ): List<File> {
         val callTag = "update_${update.id}"
         return when (val link = update.link) {
@@ -1604,7 +1625,8 @@ class DownloadCoordinator(
                     stagingDir = stagingDir,
                     callTag = callTag,
                     maxConcurrency = 4,
-                    onProgress = onProgress
+                    onProgress = onProgress,
+                    onFileSha256Computed = { file, sha -> precomputedSha256ByFile[file] = sha }
                 )
             }
             is Link.Url -> {
@@ -1629,6 +1651,7 @@ class DownloadCoordinator(
                             var downloadedBytes = 0L
                             onProgress(0L, totalBytes)
 
+                            var payloadSha256: String? = null
                             downloader.downloadToFileOrThrow(
                                 url = resolution.directUrl,
                                 targetFile = tempPayload,
@@ -1639,11 +1662,17 @@ class DownloadCoordinator(
                                 onBytesRead = { chunk ->
                                     downloadedBytes += chunk
                                     onProgress(downloadedBytes, totalBytes)
-                                }
+                                },
+                                onSha256Computed = { sha -> payloadSha256 = sha }
                             )
                             (update.link as? Link.Url)?.expectedSha256?.takeIf { it.isNotBlank() }?.let { expectedBundleSha ->
                                 try {
-                                    ApkIntegrityVerifier.verifyFileSha256(tempPayload, expectedBundleSha)
+                                    val computed = payloadSha256
+                                    if (computed != null) {
+                                        ApkIntegrityVerifier.verifySha256Digest(computed, expectedBundleSha, tempPayload.name)
+                                    } else {
+                                        ApkIntegrityVerifier.verifyFileSha256(tempPayload, expectedBundleSha)
+                                    }
                                 } catch (t: Throwable) {
                                     tempPayload.delete()
                                     throw t
@@ -1659,6 +1688,7 @@ class DownloadCoordinator(
                                     if (baseApk.exists()) baseApk.delete()
                                     tempPayload.renameTo(baseApk)
                                 }
+                                payloadSha256?.let { precomputedSha256ByFile[baseApk] = it }
                                 listOf(baseApk)
                             }
                         }
@@ -1669,6 +1699,7 @@ class DownloadCoordinator(
                     onProgress(0L, totalBytes)
                     val tempFile = File(stagingDir, "base.apk.part")
                     val targetFile = File(stagingDir, "base.apk")
+                    var computedSha: String? = null
                     try {
                         downloader.downloadToFileOrThrow(
                             url = link.link,
@@ -1680,7 +1711,8 @@ class DownloadCoordinator(
                             onBytesRead = { chunk ->
                                 downloadedBytes += chunk
                                 onProgress(downloadedBytes, totalBytes)
-                            }
+                            },
+                            onSha256Computed = { sha -> computedSha = sha }
                         )
                     } catch (e: Throwable) {
                         runCatching { tempFile.delete() }
@@ -1691,6 +1723,7 @@ class DownloadCoordinator(
                         tempFile.copyTo(targetFile, overwrite = true)
                         tempFile.delete()
                     }
+                    computedSha?.let { precomputedSha256ByFile[targetFile] = it }
                     listOf(targetFile)
                 }
             }

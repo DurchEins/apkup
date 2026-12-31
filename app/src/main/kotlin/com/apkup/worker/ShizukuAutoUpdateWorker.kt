@@ -115,7 +115,8 @@ internal class ShizukuAutoUpdateRunner(
             val appLabel: String,
             val stagingDir: File,
             val readyFiles: List<File>,
-            val expectedSha256: String?
+            val expectedSha256: String?,
+            val verifiedBundle: com.apkup.util.VerifiedApkBundle? = null
         ) : PreparedAutoUpdate()
 
         data class PairipSkipped(
@@ -289,10 +290,11 @@ internal class ShizukuAutoUpdateRunner(
                             val expectedSha256 = item.expectedSha256
                             try {
                                 val parts = readyFiles.map { file ->
+                                    val pinned = item.verifiedBundle?.findArtifactFor(file)
                                     InstallPart(
                                         name = file.name,
-                                        sizeBytes = file.length(),
-                                        expectedSha256 = expectedSha256,
+                                        sizeBytes = pinned?.sizeBytes ?: file.length(),
+                                        expectedSha256 = pinned?.sha256 ?: expectedSha256,
                                         backingFile = file,
                                         openStream = { file.inputStream() }
                                     )
@@ -323,7 +325,12 @@ internal class ShizukuAutoUpdateRunner(
                                             )
                                     }
                                     prefs.recordOriginalInstallOriginIfAbsent(effectiveUpdate.packageName, effectiveUpdate.installOrigin)
-                                    val silentResult = installer.installPartsSilentlyDetailed(effectiveUpdate.id, effectiveUpdate.packageName, parts)
+                                    val silentResult = installer.installPartsSilentlyDetailed(
+                                        id = effectiveUpdate.id,
+                                        packageName = effectiveUpdate.packageName,
+                                        parts = parts,
+                                        verifiedBundle = item.verifiedBundle
+                                    )
                                     if (silentResult.success) {
                                         runCatching { stagingDir.deleteRecursively() }
                                         failureStore?.clearFailureForPackage(effectiveUpdate.packageName, effectiveUpdate.id)
@@ -505,9 +512,10 @@ internal class ShizukuAutoUpdateRunner(
                 }
             }
 
+            val precomputedSha256ByFile = java.util.concurrent.ConcurrentHashMap<File, String>()
             val readyFiles = cachedFiles ?: run {
                 val downloaded = try {
-                    downloadUpdateSilently(effectiveUpdate, stagingDir)
+                    downloadUpdateSilently(effectiveUpdate, stagingDir, precomputedSha256ByFile)
                 } catch (apkMirrorBlocked: ApkMirrorSilentBlockedException) {
                     val runtimeFallback = if (effectiveUpdate.source == ApkMirrorSource) {
                         effectiveUpdate.selectNonApkMirrorDirectAlternative { pkg, vc ->
@@ -522,7 +530,8 @@ internal class ShizukuAutoUpdateRunner(
                         runCatching { stagingDir.deleteRecursively() }
                         effectiveUpdate = runtimeFallback
                         stagingDir = File(storageBaseDir, "download_staging_${effectiveUpdate.id}").apply { mkdirs() }
-                        downloadUpdateSilently(effectiveUpdate, stagingDir)
+                        precomputedSha256ByFile.clear()
+                        downloadUpdateSilently(effectiveUpdate, stagingDir, precomputedSha256ByFile)
                     } else {
                         throw apkMirrorBlocked
                     }
@@ -538,13 +547,18 @@ internal class ShizukuAutoUpdateRunner(
             } else {
                 null
             }
-            ApkIntegrityVerifier.verifyStagedApkFiles(
+            val verifiedBundle = ApkIntegrityVerifier.verifyAndInspectStagedBundle(
                 context = context,
                 expectedPackageName = effectiveUpdate.packageName,
-                stagedFiles = readyFiles.map { it to expectedSha256 }
+                stagedFiles = readyFiles.map { it to expectedSha256 },
+                precomputedSha256ByFile = precomputedSha256ByFile
             )
             if (!wasCached) {
-                downloader.markStagingReady(stagingDir, effectiveUpdate.versionCode)
+                val precomputedByName = buildMap<String, String> {
+                    precomputedSha256ByFile.forEach { (f, sha) -> put(f.name, sha) }
+                    verifiedBundle?.allArtifacts?.forEach { artifact -> put(artifact.file.name, artifact.sha256) }
+                }
+                downloader.markStagingReady(stagingDir, effectiveUpdate.versionCode, precomputedByName)
             }
 
             if (pairipProtectedChecker(update.packageName, readyFiles)) {
@@ -558,6 +572,7 @@ internal class ShizukuAutoUpdateRunner(
 
             val compatTarget = if (readyFiles.size == 1) readyFiles.first() else stagingDir
             val compat = compatibilityCheckerOverride?.invoke(compatTarget)
+                ?: verifiedBundle?.compatibility
                 ?: context?.let {
                     com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
                         context = it,
@@ -595,7 +610,7 @@ internal class ShizukuAutoUpdateRunner(
                 return PreparedAutoUpdate.Skipped(index)
             }
 
-            if (context != null) {
+            if (context != null && verifiedBundle == null) {
                 val sigCheck = ApkSignatureVerifier.verifyApkFilesAgainstInstalled(
                     context = context,
                     packageName = update.packageName,
@@ -633,7 +648,8 @@ internal class ShizukuAutoUpdateRunner(
                 appLabel = appLabel,
                 stagingDir = stagingDir,
                 readyFiles = readyFiles,
-                expectedSha256 = expectedSha256
+                expectedSha256 = expectedSha256,
+                verifiedBundle = verifiedBundle
             )
         } catch (cancellation: CancellationException) {
             if (!downloader.hasReadyCachedApk(storageBaseDir, effectiveUpdate.id, effectiveUpdate.versionCode)) {
@@ -662,7 +678,8 @@ internal class ShizukuAutoUpdateRunner(
                 technicalDetail = "${integrityErr.reason}: ${integrityErr.message.orEmpty()}"
             )
             if (integrityErr.reason == ApkIntegrityException.Reason.SIGNATURE_MISMATCH) {
-                val installedSha = context?.let { ApkSignatureVerifier.getInstalledPrimarySha256(it, update.packageName) }
+                val installedSha = integrityErr.installedSignersSha256.firstOrNull()
+                    ?: context?.let { ApkSignatureVerifier.getInstalledPrimarySha256(it, update.packageName) }
                 if (update.source == GitHubSource || update.source == GitLabSource || update.source == CodebergSource) {
                     val binding = repoMappingManager?.getBinding(update.packageName)
                         ?: (update.link as? Link.Url)?.link?.let { repoMappingManager?.parseRepoUrl(it) }
@@ -729,7 +746,8 @@ internal class ShizukuAutoUpdateRunner(
 
     private suspend fun downloadUpdateSilently(
         update: AppUpdate,
-        stagingDir: File
+        stagingDir: File,
+        precomputedSha256ByFile: MutableMap<File, String> = java.util.concurrent.ConcurrentHashMap()
     ): List<File> {
         val callTag = "auto_update_${update.id}"
         return when (val link = update.link) {
@@ -743,7 +761,8 @@ internal class ShizukuAutoUpdateRunner(
                     playFiles = playFiles,
                     stagingDir = stagingDir,
                     callTag = callTag,
-                    maxConcurrency = 4
+                    maxConcurrency = 4,
+                    onFileSha256Computed = { file, sha -> precomputedSha256ByFile[file] = sha }
                 )
             }
             is Link.Url -> {
@@ -767,17 +786,24 @@ internal class ShizukuAutoUpdateRunner(
                         is ApkMirrorResolutionResult.Success -> {
                             val isApkmHint = resolution.isApkm || resolution.filename.endsWith(".apkm", ignoreCase = true)
                             val tempPayload = File(stagingDir, if (isApkmHint) "bundle.apkm" else "download.bin")
+                            var payloadSha256: String? = null
                             val ok = downloader.downloadToFile(
                                 url = resolution.directUrl,
                                 targetFile = tempPayload,
-                                callTag = callTag
+                                callTag = callTag,
+                                onSha256Computed = { sha -> payloadSha256 = sha }
                             )
                             if (!ok || tempPayload.length() <= 0L) {
                                 throw IOException("Failed downloading APKMirror payload for ${update.packageName}")
                             }
                             (update.link as? Link.Url)?.expectedSha256?.takeIf { it.isNotBlank() }?.let { expectedBundleSha ->
                                 try {
-                                    ApkIntegrityVerifier.verifyFileSha256(tempPayload, expectedBundleSha)
+                                    val computed = payloadSha256
+                                    if (computed != null) {
+                                        ApkIntegrityVerifier.verifySha256Digest(computed, expectedBundleSha, tempPayload.name)
+                                    } else {
+                                        ApkIntegrityVerifier.verifyFileSha256(tempPayload, expectedBundleSha)
+                                    }
                                 } catch (t: Throwable) {
                                     tempPayload.delete()
                                     throw t
@@ -793,20 +819,24 @@ internal class ShizukuAutoUpdateRunner(
                                     if (baseApk.exists()) baseApk.delete()
                                     tempPayload.renameTo(baseApk)
                                 }
+                                payloadSha256?.let { precomputedSha256ByFile[baseApk] = it }
                                 listOf(baseApk)
                             }
                         }
                     }
                 } else {
                     val targetFile = File(stagingDir, "base.apk")
+                    var computedSha: String? = null
                     val ok = downloader.downloadToFile(
                         url = link.link,
                         targetFile = targetFile,
-                        callTag = callTag
+                        callTag = callTag,
+                        onSha256Computed = { sha -> computedSha = sha }
                     )
                     if (!ok || targetFile.length() <= 0L) {
                         throw IOException("Failed downloading APK URL for ${update.packageName}")
                     }
+                    computedSha?.let { precomputedSha256ByFile[targetFile] = it }
                     listOf(targetFile)
                 }
             }

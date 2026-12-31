@@ -325,7 +325,8 @@ class RootInstaller(
         parts: List<InstallPart>,
         installerPackageName: String = BuildConfig.APPLICATION_ID,
         allowDowngrade: Boolean = false,
-        bypassLowTargetSdkBlock: Boolean = false
+        bypassLowTargetSdkBlock: Boolean = false,
+        verifiedBundle: VerifiedApkBundle? = null
     ): RootInstallResult {
         if (!ApkIntegrityVerifier.isValidPackageName(packageName)) {
             return RootInstallResult(false, details = "Invalid target package name: '$packageName'")
@@ -398,31 +399,49 @@ class RootInstaller(
                 }
             }
 
-            // Defense-in-depth fail-closed APK integrity & signature verification before invoking su
-            try {
-                if (allowDowngrade) {
-                    ApkIntegrityVerifier.verifyStagedApkFiles(
-                        context = context,
-                        expectedPackageName = packageName,
-                        stagedFiles = resolvedParts.map { (_, file, sha256) -> file to sha256 },
-                        allowDowngrade = true
-                    )
-                } else {
-                    integrityVerifier(
-                        packageName,
-                        resolvedParts.map { (_, file, sha256) -> file to sha256 }
+            val canReuseVerifiedBundle = verifiedBundle != null &&
+                verifiedBundle.matchesParts(
+                    packageName = packageName,
+                    parts = parts,
+                    allowDowngrade = allowDowngrade,
+                    requireInstalledVerification = true
+                )
+
+            // Defense-in-depth fail-closed APK integrity & signature verification before invoking su.
+            // When a valid VerifiedApkBundle is supplied, skip redundant apksig/ZIP re-scanning and
+            // instead enforce cryptographic TOCTOU verification inline while streaming to pm install-write.
+            if (!canReuseVerifiedBundle) {
+                try {
+                    if (allowDowngrade) {
+                        ApkIntegrityVerifier.verifyStagedApkFiles(
+                            context = context,
+                            expectedPackageName = packageName,
+                            stagedFiles = resolvedParts.map { (_, file, sha256) -> file to sha256 },
+                            allowDowngrade = true
+                        )
+                    } else {
+                        integrityVerifier(
+                            packageName,
+                            resolvedParts.map { (_, file, sha256) -> file to sha256 }
+                        )
+                    }
+                } catch (sec: ApkIntegrityException) {
+                    runCatching { Log.e(TAG, "Blocked unsafe root install for $packageName (${sec.reason}): ${sec.message}") }
+                    return RootInstallResult(
+                        success = false,
+                        failureReason = mapIntegrityReason(sec.reason),
+                        details = sec.message ?: "APK integrity verification failed (${sec.reason})"
                     )
                 }
-            } catch (sec: ApkIntegrityException) {
-                runCatching { Log.e(TAG, "Blocked unsafe root install for $packageName (${sec.reason}): ${sec.message}") }
-                return RootInstallResult(
-                    success = false,
-                    failureReason = mapIntegrityReason(sec.reason),
-                    details = sec.message ?: "APK integrity verification failed (${sec.reason})"
-                )
             }
 
-            val totalSize = resolvedParts.sumOf { (_, file, _) -> file.length() }
+            val totalSize = resolvedParts.sumOf { (_, file, _) ->
+                if (canReuseVerifiedBundle) {
+                    verifiedBundle!!.findArtifactFor(file)?.sizeBytes ?: file.length()
+                } else {
+                    file.length()
+                }
+            }
             val createCmd = PrivilegedPmCommandBuilder.buildInstallCreateCommand(
                 userId = userId,
                 totalSizeBytes = totalSize,
@@ -447,11 +466,26 @@ class RootInstaller(
 
             var committed = false
             try {
-                resolvedParts.forEach { (partName, file, _) ->
-                    val sizeBytes = file.length()
-                    val writeCmd = "pm install-write -S $sizeBytes $sessionId $partName -"
-                    val writeOut = file.inputStream().use { input ->
-                        shellExecutor.pipeToCommand(writeCmd, input)
+                resolvedParts.forEach { (partName, file, partExpectedSha256) ->
+                    val pinnedArtifact = if (canReuseVerifiedBundle) verifiedBundle!!.findArtifactFor(file) else null
+                    val expectedSha256 = pinnedArtifact?.sha256
+                        ?: ApkIntegrityVerifier.normalizeSha256Hex(partExpectedSha256)
+                    val expectedSizeBytes = pinnedArtifact?.sizeBytes ?: file.length()
+                    val writeCmd = "pm install-write -S $expectedSizeBytes $sessionId $partName -"
+                    val writeOut = file.inputStream().use { rawInput ->
+                        if (expectedSha256 != null) {
+                            val verifyingInput = StreamingSha256InputStream(rawInput)
+                            val out = shellExecutor.pipeToCommand(writeCmd, verifyingInput)
+                            // Enforce TOCTOU cryptographic check BEFORE pm install-commit
+                            verifyingInput.verifyMatchesOrThrow(
+                                expectedSha256Raw = expectedSha256,
+                                expectedSizeBytes = expectedSizeBytes,
+                                partName = partName
+                            )
+                            out
+                        } else {
+                            shellExecutor.pipeToCommand(writeCmd, rawInput)
+                        }
                     }
                     if (writeOut.exitCode != 0 && !writeOut.output.contains("Success", ignoreCase = true)) {
                         val reason = classifyPmFailureReason(writeOut.output)
@@ -474,6 +508,13 @@ class RootInstaller(
                     success = false,
                     failureReason = reason,
                     details = "pm install-commit failed: ${commitOut.output}"
+                )
+            } catch (sec: ApkIntegrityException) {
+                runCatching { Log.e(TAG, "TOCTOU integrity abort during root stream for $packageName (${sec.reason}): ${sec.message}") }
+                return RootInstallResult(
+                    success = false,
+                    failureReason = mapIntegrityReason(sec.reason),
+                    details = sec.message ?: "APK integrity verification failed while streaming (${sec.reason})"
                 )
             } catch (t: Throwable) {
                 runCatching { Log.w(TAG, "Root install threw for $packageName", t) }
