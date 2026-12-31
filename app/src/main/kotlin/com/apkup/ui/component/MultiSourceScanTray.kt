@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -186,10 +188,10 @@ fun MultiSourceScanTray(
                     // Active accordion state: Expanded with icon, spinning indicator and source name
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                        color = MaterialTheme.colorScheme.primaryContainer,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                         modifier = Modifier
-                            .height(34.dp)
+                            .heightIn(min = 34.dp)
                             .animateContentSize(
                                 animationSpec = ApkUpTheme.motion.defaultSpatialSpec()
                             )
@@ -200,7 +202,7 @@ fun MultiSourceScanTray(
                         Row(
                             modifier = Modifier
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
-                                .height(34.dp),
+                                .heightIn(min = 26.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -263,7 +265,7 @@ fun MultiSourceScanTray(
                                     tint = when {
                                         source.updateCount > 0 -> MaterialTheme.colorScheme.primary
                                         source.isError -> MaterialTheme.colorScheme.error
-                                        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                                     }
                                 )
                             }
@@ -274,16 +276,17 @@ fun MultiSourceScanTray(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .size(13.dp)
+                                    .sizeIn(minWidth = 14.dp, minHeight = 14.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primary)
-                                    .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape),
+                                    .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                                    .padding(horizontal = 3.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "${source.updateCount}",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 8.sp,
+                                        fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimary
                                     )
@@ -299,20 +302,20 @@ fun MultiSourceScanTray(
                                     .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape)
                             )
                         } else {
-                            // Completed without errors or pending updates: fully round, crisp green checkmark badge
+                            // Completed without errors or pending updates: fully round, crisp theme success checkmark badge
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .size(12.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF34A853))
+                                    .background(ApkUpTheme.colors.success)
                                     .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = null,
-                                    tint = Color.White,
+                                    tint = ApkUpTheme.colors.onSuccess,
                                     modifier = Modifier.size(8.dp)
                                 )
                             }

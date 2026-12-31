@@ -155,7 +155,8 @@ fun SelfUpdateDialog(
     onDismiss: () -> Unit,
     onConfirmUpdate: (SelfUpdateInfo) -> Unit,
     onCopiedDetails: () -> Unit = {},
-    onRecoveryActionFailed: () -> Unit = {}
+    onRecoveryActionFailed: () -> Unit = {},
+    onOpenInstallerSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -696,7 +697,11 @@ fun SelfUpdateDialog(
                                                     false
                                                 }
                                             }
-                                            InstallRecoveryAction.OPEN_INSTALLER_SETTINGS,
+                                            InstallRecoveryAction.OPEN_INSTALLER_SETTINGS -> {
+                                                onDismiss()
+                                                onOpenInstallerSettings()
+                                                true
+                                            }
                                             InstallRecoveryAction.OPEN_IN_BROWSER,
                                             InstallRecoveryAction.OPEN_IN_PLAY_STORE,
                                             InstallRecoveryAction.IGNORE_APP -> false

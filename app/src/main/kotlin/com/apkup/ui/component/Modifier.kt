@@ -4,12 +4,16 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Indication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -33,6 +37,36 @@ fun Modifier.semanticsError(errorMessage: String?): Modifier =
     } else {
         semantics { error(errorMessage) }
     }
+
+/**
+ * Convenience wrapper around [Modifier.clickable] that always exposes [Role.Button] to
+ * TalkBack and Switch Access (WCAG 2.2 SC 4.1.2).
+ */
+fun Modifier.clickableButton(
+    enabled: Boolean = true,
+    onClickLabel: String? = null,
+    onClick: () -> Unit
+): Modifier = clickable(
+    enabled = enabled,
+    onClickLabel = onClickLabel,
+    role = Role.Button,
+    onClick = onClick
+)
+
+fun Modifier.clickableButton(
+    interactionSource: MutableInteractionSource?,
+    indication: Indication?,
+    enabled: Boolean = true,
+    onClickLabel: String? = null,
+    onClick: () -> Unit
+): Modifier = clickable(
+    interactionSource = interactionSource,
+    indication = indication,
+    enabled = enabled,
+    onClickLabel = onClickLabel,
+    role = Role.Button,
+    onClick = onClick
+)
 
 
 fun Modifier.shimmering(enabled: Boolean): Modifier = composed {

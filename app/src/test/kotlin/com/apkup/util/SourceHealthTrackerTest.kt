@@ -347,4 +347,29 @@ class SourceHealthTrackerTest {
         assertEquals(0, afterZero.rateLimitTotal)
         assertEquals(validResetSec * 1_000L, afterZero.rateLimitResetAtMillis)
     }
+
+    @Test
+    fun `activeCountdownTargetMillis ignores non-exhausted rate limit reset and returns max active target`() {
+        val now = 100_000L
+        // Remaining > 0 with future reset must NOT trigger a countdown
+        val healthyQuota = SourceHealthEntry(
+            sourceName = "GitHub",
+            rateLimitRemaining = 45,
+            rateLimitTotal = 60,
+            rateLimitResetAtMillis = now + 60_000L
+        )
+        assertEquals(0L, healthyQuota.activeCountdownTargetMillis(now))
+
+        // Remaining == 0 with future reset triggers countdown until reset
+        val exhaustedQuota = healthyQuota.copy(rateLimitRemaining = 0)
+        assertEquals(now + 60_000L, exhaustedQuota.activeCountdownTargetMillis(now))
+
+        // Active cooldown + exhausted reset returns the later timestamp
+        val both = exhaustedQuota.copy(cooldownUntilMillis = now + 120_000L)
+        assertEquals(now + 120_000L, both.activeCountdownTargetMillis(now))
+
+        // Expired timestamps return 0L
+        assertEquals(0L, both.activeCountdownTargetMillis(now + 120_000L))
+        assertEquals(0L, both.activeCountdownTargetMillis(now + 200_000L))
+    }
 }

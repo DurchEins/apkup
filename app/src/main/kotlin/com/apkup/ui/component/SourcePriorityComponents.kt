@@ -514,7 +514,9 @@ fun PinAppSourceBottomSheet(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 2.dp)
+                        modifier = Modifier
+                            .padding(bottom = 2.dp)
+                            .semantics { heading() }
                     )
                     Row(
                         modifier = Modifier
@@ -538,6 +540,7 @@ fun PinAppSourceBottomSheet(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .selectable(
                                         selected = isSelected,
@@ -566,40 +569,47 @@ fun PinAppSourceBottomSheet(
                     Spacer(modifier = Modifier.height(6.dp))
                 }
 
-                PinSourceOptionRow(
-                    label = stringResource(R.string.pin_source_auto),
-                    selected = currentPinnedKey == null,
-                    leadingContent = {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    },
-                    onClick = {
-                        onSelectSourceKey(null)
-                        onDismiss()
-                    }
-                )
-
-                SourcePriorityKeys.DEFAULT_ORDER.forEach { key ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     PinSourceOptionRow(
-                        label = sourcePriorityLabel(key),
-                        selected = currentPinnedKey == key,
+                        label = stringResource(R.string.pin_source_auto),
+                        selected = currentPinnedKey == null,
                         leadingContent = {
                             Icon(
-                                painter = painterResource(SourcePriorityKeys.iconForKey(key)),
+                                imageVector = Icons.Rounded.AutoAwesome,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         },
                         onClick = {
-                            onSelectSourceKey(key)
+                            onSelectSourceKey(null)
                             onDismiss()
                         }
                     )
+
+                    SourcePriorityKeys.DEFAULT_ORDER.forEach { key ->
+                        PinSourceOptionRow(
+                            label = sourcePriorityLabel(key),
+                            selected = currentPinnedKey == key,
+                            leadingContent = {
+                                Icon(
+                                    painter = painterResource(SourcePriorityKeys.iconForKey(key)),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            onClick = {
+                                onSelectSourceKey(key)
+                                onDismiss()
+                            }
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -623,6 +633,7 @@ private fun PinSourceOptionRow(
         },
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(16.dp))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
     ) {
@@ -693,15 +704,10 @@ fun SourceHealthTabContent() {
     val entries = remember(entriesMap) {
         entriesMap.values.sortedBy { it.sourceName.lowercase() }
     }
-    val initialNow = System.currentTimeMillis()
-    val hasActiveCountdown = entries.any {
-        it.isCooldownActive(initialNow) || it.remainingRateLimitResetSeconds(initialNow) > 0L
-    }
-    val nowMillis = rememberLiveClockMillis(highFrequency = hasActiveCountdown)
-    val hasHealthError = entries.any { it.hasRecentError }
-    val hasHealthLimit = entries.any {
-        it.isCooldownActive(nowMillis) ||
-            (it.rateLimitRemaining == 0 && it.remainingRateLimitResetSeconds(nowMillis) > 0L)
+    val hasHealthError = remember(entries) { entries.any { it.hasRecentError } }
+    val maxLimitTargetMillis = remember(entries) {
+        val now = System.currentTimeMillis()
+        entries.maxOfOrNull { it.activeCountdownTargetMillis(now) } ?: 0L
     }
 
     Row(
@@ -715,40 +721,10 @@ fun SourceHealthTabContent() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
-        val pillColor = when {
-            hasHealthError -> MaterialTheme.colorScheme.error
-            hasHealthLimit -> MaterialTheme.colorScheme.tertiary
-            else -> androidx.compose.ui.graphics.Color(0xFF4ADE80)
-        }
-        val pillLabel = when {
-            hasHealthError -> stringResource(R.string.settings_source_health_pill_error)
-            hasHealthLimit -> stringResource(R.string.settings_source_health_pill_limit)
-            else -> stringResource(R.string.settings_source_health_pill_ready)
-        }
-        Surface(
-            shape = androidx.compose.foundation.shape.CircleShape,
-            color = pillColor.copy(alpha = 0.14f)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(pillColor)
-                )
-                Text(
-                    text = pillLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = pillColor,
-                    maxLines = 1
-                )
-            }
-        }
+        SourceHealthSummaryPill(
+            hasHealthError = hasHealthError,
+            maxLimitTargetMillis = maxLimitTargetMillis
+        )
     }
 
     if (entries.isEmpty()) {
@@ -772,63 +748,118 @@ fun SourceHealthTabContent() {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             entries.forEach { entry ->
-                val cooldownSec = entry.remainingCooldownSeconds(nowMillis)
-                val resetSec = entry.remainingRateLimitResetSeconds(nowMillis)
-                val quotaSuffix = if (entry.rateLimitRemaining != null && entry.rateLimitTotal != null) {
-                    " · ${entry.rateLimitRemaining}/${entry.rateLimitTotal}"
-                } else ""
-                val statusText = when {
-                    cooldownSec > 0L -> stringResource(
-                        R.string.source_health_status_cooldown_live,
-                        formatLiveCountdown(cooldownSec)
-                    ) + quotaSuffix
-                    entry.rateLimitRemaining == 0 && resetSec > 0L -> stringResource(
-                        R.string.source_health_status_cooldown_live,
-                        formatLiveCountdown(resetSec)
-                    ) + quotaSuffix
-                    entry.hasRecentError -> stringResource(R.string.source_health_status_error, entry.lastErrorMessage) + quotaSuffix
-                    else -> stringResource(R.string.source_health_status_ok, entry.lastFoundUpdates, entry.lastDurationMillis) + quotaSuffix
-                }
-                val statusColor = when {
-                    cooldownSec > 0L -> MaterialTheme.colorScheme.tertiary
-                    entry.hasRecentError -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.primary
-                }
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(resolveScanSourceIcon(entry.sourceName)),
-                            contentDescription = null,
-                            tint = statusColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = entry.sourceName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = statusText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = statusColor,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
+                SourceHealthEntryCard(entry = entry)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceHealthSummaryPill(
+    hasHealthError: Boolean,
+    maxLimitTargetMillis: Long
+) {
+    val hasHealthLimit = rememberCountdownRemainingSeconds(maxLimitTargetMillis) > 0L
+    val pillColor = when {
+        hasHealthError -> MaterialTheme.colorScheme.error
+        hasHealthLimit -> MaterialTheme.colorScheme.tertiary
+        else -> ApkUpTheme.colors.success
+    }
+    val pillContainerColor = when {
+        hasHealthError -> MaterialTheme.colorScheme.errorContainer
+        hasHealthLimit -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> ApkUpTheme.colors.successContainer
+    }
+    val pillContentColor = when {
+        hasHealthError -> MaterialTheme.colorScheme.onErrorContainer
+        hasHealthLimit -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> ApkUpTheme.colors.onSuccessContainer
+    }
+    val pillLabel = when {
+        hasHealthError -> stringResource(R.string.settings_source_health_pill_error)
+        hasHealthLimit -> stringResource(R.string.settings_source_health_pill_limit)
+        else -> stringResource(R.string.settings_source_health_pill_ready)
+    }
+    Surface(
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = pillContainerColor
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(pillColor)
+            )
+            Text(
+                text = pillLabel,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = pillContentColor,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun SourceHealthEntryCard(
+    entry: com.apkup.util.SourceHealthEntry
+) {
+    val targetMillis = remember(entry) { entry.activeCountdownTargetMillis() }
+    val activeCountdownSec = rememberCountdownRemainingSeconds(targetMillis)
+    val quotaSuffix = if (entry.rateLimitRemaining != null && entry.rateLimitTotal != null) {
+        " · ${entry.rateLimitRemaining}/${entry.rateLimitTotal}"
+    } else ""
+    val statusText = when {
+        activeCountdownSec > 0L -> stringResource(
+            R.string.source_health_status_cooldown_live,
+            formatLiveCountdown(activeCountdownSec)
+        ) + quotaSuffix
+        entry.hasRecentError -> stringResource(R.string.source_health_status_error, entry.lastErrorMessage) + quotaSuffix
+        else -> stringResource(R.string.source_health_status_ok, entry.lastFoundUpdates, entry.lastDurationMillis) + quotaSuffix
+    }
+    val statusColor = when {
+        activeCountdownSec > 0L -> MaterialTheme.colorScheme.tertiary
+        entry.hasRecentError -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.primary
+    }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                painter = painterResource(resolveScanSourceIcon(entry.sourceName)),
+                contentDescription = null,
+                tint = statusColor,
+                modifier = Modifier.size(20.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = entry.sourceName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = statusColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -1058,6 +1089,7 @@ fun UpdateWindowBottomSheet(
                         },
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .selectable(
                                 selected = selected,
@@ -1277,6 +1309,7 @@ fun RollbackSettingsContent(
                     },
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .selectable(
                             selected = selected,
@@ -1328,6 +1361,7 @@ fun RollbackSettingsContent(
                     },
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .selectable(
                             selected = selected,
@@ -1381,7 +1415,7 @@ fun RollbackSettingsContent(
                     enabled = backupCount > 0,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = if (ApkUpTheme.isAccessibleUi) 48.dp else 40.dp),
+                        .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error

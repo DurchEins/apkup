@@ -139,7 +139,7 @@ class ResponsiveTypographyAndLayoutTest {
     }
 
     @Test
-    fun `AppsTopBar uses AutoResizeText down to 18sp with ellipsis fallback and preserves collapseSecondaryActions`() {
+    fun `AppsTopBar uses standard Text with ellipsis fallback, large-font adaptive selection bar, and preserves collapseSecondaryActions`() {
         val appsSource = File(locateKotlinRoot(), "com/apkup/ui/screen/AppsScreen.kt").readText()
         val topBarStart = appsSource.indexOf("fun AppsTopBar(")
         assertTrue("AppsTopBar not found in AppsScreen.kt", topBarStart >= 0)
@@ -154,9 +154,9 @@ class ResponsiveTypographyAndLayoutTest {
             "AppsTopBar must preserve collapseSecondaryActions threshold",
             topBarBody.contains("configuration.screenWidthDp < 420 || configuration.fontScale >= 1.15f")
         )
-        assertTrue("AppsTopBar title must use AutoResizeText", topBarBody.contains("AutoResizeText("))
+        assertFalse("AppsTopBar must not shrink text via AutoResizeText", topBarBody.contains("AutoResizeText("))
+        assertTrue("AppsTopBar must adapt selection bar at ApkUpTheme.isLargeFontScale", topBarBody.contains("ApkUpTheme.isLargeFontScale") && topBarBody.contains("FlowRow("))
         assertTrue("AppsTopBar title must start at headlineMedium", topBarBody.contains("MaterialTheme.typography.headlineMedium"))
-        assertTrue("AppsTopBar title must clamp minimum font size to 18.sp", topBarBody.contains("minFontSize = 18.sp"))
         assertTrue("AppsTopBar title must remain single-line", topBarBody.contains("maxLines = 1"))
         assertTrue("AppsTopBar title must fall back to TextOverflow.Ellipsis", topBarBody.contains("TextOverflow.Ellipsis"))
         assertTrue("AppsTopBar title must retain heading() semantics", topBarBody.contains("heading()"))

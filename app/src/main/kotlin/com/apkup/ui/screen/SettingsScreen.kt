@@ -54,6 +54,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,6 +129,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.ButtonDefaults
@@ -236,9 +238,11 @@ import com.apkup.data.ui.UpdateWindowMode
 import com.apkup.data.ui.detectAutomationPreset
 import com.apkup.data.ui.resolveCurrentInstallMethod
 import com.apkup.data.ui.resolveSilentInstallMethod
+import com.apkup.ui.component.ApkUpActionSurface
 import com.apkup.ui.component.ApkUpAlertDialog
 import com.apkup.ui.component.ApkUpModalBottomSheet
 import com.apkup.ui.component.DialogTitle
+import com.apkup.ui.component.expandableTriggerSemantics
 import com.apkup.ui.component.ModalSheetHeader
 import com.apkup.ui.component.ApkUpSearchField
 import com.apkup.ui.component.ApkUpValidatedOutlinedTextField
@@ -342,18 +346,6 @@ fun Settings(
 	val agentAutomationInteractiveAskEnabled = viewModel.agentAutomationInteractiveAskEnabledFlow.collectAsStateWithLifecycle().value
 	val agentAutomationInstallOnCommandEnabled = viewModel.agentAutomationInstallOnCommandEnabledFlow.collectAsStateWithLifecycle().value
 	val healthEntries by com.apkup.util.SourceHealthTracker.entriesFlow.collectAsStateWithLifecycle()
-	val hasForgeCountdown = remember(healthEntries) {
-		val now = System.currentTimeMillis()
-		listOf(
-			com.apkup.data.ui.GitHubSource.name,
-			com.apkup.data.ui.GitLabSource.name,
-			com.apkup.data.ui.CodebergSource.name
-		).any { name ->
-			val entry = healthEntries[name] ?: return@any false
-			entry.isCooldownActive(now) || (entry.rateLimitRemaining == 0 && entry.remainingRateLimitResetSeconds(now) > 0L)
-		}
-	}
-	val forgeLiveNowMillis = com.apkup.ui.component.rememberLiveClockMillis(highFrequency = hasForgeCountdown)
 	var showIgnoredAppsAndVersionsSheet by remember { mutableStateOf(false) }
 	var showChangelogSheet by remember { mutableStateOf(false) }
 	var showApkMirrorSheet by remember { mutableStateOf(false) }
@@ -498,13 +490,18 @@ fun Settings(
 	var pendingAppWatcherPreview by remember { mutableStateOf<com.apkup.util.AppWatcherImportSummary?>(null) }
 
 	val executeBackupImport: (String, Boolean) -> Unit = { rawJson, merge ->
-		val imported = viewModel.importBackupJson(rawJson, mergeMode = merge)
-		if (imported) {
-			AgentServiceComponentController.syncServiceEnabled(context, false)
-			AgentServiceComponentController.syncAutomationReceiverEnabled(context, false)
-			configRefreshKey++
-			appsViewModel.refresh(false)
-			updatesViewModel.syncIgnoredFromPrefs()
+		viewModel.runImportAsync(
+			onFinished = {
+				configRefreshKey++
+				appsViewModel.refresh(false)
+				updatesViewModel.syncIgnoredFromPrefs()
+			}
+		) {
+			val imported = viewModel.importBackupJson(rawJson, mergeMode = merge)
+			if (imported) {
+				AgentServiceComponentController.syncServiceEnabled(context, false)
+				AgentServiceComponentController.syncAutomationReceiverEnabled(context, false)
+			}
 		}
 	}
 
@@ -512,58 +509,59 @@ fun Settings(
 		ActivityResultContracts.OpenDocument()
 	) { uri ->
 		if (uri != null) {
+			val fallbackInstalledPkgs = (appsViewModel.state().value as? AppsUiState.Success)?.apps
+				?.filterNot { it.isWatchedOnly }
+				?.mapTo(HashSet()) { it.packageName }
+				.orEmpty()
 			coroutineScope.launch(Dispatchers.IO) {
 				val rawJson = readUtf8FromSafUri(context, uri)
-				val installedPkgs = if (!rawJson.isNullOrBlank()) {
-					runCatching {
-						context.packageManager.getInstalledPackages(android.content.pm.PackageManager.MATCH_ALL)
-							.mapTo(HashSet()) { it.packageName }
-					}.getOrElse { emptySet() }
-				} else {
-					emptySet()
-				}
-				withContext(Dispatchers.Main) {
-					if (!rawJson.isNullOrBlank()) {
-						val fallbackInstalledPkgs = (appsViewModel.state().value as? AppsUiState.Success)?.apps
-							?.filterNot { it.isWatchedOnly }
-							?.mapTo(HashSet()) { it.packageName }
-							.orEmpty()
-						val effectiveInstalledPkgs = if (installedPkgs.isNotEmpty()) installedPkgs else fallbackInstalledPkgs
-						when {
-							com.apkup.data.obtainium.ObtainiumManager.isObtainiumJson(rawJson) -> {
-								val preview = viewModel.parseObtainiumImportPreview(rawJson, effectiveInstalledPkgs)
-								if (preview == null) {
-									returnToBackupHubSheet = false
-									viewModel.notifyObtainiumImportInvalid()
-								} else {
-									obtainiumImportPreview = preview
-								}
-							}
-							com.apkup.util.AppWatcherImporter.isAppWatcherJson(rawJson) -> {
-								val summary = viewModel.previewAppWatcherJson(rawJson, effectiveInstalledPkgs)
-								if (summary == null) {
-									returnToBackupHubSheet = false
-									viewModel.importAppWatcherJson(rawJson, installedPkgs)
-								} else {
-									pendingAppWatcherPreview = summary
-								}
-							}
-							else -> {
-								val diff = viewModel.previewBackupJson(rawJson)
-								if (diff != null) {
-									backupMergeMode = true
-									pendingBackupDiff = rawJson to diff
-								} else {
-									returnToBackupHubSheet = false
-									executeBackupImport(rawJson, false)
-								}
-							}
-						}
-					} else {
+				if (rawJson.isNullOrBlank()) {
+					withContext(Dispatchers.Main) {
 						viewModel.notifyBackupExported(false)
 						if (returnToBackupHubSheet) {
 							returnToBackupHubSheet = false
 							showBackupImportSheet = true
+						}
+					}
+					return@launch
+				}
+				val installedPkgs = runCatching {
+					context.packageManager.getInstalledPackages(android.content.pm.PackageManager.MATCH_ALL)
+						.mapTo(HashSet()) { it.packageName }
+				}.getOrElse { emptySet() }
+				val effectiveInstalledPkgs = if (installedPkgs.isNotEmpty()) installedPkgs else fallbackInstalledPkgs
+				val previewResult = viewModel.classifyAndPreviewImportJson(rawJson, effectiveInstalledPkgs)
+				withContext(Dispatchers.Main) {
+					when (previewResult) {
+						is com.apkup.viewmodel.SettingsImportPreview.Obtainium -> {
+							obtainiumImportPreview = previewResult.preview
+						}
+						com.apkup.viewmodel.SettingsImportPreview.ObtainiumInvalid -> {
+							returnToBackupHubSheet = false
+							viewModel.notifyObtainiumImportInvalid()
+						}
+						is com.apkup.viewmodel.SettingsImportPreview.AppWatcher -> {
+							pendingAppWatcherPreview = previewResult.summary
+						}
+						com.apkup.viewmodel.SettingsImportPreview.AppWatcherInvalid -> {
+							returnToBackupHubSheet = false
+							viewModel.runImportAsync(
+								onFinished = {
+									configRefreshKey++
+									appsViewModel.refresh(false)
+									updatesViewModel.refresh(false)
+								}
+							) {
+								viewModel.importAppWatcherJson(rawJson, installedPkgs)
+							}
+						}
+						is com.apkup.viewmodel.SettingsImportPreview.ApkUpBackup -> {
+							backupMergeMode = true
+							pendingBackupDiff = previewResult.rawJson to previewResult.diff
+						}
+						is com.apkup.viewmodel.SettingsImportPreview.RawFallback -> {
+							returnToBackupHubSheet = false
+							executeBackupImport(previewResult.rawJson, false)
 						}
 					}
 				}
@@ -586,10 +584,15 @@ fun Settings(
 		onConfirmAppWatcher = { awSummary ->
 			pendingAppWatcherPreview = null
 			returnToBackupHubSheet = false
-			viewModel.applyAppWatcherImport(awSummary)
-			configRefreshKey++
-			appsViewModel.refresh(false)
-			updatesViewModel.refresh(false)
+			viewModel.runImportAsync(
+				onFinished = {
+					configRefreshKey++
+					appsViewModel.refresh(false)
+					updatesViewModel.refresh(false)
+				}
+			) {
+				viewModel.applyAppWatcherImport(awSummary)
+			}
 		},
 		pendingBackupDiff = pendingBackupDiff,
 		backupMergeMode = backupMergeMode,
@@ -689,14 +692,14 @@ fun Settings(
 		val areNotificationsEnabled = remember(configRefreshKey) {
 			NotificationManagerCompat.from(context).areNotificationsEnabled()
 		}
-		val hasUsageStatsPermission = remember(configRefreshKey) {
-			UsageStatsPermissionHelper.hasUsageStatsPermission(context)
-		}
+		var hasUsageStatsPermission by remember { mutableStateOf(false) }
 		var pendingUsageAccessReturn by rememberSaveable { mutableStateOf(false) }
 		var showUsageRestrictedHelp by rememberSaveable { mutableStateOf(false) }
-		LaunchedEffect(configRefreshKey, hasUsageStatsPermission) {
-			appsViewModel.refreshUsageStatsPermission(context)
-			if (hasUsageStatsPermission) {
+		LaunchedEffect(configRefreshKey) {
+			val granted = UsageStatsPermissionHelper.hasUsageStatsPermissionAsync(context)
+			hasUsageStatsPermission = granted
+			appsViewModel.refreshUsageStatsPermissionAsync(context)
+			if (granted) {
 				pendingUsageAccessReturn = false
 				showUsageRestrictedHelp = false
 			} else if (pendingUsageAccessReturn) {
@@ -855,7 +858,6 @@ fun Settings(
 				githubTokenLive = githubTokenLive,
 				gitlabTokenLive = gitlabTokenLive,
 				codebergTokenLive = codebergTokenLive,
-				forgeLiveNowMillis = forgeLiveNowMillis,
 				onOpenApkMirrorSheet = { showApkMirrorSheet = true },
 				onOpenPlaySettingsSheet = { showPlaySettingsSheet = true },
 				onOpenFDroidReposSheet = { showFDroidReposSheet = true },
@@ -1022,65 +1024,91 @@ fun Settings(
 		val haptic = LocalHapticFeedback.current
 		val permissionName = "${BuildConfig.APPLICATION_ID}.permission.AUTOMATION"
 		val sheetTitle = stringResource(R.string.settings_agent_automation_section)
+		val agentSheetSnackbarHostState = remember { SnackbarHostState() }
 		ApkUpModalBottomSheet(
 			onDismissRequest = { showAgentAutomationSheet = false },
 			paneTitle = sheetTitle,
 			sheetState = sheetState,
 			containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 			contentColor = MaterialTheme.colorScheme.onSurface,
-			dragHandle = {
-				Box(
-					modifier = Modifier
-						.padding(vertical = 12.dp)
-						.width(36.dp)
-						.height(4.dp)
-						.clip(CircleShape)
-						.background(MaterialTheme.colorScheme.outlineVariant)
-				)
+			dragHandle = if (isAccessibleUi) null else {
+				{
+					Box(
+						modifier = Modifier
+							.padding(vertical = 12.dp)
+							.width(36.dp)
+							.height(4.dp)
+							.clip(CircleShape)
+							.background(MaterialTheme.colorScheme.outlineVariant)
+					)
+				}
 			}
 		) {
-			Column(
-				modifier = Modifier
-					.fillMaxWidth()
-					.verticalScroll(rememberScrollState())
-					.navigationBarsPadding()
-					.padding(horizontal = 20.dp)
-					.padding(bottom = 28.dp),
-				verticalArrangement = Arrangement.spacedBy(14.dp)
-			) {
-				SettingsAgentAutomationContent(
-					masterEnabled = agentAutomationMasterEnabled,
-					broadcastAutomationEnabled = broadcastAutomationEnabled,
-					readCheckEnabled = agentAutomationReadCheckEnabled,
-					interactiveAskEnabled = agentAutomationInteractiveAskEnabled,
-					installOnCommandEnabled = agentAutomationInstallOnCommandEnabled,
-					permissionName = permissionName,
-					onMasterChanged = { enabled ->
-						viewModel.setAgentAutomationMasterEnabled(context, enabled)
-					},
-					onBroadcastAutomationChanged = { enabled ->
-						viewModel.setBroadcastAutomationEnabled(context, enabled)
-					},
-					onReadCheckChanged = viewModel::setAgentAutomationReadCheckEnabled,
-					onInteractiveAskChanged = viewModel::setAgentAutomationInteractiveAskEnabled,
-					onInstallOnCommandChanged = viewModel::setAgentAutomationInstallOnCommandEnabled,
-					onCopyPermission = {
-						clipboard.setText(AnnotatedString(permissionName))
-						haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-						snackBar.snackBar(
-							coroutineScope,
-							TextSnack(
-								resources.getString(R.string.settings_agent_automation_permission_copied, permissionName),
-								visualType = com.apkup.data.snack.SnackVisualType.SUCCESS
-							)
-						)
-					},
-					onOpenAutomationWiki = {
-						openCustomTab("https://github.com/DurchEins/apkup/wiki/AI-Agents,-AppFunctions-&-Automation")
-					},
-					onOpenAiWiki = {
-						openCustomTab("https://github.com/DurchEins/apkup/wiki/AI-Agents,-AppFunctions-&-Automation#4-ai-assistants-android-16-appfunctions")
+			Box(modifier = Modifier.fillMaxWidth()) {
+				Column(
+					modifier = Modifier
+						.fillMaxWidth()
+						.verticalScroll(rememberScrollState())
+						.navigationBarsPadding()
+						.padding(horizontal = 20.dp)
+						.padding(top = if (isAccessibleUi) 16.dp else 0.dp, bottom = 28.dp),
+					verticalArrangement = Arrangement.spacedBy(14.dp)
+				) {
+					SettingsAgentAutomationContent(
+						masterEnabled = agentAutomationMasterEnabled,
+						broadcastAutomationEnabled = broadcastAutomationEnabled,
+						readCheckEnabled = agentAutomationReadCheckEnabled,
+						interactiveAskEnabled = agentAutomationInteractiveAskEnabled,
+						installOnCommandEnabled = agentAutomationInstallOnCommandEnabled,
+						permissionName = permissionName,
+						onMasterChanged = { enabled ->
+							viewModel.setAgentAutomationMasterEnabled(context, enabled)
+						},
+						onBroadcastAutomationChanged = { enabled ->
+							viewModel.setBroadcastAutomationEnabled(context, enabled)
+						},
+						onReadCheckChanged = viewModel::setAgentAutomationReadCheckEnabled,
+						onInteractiveAskChanged = viewModel::setAgentAutomationInteractiveAskEnabled,
+						onInstallOnCommandChanged = viewModel::setAgentAutomationInstallOnCommandEnabled,
+						onCopyPermission = {
+							clipboard.setText(AnnotatedString(permissionName))
+							haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+							coroutineScope.launch {
+								agentSheetSnackbarHostState.currentSnackbarData?.dismiss()
+								agentSheetSnackbarHostState.showSnackbar(
+									TextSnack(
+										message = resources.getString(R.string.settings_agent_automation_permission_copied, permissionName),
+										visualType = com.apkup.data.snack.SnackVisualType.SUCCESS,
+										withDismissAction = true
+									)
+								)
+							}
+						},
+						onOpenAutomationWiki = {
+							openCustomTab("https://github.com/DurchEins/apkup/wiki/AI-Agents,-AppFunctions-&-Automation")
+						},
+						onOpenAiWiki = {
+							openCustomTab("https://github.com/DurchEins/apkup/wiki/AI-Agents,-AppFunctions-&-Automation#4-ai-assistants-android-16-appfunctions")
+						}
+					)
+					if (isAccessibleUi) {
+						OutlinedButton(
+							onClick = { showAgentAutomationSheet = false },
+							shape = CircleShape,
+							modifier = Modifier
+								.fillMaxWidth()
+								.heightIn(min = 48.dp)
+						) {
+							Text(text = stringResource(R.string.a11y_close_action))
+						}
 					}
+				}
+				ApkUpSnackbarHost(
+					hostState = agentSheetSnackbarHostState,
+					modifier = Modifier
+						.align(Alignment.BottomCenter)
+						.navigationBarsPadding()
+						.padding(horizontal = 16.dp, vertical = 12.dp)
 				)
 			}
 		}
@@ -1313,14 +1341,14 @@ private fun SettingsActiveWarningsCard(
 	activeIssues: List<SetupWarningItem>,
 	onScrollToPermissions: () -> Unit
 ) {
-	val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+	val warningColors = ApkUpTheme.colors
 	Surface(
 		modifier = Modifier
 			.fillMaxWidth()
-			.clickable(onClick = onScrollToPermissions),
+			.clickable(role = Role.Button, onClick = onScrollToPermissions),
 		shape = RoundedCornerShape(16.dp),
-		color = if (isDark) Color(0xFF331E05) else Color(0xFFFFF3E0),
-		border = BorderStroke(1.dp, if (isDark) Color(0xFFF59E0B).copy(alpha = 0.5f) else Color(0xFFFFB74D))
+		color = warningColors.warningContainer,
+		border = BorderStroke(1.dp, warningColors.warning)
 	) {
 		Row(
 			modifier = Modifier
@@ -1333,13 +1361,13 @@ private fun SettingsActiveWarningsCard(
 				modifier = Modifier
 					.size(36.dp)
 					.clip(RoundedCornerShape(10.dp))
-					.background(if (isDark) Color(0xFF4A2B07) else Color(0xFFFFE0B2)),
+					.background(warningColors.warning),
 				contentAlignment = Alignment.Center
 			) {
 				Icon(
 					imageVector = Icons.Default.Warning,
 					contentDescription = null,
-					tint = if (isDark) Color(0xFFFBBF24) else Color(0xFFE65100),
+					tint = warningColors.onWarning,
 					modifier = Modifier.size(20.dp)
 				)
 			}
@@ -1349,13 +1377,13 @@ private fun SettingsActiveWarningsCard(
 					       else stringResource(R.string.setup_warnings_multiple_title, activeIssues.size),
 					style = MaterialTheme.typography.titleSmall,
 					fontWeight = FontWeight.Bold,
-					color = if (isDark) Color(0xFFFEF3C7) else Color(0xFFE65100)
+					color = warningColors.onWarningContainer
 				)
 				Text(
 					text = if (activeIssues.size == 1) activeIssues.first().subtitle
 					       else activeIssues.joinToString(" • ") { it.shortName },
 					style = MaterialTheme.typography.bodySmall,
-					color = if (isDark) Color(0xFFD1D5DB) else Color(0xFF5D4037),
+					color = warningColors.onWarningContainer,
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis
 				)
@@ -1369,12 +1397,12 @@ private fun SettingsActiveWarningsCard(
 					}
 				},
 				colors = ButtonDefaults.filledTonalButtonColors(
-					containerColor = if (isDark) Color(0xFFF59E0B) else Color(0xFFE65100),
-					contentColor = if (isDark) Color(0xFF451A03) else Color.White
+					containerColor = warningColors.warning,
+					contentColor = warningColors.onWarning
 				),
 				shape = CircleShape,
 				contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-				modifier = Modifier.heightIn(min = 32.dp)
+				modifier = Modifier.heightIn(min = 48.dp)
 			) {
 				Text(
 					text = if (activeIssues.size == 1) activeIssues.first().actionText else stringResource(R.string.setup_warning_action_resolve),
@@ -1677,7 +1705,6 @@ private fun SettingsSourcesSection(
 	githubTokenLive: String,
 	gitlabTokenLive: String,
 	codebergTokenLive: String,
-	forgeLiveNowMillis: Long,
 	onOpenApkMirrorSheet: () -> Unit,
 	onOpenPlaySettingsSheet: () -> Unit,
 	onOpenFDroidReposSheet: () -> Unit,
@@ -1751,14 +1778,11 @@ private fun SettingsSourcesSection(
 			onClick = onOpenFDroidReposSheet
 		)
 		val githubEntry = healthEntries[com.apkup.data.ui.GitHubSource.name]
-		val githubLiveSubtitle = buildForgeLiveSubtitle(
+		ForgeSwitchSetting(
 			entry = githubEntry,
 			hasToken = githubTokenLive.isNotEmpty(),
 			tokenSetText = stringResource(R.string.github_token_status_set),
 			defaultNoTokenText = stringResource(R.string.settings_source_github_desc),
-			nowMillis = forgeLiveNowMillis
-		)
-		SwitchSetting(
 			getValue = { viewModel.getUseGitHub() },
 			setValue = {
 				viewModel.setUseGitHub(it)
@@ -1766,18 +1790,14 @@ private fun SettingsSourcesSection(
 			},
 			text = stringResource(R.string.source_github),
 			icon = R.drawable.ic_github,
-			subtitle = githubLiveSubtitle,
 			onClick = onOpenGitHubTokenDialog
 		)
 		val gitlabEntry = healthEntries[com.apkup.data.ui.GitLabSource.name]
-		val gitlabLiveSubtitle = buildForgeLiveSubtitle(
+		ForgeSwitchSetting(
 			entry = gitlabEntry,
 			hasToken = gitlabTokenLive.isNotEmpty(),
 			tokenSetText = stringResource(R.string.gitlab_token_status_set),
 			defaultNoTokenText = stringResource(R.string.settings_source_gitlab_desc),
-			nowMillis = forgeLiveNowMillis
-		)
-		SwitchSetting(
 			getValue = { viewModel.getUseGitLab() },
 			setValue = {
 				viewModel.setUseGitLab(it)
@@ -1785,18 +1805,14 @@ private fun SettingsSourcesSection(
 			},
 			text = stringResource(R.string.source_gitlab),
 			icon = R.drawable.ic_gitlab,
-			subtitle = gitlabLiveSubtitle,
 			onClick = onOpenGitLabTokenDialog
 		)
 		val codebergEntry = healthEntries[com.apkup.data.ui.CodebergSource.name]
-		val codebergLiveSubtitle = buildForgeLiveSubtitle(
+		ForgeSwitchSetting(
 			entry = codebergEntry,
 			hasToken = codebergTokenLive.isNotEmpty(),
 			tokenSetText = stringResource(R.string.codeberg_token_status_set),
 			defaultNoTokenText = stringResource(R.string.settings_source_codeberg_desc),
-			nowMillis = forgeLiveNowMillis
-		)
-		SwitchSetting(
 			getValue = { viewModel.getUseCodeberg() },
 			setValue = {
 				viewModel.setUseCodeberg(it)
@@ -1804,7 +1820,6 @@ private fun SettingsSourcesSection(
 			},
 			text = stringResource(R.string.source_codeberg),
 			icon = R.drawable.ic_codeberg,
-			subtitle = codebergLiveSubtitle,
 			onClick = onOpenCodebergTokenDialog
 		)
 		var includePreReleases by remember(configRefreshKey) {
@@ -1848,7 +1863,7 @@ private fun SettingsSourcesSection(
 		val healthDotColor = when {
 			hasHealthError -> MaterialTheme.colorScheme.error
 			hasHealthLimit -> MaterialTheme.colorScheme.tertiary
-			else -> Color(0xFF4ADE80)
+			else -> ApkUpTheme.colors.success
 		}
 		val healthStatusText = when {
 			hasHealthError -> stringResource(R.string.settings_source_health_pill_error)
@@ -1859,7 +1874,7 @@ private fun SettingsSourcesSection(
 			modifier = Modifier
 				.fillMaxWidth()
 				.clip(RoundedCornerShape(14.dp))
-				.clickable(onClick = onOpenSourcePriorityHealthSheet),
+				.clickable(role = Role.Button, onClick = onOpenSourcePriorityHealthSheet),
 			color = Color.Transparent
 		) {
 			Row(
@@ -2039,7 +2054,7 @@ private fun SettingsAutomationInstallSection(
 			modifier = Modifier
 				.fillMaxWidth()
 				.clip(RoundedCornerShape(14.dp))
-				.clickable(onClick = onOpenAutomationSheet),
+				.clickable(role = Role.Button, onClick = onOpenAutomationSheet),
 			color = Color.Transparent
 		) {
 			Row(
@@ -2120,7 +2135,7 @@ private fun SettingsAutomationInstallSection(
 
 		if (shizukuEnabled && (!shizukuStatus.isBinderRunning || !shizukuStatus.isPermissionGranted)) {
 			val isBinderMissing = !shizukuStatus.isBinderRunning
-			Surface(
+			ApkUpActionSurface(
 				onClick = { viewModel.openShizukuSetupSheet() },
 				modifier = Modifier
 					.fillMaxWidth()
@@ -2164,7 +2179,7 @@ private fun SettingsAutomationInstallSection(
 		}
 
 		if (rootEnabled && rootAvailable == false) {
-			Surface(
+			ApkUpActionSurface(
 				onClick = { viewModel.refreshRootStatus() },
 				modifier = Modifier
 					.fillMaxWidth()
@@ -2492,10 +2507,9 @@ private fun SettingsAdvancedPermissionsBlock(
 				modifier = Modifier.weight(1f)
 			)
 			if (allPermissionsGranted) {
-				val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 				Surface(
 					shape = CircleShape,
-					color = if (isDark) Color(0xFF1B3820) else Color(0xFFE8F5E9)
+					color = ApkUpTheme.colors.successContainer
 				) {
 					Row(
 						modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -2505,14 +2519,14 @@ private fun SettingsAdvancedPermissionsBlock(
 						Icon(
 							imageVector = Icons.Default.Check,
 							contentDescription = null,
-							tint = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32),
+							tint = ApkUpTheme.colors.onSuccessContainer,
 							modifier = Modifier.size(13.dp)
 						)
 						Text(
 							text = stringResource(R.string.settings_permissions_all_granted),
 							style = MaterialTheme.typography.labelSmall,
 							fontWeight = FontWeight.SemiBold,
-							color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
+							color = ApkUpTheme.colors.onSuccessContainer
 						)
 					}
 				}
@@ -2743,7 +2757,7 @@ private fun SettingsAdvancedBackupBlock(
 			style = MaterialTheme.typography.bodySmall,
 			color = MaterialTheme.colorScheme.onSurfaceVariant
 		)
-		Surface(
+		ApkUpActionSurface(
 			onClick = onOpenBackupHub,
 			shape = RoundedCornerShape(14.dp),
 			color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -2817,7 +2831,7 @@ private fun SettingsAdvancedAgentAutomationBlock(
 			style = MaterialTheme.typography.bodySmall,
 			color = MaterialTheme.colorScheme.onSurfaceVariant
 		)
-		Surface(
+		ApkUpActionSurface(
 			onClick = onOpenAgentAutomationHub,
 			shape = RoundedCornerShape(14.dp),
 			color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -2892,8 +2906,30 @@ internal fun SettingsAgentAutomationContent(
 	}
 	val isReducedMotion = ApkUpTheme.isReducedMotion
 	val anyExternalControlEnabled = broadcastAutomationEnabled || masterEnabled
+	val actionsShownAnnouncement = stringResource(R.string.a11y_agent_automation_actions_shown)
+	val installWarningAnnouncement = stringResource(R.string.a11y_agent_automation_install_warning_active)
+	var prevAnyExternalControlEnabled by remember { mutableStateOf(anyExternalControlEnabled) }
+	var prevInstallOnCommandEnabled by remember { mutableStateOf(installOnCommandEnabled) }
+	var liveStatusAnnouncement by remember { mutableStateOf<String?>(null) }
+
+	LaunchedEffect(anyExternalControlEnabled, installOnCommandEnabled) {
+		when {
+			!prevAnyExternalControlEnabled && anyExternalControlEnabled -> {
+				liveStatusAnnouncement = actionsShownAnnouncement
+			}
+			!prevInstallOnCommandEnabled && installOnCommandEnabled -> {
+				liveStatusAnnouncement = installWarningAnnouncement
+			}
+		}
+		prevAnyExternalControlEnabled = anyExternalControlEnabled
+		prevInstallOnCommandEnabled = installOnCommandEnabled
+	}
 
 	Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+		StatusAnnouncementRegion(
+			announcement = liveStatusAnnouncement,
+			mode = LiveRegionMode.Polite
+		)
 		Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
 			Text(
 				text = stringResource(R.string.settings_agent_automation_section),
@@ -2967,10 +3003,10 @@ internal fun SettingsAgentAutomationContent(
 								.heightIn(min = 48.dp)
 								.semantics {
 									role = Role.Button
+									liveRegion = LiveRegionMode.Polite
 									onClick(label = copyPermissionActionLabel, action = null)
 									if (copiedRecently) {
 										stateDescription = copiedPermissionStateDesc
-										liveRegion = LiveRegionMode.Polite
 									}
 								}
 						) {
@@ -3084,7 +3120,7 @@ internal fun SettingsAgentAutomationContent(
 					)
 
 					val noteContainer = if (installOnCommandEnabled) {
-						MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+						MaterialTheme.colorScheme.errorContainer
 					} else {
 						MaterialTheme.colorScheme.surfaceContainer
 					}
@@ -3305,13 +3341,27 @@ private fun SettingsAboutHeroCard(snackBar: SnackBar) {
 			horizontalAlignment = CenterHorizontally,
 			verticalArrangement = Arrangement.spacedBy(4.dp)
 		) {
+			val iconInteractionSource = remember { MutableInteractionSource() }
+			val isIconFocused by iconInteractionSource.collectIsFocusedAsState()
 			Box(
 				modifier = Modifier
 					.size(52.dp)
 					.clip(RoundedCornerShape(14.dp))
+					.then(
+						if (isIconFocused) {
+							Modifier.border(
+								width = 2.5.dp,
+								color = MaterialTheme.colorScheme.primary,
+								shape = RoundedCornerShape(14.dp)
+							)
+						} else {
+							Modifier
+						}
+					)
 					.clickable(
-						interactionSource = remember { MutableInteractionSource() },
-						indication = null
+						interactionSource = iconInteractionSource,
+						indication = null,
+						role = Role.Button
 					) {
 						val now = System.currentTimeMillis()
 						iconTapTimestamps.removeAll { now - it > 2500L }
@@ -3439,7 +3489,7 @@ private fun SettingsAboutUpdateBentoGrid(
 	val isCheckingSelfUpdate = selfUpdateState is SelfUpdateState.Checking
 	val isUpToDateSelfUpdate = selfUpdateState is SelfUpdateState.UpToDate
 	val isErrorSelfUpdate = selfUpdateState is SelfUpdateState.Error
-	val successGreen = Color(0xFF4CAF50)
+	val successGreen = ApkUpTheme.colors.success
 	val updateTileBorderColor by animateColorAsState(
 		targetValue = when {
 			isUpToDateSelfUpdate -> successGreen.copy(alpha = 0.65f)
@@ -3475,7 +3525,7 @@ private fun SettingsAboutUpdateBentoGrid(
 			.height(IntrinsicSize.Min),
 		horizontalArrangement = Arrangement.spacedBy(8.dp)
 	) {
-		Surface(
+		ApkUpActionSurface(
 			onClick = {
 				if (!isCheckingSelfUpdate) {
 					mainViewModel.checkForSelfUpdate(manual = true, context = context)
@@ -3600,7 +3650,7 @@ private fun SettingsAboutUpdateBentoGrid(
 			}
 		}
 
-		Surface(
+		ApkUpActionSurface(
 			onClick = onOpenChangelogSheet,
 			modifier = Modifier
 				.weight(1f)
@@ -3791,7 +3841,7 @@ private fun SettingsAboutLinksBentoRow(openCustomTab: (String) -> Unit) {
 			.height(IntrinsicSize.Min),
 		horizontalArrangement = Arrangement.spacedBy(8.dp)
 	) {
-		Surface(
+		ApkUpActionSurface(
 			onClick = { openCustomTab("https://github.com/DurchEins/apkup") },
 			modifier = Modifier
 				.weight(1f)
@@ -3850,7 +3900,7 @@ private fun SettingsAboutLinksBentoRow(openCustomTab: (String) -> Unit) {
 			}
 		}
 
-		Surface(
+		ApkUpActionSurface(
 			onClick = { openCustomTab("https://durcheins.github.io/apkup/wiki/") },
 			modifier = Modifier
 				.weight(1f)
@@ -3916,9 +3966,9 @@ private fun SettingsAboutSupportAndFooter(
 	onOpenSupportCommunitySheet: () -> Unit,
 	onOpenLicensesSheet: () -> Unit
 ) {
-	Surface(
+	ApkUpActionSurface(
 		onClick = onOpenSupportCommunitySheet,
-		modifier = Modifier.fillMaxWidth(),
+		modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
 		shape = RoundedCornerShape(14.dp),
 		color = MaterialTheme.colorScheme.surfaceContainerHigh,
 		border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
@@ -4757,15 +4807,20 @@ private fun SettingsTokenAndImportOverlaySheets(
 			},
 			onConfirmImport = { importMappings, importFDroidRepos, selectedWatchedPackages ->
 				onReturnToBackupHubSheetChange(false)
-				viewModel.applyObtainiumImport(
-					preview = preview,
-					importInstalledMappings = importMappings,
-					importFDroidRepos = importFDroidRepos,
-					selectedWatchedPackages = selectedWatchedPackages
-				)
-				appsViewModel.refresh(false)
-				onRefreshConfig()
 				onObtainiumImportPreviewChange(null)
+				viewModel.runImportAsync(
+					onFinished = {
+						appsViewModel.refresh(false)
+						onRefreshConfig()
+					}
+				) {
+					viewModel.applyObtainiumImport(
+						preview = preview,
+						importInstalledMappings = importMappings,
+						importFDroidRepos = importFDroidRepos,
+						selectedWatchedPackages = selectedWatchedPackages
+					)
+				}
 			}
 		)
 	}
@@ -4919,10 +4974,15 @@ private fun SettingsTokenAndImportOverlaySheets(
 			},
 			onConfirmImport = { targets ->
 				onReturnToBackupHubSheetChange(false)
-				viewModel.applyStarredReposImport(targets, installedAppsMap.keys)
-				appsViewModel.refresh(false)
-				onRefreshConfig()
 				onShowStarredImportSheetChange(false)
+				viewModel.runImportAsync(
+					onFinished = {
+						appsViewModel.refresh(false)
+						onRefreshConfig()
+					}
+				) {
+					viewModel.applyStarredReposImport(targets, installedAppsMap.keys)
+				}
 			}
 		)
 	}
@@ -5683,7 +5743,7 @@ private fun RootSetupBottomSheet(
 							.clip(CircleShape)
 							.background(
 								when (effectiveRootAvailable) {
-									true -> Color(0xFF2E7D32)
+									true -> ApkUpTheme.colors.success
 									false -> MaterialTheme.colorScheme.error
 									null -> MaterialTheme.colorScheme.surfaceContainerHighest
 								}
@@ -5704,7 +5764,11 @@ private fun RootSetupBottomSheet(
 									null -> Icons.Default.Refresh
 								},
 								contentDescription = null,
-								tint = if (effectiveRootAvailable == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
+								tint = when (effectiveRootAvailable) {
+									true -> ApkUpTheme.colors.onSuccess
+									false -> MaterialTheme.colorScheme.onError
+									null -> MaterialTheme.colorScheme.onSurfaceVariant
+								},
 								modifier = Modifier.size(18.dp)
 							)
 						}
@@ -5841,8 +5905,8 @@ private fun ShizukuStepCard(
 	secondaryActionLabel: String? = null,
 	onSecondaryActionClick: () -> Unit = {}
 ) {
-	val successGreen = Color(0xFF2E7D32)
-	val successGreenContainer = Color(0xFFE8F5E9)
+	val successGreen = ApkUpTheme.colors.onSuccessContainer
+	val successGreenContainer = ApkUpTheme.colors.successContainer
 
 	Surface(
 		modifier = Modifier.fillMaxWidth(),
@@ -6651,17 +6715,16 @@ private fun PermissionSettingItem(
 				overflow = TextOverflow.Ellipsis
 			)
 		}
-		val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 		val isReducedMotion = ApkUpTheme.isReducedMotion
 		val targetBadgeBg = when {
-			isGranted -> if (isDark) Color(0xFF1B3820) else Color(0xFFE8F5E9)
+			isGranted -> ApkUpTheme.colors.successContainer
 			isOptional -> MaterialTheme.colorScheme.surfaceContainerHighest
-			else -> if (isDark) Color(0xFF3E1A1A) else Color(0xFFFFEBEE)
+			else -> MaterialTheme.colorScheme.errorContainer
 		}
 		val targetBadgeColor = when {
-			isGranted -> if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
+			isGranted -> ApkUpTheme.colors.onSuccessContainer
 			isOptional -> MaterialTheme.colorScheme.onSurfaceVariant
-			else -> if (isDark) Color(0xFFFF8A80) else Color(0xFFC62828)
+			else -> MaterialTheme.colorScheme.onErrorContainer
 		}
 		val badgeBg by animateColorAsState(
 			targetValue = targetBadgeBg,
@@ -6880,7 +6943,7 @@ internal fun AutomationAndInstallBottomSheet(
 
 			// Fallback-Hinweis, falls Ausgewogen/Vollauto ohne Shizuku läuft
 			if ((activePreset == AutomationPreset.BALANCED || activePreset == AutomationPreset.FULL_AUTO) && !shizukuStatus.isReady) {
-				val hintRes = if (useRoot && rootAvailable != false) {
+				val hintRes = if (useRoot && rootAvailable == true) {
 					R.string.settings_automation_fallback_root_hint
 				} else {
 					R.string.settings_automation_fallback_standard_hint
@@ -7253,7 +7316,7 @@ internal fun AutomationAndInstallBottomSheet(
 								modifier = Modifier.weight(1f).heightIn(min = setupMinHeight)
 							) {
 								Text(
-									text = if (useRoot && rootAvailable != false) {
+									text = if (useRoot && rootAvailable == true) {
 										stringResource(R.string.settings_automation_root_status_ok)
 									} else {
 										stringResource(R.string.settings_automation_root_check)
@@ -8495,10 +8558,7 @@ private fun FDroidRepoCard(
 	val descriptionRes = remember(repo.id) { resolveBuiltInRepoDescriptionRes(repo.id) }
 
 	Surface(
-		modifier = Modifier
-			.fillMaxWidth()
-			.clip(RoundedCornerShape(16.dp))
-			.clickable { showTechDetails = !showTechDetails },
+		modifier = Modifier.fillMaxWidth(),
 		shape = RoundedCornerShape(16.dp),
 		color = MaterialTheme.colorScheme.surfaceContainer
 	) {
@@ -8513,64 +8573,77 @@ private fun FDroidRepoCard(
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(10.dp)
 			) {
-				Box(
+				Row(
 					modifier = Modifier
-						.size(34.dp)
-						.clip(RoundedCornerShape(10.dp))
-						.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-					contentAlignment = Alignment.Center
+						.weight(1f)
+						.heightIn(min = 48.dp)
+						.clip(RoundedCornerShape(12.dp))
+						.expandableTriggerSemantics(
+							expanded = showTechDetails,
+							onClick = { showTechDetails = !showTechDetails }
+						),
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(10.dp)
 				) {
-					Icon(
-						painter = painterResource(com.apkup.ui.component.resolveScanSourceIcon(repo.name)),
-						contentDescription = null,
-						tint = if (repo.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-						modifier = Modifier.size(18.dp)
-					)
-				}
-				Column(modifier = Modifier.weight(1f)) {
-					Text(
-						text = repo.name,
-						style = MaterialTheme.typography.bodyMedium,
-						fontWeight = FontWeight.SemiBold,
-						maxLines = 1,
-						overflow = TextOverflow.Ellipsis
-					)
-					if (descriptionRes != null) {
-						Text(
-							text = stringResource(descriptionRes),
-							style = MaterialTheme.typography.bodySmall,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
-							maxLines = 2,
-							overflow = TextOverflow.Ellipsis
+					Box(
+						modifier = Modifier
+							.size(34.dp)
+							.clip(RoundedCornerShape(10.dp))
+							.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+						contentAlignment = Alignment.Center
+					) {
+						Icon(
+							painter = painterResource(com.apkup.ui.component.resolveScanSourceIcon(repo.name)),
+							contentDescription = null,
+							tint = if (repo.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+							modifier = Modifier.size(18.dp)
 						)
-					} else {
+					}
+					Column(modifier = Modifier.weight(1f)) {
 						Text(
-							text = repo.normalizedUrl,
-							style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
+							text = repo.name,
+							style = MaterialTheme.typography.bodyMedium,
+							fontWeight = FontWeight.SemiBold,
 							maxLines = 1,
 							overflow = TextOverflow.Ellipsis
 						)
-					}
-					Row(
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(4.dp)
-					) {
-						Text(
-							text = stringResource(R.string.fdroid_repo_tech_details_toggle),
-							style = MaterialTheme.typography.labelSmall,
-							color = MaterialTheme.colorScheme.primary
-						)
-						Icon(
-							imageVector = if (showTechDetails) {
-								Icons.Filled.KeyboardArrowUp
-							} else {
-								Icons.Filled.KeyboardArrowDown
-							},
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.primary,
-							modifier = Modifier.size(14.dp)
-						)
+						if (descriptionRes != null) {
+							Text(
+								text = stringResource(descriptionRes),
+								style = MaterialTheme.typography.bodySmall,
+								color = MaterialTheme.colorScheme.onSurfaceVariant,
+								maxLines = 2,
+								overflow = TextOverflow.Ellipsis
+							)
+						} else {
+							Text(
+								text = repo.normalizedUrl,
+								style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+								color = MaterialTheme.colorScheme.onSurfaceVariant,
+								maxLines = 1,
+								overflow = TextOverflow.Ellipsis
+							)
+						}
+						Row(
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(4.dp)
+						) {
+							Text(
+								text = stringResource(R.string.fdroid_repo_tech_details_toggle),
+								style = MaterialTheme.typography.labelSmall,
+								color = MaterialTheme.colorScheme.primary
+							)
+							Icon(
+								imageVector = if (showTechDetails) {
+									Icons.Filled.KeyboardArrowUp
+								} else {
+									Icons.Filled.KeyboardArrowDown
+								},
+								contentDescription = null,
+								tint = MaterialTheme.colorScheme.primary,
+								modifier = Modifier.size(14.dp)
+							)
+						}
 					}
 				}
 				if (!repo.isBuiltIn) {
@@ -8697,31 +8770,53 @@ private fun FDroidRepoCard(
 }
 
 @Composable
+private fun ForgeSwitchSetting(
+	entry: com.apkup.util.SourceHealthEntry?,
+	hasToken: Boolean,
+	tokenSetText: String,
+	defaultNoTokenText: String,
+	getValue: () -> Boolean,
+	setValue: (Boolean) -> Unit,
+	text: String,
+	icon: Int,
+	onClick: () -> Unit
+) {
+	val targetMillis = remember(entry) { entry?.activeCountdownTargetMillis() ?: 0L }
+	val countdownSec = com.apkup.ui.component.rememberCountdownRemainingSeconds(targetMillis)
+	val subtitle = buildForgeLiveSubtitle(
+		entry = entry,
+		hasToken = hasToken,
+		tokenSetText = tokenSetText,
+		defaultNoTokenText = defaultNoTokenText,
+		countdownSec = countdownSec
+	)
+	SwitchSetting(
+		getValue = getValue,
+		setValue = setValue,
+		text = text,
+		icon = icon,
+		subtitle = subtitle,
+		onClick = onClick
+	)
+}
+
+@Composable
 private fun buildForgeLiveSubtitle(
 	entry: com.apkup.util.SourceHealthEntry?,
 	hasToken: Boolean,
 	tokenSetText: String,
 	defaultNoTokenText: String,
-	nowMillis: Long
+	countdownSec: Long
 ): String {
-	val cooldownSec = entry?.remainingCooldownSeconds(nowMillis) ?: 0L
-	val resetSec = entry?.remainingRateLimitResetSeconds(nowMillis) ?: 0L
 	val quota = if (entry?.rateLimitRemaining != null && entry.rateLimitTotal != null) {
 		"${entry.rateLimitRemaining}/${entry.rateLimitTotal}"
 	} else null
 
 	return when {
-		cooldownSec > 0L -> {
+		countdownSec > 0L -> {
 			val resetLabel = stringResource(
 				R.string.forge_live_reset_in,
-				com.apkup.ui.component.formatLiveCountdown(cooldownSec)
-			)
-			if (quota != null) "$quota · $resetLabel" else resetLabel
-		}
-		entry?.rateLimitRemaining == 0 && resetSec > 0L -> {
-			val resetLabel = stringResource(
-				R.string.forge_live_reset_in,
-				com.apkup.ui.component.formatLiveCountdown(resetSec)
+				com.apkup.ui.component.formatLiveCountdown(countdownSec)
 			)
 			if (quota != null) "$quota · $resetLabel" else resetLabel
 		}

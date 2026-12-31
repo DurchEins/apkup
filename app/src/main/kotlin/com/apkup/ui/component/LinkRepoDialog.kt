@@ -677,11 +677,13 @@ internal fun LinkRepoSheetContent(
                     exit = if (isReducedMotion) fadeOut() else fadeOut() + shrinkVertically()
                 ) {
                     previewBinding?.let { parsed ->
-                        Surface(
+                        ApkUpActionSurface(
                             onClick = { onOpenPreviewUrl(parsed.webUrl) },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.padding(top = 2.dp)
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .heightIn(min = 48.dp)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -706,7 +708,7 @@ internal fun LinkRepoSheetContent(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_open_in_new),
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f),
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.size(12.dp)
                                 )
                             }

@@ -12,13 +12,19 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
+import com.apkup.ui.theme.ApkUpTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -54,6 +60,12 @@ class CollapsibleHeaderState(
 	var isPinned by mutableFloatStateOf(if (pinned) 1f else 0f)
 		private set
 
+	val isFullyCollapsed: Boolean
+		get() = maxHeightPx > 0f && collapsedPx >= maxHeightPx - 0.5f
+
+	val isPartiallyCollapsed: Boolean
+		get() = maxHeightPx > 0f && collapsedPx > 0.5f && !isFullyCollapsed
+
 	private var snapJob: Job? = null
 
 	fun updatePinned(pinned: Boolean) {
@@ -61,6 +73,16 @@ class CollapsibleHeaderState(
 		if (isPinned == newFlag) return
 		isPinned = newFlag
 		if (pinned && collapsedPx > 0f) {
+			animateTo(0f)
+		}
+	}
+
+	fun expand(reducedMotion: Boolean = false) {
+		if (collapsedPx <= 0f) return
+		snapJob?.cancel()
+		if (reducedMotion) {
+			collapsedPx = 0f
+		} else {
 			animateTo(0f)
 		}
 	}
@@ -117,15 +139,34 @@ fun rememberCollapsibleHeaderState(pinned: Boolean = false): CollapsibleHeaderSt
 	return state
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun CollapsibleScrollHeader(
 	state: CollapsibleHeaderState,
 	modifier: Modifier = Modifier,
 	content: @Composable () -> Unit
 ) {
+	val reducedMotion = ApkUpTheme.isReducedMotion
+	val fullyCollapsed = state.isFullyCollapsed
 	Box(
 		modifier = modifier
 			.clipToBounds()
+			.focusProperties {
+				if (fullyCollapsed) {
+					canFocus = false
+					onEnter = { cancelFocusChange() }
+				}
+			}
+			.onFocusChanged { focusState ->
+				if (focusState.hasFocus && state.isPartiallyCollapsed) {
+					state.expand(reducedMotion = reducedMotion)
+				}
+			}
+			.semantics {
+				if (fullyCollapsed) {
+					hideFromAccessibility()
+				}
+			}
 			.layout { measurable, constraints ->
 				val placeable = measurable.measure(constraints)
 				val fullHeight = placeable.height

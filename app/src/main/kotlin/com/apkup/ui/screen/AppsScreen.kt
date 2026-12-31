@@ -128,7 +128,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import com.apkup.ui.component.AutoResizeText
+import com.apkup.ui.component.ApkUpActionSurface
 import com.apkup.ui.component.StatusAnnouncementRegion
+import com.apkup.ui.component.selectableMenuItemSemantics
+import com.apkup.ui.component.triStateFilterGroup
 import com.apkup.ui.component.installedAppsGridColumnCount
 import com.apkup.ui.component.rememberExpandedModalSheetState
 import com.apkup.util.Themer
@@ -148,6 +151,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -164,15 +169,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -355,24 +364,27 @@ fun AppsScreenSuccess(
 		}
 	}
 
+	val usageStatsScope = rememberCoroutineScope()
 	DisposableEffect(lifecycleOwner, sortOrder, scopedApps) {
 		val observer = LifecycleEventObserver { _, event ->
 			if (event == Lifecycle.Event.ON_RESUME) {
-				val changed = viewModel.refreshUsageStatsPermission(context)
-				val grantedNow = viewModel.hasUsageStatsPermission().value
-				if (grantedNow) {
-					pendingUsageAccessReturn = false
-					showUsageRestrictedHelp = false
-				} else if (pendingUsageAccessReturn) {
-					pendingUsageAccessReturn = false
-					showUsageRestrictedHelp = true
-				}
-				if ((changed || grantedNow) && sortOrder == AppsSortOrder.DISK_SIZE) {
-					val installedPkgs = scopedApps.asSequence()
-						.filterNot { it.isWatchedOnly }
-						.map { it.packageName }
-						.toList()
-					viewModel.ensureDiskUsageLoaded(context, installedPkgs, forceRefresh = changed)
+				usageStatsScope.launch {
+					val changed = viewModel.refreshUsageStatsPermissionAsync(context)
+					val grantedNow = viewModel.hasUsageStatsPermission().value
+					if (grantedNow) {
+						pendingUsageAccessReturn = false
+						showUsageRestrictedHelp = false
+					} else if (pendingUsageAccessReturn) {
+						pendingUsageAccessReturn = false
+						showUsageRestrictedHelp = true
+					}
+					if ((changed || grantedNow) && sortOrder == AppsSortOrder.DISK_SIZE) {
+						val installedPkgs = scopedApps.asSequence()
+							.filterNot { it.isWatchedOnly }
+							.map { it.packageName }
+							.toList()
+						viewModel.ensureDiskUsageLoaded(context, installedPkgs, forceRefresh = changed)
+					}
 				}
 			}
 		}
@@ -991,7 +1003,10 @@ fun AppsScreenSuccess(
 											modifier = Modifier
 												.fillMaxWidth()
 												.padding(vertical = if (isAccessibleUi) 8.dp else 4.dp)
-												.semantics { heading() },
+												.semantics(mergeDescendants = true) {
+													heading()
+													isTraversalGroup = true
+												},
 											verticalAlignment = Alignment.CenterVertically,
 											horizontalArrangement = Arrangement.spacedBy(8.dp)
 										) {
@@ -1654,7 +1669,8 @@ internal fun NewlyUpdatedPulseDot(
 private fun rememberRepoLinkGlowBorder(
 	repoBinding: RepoBinding?,
 	isDialogOpen: Boolean,
-	isFocused: Boolean = false
+	isFocused: Boolean = false,
+	isSelected: Boolean = false
 ): BorderStroke {
 	val haptics = LocalHapticFeedback.current
 	var wasDialogOpen by remember { mutableStateOf(false) }
@@ -1676,7 +1692,9 @@ private fun rememberRepoLinkGlowBorder(
 	val highContrast = ApkUpTheme.isHighContrast
 	val borderColor by androidx.compose.animation.animateColorAsState(
 		targetValue = when {
+			isFocused && isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
 			isFocused -> MaterialTheme.colorScheme.primary
+			isSelected -> MaterialTheme.colorScheme.primary
 			isGlowing -> MaterialTheme.colorScheme.primary
 			highContrast -> MaterialTheme.colorScheme.outlineVariant
 			else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -1686,7 +1704,9 @@ private fun rememberRepoLinkGlowBorder(
 	)
 	val borderWidth by androidx.compose.animation.core.animateDpAsState(
 		targetValue = when {
+			isFocused && isSelected -> 3.dp
 			isFocused -> 2.5.dp
+			isSelected -> 1.5.dp
 			isGlowing -> 2.dp
 			highContrast -> 1.5.dp
 			else -> 1.dp
@@ -1743,17 +1763,16 @@ private fun AppListItem(
 	val interactionSource = remember { MutableInteractionSource() }
 	val isPressed by interactionSource.collectIsPressedAsState()
 	val isFocused by interactionSource.collectIsFocusedAsState()
-	val cardBorder = if (isSelected) {
-		BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-	} else {
-		rememberRepoLinkGlowBorder(
-			repoBinding = repoBinding,
-			isDialogOpen = showLinkRepoDialog,
-			isFocused = isFocused
-		)
-	}
+	val cardBorder = rememberRepoLinkGlowBorder(
+		repoBinding = repoBinding,
+		isDialogOpen = showLinkRepoDialog,
+		isFocused = isFocused,
+		isSelected = isSelected
+	)
+	val isCardInteractive = !isSelectionMode || isSelectable
+	val notSelectableWatchedLabel = stringResource(R.string.a11y_not_selectable_watched)
 	val scale by animateFloatAsState(
-		targetValue = if (isPressed && !ApkUpTheme.isReducedMotion) 0.97f else 1f,
+		targetValue = if (isPressed && isCardInteractive && !ApkUpTheme.isReducedMotion) 0.97f else 1f,
 		animationSpec = ApkUpTheme.motion.fastSpatialSpec(),
 		label = "AppListItemPressScale"
 	)
@@ -1769,6 +1788,7 @@ private fun AppListItem(
 			}
 			.clip(cardShape)
 			.combinedClickable(
+				enabled = isCardInteractive,
 				interactionSource = interactionSource,
 				indication = null,
 				onClick = {
@@ -1790,7 +1810,7 @@ private fun AppListItem(
 						} else {
 							onStartSelection?.invoke()
 						}
-					} else {
+					} else if (!isSelectionMode) {
 						showActionsSheet = true
 					}
 				},
@@ -1807,6 +1827,9 @@ private fun AppListItem(
 				}
 				if (isSelectionMode && isSelectable) {
 					selected = isSelected
+				} else if (isSelectionMode && !isSelectable) {
+					disabled()
+					stateDescription = notSelectableWatchedLabel
 				}
 			}
 			.animateContentSize(animationSpec = ApkUpTheme.motion.defaultSpatialSpec()),
@@ -2012,6 +2035,7 @@ private fun AppListItem(
 							modifier = Modifier
 								.minimumInteractiveComponentSize()
 								.clip(CircleShape)
+								.clearAndSetSemantics {}
 								.clickable(
 									role = Role.Button,
 									onClick = { showActionsSheet = true }
@@ -2020,7 +2044,7 @@ private fun AppListItem(
 						) {
 							Icon(
 								imageVector = Icons.Rounded.MoreVert,
-								contentDescription = "${stringResource(R.string.updates_detail_view)} $appDisplayName",
+								contentDescription = null,
 								tint = MaterialTheme.colorScheme.onSurfaceVariant,
 								modifier = Modifier.size(18.dp)
 							)
@@ -2203,17 +2227,16 @@ private fun AppGridItem(
 	val interactionSource = remember { MutableInteractionSource() }
 	val isPressed by interactionSource.collectIsPressedAsState()
 	val isFocused by interactionSource.collectIsFocusedAsState()
-	val cardBorder = if (isSelected) {
-		BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-	} else {
-		rememberRepoLinkGlowBorder(
-			repoBinding = repoBinding,
-			isDialogOpen = showLinkRepoDialog,
-			isFocused = isFocused
-		)
-	}
+	val cardBorder = rememberRepoLinkGlowBorder(
+		repoBinding = repoBinding,
+		isDialogOpen = showLinkRepoDialog,
+		isFocused = isFocused,
+		isSelected = isSelected
+	)
+	val isCardInteractive = !isSelectionMode || isSelectable
+	val notSelectableWatchedLabel = stringResource(R.string.a11y_not_selectable_watched)
 	val scale by animateFloatAsState(
-		targetValue = if (isPressed && !ApkUpTheme.isReducedMotion) 0.97f else 1f,
+		targetValue = if (isPressed && isCardInteractive && !ApkUpTheme.isReducedMotion) 0.97f else 1f,
 		animationSpec = ApkUpTheme.motion.fastSpatialSpec(),
 		label = "AppGridItemPressScale"
 	)
@@ -2228,6 +2251,7 @@ private fun AppGridItem(
 			}
 			.clip(cardShape)
 			.combinedClickable(
+				enabled = isCardInteractive,
 				interactionSource = interactionSource,
 				indication = null,
 				onClick = {
@@ -2249,7 +2273,7 @@ private fun AppGridItem(
 						} else {
 							onStartSelection?.invoke()
 						}
-					} else {
+					} else if (!isSelectionMode) {
 						showActionsSheet = true
 					}
 				},
@@ -2266,6 +2290,9 @@ private fun AppGridItem(
 				}
 				if (isSelectionMode && isSelectable) {
 					selected = isSelected
+				} else if (isSelectionMode && !isSelectable) {
+					disabled()
+					stateDescription = notSelectableWatchedLabel
 				}
 			}
 			.animateContentSize(animationSpec = ApkUpTheme.motion.defaultSpatialSpec()),
@@ -2334,8 +2361,10 @@ private fun AppGridItem(
 						verticalAlignment = Alignment.CenterVertically
 					) {
 						Box(
-							modifier = (if (enlargedTouchTargets) Modifier.minimumInteractiveComponentSize() else Modifier)
+							modifier = Modifier
+								.minimumInteractiveComponentSize()
 								.clip(CircleShape)
+								.clearAndSetSemantics {}
 								.clickable(
 									role = Role.Button,
 									onClick = { showActionsSheet = true }
@@ -2350,7 +2379,7 @@ private fun AppGridItem(
 								Box(contentAlignment = Alignment.Center) {
 									Icon(
 										imageVector = Icons.Rounded.MoreVert,
-										contentDescription = "${stringResource(R.string.updates_detail_view)} $appDisplayName",
+										contentDescription = null,
 										tint = MaterialTheme.colorScheme.onSurfaceVariant,
 										modifier = Modifier.size(18.dp)
 									)
@@ -2692,7 +2721,7 @@ private fun AppActionsBottomSheet(
 					var showSourceOverrideMenu by remember { mutableStateOf(false) }
 					val changeSourceDesc = stringResource(R.string.apps_source_override_a11y)
 					Box {
-						Surface(
+						ApkUpActionSurface(
 							onClick = { showSourceOverrideMenu = true },
 							shape = RoundedCornerShape(8.dp),
 							color = if (hasManualSourceOverride) {
@@ -2703,7 +2732,9 @@ private fun AppActionsBottomSheet(
 							border = if (hasManualSourceOverride) {
 								BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
 							} else null,
-							modifier = Modifier.semantics { contentDescription = changeSourceDesc }
+							modifier = Modifier
+								.minimumInteractiveComponentSize()
+								.semantics { contentDescription = changeSourceDesc }
 						) {
 							Row(
 								modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -3082,12 +3113,12 @@ private fun AppSheetActionRow(
 	icon: @Composable () -> Unit,
 	onClick: () -> Unit
 ) {
-	Surface(
+	ApkUpActionSurface(
 		onClick = onClick,
 		enabled = enabled,
 		shape = RoundedCornerShape(14.dp),
 		color = MaterialTheme.colorScheme.surfaceContainer,
-		modifier = Modifier.fillMaxWidth()
+		modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
 	) {
 		Row(
 			modifier = Modifier
@@ -3274,12 +3305,12 @@ internal fun AppsFilterResetPill(
 	isAccessibleUi: Boolean,
 	onClick: () -> Unit
 ) {
-	Surface(
+	ApkUpActionSurface(
 		onClick = onClick,
 		shape = CircleShape,
 		color = MaterialTheme.colorScheme.secondaryContainer,
 		contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-		modifier = if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier
+		modifier = if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier.minimumInteractiveComponentSize()
 	) {
 		Row(
 			modifier = Modifier.padding(
@@ -3419,6 +3450,7 @@ internal fun AppsQuickFilterRow(
 					.heightIn(max = 420.dp)
 			) {
 				DropdownMenuItem(
+					modifier = Modifier.selectableMenuItemSemantics(selectedSources.isEmpty()),
 					text = {
 						Text(
 							text = stringResource(R.string.apps_filter_all_sources),
@@ -3446,6 +3478,7 @@ internal fun AppsQuickFilterRow(
 						val sub = groupSubs.first()
 						val isSubSelected = sub in selectedSources
 						DropdownMenuItem(
+							modifier = Modifier.selectableMenuItemSemantics(isSubSelected),
 							text = {
 								Row(
 									modifier = Modifier.fillMaxWidth(),
@@ -3455,7 +3488,7 @@ internal fun AppsQuickFilterRow(
 									Text(
 										text = sourceGroupLabel(group),
 										color = if (groupCount == 0 && !isSubSelected) {
-											MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+											MaterialTheme.colorScheme.onSurfaceVariant
 										} else MaterialTheme.colorScheme.onSurface
 									)
 									Spacer(Modifier.width(12.dp))
@@ -3484,11 +3517,19 @@ internal fun AppsQuickFilterRow(
 								.heightIn(min = 48.dp),
 							verticalAlignment = Alignment.CenterVertically
 						) {
+							val groupTriState = when {
+								allGroupSelected -> ToggleableState.On
+								someGroupSelected -> ToggleableState.Indeterminate
+								else -> ToggleableState.Off
+							}
 							Row(
 								modifier = Modifier
 									.weight(1f)
 									.heightIn(min = 48.dp)
-									.clickable { onToggleSourceGroup(group, groupSubs) }
+									.triStateFilterGroup(
+										state = groupTriState,
+										onClick = { onToggleSourceGroup(group, groupSubs) }
+									)
 									.padding(start = 12.dp, end = 4.dp),
 								verticalAlignment = Alignment.CenterVertically
 							) {
@@ -3517,7 +3558,7 @@ internal fun AppsQuickFilterRow(
 									text = sourceGroupLabel(group),
 									fontWeight = if (allGroupSelected || someGroupSelected || isGroupExpanded) FontWeight.SemiBold else FontWeight.Normal,
 									color = if (groupCount == 0 && selectedInGroup.isEmpty()) {
-										MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+										MaterialTheme.colorScheme.onSurfaceVariant
 									} else MaterialTheme.colorScheme.onSurface,
 									modifier = Modifier.weight(1f)
 								)
@@ -3546,6 +3587,7 @@ internal fun AppsQuickFilterRow(
 								val subCount = subFilterCounts[sub] ?: 0
 								val isSubSelected = sub in selectedSources
 								DropdownMenuItem(
+									modifier = Modifier.selectableMenuItemSemantics(isSubSelected),
 									text = {
 										Row(
 											modifier = Modifier
@@ -3558,7 +3600,7 @@ internal fun AppsQuickFilterRow(
 												text = sourceSubFilterLabel(sub),
 												style = MaterialTheme.typography.bodyMedium,
 												color = if (subCount == 0 && !isSubSelected) {
-													MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+													MaterialTheme.colorScheme.onSurfaceVariant
 												} else MaterialTheme.colorScheme.onSurface
 											)
 											Spacer(Modifier.width(10.dp))
@@ -3600,6 +3642,7 @@ internal fun AppsQuickFilterRow(
 				modifier = Modifier.widthIn(min = 210.dp)
 			) {
 				DropdownMenuItem(
+					modifier = Modifier.selectableMenuItemSemantics(selectedFlags.isEmpty()),
 					text = {
 						Text(
 							text = stringResource(R.string.apps_filter_all_status),
@@ -3624,6 +3667,7 @@ internal fun AppsQuickFilterRow(
 					val isFlagSelected = flag in selectedFlags
 					val flagCount = statusCounts[flag]
 					DropdownMenuItem(
+						modifier = Modifier.selectableMenuItemSemantics(isFlagSelected),
 						text = {
 							Row(
 								modifier = Modifier.fillMaxWidth(),
@@ -3802,11 +3846,11 @@ private fun RecentFilterSystemInfoRow(
 				modifier = Modifier.weight(1f)
 			)
 			val accessibleUi = ApkUpTheme.isAccessibleUi
-			Surface(
+			ApkUpActionSurface(
 				onClick = onOpenHistory,
 				shape = CircleShape,
 				color = MaterialTheme.colorScheme.secondaryContainer,
-				modifier = if (accessibleUi) Modifier.heightIn(min = 48.dp) else Modifier
+				modifier = if (accessibleUi) Modifier.heightIn(min = 48.dp) else Modifier.minimumInteractiveComponentSize()
 			) {
 				Row(
 					modifier = Modifier.padding(horizontal = 11.dp, vertical = if (accessibleUi) 12.dp else 4.dp),
@@ -3845,6 +3889,10 @@ private fun DockedAppsSearchBar(
 	onQueryChange: (String) -> Unit = onValueChange,
 	onClear: () -> Unit
 ) {
+	val searchFocusRequester = remember { FocusRequester() }
+	LaunchedEffect(Unit) {
+		runCatching { searchFocusRequester.requestFocus() }
+	}
 	ApkUpSearchField(
 		query = query,
 		onQueryChange = onQueryChange,
@@ -3854,6 +3902,7 @@ private fun DockedAppsSearchBar(
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(horizontal = 14.dp, vertical = 4.dp)
+			.focusRequester(searchFocusRequester)
 	)
 }
 
@@ -3885,14 +3934,112 @@ fun AppsTopBar(
 	onRefresh: (() -> Unit)? = null
 ) {
 	if (isSelectionMode) {
+		val selectionBarFocusRequester = remember { FocusRequester() }
+		LaunchedEffect(isSelectionMode) {
+			runCatching { selectionBarFocusRequester.requestFocus() }
+		}
+		if (ApkUpTheme.isLargeFontScale) {
+			Surface(
+				color = MaterialTheme.colorScheme.surfaceContainer,
+				modifier = Modifier
+					.fillMaxWidth()
+					.focusRequester(selectionBarFocusRequester)
+			) {
+				Column(
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(horizontal = 8.dp, vertical = 6.dp),
+					verticalArrangement = Arrangement.spacedBy(4.dp)
+				) {
+					Row(
+						modifier = Modifier.fillMaxWidth(),
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.spacedBy(8.dp)
+					) {
+						IconButton(
+							onClick = { onClearSelection?.invoke() },
+							modifier = Modifier.minimumInteractiveComponentSize()
+						) {
+							Icon(
+								imageVector = Icons.Filled.Close,
+								contentDescription = stringResource(R.string.updates_clear_selection)
+							)
+						}
+						Text(
+							text = stringResource(R.string.updates_selected_count, selectedCount),
+							style = MaterialTheme.typography.titleLarge,
+							fontWeight = FontWeight.Bold,
+							maxLines = 2,
+							overflow = TextOverflow.Ellipsis,
+							modifier = Modifier
+								.weight(1f)
+								.semantics { heading() }
+						)
+					}
+					FlowRow(
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(horizontal = 8.dp),
+						horizontalArrangement = Arrangement.spacedBy(8.dp),
+						verticalArrangement = Arrangement.spacedBy(6.dp)
+					) {
+						if (onToggleSelectAll != null) {
+							TextButton(
+								onClick = onToggleSelectAll,
+								modifier = Modifier.heightIn(min = 48.dp)
+							) {
+								Text(
+									text = stringResource(
+										if (allSelectableSelected) R.string.updates_deselect_all else R.string.updates_select_all
+									),
+									style = MaterialTheme.typography.labelLarge,
+									fontWeight = FontWeight.SemiBold
+								)
+							}
+						}
+						Button(
+							onClick = { onBulkIgnoreAction?.invoke() },
+							enabled = selectedCount > 0 && onBulkIgnoreAction != null,
+							shape = CircleShape,
+							contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+							modifier = Modifier.heightIn(min = 48.dp)
+						) {
+							Icon(
+								painter = painterResource(
+									if (bulkIgnoreAction == BulkIgnoreAction.IGNORE) R.drawable.ic_visible_off else R.drawable.ic_visible
+								),
+								contentDescription = null,
+								modifier = Modifier.size(16.dp)
+							)
+							Spacer(Modifier.width(5.dp))
+							Text(
+								text = stringResource(
+									if (bulkIgnoreAction == BulkIgnoreAction.IGNORE) {
+										R.string.apps_bulk_ignore_selected
+									} else {
+										R.string.apps_bulk_unignore_selected
+									},
+									selectedCount
+								),
+								style = MaterialTheme.typography.labelMedium,
+								fontWeight = FontWeight.Bold
+							)
+						}
+					}
+				}
+			}
+			return
+		}
 		TopAppBar(
+			modifier = Modifier.focusRequester(selectionBarFocusRequester),
 			title = {
 				Text(
 					text = stringResource(R.string.updates_selected_count, selectedCount),
 					style = MaterialTheme.typography.titleLarge,
 					fontWeight = FontWeight.Bold,
 					maxLines = 1,
-					overflow = TextOverflow.Ellipsis
+					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier.semantics { heading() }
 				)
 			},
 			colors = TopAppBarDefaults.topAppBarColors(
@@ -3971,13 +4118,11 @@ fun AppsTopBar(
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(8.dp)
 			) {
-				AutoResizeText(
+				Text(
 					text = stringResource(R.string.tab_apps),
 					style = MaterialTheme.typography.headlineMedium,
 					fontWeight = FontWeight.Bold,
 					maxLines = 1,
-					softWrap = false,
-					minFontSize = 18.sp,
 					overflow = TextOverflow.Ellipsis,
 					modifier = Modifier
 						.weight(1f, fill = false)
