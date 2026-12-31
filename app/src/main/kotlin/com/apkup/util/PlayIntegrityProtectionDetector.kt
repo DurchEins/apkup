@@ -5,33 +5,106 @@ import android.os.Build
 import com.apkup.data.ui.InstallOrigin
 import com.apkup.prefs.Prefs
 import java.io.File
-import java.util.Locale
 import java.util.zip.ZipFile
 
 /**
  * Detects Google Play Automatic Integrity Protection (Pairip / `libpairipcore.so`) in APK files
  * and identifies whether an installed app originates from Google Play Store (`com.android.vending`).
  *
- * Scanning only reads the ZIP central directory (zero decompression), taking ~1 ms per APK.
+ * Scanning only reads the ZIP central directory (zero decompression), taking ~1 ms per APK, and
+ * installed-app results are cached in a bounded LRU map keyed by package version/update metadata.
  */
 object PlayIntegrityProtectionDetector {
 
     private const val PLAY_STORE_PACKAGE = "com.android.vending"
     private const val MAX_SCAN_ENTRIES = 8_192
+    private const val MAX_CACHE_ENTRIES = 512
+    private const val PAIRIP_LIB_NAME = "libpairipcore.so"
+    private const val PAIRIP_ASSETS_PREFIX = "assets/pairip/"
+
+    private data class InstalledPairipCacheKey(
+        val packageName: String,
+        val longVersionCode: Long,
+        val lastUpdateTime: Long,
+        val sourceDir: String,
+        val splitDirsHash: Int
+    )
+
+    private val cacheLock = Any()
+    private val installedPairipCache = object : LinkedHashMap<InstalledPairipCacheKey, Boolean>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<InstalledPairipCacheKey, Boolean>?): Boolean {
+            return size > MAX_CACHE_ENTRIES
+        }
+    }
+
+    @Volatile
+    internal var apkFilesScannerForTest: ((Collection<File>) -> Boolean)? = null
+
+    internal fun clearCacheForTest() {
+        synchronized(cacheLock) {
+            installedPairipCache.clear()
+        }
+    }
+
+    private fun isPathSep(c: Char): Boolean = c == '/' || c == '\\'
+
+    private fun equalsAsciiIgnoreCase(a: Char, b: Char): Boolean {
+        if (a == b) return true
+        val la = if (a in 'A'..'Z') (a.code + 32).toChar() else a
+        val lb = if (b in 'A'..'Z') (b.code + 32).toChar() else b
+        return la == lb
+    }
 
     /**
      * Returns `true` when [entryName] matches Google Play Automatic Integrity Protection's
      * injected native library (`lib/<abi>/libpairipcore.so`) or Pairip asset directory.
+     * Allocation-free index scan treating `/` and `\` identically.
      */
     fun isPairipEntryName(entryName: String): Boolean {
-        val normalized = entryName
-            .replace('\\', '/')
-            .trimStart('/')
-            .lowercase(Locale.ROOT)
-        if (normalized.isEmpty()) return false
-        return normalized == "libpairipcore.so" ||
-            normalized.endsWith("/libpairipcore.so") ||
-            normalized.startsWith("assets/pairip/")
+        val len = entryName.length
+        var start = 0
+        while (start < len && isPathSep(entryName[start])) {
+            start++
+        }
+        val rem = len - start
+        if (rem <= 0) return false
+
+        // Check prefix "assets/pairip/" (treating '/' and '\' identically)
+        val prefixLen = PAIRIP_ASSETS_PREFIX.length
+        if (rem >= prefixLen) {
+            var prefixMatch = true
+            for (i in 0 until prefixLen) {
+                val targetChar = PAIRIP_ASSETS_PREFIX[i]
+                val actualChar = entryName[start + i]
+                if (targetChar == '/') {
+                    if (!isPathSep(actualChar)) {
+                        prefixMatch = false
+                        break
+                    }
+                } else if (!equalsAsciiIgnoreCase(actualChar, targetChar)) {
+                    prefixMatch = false
+                    break
+                }
+            }
+            if (prefixMatch) return true
+        }
+
+        // Check exact "libpairipcore.so" or suffix "/libpairipcore.so" (or "\libpairipcore.so")
+        val libLen = PAIRIP_LIB_NAME.length
+        if (rem >= libLen) {
+            val libStart = len - libLen
+            if (libStart == start || isPathSep(entryName[libStart - 1])) {
+                var libMatch = true
+                for (i in 0 until libLen) {
+                    if (!equalsAsciiIgnoreCase(entryName[libStart + i], PAIRIP_LIB_NAME[i])) {
+                        libMatch = false
+                        break
+                    }
+                }
+                if (libMatch) return true
+            }
+        }
+        return false
     }
 
     /**
@@ -40,6 +113,7 @@ object PlayIntegrityProtectionDetector {
      * [ApkIntegrityVerifier].
      */
     fun hasPairipProtection(apkFiles: Collection<File>): Boolean {
+        apkFilesScannerForTest?.let { return it(apkFiles) }
         for (file in apkFiles) {
             if (!file.isFile || file.length() <= 0L) continue
             val matched = runCatching {
@@ -63,22 +137,46 @@ object PlayIntegrityProtectionDetector {
 
     /**
      * Checks the currently installed base and split APKs of [packageName] for Pairip protection
-     * before downloading or installing an update.
+     * before downloading or installing an update, using a bounded LRU cache keyed on package
+     * version and APK paths.
      */
     fun isInstalledAppPairipProtected(context: Context, packageName: String): Boolean {
         val cleanPkg = packageName.trim()
         if (!ApkIntegrityVerifier.isValidPackageName(cleanPkg)) return false
-        val appInfo = runCatching {
-            context.packageManager.getApplicationInfo(cleanPkg, 0)
+        val pkgInfo = runCatching {
+            context.packageManager.getPackageInfo(cleanPkg, 0)
         }.getOrNull() ?: return false
+        val appInfo = pkgInfo.applicationInfo ?: return false
+        val sourceDir = appInfo.sourceDir.orEmpty()
+        val splitDirs = appInfo.splitSourceDirs
+        var splitHash = 0
+        if (splitDirs != null) {
+            for (path in splitDirs) {
+                splitHash = 31 * splitHash + (path?.hashCode() ?: 0)
+            }
+        }
+        val cacheKey = InstalledPairipCacheKey(
+            packageName = cleanPkg,
+            longVersionCode = pkgInfo.longVersionCode,
+            lastUpdateTime = pkgInfo.lastUpdateTime,
+            sourceDir = sourceDir,
+            splitDirsHash = splitHash
+        )
+        synchronized(cacheLock) {
+            installedPairipCache[cacheKey]?.let { return it }
+        }
 
         val apkFiles = buildList {
-            appInfo.sourceDir?.takeIf { it.isNotBlank() }?.let { add(File(it)) }
-            appInfo.splitSourceDirs?.forEach { path ->
+            if (sourceDir.isNotBlank()) add(File(sourceDir))
+            splitDirs?.forEach { path ->
                 if (!path.isNullOrBlank()) add(File(path))
             }
         }
-        return hasPairipProtection(apkFiles)
+        val result = hasPairipProtection(apkFiles)
+        synchronized(cacheLock) {
+            installedPairipCache[cacheKey] = result
+        }
+        return result
     }
 
     /**

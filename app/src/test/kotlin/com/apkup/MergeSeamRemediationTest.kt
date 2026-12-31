@@ -390,9 +390,8 @@ class MergeSeamRemediationTest {
             )
         )
         coordinator.enqueue(wrongHashUpdate, saveOnly = true)
-        val deadline = System.currentTimeMillis() + 5_000L
-        while (coordinator.activeTasksFlow.value.isNotEmpty() && System.currentTimeMillis() < deadline) {
-            Thread.sleep(20)
+        com.apkup.testutil.awaitCondition(5_000L) {
+            coordinator.activeTasksFlow.value.isEmpty()
         }
         val downloadRoot = DownloadStorageManager.getDownloadDir(fakeContext)
         val staging701 = File(downloadRoot, "download_staging_701")

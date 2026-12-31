@@ -68,6 +68,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
+        DownloadStorageManager.legacyDownloadsDirOverrideForTest = tempFolder.newFolder("ed_legacy_downloads")
     }
 
     @After
@@ -76,6 +77,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
         coordinatorsToClose.clear()
         installersToClose.forEach { it.close() }
         installersToClose.clear()
+        DownloadStorageManager.legacyDownloadsDirOverrideForTest = null
         Dispatchers.resetMain()
     }
 
@@ -108,7 +110,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
                         }
                         url.contains("fast_2.apk") || url.contains("fast_3.apk") -> {
                             secondAndThirdStarted.countDown()
-                            holdSecondAndThirdBriefly.await(2, TimeUnit.SECONDS)
+                            holdSecondAndThirdBriefly.await(5, TimeUnit.SECONDS)
                         }
                     }
                     Response.Builder()
@@ -153,7 +155,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
 
         assertTrue(
             "Both follow-up downloads must start immediately in parallel with slow download",
-            secondAndThirdStarted.await(3, TimeUnit.SECONDS)
+            secondAndThirdStarted.await(5, TimeUnit.SECONDS)
         )
         assertEquals(
             "Pipeline should reach full MAX_CONCURRENT_DOWNLOADS = 3 concurrency",
@@ -199,8 +201,8 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
         val fakeContext = createFakeContext(baseDir, cacheDir)
         val apkBytes = createMinimalValidApkZipBytes()
 
-        val perDownloadDelayMs = 500L
         val firstStarted = CountDownLatch(1)
+        val allThreeInFlight = CountDownLatch(3)
         val activeDownloads = AtomicInteger(0)
         val maxConcurrentDownloads = AtomicInteger(0)
 
@@ -213,7 +215,10 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
                     if (url.contains("bench_1.apk")) {
                         firstStarted.countDown()
                     }
-                    Thread.sleep(perDownloadDelayMs)
+                    allThreeInFlight.countDown()
+                    check(allThreeInFlight.await(5, TimeUnit.SECONDS)) {
+                        "Wave-barrier regression: staggered downloads failed to overlap 3-way"
+                    }
                     Response.Builder()
                         .request(chain.request())
                         .protocol(Protocol.HTTP_1_1)
@@ -242,33 +247,27 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
 
         coordinator.enqueue(app1)
         assertTrue("First download must start promptly", firstStarted.await(5, TimeUnit.SECONDS))
-        // Start wall-clock measurement once the first download actually enters OkHttp so one-time
-        // JVM/WorkManager/OkHttp initialization overhead does not skew the wave-barrier comparison.
-        val startedAtNs = System.nanoTime()
-        delay(25)
+        // Enqueue app2 and app3 after app1 is already inside OkHttp: with a wave barrier they would
+        // wait for app1 to finish and deadlock the 3-party barrier; event-driven dispatch overlaps all 3!
         coordinator.enqueue(app2)
-        delay(25)
         coordinator.enqueue(app3)
 
-        withTimeout(5_000L) {
+        assertTrue(
+            "All 3 staggered downloads must overlap in-flight simultaneously",
+            allThreeInFlight.await(5, TimeUnit.SECONDS)
+        )
+        withTimeout(10_000L) {
             while (installedIds.size < 3 || coordinator.activeTasksFlow.value.isNotEmpty()) {
                 delay(10)
             }
         }
-        val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAtNs)
-        println("Staggered 3-app queue benchmark elapsedMs=$elapsedMs maxConcurrentDownloads=${maxConcurrentDownloads.get()}")
 
-        // With wave-blocking, app2 & app3 wait for app1 (~500ms) before starting (~500ms) => >= 1000ms
-        // and maxConcurrentDownloads <= 2. Event-driven dispatch overlaps all 3 downloads well under 950ms.
         assertEquals(
             "Staggered 3-app queue must reach full concurrency of 3 without wave blocking",
             3,
             maxConcurrentDownloads.get()
         )
-        assertTrue(
-            "Expected staggered 3-app queue to complete well below wave-barrier time (elapsedMs=$elapsedMs, threshold=950ms)",
-            elapsedMs < 950L
-        )
+        assertTrue(installedIds.containsAll(listOf(app1.id, app2.id, app3.id)))
     }
 
     @Test
@@ -354,19 +353,30 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
         val apkBytes = createMinimalValidApkZipBytes()
 
         val cancelTargetStarted = CountDownLatch(1)
+        val cancelSingleIssued = CountDownLatch(1)
         val cancelAllStarted = CountDownLatch(2)
+        val cancelAllIssued = CountDownLatch(1)
 
         val okHttp = OkHttpClient.Builder()
             .addInterceptor { chain ->
+                if (chain.request().method == "HEAD" || chain.request().header("Range") != null) {
+                    return@addInterceptor Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(416)
+                        .message("Range Not Satisfiable")
+                        .body(ByteArray(0).toResponseBody("application/octet-stream".toMediaType()))
+                        .build()
+                }
                 val url = chain.request().url.toString()
                 when {
                     url.contains("cancel_single.apk") -> {
                         cancelTargetStarted.countDown()
-                        awaitCancellationOrTimeout(chain, 5_000L)
+                        awaitCancellationOrTimeout(chain, cancelSingleIssued, 5_000L)
                     }
                     url.contains("cancel_all_") -> {
                         cancelAllStarted.countDown()
-                        awaitCancellationOrTimeout(chain, 5_000L)
+                        awaitCancellationOrTimeout(chain, cancelAllIssued, 5_000L)
                     }
                 }
                 Response.Builder()
@@ -397,6 +407,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
 
         assertTrue("Slow task should start", cancelTargetStarted.await(5, TimeUnit.SECONDS))
         coordinator.cancelTask(slowToCancel.id)
+        cancelSingleIssued.countDown()
 
         withTimeout(5_000L) { drain1.join() }
         assertTrue("Surviving task must complete after cancelTask", installedIds.contains(fastSurvivor.id))
@@ -411,6 +422,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
 
         assertTrue("Both tasks should start", cancelAllStarted.await(5, TimeUnit.SECONDS))
         coordinator.cancelAll()
+        cancelAllIssued.countDown()
 
         withTimeout(5_000L) { drain2.join() }
         assertTrue("Active tasks must be empty after cancelAll", coordinator.activeTasksFlow.value.isEmpty())
@@ -424,10 +436,20 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
         val apkBytes = createMinimalValidApkZipBytes()
 
         val downloadsStarted = CountDownLatch(3)
+        val workerCancelIssued = CountDownLatch(1)
         val okHttp = OkHttpClient.Builder()
             .addInterceptor { chain ->
+                if (chain.request().method == "HEAD" || chain.request().header("Range") != null) {
+                    return@addInterceptor Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(416)
+                        .message("Range Not Satisfiable")
+                        .body(ByteArray(0).toResponseBody("application/octet-stream".toMediaType()))
+                        .build()
+                }
                 downloadsStarted.countDown()
-                awaitCancellationOrTimeout(chain, 5_000L)
+                awaitCancellationOrTimeout(chain, workerCancelIssued, 5_000L)
                 Response.Builder()
                     .request(chain.request())
                     .protocol(Protocol.HTTP_1_1)
@@ -471,6 +493,7 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
         assertTrue("All 3 downloads should start", downloadsStarted.await(5, TimeUnit.SECONDS))
         workerJob.cancel()
         coordinator.onWorkerCancelled()
+        workerCancelIssued.countDown()
         withTimeout(5_000L) { workerJob.join() }
 
         val issue = issueDeferred.await()
@@ -480,15 +503,27 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
         assertEquals(setOf(regular1.id, regular2.id), failedBatchIds)
     }
 
-    private fun awaitCancellationOrTimeout(chain: okhttp3.Interceptor.Chain, timeoutMs: Long) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
-            if (chain.call().isCanceled()) {
+    private fun awaitCancellationOrTimeout(
+        chain: okhttp3.Interceptor.Chain,
+        cancelSignal: CountDownLatch,
+        timeoutMs: Long
+    ) {
+        val deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        try {
+            cancelSignal.await(timeoutMs, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IOException("Interrupted")
+        }
+        val spinLatch = CountDownLatch(1)
+        while (System.nanoTime() < deadlineNanos) {
+            if (chain.call().isCanceled() || Thread.currentThread().isInterrupted) {
                 throw IOException("Canceled")
             }
             try {
-                Thread.sleep(10L)
+                spinLatch.await(2L, TimeUnit.MILLISECONDS)
             } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
                 throw IOException("Interrupted")
             }
         }
@@ -527,6 +562,9 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
             notificationManager = DownloadNotificationManager(fakeContext),
             workSchedulerOverride = workSchedulerOverride,
             isNetworkAvailableOverride = { true },
+            preDownloadRangeProbeOverride = { com.apkup.data.starred.RemoteApkMetadata() },
+            deviceSdkIntProvider = { 0 },
+            deviceSupportedAbisProvider = { emptyList() },
             compatibilityCheckerOverride = { target ->
                 com.apkup.util.ApkCompatibilityChecker.checkStagedTarget(
                     target = target,

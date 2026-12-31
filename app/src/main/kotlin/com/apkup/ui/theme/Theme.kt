@@ -36,7 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
@@ -56,11 +58,11 @@ internal val LightColors = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFEF3C7),
     onPrimaryContainer = Color(0xFF451A03),
-    secondary = Color(0xFF6E5D46),
+    secondary = Color(0xFF63533D),
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFF3EAD8),
     onSecondaryContainer = Color(0xFF261A0A),
-    tertiary = Color(0xFF2D6A5B),
+    tertiary = Color(0xFF1F5D4E),
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFC8EAE0),
     onTertiaryContainer = Color(0xFF0A2E25),
@@ -79,8 +81,8 @@ internal val LightColors = lightColorScheme(
     surfaceContainer = Color(0xFFEEEAE1),
     surfaceContainerHigh = Color(0xFFE7E2D8),
     surfaceContainerHighest = Color(0xFFDFD9CD),
-    outline = Color(0xFF7D766D),
-    outlineVariant = Color(0xFFD6D0C4)
+    outline = Color(0xFF6B655D),
+    outlineVariant = Color(0xFF7A736A)
 )
 
 internal val DarkColors = darkColorScheme(
@@ -105,14 +107,14 @@ internal val DarkColors = darkColorScheme(
     surface = Color(0xFF121316),
     surfaceVariant = Color(0xFF282B33),
     onSurface = Color(0xFFF3F4F6),
-    onSurfaceVariant = Color(0xFF9CA3AF),
+    onSurfaceVariant = Color(0xFFB5BCC7),
     surfaceContainerLowest = Color(0xFF0C0D0F),
     surfaceContainerLow = Color(0xFF181A1F),
     surfaceContainer = Color(0xFF20232A),
     surfaceContainerHigh = Color(0xFF2A2E37),
     surfaceContainerHighest = Color(0xFF353A45),
-    outline = Color(0xFF6B7280),
-    outlineVariant = Color(0xFF2A2E37)
+    outline = Color(0xFF8E96A4),
+    outlineVariant = Color(0xFF7E8694)
 )
 
 @Immutable
@@ -132,7 +134,7 @@ data class ApkUpExtendedColors(
 )
 
 internal val LightExtendedColors = ApkUpExtendedColors(
-    success = Color(0xFF1E7E45),
+    success = Color(0xFF146534),
     onSuccess = Color.White,
     successContainer = Color(0xFFD7F5E3),
     onSuccessContainer = Color(0xFF0A361C),
@@ -232,7 +234,7 @@ internal val A11yDarkColors = darkColorScheme(
 )
 
 internal val A11yLightExtendedColors = ApkUpExtendedColors(
-    success = Color(0xFF0D542B),
+    success = Color(0xFF0A4A24),
     onSuccess = Color.White,
     successContainer = Color(0xFFD1FAE5),
     onSuccessContainer = Color(0xFF032110),
@@ -326,6 +328,63 @@ object ApkUpTheme {
 
     val isAccessibleUi: Boolean
         @Composable @ReadOnlyComposable get() = LocalApkUpAccessibleUi.current
+
+    /**
+     * True when the Android system font scale is >= 1.5x (150%–200% WCAG 1.4.4 large text),
+     * enabling adaptive reflow and elastic layout fallbacks even outside explicit Accessible UI mode.
+     */
+    val isLargeFontScale: Boolean
+        @Composable @ReadOnlyComposable get() = LocalDensity.current.fontScale >= 1.5f
+}
+
+private fun wcagRelativeLuminance(color: Color): Double {
+    fun linearize(channel: Float): Double {
+        val c = channel.toDouble()
+        return if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * linearize(color.red) + 0.7152 * linearize(color.green) + 0.0722 * linearize(color.blue)
+}
+
+internal fun wcagContrastRatio(foreground: Color, background: Color): Double {
+    val l1 = wcagRelativeLuminance(foreground)
+    val l2 = wcagRelativeLuminance(background)
+    val lighter = maxOf(l1, l2)
+    val darker = minOf(l1, l2)
+    return (lighter + 0.05) / (darker + 0.05)
+}
+
+private fun harmonizeTokenAgainstSurface(
+    token: Color,
+    surface: Color,
+    anchor: Color,
+    minContrast: Double = 4.5
+): Color {
+    if (wcagContrastRatio(token, surface) >= minContrast) return token
+    for (step in 1..20) {
+        val candidate = lerp(token, anchor, step / 20f)
+        if (wcagContrastRatio(candidate, surface) >= minContrast) {
+            return candidate
+        }
+    }
+    return anchor
+}
+
+/**
+ * Ensures [ApkUpExtendedColors] status foreground tokens meet at least WCAG 2.2 AA (4.5:1)
+ * against the active Dynamic Color [ColorScheme.surfaceContainerHighest] surface.
+ */
+internal fun harmonizeExtendedColors(
+    base: ApkUpExtendedColors,
+    colorScheme: ColorScheme,
+    darkTheme: Boolean
+): ApkUpExtendedColors {
+    val targetSurface = colorScheme.surfaceContainerHighest
+    val anchor = colorScheme.onSurface
+    return base.copy(
+        success = harmonizeTokenAgainstSurface(base.success, targetSurface, anchor),
+        warning = harmonizeTokenAgainstSurface(base.warning, targetSurface, anchor),
+        info = harmonizeTokenAgainstSurface(base.info, targetSurface, anchor)
+    )
 }
 
 private val AppShapes = Shapes(
@@ -394,11 +453,18 @@ fun AppTheme(
         darkTheme -> DarkColors
         else -> LightColors
     }
-    val extendedColors = when {
+    val baseExtendedColors = when {
         highContrast && darkTheme -> A11yDarkExtendedColors
         highContrast -> A11yLightExtendedColors
         darkTheme -> DarkExtendedColors
         else -> LightExtendedColors
+    }
+    val extendedColors = remember(baseExtendedColors, colorScheme, darkTheme, effectiveDynamicColor) {
+        if (effectiveDynamicColor) {
+            harmonizeExtendedColors(baseExtendedColors, colorScheme, darkTheme)
+        } else {
+            baseExtendedColors
+        }
     }
     val view = LocalView.current
     var animatorDurationScale by remember(context) {

@@ -69,7 +69,8 @@ class AppIconCoilTest {
 
     private class CountingPackageManagerContext(
         private val simulatedLatencyMs: Long = 0L,
-        private val failingPackages: Set<String> = emptySet()
+        private val failingPackages: Set<String> = emptySet(),
+        private val virtualClock: com.apkup.testutil.ManualClock? = null
     ) : ContextWrapper(null) {
         val totalIconCalls = AtomicInteger(0)
         val perPackageCalls = ConcurrentHashMap<String, AtomicInteger>()
@@ -81,7 +82,7 @@ class AppIconCoilTest {
                 perPackageCalls.computeIfAbsent(pkg) { AtomicInteger(0) }.incrementAndGet()
                 callerThreadNames.add(Thread.currentThread().name)
                 if (simulatedLatencyMs > 0L) {
-                    Thread.sleep(simulatedLatencyMs)
+                    virtualClock?.advanceBy(simulatedLatencyMs)
                 }
                 if (pkg in failingPackages) {
                     throw PackageManager.NameNotFoundException(pkg)
@@ -574,23 +575,23 @@ class AppIconCoilTest {
         val packageNames = (1..uniquePackages).map { "com.example.bench.app$it" }
 
         // BEFORE: Legacy behavior — every scroll entry invokes context.getAppIcon(pkg) directly without cache (O(S))
-        val legacyContext = CountingPackageManagerContext(simulatedLatencyMs = simulatedPmLatencyMs)
-        val legacyStartNs = System.nanoTime()
+        val legacyClock = com.apkup.testutil.ManualClock(0L)
+        val legacyContext = CountingPackageManagerContext(simulatedLatencyMs = simulatedPmLatencyMs, virtualClock = legacyClock)
         repeat(scrollPasses) {
             for (pkg in packageNames) {
                 val drawable = legacyContext.getAppIcon(pkg)
                 assertNotNull(drawable)
             }
         }
-        val legacyElapsedMs = (System.nanoTime() - legacyStartNs) / 1_000_000.0
+        val legacyElapsedMs = legacyClock.nowMillis().toDouble()
         val legacyPmCalls = legacyContext.totalIconCalls.get()
 
         // AFTER: Coil 3 AppIconKeyer + AppIconFetcher + MemoryCache (O(U))
-        val coilContext = CountingPackageManagerContext(simulatedLatencyMs = simulatedPmLatencyMs)
+        val coilClock = com.apkup.testutil.ManualClock(0L)
+        val coilContext = CountingPackageManagerContext(simulatedLatencyMs = simulatedPmLatencyMs, virtualClock = coilClock)
         val imageLoader = buildTestImageLoader(coilContext)
         var memoryCacheHits = 0
         var diskFetches = 0
-        val coilStartNs = System.nanoTime()
         repeat(scrollPasses) {
             for (pkg in packageNames) {
                 val result = imageLoader.execute(buildAppIconImageRequest(coilContext, pkg)) as SuccessResult
@@ -601,7 +602,7 @@ class AppIconCoilTest {
                 }
             }
         }
-        val coilElapsedMs = (System.nanoTime() - coilStartNs) / 1_000_000.0
+        val coilElapsedMs = coilClock.nowMillis().toDouble()
         val coilPmCalls = coilContext.totalIconCalls.get()
 
         val hitRatePct = (memoryCacheHits.toDouble() / totalScrollRequests) * 100.0

@@ -15,22 +15,34 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.CacheControl
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.resume
 
 enum class StarredForge(val typeKey: String, val displayName: String) {
     GITHUB("github", "GitHub"),
@@ -727,103 +739,8 @@ object StarredReposManager {
                 evidenceTier = DiscoveryEvidenceTier.RELEASE_APK_EVIDENCE
             }
 
-            if (detectPackageId && detectedPkg == null) {
-                // Stage 2: Check default `app/` first, then discover multi-module paths from
-                // root and `android/` settings.gradle(.kts), plus Flutter/KMP/root conventions.
-                // Strictly prefer explicit `applicationId` over `namespace`, and ignore `com.android.library` modules.
-                val probedModules = linkedSetOf<String>()
-                var fallbackNamespacePkg: String? = null
-
-                fun probeModule(moduleDir: String): Boolean {
-                    if (!probedModules.add(moduleDir)) return false
-                    val match = probeGradleModuleFiles(
-                        okHttpClient = okHttpClient,
-                        forge = forge,
-                        baseUrl = baseHttpUrl,
-                        slugParts = parts,
-                        moduleDir = moduleDir,
-                        token = token
-                    )
-                    if (match.isAndroidLibrary) return false
-                    if (match.applicationId != null) {
-                        detectedPkg = match.applicationId
-                        return true
-                    }
-                    if (fallbackNamespacePkg == null && match.fallbackNamespace != null) {
-                        fallbackNamespacePkg = match.fallbackNamespace
-                    }
-                    return false
-                }
-
-                probeModule("app")
-                if (detectedPkg == null) {
-                    val settingsText = fetchRepoRawFileText(
-                        okHttpClient = okHttpClient,
-                        forge = forge,
-                        baseUrl = baseHttpUrl,
-                        slugParts = parts,
-                        relativePath = "settings.gradle.kts",
-                        token = token
-                    ) ?: fetchRepoRawFileText(
-                        okHttpClient = okHttpClient,
-                        forge = forge,
-                        baseUrl = baseHttpUrl,
-                        slugParts = parts,
-                        relativePath = "settings.gradle",
-                        token = token
-                    )
-                    if (!settingsText.isNullOrBlank()) {
-                        val candidateModules = extractGradleModulePaths(settingsText)
-                            .filterNot { it in probedModules }
-                            .take(4)
-                        for (moduleDir in candidateModules) {
-                            if (probeModule(moduleDir)) break
-                        }
-                    }
-                }
-                if (detectedPkg == null) {
-                    val androidSettingsText = fetchRepoRawFileText(
-                        okHttpClient = okHttpClient,
-                        forge = forge,
-                        baseUrl = baseHttpUrl,
-                        slugParts = parts,
-                        relativePath = "android/settings.gradle.kts",
-                        token = token
-                    ) ?: fetchRepoRawFileText(
-                        okHttpClient = okHttpClient,
-                        forge = forge,
-                        baseUrl = baseHttpUrl,
-                        slugParts = parts,
-                        relativePath = "android/settings.gradle",
-                        token = token
-                    )
-                    if (!androidSettingsText.isNullOrBlank()) {
-                        val androidModules = extractGradleModulePaths(androidSettingsText)
-                            .map { "android/${it.trim('/')}" }
-                            .filterNot { it in probedModules }
-                            .take(4)
-                        for (moduleDir in androidModules) {
-                            if (probeModule(moduleDir)) break
-                        }
-                    }
-                }
-                if (detectedPkg == null) {
-                    val fallbackModules = listOf("android/app", "composeApp", "androidApp", "mobile", "")
-                        .filterNot { it in probedModules }
-                    for (moduleDir in fallbackModules) {
-                        if (probeModule(moduleDir)) break
-                    }
-                }
-                if (detectedPkg == null && fallbackNamespacePkg != null) {
-                    detectedPkg = fallbackNamespacePkg
-                }
-                if (detectedPkg != null) {
-                    evidenceTier = DiscoveryEvidenceTier.MANIFEST_APP_ID
-                }
-            }
-
             if (detectPackageId && detectedPkg == null && !releaseProbe.firstApkDownloadUrl.isNullOrBlank()) {
-                // Stage 3: Bounded zero-token HTTP-Range ZIP + binary AXML AndroidManifest.xml reader
+                // Stage 3 (prioritized before Stage 2): Bounded zero-token HTTP-Range ZIP + binary AXML AndroidManifest.xml reader
                 detectedPkg = ApkManifestRangeReader.readPackageIdFromRemoteApk(
                     okHttpClient = okHttpClient,
                     apkUrl = releaseProbe.firstApkDownloadUrl,
@@ -831,6 +748,135 @@ object StarredReposManager {
                 )
                 if (detectedPkg != null) {
                     evidenceTier = DiscoveryEvidenceTier.EXACT_PACKAGE_ID
+                }
+            }
+
+            if (detectPackageId && detectedPkg == null) {
+                // Stage 2: Check default `app/` first, then discover multi-module paths from
+                // root and `android/` settings.gradle(.kts) in parallel, plus Flutter/KMP/root conventions.
+                // Strictly prefer explicit `applicationId` over `namespace`, and ignore `com.android.library` modules.
+                val probedModules = linkedSetOf<String>()
+                val rateLimited = AtomicBoolean(false)
+                val stage2Gate = Semaphore(4)
+                var fallbackNamespacePkg: String? = null
+
+                val (appExplicit, appFallback) = probeModulesBoundedParallel(
+                    modules = listOf("app"),
+                    probedModules = probedModules,
+                    semaphore = stage2Gate,
+                    rateLimited = rateLimited,
+                    okHttpClient = okHttpClient,
+                    forge = forge,
+                    baseUrl = baseHttpUrl,
+                    slugParts = parts,
+                    token = token
+                )
+                if (appExplicit != null) {
+                    detectedPkg = appExplicit
+                } else if (fallbackNamespacePkg == null && appFallback != null) {
+                    fallbackNamespacePkg = appFallback
+                }
+
+                if (detectedPkg == null && !rateLimited.get()) {
+                    // Fetch all 4 settings files in parallel (capped by Semaphore(4))
+                    val settingsPaths = listOf(
+                        "settings.gradle.kts",
+                        "settings.gradle",
+                        "android/settings.gradle.kts",
+                        "android/settings.gradle"
+                    )
+                    val settingsContents = coroutineScope {
+                        settingsPaths.map { path ->
+                            async {
+                                if (rateLimited.get()) return@async null
+                                stage2Gate.withPermit {
+                                    if (rateLimited.get()) return@withPermit null
+                                    when (
+                                        val res = fetchRepoRawFileText(
+                                            okHttpClient = okHttpClient,
+                                            forge = forge,
+                                            baseUrl = baseHttpUrl,
+                                            slugParts = parts,
+                                            relativePath = path,
+                                            token = token,
+                                            rateLimited = rateLimited
+                                        )
+                                    ) {
+                                        is RawFileFetchResult.Found -> res.text
+                                        RawFileFetchResult.NotFound, RawFileFetchResult.RateLimited -> null
+                                    }
+                                }
+                            }
+                        }.awaitAll()
+                    }
+                    val rootSettingsText = settingsContents[0]?.takeIf { it.isNotBlank() }
+                        ?: settingsContents[1]?.takeIf { it.isNotBlank() }
+                    val androidSettingsText = settingsContents[2]?.takeIf { it.isNotBlank() }
+                        ?: settingsContents[3]?.takeIf { it.isNotBlank() }
+
+                    val rootCandidateModules = if (!rootSettingsText.isNullOrBlank()) {
+                        extractGradleModulePaths(rootSettingsText)
+                            .filterNot { it in probedModules }
+                            .take(4)
+                    } else {
+                        emptyList()
+                    }
+                    val androidCandidateModules = if (!androidSettingsText.isNullOrBlank()) {
+                        extractGradleModulePaths(androidSettingsText)
+                            .map { "android/${it.trim('/')}" }
+                            .filterNot { it in probedModules || it in rootCandidateModules }
+                            .take(4)
+                    } else {
+                        emptyList()
+                    }
+
+                    val discoveredModules = rootCandidateModules + androidCandidateModules
+                    if (discoveredModules.isNotEmpty() && !rateLimited.get()) {
+                        val (explicitPkg, fbPkg) = probeModulesBoundedParallel(
+                            modules = discoveredModules,
+                            probedModules = probedModules,
+                            semaphore = stage2Gate,
+                            rateLimited = rateLimited,
+                            okHttpClient = okHttpClient,
+                            forge = forge,
+                            baseUrl = baseHttpUrl,
+                            slugParts = parts,
+                            token = token
+                        )
+                        if (explicitPkg != null) {
+                            detectedPkg = explicitPkg
+                        } else if (fallbackNamespacePkg == null && fbPkg != null) {
+                            fallbackNamespacePkg = fbPkg
+                        }
+                    }
+                }
+
+                if (detectedPkg == null && !rateLimited.get()) {
+                    val fallbackModules = listOf("android/app", "composeApp", "androidApp", "mobile", "")
+                        .filterNot { it in probedModules }
+                    val (explicitPkg, fbPkg) = probeModulesBoundedParallel(
+                        modules = fallbackModules,
+                        probedModules = probedModules,
+                        semaphore = stage2Gate,
+                        rateLimited = rateLimited,
+                        okHttpClient = okHttpClient,
+                        forge = forge,
+                        baseUrl = baseHttpUrl,
+                        slugParts = parts,
+                        token = token
+                    )
+                    if (explicitPkg != null) {
+                        detectedPkg = explicitPkg
+                    } else if (fallbackNamespacePkg == null && fbPkg != null) {
+                        fallbackNamespacePkg = fbPkg
+                    }
+                }
+
+                if (detectedPkg == null && fallbackNamespacePkg != null) {
+                    detectedPkg = fallbackNamespacePkg
+                }
+                if (detectedPkg != null) {
+                    evidenceTier = DiscoveryEvidenceTier.MANIFEST_APP_ID
                 }
             }
 
@@ -847,13 +893,91 @@ object StarredReposManager {
         }
     }
 
-    private fun probeGradleModuleFiles(
+    private sealed class RawFileFetchResult {
+        data class Found(val text: String) : RawFileFetchResult()
+        data object NotFound : RawFileFetchResult()
+        data object RateLimited : RawFileFetchResult()
+    }
+
+    private suspend fun probeModulesBoundedParallel(
+        modules: List<String>,
+        probedModules: MutableSet<String>,
+        semaphore: Semaphore,
+        rateLimited: AtomicBoolean,
+        okHttpClient: OkHttpClient,
+        forge: StarredForge,
+        baseUrl: HttpUrl,
+        slugParts: List<String>,
+        token: String
+    ): Pair<String?, String?> {
+        val toProbe = modules.filter { probedModules.add(it) }
+        if (toProbe.isEmpty() || rateLimited.get()) return null to null
+        val results = arrayOfNulls<RepoDiscoveryEngine.SourcePackageIdMatch>(toProbe.size)
+        try {
+            coroutineScope {
+                val foundExplicitAt = AtomicInteger(Int.MAX_VALUE)
+                val jobs = ArrayList<Job>(toProbe.size)
+                for (idx in toProbe.indices) {
+                    val moduleDir = toProbe[idx]
+                    val job = launch(start = CoroutineStart.LAZY) {
+                        if (rateLimited.get() || idx >= foundExplicitAt.get()) return@launch
+                        val match = semaphore.withPermit {
+                            if (rateLimited.get() || idx >= foundExplicitAt.get()) return@withPermit null
+                            probeGradleModuleFiles(
+                                okHttpClient = okHttpClient,
+                                forge = forge,
+                                baseUrl = baseUrl,
+                                slugParts = slugParts,
+                                moduleDir = moduleDir,
+                                token = token,
+                                rateLimited = rateLimited
+                            )
+                        } ?: return@launch
+                        results[idx] = match
+                        if (!match.isAndroidLibrary && match.applicationId != null) {
+                            var prev = foundExplicitAt.get()
+                            while (idx < prev && !foundExplicitAt.compareAndSet(prev, idx)) {
+                                prev = foundExplicitAt.get()
+                            }
+                            for (j in (idx + 1) until jobs.size) {
+                                jobs[j].cancel()
+                            }
+                        }
+                        if (rateLimited.get()) {
+                            for (j in jobs.indices) {
+                                if (j != idx) jobs[j].cancel()
+                            }
+                        }
+                    }
+                    jobs.add(job)
+                }
+                jobs.forEach { it.start() }
+                jobs.forEach { it.join() }
+            }
+        } catch (ce: CancellationException) {
+            if (!currentCoroutineContext().isActive) throw ce
+        }
+        var firstFallbackNamespace: String? = null
+        for (match in results) {
+            if (match == null || match.isAndroidLibrary) continue
+            if (match.applicationId != null) {
+                return match.applicationId to firstFallbackNamespace
+            }
+            if (firstFallbackNamespace == null && match.fallbackNamespace != null) {
+                firstFallbackNamespace = match.fallbackNamespace
+            }
+        }
+        return null to firstFallbackNamespace
+    }
+
+    private suspend fun probeGradleModuleFiles(
         okHttpClient: OkHttpClient,
         forge: StarredForge,
         baseUrl: HttpUrl,
         slugParts: List<String>,
         moduleDir: String,
-        token: String
+        token: String,
+        rateLimited: AtomicBoolean
     ): RepoDiscoveryEngine.SourcePackageIdMatch {
         val cleanModule = moduleDir.trim('/')
         val relPaths = if (cleanModule.isEmpty()) {
@@ -867,25 +991,36 @@ object StarredReposManager {
         }
         var fallbackNamespace: String? = null
         for (relPath in relPaths) {
-            val text = fetchRepoRawFileText(
+            if (rateLimited.get()) break
+            val fetchRes = fetchRepoRawFileText(
                 okHttpClient = okHttpClient,
                 forge = forge,
                 baseUrl = baseUrl,
                 slugParts = slugParts,
                 relativePath = relPath,
-                token = token
+                token = token,
+                rateLimited = rateLimited
             )
-            if (!text.isNullOrBlank()) {
-                val match = RepoDiscoveryEngine.extractSourcePackageIdMatch(text)
-                if (match.isAndroidLibrary) {
-                    // Library module: stop probing this module (do not fall through to AndroidManifest.xml)
-                    return match
-                }
-                if (match.applicationId != null) {
-                    return match
-                }
-                if (fallbackNamespace == null && match.fallbackNamespace != null) {
-                    fallbackNamespace = match.fallbackNamespace
+            when (fetchRes) {
+                RawFileFetchResult.RateLimited -> return RepoDiscoveryEngine.SourcePackageIdMatch(
+                    fallbackNamespace = fallbackNamespace
+                )
+                RawFileFetchResult.NotFound -> continue
+                is RawFileFetchResult.Found -> {
+                    val text = fetchRes.text
+                    if (text.isNotBlank()) {
+                        val match = RepoDiscoveryEngine.extractSourcePackageIdMatch(text)
+                        if (match.isAndroidLibrary) {
+                            // Library module: stop probing this module (do not fall through to AndroidManifest.xml)
+                            return match
+                        }
+                        if (match.applicationId != null) {
+                            return match
+                        }
+                        if (fallbackNamespace == null && match.fallbackNamespace != null) {
+                            fallbackNamespace = match.fallbackNamespace
+                        }
+                    }
                 }
             }
         }
@@ -1100,14 +1235,16 @@ object StarredReposManager {
         }
     }
 
-    private fun fetchRepoRawFileText(
+    private suspend fun fetchRepoRawFileText(
         okHttpClient: OkHttpClient,
         forge: StarredForge,
         baseUrl: HttpUrl,
         slugParts: List<String>,
         relativePath: String,
-        token: String
-    ): String? {
+        token: String,
+        rateLimited: AtomicBoolean
+    ): RawFileFetchResult {
+        if (rateLimited.get()) return RawFileFetchResult.RateLimited
         val url = when (forge) {
             StarredForge.GITHUB -> baseUrl.newBuilder()
                 .addPathSegment("repos")
@@ -1137,12 +1274,41 @@ object StarredReposManager {
         }
         val accept = if (forge == StarredForge.GITHUB) "application/vnd.github.raw+json" else "text/plain"
         val req = newForgeApiRequest(forge, url, token, accept)
-        return runCatching {
-            okHttpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                resp.body.byteStream().use { readUtf8Bounded(it, MAX_SOURCE_TEXT_BYTES) }
+        val call = okHttpClient.newCall(req)
+        return suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation {
+                runCatching { call.cancel() }
             }
-        }.getOrNull()
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) {
+                        cont.resume(RawFileFetchResult.NotFound)
+                    }
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    val outcome = runCatching {
+                        response.use { resp ->
+                            recordForgeHeaders(forge, resp)
+                            if (resp.code == 403 || resp.code == 429 || isRateLimitResponse(forge, resp)) {
+                                rateLimited.set(true)
+                                SourceHealthTracker.recordError(
+                                    forgeSourceName(forge),
+                                    "HTTP ${resp.code}"
+                                )
+                                return@use RawFileFetchResult.RateLimited
+                            }
+                            if (!resp.isSuccessful) return@use RawFileFetchResult.NotFound
+                            val text = resp.body.byteStream().use { readUtf8Bounded(it, MAX_SOURCE_TEXT_BYTES) }
+                            RawFileFetchResult.Found(text)
+                        }
+                    }.getOrDefault(RawFileFetchResult.NotFound)
+                    if (cont.isActive) {
+                        cont.resume(outcome)
+                    }
+                }
+            })
+        }
     }
 
     /**

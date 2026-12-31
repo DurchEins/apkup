@@ -293,7 +293,7 @@ fun ChangelogBottomSheet(
                 onClick = onDismiss,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .heightIn(min = 50.dp),
                 shape = CircleShape
             ) {
                 Text(
@@ -413,12 +413,13 @@ internal fun ChangelogReleaseBlock(
             Spacer(Modifier.height(2.dp))
         }
 
-        AutoResizeText(
+        Text(
             text = release.version,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
 
         Spacer(Modifier.height(10.dp))
@@ -674,13 +675,13 @@ private fun ChangelogFeatureBannerCard(banner: ChangelogBanner) {
                 )
             }
 
-            AutoResizeText(
+            Text(
                 text = banner.title,
                 style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFFF8FAFC),
                 maxLines = 2,
-                minFontSize = 9.sp,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
         }

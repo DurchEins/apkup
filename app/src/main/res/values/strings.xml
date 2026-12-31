@@ -1243,4 +1243,24 @@
     <string name="a11y_link_repo_auto_detect_found">%1$d repository matches found</string>
     <string name="a11y_shizuku_status_summary">Shizuku status: %1$s, %2$s, %3$s</string>
     <string name="a11y_root_status_summary">Root status: %1$s. %2$s</string>
+    <string name="automation_preset_fallback_standard">Silent installer unavailable — switched to Standard installer.</string>
+    <string name="a11y_not_selectable_watched">Not selectable (watched only)</string>
+    <string name="a11y_agent_automation_actions_shown">Allowed actions section is now available.</string>
+    <string name="a11y_agent_automation_install_warning_active">Warning: External apps and assistants can now trigger installations.</string>
+    <string name="a11y_state_collapsed_with_warning">Collapsed, attention required</string>
+    <string name="batch_safety_open_storage_settings">Storage settings</string>
+    <string name="batch_safety_storage_required_detail">Estimated space required: approx. %1$d MB (available: %2$d MB).</string>
+    <string name="rollback_step1_uninstalled_done">Uninstalled ✓</string>
+    <string name="rollback_error_missing_backup">The rollback backup could not be found on this device.</string>
+    <string name="rollback_error_integrity_failed">The backup archive is damaged or failed integrity verification.</string>
+    <string name="rollback_error_signature_mismatch">The backup signature does not match the expected app certificate.</string>
+    <string name="rollback_error_downgrade_blocked">Android blocked the downgrade. Uninstall the newer version first, then install the backup.</string>
+    <string name="rollback_error_uninstall_failed">Could not uninstall the current app version before rolling back.</string>
+    <string name="rollback_error_play_origin_blocked">Silent installer unavailable — blocked to protect Google Play Store origin.</string>
+    <string name="rollback_error_low_target_sdk_blocked">Android blocked this backup because its target SDK is too old for the standard installer.</string>
+    <string name="rollback_error_permission_required">Install unknown apps permission is required to restore this backup.</string>
+    <string name="rollback_error_storage_full">Not enough free storage space to restore this backup.</string>
+    <string name="rollback_error_aborted">Rollback installation was cancelled.</string>
+    <string name="rollback_error_timeout">Rollback installation timed out. Please try again.</string>
+    <string name="rollback_error_installer_error">The Android installer could not restore this backup.</string>
 </resources>

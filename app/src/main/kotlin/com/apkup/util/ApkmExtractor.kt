@@ -125,6 +125,7 @@ object ApkmExtractor {
         }
 
         val extractedFilesMap = LinkedHashMap<String, File>()
+        val usedNamesLower = HashSet<String>()
         val allCreatedFiles = mutableSetOf<File>()
         var totalExtractedBytes = 0L
         var totalZipEntries = 0
@@ -148,7 +149,16 @@ object ApkmExtractor {
                     val normalizedEntryName = entry.name.replace('\\', '/')
                     val rawSimpleName = File(normalizedEntryName).name
                     if (rawSimpleName.isBlank() || rawSimpleName == "." || rawSimpleName == "..") continue
-                    val safeName = sanitizeFileName(rawSimpleName, extractedFilesMap.size)
+                    val sanitizedCandidate = sanitizeFileName(rawSimpleName, extractedFilesMap.size)
+                    val safeName = if (usedNamesLower.add(sanitizedCandidate.lowercase(Locale.ROOT))) {
+                        sanitizedCandidate
+                    } else {
+                        ApkIntegrityVerifier.uniqueSafePartFileName(
+                            rawName = sanitizedCandidate,
+                            fallbackIndex = extractedFilesMap.size.coerceAtLeast(1),
+                            usedNamesLower = usedNamesLower
+                        )
+                    }
 
                     val targetFile = File(destinationDir, safeName).canonicalFile
                     if (targetFile.parentFile != canonicalDest) {

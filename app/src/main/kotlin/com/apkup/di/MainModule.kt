@@ -45,6 +45,7 @@ import com.apkup.viewmodel.MainViewModel
 import com.apkup.viewmodel.SettingsViewModel
 import com.apkup.viewmodel.UpdatesViewModel
 import com.apkup.worker.DownloadCoordinator
+import com.apkup.worker.UpdateFailureStore
 import com.google.gson.GsonBuilder
 import okhttp3.Cache
 import okhttp3.CookieJar
@@ -255,25 +256,23 @@ internal fun createCentralOkHttpClient(
 }
 
 internal fun createDownloaderClient(
-	baseClient: OkHttpClient,
-	cache: Cache
+	baseClient: OkHttpClient
 ): OkHttpClient = baseClient.newBuilder()
 	.followRedirects(true)
 	.connectTimeout(20, TimeUnit.SECONDS)
 	.readTimeout(45, TimeUnit.SECONDS)
 	.writeTimeout(20, TimeUnit.SECONDS)
-	.cache(cache)
+	.cache(null)
 	.build()
 
 internal fun createAuroraDownloaderClient(
-	baseClient: OkHttpClient,
-	cache: Cache
+	baseClient: OkHttpClient
 ): OkHttpClient = baseClient.newBuilder()
 	.followRedirects(true)
 	.connectTimeout(20, TimeUnit.SECONDS)
 	.readTimeout(45, TimeUnit.SECONDS)
 	.writeTimeout(20, TimeUnit.SECONDS)
-	.cache(cache)
+	.cache(null)
 	.addUserAgentInterceptor(AURORA_CHROME_USER_AGENT)
 	.build()
 
@@ -335,10 +334,9 @@ val mainModule = module {
 
 	single {
 		val baseClient = get<OkHttpClient>()
-		val cache = get<Cache>()
 		Downloader(
-			client = createDownloaderClient(baseClient, cache),
-			auroraClient = createAuroraDownloaderClient(baseClient, cache),
+			client = createDownloaderClient(baseClient),
+			auroraClient = createAuroraDownloaderClient(baseClient),
 			apkMirrorClient = createApkMirrorDownloadClient(baseClient, get<WebKitCookieJar>()),
 			apkMirrorUserAgentProvider = { get<ApkMirrorCloudflareBypass>().getUserAgent() }
 		)
@@ -437,6 +435,8 @@ val mainModule = module {
 
 	single { PlayHttpClient(cache = get(), baseOkHttpClient = get()) }
 
+	single { UpdateFailureStore(prefs = get(), stringer = get()) }
+
 	single {
 		DownloadCoordinator(
 			context = androidContext(),
@@ -449,7 +449,8 @@ val mainModule = module {
 			apkMirrorResolver = get(),
 			repoMappingManager = get(),
 			notificationManager = get(),
-			rollbackBackupManager = get()
+			rollbackBackupManager = get(),
+			failureStore = get()
 		)
 	}
 

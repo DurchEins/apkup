@@ -723,6 +723,133 @@ class ApkUpAppFunctionExecutorTest {
         assertTrue(source.contains("PendingIntent.getActivity(ctx, requestCode, intent, flags, options)"))
     }
 
+    @Test
+    fun `ignoredVersions and ignoredVersionEntries filter read results and requestUpdateInstall blocks ignoredApps pairip downgrades and skipped versions`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            agentAutomationMasterEnabled.put(true)
+            agentAutomationReadCheckEnabled.put(true)
+            agentAutomationInstallOnCommandEnabled.put(true)
+            ignoredApps.put(listOf("com.example.ignoredapp"))
+        }
+
+        val installed = listOf(
+            AppInstalled("Ignored App", "com.example.ignoredapp", "1.0.0", 10L),
+            AppInstalled("Pairip App", "com.example.pairip", "1.0.0", 10L),
+            AppInstalled("Downgrade App", "com.example.downgrade", "2.0.0", 20L),
+            AppInstalled("Legacy Skip App", "com.example.legacyskip", "1.0.0", 10L),
+            AppInstalled("Entry Skip App", "com.example.entryskip", "1.0.0", 10L),
+            AppInstalled("Clean Upgrade", "com.example.clean", "1.0.0", 10L)
+        )
+
+        fun mkUpdate(pkg: String, version: String, versionCode: Long, oldVersion: String = "1.0.0", oldCode: Long = 10L) =
+            AppUpdate(
+                name = pkg,
+                packageName = pkg,
+                version = version,
+                oldVersion = oldVersion,
+                versionCode = versionCode,
+                oldVersionCode = oldCode,
+                source = GitHubSource,
+                link = Link.Url("https://github.com/example/$pkg/releases/download/$version/app.apk", size = 1024L)
+            )
+
+        val ignoredAppUpdate = mkUpdate("com.example.ignoredapp", "2.0.0", 20L)
+        val pairipUpdate = mkUpdate("com.example.pairip", "2.0.0", 20L)
+        val downgradeUpdate = mkUpdate("com.example.downgrade", "1.5.0", 15L, oldVersion = "2.0.0", oldCode = 20L)
+        val legacySkippedUpdate = mkUpdate("com.example.legacyskip", "2.0.0", 20L)
+        val entrySkippedUpdate = mkUpdate("com.example.entryskip", "3.1.0", 31L)
+        val cleanUpdate = mkUpdate("com.example.clean", "2.0.0", 20L)
+
+        // Note: restoreCachedResult suppresses downgrades during snapshot restore unless present in live check or same-code pre-release,
+        // so test equal-version non-upgrade (1.0.0 / code 10 -> 1.0.0 / code 10) or inject via snapshot with lower semver on unknown code (-1L)
+        val nonUpgradeSameVersion = mkUpdate("com.example.downgrade", "2.0.0", -1L, oldVersion = "2.0.0", oldCode = 20L)
+
+        prefs.ignoredVersions.put(listOf(legacySkippedUpdate.id))
+        prefs.ignoredVersionEntries.put(
+            listOf(
+                com.apkup.data.ui.IgnoredVersionEntry(
+                    packageName = "com.example.entryskip",
+                    versionCode = 31L,
+                    version = "3.1.0"
+                )
+            )
+        )
+
+        val allUpdates = listOf(
+            ignoredAppUpdate,
+            pairipUpdate,
+            nonUpgradeSameVersion,
+            legacySkippedUpdate,
+            entrySkippedUpdate,
+            cleanUpdate
+        )
+        prefs.writeCachedSnapshot(
+            CachedUpdateSnapshot(
+                timestampMillis = 555_000L,
+                updates = allUpdates.map { it.toCachedDto() }
+            )
+        )
+
+        var scheduledCount = 0
+        val harness = createHarness(
+            prefs = prefs,
+            installedApps = installed,
+            updateFlowItems = listOf(
+                UpdateCheckResult(
+                    updates = allUpdates + downgradeUpdate,
+                    successfulRequests = 1,
+                    failedRequests = 0,
+                    isChecking = false
+                )
+            ),
+            onWorkScheduled = { scheduledCount++ },
+            pairipProtectedChecker = { pkg -> pkg == "com.example.pairip" }
+        )
+
+        // 1. Read & live check filter out ignoredApps, ignoredVersions (legacy ID), and ignoredVersionEntries
+        val pending = harness.executor.getPendingUpdates()
+        val pendingPkgs = pending.updates.map { it.packageName }.toSet()
+        assertFalse(pendingPkgs.contains("com.example.ignoredapp"))
+        assertFalse(pendingPkgs.contains("com.example.legacyskip"))
+        assertFalse(pendingPkgs.contains("com.example.entryskip"))
+        assertTrue(pendingPkgs.contains("com.example.clean"))
+
+        val checked = harness.executor.checkForUpdates()
+        val checkedPkgs = checked.updates.map { it.packageName }.toSet()
+        assertFalse(checkedPkgs.contains("com.example.ignoredapp"))
+        assertFalse(checkedPkgs.contains("com.example.legacyskip"))
+        assertFalse(checkedPkgs.contains("com.example.entryskip"))
+        assertTrue(checkedPkgs.contains("com.example.clean"))
+
+        // 2. Install path blocks ignoredApps, Pairip-protected apps, skipped versions, and defense-in-depth downgrades
+        assertThrowsDenied { harness.executor.requestUpdateInstall("com.example.ignoredapp") }
+        assertThrowsDenied { harness.executor.requestUpdateInstall("com.example.pairip") }
+        assertThrowsDenied { harness.executor.requestUpdateInstall("com.example.legacyskip") }
+        assertThrowsDenied { harness.executor.requestUpdateInstall("com.example.entryskip") }
+        assertEquals("Blocked install requests must not schedule any download work", 0, scheduledCount)
+
+        // Defense-in-depth downgrade guard when a non-upgrade candidate reaches requestUpdateInstall
+        val downgradeHarness = createHarness(
+            prefs = prefs,
+            installedApps = installed,
+            onWorkScheduled = { scheduledCount++ },
+            cachedResultOverride = {
+                555_000L to UpdateCheckResult(
+                    updates = listOf(downgradeUpdate),
+                    successfulRequests = 1,
+                    failedRequests = 0
+                )
+            }
+        )
+        assertThrowsInvalidArg { downgradeHarness.executor.requestUpdateInstall("com.example.downgrade") }
+        assertEquals("Downgrade candidate must not schedule any download work", 0, scheduledCount)
+
+        // 3. Clean upgrade still queues normally
+        val ok = harness.executor.requestUpdateInstall("com.example.clean")
+        assertEquals("QUEUED", ok.status)
+        assertEquals(1, scheduledCount)
+    }
+
     private data class Harness(
         val executor: ApkUpAppFunctionExecutor
     )
@@ -733,9 +860,11 @@ class ApkUpAppFunctionExecutorTest {
         installedApps: List<AppInstalled> = emptyList(),
         installedAppsResult: Result<List<AppInstalled>>? = null,
         updateFlowItems: List<UpdateCheckResult<AppUpdate>> = emptyList(),
+        cachedResultOverride: ((List<AppInstalled>?) -> Pair<Long, UpdateCheckResult<AppUpdate>>?)? = null,
         onWorkScheduled: () -> Unit = {},
         onNavigationIntent: (String, String?) -> Unit = { _, _ -> },
         installPreflight: AutomationInstallPreflight? = null,
+        pairipProtectedChecker: (String) -> Boolean = { false },
         playStoreOriginChecker: (String) -> Boolean = { false }
     ): Harness {
         val baseDir = tempFolder.newFolder("af_base_${System.nanoTime()}")
@@ -799,6 +928,8 @@ class ApkUpAppFunctionExecutorTest {
             },
             installedAppsOverride = { installedAppsResult ?: Result.success(installedApps) },
             updateCheckFlowOverride = { flowOf(*updateFlowItems.toTypedArray()) },
+            cachedResultOverride = cachedResultOverride,
+            pairipProtectedChecker = pairipProtectedChecker,
             playStoreOriginChecker = playStoreOriginChecker
         )
         return Harness(executor)

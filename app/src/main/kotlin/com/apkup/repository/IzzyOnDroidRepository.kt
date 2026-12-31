@@ -520,8 +520,7 @@ class IzzyOnDroidRepository(
                 val indexUrl = "$baseUrl/$relPath"
 
                 val matchesServerSha = expectedIndexSha.equals(meta.serverIndexSha256 ?: meta.indexSha256, ignoreCase = true)
-                val matchesTimestamp = verifiedEntry.timestamp > 0L && verifiedEntry.timestamp == meta.timestamp
-                if (hasValidLocalFile && !meta.indexSha256.isNullOrBlank() && (matchesServerSha || matchesTimestamp)) {
+                if (hasValidLocalFile && !meta.indexSha256.isNullOrBlank() && matchesServerSha) {
                     val parsedWithSha = runCatching {
                         val res = FDroidIndexEngine.streamParseV2IndexFileWithSha256(
                             targetV2File,

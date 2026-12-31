@@ -229,7 +229,12 @@ class RootInstaller(
 
         internal fun classifyPmFailureReason(output: String): InstallFailureReason? =
             PrivilegedPmErrorParser.parse(output)?.reason
-                ?: if (isSignatureMismatchMessage(output)) InstallFailureReason.SIGNATURE_MISMATCH else null
+                ?: when {
+                    isSignatureMismatchMessage(output) -> InstallFailureReason.SIGNATURE_MISMATCH
+                    output.contains("timed out", ignoreCase = true) ||
+                        output.contains("timeout", ignoreCase = true) -> InstallFailureReason.INSTALL_TIMEOUT
+                    else -> null
+                }
 
         internal fun sanitizePartName(raw: String, index: Int): String =
             ApkIntegrityVerifier.sanitizePartFileName(raw, index)
@@ -603,6 +608,7 @@ class RootInstaller(
                 (uninstallOut.exitCode == 0 && !uninstallOut.output.contains("Failure", ignoreCase = true))
             if (!uninstallSucceeded) {
                 val reason = classifyPmFailureReason(uninstallOut.output)
+                    ?: InstallFailureReason.INSTALL_BLOCKED
                 return RootInstallResult(
                     success = false,
                     failureReason = reason,

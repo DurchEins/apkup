@@ -28,6 +28,21 @@ data class SourceHealthEntry(
     fun remainingRateLimitResetSeconds(nowMillis: Long = System.currentTimeMillis()): Long =
         if (rateLimitResetAtMillis > nowMillis) (rateLimitResetAtMillis - nowMillis + 999L) / 1_000L else 0L
 
+    /**
+     * Returns the epoch timestamp (in millis) until which an active cooldown or exhausted
+     * rate-limit (`rateLimitRemaining == 0`) countdown should tick, or `0L` if no active
+     * countdown is needed.
+     */
+    fun activeCountdownTargetMillis(nowMillis: Long = System.currentTimeMillis()): Long {
+        val cooldownTarget = if (cooldownUntilMillis > nowMillis) cooldownUntilMillis else 0L
+        val resetTarget = if (rateLimitRemaining == 0 && rateLimitResetAtMillis > nowMillis) {
+            rateLimitResetAtMillis
+        } else {
+            0L
+        }
+        return maxOf(cooldownTarget, resetTarget)
+    }
+
     val hasRecentError: Boolean
         get() = lastErrorMillis > 0L && lastErrorMillis > lastSuccessMillis
 }

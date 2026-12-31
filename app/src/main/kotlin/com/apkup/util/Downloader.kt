@@ -4,11 +4,18 @@ import android.util.Log
 import com.apkup.BuildConfig
 import com.apkup.data.ui.InstallFailureReason
 import com.apkup.data.ui.classifyThrowableFailureReason
+import com.aurora.gplayapi.model.AppFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okhttp3.CacheControl
 import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -20,6 +27,7 @@ import java.io.PushbackInputStream
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.GZIPInputStream
 
 class DownloadFailureException(
@@ -54,7 +62,12 @@ class Downloader(
         const val MAX_APK_DOWNLOAD_BYTES = 2L * 1024L * 1024L * 1024L // 2 GB cap (HIGH-06)
         private const val MIN_FREE_DISK_HEADROOM_BYTES = 32L * 1024L * 1024L // 32 MB
 
-        fun markStagingReady(stagingDir: File, versionCode: Long) {
+        @JvmOverloads
+        fun markStagingReady(
+            stagingDir: File,
+            versionCode: Long,
+            nowMillis: Long = System.currentTimeMillis()
+        ) {
             runCatching {
                 val apkFiles = stagingDir.listFiles { file ->
                     file.isFile && file.extension.equals("apk", ignoreCase = true) && file.length() > 0L
@@ -62,7 +75,7 @@ class Downloader(
                 if (apkFiles.isEmpty()) return@runCatching
 
                 val manifestLines = buildList {
-                    add("$versionCode:${System.currentTimeMillis()}")
+                    add("$versionCode:$nowMillis")
                     for (apk in apkFiles) {
                         val sha256 = ApkIntegrityVerifier.computeFileSha256(apk)
                         add("${apk.name}|${apk.length()}|$sha256")
@@ -76,11 +89,12 @@ class Downloader(
             }
         }
 
-        private fun resolveReadyStagingFilesInternal(
+        internal fun resolveReadyStagingFilesInternal(
             baseDir: File,
             updateId: Int,
             versionCode: Long,
-            verifySha256: Boolean
+            verifySha256: Boolean,
+            nowMillis: Long = System.currentTimeMillis()
         ): List<File>? {
             return runCatching {
                 val directStaging = File(baseDir, "download_staging_$updateId")
@@ -106,8 +120,7 @@ class Downloader(
                 }
 
                 val timestamp = headerParts.getOrNull(1)?.toLongOrNull() ?: marker.lastModified()
-                val now = System.currentTimeMillis()
-                if (now - timestamp > READY_CACHE_TTL_MS) {
+                if (nowMillis - timestamp > READY_CACHE_TTL_MS) {
                     if (verifySha256) stagingDir.deleteRecursively()
                     return@runCatching null
                 }
@@ -252,6 +265,17 @@ class Downloader(
             else -> client
         }
     }
+
+    internal suspend fun probeRemoteApkMetadata(
+        apkUrl: String,
+        allowLoopbackForTest: Boolean = false
+    ): com.apkup.data.starred.RemoteApkMetadata? =
+        com.apkup.data.starred.ApkManifestRangeReader.readRemoteApkMetadata(
+            okHttpClient = selectClientForUrl(apkUrl),
+            apkUrl = apkUrl,
+            allowLoopbackForTest = allowLoopbackForTest,
+            requirePartialContent = true
+        )
 
     fun downloadStream(url: String, callTag: String? = null): InputStream? {
         var registeredCall: okhttp3.Call? = null
@@ -465,15 +489,80 @@ class Downloader(
         }
     }
 
+    suspend fun downloadPlaySplitsParallel(
+        playFiles: List<AppFile>,
+        stagingDir: File,
+        callTag: String,
+        maxConcurrency: Int = 4,
+        onProgress: ((currentBytes: Long, totalBytes: Long) -> Unit)? = null
+    ): List<File> {
+        if (playFiles.isEmpty()) {
+            throw IOException("No Play Store APK files returned")
+        }
+        val sortedFiles = playFiles.sortedWith(
+            compareByDescending<AppFile> { it.type == AppFile.Type.BASE }
+                .thenBy { it.name }
+        )
+        val usedNamesLower = HashSet<String>(sortedFiles.size)
+        val plannedTargets = sortedFiles.mapIndexed { index, playFile ->
+            val rawName = if (playFile.type == AppFile.Type.BASE) "base.apk" else playFile.name
+            val uniqueName = ApkIntegrityVerifier.uniqueSafePartFileName(
+                rawName = rawName,
+                fallbackIndex = if (playFile.type == AppFile.Type.BASE && index == 0) 0 else index.coerceAtLeast(1),
+                usedNamesLower = usedNamesLower
+            )
+            playFile to File(stagingDir, uniqueName)
+        }
+
+        val totalBytes = AtomicLong(sortedFiles.sumOf { it.size.coerceAtLeast(0L) })
+        val downloadedBytes = AtomicLong(0L)
+        onProgress?.invoke(0L, totalBytes.get())
+
+        val gate = Semaphore(maxConcurrency.coerceAtLeast(1))
+        try {
+            coroutineScope {
+                plannedTargets.map { (playFile, targetFile) ->
+                    async(Dispatchers.IO) {
+                        gate.withPermit {
+                            currentCoroutineContext().ensureActive()
+                            downloadToFileOrThrow(
+                                url = playFile.url,
+                                targetFile = targetFile,
+                                callTag = callTag,
+                                onContentLength = { cl ->
+                                    if (playFile.size <= 0L && cl > 0L) {
+                                        val updatedTotal = totalBytes.addAndGet(cl)
+                                        onProgress?.invoke(downloadedBytes.get(), updatedTotal)
+                                    }
+                                },
+                                onBytesRead = { chunk ->
+                                    val updatedDownloaded = downloadedBytes.addAndGet(chunk.toLong())
+                                    onProgress?.invoke(updatedDownloaded, totalBytes.get())
+                                }
+                            )
+                        }
+                    }
+                }.awaitAll()
+            }
+        } catch (t: Throwable) {
+            cancel(callTag)
+            throw t
+        }
+        return plannedTargets.map { it.second }
+    }
+
     suspend fun cleanupOrphanStagingFilesOnIo(cacheDir: File) {
         withContext(Dispatchers.IO) {
             cleanupOrphanStagingFiles(cacheDir)
         }
     }
 
-    fun cleanupOrphanStagingFiles(cacheDir: File) {
+    @JvmOverloads
+    fun cleanupOrphanStagingFiles(
+        cacheDir: File,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
         runCatching {
-            val now = System.currentTimeMillis()
             val stagingDirs = cacheDir.listFiles { file ->
                 file.isDirectory && (
                     file.name.startsWith("download_staging_") ||
@@ -488,7 +577,7 @@ class Downloader(
                     if (marker.exists()) {
                         val firstLine = marker.useLines { it.firstOrNull()?.trim().orEmpty() }
                         val timestamp = firstLine.split(":").getOrNull(1)?.toLongOrNull() ?: marker.lastModified()
-                        if (now - timestamp <= READY_CACHE_TTL_MS) {
+                        if (nowMillis - timestamp <= READY_CACHE_TTL_MS) {
                             continue
                         }
                     }
@@ -506,7 +595,9 @@ class Downloader(
         }
 
         val isApkMirror = WebKitCookieJar.isTrustedApkMirrorHost(parsed.host)
-        val builder = Request.Builder().url(parsed)
+        val builder = Request.Builder()
+            .url(parsed)
+            .cacheControl(CacheControl.Builder().noStore().build())
         builder.header(
             "User-Agent",
             if (isApkMirror) {

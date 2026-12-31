@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { ShowcaseScreenId } from './screenshots';
 
 export interface LangPair {
   en: string;
@@ -154,7 +155,15 @@ export const SOURCES = [
   },
 ];
 
-export const SHOWCASE_SCREENS = [
+export const SHOWCASE_SCREENS: {
+  id: ShowcaseScreenId;
+  enLabel: string;
+  deLabel: string;
+  enTitle: string;
+  deTitle: string;
+  enDesc: string;
+  deDesc: string;
+}[] = [
   {
     id: 'updates',
     enLabel: 'Updates',
@@ -163,8 +172,6 @@ export const SHOWCASE_SCREENS = [
     deTitle: 'Ein Tipp zum Update – oder Mehrfachauswahl per langem Druck',
     enDesc: 'See version deltas, release notes, source pills, and live overall WorkManager ETA progress in one calm Material 3 Expressive view.',
     deDesc: 'Versionssprünge, Release-Notes, Quellen-Pills und der Live-Gesamtfortschritt mit Restzeit-Anzeige in einer klaren Oberfläche.',
-    enImg: 'assets/screenshots/en/01_updates.png',
-    deImg: 'assets/screenshots/de/01_updates.png',
   },
   {
     id: 'details',
@@ -174,8 +181,6 @@ export const SHOWCASE_SCREENS = [
     deTitle: 'Volle Transparenz vor jeder Installation',
     enDesc: 'Inspect release changelogs, save single APKs or .apks bundles, skip a specific version, or ignore an app permanently.',
     deDesc: 'Prüfe Changelogs, speichere einzelne APKs oder .apks-Bundles, überspringe eine Version oder blende Apps dauerhaft aus.',
-    enImg: 'assets/screenshots/en/02_details.png',
-    deImg: 'assets/screenshots/de/02_details.png',
   },
   {
     id: 'apps-list',
@@ -185,8 +190,6 @@ export const SHOWCASE_SCREENS = [
     deTitle: 'Installierte Benutzer- & System-Apps verwalten',
     enDesc: 'Clean separation between User and System apps with instant search, A–Z sections, Watchlist tracking, and source filters.',
     deDesc: 'Klare Trennung zwischen Benutzer- und System-Apps mit Sofortsuche, A–Z-Abschnitten, Merkliste und Quellen-Filtern.',
-    enImg: 'assets/screenshots/en/03_apps_list.png',
-    deImg: 'assets/screenshots/de/03_apps_list.png',
   },
   {
     id: 'apps-grid',
@@ -196,8 +199,6 @@ export const SHOWCASE_SCREENS = [
     deTitle: 'Wechsle zwischen kompaktem Raster und Detail-Liste',
     enDesc: 'Toggle display density on the fly and filter by GitHub/Sideload, Watched, or Recently Updated.',
     deDesc: 'Passe die Darstellungsdichte jederzeit an und filtere nach GitHub/Sideload, Beobachtet oder Kürzlich aktualisiert.',
-    enImg: 'assets/screenshots/en/04_apps_grid.png',
-    deImg: 'assets/screenshots/de/04_apps_grid.png',
   },
   {
     id: 'app-actions',
@@ -207,8 +208,6 @@ export const SHOWCASE_SCREENS = [
     deTitle: 'Eigene Repos, Vorabversionen & Quellen-Pinning',
     enDesc: 'Pin individual apps to a preferred source, configure Beta/RC/Alpha/Nightly channels, or bind custom GitHub/GitLab/Codeberg repos.',
     deDesc: 'Pinne einzelne Apps an eine Quelle, wähle Beta/RC/Alpha/Nightly-Kanäle oder verknüpfe eigene GitHub-/GitLab-/Codeberg-Repos.',
-    enImg: 'assets/screenshots/en/05_app_details.png',
-    deImg: 'assets/screenshots/de/05_app_details.png',
   },
   {
     id: 'sources',
@@ -218,8 +217,6 @@ export const SHOWCASE_SCREENS = [
     deTitle: 'Quellen priorisieren & Material 3 Expressive anpassen',
     enDesc: 'Drag-and-drop source priority, toggle Dynamic Color (Material You), or switch between Dark, Off-White Light, and System themes.',
     deDesc: 'Sortiere Quellen per Drag-and-Drop, aktiviere Dynamic Color (Material You) und wechsle zwischen Dark, Off-White Light und System.',
-    enImg: 'assets/screenshots/en/06_settings_sources.png',
-    deImg: 'assets/screenshots/de/06_settings_sources.png',
   },
   {
     id: 'schedule',
@@ -229,8 +226,6 @@ export const SHOWCASE_SCREENS = [
     deTitle: 'Optionale Hintergrund-Updates mit Shizuku & Root',
     enDesc: 'Configure Wi-Fi-only and charging guards, active time windows, automatic rollback backups, and Shizuku or Root (su) installs.',
     deDesc: 'Konfiguriere WLAN- und Lade-Schutzregeln, Zeitfenster, automatische Rollback-Backups sowie optionale Shizuku- oder Root-Updates.',
-    enImg: 'assets/screenshots/en/07_settings_schedule.png',
-    deImg: 'assets/screenshots/de/07_settings_schedule.png',
   },
   {
     id: 'about',
@@ -240,8 +235,6 @@ export const SHOWCASE_SCREENS = [
     deTitle: 'Obtainium-Sync, Selbst-Updater & Beta-Kanal',
     enDesc: 'Import/export Obtainium JSON configs, back up all settings, export sanitized diagnostic logs, or opt into ApkUp beta releases.',
     deDesc: 'Importiere/exportiere Obtainium-JSONs, sichere alle Einstellungen, exportiere Diagnose-Logs oder teste ApkUp-Beta-Builds.',
-    enImg: 'assets/screenshots/en/08_settings_about.png',
-    deImg: 'assets/screenshots/de/08_settings_about.png',
   },
   {
     id: 'whats-new',
@@ -251,8 +244,6 @@ export const SHOWCASE_SCREENS = [
     deTitle: 'Monatlich gruppiertes In-App-Changelog',
     enDesc: 'Clean release notes grouped by real release months with feature highlight banners and user-friendly explanations.',
     deDesc: 'Übersichtliche Release-Notes nach echten Release-Monaten mit Highlight-Bannern und leicht verständlichen Texten.',
-    enImg: 'assets/screenshots/en/09_whats_new.png',
-    deImg: 'assets/screenshots/de/09_whats_new.png',
   },
   {
     id: 'history',
@@ -262,8 +253,6 @@ export const SHOWCASE_SCREENS = [
     deTitle: 'Update-Verlauf mit Rollback-Sicherungen',
     enDesc: 'Every update is logged locally with quick rollback links to restore previous versions if needed.',
     deDesc: 'Jedes Update wird lokal protokolliert – inklusive direkter Rollback-Links auf vorherige Versionen.',
-    enImg: 'assets/screenshots/en/10_history.png',
-    deImg: 'assets/screenshots/de/10_history.png',
   },
 ];
 

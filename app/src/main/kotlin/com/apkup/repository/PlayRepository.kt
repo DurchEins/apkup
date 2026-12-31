@@ -37,6 +37,7 @@ import com.google.gson.JsonIOException
 import com.google.gson.JsonParseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
@@ -203,7 +204,24 @@ class PlayRepository(
 
             invalidateAnonymousSession()
             lastKnownSession = null
-            val minted = playSessions.session()
+            val parentStatusContext = currentCoroutineContext()[PlayStatusContext]
+            val authStatusContext = PlayStatusContext()
+            val minted = try {
+                withContext(authStatusContext) {
+                    playSessions.session()
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                val authCode = authStatusContext.responseCode.get()
+                if (authCode != 0) {
+                    parentStatusContext?.responseCode?.set(authCode)
+                }
+                if (isPlayRateLimited(authCode, e)) {
+                    activatePlayCooldown(DEFAULT_PLAY_COOLDOWN_MS)
+                }
+                throw e
+            }
             lastKnownSession = minted
             if (minted is AnonymousSession) {
                 savePlaySession(minted)
@@ -233,7 +251,24 @@ class PlayRepository(
         invalidateAnonymousSession()
         lastKnownSession = null
         prefs.playAuthData.put(StoredPlaySession())
-        val refreshed = playSessions.session()
+        val parentStatusContext = currentCoroutineContext()[PlayStatusContext]
+        val authStatusContext = PlayStatusContext()
+        val refreshed = try {
+            withContext(authStatusContext) {
+                playSessions.session()
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            val authCode = authStatusContext.responseCode.get()
+            if (authCode != 0) {
+                parentStatusContext?.responseCode?.set(authCode)
+            }
+            if (isPlayRateLimited(authCode, e)) {
+                activatePlayCooldown(DEFAULT_PLAY_COOLDOWN_MS)
+            }
+            throw e
+        }
         lastKnownSession = refreshed
         if (refreshed is AnonymousSession) {
             savePlaySession(refreshed)
@@ -332,6 +367,7 @@ class PlayRepository(
                                     }
                                     refreshAuthIfNeeded(failedSession)
                                 },
+                                onCooldownEnforced = { activatePlayCooldown(it) },
                                 request = {
                                     try {
                                         val appsResult = playClient.apps.details(packageBatch)
@@ -413,7 +449,11 @@ class PlayRepository(
             )
         }.catch {
             if (it is CancellationException) throw it
-            val failure = "$phase: ${describePlayFailure(it, flowStatusContext.responseCode.get())}"
+            val statusCode = flowStatusContext.responseCode.get()
+            if (isPlayRateLimited(statusCode, it)) {
+                activatePlayCooldown(DEFAULT_PLAY_COOLDOWN_MS)
+            }
+            val failure = "$phase: ${describePlayFailure(it, statusCode)}"
             emit(
                 SourceUpdateResult(
                     emptyList(),
@@ -527,11 +567,13 @@ internal suspend fun <Auth, Result> requestWithUnauthorizedRetrySuspend(
     initialAuth: Auth,
     responseCode: () -> Int,
     refreshAuth: suspend (failedAuth: Auth) -> Auth,
+    onCooldownEnforced: (Long) -> Unit = {},
     request: suspend (Auth) -> Result
 ): Result = requestWithUnauthorizedRetrySuspend(
     getAuth = { initialAuth },
     responseCode = responseCode,
     refreshAuth = refreshAuth,
+    onCooldownEnforced = onCooldownEnforced,
     request = request
 )
 
@@ -539,16 +581,36 @@ internal suspend fun <Auth, Result> requestWithUnauthorizedRetrySuspend(
     getAuth: suspend () -> Auth,
     responseCode: () -> Int,
     refreshAuth: suspend (failedAuth: Auth) -> Auth,
+    onCooldownEnforced: (Long) -> Unit = {},
     request: suspend (Auth) -> Result
 ): Result {
-    val currentAuth = getAuth()
+    val currentAuth = try {
+        getAuth()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (authException: Exception) {
+        if (isPlayRateLimited(0, authException)) {
+            onCooldownEnforced(PlayRepository.DEFAULT_PLAY_COOLDOWN_MS)
+        }
+        throw authException
+    }
     return try {
         request(currentAuth)
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (exception: Exception) {
         if (!shouldRefreshPlayAuth(responseCode(), exception)) throw exception
-        request(refreshAuth(currentAuth))
+        val refreshedAuth = try {
+            refreshAuth(currentAuth)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (refreshException: Exception) {
+            if (isPlayRateLimited(0, refreshException)) {
+                onCooldownEnforced(PlayRepository.DEFAULT_PLAY_COOLDOWN_MS)
+            }
+            throw refreshException
+        }
+        request(refreshedAuth)
     }
 }
 
@@ -649,7 +711,16 @@ internal fun <Auth, Result> executeWithPlayDeliveryRetry(
         }
     }
 
-    var currentAuth = getAuth()
+    var currentAuth = try {
+        getAuth()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (authException: Exception) {
+        if (isPlayRateLimited(0, authException)) {
+            onCooldownEnforced(PlayRepository.DEFAULT_PLAY_COOLDOWN_MS)
+        }
+        throw authException
+    }
     var lastException: Exception? = null
 
     for (attempt in 1..maxAttempts) {

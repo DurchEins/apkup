@@ -1,6 +1,7 @@
 ---
-import { getBaseUrl } from '../utils/site';
+import { Picture, getImage } from 'astro:assets';
 import { SHOWCASE_SCREENS } from '../data/content';
+import { getShowcaseScreenshot } from '../data/screenshots';
 import { DEFAULT_LOCALE, LOCALE_META, getTranslations, type Locale } from '../i18n';
 
 interface Props {
@@ -9,9 +10,23 @@ interface Props {
 
 const { lang = DEFAULT_LOCALE } = Astro.props;
 const t = getTranslations(lang);
-const base = getBaseUrl();
 const screenshotDir = LOCALE_META[lang].screenshotDir;
 type ScreenKey = keyof typeof t.showcase.screens;
+const showcaseItems = await Promise.all(
+  SHOWCASE_SCREENS.map(async (screen) => {
+    const imgMeta = getShowcaseScreenshot(screen.id, screenshotDir);
+    const lightboxImage = await getImage({
+      src: imgMeta,
+      format: 'webp',
+      width: 900,
+    });
+    return {
+      ...screen,
+      imgMeta,
+      lightboxSrc: lightboxImage.src,
+    };
+  })
+);
 const initialScreen = SHOWCASE_SCREENS[0]
   ? t.showcase.screens[SHOWCASE_SCREENS[0].id as ScreenKey]
   : null;
@@ -104,20 +119,21 @@ const initialZoomAriaLabel =
         >
           <span class="device-bezel">
             {
-              SHOWCASE_SCREENS.map((screen, idx) => {
+              showcaseItems.map((screen, idx) => {
                 const s = t.showcase.screens[screen.id as ScreenKey];
-                const imgRel = screen.enImg.replace('assets/screenshots/en/', `assets/screenshots/${screenshotDir}/`);
                 return (
                   <span
                     class={`screen-slot ${idx === 0 ? 'is-active' : ''}`}
                     data-screen-media={screen.id}
+                    data-lightbox-src={screen.lightboxSrc}
                     hidden={idx !== 0}
                   >
-                    <img
-                      src={`${base}${imgRel}`}
+                    <Picture
+                      src={screen.imgMeta}
+                      formats={['avif', 'webp']}
+                      widths={[290, 580]}
+                      sizes="(max-width: 380px) 82vw, 290px"
                       alt={s.alt}
-                      width="360"
-                      height="780"
                       loading="lazy"
                       decoding="async"
                     />
@@ -191,11 +207,12 @@ const initialZoomAriaLabel =
     var userPaused = false;
     var hoverOrFocusPaused = false;
     var lightboxOpen = false;
+    var isInViewport = false;
     var autoTimer = null;
     var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function syncPauseState() {
-      var isPaused = userPaused || reducedMotion || lightboxOpen;
+      var isPaused = userPaused || reducedMotion || lightboxOpen || !isInViewport;
       if (showcaseEl) showcaseEl.classList.toggle('is-paused', isPaused);
       if (pauseBtn) {
         pauseBtn.setAttribute('aria-pressed', String(userPaused));
@@ -250,10 +267,16 @@ const initialZoomAriaLabel =
     }
 
     if (showcaseEl && !reducedMotion) {
+      function stopAuto() {
+        if (autoTimer) {
+          clearInterval(autoTimer);
+          autoTimer = null;
+        }
+      }
       function startAuto() {
-        clearInterval(autoTimer);
+        stopAuto();
         autoTimer = setInterval(function () {
-          if (userPaused || hoverOrFocusPaused || lightboxOpen || (lightbox && lightbox.open)) return;
+          if (!isInViewport || userPaused || hoverOrFocusPaused || lightboxOpen || (lightbox && lightbox.open)) return;
           autoIdx = (autoIdx + 1) % tabs.length;
           activate(tabs[autoIdx].getAttribute('data-screen-tab'), false);
         }, 3200);
@@ -271,7 +294,20 @@ const initialZoomAriaLabel =
         });
       }
       syncPauseState();
-      startAuto();
+      if ('IntersectionObserver' in window) {
+        var showcaseObserver = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            isInViewport = entry.isIntersecting;
+            syncPauseState();
+            if (entry.isIntersecting) {
+              startAuto();
+            } else {
+              stopAuto();
+            }
+          });
+        }, { threshold: 0.15 });
+        showcaseObserver.observe(showcaseEl);
+      }
     } else {
       syncPauseState();
     }
@@ -285,7 +321,7 @@ const initialZoomAriaLabel =
         if (!activeSlot) return;
         var img = activeSlot.querySelector('img');
         if (!img) return;
-        lightboxImg.src = img.src;
+        lightboxImg.src = activeSlot.getAttribute('data-lightbox-src') || img.currentSrc || img.src;
         lightboxImg.alt = img.alt || 'ApkUp Screenshot';
         if (typeof lightbox.showModal === 'function') {
           lightboxOpen = true;
@@ -512,11 +548,30 @@ const initialZoomAriaLabel =
     display: none;
   }
 
-  .screen-slot img {
+  .screen-slot :global(img) {
     width: 100%;
+    height: auto;
     border-radius: 24px;
     outline: 1px solid var(--img-ring);
     outline-offset: -1px;
+  }
+
+  @media (forced-colors: active) {
+    .tab-btn.is-active,
+    .showcase-pause-btn[aria-pressed='true'] {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+      outline: 2px solid CanvasText;
+      outline-offset: -2px;
+    }
+
+    .tab-btn.is-active::after {
+      forced-color-adjust: none;
+      background-color: HighlightText;
+      border-top: 1px solid Highlight;
+    }
   }
 
   @media (max-width: 900px) {

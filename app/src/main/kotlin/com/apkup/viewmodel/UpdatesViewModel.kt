@@ -495,6 +495,9 @@ class UpdatesViewModel(
 			val shouldReopen = synchronized(installPermissionContinuationLock) {
 				val reopen = reopenInstallPermissionDialogIfStillMissing
 				reopenInstallPermissionDialogIfStillMissing = false
+				if (!reopen) {
+					pendingInstallPermissionAction = null
+				}
 				reopen
 			}
 			if (shouldReopen) {
@@ -711,8 +714,12 @@ class UpdatesViewModel(
 	}
 
 	fun retryPackagesByName(packageNames: List<String>) {
+		retryPackagesByNameAsync(packageNames)
+	}
+
+	internal fun retryPackagesByNameAsync(packageNames: List<String>): Job {
 		val targetPackages = packageNames.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-		viewModelScope.launch(Dispatchers.IO) {
+		return viewModelScope.launch(Dispatchers.IO) {
 			val failedEntries = failedUpdatesFlow.value.values
 			val hasRetryableFailures = failedEntries.any { it.retryableInBatch && !it.failure.isSaveOnly }
 			if (!hasRetryableFailures) return@launch
@@ -962,6 +969,42 @@ class UpdatesViewModel(
 		com.apkup.util.ExternalUpdateTracker.markOpened(update, prefs = prefs)
 	}
 
+	private fun runWithUpdateSafetyGuard(
+		updates: List<AppUpdate>,
+		checkBattery: Boolean,
+		saveOnly: Boolean,
+		proceedAction: () -> Unit
+	) {
+		val ctx = appContext
+		if (ctx == null || updates.isEmpty()) {
+			proceedAction()
+			return
+		}
+		val cacheDir = getCacheDir()
+		val safetyStatus = batchSafetyCheckerOverride?.invoke(ctx, cacheDir)
+			?: com.apkup.util.checkUpdateSafetyStatus(
+				context = ctx,
+				storageDir = cacheDir,
+				updates = updates,
+				isCachedReady = { candidate ->
+					downloader.hasReadyCachedApkMetadata(cacheDir, candidate.id, candidate.versionCode)
+				},
+				checkBattery = checkBattery,
+				saveOnly = saveOnly
+			)
+		val effectiveStatus = if (!checkBattery && safetyStatus.isLowBattery) {
+			safetyStatus.copy(isLowBattery = false)
+		} else {
+			safetyStatus
+		}
+		if (effectiveStatus.hasAnyWarning) {
+			pendingBatchSafetyAction = proceedAction
+			_batchSafetyWarning.value = effectiveStatus
+		} else {
+			proceedAction()
+		}
+	}
+
 	override fun install(update: AppUpdate, uriHandler: UriHandler) {
 		val inCooldown = isApkMirrorBlocked(update)
 		val directMirror = prefs.directApkMirrorDownloads.get()
@@ -1007,13 +1050,21 @@ class UpdatesViewModel(
 				return@launch
 			}
 			val proceedSingle: (Boolean) -> Unit = { bypassPairipGuard ->
-				runWithDownloadGuards(isCachedReady = isCachedReady) {
-					if (bypassPairipGuard) {
-						downloadAndInstall(effectiveUpdate, bypassPairipGuard = true)
-					} else {
-						super.install(effectiveUpdate, uriHandler)
+				val startSingle = {
+					runWithDownloadGuards(isCachedReady = isCachedReady) {
+						if (bypassPairipGuard) {
+							downloadAndInstall(effectiveUpdate, bypassPairipGuard = true)
+						} else {
+							super.install(effectiveUpdate, uriHandler)
+						}
 					}
 				}
+				runWithUpdateSafetyGuard(
+					updates = listOf(effectiveUpdate),
+					checkBattery = true,
+					saveOnly = false,
+					proceedAction = startSingle
+				)
 			}
 			val integrityPrompt = evaluatePlayIntegrityGuard(listOf(effectiveUpdate))
 			if (integrityPrompt != null) {
@@ -1081,8 +1132,14 @@ class UpdatesViewModel(
 		}
 		viewModelScope.launch(Dispatchers.IO) {
 			val isCachedReady = downloader.hasReadyCachedApkMetadata(getCacheDir(), effectiveUpdate.id, effectiveUpdate.versionCode)
-			runWithDownloadGuards(isCachedReady = isCachedReady) {
-				saveApkDirect(effectiveUpdate)
+			runWithUpdateSafetyGuard(
+				updates = listOf(effectiveUpdate),
+				checkBattery = false,
+				saveOnly = true
+			) {
+				runWithDownloadGuards(isCachedReady = isCachedReady) {
+					saveApkDirect(effectiveUpdate)
+				}
 			}
 		}
 	}
@@ -1153,19 +1210,12 @@ class UpdatesViewModel(
 						}
 					}
 				}
-				val ctx = appContext
-				if (ctx != null && selectedDirect.size > 1) {
-					val safetyStatus = batchSafetyCheckerOverride?.invoke(ctx, getCacheDir())
-						?: com.apkup.util.checkBatchSafetyStatus(ctx, getCacheDir())
-					if (safetyStatus.hasAnyWarning) {
-						pendingBatchSafetyAction = proceedInstall
-						_batchSafetyWarning.value = safetyStatus
-					} else {
-						proceedInstall()
-					}
-				} else {
-					proceedInstall()
-				}
+				runWithUpdateSafetyGuard(
+					updates = selectedDirect,
+					checkBattery = true,
+					saveOnly = false,
+					proceedAction = proceedInstall
+				)
 			}
 		}
 

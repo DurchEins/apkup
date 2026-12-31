@@ -992,6 +992,129 @@ class PlayAuthRetryTest {
     }
 
     // =========================================================================
+    // #11: AUTH / REFRESH HTTP 429 COOLDOWN ENFORCEMENT TESTS
+    // =========================================================================
+
+    @Test
+    fun requestWithUnauthorizedRetrySuspendEnforcesCooldownOnGetAuthAndRefreshAuth429Only() = runBlocking {
+        // 1. getAuth() throws HTTP 429 -> enforces cooldown and rethrows
+        var getAuthCooldown = 0L
+        assertThrows(PlayException.RateLimited::class.java) {
+            runBlocking {
+                requestWithUnauthorizedRetrySuspend<String, String>(
+                    getAuth = { throw PlayException.RateLimited(429, "auth 429") },
+                    responseCode = { 0 },
+                    refreshAuth = { "unused" },
+                    onCooldownEnforced = { getAuthCooldown = it },
+                    request = { "never" }
+                )
+            }
+        }
+        assertEquals(PlayRepository.DEFAULT_PLAY_COOLDOWN_MS, getAuthCooldown)
+
+        // 2. refreshAuth() throws HTTP 429 -> enforces cooldown and rethrows
+        var refreshCooldown = 0L
+        assertThrows(IOException::class.java) {
+            runBlocking {
+                requestWithUnauthorizedRetrySuspend(
+                    getAuth = { "initial" },
+                    responseCode = { 401 },
+                    refreshAuth = { throw IOException("HTTP 429 Too Many Requests") },
+                    onCooldownEnforced = { refreshCooldown = it },
+                    request = { throw PlayException.Unauthorized(401, "expired") }
+                )
+            }
+        }
+        assertEquals(PlayRepository.DEFAULT_PLAY_COOLDOWN_MS, refreshCooldown)
+
+        // 3. Non-429 transport error in refreshAuth (even with stale 429 responseCode) must NOT enforce cooldown
+        var non429Cooldown = 0L
+        assertThrows(SocketTimeoutException::class.java) {
+            runBlocking {
+                requestWithUnauthorizedRetrySuspend(
+                    getAuth = { "initial" },
+                    responseCode = { 429 },
+                    refreshAuth = { throw SocketTimeoutException("dispenser timeout") },
+                    onCooldownEnforced = { non429Cooldown = it },
+                    request = { throw PlayException.RateLimited(429, "batch 429") }
+                )
+            }
+        }
+        assertEquals(0L, non429Cooldown)
+
+        // 4. CancellationException in getAuth must NOT enforce cooldown
+        var cancelCooldown = 0L
+        assertThrows(CancellationException::class.java) {
+            runBlocking {
+                requestWithUnauthorizedRetrySuspend<String, String>(
+                    getAuth = { throw CancellationException("cancelled") },
+                    responseCode = { 429 },
+                    refreshAuth = { "unused" },
+                    onCooldownEnforced = { cancelCooldown = it },
+                    request = { "never" }
+                )
+            }
+        }
+        assertEquals(0L, cancelCooldown)
+    }
+
+    @Test
+    fun requestConcurrentBatchesHaltsRemainingBatchesWhenAuth429EnforcesCooldown() = runBlocking {
+        val cooldownActive = java.util.concurrent.atomic.AtomicBoolean(false)
+        val batchAttempts = AtomicInteger(0)
+
+        val result = com.apkup.repository.requestConcurrentBatches<String, String>(
+            items = (1..60).map { "com.example.app$it" },
+            batchSize = 20,
+            concurrency = 1,
+            request = {
+                batchAttempts.incrementAndGet()
+                requestWithUnauthorizedRetrySuspend<String, List<String>>(
+                    getAuth = { throw PlayException.RateLimited(429, "dispenser 429") },
+                    responseCode = { 0 },
+                    refreshAuth = { "unused" },
+                    onCooldownEnforced = { cooldownActive.set(true) },
+                    request = { emptyList() }
+                )
+            },
+            stopSchedulingAfterFailure = { cooldownActive.get() }
+        )
+
+        assertTrue("Cooldown must be activated on first batch auth 429", cooldownActive.get())
+        assertEquals("Remaining batches must be cancelled once auth 429 enforces cooldown", 1, batchAttempts.get())
+        assertEquals(1, result.failedRequests)
+    }
+
+    @Test
+    fun deliveryInitialGetAuth429EnforcesCooldownWhileNon429DoesNot() {
+        var enforcedCooldown = 0L
+        val auth429 = PlayException.RateLimited(429, "initial auth 429")
+        val thrown = assertThrows(PlayException.RateLimited::class.java) {
+            executeWithPlayDeliveryRetry<AnonymousSession, AppFile>(
+                getAuth = { throw auth429 },
+                refreshAuth = { createTestAuth("unused") },
+                responseCode = { 0 },
+                onCooldownEnforced = { enforcedCooldown = it },
+                operation = { emptyList() }
+            )
+        }
+        assertEquals(auth429, thrown)
+        assertEquals(PlayRepository.DEFAULT_PLAY_COOLDOWN_MS, enforcedCooldown)
+
+        var non429Cooldown = 0L
+        assertThrows(SocketTimeoutException::class.java) {
+            executeWithPlayDeliveryRetry<AnonymousSession, AppFile>(
+                getAuth = { throw SocketTimeoutException("timeout") },
+                refreshAuth = { createTestAuth("unused") },
+                responseCode = { 429 },
+                onCooldownEnforced = { non429Cooldown = it },
+                operation = { emptyList() }
+            )
+        }
+        assertEquals(0L, non429Cooldown)
+    }
+
+    // =========================================================================
     // TEST HELPERS
     // =========================================================================
 

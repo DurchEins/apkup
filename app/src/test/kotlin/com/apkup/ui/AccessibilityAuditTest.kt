@@ -39,7 +39,7 @@ class AccessibilityAuditTest {
 
     private fun linearChannel(component: Float): Double {
         val c = component.toDouble()
-        return if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+        return if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
     }
 
     private fun relativeLuminance(color: Color): Double =
@@ -67,15 +67,29 @@ class AccessibilityAuditTest {
         ext: ApkUpExtendedColors,
         minTextRatio: Double = 4.5
     ) {
+        val surfaces = listOf(
+            "background" to scheme.background,
+            "surface" to scheme.surface,
+            "surfaceContainerLowest" to scheme.surfaceContainerLowest,
+            "surfaceContainerLow" to scheme.surfaceContainerLow,
+            "surfaceContainer" to scheme.surfaceContainer,
+            "surfaceContainerHigh" to scheme.surfaceContainerHigh,
+            "surfaceContainerHighest" to scheme.surfaceContainerHighest
+        )
+        for ((surfaceName, surfaceColor) in surfaces) {
+            assertContrast("$name onSurface/$surfaceName", scheme.onSurface, surfaceColor, minTextRatio)
+            assertContrast("$name onSurfaceVariant/$surfaceName", scheme.onSurfaceVariant, surfaceColor, minTextRatio)
+            assertContrast("$name primary/$surfaceName", scheme.primary, surfaceColor, minTextRatio)
+            assertContrast("$name secondary/$surfaceName", scheme.secondary, surfaceColor, minTextRatio)
+            assertContrast("$name tertiary/$surfaceName", scheme.tertiary, surfaceColor, minTextRatio)
+            assertContrast("$name error/$surfaceName", scheme.error, surfaceColor, minTextRatio)
+            assertContrast("$name success/$surfaceName", ext.success, surfaceColor, minTextRatio)
+            assertContrast("$name warning/$surfaceName", ext.warning, surfaceColor, minTextRatio)
+            assertContrast("$name info/$surfaceName", ext.info, surfaceColor, minTextRatio)
+            assertContrast("$name outline/$surfaceName", scheme.outline, surfaceColor, 3.0)
+            assertContrast("$name outlineVariant/$surfaceName", scheme.outlineVariant, surfaceColor, 3.0)
+        }
         assertContrast("$name onBackground/background", scheme.onBackground, scheme.background, minTextRatio)
-        assertContrast("$name onSurface/surface", scheme.onSurface, scheme.surface, minTextRatio)
-        assertContrast("$name onSurface/surfaceContainer", scheme.onSurface, scheme.surfaceContainer, minTextRatio)
-        assertContrast("$name onSurfaceVariant/background", scheme.onSurfaceVariant, scheme.background, minTextRatio)
-        assertContrast("$name onSurfaceVariant/surfaceContainer", scheme.onSurfaceVariant, scheme.surfaceContainer, minTextRatio)
-        assertContrast("$name onSurfaceVariant/surfaceContainerHigh", scheme.onSurfaceVariant, scheme.surfaceContainerHigh, minTextRatio)
-        assertContrast("$name primary/background", scheme.primary, scheme.background, minTextRatio)
-        assertContrast("$name primary/surfaceContainer", scheme.primary, scheme.surfaceContainer, minTextRatio)
-        assertContrast("$name primary/surfaceContainerHigh", scheme.primary, scheme.surfaceContainerHigh, minTextRatio)
         assertContrast("$name onPrimary/primary", scheme.onPrimary, scheme.primary, minTextRatio)
         assertContrast("$name onPrimaryContainer/primaryContainer", scheme.onPrimaryContainer, scheme.primaryContainer, minTextRatio)
         assertContrast("$name onSecondary/secondary", scheme.onSecondary, scheme.secondary, minTextRatio)
@@ -85,14 +99,27 @@ class AccessibilityAuditTest {
         assertContrast("$name onError/error", scheme.onError, scheme.error, minTextRatio)
         assertContrast("$name onErrorContainer/errorContainer", scheme.onErrorContainer, scheme.errorContainer, minTextRatio)
 
-        assertContrast("$name warning/background", ext.warning, scheme.background, minTextRatio)
-        assertContrast("$name warning/surfaceContainerHigh", ext.warning, scheme.surfaceContainerHigh, minTextRatio)
         assertContrast("$name onWarning/warning", ext.onWarning, ext.warning, minTextRatio)
         assertContrast("$name onWarningContainer/warningContainer", ext.onWarningContainer, ext.warningContainer, minTextRatio)
         assertContrast("$name onSuccess/success", ext.onSuccess, ext.success, minTextRatio)
         assertContrast("$name onSuccessContainer/successContainer", ext.onSuccessContainer, ext.successContainer, minTextRatio)
         assertContrast("$name onInfo/info", ext.onInfo, ext.info, minTextRatio)
         assertContrast("$name onInfoContainer/infoContainer", ext.onInfoContainer, ext.infoContainer, minTextRatio)
+    }
+
+    @Test
+    fun `harmonizeExtendedColors guarantees WCAG 2_2 AA contrast on dynamic surfaces`() {
+        val brightDynamicLight = LightColors.copy(surfaceContainerHighest = Color(0xFFD5D2CC))
+        val harmonizedLight = com.apkup.ui.theme.harmonizeExtendedColors(LightExtendedColors, brightDynamicLight, darkTheme = false)
+        assertContrast("DynamicLight success", harmonizedLight.success, brightDynamicLight.surfaceContainerHighest, 4.5)
+        assertContrast("DynamicLight warning", harmonizedLight.warning, brightDynamicLight.surfaceContainerHighest, 4.5)
+        assertContrast("DynamicLight info", harmonizedLight.info, brightDynamicLight.surfaceContainerHighest, 4.5)
+
+        val brightDynamicDark = DarkColors.copy(surfaceContainerHighest = Color(0xFF424754))
+        val harmonizedDark = com.apkup.ui.theme.harmonizeExtendedColors(DarkExtendedColors, brightDynamicDark, darkTheme = true)
+        assertContrast("DynamicDark success", harmonizedDark.success, brightDynamicDark.surfaceContainerHighest, 4.5)
+        assertContrast("DynamicDark warning", harmonizedDark.warning, brightDynamicDark.surfaceContainerHighest, 4.5)
+        assertContrast("DynamicDark info", harmonizedDark.info, brightDynamicDark.surfaceContainerHighest, 4.5)
     }
 
     @Test
@@ -1022,7 +1049,7 @@ class AccessibilityAuditTest {
     }
 
     private val rawModalCallRegex = Regex(
-        """(?<![A-Za-z0-9_])(?:(?:androidx\.compose\.material3\.)?(?:ModalBottomSheet|AlertDialog)|(?:androidx\.compose\.ui\.window\.)?Dialog)\s*\("""
+        """(?<![A-Za-z0-9_])(?:(?:androidx\.compose\.material3\.)?(?:ModalBottomSheet|AlertDialog|BasicAlertDialog)|(?:androidx\.compose\.ui\.window\.)?Dialog)\s*\("""
     )
 
     private fun stripKotlinCommentsPreservingNewlines(source: String): String {
@@ -1117,7 +1144,7 @@ class AccessibilityAuditTest {
 
         val unguardedModals = mutableListOf<String>()
         var wrappedModalCount = 0
-        val wrappedModalRegex = Regex("""(?<![A-Za-z0-9_])ApkUp(?:ModalBottomSheet|AlertDialog|Dialog)\s*\(""")
+        val wrappedModalRegex = Regex("""(?<![A-Za-z0-9_])ApkUp(?:ModalBottomSheet|AlertDialog|BasicAlertDialog|Dialog)\s*\(""")
 
         uiRoot.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
@@ -1146,7 +1173,7 @@ class AccessibilityAuditTest {
         )
 
         val designSource = File(kotlinRoot, "com/apkup/ui/component/DesignComponents.kt").readText()
-        for (wrapperName in listOf("ApkUpModalBottomSheet", "ApkUpAlertDialog", "ApkUpDialog")) {
+        for (wrapperName in listOf("ApkUpModalBottomSheet", "ApkUpAlertDialog", "ApkUpBasicAlertDialog", "ApkUpDialog")) {
             assertTrue(
                 "DesignComponents.kt must define $wrapperName",
                 designSource.contains("fun $wrapperName(")
@@ -1154,7 +1181,7 @@ class AccessibilityAuditTest {
         }
         assertTrue(
             "DesignComponents.kt wrappers must apply apkUpPaneTitle(paneTitle)",
-            Regex("""apkUpPaneTitle\s*\(\s*paneTitle\s*\)""").findAll(designSource).count() >= 3
+            Regex("""apkUpPaneTitle\s*\(\s*paneTitle\s*\)""").findAll(designSource).count() >= 4
         )
 
         val mainScreenSource = File(kotlinRoot, "com/apkup/ui/screen/MainScreen.kt").readText()
@@ -1191,13 +1218,15 @@ class AccessibilityAuditTest {
                 ModalBottomSheet(onDismissRequest = {}) {}
                 AlertDialog(onDismissRequest = {}, confirmButton = {})
                 androidx.compose.material3.AlertDialog(onDismissRequest = {}, confirmButton = {})
+                BasicAlertDialog(onDismissRequest = {}) {}
+                androidx.compose.material3.BasicAlertDialog(onDismissRequest = {}) {}
                 Dialog(onDismissRequest = {}) {}
                 androidx.compose.ui.window.Dialog(onDismissRequest = {}) {}
             }
         """.trimIndent()
 
         val findings = findUnguardedModalInvocations(rawSnippet, "Example.kt")
-        assertEquals("Expected all 5 raw modal invocations to be flagged: $findings", 5, findings.size)
+        assertEquals("Expected all 7 raw modal invocations to be flagged: $findings", 7, findings.size)
 
         val safeSnippet = """
             @Composable
@@ -1206,6 +1235,7 @@ class AccessibilityAuditTest {
                 /* AlertDialog(onDismissRequest = {}, confirmButton = {}) */
                 ApkUpModalBottomSheet(onDismissRequest = {}, paneTitle = "Title") {}
                 ApkUpAlertDialog(onDismissRequest = {}, paneTitle = "Title", confirmButton = {})
+                ApkUpBasicAlertDialog(onDismissRequest = {}, paneTitle = "Title") {}
                 ApkUpDialog(onDismissRequest = {}, paneTitle = "Title") {}
                 android.app.TimePickerDialog(context, { _, _, _ -> }, 0, 0, true).show()
             }
@@ -1216,7 +1246,7 @@ class AccessibilityAuditTest {
     }
 
     private val anyModalCallRegex = Regex(
-        """(?<![A-Za-z0-9_])(?:(?:androidx\.compose\.material3\.)?(?:ApkUpModalBottomSheet|ModalBottomSheet|ApkUpAlertDialog|AlertDialog|BasicAlertDialog)|(?:androidx\.compose\.ui\.window\.)?(?:ApkUpDialog|Dialog))\s*\("""
+        """(?<![A-Za-z0-9_])(?:(?:androidx\.compose\.material3\.)?(?:ApkUpModalBottomSheet|ModalBottomSheet|ApkUpAlertDialog|AlertDialog|ApkUpBasicAlertDialog|BasicAlertDialog)|(?:androidx\.compose\.ui\.window\.)?(?:ApkUpDialog|Dialog))\s*\("""
     )
 
     private val headingSatisfactionRegex = Regex(
@@ -1769,5 +1799,99 @@ class AccessibilityAuditTest {
         assertTrue("CopyableFingerprintPill must enforce minimumInteractiveComponentSize()", fpBlock.contains("minimumInteractiveComponentSize()"))
         assertTrue("CopyableFingerprintPill must set stateDescription = copiedStateDesc", fpBlock.contains("stateDescription = copiedStateDesc"))
         assertTrue("CopyableFingerprintPill must set liveRegion = LiveRegionMode.Polite", fpBlock.contains("liveRegion = LiveRegionMode.Polite"))
+    }
+
+    @Test
+    fun `SettingsSection header and About app icon render visible focus indicators and Role_Button`() {
+        val kotlinRoot = locateKotlinMainRoot()
+        val designSource = File(kotlinRoot, "com/apkup/ui/component/DesignComponents.kt").readText()
+        val sectionStart = designSource.indexOf("if (isCollapsible) {")
+        assertTrue("Expected collapsible branch in SettingsSection", sectionStart >= 0)
+        val sectionBlock = designSource.substring(sectionStart, (sectionStart + 1400).coerceAtMost(designSource.length))
+        assertTrue("SettingsSection header must observe collectIsFocusedAsState()", sectionBlock.contains("collectIsFocusedAsState()"))
+        assertTrue("SettingsSection header must draw 2.5.dp focus border", sectionBlock.contains("2.5.dp") && sectionBlock.contains("MaterialTheme.colorScheme.primary"))
+        assertTrue("SettingsSection header must announce collapsed warning badge state", sectionBlock.contains("R.string.a11y_state_collapsed_with_warning"))
+
+        val settingsSource = File(kotlinRoot, "com/apkup/ui/screen/SettingsScreen.kt").readText()
+        val iconStart = settingsSource.indexOf("val iconInteractionSource = remember { MutableInteractionSource() }")
+        assertTrue("Expected About app icon interactionSource in SettingsScreen.kt", iconStart >= 0)
+        val iconBlock = settingsSource.substring(iconStart, (iconStart + 900).coerceAtMost(settingsSource.length))
+        assertTrue("About app icon must observe collectIsFocusedAsState()", iconBlock.contains("collectIsFocusedAsState()"))
+        assertTrue("About app icon must draw 2.5.dp focus border", iconBlock.contains("2.5.dp") && iconBlock.contains("MaterialTheme.colorScheme.primary"))
+        assertTrue("About app icon must declare role = Role.Button", iconBlock.contains("role = Role.Button"))
+    }
+
+    @Test
+    fun `Track 3 accessibility guardrails hold across heading, action surface, contrast, touch target, focus order, and 200 percent scaling`() {
+        val kotlinRoot = locateKotlinMainRoot()
+        val uiRoot = File(kotlinRoot, "com/apkup/ui")
+
+        // #37 Heading & selectableGroup semantics
+        val mainSource = File(kotlinRoot, "com/apkup/ui/screen/MainScreen.kt").readText()
+        val dockStart = mainSource.indexOf("fun FloatingCapsuleDock(")
+        assertTrue("FloatingCapsuleDock must use selectableGroup()", mainSource.substring(dockStart, dockStart + 1200).contains(".selectableGroup()"))
+
+        val sourcePrioritySource = File(kotlinRoot, "com/apkup/ui/component/SourcePriorityComponents.kt").readText()
+        assertTrue("PinAppSourceBottomSheet must group PinSourceOptionRow with selectableGroup()", sourcePrioritySource.contains(".selectableGroup()"))
+
+        val appsSource = File(kotlinRoot, "com/apkup/ui/screen/AppsScreen.kt").readText()
+        val stickyStart = appsSource.indexOf("stickyHeader(key = \"header_\$initial\")")
+        assertTrue("AppsScreen stickyHeader must mergeDescendants = true with heading()", appsSource.substring(stickyStart, stickyStart + 600).contains("semantics(mergeDescendants = true)"))
+
+        // #39 ApkUpActionSurface + clickableButton
+        val designSource = File(kotlinRoot, "com/apkup/ui/component/DesignComponents.kt").readText()
+        assertTrue("DesignComponents.kt must define ApkUpActionSurface with Role.Button", designSource.contains("fun ApkUpActionSurface(") && designSource.contains("role = Role.Button"))
+        val modifierSource = File(kotlinRoot, "com/apkup/ui/component/Modifier.kt").readText()
+        assertTrue("Modifier.kt must define clickableButton", modifierSource.contains("fun Modifier.clickableButton("))
+        val actionSurfaceCount = uiRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && it.name != "DesignComponents.kt" }
+            .sumOf { Regex("""(?<![A-Za-z0-9_])ApkUpActionSurface\s*\(""").findAll(it.readText()).count() }
+        assertTrue("Expected at least 20 ApkUpActionSurface usages across com/apkup/ui, found $actionSurfaceCount", actionSurfaceCount >= 20)
+
+        // #40 AccessibilitySemantics helpers
+        val a11ySemFile = File(kotlinRoot, "com/apkup/ui/component/AccessibilitySemantics.kt")
+        assertTrue("AccessibilitySemantics.kt must exist", a11ySemFile.isFile)
+        val a11ySemSource = a11ySemFile.readText()
+        assertTrue("AccessibilitySemantics.kt must expose expandableTriggerSemantics", a11ySemSource.contains("fun Modifier.expandableTriggerSemantics("))
+        assertTrue("AccessibilitySemantics.kt must expose triStateFilterGroup", a11ySemSource.contains("fun Modifier.triStateFilterGroup("))
+        assertTrue("AccessibilitySemantics.kt must expose consumeTapsWithoutSemantics", a11ySemSource.contains("fun Modifier.consumeTapsWithoutSemantics("))
+        assertTrue("AppsScreen must use triStateFilterGroup on expandable source filter groups", appsSource.contains(".triStateFilterGroup("))
+
+        // #41 No hardcoded Color(0x...) in main interactive UI screens/trays
+        for (relPath in listOf(
+            "com/apkup/ui/screen/SettingsScreen.kt",
+            "com/apkup/ui/screen/UpdatesScreen.kt",
+            "com/apkup/ui/screen/AppsScreen.kt",
+            "com/apkup/ui/component/SourcePriorityComponents.kt",
+            "com/apkup/ui/component/MultiSourceScanTray.kt"
+        )) {
+            val content = stripKotlinCommentsPreservingNewlines(File(kotlinRoot, relPath).readText())
+            assertFalse("$relPath must not contain hardcoded Color(0x...) literals", content.contains("Color(0x"))
+        }
+
+        // #42 Touch targets >= 48dp
+        val updatesSource = File(kotlinRoot, "com/apkup/ui/screen/UpdatesScreen.kt").readText()
+        assertFalse("UpdatesScreen FilterChip must not clamp height to 32.dp", updatesSource.contains("Modifier.height(32.dp)"))
+        val installPermSource = File(kotlinRoot, "com/apkup/ui/component/InstallPermissionDialog.kt").readText()
+        assertFalse("InstallPermissionDialog must not clamp button height to 44.dp", installPermSource.contains(".height(44.dp)") || installPermSource.contains("min = 44.dp"))
+
+        // #43 CollapsibleScrollHeader focus/a11y exclusion + MainScreen traversal groups
+        val headerSource = File(kotlinRoot, "com/apkup/ui/component/CollapsibleScrollHeader.kt").readText()
+        assertTrue("CollapsibleScrollHeader must exclude fully collapsed header from focus", headerSource.contains("canFocus = false") && headerSource.contains("cancelFocusChange()"))
+        assertTrue("CollapsibleScrollHeader must hide fully collapsed header from accessibility", headerSource.contains("hideFromAccessibility()"))
+        assertTrue("MainScreen must declare isTraversalGroup and traversalIndex", mainSource.contains("isTraversalGroup = true") && mainSource.contains("traversalIndex ="))
+
+        // #44 200% font scale: isLargeFontScale, scrollable ApkUpAlertDialog, no AutoResizeText in Changelog/Settings/Apps
+        val themeSource = File(kotlinRoot, "com/apkup/ui/theme/Theme.kt").readText()
+        assertTrue("Theme.kt must expose ApkUpTheme.isLargeFontScale", themeSource.contains("val isLargeFontScale: Boolean"))
+        assertTrue("ApkUpAlertDialog must default scrollableText = true", designSource.contains("scrollableText: Boolean = true"))
+        for (relPath in listOf(
+            "com/apkup/ui/component/ChangelogBottomSheet.kt",
+            "com/apkup/ui/component/Settings.kt",
+            "com/apkup/ui/screen/AppsScreen.kt"
+        )) {
+            val content = stripKotlinCommentsPreservingNewlines(File(kotlinRoot, relPath).readText())
+            assertFalse("$relPath must not shrink text with AutoResizeText(", content.contains("AutoResizeText("))
+        }
     }
 }

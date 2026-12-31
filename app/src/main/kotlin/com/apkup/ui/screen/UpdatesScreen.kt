@@ -151,6 +151,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -216,13 +218,16 @@ import com.apkup.data.ui.hasPotentialSignatureConflict
 import com.apkup.data.ui.resolveJumpToErrorAction
 import com.apkup.repository.RepoMappingManager
 import com.apkup.service.DownloadTaskState
+import com.apkup.ui.component.ApkUpActionSurface
 import com.apkup.ui.component.ApkUpAlertDialog
+import com.apkup.ui.component.ApkUpBasicAlertDialog
 import com.apkup.ui.component.ApkUpDialog
 import com.apkup.ui.component.ApkUpModalBottomSheet
 import com.apkup.ui.component.DialogTitle
 import com.apkup.ui.component.ModalSheetHeader
 import com.apkup.ui.component.ApkUpSearchField
 import com.apkup.ui.component.ApkUpSearchFieldVariant
+import com.apkup.ui.component.consumeTapsWithoutSemantics
 import com.apkup.ui.component.AppEmptyState
 import com.apkup.ui.component.GrandFestivalEmptyState
 import com.apkup.ui.component.InstallFailureDetailsSheet
@@ -461,14 +466,20 @@ fun UpdatesTopBar(
 	onSortOrderChange: ((UpdatesSortOrder) -> Unit)? = null
 ) {
 	if (selectedCount > 0) {
+		val selectionBarFocusRequester = remember { FocusRequester() }
+		LaunchedEffect(selectedCount > 0) {
+			runCatching { selectionBarFocusRequester.requestFocus() }
+		}
 		TopAppBar(
+			modifier = Modifier.focusRequester(selectionBarFocusRequester),
 			title = {
 				Text(
 					text = stringResource(R.string.updates_selected_count, selectedCount),
 					style = MaterialTheme.typography.titleLarge,
 					fontWeight = FontWeight.Bold,
 					maxLines = 1,
-					overflow = TextOverflow.Ellipsis
+					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier.semantics { heading() }
 				)
 			},
 			colors = TopAppBarDefaults.topAppBarColors(
@@ -1187,14 +1198,14 @@ fun UpdatesScreenSuccess(
 				exit = if (ApkUpTheme.isReducedMotion) androidx.compose.animation.ExitTransition.None else fadeOut() + shrinkVertically()
 			) {
 				val failedHighContrast = ApkUpTheme.isHighContrast
-				Surface(
+				ApkUpActionSurface(
 					onClick = { showFailureSheet = true },
 					modifier = Modifier
 						.fillMaxWidth()
 						.padding(horizontal = 16.dp, vertical = 6.dp)
 						.semantics { liveRegion = LiveRegionMode.Polite },
 					shape = RoundedCornerShape(20.dp),
-					color = if (failedHighContrast) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
+					color = MaterialTheme.colorScheme.errorContainer,
 					border = BorderStroke(
 						if (failedHighContrast) 1.5.dp else 1.dp,
 						if (failedHighContrast) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
@@ -1318,7 +1329,7 @@ fun UpdatesScreenSuccess(
 				isGerman = isGerman,
 				fdroidRepoNames = fdroidRepoNames
 			)
-			Surface(
+			ApkUpActionSurface(
 				onClick = { handler.openSafeHttpsUri(wikiUrl) },
 				color = MaterialTheme.colorScheme.errorContainer,
 				shape = RoundedCornerShape(24.dp),
@@ -1414,7 +1425,7 @@ fun UpdatesScreenSuccess(
 				)
 				val canGoPrevious = page > 0
 				val canGoNext = page < errorEntries.lastIndex
-				Surface(
+				ApkUpActionSurface(
 					onClick = { handler.openSafeHttpsUri(wikiUrl) },
 					color = MaterialTheme.colorScheme.errorContainer,
 					shape = RoundedCornerShape(24.dp),
@@ -1626,7 +1637,7 @@ fun UpdatesScreenSuccess(
 			.navigationBarsPadding()
 			.padding(bottom = 96.dp)
 	) {
-		Surface(
+		ApkUpActionSurface(
 			onClick = {
 				when (val action = resolveJumpToErrorAction(failedUpdates, displayedUpdates)) {
 					is JumpToErrorAction.ScrollAndOpenSingle -> {
@@ -1889,8 +1900,9 @@ fun UpdatesScreenSuccess(
 			}
 		}.joinToString("\n\n")
 
-		androidx.compose.material3.BasicAlertDialog(
-			onDismissRequest = { viewModel.dismissPlayIntegrityGuard() }
+		ApkUpBasicAlertDialog(
+			onDismissRequest = { viewModel.dismissPlayIntegrityGuard() },
+			paneTitle = titleText
 		) {
 			Surface(
 				shape = MaterialTheme.shapes.extraLarge,
@@ -2116,7 +2128,13 @@ fun UpdatesScreenSuccess(
 			}
 			if (safety.isLowStorage && safety.freeStorageBytes != null) {
 				val freeMb = (safety.freeStorageBytes / (1024L * 1024L)).toInt()
-				add(stringResource(R.string.batch_safety_low_storage, freeMb))
+				val reqBytes = safety.requiredStorageBytes
+				if (reqBytes != null) {
+					val reqMb = (reqBytes / (1024L * 1024L)).toInt()
+					add(stringResource(R.string.batch_safety_storage_required_detail, reqMb, freeMb))
+				} else {
+					add(stringResource(R.string.batch_safety_low_storage, freeMb))
+				}
 			}
 		}
 		ApkUpAlertDialog(
@@ -2131,10 +2149,20 @@ fun UpdatesScreenSuccess(
 				)
 			},
 			text = {
-				Text(
-					text = reasons.joinToString("\n\n"),
-					style = MaterialTheme.typography.bodyMedium
-				)
+				Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+					Text(
+						text = reasons.joinToString("\n\n"),
+						style = MaterialTheme.typography.bodyMedium
+					)
+					if (safety.isLowStorage) {
+						OutlinedButton(
+							onClick = { com.apkup.util.SessionInstaller.openStorageSettings(context) },
+							modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+						) {
+							Text(text = stringResource(R.string.batch_safety_open_storage_settings))
+						}
+					}
+				}
 			},
 			confirmButton = {
 				if (isAccessibleUi) {
@@ -2290,6 +2318,10 @@ private fun DockedUpdatesSearchBar(
 	onQueryChange: (String) -> Unit,
 	onClear: () -> Unit
 ) {
+	val searchFocusRequester = remember { FocusRequester() }
+	LaunchedEffect(Unit) {
+		runCatching { searchFocusRequester.requestFocus() }
+	}
 	ApkUpSearchField(
 		query = query,
 		onQueryChange = onQueryChange,
@@ -2299,6 +2331,7 @@ private fun DockedUpdatesSearchBar(
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(horizontal = 14.dp, vertical = 4.dp)
+			.focusRequester(searchFocusRequester)
 	)
 }
 
@@ -2455,7 +2488,7 @@ internal fun UpdatesHeroBanner(
 				parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 			}
 		}
-		Surface(
+		ApkUpActionSurface(
 			onClick = onOpenQueue,
 			modifier = Modifier
 				.fillMaxWidth()
@@ -3164,7 +3197,7 @@ private fun ActiveQueueBottomSheet(
 								}
 								Surface(
 									shape = CircleShape,
-									color = Color(0xFFE8F5E9)
+									color = ApkUpTheme.colors.successContainer
 								) {
 									Row(
 										modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -3174,14 +3207,14 @@ private fun ActiveQueueBottomSheet(
 										Icon(
 											imageVector = Icons.Filled.Check,
 											contentDescription = null,
-											tint = Color(0xFF2E7D32),
+											tint = ApkUpTheme.colors.onSuccessContainer,
 											modifier = Modifier.size(12.dp)
 										)
 										Text(
 											text = stringResource(R.string.queue_item_completed),
 											style = MaterialTheme.typography.labelSmall,
 											fontWeight = FontWeight.SemiBold,
-											color = Color(0xFF2E7D32)
+											color = ApkUpTheme.colors.onSuccessContainer
 										)
 									}
 								}
@@ -3203,12 +3236,13 @@ private fun UpdatesSourceFilterRow(
 	onSelectSource: (String?) -> Unit
 ) {
 	val isAccessibleUi = ApkUpTheme.isAccessibleUi
+	val isLargeText = isAccessibleUi || ApkUpTheme.isLargeFontScale
 	val chipsContent: @Composable () -> Unit = {
 		val allSelected = selectedSource == null
 		FilterChip(
 			selected = allSelected,
 			onClick = { onSelectSource(null) },
-			modifier = if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier.height(32.dp),
+			modifier = if (isLargeText) Modifier.heightIn(min = 48.dp) else Modifier,
 			label = {
 				Row(
 					verticalAlignment = Alignment.CenterVertically,
@@ -3270,7 +3304,7 @@ private fun UpdatesSourceFilterRow(
 				FilterChip(
 					selected = isSelected,
 					onClick = { onSelectSource(if (isSelected) null else source.name) },
-					modifier = if (isAccessibleUi) Modifier.heightIn(min = 48.dp) else Modifier.height(32.dp),
+					modifier = if (isLargeText) Modifier.heightIn(min = 48.dp) else Modifier,
 					label = {
 						Row(
 							verticalAlignment = Alignment.CenterVertically,
@@ -3402,8 +3436,9 @@ private fun LastCheckedStatusBanner(
 			}
 		}
 		if (historyCount > 0 && onOpenHistory != null) {
-			Surface(
+			ApkUpActionSurface(
 				onClick = onOpenHistory,
+				modifier = Modifier.minimumInteractiveComponentSize(),
 				shape = CircleShape,
 				color = MaterialTheme.colorScheme.secondaryContainer
 			) {
@@ -3809,26 +3844,22 @@ private fun sourceTrackerKey(source: Source): String? = when (source) {
 	else -> null
 }
 
-private fun computeSourceCooldownSeconds(
+private fun computeSourceCooldownTargetMillis(
 	source: Source,
-	healthEntries: Map<String, com.apkup.util.SourceHealthEntry>,
-	nowMillis: Long
-): Int {
-	val trackerKey = sourceTrackerKey(source) ?: return 0
-	val trackedEntry = healthEntries[trackerKey] ?: return 0
-	val cooldownSec = trackedEntry.remainingCooldownSeconds(nowMillis).toInt()
-	val resetSec = if (trackedEntry.rateLimitRemaining == 0) {
-		trackedEntry.remainingRateLimitResetSeconds(nowMillis).toInt()
-	} else 0
-	return maxOf(cooldownSec, resetSec)
+	healthEntries: Map<String, com.apkup.util.SourceHealthEntry>
+): Long {
+	val trackerKey = sourceTrackerKey(source) ?: return 0L
+	val trackedEntry = healthEntries[trackerKey] ?: return 0L
+	return trackedEntry.activeCountdownTargetMillis()
 }
 
 @Composable
 private fun SourceIconWithCooldown(
 	source: Source,
-	remainingSeconds: Int = 0,
+	cooldownTargetMillis: Long = 0L,
 	modifier: Modifier = Modifier
 ) {
+	val remainingSeconds = com.apkup.ui.component.rememberCountdownRemainingSeconds(cooldownTargetMillis).toInt()
 	val maxWindowSeconds = if (source == ApkMirrorSource) 600f else 3600f
 	val ringColor = MaterialTheme.colorScheme.primary
 	val ringModifier = if (remainingSeconds > 0) {
@@ -3929,13 +3960,6 @@ private fun UpdatesList(
 			forceAccessibleSingleColumn = isAccessibleList
 		)
 		val healthEntries by SourceHealthTracker.entriesFlow.collectAsStateWithLifecycle()
-		val anySourceCooldownActive = remember(healthEntries) {
-			healthEntries.values.any { entry ->
-				entry.isCooldownActive() ||
-					(entry.rateLimitRemaining == 0 && entry.remainingRateLimitResetSeconds() > 0L)
-			}
-		}
-		val sharedClockMillis = com.apkup.ui.component.rememberLiveClockMillis(highFrequency = anySourceCooldownActive)
 		val listContext = LocalContext.current
 		LazyVerticalGrid(
 			columns = GridCells.Fixed(columns),
@@ -3956,7 +3980,7 @@ private fun UpdatesList(
 				contentType = { _, _ -> "update_card" }
 			) { index, update ->
 				val context = listContext
-				val cooldownSeconds = computeSourceCooldownSeconds(update.source, healthEntries, sharedClockMillis)
+				val cooldownTargetMillis = computeSourceCooldownTargetMillis(update.source, healthEntries)
 				val liveTask = activeTasksMap[update.id]
 					?: activeTasksMap.values.firstOrNull { it.packageName == update.packageName }
 				val isCachedReady = update.id in readyUpdateIds || update.alternativeUpdates.any { it.id in readyUpdateIds }
@@ -4010,7 +4034,7 @@ private fun UpdatesList(
 					UpdateCard(
 						update = update,
 						liveTask = liveTask,
-						cooldownRemainingSeconds = cooldownSeconds,
+						cooldownTargetMillis = cooldownTargetMillis,
 						isCachedReady = isCachedReady,
 						isFailed = isFailed,
 						isFailureHighlighted = isFailureHighlighted,
@@ -4261,7 +4285,7 @@ internal fun buildUpdateCardMenuActions(
 internal fun UpdateCard(
 	update: AppUpdate,
 	liveTask: DownloadTaskState? = null,
-	cooldownRemainingSeconds: Int = 0,
+	cooldownTargetMillis: Long = 0L,
 	isCachedReady: Boolean = false,
 	isFailed: Boolean = false,
 	isFailureHighlighted: Boolean = false,
@@ -4532,7 +4556,7 @@ internal fun UpdateCard(
 									verticalAlignment = Alignment.CenterVertically,
 									horizontalArrangement = Arrangement.spacedBy(4.dp)
 								) {
-									SourceIconWithCooldown(source = card.source, remainingSeconds = cooldownRemainingSeconds)
+									SourceIconWithCooldown(source = card.source, cooldownTargetMillis = cooldownTargetMillis)
 									Text(
 										text = sourceName,
 										style = if (isAccessibleUi) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
@@ -5321,8 +5345,9 @@ internal fun UpdateDetailsSheetContent(
 		}
 
 		if (showSignatureWarning) {
-			Surface(
+			ApkUpActionSurface(
 				onClick = onOpenSignatureWiki,
+				modifier = Modifier.heightIn(min = 48.dp),
 				shape = RoundedCornerShape(14.dp),
 				color = MaterialTheme.colorScheme.tertiaryContainer
 			) {
@@ -5736,11 +5761,7 @@ private fun UpdateDetailsSheet(
 			Box(
 				modifier = Modifier
 					.fillMaxSize()
-					.clickable(
-						interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-						indication = null,
-						onClick = onDismiss
-					)
+					.consumeTapsWithoutSemantics(onTap = onDismiss)
 					.padding(16.dp),
 				contentAlignment = Alignment.CenterEnd
 			) {
@@ -5758,11 +5779,7 @@ private fun UpdateDetailsSheet(
 						shadowElevation = 12.dp,
 						modifier = Modifier
 							.width(420.dp)
-							.clickable(
-								interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-								indication = null,
-								onClick = {}
-							)
+							.consumeTapsWithoutSemantics()
 					) {
 						sheetBody()
 					}

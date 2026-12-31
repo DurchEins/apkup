@@ -262,6 +262,7 @@ class PerformanceHardeningTest {
         val activeRequests = AtomicInteger(0)
         val maxConcurrent = AtomicInteger(0)
         val requestsPerSlug = ConcurrentHashMap<String, AtomicInteger>()
+        val concurrencyBarrier = com.apkup.testutil.ConcurrencyBarrier(parties = 2)
 
         val client = OkHttpClient.Builder()
             .addInterceptor(Interceptor { chain ->
@@ -269,7 +270,7 @@ class PerformanceHardeningTest {
                 val cur = activeRequests.incrementAndGet()
                 maxConcurrent.updateAndGet { prev -> maxOf(prev, cur) }
                 try {
-                    Thread.sleep(35L)
+                    concurrencyBarrier.arriveAndOverlap()
                     val slug = url.substringAfter("/repos/").substringBefore("/releases")
                     requestsPerSlug.computeIfAbsent(slug) { AtomicInteger(0) }.incrementAndGet()
                     if (slug == "org/app4") {
@@ -362,6 +363,8 @@ class PerformanceHardeningTest {
         val glMax = AtomicInteger(0)
         val cbActive = AtomicInteger(0)
         val cbMax = AtomicInteger(0)
+        val glBarrier = com.apkup.testutil.ConcurrencyBarrier(parties = 2)
+        val cbBarrier = com.apkup.testutil.ConcurrencyBarrier(parties = 2)
 
         val client = OkHttpClient.Builder()
             .addInterceptor(Interceptor { chain ->
@@ -372,7 +375,7 @@ class PerformanceHardeningTest {
                 val cur = active.incrementAndGet()
                 max.updateAndGet { prev -> maxOf(prev, cur) }
                 try {
-                    Thread.sleep(35L)
+                    if (isGitLab) glBarrier.arriveAndOverlap() else cbBarrier.arriveAndOverlap()
                     if (url.contains("app3") || url.contains("cb3")) {
                         return@Interceptor Response.Builder()
                             .request(chain.request())

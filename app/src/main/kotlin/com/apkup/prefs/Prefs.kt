@@ -1149,16 +1149,26 @@ class Prefs(
     }
 
     fun addWatchedApp(entry: WatchedAppEntry) = synchronized(lock) {
-        val pkg = entry.packageName.trim()
-        if (!ApkIntegrityVerifier.isValidPackageName(pkg)) return@synchronized
-        val normalizedEntry = entry.copy(
-            packageName = pkg,
-            appName = entry.appName.trim().take(200).ifBlank { pkg },
-            seenVersion = entry.seenVersion.trim().take(100)
-        )
-        val updated = readWatchedAppsSafe()
-            .filterNot { it.packageName.equals(pkg, ignoreCase = true) } + normalizedEntry
-        writeWatchedApps(updated)
+        addWatchedAppsBatch(listOf(entry))
+    }
+
+    fun addWatchedAppsBatch(entries: Collection<WatchedAppEntry>): Int = synchronized(lock) {
+        if (entries.isEmpty()) return@synchronized 0
+        val normalizedByLower = LinkedHashMap<String, WatchedAppEntry>()
+        for (entry in entries) {
+            val pkg = entry.packageName.trim()
+            if (!ApkIntegrityVerifier.isValidPackageName(pkg)) continue
+            normalizedByLower[pkg.lowercase()] = entry.copy(
+                packageName = pkg,
+                appName = entry.appName.trim().take(200).ifBlank { pkg },
+                seenVersion = entry.seenVersion.trim().take(100)
+            )
+        }
+        if (normalizedByLower.isEmpty()) return@synchronized 0
+        val existingFiltered = readWatchedAppsSafe()
+            .filterNot { it.packageName.trim().lowercase() in normalizedByLower }
+        writeWatchedApps(existingFiltered + normalizedByLower.values)
+        normalizedByLower.size
     }
 
     fun removeWatchedApp(packageName: String) = synchronized(lock) {
@@ -1344,18 +1354,32 @@ class Prefs(
     }
 
     fun setAppPreReleaseOverride(packageName: String, overrideMode: String?) = synchronized(lock) {
-        val pkg = packageName.trim()
-        if (pkg.isBlank()) return@synchronized
+        setAppPreReleaseOverridesBatch(mapOf(packageName to overrideMode))
+    }
+
+    fun setAppPreReleaseOverridesBatch(updates: Map<String, String?>) = synchronized(lock) {
+        if (updates.isEmpty()) return@synchronized
         val current = readAppPreReleaseOverridesSafe().toMutableMap()
-        val normalized = overrideMode?.trim().orEmpty()
-        if (normalized == com.apkup.data.ui.PreReleaseOverride.ALLOW ||
-            normalized == com.apkup.data.ui.PreReleaseOverride.BLOCK
-        ) {
-            current[pkg] = normalized
-        } else {
-            current.remove(pkg)
+        var changed = false
+        for ((rawPkg, overrideMode) in updates) {
+            val pkg = rawPkg.trim()
+            if (pkg.isBlank()) continue
+            val normalized = overrideMode?.trim().orEmpty()
+            if (normalized == com.apkup.data.ui.PreReleaseOverride.ALLOW ||
+                normalized == com.apkup.data.ui.PreReleaseOverride.BLOCK
+            ) {
+                if (current.put(pkg, normalized) != normalized) {
+                    changed = true
+                }
+            } else {
+                if (current.remove(pkg) != null) {
+                    changed = true
+                }
+            }
         }
-        appPreReleaseOverrides.put(current)
+        if (changed) {
+            appPreReleaseOverrides.put(current)
+        }
     }
 
     fun shouldAllowPreReleases(packageName: String): Boolean {
@@ -1450,24 +1474,38 @@ class Prefs(
         return cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
     }
 
-    fun markVersionIncompatible(packageName: String, versionCode: Long) = synchronized(lock) {
+    private fun buildIncompatibleKey(packageName: String, versionCode: Long, versionName: String = ""): String? {
         val pkg = packageName.trim()
-        if (pkg.isBlank() || versionCode <= 0L) return@synchronized
-        val key = "$pkg:$versionCode"
+        if (pkg.isBlank()) return null
+        if (versionCode > 0L) return "$pkg:$versionCode"
+        val cleanVer = versionName.trim()
+        if (cleanVer.isBlank()) return null
+        return "$pkg:v:$cleanVer"
+    }
+
+    @JvmOverloads
+    fun markVersionIncompatible(packageName: String, versionCode: Long, versionName: String = "") = synchronized(lock) {
+        val key = buildIncompatibleKey(packageName, versionCode, versionName) ?: return@synchronized
         val current = runCatching { incompatibleVersionKeys.get() }.getOrDefault(emptyList())
         if (key !in current) {
             incompatibleVersionKeys.put((current + key).takeLast(200))
         }
     }
 
-    fun clearIncompatibleVersion(packageName: String, versionCode: Long) {
-        if (!isVersionMarkedIncompatible(packageName, versionCode)) return
+    @JvmOverloads
+    fun clearIncompatibleVersion(packageName: String, versionCode: Long, versionName: String = "") {
+        if (!isVersionMarkedIncompatible(packageName, versionCode, versionName)) return
         synchronized(lock) {
             val pkg = packageName.trim()
-            if (pkg.isBlank() || versionCode <= 0L) return@synchronized
-            val key = "$pkg:$versionCode"
+            if (pkg.isBlank()) return@synchronized
+            val keysToRemove = buildSet {
+                if (versionCode > 0L) add("$pkg:$versionCode")
+                val cleanVer = versionName.trim()
+                if (cleanVer.isNotBlank()) add("$pkg:v:$cleanVer")
+            }
+            if (keysToRemove.isEmpty()) return@synchronized
             val current = runCatching { incompatibleVersionKeys.get() }.getOrDefault(emptyList())
-            val updated = current.filterNot { it == key }
+            val updated = current.filterNot { it in keysToRemove }
             if (updated.size != current.size) {
                 incompatibleVersionKeys.put(updated)
             }
@@ -1499,16 +1537,20 @@ class Prefs(
         pendingExternalUpdates.put(entries.filter { (pkg, entry) -> pkg.isNotBlank() && entry.packageName.isNotBlank() })
     }
 
-    fun isVersionMarkedIncompatible(packageName: String, versionCode: Long): Boolean {
+    @JvmOverloads
+    fun isVersionMarkedIncompatible(packageName: String, versionCode: Long, versionName: String = ""): Boolean {
         val pkg = packageName.trim()
-        if (pkg.isBlank() || versionCode <= 0L) return false
+        if (pkg.isBlank()) return false
+        val codeKey = if (versionCode > 0L) "$pkg:$versionCode" else null
+        val versionKey = versionName.trim().takeIf { it.isNotBlank() }?.let { "$pkg:v:$it" }
+        if (codeKey == null && versionKey == null) return false
         val keySet = cachedIncompatibleVersionKeySet ?: synchronized(lock) {
             cachedIncompatibleVersionKeySet ?: runCatching { incompatibleVersionKeys.get() }
                 .getOrDefault(emptyList())
                 .toHashSet()
                 .also { cachedIncompatibleVersionKeySet = it }
         }
-        return "$pkg:$versionCode" in keySet
+        return (codeKey != null && codeKey in keySet) || (versionKey != null && versionKey in keySet)
     }
 
     fun readPersistedUpdateFailuresSafe(

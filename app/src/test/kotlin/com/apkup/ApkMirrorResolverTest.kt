@@ -1938,4 +1938,327 @@ class ApkMirrorResolverTest {
         )
         com.apkup.util.SourceHealthTracker.clear()
     }
+
+    // =========================================================================
+    // 10. CLUSTER A REGRESSION TESTS (#3, #7, #12)
+    // =========================================================================
+
+    @Test
+    fun testStep1CloudflareBypassReleasePageHopsToVariantAndSetsStep2Referer() = runBlocking {
+        val releaseUrl = "https://www.apkmirror.com/apk/vendor/app/app-1-0-release/"
+        val variantPath = "/apk/vendor/app/app-1-0-release/app-1-0-arm64-android-apk-download/"
+        val variantUrl = "https://www.apkmirror.com$variantPath"
+        val intermediatePath = "${variantPath}download/?key=hop123"
+        val intermediateUrl = "https://www.apkmirror.com$intermediatePath"
+        val expectedCdnUrl = "https://download.apkmirror.com/secure/2026/app-1.0.apk"
+
+        val releaseHtml = """
+            <div class="variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="$variantPath">1001</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10.0+</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+            </div>
+        """.trimIndent()
+        val variantHtml = """
+            <a class="btn downloadButton" href="$intermediatePath">Download APK</a>
+        """.trimIndent()
+
+        var observedStep2Referer: String? = null
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == releaseUrl -> createCloudflare403Response(req)
+                url == variantUrl -> createHtmlResponse(req, 200, variantHtml)
+                url == intermediateUrl -> {
+                    observedStep2Referer = req.header("Referer")
+                    createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                }
+                url.contains("download.php") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", expectedCdnUrl)
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+                else -> error("Unexpected request: $url")
+            }
+        }.build()
+
+        val bypass = FakeCloudflareBypass(htmlByUrl = mutableMapOf(releaseUrl to releaseHtml))
+        val resolver = ApkMirrorResolver(
+            client = client,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = bypass,
+            supportedAbis = listOf("arm64-v8a"),
+            deviceArchitecture = "arm64-v8a",
+            deviceApi = 34
+        )
+
+        val result = resolver.resolveDirectDownload(releaseUrl, packageName = "com.vendor.app")
+        assertTrue("Expected Success after release-page CF bypass hop, got $result", result is ApkMirrorResolutionResult.Success)
+        assertEquals(expectedCdnUrl, (result as ApkMirrorResolutionResult.Success).directUrl)
+        assertEquals(listOf(releaseUrl), bypass.solvedUrls)
+        assertEquals("Step 2 Referer must be the hopped variant URL", variantUrl, observedStep2Referer)
+    }
+
+    @Test
+    fun testStep1CloudflareOnHoppedVariantTargetsBlockedVariantUrlForBypassAndRetry() = runBlocking {
+        val releaseUrl = "https://www.apkmirror.com/apk/vendor/app/app-2-0-release/"
+        val variantPath = "/apk/vendor/app/app-2-0-release/app-2-0-arm64-android-apk-download/"
+        val variantUrl = "https://www.apkmirror.com$variantPath"
+        val intermediatePath = "${variantPath}download/?key=hop456"
+        val intermediateUrl = "https://www.apkmirror.com$intermediatePath"
+        val expectedCdnUrl = "https://download.apkmirror.com/secure/2026/app-2.0.apk"
+
+        val releaseHtml = """
+            <div class="variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="$variantPath">2001</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+            </div>
+        """.trimIndent()
+        val variantHtml = """
+            <a class="btn downloadButton" href="$intermediatePath">Download APK</a>
+        """.trimIndent()
+
+        var releaseRequests = 0
+        var variantRequests = 0
+        var observedStep2Referer: String? = null
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url == releaseUrl -> {
+                    releaseRequests++
+                    createHtmlResponse(req, 200, releaseHtml)
+                }
+                url == variantUrl -> {
+                    variantRequests++
+                    if (variantRequests == 1) createCloudflare403Response(req)
+                    else createHtmlResponse(req, 200, variantHtml)
+                }
+                url == intermediateUrl -> {
+                    observedStep2Referer = req.header("Referer")
+                    createHtmlResponse(req, 200, ApkMirrorTestFixtures.INTERMEDIATE_PAGE_HTML)
+                }
+                url.contains("download.php") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", expectedCdnUrl)
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+                else -> error("Unexpected request: $url")
+            }
+        }.build()
+
+        // Empty htmlByUrl forces OkHttp retry after solve() -> retry MUST target variantUrl, not releaseUrl!
+        val bypass = FakeCloudflareBypass(htmlByUrl = mutableMapOf())
+        val resolver = ApkMirrorResolver(
+            client = client,
+            minDelayMs = 0L,
+            clock = { 10_000L },
+            delayFn = {},
+            cloudflareBypass = bypass,
+            supportedAbis = listOf("arm64-v8a"),
+            deviceArchitecture = "arm64-v8a",
+            deviceApi = 34
+        )
+
+        val result = resolver.resolveDirectDownload(releaseUrl, packageName = "com.vendor.app")
+        assertTrue("Expected Success after hopped variant CF bypass + retry, got $result", result is ApkMirrorResolutionResult.Success)
+        assertEquals("Bypass must target hopped variantUrl, not original releaseUrl", listOf(variantUrl), bypass.solvedUrls)
+        assertEquals("Release page must only be requested once", 1, releaseRequests)
+        assertEquals("Hopped variant page must be retried over OkHttp", 2, variantRequests)
+        assertEquals("Step 2 Referer must be the hopped variant URL", variantUrl, observedStep2Referer)
+    }
+
+    @Test
+    fun testExtractVariantPageHrefPrioritizesNativeAbiOverStandaloneAndScoresDpi() {
+        // Native arm64-v8a bundle must beat 32-bit armeabi-v7a standalone APK on arm64-v8a device
+        val abiVsStandaloneHtml = """
+            <div class="variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-armeabi-android-apk-download/">101</a></div>
+                <div class="table-cell">armeabi-v7a</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-arm64-bundle-download/">102</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+            </div>
+        """.trimIndent()
+        assertEquals(
+            "/apk/vendor/app/app-1-0-release/app-1-0-arm64-bundle-download/",
+            ApkMirrorResolver.extractVariantPageHref(
+                html = abiVsStandaloneHtml,
+                supportedAbis = listOf("arm64-v8a", "armeabi-v7a"),
+                deviceArchitecture = "arm64-v8a",
+                deviceApi = 34,
+                deviceDpi = 480
+            )
+        )
+
+        // Exact DPI match (480dpi) beats nodpi and mismatched 240dpi for identical ABI
+        val dpiHtml = """
+            <div class="variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-240dpi-android-apk-download/">201</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">240dpi</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-nodpi-android-apk-download/">202</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-480dpi-android-apk-download/">203</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">480dpi</div>
+              </div>
+            </div>
+        """.trimIndent()
+        assertEquals(
+            "/apk/vendor/app/app-1-0-release/app-1-0-480dpi-android-apk-download/",
+            ApkMirrorResolver.extractVariantPageHref(
+                html = dpiHtml,
+                supportedAbis = listOf("arm64-v8a"),
+                deviceArchitecture = "arm64-v8a",
+                deviceApi = 34,
+                deviceDpi = 480
+            )
+        )
+    }
+
+    @Test
+    fun testExtractVariantPageHrefFiltersWearTvAutomotiveButNeverAndroidAuto() {
+        val mixedPlatformHtml = """
+            <div class="variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-wear-os-android-apk-download/">301 Wear OS</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10+</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-tv-android-apk-download/">302 Android TV</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10+</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-automotive-android-apk-download/">303 Android Automotive</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10+</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-phone-android-apk-download/">304</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10+</div>
+              </div>
+            </div>
+        """.trimIndent()
+        assertEquals(
+            "/apk/vendor/app/app-1-0-release/app-1-0-phone-android-apk-download/",
+            ApkMirrorResolver.extractVariantPageHref(
+                html = mixedPlatformHtml,
+                supportedAbis = listOf("arm64-v8a"),
+                deviceArchitecture = "arm64-v8a",
+                deviceApi = 34
+            )
+        )
+
+        // Android Auto phone app (com.google.android.projection.gearhead) MUST NOT be filtered out!
+        val androidAutoHtml = """
+            <div class="variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/google-inc/android-auto/android-auto-13-0-release/android-auto-13-0-android-apk-download/">Android Auto 13.0</a></div>
+                <div class="table-cell">Android Auto</div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10.0+ (Q, API 29)</div>
+                <div class="table-cell">nodpi</div>
+              </div>
+            </div>
+        """.trimIndent()
+        assertEquals(
+            "/apk/google-inc/android-auto/android-auto-13-0-release/android-auto-13-0-android-apk-download/",
+            ApkMirrorResolver.extractVariantPageHref(
+                html = androidAutoHtml,
+                supportedAbis = listOf("arm64-v8a"),
+                deviceArchitecture = "arm64-v8a",
+                deviceApi = 34,
+                packageName = "com.google.android.projection.gearhead"
+            )
+        )
+    }
+
+    @Test
+    fun testExtractVariantPageHrefFailsClosedOnUnparseableMinApiCellAndParsesModernLabels() {
+        // Modern Android 10.0+ and parenthesized API 34 labels are parsed accurately
+        val modernApiHtml = """
+            <div class="variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-api35-android-apk-download/">401</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 15+ (API 35)</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-unparseable-android-apk-download/">402</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 14.1+</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-api29-android-apk-download/">403</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10.0+</div>
+              </div>
+            </div>
+        """.trimIndent()
+        assertEquals(
+            "/apk/vendor/app/app-1-0-release/app-1-0-api29-android-apk-download/",
+            ApkMirrorResolver.extractVariantPageHref(
+                html = modernApiHtml,
+                supportedAbis = listOf("arm64-v8a"),
+                deviceArchitecture = "arm64-v8a",
+                deviceApi = 34
+            )
+        )
+
+        // When only an unparseable minApi cell exists, must fail closed (return null)
+        val onlyUnparseableHtml = """
+            <div class="variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-bad-android-apk-download/">404</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 14.1+</div>
+              </div>
+            </div>
+        """.trimIndent()
+        assertNull(
+            "Unparseable Android X.Y+ minApi cell must fail closed",
+            ApkMirrorResolver.extractVariantPageHref(
+                html = onlyUnparseableHtml,
+                supportedAbis = listOf("arm64-v8a"),
+                deviceArchitecture = "arm64-v8a",
+                deviceApi = 36
+            )
+        )
+    }
 }

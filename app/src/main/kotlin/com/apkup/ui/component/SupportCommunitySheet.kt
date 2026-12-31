@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -280,8 +281,9 @@ fun SupportCommunityBottomSheet(
 					verticalArrangement = Arrangement.spacedBy(8.dp)
 				) {
 					communityPlatforms.forEach { platform ->
-						Surface(
+						ApkUpActionSurface(
 							onClick = { openUrl(platform.url) },
+							modifier = Modifier.heightIn(min = 48.dp),
 							shape = RoundedCornerShape(10.dp),
 							color = MaterialTheme.colorScheme.surfaceContainerHigh,
 							border = BorderStroke(
@@ -311,7 +313,7 @@ fun SupportCommunityBottomSheet(
 								Icon(
 									painter = painterResource(R.drawable.ic_open_in_new),
 									contentDescription = null,
-									tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+									tint = MaterialTheme.colorScheme.onSurfaceVariant,
 									modifier = Modifier.size(12.dp)
 								)
 							}
@@ -330,9 +332,9 @@ private fun SupportDonationCard(
 	modifier: Modifier = Modifier,
 	onClick: () -> Unit
 ) {
-	Surface(
+	ApkUpActionSurface(
 		onClick = onClick,
-		modifier = modifier,
+		modifier = modifier.heightIn(min = 48.dp),
 		shape = RoundedCornerShape(14.dp),
 		color = MaterialTheme.colorScheme.surfaceContainerHigh,
 		border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))

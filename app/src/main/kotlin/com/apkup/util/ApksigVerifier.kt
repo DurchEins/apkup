@@ -93,63 +93,114 @@ object ApksigVerifier {
         }
 
         if (!result.isVerified) {
-            val errorSummary = result.allErrors
-                .take(3)
-                .joinToString("; ") { it.toString() }
-                .ifBlank { "APK signature verification failed" }
-            throw ApkIntegrityException(
-                "Signature verification failed for '${apkFile.name}': $errorSummary",
-                ApkIntegrityException.Reason.SIGNATURE_MISMATCH
+            throw buildUnverifiedSignatureException(
+                apkFileName = apkFile.name,
+                errorStrings = result.allErrors.map { it.toString() }
             )
         }
 
+        return extractVerifiedApkSigners(
+            apkFileName = apkFile.name,
+            clampedSdk = clampedSdk,
+            isV31 = result.isVerifiedUsingV31Scheme,
+            v31Signers = result.v31SchemeSigners.map {
+                RawSchemeSigner(it.minSdkVersion, it.maxSdkVersion, it.certificate, it.signingCertificateLineage)
+            },
+            isV3 = result.isVerifiedUsingV3Scheme,
+            v3Signers = result.v3SchemeSigners.map {
+                RawSchemeSigner(it.minSdkVersion, it.maxSdkVersion, it.certificate, it.signingCertificateLineage)
+            },
+            isV2 = result.isVerifiedUsingV2Scheme,
+            v2Certs = result.v2SchemeSigners.mapNotNull { it.certificate },
+            isV1 = result.isVerifiedUsingV1Scheme,
+            v1Certs = result.v1SchemeSigners.mapNotNull { it.certificate },
+            fallbackSignerCerts = result.signerCertificates,
+            fallbackLineage = result.signingCertificateLineage
+        )
+    }
+
+    internal data class RawSchemeSigner(
+        val minSdkVersion: Int,
+        val maxSdkVersion: Int,
+        val certificate: X509Certificate?,
+        val signingCertificateLineage: SigningCertificateLineage?
+    )
+
+    internal fun buildUnverifiedSignatureException(
+        apkFileName: String,
+        errorStrings: List<String>
+    ): ApkIntegrityException {
+        val errorSummary = errorStrings
+            .take(3)
+            .joinToString("; ")
+            .ifBlank { "APK signature verification failed" }
+        return ApkIntegrityException(
+            "Signature verification failed for '$apkFileName': $errorSummary",
+            ApkIntegrityException.Reason.SIGNATURE_MISMATCH
+        )
+    }
+
+    internal fun extractVerifiedApkSigners(
+        apkFileName: String,
+        clampedSdk: Int,
+        isV31: Boolean,
+        v31Signers: List<RawSchemeSigner>,
+        isV3: Boolean,
+        v3Signers: List<RawSchemeSigner>,
+        isV2: Boolean,
+        v2Certs: List<X509Certificate>,
+        isV1: Boolean,
+        v1Certs: List<X509Certificate>,
+        fallbackSignerCerts: List<X509Certificate>?,
+        fallbackLineage: SigningCertificateLineage?
+    ): VerifiedApkSigners {
         val activeCerts: List<X509Certificate>
         val lineage: SigningCertificateLineage?
         val schemeUsed: String
 
         when {
-            result.isVerifiedUsingV31Scheme && result.v31SchemeSigners.isNotEmpty() -> {
+            isV31 && v31Signers.isNotEmpty() -> {
                 schemeUsed = "v3.1"
-                val matchingSigners = result.v31SchemeSigners.filter {
+                val matchingSigners = v31Signers.filter {
                     clampedSdk in it.minSdkVersion..it.maxSdkVersion
                 }
                 val matchingCerts = matchingSigners.mapNotNull { it.certificate }
                 activeCerts = matchingCerts.ifEmpty {
-                    result.signerCertificates?.takeIf { it.isNotEmpty() }
-                        ?: result.v31SchemeSigners.mapNotNull { it.certificate }
+                    fallbackSignerCerts?.takeIf { it.isNotEmpty() }
+                        ?: v31Signers.mapNotNull { it.certificate }
                 }
                 lineage = matchingSigners.firstNotNullOfOrNull { it.signingCertificateLineage }
-                    ?: result.v31SchemeSigners.firstNotNullOfOrNull { it.signingCertificateLineage }
-                    ?: result.signingCertificateLineage
+                    ?: v31Signers.firstNotNullOfOrNull { it.signingCertificateLineage }
+                    ?: fallbackLineage
             }
-            result.isVerifiedUsingV3Scheme && result.v3SchemeSigners.isNotEmpty() -> {
+            isV3 && v3Signers.isNotEmpty() -> {
                 schemeUsed = "v3"
-                val matchingSigners = result.v3SchemeSigners.filter {
+                val matchingSigners = v3Signers.filter {
                     clampedSdk in it.minSdkVersion..it.maxSdkVersion
                 }
                 val matchingCerts = matchingSigners.mapNotNull { it.certificate }
                 activeCerts = matchingCerts.ifEmpty {
-                    result.signerCertificates?.takeIf { it.isNotEmpty() }
-                        ?: result.v3SchemeSigners.mapNotNull { it.certificate }
+                    fallbackSignerCerts?.takeIf { it.isNotEmpty() }
+                        ?: v3Signers.mapNotNull { it.certificate }
                 }
                 lineage = matchingSigners.firstNotNullOfOrNull { it.signingCertificateLineage }
-                    ?: result.v3SchemeSigners.firstNotNullOfOrNull { it.signingCertificateLineage }
-                    ?: result.signingCertificateLineage
+                    ?: v3Signers.firstNotNullOfOrNull { it.signingCertificateLineage }
+                    ?: fallbackLineage
             }
-            result.isVerifiedUsingV2Scheme && result.v2SchemeSigners.isNotEmpty() -> {
+            isV2 && v2Certs.isNotEmpty() -> {
                 schemeUsed = "v2"
-                activeCerts = result.v2SchemeSigners.mapNotNull { it.certificate }
+                activeCerts = v2Certs
                 lineage = null
             }
-            result.isVerifiedUsingV1Scheme && result.v1SchemeSigners.isNotEmpty() -> {
+            isV1 && v1Certs.isNotEmpty() -> {
                 schemeUsed = "v1"
-                activeCerts = result.v1SchemeSigners.mapNotNull { it.certificate }
+                activeCerts = v1Certs
                 lineage = null
             }
             else -> {
                 schemeUsed = "unknown"
-                activeCerts = result.signerCertificates.orEmpty()
-                lineage = result.signingCertificateLineage
+                activeCerts = fallbackSignerCerts.orEmpty()
+                lineage = fallbackLineage
             }
         }
 
@@ -160,7 +211,7 @@ object ApksigVerifier {
 
         if (activeSha256.isEmpty()) {
             throw ApkIntegrityException(
-                "APK '${apkFile.name}' has no verified X.509 signing certificates",
+                "APK '$apkFileName' has no verified X.509 signing certificates",
                 ApkIntegrityException.Reason.SIGNATURE_MISMATCH
             )
         }

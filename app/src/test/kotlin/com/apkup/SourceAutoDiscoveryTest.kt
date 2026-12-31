@@ -1097,22 +1097,31 @@ class SourceAutoDiscoveryTest {
             )
 
             val parseCount = AtomicInteger(0)
+            val builderGate = com.apkup.testutil.SyncGate()
             val manager = SourceAutoDiscoveryManager(
                 okHttpClient = OkHttpClient(),
                 prefs = Prefs(InMemoryPrefsBackend())
             ).apply {
                 fdroidIndexBuilder = { dir ->
                     parseCount.incrementAndGet()
-                    Thread.sleep(80)
+                    builderGate.enterAndAwaitRelease(5_000L)
                     RepoDiscoveryEngine.buildFDroidPackageToRepoIndex(dir)
                 }
             }
 
-            val results = listOf("org.example.one", "org.example.two").map { pkg ->
-                async(Dispatchers.IO) {
-                    manager.discoverFromFDroidCache(pkg, tempDir)
-                }
-            }.awaitAll()
+            val firstDeferred = async(Dispatchers.IO) {
+                manager.discoverFromFDroidCache("org.example.one", tempDir)
+            }
+            assertTrue("First caller must enter fdroidIndexBuilder", builderGate.awaitEntered(5_000L))
+            val secondDispatched = CountDownLatch(1)
+            val secondDeferred = async(Dispatchers.IO) {
+                secondDispatched.countDown()
+                manager.discoverFromFDroidCache("org.example.two", tempDir)
+            }
+            assertTrue("Second caller must dispatch concurrently", secondDispatched.await(5, TimeUnit.SECONDS))
+            Thread.yield()
+            builderGate.release()
+            val results = awaitAll(firstDeferred, secondDeferred)
 
             assertEquals(1, parseCount.get())
             assertEquals("example/one", results[0].first().binding.repo)

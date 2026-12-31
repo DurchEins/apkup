@@ -362,4 +362,96 @@ class IzzyOnDroidV2Test {
         assertEquals(210L, betaWinner?.versionCode)
         assertEquals("2.1.0", betaWinner?.versionName)
     }
+
+    @Test
+    fun `V2 manifest maxSdkVersion is parsed directly and blocks incompatible legacy APKs with usesSdk fallback`() {
+        val signerHex = "11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff"
+        val json = """
+            {
+                "repo": {
+                    "timestamp": 1730761200000,
+                    "version": 20002,
+                    "name": { "en-US": "F-Droid V2 MaxSdk Test" },
+                    "address": "https://f-droid.org/repo"
+                },
+                "packages": {
+                    "com.example.maxsdk": {
+                        "metadata": { "name": { "en-US": "MaxSdk App" } },
+                        "versions": {
+                            "legacyTopLevel": {
+                                "added": 1730761200000,
+                                "file": {
+                                    "name": "/maxsdk_300.apk",
+                                    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                    "size": 1024
+                                },
+                                "manifest": {
+                                    "versionName": "3.0.0",
+                                    "versionCode": 300,
+                                    "maxSdkVersion": 34,
+                                    "usesSdk": { "minSdkVersion": 24, "targetSdkVersion": 34 },
+                                    "signer": { "sha256": ["$signerHex"] }
+                                }
+                            },
+                            "legacyNestedFallback": {
+                                "added": 1730761100000,
+                                "file": {
+                                    "name": "/maxsdk_250.apk",
+                                    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                                    "size": 1024
+                                },
+                                "manifest": {
+                                    "versionName": "2.5.0",
+                                    "versionCode": 250,
+                                    "usesSdk": { "minSdkVersion": 24, "targetSdkVersion": 34, "maxSdkVersion": 33 },
+                                    "signer": { "sha256": ["$signerHex"] }
+                                }
+                            },
+                            "modernCompatible": {
+                                "added": 1730761000000,
+                                "file": {
+                                    "name": "/maxsdk_200.apk",
+                                    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                                    "size": 1024
+                                },
+                                "manifest": {
+                                    "versionName": "2.0.0",
+                                    "versionCode": 200,
+                                    "usesSdk": { "minSdkVersion": 24, "targetSdkVersion": 35 },
+                                    "signer": { "sha256": ["$signerHex"] }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        """.trimIndent()
+
+        val converted = gson.fromJson(json, FDroidV2Index::class.java).toIzzyIndexResponse(Locale.US)
+        val versions = converted.packages["com.example.maxsdk"].orEmpty()
+        assertEquals(34, versions.single { it.versionCode == 300L }.maxSdkVersion)
+        assertEquals(33, versions.single { it.versionCode == 250L }.maxSdkVersion)
+        assertEquals(0, versions.single { it.versionCode == 200L }.maxSdkVersion)
+
+        val installed = com.apkup.data.ui.AppInstalled(
+            name = "MaxSdk App",
+            packageName = "com.example.maxsdk",
+            version = "1.0.0",
+            versionCode = 100L,
+            signatureSha256 = signerHex
+        )
+        val repo = IzzyOnDroidRepository(
+            okHttpClient = okhttp3.OkHttpClient(),
+            gson = gson,
+            prefs = com.apkup.prefs.Prefs(com.apkup.prefs.InMemoryPrefsBackend())
+        )
+
+        // On Android 15 (API 35): both v300 (maxSdk=34) and v250 (usesSdk.maxSdk=33) are excluded -> v200 wins
+        val api35Winner = repo.findBestPackage(installed, versions, supportedAbis = arrayOf("arm64-v8a"), currentSdk = 35)
+        assertEquals(200L, api35Winner?.versionCode)
+
+        // On Android 14 (API 34): v300 (maxSdk=34) is compatible and wins
+        val api34Winner = repo.findBestPackage(installed, versions, supportedAbis = arrayOf("arm64-v8a"), currentSdk = 34)
+        assertEquals(300L, api34Winner?.versionCode)
+    }
 }

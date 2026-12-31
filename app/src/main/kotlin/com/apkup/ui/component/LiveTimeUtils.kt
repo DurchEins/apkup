@@ -12,25 +12,48 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
 /**
- * Lifecycle-aware live clock that ticks every 1 second while an active countdown
- * ([highFrequency] = true) is visible, and drops to every 30 seconds otherwise.
- * Stops automatically when the UI is not in [Lifecycle.State.STARTED].
+ * Pure countdown calculation helper shared by leaf-scoped countdown composables and unit tests.
+ */
+fun remainingCountdownSeconds(
+    targetUntilMillis: Long,
+    nowMillis: Long = System.currentTimeMillis()
+): Long = if (targetUntilMillis > nowMillis) {
+    (targetUntilMillis - nowMillis + 999L) / 1_000L
+} else {
+    0L
+}
+
+/**
+ * Lifecycle-aware, self-stopping 1 Hz countdown scoped to a leaf composable.
+ * Does not launch any ticker coroutine when [targetUntilMillis] is <= 0 or already elapsed,
+ * and stops automatically as soon as the remaining seconds reach 0 or the UI leaves STARTED.
  */
 @Composable
-fun rememberLiveClockMillis(highFrequency: Boolean): Long {
+fun rememberCountdownRemainingSeconds(targetUntilMillis: Long): Long {
     val lifecycleOwner = LocalLifecycleOwner.current
-    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var remainingSeconds by remember(targetUntilMillis) {
+        mutableLongStateOf(remainingCountdownSeconds(targetUntilMillis))
+    }
 
-    LaunchedEffect(lifecycleOwner, highFrequency) {
+    LaunchedEffect(lifecycleOwner, targetUntilMillis) {
+        if (targetUntilMillis <= 0L) {
+            remainingSeconds = 0L
+            return@LaunchedEffect
+        }
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val intervalMs = if (highFrequency) 1_000L else 30_000L
             while (true) {
-                nowMillis = System.currentTimeMillis()
-                delay(intervalMs)
+                val now = System.currentTimeMillis()
+                val remaining = remainingCountdownSeconds(targetUntilMillis, now)
+                remainingSeconds = remaining
+                if (remaining <= 0L) break
+                val nextTickDelayMs = ((targetUntilMillis - now) % 1_000L).let { rem ->
+                    if (rem == 0L) 1_000L else rem
+                }.coerceIn(50L, 1_000L)
+                delay(nextTickDelayMs)
             }
         }
     }
-    return nowMillis
+    return remainingSeconds
 }
 
 fun formatLiveCountdown(remainingSeconds: Long): String {

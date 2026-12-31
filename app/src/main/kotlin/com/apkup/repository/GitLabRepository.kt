@@ -18,6 +18,7 @@ import com.apkup.data.ui.SourceUpdateResult
 import com.apkup.data.ui.isMeaningfulVersionUpgrade
 import com.apkup.prefs.Prefs
 import com.google.gson.Gson
+import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CancellationException
@@ -270,7 +271,7 @@ class GitLabRepository(
         emit(
             SourceUpdateResult(
                 updates = updates,
-                successfulRequests = if (successfulRequests == 0 && failedRequests == 0) 1 else successfulRequests,
+                successfulRequests = successfulRequests,
                 failedRequests = failedRequests,
                 failureSummary = if (failedRequests > 0) (firstFailureReason ?: "GitLab request failed") else null
             )
@@ -616,7 +617,7 @@ class GitLabRepository(
 
             val etag = response.header("ETag")
             val parsedReleases = parseReleasesJson(response.body.charStream())
-            if (parsedReleases.isNotEmpty() || etag != null) {
+            if (parsedReleases.isNotEmpty()) {
                 releaseCache.put(cacheKey, etag, parsedReleases)
             }
             parsedReleases
@@ -624,20 +625,42 @@ class GitLabRepository(
     }
 
     private fun parseReleasesJson(reader: java.io.Reader): List<GitLabReleaseDto> {
-        val root = runCatching { JsonParser.parseReader(reader) }.getOrNull() ?: return emptyList()
+        val root = try {
+            JsonParser.parseReader(reader)
+        } catch (e: JsonParseException) {
+            throw IOException("Malformed GitLab JSON response", e)
+        }
+        if (root == null || root.isJsonNull) {
+            throw IOException("Empty or null GitLab JSON response")
+        }
         return when {
-            root.isJsonArray -> root.asJsonArray
-                .asSequence()
-                .filter { it != null && it.isJsonObject }
-                .mapNotNull { elem ->
-                    runCatching { gson.fromJson(elem, GitLabReleaseDto::class.java) }.getOrNull()
+            root.isJsonArray -> {
+                val array = root.asJsonArray
+                if (array.size() == 0) return emptyList()
+                val parsed = ArrayList<GitLabReleaseDto>(minOf(array.size(), RELEASES_PER_PAGE))
+                for (elem in array) {
+                    if (parsed.size >= RELEASES_PER_PAGE) break
+                    if (elem == null || !elem.isJsonObject) {
+                        throw IOException("Unexpected non-object element in GitLab releases JSON array")
+                    }
+                    val dto = try {
+                        gson.fromJson(elem, GitLabReleaseDto::class.java)
+                    } catch (e: JsonParseException) {
+                        throw IOException("Malformed GitLab release entry", e)
+                    } ?: throw IOException("Null GitLab release entry")
+                    parsed.add(dto)
                 }
-                .take(RELEASES_PER_PAGE)
-                .toList()
-            root.isJsonObject -> listOfNotNull(
-                runCatching { gson.fromJson(root, GitLabReleaseDto::class.java) }.getOrNull()
-            )
-            else -> emptyList()
+                parsed
+            }
+            root.isJsonObject -> {
+                val dto = try {
+                    gson.fromJson(root, GitLabReleaseDto::class.java)
+                } catch (e: JsonParseException) {
+                    throw IOException("Malformed GitLab release object", e)
+                } ?: throw IOException("Null GitLab release object")
+                listOf(dto)
+            }
+            else -> throw IOException("Unexpected GitLab JSON root type")
         }
     }
 }

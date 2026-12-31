@@ -18,6 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -197,12 +199,13 @@ fun DiskUsageInlineBanner(
                         )
                     }
                 }
-                Row(
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(end = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (restrictedMode) {
                         FilledTonalButton(
@@ -452,28 +455,54 @@ fun AppDiskUsageCard(
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    DiskUsageLegendItem(
-                        color = appColor,
-                        label = stringResource(R.string.apps_disk_usage_segment_app),
-                        value = appStr,
-                        modifier = Modifier.weight(1f)
-                    )
-                    DiskUsageLegendItem(
-                        color = dataColor,
-                        label = stringResource(R.string.apps_disk_usage_segment_data),
-                        value = dataStr,
-                        modifier = Modifier.weight(1f)
-                    )
-                    DiskUsageLegendItem(
-                        color = cacheColor,
-                        label = stringResource(R.string.apps_disk_usage_segment_cache),
-                        value = cacheStr,
-                        modifier = Modifier.weight(1f)
-                    )
+                if (ApkUpTheme.isLargeFontScale || ApkUpTheme.isAccessibleUi) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DiskUsageLegendItem(
+                            color = appColor,
+                            label = stringResource(R.string.apps_disk_usage_segment_app),
+                            value = appStr,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        DiskUsageLegendItem(
+                            color = dataColor,
+                            label = stringResource(R.string.apps_disk_usage_segment_data),
+                            value = dataStr,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        DiskUsageLegendItem(
+                            color = cacheColor,
+                            label = stringResource(R.string.apps_disk_usage_segment_cache),
+                            value = cacheStr,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DiskUsageLegendItem(
+                            color = appColor,
+                            label = stringResource(R.string.apps_disk_usage_segment_app),
+                            value = appStr,
+                            modifier = Modifier.weight(1f)
+                        )
+                        DiskUsageLegendItem(
+                            color = dataColor,
+                            label = stringResource(R.string.apps_disk_usage_segment_data),
+                            value = dataStr,
+                            modifier = Modifier.weight(1f)
+                        )
+                        DiskUsageLegendItem(
+                            color = cacheColor,
+                            label = stringResource(R.string.apps_disk_usage_segment_cache),
+                            value = cacheStr,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             } else if (diskUsage != null) {
                 Text(

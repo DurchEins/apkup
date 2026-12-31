@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -176,13 +177,12 @@ fun SegmentedButtonSetting(
                             },
                             selected = index == position
                         ) {
-                            AutoResizeText(
+                            Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Color.Unspecified,
                                 maxLines = 2,
                                 softWrap = true,
-                                minFontSize = SEGMENTED_BUTTON_MIN_FONT_SIZE,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center
                             )
@@ -243,14 +243,13 @@ private fun SegmentedGridOptionButton(
                     modifier = Modifier.size(16.dp)
                 )
             }
-            AutoResizeText(
+            Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.Unspecified,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 2,
                 softWrap = true,
-                minFontSize = SEGMENTED_BUTTON_MIN_FONT_SIZE,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
@@ -458,7 +457,7 @@ fun SplitSwitchSetting(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .padding(end = 4.dp)
                         .size(20.dp)
@@ -483,7 +482,13 @@ fun SplitSwitchSetting(
             onCheckedChange = if (onClick != null) onToggle else null,
             modifier = Modifier
                 .padding(start = if (onClick != null) 4.dp else 0.dp)
-                .semantics { contentDescription = text },
+                .then(
+                    if (onClick != null) {
+                        Modifier.semantics { contentDescription = text }
+                    } else {
+                        Modifier.clearAndSetSemantics {}
+                    }
+                ),
             thumbContent = {
                 if (value) {
                     Icon(

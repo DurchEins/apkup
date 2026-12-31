@@ -207,12 +207,22 @@ class GuidedInstallSetupAndErrorRecoveryTest {
         vm.dismissInstallPermissionDialog(clearPendingAction = false, reopenOnReturnIfStillMissing = false)
         assertFalse(vm.showInstallPermissionDialog.value)
 
-        // Returning without granting yet does not execute action
+        // Returning WITHOUT granting permission discards abandoned action (#20)
         vm.resumePendingInstallAfterPermissionReturn().join()
         assertEquals(0, resumedCount.get())
         assertFalse(vm.showInstallPermissionDialog.value)
 
-        // User grants permission and returns: action executes once
+        // Later return even after permission is granted must NOT unexpectedly re-trigger abandoned action
+        canInstall = true
+        vm.resumePendingInstallAfterPermissionReturn().join()
+        assertEquals(0, resumedCount.get())
+
+        // Fresh prompt -> user opens settings, grants permission, and returns -> executes once
+        canInstall = false
+        vm.triggerInstallPermissionPrompt {
+            resumedCount.incrementAndGet()
+        }
+        vm.dismissInstallPermissionDialog(clearPendingAction = false, reopenOnReturnIfStillMissing = false)
         canInstall = true
         vm.resumePendingInstallAfterPermissionReturn().join()
         assertEquals(1, resumedCount.get())
@@ -582,9 +592,8 @@ class GuidedInstallSetupAndErrorRecoveryTest {
         assertNull(vm.rootAvailable().value)
 
         allowProbeFinish.countDown()
-        val deadline = System.currentTimeMillis() + 5_000L
-        while (vm.isCheckingRoot().value && System.currentTimeMillis() < deadline) {
-            Thread.sleep(10)
+        kotlinx.coroutines.withTimeout(5_000L) {
+            vm.isCheckingRoot().first { !it }
         }
         assertFalse(vm.isCheckingRoot().value)
         assertEquals(true, vm.rootAvailable().value)

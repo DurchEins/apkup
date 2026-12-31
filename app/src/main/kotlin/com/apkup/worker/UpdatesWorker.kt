@@ -44,20 +44,28 @@ class UpdatesWorker(
 ) : CoroutineWorker(context, workerParams), KoinComponent {
 
     companion object : KoinComponent {
-        private const val TAG = "UpdatesWorker"
-        private const val WINDOW_CATCHUP_WORK_NAME = "UpdatesWorkerWindowCatchUp"
+        internal const val TAG = "UpdatesWorker"
+        internal const val WINDOW_CATCHUP_WORK_NAME = "UpdatesWorkerWindowCatchUp"
         const val KEY_USER_INITIATED = "user_initiated"
         private val prefs: Prefs by inject()
 
-        fun cancel(workManager: WorkManager) {
-            workManager.cancelUniqueWork(TAG)
-            workManager.cancelUniqueWork(WINDOW_CATCHUP_WORK_NAME)
+        internal fun cancel(cancelUnique: (String) -> Unit) {
+            cancelUnique(TAG)
+            cancelUnique(WINDOW_CATCHUP_WORK_NAME)
         }
 
-        fun scheduleWindowCatchUp(workManager: WorkManager, delayMinutes: Int) {
+        fun cancel(workManager: WorkManager) {
+            cancel { name -> workManager.cancelUniqueWork(name) }
+        }
+
+        internal fun scheduleWindowCatchUp(
+            delayMinutes: Int,
+            wifiOnly: Boolean,
+            enqueueUnique: (String, ExistingWorkPolicy, OneTimeWorkRequest) -> Unit
+        ) {
             val safeMinutes = delayMinutes.coerceAtLeast(1)
             val delayMillis = safeMinutes * 60_000L + 30_000L
-            val networkType = if (prefs.backgroundCheckWifiOnly.get()) NetworkType.UNMETERED else NetworkType.CONNECTED
+            val networkType = if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(networkType)
                 .build()
@@ -65,11 +73,20 @@ class UpdatesWorker(
                 .setConstraints(constraints)
                 .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
                 .build()
-            workManager.enqueueUniqueWork(
+            enqueueUnique(
                 WINDOW_CATCHUP_WORK_NAME,
                 ExistingWorkPolicy.REPLACE,
                 request
             )
+        }
+
+        fun scheduleWindowCatchUp(workManager: WorkManager, delayMinutes: Int) {
+            scheduleWindowCatchUp(
+                delayMinutes = delayMinutes,
+                wifiOnly = prefs.backgroundCheckWifiOnly.get()
+            ) { name, policy, request ->
+                workManager.enqueueUniqueWork(name, policy, request)
+            }
         }
 
         /**
@@ -78,12 +95,20 @@ class UpdatesWorker(
          * so the existing timer isn't reset; pass `true` (`ExistingPeriodicWorkPolicy.UPDATE`) when the user
          * explicitly modifies interval or Wi-Fi constraints in Settings.
          */
-        fun launch(workManager: WorkManager, replaceExisting: Boolean = false) {
-            val intervalHours = resolvePeriodicIntervalHours(prefs.backgroundCheckIntervalHours.get())
-            val jitterMillis = randomDelayMillis()
+        internal fun schedulePeriodicLaunch(
+            rawIntervalHours: Int,
+            wifiOnly: Boolean,
+            useApkMirror: Boolean,
+            replaceExisting: Boolean = false,
+            jitterProvider: (boundExclusiveMillis: Long) -> Long = { bound -> Random.nextLong(0L, bound) },
+            enqueuePeriodic: (String, ExistingPeriodicWorkPolicy, androidx.work.PeriodicWorkRequest) -> Unit
+        ) {
+            val intervalHours = resolvePeriodicIntervalHours(rawIntervalHours)
+            val jitterBound = if (useApkMirror) 45L * 60L * 1_000L else 10L * 60L * 1_000L
+            val jitterMillis = jitterProvider(jitterBound)
             val initialDelayMillis = (intervalHours * 60L * 60L * 1_000L / 2L + jitterMillis)
                 .coerceAtLeast(15L * 60L * 1_000L)
-            val networkType = if (prefs.backgroundCheckWifiOnly.get()) NetworkType.UNMETERED else NetworkType.CONNECTED
+            val networkType = if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(networkType)
                 .build()
@@ -96,20 +121,39 @@ class UpdatesWorker(
             } else {
                 ExistingPeriodicWorkPolicy.KEEP
             }
-            workManager.enqueueUniquePeriodicWork(TAG, policy, request)
+            enqueuePeriodic(TAG, policy, request)
         }
 
-        fun launchImmediate(workManager: WorkManager) {
+        fun launch(workManager: WorkManager, replaceExisting: Boolean = false) {
+            schedulePeriodicLaunch(
+                rawIntervalHours = prefs.backgroundCheckIntervalHours.get(),
+                wifiOnly = prefs.backgroundCheckWifiOnly.get(),
+                useApkMirror = prefs.useApkMirror.get(),
+                replaceExisting = replaceExisting
+            ) { name, policy, request ->
+                workManager.enqueueUniquePeriodicWork(name, policy, request)
+            }
+        }
+
+        internal fun scheduleImmediateLaunch(
+            enqueueUnique: (String, ExistingWorkPolicy, OneTimeWorkRequest) -> Unit
+        ) {
             val request = OneTimeWorkRequestBuilder<UpdatesWorker>()
                 .setInputData(workDataOf(KEY_USER_INITIATED to true))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .build()
-            workManager.enqueueUniqueWork(
+            enqueueUnique(
                 "${TAG}_immediate",
                 ExistingWorkPolicy.REPLACE,
                 request
             )
+        }
+
+        fun launchImmediate(workManager: WorkManager) {
+            scheduleImmediateLaunch { name, policy, request ->
+                workManager.enqueueUniqueWork(name, policy, request)
+            }
         }
 
         internal fun scheduleAutoUpdateFollowUp(
@@ -140,10 +184,106 @@ class UpdatesWorker(
             enqueueWork = enqueueWork
         )
 
-        private fun randomDelayMillis(): Long = if (prefs.useApkMirror.get()) {
-            Random.nextLong(0L, 45L * 60L * 1_000L)
-        } else {
-            Random.nextLong(0L, 10L * 60L * 1_000L)
+        internal suspend fun executeUpdatesWork(
+            userInitiated: Boolean,
+            runAttemptCount: Int,
+            prefs: Prefs,
+            nowMinuteOfDayProvider: (() -> Int)? = null,
+            checkTimeoutMs: Long = 90_000L,
+            updatesFlowProvider: () -> kotlinx.coroutines.flow.Flow<UpdateCheckResult<com.apkup.data.ui.AppUpdate>>,
+            onScheduleWindowCatchUp: (delayMinutes: Int) -> Unit,
+            onShowCheckProgress: (checkedApps: Int?, totalApps: Int?, activeSource: String?) -> Unit,
+            onShowUpdateCheckFailed: () -> Unit,
+            onShowUpdateNotification: (count: Int) -> Unit,
+            onShowUpToDate: () -> Unit,
+            onCancelCheckProgress: () -> Unit,
+            onNotifyWidgetChanged: () -> Unit,
+            safetyStatusProvider: (List<com.apkup.data.ui.AppUpdate>) -> com.apkup.util.BatchSafetyStatus,
+            constraintsMetProvider: (wifiOnly: Boolean, chargingOnly: Boolean) -> Boolean,
+            onRunInlineAutoInstall: suspend (updates: List<com.apkup.data.ui.AppUpdate>, wifiOnly: Boolean, chargingOnly: Boolean) -> Unit,
+            onEnqueueDeferredAutoUpdate: (wifiOnly: Boolean, chargingOnly: Boolean) -> Unit
+        ): Result {
+            try {
+                if (!prefs.hasCompletedOnboarding.get()) {
+                    return Result.success()
+                }
+                val windowAllowed = if (nowMinuteOfDayProvider != null) {
+                    prefs.isUpdateWindowAllowedNow(nowMinuteOfDayProvider())
+                } else {
+                    prefs.isUpdateWindowAllowedNow()
+                }
+                if (!userInitiated && !windowAllowed) {
+                    val delayMins = if (nowMinuteOfDayProvider != null) {
+                        prefs.minutesUntilNextUpdateWindow(nowMinuteOfDayProvider())
+                    } else {
+                        prefs.minutesUntilNextUpdateWindow()
+                    }
+                    if (delayMins > 0) {
+                        onScheduleWindowCatchUp(delayMins)
+                    }
+                    return Result.success()
+                }
+                var finalResult: UpdateCheckResult<com.apkup.data.ui.AppUpdate>? = null
+                withTimeoutOrNull(checkTimeoutMs) {
+                    updatesFlowProvider().collect { emission ->
+                        if (userInitiated && emission.isChecking) {
+                            onShowCheckProgress(
+                                emission.checkedApps,
+                                emission.totalApps,
+                                emission.activeSourceName
+                            )
+                        }
+                        if (!emission.isChecking) {
+                            finalResult = emission
+                        }
+                    }
+                }
+                val completed = finalResult ?: run {
+                    if (userInitiated) {
+                        onShowUpdateCheckFailed()
+                    }
+                    return if (runAttemptCount < 3) Result.retry() else Result.failure()
+                }
+                val versionsFilterActive = prefs.ignoreVersionsFilterActive.get()
+                val notifiableUpdates = filterNotifiableUpdates(
+                    result = completed,
+                    ignoredVersionIds = if (versionsFilterActive) prefs.ignoredVersions.get() else emptyList(),
+                    ignoredPackages = if (prefs.ignoreAppsFilterActive.get()) prefs.ignoredApps.get() else emptyList(),
+                    ignoredVersionEntries = if (versionsFilterActive) prefs.readIgnoredVersionEntriesSafe() else emptyList()
+                ).filterNot { prefs.isUpdateSnoozed(it.packageName, it.versionCode, it.version) }
+                if (notifiableUpdates.isNotEmpty()) {
+                    val autoInstallEnabled = (prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get()) &&
+                        prefs.autoInstallUpdates.get()
+                    if (autoInstallEnabled) {
+                        val wifiOnly = prefs.autoInstallWifiOnly.get()
+                        val chargingOnly = prefs.autoInstallChargingOnly.get()
+                        val safetyStatus = safetyStatusProvider(notifiableUpdates)
+                        if (constraintsMetProvider(wifiOnly, chargingOnly) && !safetyStatus.hasAnyWarning) {
+                            onRunInlineAutoInstall(notifiableUpdates, wifiOnly, chargingOnly)
+                        } else if (safetyStatus.hasAnyWarning) {
+                            onShowUpdateNotification(notifiableUpdates.size)
+                            onEnqueueDeferredAutoUpdate(wifiOnly, chargingOnly)
+                        } else {
+                            if (userInitiated) {
+                                onShowUpdateNotification(notifiableUpdates.size)
+                            }
+                            onEnqueueDeferredAutoUpdate(wifiOnly, chargingOnly)
+                        }
+                    } else {
+                        onShowUpdateNotification(notifiableUpdates.size)
+                    }
+                } else if (userInitiated) {
+                    if (completed.isCompleteFailure) {
+                        onShowUpdateCheckFailed()
+                    } else {
+                        onShowUpToDate()
+                    }
+                }
+                return if (completed.isCompleteFailure && runAttemptCount < 3) Result.retry() else Result.success()
+            } finally {
+                onCancelCheckProgress()
+                onNotifyWidgetChanged()
+            }
         }
     }
 
@@ -154,6 +294,7 @@ class UpdatesWorker(
     private val installer: SessionInstaller by inject()
     private val repoMappingManager: RepoMappingManager by inject()
     private val rollbackBackupManager: com.apkup.util.RollbackBackupManager by inject()
+    private val failureStore: UpdateFailureStore by inject()
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
         val progressNotification = notification.buildCheckProgressNotification()
@@ -171,105 +312,75 @@ class UpdatesWorker(
         }
     }
 
-    override suspend fun doWork(): Result {
-        val userInitiated = inputData.getBoolean(KEY_USER_INITIATED, false)
-        try {
-            if (!prefs.hasCompletedOnboarding.get()) {
-                return Result.success()
-            }
-            if (!userInitiated && !prefs.isUpdateWindowAllowedNow()) {
-                val delayMins = prefs.minutesUntilNextUpdateWindow()
-                if (delayMins > 0) {
-                    scheduleWindowCatchUp(WorkManager.getInstance(applicationContext), delayMins)
-                }
-                return Result.success()
-            }
-            var finalResult: UpdateCheckResult<com.apkup.data.ui.AppUpdate>? = null
-            withTimeoutOrNull(90_000L) {
-                updatesRepository.updates().collect { emission ->
-                    if (userInitiated && emission.isChecking) {
-                        notification.showCheckProgressNotification(
-                            checkedApps = emission.checkedApps,
-                            totalApps = emission.totalApps,
-                            activeSource = emission.activeSourceName
-                        )
-                    }
-                    if (!emission.isChecking) {
-                        finalResult = emission
-                    }
-                }
-            }
-            val completed = finalResult ?: run {
-                if (userInitiated) {
-                    notification.showUpdateCheckFailedNotification()
-                }
-                return if (runAttemptCount < 3) Result.retry() else Result.failure()
-            }
-            val versionsFilterActive = prefs.ignoreVersionsFilterActive.get()
-            val notifiableUpdates = filterNotifiableUpdates(
-                result = completed,
-                ignoredVersionIds = if (versionsFilterActive) prefs.ignoredVersions.get() else emptyList(),
-                ignoredPackages = if (prefs.ignoreAppsFilterActive.get()) prefs.ignoredApps.get() else emptyList(),
-                ignoredVersionEntries = if (versionsFilterActive) prefs.readIgnoredVersionEntriesSafe() else emptyList()
-            ).filterNot { prefs.isUpdateSnoozed(it.packageName, it.versionCode, it.version) }
-            if (notifiableUpdates.isNotEmpty()) {
-                val autoInstallEnabled = (prefs.useShizukuInstaller.get() || prefs.useRootInstaller.get()) &&
-                    prefs.autoInstallUpdates.get()
-                if (autoInstallEnabled) {
-                    val wifiOnly = prefs.autoInstallWifiOnly.get()
-                    val chargingOnly = prefs.autoInstallChargingOnly.get()
-                    val storageDir = DownloadStorageManager.getDownloadDir(applicationContext)
-                    val safetyStatus = com.apkup.util.checkBatchSafetyStatus(applicationContext, storageDir)
-                    if (areAutoInstallConstraintsMet(applicationContext, wifiOnly, chargingOnly) && !safetyStatus.hasAnyWarning) {
-                        val runner = ShizukuAutoUpdateRunner(
-                            storageBaseDir = storageDir,
-                            prefs = prefs,
-                            downloader = downloader,
-                            apkMirrorResolver = apkMirrorResolver,
-                            installer = installer,
-                            notification = notification,
-                            repoMappingManager = repoMappingManager,
-                            context = applicationContext,
-                            rollbackBackupManager = rollbackBackupManager
-                        )
-                        val summary = runner.execute(notifiableUpdates)
-                        scheduleAutoUpdateFollowUp(
-                            workManager = WorkManager.getInstance(applicationContext),
-                            summary = summary,
-                            wifiOnly = wifiOnly,
-                            chargingOnly = chargingOnly
-                        )
-                    } else if (safetyStatus.hasAnyWarning) {
-                        notification.showUpdateNotification(notifiableUpdates.size)
-                    } else {
-                        if (userInitiated) {
-                            notification.showUpdateNotification(notifiableUpdates.size)
-                        }
-                        ShizukuAutoUpdateWorker.enqueue(
-                            workManager = WorkManager.getInstance(applicationContext),
-                            wifiOnly = wifiOnly,
-                            chargingOnly = chargingOnly
-                        )
-                    }
-                } else {
-                    notification.showUpdateNotification(notifiableUpdates.size)
-                }
-            } else if (userInitiated) {
-                if (completed.isCompleteFailure) {
-                    notification.showUpdateCheckFailedNotification()
-                } else {
-                    notification.showUpToDateNotification()
-                }
-            }
-            return if (completed.isCompleteFailure && runAttemptCount < 3) Result.retry() else Result.success()
-        } finally {
-            notification.cancelCheckProgressNotification()
+    override suspend fun doWork(): Result = executeUpdatesWork(
+        userInitiated = inputData.getBoolean(KEY_USER_INITIATED, false),
+        runAttemptCount = runAttemptCount,
+        prefs = prefs,
+        updatesFlowProvider = { updatesRepository.updates() },
+        onScheduleWindowCatchUp = { delayMins ->
+            scheduleWindowCatchUp(WorkManager.getInstance(applicationContext), delayMins)
+        },
+        onShowCheckProgress = { checked, total, activeSource ->
+            notification.showCheckProgressNotification(
+                checkedApps = checked,
+                totalApps = total,
+                activeSource = activeSource
+            )
+        },
+        onShowUpdateCheckFailed = { notification.showUpdateCheckFailedNotification() },
+        onShowUpdateNotification = { count -> notification.showUpdateNotification(count) },
+        onShowUpToDate = { notification.showUpToDateNotification() },
+        onCancelCheckProgress = { notification.cancelCheckProgressNotification() },
+        onNotifyWidgetChanged = {
             com.apkup.widget.UpdatesWidgetProvider.notifyWidgetDataChanged(
                 context = applicationContext,
                 isChecking = false
             )
+        },
+        safetyStatusProvider = { notifiableUpdates ->
+            val storageDir = DownloadStorageManager.getDownloadDir(applicationContext)
+            com.apkup.util.checkUpdateSafetyStatus(
+                context = applicationContext,
+                storageDir = storageDir,
+                updates = notifiableUpdates,
+                isCachedReady = { candidate ->
+                    downloader.hasReadyCachedApkMetadata(storageDir, candidate.id, candidate.versionCode)
+                }
+            )
+        },
+        constraintsMetProvider = { wifiOnly, chargingOnly ->
+            areAutoInstallConstraintsMet(applicationContext, wifiOnly, chargingOnly)
+        },
+        onRunInlineAutoInstall = { notifiableUpdates, wifiOnly, chargingOnly ->
+            val storageDir = DownloadStorageManager.getDownloadDir(applicationContext)
+            val runner = ShizukuAutoUpdateRunner(
+                storageBaseDir = storageDir,
+                prefs = prefs,
+                downloader = downloader,
+                apkMirrorResolver = apkMirrorResolver,
+                installer = installer,
+                notification = notification,
+                repoMappingManager = repoMappingManager,
+                context = applicationContext,
+                rollbackBackupManager = rollbackBackupManager,
+                failureStore = failureStore
+            )
+            val summary = runner.execute(notifiableUpdates)
+            scheduleAutoUpdateFollowUp(
+                workManager = WorkManager.getInstance(applicationContext),
+                summary = summary,
+                wifiOnly = wifiOnly,
+                chargingOnly = chargingOnly
+            )
+        },
+        onEnqueueDeferredAutoUpdate = { wifiOnly, chargingOnly ->
+            ShizukuAutoUpdateWorker.enqueue(
+                workManager = WorkManager.getInstance(applicationContext),
+                wifiOnly = wifiOnly,
+                chargingOnly = chargingOnly
+            )
         }
-    }
+    )
 }
 
 internal fun filterNotifiableUpdates(

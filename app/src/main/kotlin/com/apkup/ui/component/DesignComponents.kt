@@ -18,6 +18,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,8 +35,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -120,46 +124,57 @@ fun AppEmptyState(
 	modifier: Modifier = Modifier,
 	actionLabel: String? = null,
 	onAction: (() -> Unit)? = null
-) = Box(modifier.fillMaxSize()) {
-	LazyColumn(Modifier.fillMaxSize()) {}
-	Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-		Column(
-			modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
-			horizontalAlignment = Alignment.CenterHorizontally,
-			verticalArrangement = Arrangement.Center
-		) {
-			Surface(
-				shape = MaterialTheme.shapes.extraLarge,
-				color = MaterialTheme.colorScheme.primaryContainer,
-				modifier = Modifier.size(76.dp)
+) {
+	LazyColumn(
+		modifier = modifier.fillMaxSize(),
+		contentPadding = PaddingValues(horizontal = 28.dp, vertical = 24.dp),
+		verticalArrangement = Arrangement.Center,
+		horizontalAlignment = Alignment.CenterHorizontally
+	) {
+		item(key = "app_empty_state_content") {
+			Column(
+				modifier = Modifier.fillMaxWidth(),
+				horizontalAlignment = Alignment.CenterHorizontally,
+				verticalArrangement = Arrangement.Center
 			) {
-				Box(contentAlignment = Alignment.Center) {
-					Icon(
-						imageVector = icon,
-						contentDescription = null,
-						tint = MaterialTheme.colorScheme.onPrimaryContainer,
-						modifier = Modifier.size(32.dp)
-					)
+				Surface(
+					shape = MaterialTheme.shapes.extraLarge,
+					color = MaterialTheme.colorScheme.primaryContainer,
+					modifier = Modifier.size(76.dp)
+				) {
+					Box(contentAlignment = Alignment.Center) {
+						Icon(
+							imageVector = icon,
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.onPrimaryContainer,
+							modifier = Modifier.size(32.dp)
+						)
+					}
 				}
-			}
-			Spacer(Modifier.height(20.dp))
-			Text(
-				text = title,
-				style = MaterialTheme.typography.headlineSmall,
-				fontWeight = FontWeight.SemiBold,
-				textAlign = TextAlign.Center
-			)
-			Spacer(Modifier.height(8.dp))
-			Text(
-				text = message,
-				style = MaterialTheme.typography.bodyLarge,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-				textAlign = TextAlign.Center
-			)
-			if (actionLabel != null && onAction != null) {
 				Spacer(Modifier.height(20.dp))
-				Button(onClick = onAction, shape = CircleShape, modifier = Modifier.height(52.dp)) {
-					Text(actionLabel)
+				Text(
+					text = title,
+					style = MaterialTheme.typography.headlineSmall,
+					fontWeight = FontWeight.SemiBold,
+					textAlign = TextAlign.Center,
+					modifier = Modifier.semantics { heading() }
+				)
+				Spacer(Modifier.height(8.dp))
+				Text(
+					text = message,
+					style = MaterialTheme.typography.bodyLarge,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					textAlign = TextAlign.Center
+				)
+				if (actionLabel != null && onAction != null) {
+					Spacer(Modifier.height(20.dp))
+					Button(
+						onClick = onAction,
+						shape = CircleShape,
+						modifier = Modifier.heightIn(min = 52.dp)
+					) {
+						Text(actionLabel)
+					}
 				}
 			}
 		}
@@ -270,14 +285,31 @@ fun SettingsSection(
 		) {
 			if (isCollapsible) {
 				val headerStateLabel = stringResource(
-					if (expanded == true) R.string.a11y_state_expanded else R.string.a11y_state_collapsed
+					when {
+						expanded == true -> R.string.a11y_state_expanded
+						showCollapsedWarningBadge -> R.string.a11y_state_collapsed_with_warning
+						else -> R.string.a11y_state_collapsed
+					}
 				)
+				val headerInteractionSource = remember { MutableInteractionSource() }
+				val isHeaderFocused by headerInteractionSource.collectIsFocusedAsState()
 				Row(
 					modifier = Modifier
 						.fillMaxWidth()
 						.clip(MaterialTheme.shapes.small)
+						.then(
+							if (isHeaderFocused) {
+								Modifier.border(
+									width = 2.5.dp,
+									color = MaterialTheme.colorScheme.primary,
+									shape = MaterialTheme.shapes.small
+								)
+							} else {
+								Modifier
+							}
+						)
 						.clickable(
-							interactionSource = remember { MutableInteractionSource() },
+							interactionSource = headerInteractionSource,
 							indication = null,
 							role = Role.Button
 						) {
@@ -755,9 +787,44 @@ fun ApkUpModalBottomSheet(
 }
 
 /**
+ * Interactive Material 3 [Surface] wrapper that guarantees [Role.Button] semantics for
+ * TalkBack and Switch Access (WCAG 2.2 SC 4.1.2).
+ */
+@Composable
+fun ApkUpActionSurface(
+	onClick: () -> Unit,
+	modifier: Modifier = Modifier,
+	enabled: Boolean = true,
+	shape: Shape = RoundedCornerShape(12.dp),
+	color: Color = MaterialTheme.colorScheme.surface,
+	contentColor: Color = contentColorFor(color),
+	tonalElevation: Dp = 0.dp,
+	shadowElevation: Dp = 0.dp,
+	border: BorderStroke? = null,
+	interactionSource: MutableInteractionSource? = null,
+	content: @Composable () -> Unit
+) {
+	Surface(
+		onClick = onClick,
+		modifier = modifier.semantics { role = Role.Button },
+		enabled = enabled,
+		shape = shape,
+		color = color,
+		contentColor = contentColor,
+		tonalElevation = tonalElevation,
+		shadowElevation = shadowElevation,
+		border = border,
+		interactionSource = interactionSource,
+		content = content
+	)
+}
+
+/**
  * Accessibility-enforced wrapper around Material 3 [AlertDialog] that requires a non-blank
  * localized [paneTitle] and applies [Modifier.apkUpPaneTitle] to the dialog root container
  * so TalkBack announces the dialog title immediately on open (WCAG 2.4.2).
+ * When [scrollableText] is true (default), wraps [text] in a vertical scroll container so
+ * dialog body content never pushes action buttons off-screen at 200% font scale (WCAG 1.4.4).
  */
 @Composable
 fun ApkUpAlertDialog(
@@ -769,6 +836,7 @@ fun ApkUpAlertDialog(
 	icon: @Composable (() -> Unit)? = null,
 	title: @Composable (() -> Unit)? = null,
 	text: @Composable (() -> Unit)? = null,
+	scrollableText: Boolean = true,
 	shape: Shape = AlertDialogDefaults.shape,
 	containerColor: Color = AlertDialogDefaults.containerColor,
 	iconContentColor: Color = AlertDialogDefaults.iconContentColor,
@@ -777,6 +845,17 @@ fun ApkUpAlertDialog(
 	tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
 	properties: DialogProperties = DialogProperties()
 ) {
+	val resolvedText: (@Composable () -> Unit)? = if (text != null && scrollableText) {
+		{
+			Column(
+				modifier = Modifier.verticalScroll(rememberScrollState())
+			) {
+				text()
+			}
+		}
+	} else {
+		text
+	}
 	AlertDialog(
 		onDismissRequest = onDismissRequest,
 		confirmButton = confirmButton,
@@ -784,7 +863,7 @@ fun ApkUpAlertDialog(
 		dismissButton = dismissButton,
 		icon = icon,
 		title = title,
-		text = text,
+		text = resolvedText,
 		shape = shape,
 		containerColor = containerColor,
 		iconContentColor = iconContentColor,
@@ -792,6 +871,28 @@ fun ApkUpAlertDialog(
 		textContentColor = textContentColor,
 		tonalElevation = tonalElevation,
 		properties = properties
+	)
+}
+
+/**
+ * Accessibility-enforced wrapper around Material 3 [BasicAlertDialog] that requires a non-blank
+ * localized [paneTitle] and applies [Modifier.apkUpPaneTitle] to the dialog root container
+ * so TalkBack announces the dialog title immediately on open (WCAG 2.4.2).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ApkUpBasicAlertDialog(
+	onDismissRequest: () -> Unit,
+	paneTitle: String,
+	modifier: Modifier = Modifier,
+	properties: DialogProperties = DialogProperties(),
+	content: @Composable () -> Unit
+) {
+	BasicAlertDialog(
+		onDismissRequest = onDismissRequest,
+		modifier = modifier.apkUpPaneTitle(paneTitle),
+		properties = properties,
+		content = content
 	)
 }
 

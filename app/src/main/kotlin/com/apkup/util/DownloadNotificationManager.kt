@@ -13,7 +13,10 @@ import com.apkup.R
 import com.apkup.ui.activity.NotificationActionTrampolineActivity
 import com.apkup.worker.DownloadCancelReceiver
 
-class DownloadNotificationManager(private val context: Context) {
+class DownloadNotificationManager @JvmOverloads constructor(
+    private val context: Context,
+    private val clockMillis: () -> Long = { System.currentTimeMillis() }
+) {
 
     companion object {
         const val CHANNEL_ID = "download_install_channel"
@@ -57,12 +60,12 @@ class DownloadNotificationManager(private val context: Context) {
      */
     @Synchronized
     fun shouldThrottle(percent: Int, force: Boolean = false): Boolean {
+        val now = clockMillis()
         if (force) {
-            lastUpdateTime = System.currentTimeMillis()
+            lastUpdateTime = now
             lastPercent = percent
             return false
         }
-        val now = System.currentTimeMillis()
         val timeDelta = now - lastUpdateTime
         val percentDelta = kotlin.math.abs(percent - lastPercent)
 

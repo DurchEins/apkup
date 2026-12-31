@@ -50,8 +50,8 @@ class ApkManifestRangeReaderTest {
             3,
             recordedRanges.size
         )
-        // 1st range: tail (last 65_536 bytes)
-        val expectedTailStart = apkBytes.size - 65_536
+        // 1st range: tail (last 65_557 bytes = 22B EOCD + 65_535B max ZIP comment)
+        val expectedTailStart = apkBytes.size - 65_557
         assertEquals("bytes=$expectedTailStart-${apkBytes.size - 1}", recordedRanges[0])
         // 2nd range: Central Directory (starts before tailStart)
         val cdStart = recordedRanges[1].removePrefix("bytes=").substringBefore("-").toInt()
@@ -302,11 +302,11 @@ class ApkManifestRangeReaderTest {
         assertEquals(expectedPackage, result)
         assertEquals(2, headCalls)
         assertEquals("HEAD:", requestLog[0])
-        assertEquals("GET:bytes=-65536", requestLog[1])
+        assertEquals("GET:bytes=-65557", requestLog[1])
         assertEquals("HEAD:", requestLog[2])
         assertTrue(
             "Expected explicit tail range after retry HEAD, got ${requestLog[3]}",
-            requestLog[3].startsWith("GET:bytes=${apkBytes.size - 65_536}-${apkBytes.size - 1}")
+            requestLog[3].startsWith("GET:bytes=${apkBytes.size - 65_557}-${apkBytes.size - 1}")
         )
     }
 
@@ -357,24 +357,123 @@ class ApkManifestRangeReaderTest {
         }
     }
 
+    @Test
+    fun `readPackageIdFromRemoteApk fetches manifest payload via follow-up range for 16 KiB zipalign extra field`() = runBlocking {
+        val extraLen = 16_384
+        val apkBytes = buildLargeApk(
+            packageName = "org.example.zipalign16k",
+            manifestStored = false,
+            storedPayloadBytes = 80_000,
+            manifestExtraFieldLength = extraLen
+        )
+        assertTrue("APK must exceed 65_557 tail window", apkBytes.size > 65_557)
+
+        val recordedRanges = mutableListOf<String>()
+        val client = buildRangeClient(apkBytes) { method, range ->
+            if (method == "GET" && range != null) {
+                recordedRanges.add(range)
+            }
+        }
+
+        val packageId = ApkManifestRangeReader.readPackageIdFromRemoteApk(
+            okHttpClient = client,
+            apkUrl = "http://localhost:8080/dl/zipalign-16k.apk",
+            allowLoopbackForTest = true
+        )
+
+        assertEquals("org.example.zipalign16k", packageId)
+        val expectedPayloadStart = 30 + "AndroidManifest.xml".length + extraLen
+        assertTrue(
+            "Expected follow-up range starting at $expectedPayloadStart, got $recordedRanges",
+            recordedRanges.any { it.startsWith("bytes=$expectedPayloadStart-") }
+        )
+    }
+
+    @Test
+    fun `readPackageIdFromRemoteApk uses full tail buffer without truncating when large extra field fits inside tail`() = runBlocking {
+        val extraLen = 4_096
+        val apkBytes = buildLargeApk(
+            packageName = "org.example.tail.largeextra",
+            manifestStored = false,
+            storedPayloadBytes = 2_048,
+            manifestExtraFieldLength = extraLen
+        )
+        assertTrue("APK must fit within 65_557 tail window", apkBytes.size <= 65_557)
+
+        val recordedRanges = mutableListOf<String>()
+        val client = buildRangeClient(apkBytes) { method, range ->
+            if (method == "GET" && range != null) {
+                recordedRanges.add(range)
+            }
+        }
+
+        val packageId = ApkManifestRangeReader.readPackageIdFromRemoteApk(
+            okHttpClient = client,
+            apkUrl = "http://localhost:8080/dl/tail-large-extra.apk",
+            allowLoopbackForTest = true
+        )
+
+        assertEquals("org.example.tail.largeextra", packageId)
+        assertEquals(
+            "Expected only 1 tail GET request when full entry with large extra field is already in tail, got $recordedRanges",
+            1,
+            recordedRanges.size
+        )
+    }
+
+    @Test
+    fun `readPackageIdFromRemoteApk locates EOCD with maximum 65535-byte ZIP comment`() = runBlocking {
+        val apkBytes = buildLargeApk(
+            packageName = "org.example.maxcomment",
+            manifestStored = false,
+            storedPayloadBytes = 4_096,
+            eocdCommentLength = 65_535
+        )
+        assertTrue("APK must exceed 65_557 bytes", apkBytes.size > 65_557)
+
+        val client = buildRangeClient(apkBytes)
+        val packageId = ApkManifestRangeReader.readPackageIdFromRemoteApk(
+            okHttpClient = client,
+            apkUrl = "http://localhost:8080/dl/max-comment.apk",
+            allowLoopbackForTest = true
+        )
+
+        assertEquals("org.example.maxcomment", packageId)
+    }
+
     private fun buildLargeApk(
         packageName: String,
         manifestStored: Boolean,
         storedPayloadBytes: Int,
         extraDummyEntries: Int = 0,
-        eocdCommentLength: Int = 0
+        eocdCommentLength: Int = 0,
+        manifestExtraFieldLength: Int = 0
     ): ByteArray {
         val manifestBytes = buildMinimalBinaryManifest(packageName)
         val payload = ByteArray(storedPayloadBytes) { i -> ((i * 31 + 17) and 0xFF).toByte() }
+        val manifestExtra = if (manifestExtraFieldLength >= 4) {
+            ByteArray(manifestExtraFieldLength).also { arr ->
+                val dataLen = manifestExtraFieldLength - 4
+                arr[0] = 0xFE.toByte()
+                arr[1] = 0xCA.toByte()
+                arr[2] = (dataLen and 0xFF).toByte()
+                arr[3] = ((dataLen ushr 8) and 0xFF).toByte()
+            }
+        } else {
+            null
+        }
         return ByteArrayOutputStream().also { baos ->
             ZipOutputStream(baos).use { zos ->
                 if (eocdCommentLength > 0) {
                     zos.setComment("c".repeat(eocdCommentLength))
                 }
                 if (manifestStored) {
-                    putStoredEntry(zos, "AndroidManifest.xml", manifestBytes)
+                    putStoredEntry(zos, "AndroidManifest.xml", manifestBytes, manifestExtra)
                 } else {
-                    zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
+                    val entry = ZipEntry("AndroidManifest.xml").apply {
+                        if (manifestExtra != null) extra = manifestExtra
+                    }
+                    zos.putNextEntry(entry)
                     zos.write(manifestBytes)
                     zos.closeEntry()
                 }
@@ -387,13 +486,14 @@ class ApkManifestRangeReaderTest {
         }.toByteArray()
     }
 
-    private fun putStoredEntry(zos: ZipOutputStream, name: String, data: ByteArray) {
+    private fun putStoredEntry(zos: ZipOutputStream, name: String, data: ByteArray, extraField: ByteArray? = null) {
         val crc = CRC32().apply { update(data) }.value
         val entry = ZipEntry(name).apply {
             method = ZipEntry.STORED
             size = data.size.toLong()
             compressedSize = data.size.toLong()
             this.crc = crc
+            if (extraField != null) extra = extraField
         }
         zos.putNextEntry(entry)
         zos.write(data)

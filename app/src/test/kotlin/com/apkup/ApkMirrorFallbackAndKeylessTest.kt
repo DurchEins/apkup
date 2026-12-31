@@ -541,4 +541,104 @@ class ApkMirrorFallbackAndKeylessTest {
         assertEquals("1 require browser check (APKMirror)", cloudflareOnly!!.contentText)
         assertTrue(cloudflareOnly.bigText.contains("Browser download required (APKMirror Cloudflare): Discord"))
     }
+
+    @Test
+    fun parseKeylessSearchHtmlHandlesLeadingVPrefixWithoutUpdateLoopOrFalsePositives() {
+        val newPipeHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/team-newpipe/newpipe/newpipe-v0-27-4-release/" title="NewPipe v0.27.4 (Android 7.0+)">NewPipe v0.27.4</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        val olderNewPipe = AppInstalled(
+            name = "NewPipe",
+            packageName = "org.schabi.newpipe",
+            version = "0.27.3",
+            versionCode = 999L,
+            persistedOriginalOrigin = InstallOrigin.APKMIRROR.name
+        )
+        val parsedLowerV = ApkMirrorRepository.parseKeylessSearchHtml(newPipeHtml, olderNewPipe)
+        assertNotNull("Lowercase v-prefixed version must be parsed", parsedLowerV)
+        assertEquals("0.27.4", parsedLowerV!!.version)
+
+        // Loop freedom in both directions: installed 0.27.4 vs v0.27.4 and installed v0.27.4 vs 0.27.4
+        assertNull(
+            "Installed 0.27.4 must not loop against v0.27.4",
+            ApkMirrorRepository.parseKeylessSearchHtml(newPipeHtml, olderNewPipe.copy(version = "0.27.4"))
+        )
+        val plainNewPipeHtml = newPipeHtml.replace("v0.27.4", "0.27.4")
+        assertNull(
+            "Installed v0.27.4 must not loop against 0.27.4",
+            ApkMirrorRepository.parseKeylessSearchHtml(plainNewPipeHtml, olderNewPipe.copy(version = "v0.27.4"))
+        )
+
+        // Uppercase V prefix (e.g. Termux V0.118.1)
+        val termuxHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/fredrik-fornwall/termux/termux-v0-118-1-release/" title="Termux V0.118.1">Termux V0.118.1</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        val termuxApp = AppInstalled(
+            name = "Termux",
+            packageName = "com.termux",
+            version = "0.118.0",
+            versionCode = 118L,
+            persistedOriginalOrigin = InstallOrigin.APKMIRROR.name
+        )
+        val parsedUpperV = ApkMirrorRepository.parseKeylessSearchHtml(termuxHtml, termuxApp)
+        assertNotNull("Uppercase V-prefixed version must be parsed", parsedUpperV)
+        assertEquals("0.118.1", parsedUpperV!!.version)
+
+        // Pre-release with v prefix: space-separated and parenthesized
+        val betaHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/team-newpipe/newpipe/newpipe-v0-27-5-beta-release/" title="NewPipe v0.27.5 (beta)">NewPipe v0.27.5 (beta)</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        assertNull(
+            "v-prefixed pre-release must stay blocked when pre-releases are disabled",
+            ApkMirrorRepository.parseKeylessSearchHtml(betaHtml, olderNewPipe, allowPreReleases = false)
+        )
+        val allowedBeta = ApkMirrorRepository.parseKeylessSearchHtml(betaHtml, olderNewPipe, allowPreReleases = true)
+        assertNotNull(allowedBeta)
+        assertEquals("0.27.5 beta", allowedBeta!!.version)
+
+        // Non-v prefix and false-positive guard (VLC 3.5.4 still works; "MyApp v" without digit is rejected)
+        val vlcHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/videolabs/vlc/vlc-3-5-4-release/" title="VLC 3.5.4">VLC 3.5.4</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        val vlcApp = AppInstalled(
+            name = "VLC",
+            packageName = "org.videolan.vlc",
+            version = "3.5.3",
+            versionCode = 353L,
+            persistedOriginalOrigin = InstallOrigin.APKMIRROR.name
+        )
+        assertEquals("3.5.4", ApkMirrorRepository.parseKeylessSearchHtml(vlcHtml, vlcApp)?.version)
+
+        val noDigitHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/acme/myapp/myapp-v-release/" title="MyApp v">MyApp v</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        val myApp = AppInstalled(
+            name = "MyApp",
+            packageName = "com.acme.myapp",
+            version = "1.0.0",
+            versionCode = 1L,
+            persistedOriginalOrigin = InstallOrigin.APKMIRROR.name
+        )
+        assertNull("Trailing lone 'v' without version digits must be rejected", ApkMirrorRepository.parseKeylessSearchHtml(noDigitHtml, myApp))
+    }
 }

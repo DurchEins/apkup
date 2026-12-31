@@ -104,11 +104,13 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -175,6 +177,7 @@ fun MainScreen(
     val badger = koinInject<Badger>()
     val themer = koinInject<Themer>()
     val prefs = koinInject<com.apkup.prefs.Prefs>()
+    val sessionInstaller = koinInject<SessionInstaller>()
 
     val appsViewModel: AppsViewModel = koinViewModel()
     val updatesViewModel: UpdatesViewModel = koinViewModel()
@@ -276,6 +279,15 @@ fun MainScreen(
     IntentListener(mainViewModel, updatesViewModel, navController, appsViewModel)
     PackageChangeListener(appsViewModel, updatesViewModel)
 
+    LaunchedEffect(sessionInstaller, navController) {
+        sessionInstaller.navigationEvents.collect { event ->
+            mainViewModel.navigateTo(navController, Screen.Settings.route)
+            if (event == com.apkup.util.InstallerNavigationEvent.SHIZUKU_SETUP) {
+                settingsViewModel.openShizukuSetupSheet()
+            }
+        }
+    }
+
     val theme = themer.flow().collectAsStateWithLifecycle().value
     val dynamicColor = themer.dynamicColorFlow().collectAsStateWithLifecycle().value
     val themeMode = themer.themeModeFlow().collectAsStateWithLifecycle().value
@@ -306,6 +318,7 @@ fun MainScreen(
         accessibleUi = effectiveAccessibleUi
     ) {
         val isAccessibleUi = ApkUpTheme.isAccessibleUi
+        val useAccessibleBottomBar = isAccessibleUi || ApkUpTheme.isLargeFontScale
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background
         ) { padding ->
@@ -334,11 +347,16 @@ fun MainScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
+                                .semantics { isTraversalGroup = true }
                         ) {
                             PullToRefreshBox(
                                 isRefreshing = isRefreshing.value,
                                 onRefresh = { mainViewModel.refresh(appsViewModel, updatesViewModel) },
                                 state = pullToRefreshState,
+                                modifier = Modifier.semantics {
+                                    isTraversalGroup = true
+                                    traversalIndex = 0f
+                                },
                                 indicator = {
                                     if (!isUpdatesScreen) {
                                         PullToRefreshDefaults.Indicator(
@@ -360,13 +378,17 @@ fun MainScreen(
                                 hostState = snackBarHostState,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
+                                    .semantics {
+                                        isTraversalGroup = true
+                                        traversalIndex = 1f
+                                    }
                                     .let { mod ->
-                                        if (!useNavigationRail && isAccessibleUi) mod else mod.navigationBarsPadding()
+                                        if (!useNavigationRail && useAccessibleBottomBar) mod else mod.navigationBarsPadding()
                                     }
                                     .padding(
                                         bottom = when {
                                             useNavigationRail -> 20.dp
-                                            isAccessibleUi -> 14.dp
+                                            useAccessibleBottomBar -> 14.dp
                                             else -> 94.dp
                                         },
                                         start = 20.dp,
@@ -375,23 +397,27 @@ fun MainScreen(
                                     .widthIn(max = 460.dp)
                             )
 
-                            if (!useNavigationRail && !isAccessibleUi) {
+                            if (!useNavigationRail && !useAccessibleBottomBar) {
                                 FloatingCapsuleDock(
                                     mainViewModel = mainViewModel,
                                     updatesViewModel = updatesViewModel,
                                     navController = navController,
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
+                                        .semantics {
+                                            isTraversalGroup = true
+                                            traversalIndex = 2f
+                                        }
                                         .navigationBarsPadding()
                                         .padding(bottom = 12.dp, start = 20.dp, end = 20.dp)
                                         .fillMaxWidth()
                                         .widthIn(max = 420.dp)
-                                        .height(68.dp)
+                                        .heightIn(min = 68.dp)
                                 )
                             }
                         }
 
-                        if (!useNavigationRail && isAccessibleUi) {
+                        if (!useNavigationRail && useAccessibleBottomBar) {
                             AccessibleDockedBottomBar(
                                 mainViewModel = mainViewModel,
                                 updatesViewModel = updatesViewModel,
@@ -436,12 +462,7 @@ fun MainScreen(
                     )
                 },
                 onConfirm = { play, apkMirror, izzy, gitHub, gitLab ->
-                    val hasInstallPermission = runCatching {
-                        context.packageManager.canRequestPackageInstalls()
-                    }.getOrDefault(false)
-                    if (hasInstallPermission) {
-                        mainViewModel.markInstallPermissionPromptSeen()
-                    }
+                    mainViewModel.markInstallPermissionPromptSeen()
                     mainViewModel.confirmOnboardingConsent(
                         usePlay = play,
                         useApkMirror = apkMirror,
@@ -529,41 +550,46 @@ fun MainScreen(
         val snackBar = koinInject<com.apkup.util.SnackBar>()
         val selfUpdateSnackScope = rememberCoroutineScope()
         val copiedDetailsMsg = stringResource(R.string.install_failure_copied_snack)
-        SelfUpdateDialog(
-            state = selfUpdateState,
-            onDismiss = { mainViewModel.dismissSelfUpdate() },
-            onConfirmUpdate = { info ->
-                val appCtx = context.applicationContext ?: context
-                mainViewModel.startSelfUpdate(
-                    info = info,
-                    context = appCtx,
-                    onPermissionMissing = {
-                        updatesViewModel.triggerInstallPermissionPrompt {
-                            mainViewModel.startSelfUpdate(
-                                info = info,
-                                context = appCtx
-                            )
+        if (!showPermissionDialog || selfUpdateState !is com.apkup.data.selfupdate.SelfUpdateState.Available) {
+            SelfUpdateDialog(
+                state = selfUpdateState,
+                onDismiss = { mainViewModel.dismissSelfUpdate() },
+                onConfirmUpdate = { info ->
+                    val appCtx = context.applicationContext ?: context
+                    mainViewModel.startSelfUpdate(
+                        info = info,
+                        context = appCtx,
+                        onPermissionMissing = {
+                            updatesViewModel.triggerInstallPermissionPrompt {
+                                mainViewModel.startSelfUpdate(
+                                    info = info,
+                                    context = appCtx
+                                )
+                            }
                         }
-                    }
-                )
-            },
-            onCopiedDetails = {
-                selfUpdateSnackScope.launch {
-                    snackBar.emit(
-                        com.apkup.data.snack.TextSnack(
-                            copiedDetailsMsg,
-                            visualType = com.apkup.data.snack.SnackVisualType.INFO
-                        )
                     )
+                },
+                onCopiedDetails = {
+                    selfUpdateSnackScope.launch {
+                        snackBar.emit(
+                            com.apkup.data.snack.TextSnack(
+                                copiedDetailsMsg,
+                                visualType = com.apkup.data.snack.SnackVisualType.INFO
+                            )
+                        )
+                    }
+                },
+                onRecoveryActionFailed = {
+                    settingsViewModel.notifyTextSnack(
+                        openSettingsErrorText,
+                        SnackVisualType.ERROR
+                    )
+                },
+                onOpenInstallerSettings = {
+                    mainViewModel.navigateTo(navController, Screen.Settings.route)
                 }
-            },
-            onRecoveryActionFailed = {
-                settingsViewModel.notifyTextSnack(
-                    openSettingsErrorText,
-                    SnackVisualType.ERROR
-                )
-            }
-        )
+            )
+        }
 
         val pendingDeepLinkAction by mainViewModel.pendingDeepLinkAction.collectAsStateWithLifecycle()
         if (!showOnboardingConsent) {
@@ -1523,7 +1549,7 @@ fun FloatingCapsuleDock(
     val currentRoute = navBackStackEntry?.destination?.route
 
     Surface(
-        modifier = modifier.height(68.dp),
+        modifier = modifier.heightIn(min = 68.dp),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 4.dp,
@@ -1533,6 +1559,7 @@ fun FloatingCapsuleDock(
         Row(
             modifier = Modifier
                 .fillMaxSize()
+                .selectableGroup()
                 .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
@@ -1654,6 +1681,7 @@ private fun NavigationBadgeBox(
                 val displayText = if (isWarning) "!" else formatCapsuleBadge(badge)
                 val isReducedMotion = ApkUpTheme.isReducedMotion
                 val isAccessibleUi = ApkUpTheme.isAccessibleUi
+        val useAccessibleBottomBar = isAccessibleUi || ApkUpTheme.isLargeFontScale
                 val badgeDesc = if (isWarning) {
                     stringResource(R.string.a11y_nav_badge_attention)
                 } else {

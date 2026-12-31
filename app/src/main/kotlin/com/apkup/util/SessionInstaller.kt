@@ -22,6 +22,7 @@ import android.os.Process
 import android.provider.Settings
 import android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES
 import android.util.Log
+import androidx.compose.material3.SnackbarDuration
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -40,6 +41,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -57,8 +61,14 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.io.DEFAULT_BUFFER_SIZE
+
+enum class InstallerNavigationEvent {
+    SHIZUKU_SETUP,
+    INSTALLER_SETTINGS
+}
 
 data class InstallPart(
     val name: String,
@@ -130,6 +140,9 @@ class SessionInstaller internal constructor(
         APP_NOTIFICATIONS_DISABLED,
         CONFIRM_CHANNEL_BLOCKED
     }
+
+    private val _navigationEvents = MutableSharedFlow<InstallerNavigationEvent>(extraBufferCapacity = 1)
+    val navigationEvents: SharedFlow<InstallerNavigationEvent> = _navigationEvents.asSharedFlow()
 
     companion object {
         const val INSTALL_ACTION = "com.apkup.action.PACKAGE_INSTALL_STATUS"
@@ -1027,9 +1040,26 @@ class SessionInstaller internal constructor(
         id: Int,
         packageName: String,
         parts: List<InstallPart>
-    ): Boolean {
-        if (parts.isEmpty() || (!prefs.useShizukuInstaller.get() && !prefs.useRootInstaller.get())) {
-            return false
+    ): Boolean = installPartsSilentlyDetailed(id, packageName, parts).success
+
+    suspend fun installPartsSilentlyDetailed(
+        id: Int,
+        packageName: String,
+        parts: List<InstallPart>
+    ): SilentInstallResult {
+        if (parts.isEmpty()) {
+            return SilentInstallResult(
+                success = false,
+                failureReason = InstallFailureReason.INVALID_PACKAGE,
+                technicalDetail = "No APK parts supplied for silent installation"
+            )
+        }
+        if (!prefs.useShizukuInstaller.get() && !prefs.useRootInstaller.get()) {
+            return SilentInstallResult(
+                success = false,
+                failureReason = InstallFailureReason.INSTALL_BLOCKED,
+                technicalDetail = "No silent installer (Shizuku or Root) is configured"
+            )
         }
 
         return installMutex.withLock {
@@ -1041,7 +1071,11 @@ class SessionInstaller internal constructor(
             }
             val rootUsable = prefs.useRootInstaller.get() && withContext(Dispatchers.IO) { testRootAvailability() }
             if (!shizukuUsable && !rootUsable) {
-                return@withLock false
+                return@withLock SilentInstallResult(
+                    success = false,
+                    failureReason = InstallFailureReason.INSTALL_BLOCKED,
+                    technicalDetail = "Configured silent installer (Shizuku or Root) is not ready"
+                )
             }
 
             installLog.beginInstall(id)
@@ -1051,15 +1085,25 @@ class SessionInstaller internal constructor(
                 }
             } catch (sec: ApkIntegrityException) {
                 handleIntegrityAbort(id, packageName, sec, showSnack = false)
-                return@withLock false
+                return@withLock SilentInstallResult(
+                    success = false,
+                    failureReason = mapApkIntegrityExceptionReason(sec.reason),
+                    technicalDetail = "${sec.reason}: ${sec.message.orEmpty()}"
+                )
             } catch (e: Exception) {
                 Log.w("SessionInstaller", "Silent pre-install verification failed", e)
                 installLog.emitStatus(
                     AppInstallStatus(false, id, snack = false, packageName = packageName, technicalDetail = e.message)
                 )
-                return@withLock false
+                return@withLock SilentInstallResult(
+                    success = false,
+                    failureReason = com.apkup.data.ui.classifyThrowableFailureReason(e, isInstallPhase = true),
+                    technicalDetail = e.message ?: e.javaClass.simpleName
+                )
             }
 
+            var lastFailureReason: InstallFailureReason? = null
+            var lastFailureDetail: String? = null
             try {
                 if (shizukuUsable) {
                     val shizukuResult = withContext(Dispatchers.IO) {
@@ -1070,7 +1114,11 @@ class SessionInstaller internal constructor(
                     val shizukuError = shizukuResult.exceptionOrNull()
                     if (shizukuError is ApkIntegrityException) {
                         handleIntegrityAbort(id, packageName, shizukuError, showSnack = false)
-                        return@withLock false
+                        return@withLock SilentInstallResult(
+                            success = false,
+                            failureReason = mapApkIntegrityExceptionReason(shizukuError.reason),
+                            technicalDetail = "${shizukuError.reason}: ${shizukuError.message.orEmpty()}"
+                        )
                     }
                     if (shizukuError is SecurityException) {
                         installLog.emitStatus(
@@ -1083,7 +1131,11 @@ class SessionInstaller internal constructor(
                                 technicalDetail = shizukuError.message
                             )
                         )
-                        return@withLock false
+                        return@withLock SilentInstallResult(
+                            success = false,
+                            failureReason = InstallFailureReason.INSTALL_BLOCKED,
+                            technicalDetail = shizukuError.message
+                        )
                     }
                     if (shizukuError is ShizukuPmFailureException) {
                         installLog.emitStatus(
@@ -1096,29 +1148,80 @@ class SessionInstaller internal constructor(
                                 technicalDetail = shizukuError.message
                             )
                         )
-                        return@withLock false
+                        return@withLock SilentInstallResult(
+                            success = false,
+                            failureReason = shizukuError.reason,
+                            technicalDetail = shizukuError.message
+                        )
                     }
                     if (shizukuResult.isSuccess && shizukuResult.getOrDefault(false)) {
                         installLog.emitStatus(AppInstallStatus(true, id, snack = false, packageName = packageName))
-                        return@withLock true
+                        return@withLock SilentInstallResult(success = true)
                     }
+                    lastFailureReason = shizukuError?.let {
+                        com.apkup.data.ui.classifyThrowableFailureReason(it, isInstallPhase = true)
+                    } ?: InstallFailureReason.SESSION_ERROR
+                    lastFailureDetail = shizukuError?.message ?: "Shizuku installation returned false"
                 }
 
                 if (prefs.useRootInstaller.get()) {
                     installLog.beginInstall(id)
-                    withContext(Dispatchers.IO) {
-                        tryRootInstall(id, packageName, verifiedParts, emitSnackOnResult = false)
-                    }?.let { rootOutcome ->
-                        return@withLock rootOutcome
+                    val rootDetailed = withContext(Dispatchers.IO) {
+                        tryRootInstallDetailed(id, packageName, verifiedParts, emitSnackOnResult = false)
+                    }
+                    if (rootDetailed != null) {
+                        if (rootDetailed.success) {
+                            return@withLock SilentInstallResult(success = true)
+                        }
+                        val resolvedReason = rootDetailed.failureReason ?: InstallFailureReason.SESSION_ERROR
+                        if (resolvedReason == InstallFailureReason.GENERIC) {
+                            installLog.emitStatus(
+                                AppInstallStatus(
+                                    success = false,
+                                    id = id,
+                                    snack = false,
+                                    failureReason = resolvedReason,
+                                    packageName = packageName,
+                                    technicalDetail = rootDetailed.details.takeIf { it.isNotBlank() }
+                                )
+                            )
+                        }
+                        return@withLock SilentInstallResult(
+                            success = false,
+                            failureReason = resolvedReason,
+                            technicalDetail = rootDetailed.details.takeIf { it.isNotBlank() }
+                        )
                     }
                 }
 
-                installLog.emitStatus(AppInstallStatus(false, id, snack = false, packageName = packageName))
-                false
+                val finalReason = lastFailureReason ?: InstallFailureReason.SESSION_ERROR
+                installLog.emitStatus(
+                    AppInstallStatus(
+                        success = false,
+                        id = id,
+                        snack = false,
+                        failureReason = finalReason,
+                        packageName = packageName,
+                        technicalDetail = lastFailureDetail
+                    )
+                )
+                SilentInstallResult(
+                    success = false,
+                    failureReason = finalReason,
+                    technicalDetail = lastFailureDetail
+                )
             } finally {
                 tempVerifyDir?.let { scope.launch(Dispatchers.IO) { runCatching { it.deleteRecursively() } } }
             }
         }
+    }
+
+    private fun mapApkIntegrityExceptionReason(reason: ApkIntegrityException.Reason): InstallFailureReason = when (reason) {
+        ApkIntegrityException.Reason.SIGNATURE_MISMATCH -> InstallFailureReason.SIGNATURE_MISMATCH
+        ApkIntegrityException.Reason.HASH_MISMATCH -> InstallFailureReason.INTEGRITY_HASH_MISMATCH
+        ApkIntegrityException.Reason.PACKAGE_MISMATCH -> InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH
+        ApkIntegrityException.Reason.VERSION_DOWNGRADE -> InstallFailureReason.INTEGRITY_DOWNGRADE
+        ApkIntegrityException.Reason.INVALID_ARCHIVE -> InstallFailureReason.INTEGRITY_INVALID_ARCHIVE
     }
 
     private fun tryRootInstall(
@@ -1129,6 +1232,27 @@ class SessionInstaller internal constructor(
         isSelfUpdate: Boolean = false,
         onFallbackNoticeRes: ((Int) -> Unit)? = null
     ): Boolean? {
+        val result = tryRootInstallDetailed(
+            id = id,
+            packageName = packageName,
+            parts = parts,
+            emitSnackOnResult = emitSnackOnResult,
+            isSelfUpdate = isSelfUpdate,
+            onFallbackNoticeRes = onFallbackNoticeRes
+        ) ?: return null
+        if (result.success) return true
+        val terminalReason = result.failureReason
+        return if (terminalReason != null && terminalReason != InstallFailureReason.GENERIC) false else null
+    }
+
+    private fun tryRootInstallDetailed(
+        id: Int,
+        packageName: String,
+        parts: List<InstallPart>,
+        emitSnackOnResult: Boolean,
+        isSelfUpdate: Boolean = false,
+        onFallbackNoticeRes: ((Int) -> Unit)? = null
+    ): RootInstallResult? {
         if (!prefs.useRootInstaller.get()) return null
         if (!rootInstaller.isRootAvailable()) {
             runCatching {
@@ -1173,7 +1297,7 @@ class SessionInstaller internal constructor(
                     isSelfUpdate = isSelfUpdate
                 )
             )
-            return true
+            return rootResult
         }
         val terminalReason = rootResult.failureReason
         if (terminalReason != null && terminalReason != InstallFailureReason.GENERIC) {
@@ -1189,7 +1313,7 @@ class SessionInstaller internal constructor(
                     isSelfUpdate = isSelfUpdate
                 )
             )
-            return false
+            return rootResult
         }
         runCatching {
             Log.w("SessionInstaller", "Root installation failed for $packageName: ${rootResult.details}")
@@ -1201,7 +1325,7 @@ class SessionInstaller internal constructor(
                 notifyRootFallback(R.string.root_fallback_failed)
             }
         }
-        return null
+        return rootResult
     }
 
     private fun resolveBaseTargetSdk(parts: List<InstallPart>): Int? {
@@ -1262,7 +1386,23 @@ class SessionInstaller internal constructor(
                 isSelfUpdate = isSelfUpdate
             )
         )
-        activeSnackBar?.snackBar(scope, TextSnack(userMsg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
+        val settingsActionLabel = runCatching {
+            stringer?.get(R.string.install_failure_action_installer_settings)
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+        activeSnackBar?.snackBar(
+            scope,
+            TextSnack(
+                message = userMsg,
+                actionLabel = settingsActionLabel,
+                duration = if (settingsActionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                visualType = com.apkup.data.snack.SnackVisualType.ERROR,
+                onAction = if (settingsActionLabel != null) {
+                    { _navigationEvents.tryEmit(InstallerNavigationEvent.INSTALLER_SETTINGS) }
+                } else {
+                    null
+                }
+            )
+        )
         return true
     }
 
@@ -1333,7 +1473,23 @@ class SessionInstaller internal constructor(
                 isSelfUpdate = isSelfUpdate
             )
         )
-        activeSnackBar?.snackBar(scope, TextSnack(userMsg, visualType = com.apkup.data.snack.SnackVisualType.ERROR))
+        val settingsActionLabel = runCatching {
+            stringer?.get(R.string.install_failure_action_installer_settings)
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+        activeSnackBar?.snackBar(
+            scope,
+            TextSnack(
+                message = userMsg,
+                actionLabel = settingsActionLabel,
+                duration = if (settingsActionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                visualType = com.apkup.data.snack.SnackVisualType.ERROR,
+                onAction = if (settingsActionLabel != null) {
+                    { _navigationEvents.tryEmit(InstallerNavigationEvent.INSTALLER_SETTINGS) }
+                } else {
+                    null
+                }
+            )
+        )
         return true
     }
 
@@ -1341,14 +1497,42 @@ class SessionInstaller internal constructor(
         onFallbackNotice?.invoke(messageRes)
         val snack = snackBar ?: return
         val str = stringer ?: return
-        snack.snackBar(scope, TextSnack(str.get(messageRes), visualType = com.apkup.data.snack.SnackVisualType.WARNING))
+        val actionLabel = runCatching { str.get(R.string.shizuku_setup_title) }.getOrNull()?.takeIf { it.isNotBlank() }
+        snack.snackBar(
+            scope,
+            TextSnack(
+                message = str.get(messageRes),
+                actionLabel = actionLabel,
+                duration = if (actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                visualType = com.apkup.data.snack.SnackVisualType.WARNING,
+                onAction = if (actionLabel != null) {
+                    { _navigationEvents.tryEmit(InstallerNavigationEvent.SHIZUKU_SETUP) }
+                } else {
+                    null
+                }
+            )
+        )
     }
 
     private fun notifyRootFallback(messageRes: Int) {
         onFallbackNotice?.invoke(messageRes)
         val snack = snackBar ?: return
         val str = stringer ?: return
-        snack.snackBar(scope, TextSnack(str.get(messageRes), visualType = com.apkup.data.snack.SnackVisualType.WARNING))
+        val actionLabel = runCatching { str.get(R.string.install_failure_action_installer_settings) }.getOrNull()?.takeIf { it.isNotBlank() }
+        snack.snackBar(
+            scope,
+            TextSnack(
+                message = str.get(messageRes),
+                actionLabel = actionLabel,
+                duration = if (actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                visualType = com.apkup.data.snack.SnackVisualType.WARNING,
+                onAction = if (actionLabel != null) {
+                    { _navigationEvents.tryEmit(InstallerNavigationEvent.INSTALLER_SETTINGS) }
+                } else {
+                    null
+                }
+            )
+        )
     }
 
     fun getShizukuSetupStatus(): ShizukuSetupStatus {
@@ -1734,7 +1918,8 @@ class SessionInstaller internal constructor(
         id: Int,
         packageName: String,
         parts: List<InstallPart>,
-        isSelfUpdate: Boolean = false
+        isSelfUpdate: Boolean = false,
+        onTerminalFailure: ((InstallFailureReason?, String?) -> Unit)? = null
     ): Boolean {
         if (blockIfLowTargetSdkForStandardInstaller(
                 id = id,
@@ -1744,6 +1929,7 @@ class SessionInstaller internal constructor(
                 isSelfUpdate = isSelfUpdate
             )
         ) {
+            onTerminalFailure?.invoke(InstallFailureReason.LOW_TARGET_SDK_BLOCKED, "Low targetSdk blocked")
             return false
         }
         if (!canRequestPackageInstalls()) {
@@ -1771,6 +1957,7 @@ class SessionInstaller internal constructor(
                     Log.w("SessionInstaller", "Install permission notification not posted for $packageName (notifications disabled or unavailable).")
                 }
             }
+            onTerminalFailure?.invoke(InstallFailureReason.INSTALL_PERMISSION_REQUIRED, "REQUEST_INSTALL_PACKAGES denied")
             return false
         }
         val ctx = requireNotNull(context) { "Android Context required for PackageInstaller" }
@@ -1815,6 +2002,20 @@ class SessionInstaller internal constructor(
 
             var createdSessionId: Int? = null
             val mainHandler = Handler(Looper.getMainLooper())
+            val pendingFailureRunnable = AtomicReference<Runnable?>(null)
+
+            fun cancelPendingFailureRunnable() {
+                pendingFailureRunnable.getAndSet(null)?.let { runnable ->
+                    runCatching { mainHandler.removeCallbacks(runnable) }
+                }
+            }
+
+            fun cancelConfirmNotification() {
+                runCatching {
+                    val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.cancel(NOTIFICATION_ID_CONFIRM_BASE + id)
+                }
+            }
 
             fun completeOnce(
                 success: Boolean,
@@ -1824,6 +2025,7 @@ class SessionInstaller internal constructor(
                 conflictingPackageName: String? = null
             ) {
                 if (terminalHandled.compareAndSet(false, true)) {
+                    cancelPendingFailureRunnable()
                     val sessId = createdSessionId
                     if (sessId != null) {
                         activeSessions.remove(id, sessId)
@@ -1833,9 +2035,9 @@ class SessionInstaller internal constructor(
                     } else {
                         activeSessions.remove(id)
                     }
-                    runCatching {
-                        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                        nm.cancel(NOTIFICATION_ID_CONFIRM_BASE + id)
+                    cancelConfirmNotification()
+                    if (!success) {
+                        onTerminalFailure?.invoke(failureReason, technicalDetail)
                     }
                     installLog.emitStatus(
                         AppInstallStatus(
@@ -1939,18 +2141,19 @@ class SessionInstaller internal constructor(
                     if (createdSessionId != null && sessionId == createdSessionId) {
                         if (success) {
                             completeOnce(true)
-                        } else {
-                            mainHandler.postDelayed(
-                                {
-                                    completeOnce(
-                                        success = false,
-                                        abandonIfFailed = false,
-                                        failureReason = InstallFailureReason.SESSION_ERROR,
-                                        technicalDetail = "PackageInstaller session finished unsuccessfully (sessionId=$sessionId)"
-                                    )
-                                },
-                                600L
-                            )
+                        } else if (!terminalHandled.get()) {
+                            cancelPendingFailureRunnable()
+                            val failureRunnable = Runnable {
+                                pendingFailureRunnable.set(null)
+                                completeOnce(
+                                    success = false,
+                                    abandonIfFailed = false,
+                                    failureReason = InstallFailureReason.SESSION_ERROR,
+                                    technicalDetail = "PackageInstaller session finished unsuccessfully (sessionId=$sessionId)"
+                                )
+                            }
+                            pendingFailureRunnable.set(failureRunnable)
+                            mainHandler.postDelayed(failureRunnable, 600L)
                         }
                     }
                 }
@@ -1966,6 +2169,9 @@ class SessionInstaller internal constructor(
             var committed = false
 
             continuation.invokeOnCancellation {
+                terminalHandled.set(true)
+                cancelPendingFailureRunnable()
+                cancelConfirmNotification()
                 safeUnregisterReceiver()
                 safeUnregisterCallback()
                 createdSessionId?.let { sessId ->
@@ -2009,6 +2215,9 @@ class SessionInstaller internal constructor(
                     committed = true
                 }
             } catch (error: Throwable) {
+                terminalHandled.set(true)
+                cancelPendingFailureRunnable()
+                cancelConfirmNotification()
                 safeUnregisterReceiver()
                 safeUnregisterCallback()
                 createdSessionId?.let { sessId ->
@@ -2395,7 +2604,8 @@ class SessionInstaller internal constructor(
             return@withContext RollbackInstallResult(
                 success = false,
                 usedRoot = false,
-                details = "No backup APK files found for $packageName"
+                details = "No backup APK files found for $packageName",
+                failureReason = RollbackFailureReason.MISSING_BACKUP
             )
         }
 
@@ -2407,7 +2617,8 @@ class SessionInstaller internal constructor(
                     ?: return@withContext RollbackInstallResult(
                         success = false,
                         usedRoot = false,
-                        details = "Missing SHA-256 entry in backup metadata for ${file.name}"
+                        details = "Missing SHA-256 entry in backup metadata for ${file.name}",
+                        failureReason = RollbackFailureReason.INTEGRITY_FAILED
                     )
                 file to expected
             }
@@ -2423,16 +2634,23 @@ class SessionInstaller internal constructor(
                 allowDowngrade = true
             )
         } catch (sec: ApkIntegrityException) {
+            val mapped = if (sec.reason == ApkIntegrityException.Reason.SIGNATURE_MISMATCH) {
+                RollbackFailureReason.SIGNATURE_MISMATCH
+            } else {
+                RollbackFailureReason.INTEGRITY_FAILED
+            }
             return@withContext RollbackInstallResult(
                 success = false,
                 usedRoot = false,
-                details = sec.message ?: "Backup APK verification failed (${sec.reason})"
+                details = sec.message ?: "Backup APK verification failed (${sec.reason})",
+                failureReason = mapped
             )
         }
 
+        val usedRollbackNames = HashSet<String>(stagedWithHashes.size)
         val parts = stagedWithHashes.mapIndexed { idx, (file, expectedHash) ->
             InstallPart(
-                name = ApkIntegrityVerifier.sanitizePartFileName(file.name, idx),
+                name = ApkIntegrityVerifier.uniqueSafePartFileName(file.name, idx, usedRollbackNames),
                 sizeBytes = file.length(),
                 expectedSha256 = expectedHash,
                 backingFile = file,
@@ -2468,21 +2686,36 @@ class SessionInstaller internal constructor(
                     "Rollback",
                     "Root rollback for $packageName (clean=$cleanReinstallWithRoot): success=${rootRes.success}"
                 )
+                val mappedRootReason = if (rootRes.success) {
+                    null
+                } else if (rootRes.details.startsWith("pm uninstall failed", ignoreCase = true)) {
+                    if (rootRes.failureReason == InstallFailureReason.INSTALL_TIMEOUT) {
+                        RollbackFailureReason.TIMEOUT
+                    } else {
+                        RollbackFailureReason.UNINSTALL_FAILED
+                    }
+                } else {
+                    mapInstallReasonToRollbackReason(rootRes.failureReason, rootRes.details)
+                }
                 return@withLock RollbackInstallResult(
                     success = rootRes.success,
                     usedRoot = true,
                     canFallbackToCleanRoot = !cleanReinstallWithRoot && !rootRes.success,
-                    details = rootRes.details
+                    details = rootRes.details,
+                    failureReason = mappedRootReason
                 )
             }
 
             val syntheticId = (packageName.hashCode() and 0x7FFFFFFF).coerceAtLeast(1)
             var shizukuErr: String? = null
+            var shizukuReason: InstallFailureReason? = null
             if (prefs.useShizukuInstaller.get() && ensureShizukuReadyAndAuthorized() == ShizukuAvailability.READY) {
                 val shizukuRes = runCatching {
                     shizukuBridge.executeShizukuInstall(syntheticId, packageName, parts, allowDowngrade = true)
                 }
-                shizukuErr = shizukuRes.exceptionOrNull()?.message
+                val shizukuEx = shizukuRes.exceptionOrNull()
+                shizukuErr = shizukuEx?.message
+                shizukuReason = (shizukuEx as? ShizukuPmFailureException)?.reason
                 if (shizukuRes.getOrDefault(false)) {
                     return@withLock RollbackInstallResult(success = true, usedRoot = false)
                 }
@@ -2496,7 +2729,8 @@ class SessionInstaller internal constructor(
                 return@withLock RollbackInstallResult(
                     success = false,
                     usedRoot = false,
-                    details = listOfNotNull(shizukuErr?.takeIf { it.isNotBlank() }, detail).joinToString(" | ")
+                    details = listOfNotNull(shizukuErr?.takeIf { it.isNotBlank() }, detail).joinToString(" | "),
+                    failureReason = RollbackFailureReason.PLAY_ORIGIN_BLOCKED
                 )
             }
 
@@ -2505,34 +2739,63 @@ class SessionInstaller internal constructor(
                 return@withLock RollbackInstallResult(
                     success = false,
                     usedRoot = false,
-                    details = listOfNotNull(shizukuErr?.takeIf { it.isNotBlank() }, detail).joinToString(" | ")
+                    details = listOfNotNull(shizukuErr?.takeIf { it.isNotBlank() }, detail).joinToString(" | "),
+                    failureReason = RollbackFailureReason.LOW_TARGET_SDK_BLOCKED
                 )
             }
 
-            val ok = kotlinx.coroutines.withTimeoutOrNull(packageInstallerTimeoutMs) {
+            var pkgInstallerReason: InstallFailureReason? = null
+            var pkgInstallerDetail: String? = null
+            val installOutcome = kotlinx.coroutines.withTimeoutOrNull(packageInstallerTimeoutMs) {
                 val override = packageInstallerFallbackOverride ?: packageInstallerRunnerOverride
                 if (override != null) {
                     override(syntheticId, packageName, parts)
                 } else {
-                    installWithPackageInstaller(syntheticId, packageName, parts)
+                    installWithPackageInstaller(
+                        id = syntheticId,
+                        packageName = packageName,
+                        parts = parts,
+                        onTerminalFailure = { reason, detail ->
+                            pkgInstallerReason = reason
+                            pkgInstallerDetail = detail
+                        }
+                    )
                 }
-            } ?: false
+            }
+            val timedOut = installOutcome == null
+            if (timedOut) {
+                finish(syntheticId)
+            }
+            val ok = installOutcome ?: false
+            val finalReason = when {
+                ok -> null
+                timedOut -> RollbackFailureReason.TIMEOUT
+                pkgInstallerReason != null -> mapInstallReasonToRollbackReason(
+                    pkgInstallerReason,
+                    pkgInstallerDetail.orEmpty()
+                )
+                !canRequestPackageInstalls() -> RollbackFailureReason.PERMISSION_REQUIRED
+                shizukuReason != null -> mapInstallReasonToRollbackReason(shizukuReason, shizukuErr.orEmpty())
+                else -> RollbackFailureReason.INSTALLER_ERROR
+            }
             val detailMsg = if (!ok) {
-                shizukuErr?.takeIf { it.isNotBlank() }
-                    ?: if (!canRequestPackageInstalls()) {
-                        runCatching {
-                            stringer?.get(R.string.permission_install_unknown_apps_title)
-                        }.getOrNull() ?: "Install unknown apps permission required"
-                    } else {
-                        ""
-                    }
+                when {
+                    timedOut -> "PackageInstaller rollback timed out after ${packageInstallerTimeoutMs / 1000L}s"
+                    !pkgInstallerDetail.isNullOrBlank() -> pkgInstallerDetail!!
+                    !shizukuErr.isNullOrBlank() -> shizukuErr!!
+                    !canRequestPackageInstalls() -> runCatching {
+                        stringer?.get(R.string.permission_install_unknown_apps_title)
+                    }.getOrNull() ?: "Install unknown apps permission required"
+                    else -> ""
+                }
             } else {
                 ""
             }
             RollbackInstallResult(
                 success = ok,
                 usedRoot = false,
-                details = detailMsg
+                details = detailMsg,
+                failureReason = finalReason
             )
         }
     }
@@ -2561,11 +2824,59 @@ internal class ShizukuPmFailureException(
     val errorCode: String? = null
 ) : IOException(message)
 
+data class SilentInstallResult(
+    val success: Boolean,
+    val failureReason: InstallFailureReason? = null,
+    val technicalDetail: String? = null
+)
+
+enum class RollbackFailureReason {
+    MISSING_BACKUP,
+    INTEGRITY_FAILED,
+    SIGNATURE_MISMATCH,
+    DOWNGRADE_BLOCKED,
+    UNINSTALL_FAILED,
+    PLAY_ORIGIN_BLOCKED,
+    LOW_TARGET_SDK_BLOCKED,
+    PERMISSION_REQUIRED,
+    STORAGE_FULL,
+    ABORTED,
+    TIMEOUT,
+    INSTALLER_ERROR
+}
+
+internal fun mapInstallReasonToRollbackReason(
+    reason: InstallFailureReason?,
+    details: String = ""
+): RollbackFailureReason = when (reason) {
+    InstallFailureReason.SIGNATURE_MISMATCH -> RollbackFailureReason.SIGNATURE_MISMATCH
+    InstallFailureReason.INTEGRITY_INVALID_ARCHIVE,
+    InstallFailureReason.INTEGRITY_HASH_MISMATCH,
+    InstallFailureReason.INTEGRITY_PACKAGE_MISMATCH,
+    InstallFailureReason.INTEGRITY_DOWNGRADE -> RollbackFailureReason.INTEGRITY_FAILED
+    InstallFailureReason.VERSION_DOWNGRADE -> RollbackFailureReason.DOWNGRADE_BLOCKED
+    InstallFailureReason.PLAY_ORIGIN_FALLBACK_BLOCKED -> RollbackFailureReason.PLAY_ORIGIN_BLOCKED
+    InstallFailureReason.LOW_TARGET_SDK_BLOCKED -> RollbackFailureReason.LOW_TARGET_SDK_BLOCKED
+    InstallFailureReason.INSTALL_PERMISSION_REQUIRED -> RollbackFailureReason.PERMISSION_REQUIRED
+    InstallFailureReason.STORAGE_FULL -> RollbackFailureReason.STORAGE_FULL
+    InstallFailureReason.ABORTED -> RollbackFailureReason.ABORTED
+    InstallFailureReason.INSTALL_TIMEOUT -> RollbackFailureReason.TIMEOUT
+    else -> when {
+        details.contains("timed out", ignoreCase = true) ||
+            details.contains("timeout", ignoreCase = true) -> RollbackFailureReason.TIMEOUT
+        details.contains("VERSION_DOWNGRADE", ignoreCase = true) -> RollbackFailureReason.DOWNGRADE_BLOCKED
+        details.contains("INSUFFICIENT_STORAGE", ignoreCase = true) -> RollbackFailureReason.STORAGE_FULL
+        details.contains("UPDATE_INCOMPATIBLE", ignoreCase = true) -> RollbackFailureReason.SIGNATURE_MISMATCH
+        else -> RollbackFailureReason.INSTALLER_ERROR
+    }
+}
+
 data class RollbackInstallResult(
     val success: Boolean,
     val usedRoot: Boolean,
     val canFallbackToCleanRoot: Boolean = false,
-    val details: String = ""
+    val details: String = "",
+    val failureReason: RollbackFailureReason? = null
 )
 
 private const val EXTRA_APP_ID = "appId"
@@ -2587,8 +2898,9 @@ internal fun writeVerifiedPartsToSession(
     fsync: (OutputStream) -> Unit = {}
 ): Long {
     var totalBytes = 0L
+    val usedSessionNames = HashSet<String>(parts.size)
     parts.forEachIndexed { index, part ->
-        val safePartName = ApkIntegrityVerifier.sanitizePartFileName(part.name, index)
+        val safePartName = ApkIntegrityVerifier.uniqueSafePartFileName(part.name, index, usedSessionNames)
         val rawStream = part.openStream()
             ?: throw IOException("Download stream returned null for $packageName (part $safePartName)")
         val partSize = part.backingFile

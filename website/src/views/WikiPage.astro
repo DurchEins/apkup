@@ -957,6 +957,15 @@ const TECH_CHAPTERS = RENDERED_CHAPTERS.filter((c) => c.tag === 'Tech');
     .wiki-subnav li a.is-search-active-sub {
       border-inline-start: 3px solid Highlight;
     }
+
+    :global(.wiki-tab-btn.is-active) {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+      outline: 2px solid CanvasText;
+      outline-offset: -2px;
+    }
   }
 
   .wiki-layout {

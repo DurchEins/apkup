@@ -492,4 +492,23 @@ class VersionAndPinnedDedupeTest {
         )
         assertEquals(listOf("org.mozilla.fenix"), notifiable.map { it.packageName })
     }
+
+    @Test
+    fun `SemVer 2_0_0 section 11_4 pre-release precedence and bare build-number guards hold deterministically`() {
+        // Section 11.4.1 & 11.4.4: numeric identifiers have lower precedence than non-numeric,
+        // and larger field sets with equal prefix have higher precedence
+        assertTrue(ReleaseAssetFilter.comparePreRelease("alpha.beta", "alpha.1") > 0)
+        assertTrue(ReleaseAssetFilter.comparePreRelease("alpha.1", "alpha.beta") < 0)
+        assertTrue(ReleaseAssetFilter.comparePreRelease("alpha.1", "alpha") > 0)
+        assertTrue(ReleaseAssetFilter.comparePreRelease("alpha", "alpha.1") < 0)
+        assertTrue(ReleaseAssetFilter.comparePreRelease("beta.11", "beta.2") > 0)
+        assertEquals(0, ReleaseAssetFilter.comparePreRelease("rc.1", "rc.1"))
+
+        // Unranked custom alphabetical identifiers compare lexically in ASCII order
+        assertTrue(ReleaseAssetFilter.comparePreRelease("zeta.1", "gamma.1") > 0)
+
+        // Bare date/build-number tag (>= 100_000 single segment) must not outrank multi-segment SemVer
+        assertFalse(ReleaseAssetFilter.isNewer("2.4.0", "v2026072802"))
+        assertTrue(ReleaseAssetFilter.isNewer("v2026072802", "2.4.0"))
+    }
 }

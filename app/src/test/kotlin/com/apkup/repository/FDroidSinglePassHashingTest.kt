@@ -227,6 +227,73 @@ class FDroidSinglePassHashingTest {
     }
 
     @Test
+    fun `V2 same timestamp with changed server SHA-256 redownloads index-v2 instead of serving stale cache`() = runBlocking {
+        val workDir = tempFolder.newFolder("v2_same_ts_new_sha_work")
+        val cacheDir = tempFolder.newFolder("v2_same_ts_new_sha_cache")
+        val certKp = generateSigningCert("v2samets", workDir)
+        val prefs = Prefs(InMemoryPrefsBackend())
+
+        val sharedTimestamp = 1700006000000L
+        val oldV2Json = sampleV2Json("com.example.app", 25L, "2.5.0", timestamp = sharedTimestamp)
+        val oldSha = sha256Hex(oldV2Json.toByteArray(Charsets.UTF_8))
+
+        val regeneratedV2Json = sampleV2Json("com.example.app", 26L, "2.6.0", timestamp = sharedTimestamp)
+        val newSha = sha256Hex(regeneratedV2Json.toByteArray(Charsets.UTF_8))
+        assertNotEquals(oldSha, newSha)
+
+        val entryJson = """
+            {
+              "timestamp": $sharedTimestamp,
+              "version": 20002,
+              "index": {"name": "/index-v2.json", "sha256": "$newSha", "size": ${regeneratedV2Json.length}}
+            }
+        """.trimIndent()
+        val entryJarBytes = buildSignedJar(certKp, "entry.json", entryJson, workDir)
+
+        val cachedFile = File(cacheDir, "index-v2.json")
+        cachedFile.writeText(oldV2Json, Charsets.UTF_8)
+        File(cacheDir, "index.meta").writeText("\"etag-old\"\n\n$oldSha\nv2\n$oldSha\n$sharedTimestamp")
+
+        val indexDownloadCalls = AtomicInteger(0)
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                when {
+                    req.url.encodedPath.endsWith("/entry.jar") -> byteResponse(req, 200, entryJarBytes, etag = "\"etag-new\"")
+                    req.url.encodedPath.endsWith("/index-v2.json") -> {
+                        indexDownloadCalls.incrementAndGet()
+                        textResponse(req, 200, regeneratedV2Json)
+                    }
+                    else -> textResponse(req, 404, "")
+                }
+            }
+            .build()
+
+        val repo = IzzyOnDroidRepository(
+            context = null,
+            okHttpClient = client,
+            gson = gson,
+            prefs = prefs,
+            cacheDirectory = cacheDir,
+            repoBaseUrl = "https://repo.example.org/fdroid/repo",
+            repoFingerprint = certKp.fingerprint
+        )
+
+        val firstResult = repo.updates(listOf(sampleInstalledApp("com.example.app"))).first()
+        assertEquals("Changed server SHA-256 at identical timestamp must re-download index-v2.json", 1, indexDownloadCalls.get())
+        assertEquals(1, firstResult.updates.size)
+        assertEquals(26L, firstResult.updates.single().versionCode)
+        assertEquals("2.6.0", firstResult.updates.single().version)
+        assertEquals(newSha, ApkIntegrityVerifier.computeFileSha256(cachedFile))
+
+        // Follow-up run with matching server SHA-256 must reuse the updated cache without re-downloading
+        repo.invalidateMemoryCache()
+        val secondResult = repo.updates(listOf(sampleInstalledApp("com.example.app"))).first()
+        assertEquals("Subsequent scan with matching server SHA-256 should reuse disk cache", 1, indexDownloadCalls.get())
+        assertEquals(26L, secondResult.updates.single().versionCode)
+    }
+
+    @Test
     fun `V2 full download with wrong hash or malformed JSON preserves prior target file and removes temp file`() = runBlocking {
         val workDir = tempFolder.newFolder("v2_bad_dl_work")
         val cacheDir = tempFolder.newFolder("v2_bad_dl_cache")

@@ -3104,22 +3104,6 @@ class GitHubGitLabTest {
                             },
                             "r1": {
                               "latestRelease": {
-                                "tagName": "v9.0.0",
-                                "name": "Thunderbird 9.0.0",
-                                "description": "Thunderbird only",
-                                "isDraft": false,
-                                "isPrerelease": false,
-                                "publishedAt": "2026-12-10T10:00:00Z",
-                                "releaseAssets": {
-                                  "pageInfo": { "hasNextPage": false },
-                                  "nodes": [
-                                    { "name": "thunderbird-9.0.0-universal.apk", "downloadUrl": "https://github.com/org/mail-suite/releases/download/v9.0.0/thunderbird-9.0.0-universal.apk", "size": 5000 }
-                                  ]
-                                }
-                              }
-                            },
-                            "r2": {
-                              "latestRelease": {
                                 "tagName": "v5.0.0",
                                 "name": "Huge Release 5.0.0",
                                 "description": "Many assets",
@@ -3217,6 +3201,10 @@ class GitHubGitLabTest {
         assertEquals(0, result.failedRequests)
         assertEquals(3, result.updates.size)
         assertTrue("GraphQL query must request pageInfo { hasNextPage }", graphQlQueryText.contains("hasNextPage"))
+        assertFalse(
+            "assetFilter repo must be excluded from GraphQL latestRelease prefetch",
+            graphQlQueryText.contains("mail-suite")
+        )
         assertTrue(
             "Normal single-app repo must not trigger any REST fallback, got $restUrls",
             restUrls.none { it.contains("org/normal-app") }
@@ -3963,6 +3951,453 @@ class GitHubGitLabTest {
             )
         } finally {
             cacheDir.deleteRecursively()
+        }
+    }
+
+    // =========================================================================
+    // CLUSTER B & #1 REGRESSION TESTS (#1, #2, #5, #10)
+    // =========================================================================
+
+    @Test
+    fun testInactiveGitHubAndGitLabReturnZeroSuccessfulRequests() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val failClient = OkHttpClient.Builder().addInterceptor {
+            error("Network should not be called when no apps are mapped")
+        }.build()
+
+        val ghRepo = GitHubRepository(context = null, okHttpClient = failClient, gson = gson, prefs = prefs, repoMappingManager = mappingManager)
+        val glRepo = GitLabRepository(context = null, okHttpClient = failClient, gson = gson, prefs = prefs, repoMappingManager = mappingManager)
+        val unmapped = listOf(AppInstalled(name = "Unmapped", packageName = "com.example.unmapped.xyz", version = "1.0.0", versionCode = 1L))
+
+        val ghResult = ghRepo.updates(unmapped).first()
+        assertEquals(0, ghResult.successfulRequests)
+        assertEquals(0, ghResult.failedRequests)
+
+        val glResult = glRepo.updates(unmapped).first()
+        assertEquals(0, glResult.successfulRequests)
+        assertEquals(0, glResult.failedRequests)
+    }
+
+    @Test
+    fun testGitHubAtomFallbackHandlesSlashTagsViaLinkAndIdWithoutPercent2FEncoding() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding("com.example.slashlink", RepoBinding(type = "github", repo = "org/mono-link"))
+        mappingManager.setCustomBinding("com.example.slashid", RepoBinding(type = "github", repo = "org/mono-id"))
+
+        val requestedExpandedUrls = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            when {
+                url.startsWith("https://api.github.com/") -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(403)
+                    .message("Forbidden")
+                    .header("x-ratelimit-remaining", "0")
+                    .body("""{"message":"API rate limit exceeded"}""".toResponseBody("application/json".toMediaType()))
+                    .build()
+                url == "https://github.com/org/mono-link/releases.atom" -> {
+                    val xml = """
+                        <?xml version="1.0" encoding="UTF-8"?>
+                        <feed xmlns="http://www.w3.org/2005/Atom">
+                          <entry>
+                            <id>tag:github.com,2008:Repository/99/android/..%2Fv9.9.9</id>
+                            <link rel="alternate" href="https://github.com/org/mono-link/releases/tag/android%2F..%2Fv9.9.9"/>
+                            <title>traversal</title>
+                            <updated>2026-12-12T10:00:00Z</updated>
+                          </entry>
+                          <entry>
+                            <id>tag:github.com,2008:Repository/99/android/v2.0.0</id>
+                            <link rel="alternate" href="https://github.com/org/mono-link/releases/tag/android%2Fv2.0.0"/>
+                            <title>android/v2.0.0</title>
+                            <updated>2026-12-11T10:00:00Z</updated>
+                          </entry>
+                        </feed>
+                    """.trimIndent()
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(xml.toResponseBody("application/atom+xml".toMediaType()))
+                        .build()
+                }
+                url == "https://github.com/org/mono-id/releases.atom" -> {
+                    // Entry without <link> element forces multi-part <id> fallback
+                    val xml = """
+                        <?xml version="1.0" encoding="UTF-8"?>
+                        <feed xmlns="http://www.w3.org/2005/Atom">
+                          <entry>
+                            <id>tag:github.com,2008:Repository/12345/mobile/android/v3.1.0</id>
+                            <title>mobile/android/v3.1.0</title>
+                            <updated>2026-12-11T10:00:00Z</updated>
+                          </entry>
+                        </feed>
+                    """.trimIndent()
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(xml.toResponseBody("application/atom+xml".toMediaType()))
+                        .build()
+                }
+                url == "https://github.com/org/mono-link/releases/expanded_assets/android/v2.0.0" -> {
+                    requestedExpandedUrls.add(url)
+                    val html = """<html><body><a href="/org/mono-link/releases/download/android/v2.0.0/app-universal.apk">app-universal.apk</a></body></html>"""
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(html.toResponseBody("text/html".toMediaType()))
+                        .build()
+                }
+                url == "https://github.com/org/mono-id/releases/expanded_assets/mobile/android/v3.1.0" -> {
+                    requestedExpandedUrls.add(url)
+                    val html = """<html><body><a href="/org/mono-id/releases/download/mobile/android/v3.1.0/app-universal.apk">app-universal.apk</a></body></html>"""
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(html.toResponseBody("text/html".toMediaType()))
+                        .build()
+                }
+                else -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(404)
+                    .message("Not Found: $url")
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+            }
+        }.build()
+
+        val repo = GitHubRepository(context = null, okHttpClient = client, gson = gson, prefs = prefs, repoMappingManager = mappingManager)
+        val result = repo.updates(
+            listOf(
+                AppInstalled(name = "SlashLink", packageName = "com.example.slashlink", version = "1.0.0", versionCode = 1L),
+                AppInstalled(name = "SlashId", packageName = "com.example.slashid", version = "1.0.0", versionCode = 1L)
+            )
+        ).first()
+
+        assertEquals(0, result.failedRequests)
+        assertEquals(2, result.updates.size)
+        assertEquals("2.0.0", result.updates.first { it.packageName == "com.example.slashlink" }.version)
+        assertEquals("mobile/android/v3.1.0", result.updates.first { it.packageName == "com.example.slashid" }.version)
+        assertTrue(requestedExpandedUrls.contains("https://github.com/org/mono-link/releases/expanded_assets/android/v2.0.0"))
+        assertTrue(requestedExpandedUrls.contains("https://github.com/org/mono-id/releases/expanded_assets/mobile/android/v3.1.0"))
+        assertTrue(requestedExpandedUrls.none { it.contains("%2F", ignoreCase = true) })
+    }
+
+    @Test
+    fun testGitHubStableMaintenanceBranchFallbackMakeLatestFalseUrlPreFilterAndQuotaGuard() = runBlocking {
+        SourceHealthTracker.clear()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding("com.example.maint", RepoBinding(type = "github", repo = "org/maint-repo"))
+        mappingManager.setCustomBinding("com.example.uptodate", RepoBinding(type = "github", repo = "org/uptodate-repo"))
+        mappingManager.setCustomBinding("com.example.nolatest", RepoBinding(type = "github", repo = "org/no-latest-repo"))
+        mappingManager.setCustomBinding("com.example.mixedhost", RepoBinding(type = "github", repo = "org/mixed-host-repo"))
+
+        val requestedUrls = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            requestedUrls.add(url)
+            when {
+                // Maintenance branch: /releases/latest is older backport 1.9.4, /releases has 2.0.1
+                url.endsWith("/repos/org/maint-repo/releases/latest") -> Response.Builder()
+                    .request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .body(
+                        """
+                        {
+                          "tag_name": "v1.9.4",
+                          "name": "v1.9.4",
+                          "draft": false,
+                          "prerelease": false,
+                          "assets": [
+                            { "name": "app-universal.apk", "browser_download_url": "https://github.com/org/maint-repo/releases/download/v1.9.4/app-universal.apk", "size": 1000 }
+                          ]
+                        }
+                        """.trimIndent().toResponseBody("application/json".toMediaType())
+                    ).build()
+                url.contains("/repos/org/maint-repo/releases?per_page=20") -> Response.Builder()
+                    .request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .body(
+                        """
+                        [
+                          {
+                            "tag_name": "v1.9.4",
+                            "name": "v1.9.4",
+                            "draft": false,
+                            "prerelease": false,
+                            "assets": [
+                              { "name": "app-universal.apk", "browser_download_url": "https://github.com/org/maint-repo/releases/download/v1.9.4/app-universal.apk", "size": 1000 }
+                            ]
+                          },
+                          {
+                            "tag_name": "v2.0.1",
+                            "name": "v2.0.1",
+                            "draft": false,
+                            "prerelease": false,
+                            "assets": [
+                              { "name": "app-universal.apk", "browser_download_url": "https://github.com/org/maint-repo/releases/download/v2.0.1/app-universal.apk", "size": 1200 }
+                            ]
+                          }
+                        ]
+                        """.trimIndent().toResponseBody("application/json".toMediaType())
+                    ).build()
+
+                // Up-to-date app: installed 2.0.0 == latest 2.0.0 -> MUST NOT call /releases?per_page=20!
+                url.endsWith("/repos/org/uptodate-repo/releases/latest") -> Response.Builder()
+                    .request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .body(
+                        """
+                        {
+                          "tag_name": "v2.0.0",
+                          "name": "v2.0.0",
+                          "draft": false,
+                          "prerelease": false,
+                          "assets": [
+                            { "name": "app-universal.apk", "browser_download_url": "https://github.com/org/uptodate-repo/releases/download/v2.0.0/app-universal.apk", "size": 1000 }
+                          ]
+                        }
+                        """.trimIndent().toResponseBody("application/json".toMediaType())
+                    ).build()
+
+                // make_latest=false: /releases/latest returns 404, /releases?per_page=20 has stable v3.0.0
+                url.endsWith("/repos/org/no-latest-repo/releases/latest") -> Response.Builder()
+                    .request(req).protocol(Protocol.HTTP_1_1).code(404).message("Not Found")
+                    .body("""{"message":"Not Found"}""".toResponseBody("application/json".toMediaType()))
+                    .build()
+                url.contains("/repos/org/no-latest-repo/releases?per_page=20") -> Response.Builder()
+                    .request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .body(
+                        """
+                        [
+                          {
+                            "tag_name": "v3.0.0",
+                            "name": "v3.0.0",
+                            "draft": false,
+                            "prerelease": false,
+                            "assets": [
+                              { "name": "app-universal.apk", "browser_download_url": "https://github.com/org/no-latest-repo/releases/download/v3.0.0/app-universal.apk", "size": 1500 }
+                            ]
+                          }
+                        ]
+                        """.trimIndent().toResponseBody("application/json".toMediaType())
+                    ).build()
+
+                // Mixed host assets: untrusted host APK must be filtered out before findBestApk so trusted universal wins
+                url.endsWith("/repos/org/mixed-host-repo/releases/latest") -> Response.Builder()
+                    .request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .body(
+                        """
+                        {
+                          "tag_name": "v4.0.0",
+                          "name": "v4.0.0",
+                          "draft": false,
+                          "prerelease": false,
+                          "assets": [
+                            { "name": "app-arm64-v8a.apk", "browser_download_url": "https://evil.example/app-arm64-v8a.apk", "size": 1000 },
+                            { "name": "app-universal.apk", "browser_download_url": "https://github.com/org/mixed-host-repo/releases/download/v4.0.0/app-universal.apk", "size": 1200 }
+                          ]
+                        }
+                        """.trimIndent().toResponseBody("application/json".toMediaType())
+                    ).build()
+
+                else -> Response.Builder()
+                    .request(req).protocol(Protocol.HTTP_1_1).code(404).message("Not Found")
+                    .body("{}".toResponseBody("application/json".toMediaType())).build()
+            }
+        }.build()
+
+        val repo = GitHubRepository(context = null, okHttpClient = client, gson = gson, prefs = prefs, repoMappingManager = mappingManager)
+        val result = repo.updates(
+            listOf(
+                AppInstalled(name = "Maint", packageName = "com.example.maint", version = "2.0.0", versionCode = 20L),
+                AppInstalled(name = "UpToDate", packageName = "com.example.uptodate", version = "2.0.0", versionCode = 20L),
+                AppInstalled(name = "NoLatest", packageName = "com.example.nolatest", version = "2.0.0", versionCode = 20L),
+                AppInstalled(name = "MixedHost", packageName = "com.example.mixedhost", version = "3.0.0", versionCode = 30L)
+            )
+        ).first()
+
+        assertEquals(0, result.failedRequests)
+        assertEquals("2.0.1", result.updates.firstOrNull { it.packageName == "com.example.maint" }?.version)
+        assertNull("Up-to-date app must not have update", result.updates.firstOrNull { it.packageName == "com.example.uptodate" })
+        assertTrue(
+            "Up-to-date app (installed == latest) MUST NOT trigger extra /releases?per_page=20 quota call! URLs=$requestedUrls",
+            requestedUrls.none { it.contains("/repos/org/uptodate-repo/releases?per_page=") }
+        )
+        assertEquals("3.0.0", result.updates.firstOrNull { it.packageName == "com.example.nolatest" }?.version)
+        val mixedUpdate = result.updates.firstOrNull { it.packageName == "com.example.mixedhost" }
+        assertNotNull("Valid GitHub asset in same release must be selected after filtering untrusted host", mixedUpdate)
+        assertEquals("4.0.0", mixedUpdate?.version)
+        assertTrue((mixedUpdate?.link as Link.Url).link.contains("app-universal.apk"))
+    }
+
+    @Test
+    fun testGitHubGraphQlLatestNullFallsBackToReleaseListForMakeLatestFalse() = runBlocking {
+        SourceHealthTracker.clear()
+        val prefs = Prefs(InMemoryPrefsBackend())
+        prefs.githubToken.put("ghp_test_make_latest_false")
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        mappingManager.setCustomBinding("com.example.mlf", RepoBinding(type = "github", repo = "org/mlf-repo"))
+
+        val requestedUrls = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val url = req.url.toString()
+            requestedUrls.add(url)
+            when {
+                url == "https://api.github.com/graphql" -> Response.Builder()
+                    .request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .body("""{"data":{"r0":{"latestRelease":null}}}""".toResponseBody("application/json".toMediaType()))
+                    .build()
+                url.contains("/repos/org/mlf-repo/releases?per_page=20") -> Response.Builder()
+                    .request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .body(
+                        """
+                        [
+                          {
+                            "tag_name": "v2.5.0",
+                            "name": "v2.5.0",
+                            "draft": false,
+                            "prerelease": false,
+                            "assets": [
+                              { "name": "mlf-universal.apk", "browser_download_url": "https://github.com/org/mlf-repo/releases/download/v2.5.0/mlf-universal.apk", "size": 2000 }
+                            ]
+                          }
+                        ]
+                        """.trimIndent().toResponseBody("application/json".toMediaType())
+                    ).build()
+                else -> error("Unexpected request (should skip /releases/latest): $url")
+            }
+        }.build()
+
+        val repo = GitHubRepository(context = null, okHttpClient = client, gson = gson, prefs = prefs, repoMappingManager = mappingManager)
+        val result = repo.updates(
+            listOf(AppInstalled(name = "Mlf", packageName = "com.example.mlf", version = "1.0.0", versionCode = 1L))
+        ).first()
+
+        assertEquals(0, result.failedRequests)
+        assertEquals(1, result.updates.size)
+        assertEquals("2.5.0", result.updates.single().version)
+        assertTrue(requestedUrls.none { it.endsWith("/releases/latest") })
+    }
+
+    @Test
+    fun testGitLabAndGitHubPropagateHttp200MalformedJsonAndProtectGitLabEtagCache() = runBlocking {
+        // 1. GitLab malformed HTML / truncated JSON / empty body / null all fail; valid [] succeeds without caching ETag
+        val malformedPayloads = listOf(
+            "<html><body>Maintenance</body></html>",
+            """[{"tag_name": "v1.0"""",
+            "",
+            "null"
+        )
+        for (payload in malformedPayloads) {
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            mappingManager.setCustomBinding("org.gl.bad", RepoBinding(type = "gitlab", repo = "org/bad", host = "gitlab.com"))
+            var callCount = 0
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                callCount++
+                val req = chain.request()
+                assertNull("Malformed payload must never poison ETag cache", req.header("If-None-Match"))
+                Response.Builder()
+                    .request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .header("ETag", "\"etag-bad\"")
+                    .body(payload.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }.build()
+            val repo = GitLabRepository(context = null, okHttpClient = client, gson = gson, prefs = prefs, repoMappingManager = mappingManager)
+            val result = repo.updates(
+                listOf(AppInstalled(name = "BadGL", packageName = "org.gl.bad", version = "1.0.0", versionCode = 1L))
+            ).first()
+            assertEquals("Payload '$payload' must fail", 1, result.failedRequests)
+            assertEquals(0, result.successfulRequests)
+            assertEquals(1, callCount)
+        }
+
+        // Valid [] on GitLab succeeds with 0 updates and does NOT cache empty list under ETag
+        run {
+            val prefs = Prefs(InMemoryPrefsBackend())
+            val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            mappingManager.setCustomBinding("org.gl.empty", RepoBinding(type = "gitlab", repo = "org/empty", host = "gitlab.com"))
+            var seenIfNoneMatch: String? = null
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                val req = chain.request()
+                seenIfNoneMatch = req.header("If-None-Match")
+                Response.Builder()
+                    .request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .header("ETag", "\"etag-empty\"")
+                    .body("[]".toResponseBody("application/json".toMediaType()))
+                    .build()
+            }.build()
+            val repo = GitLabRepository(context = null, okHttpClient = client, gson = gson, prefs = prefs, repoMappingManager = mappingManager)
+            val app = listOf(AppInstalled(name = "EmptyGL", packageName = "org.gl.empty", version = "1.0.0", versionCode = 1L))
+            val first = repo.updates(app).first()
+            assertEquals(0, first.failedRequests)
+            assertEquals(1, first.successfulRequests)
+            assertTrue(first.updates.isEmpty())
+
+            // Second call must NOT send If-None-Match because empty list was not cached
+            repo.updates(app).first()
+            assertNull("Empty GitLab release list must not be cached under ETag", seenIfNoneMatch)
+        }
+
+        // 2. GitHub malformed JSON on both /releases/latest (stable) and /releases (pre-release) fails without triggering Atom fallback
+        for (preRelease in listOf(false, true)) {
+            for (payload in malformedPayloads) {
+                val prefs = Prefs(InMemoryPrefsBackend())
+                if (preRelease) {
+                    prefs.setAppPreReleaseOverride("com.example.ghbad", PreReleaseOverride.ALLOW)
+                }
+                val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+                mappingManager.setCustomBinding("com.example.ghbad", RepoBinding(type = "github", repo = "org/ghbad"))
+                var atomCalls = 0
+                val client = OkHttpClient.Builder().addInterceptor { chain ->
+                    val req = chain.request()
+                    if (req.url.toString().endsWith(".atom")) atomCalls++
+                    Response.Builder()
+                        .request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                        .body(payload.toResponseBody("application/json".toMediaType()))
+                        .build()
+                }.build()
+                val repo = GitHubRepository(context = null, okHttpClient = client, gson = gson, prefs = prefs, repoMappingManager = mappingManager)
+                val result = repo.updates(
+                    listOf(AppInstalled(name = "BadGH", packageName = "com.example.ghbad", version = "1.0.0", versionCode = 1L))
+                ).first()
+                assertEquals("GitHub pre=$preRelease payload '$payload' must fail", 1, result.failedRequests)
+                assertEquals(0, result.successfulRequests)
+                assertEquals("Parse error must not trigger Atom fallback", 0, atomCalls)
+            }
+        }
+
+        // Valid [] on GitHub pre-release list succeeds cleanly with 0 updates
+        run {
+            val prefs = Prefs(InMemoryPrefsBackend())
+            prefs.setAppPreReleaseOverride("com.example.ghempty", PreReleaseOverride.ALLOW)
+            val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            mappingManager.setCustomBinding("com.example.ghempty", RepoBinding(type = "github", repo = "org/ghempty"))
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .body("[]".toResponseBody("application/json".toMediaType()))
+                    .build()
+            }.build()
+            val repo = GitHubRepository(context = null, okHttpClient = client, gson = gson, prefs = prefs, repoMappingManager = mappingManager)
+            val result = repo.updates(
+                listOf(AppInstalled(name = "EmptyGH", packageName = "com.example.ghempty", version = "1.0.0", versionCode = 1L))
+            ).first()
+            assertEquals(0, result.failedRequests)
+            assertEquals(1, result.successfulRequests)
+            assertTrue(result.updates.isEmpty())
         }
     }
 }

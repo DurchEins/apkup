@@ -35,6 +35,11 @@ internal fun <T> filterNewerCandidates(
     installedVersion != null && versionCode(candidate) > installedVersion
 }
 
+private val EXPLICIT_API_LEVEL_REGEX = Regex(
+    """(?:^|[^a-z0-9])api\s*:?\s*(-?\d+)\+?(?:$|[^a-z0-9])""",
+    RegexOption.IGNORE_CASE
+)
+
 internal fun supportsMinApi(minApi: String?, deviceApi: Int): Boolean {
     val parsedApi = parseMinApiLevel(minApi) ?: return false
     return parsedApi <= deviceApi
@@ -42,18 +47,33 @@ internal fun supportsMinApi(minApi: String?, deviceApi: Int): Boolean {
 
 internal fun parseMinApiLevel(rawMinApi: String?): Int? {
     if (rawMinApi.isNullOrBlank()) return 0
-    val cleaned = rawMinApi.trim().removeSuffix("+").trim()
+    val trimmed = rawMinApi.trim()
+    val cleaned = trimmed.removeSuffix("+").trim()
     if (cleaned.isEmpty()) return null
-    cleaned.toIntOrNull()?.let { return it }
-
-    if (cleaned.startsWith("api", ignoreCase = true)) {
-        val rest = cleaned.substring(3).trim().removePrefix(":").trim()
-        return rest.toIntOrNull()
+    cleaned.toIntOrNull()?.let { value ->
+        return value.takeIf { it >= 0 }
     }
 
-    if (cleaned.startsWith("android", ignoreCase = true)) {
-        val ver = cleaned.substring(7).trim().lowercase(Locale.ROOT)
-        return when (ver) {
+    EXPLICIT_API_LEVEL_REGEX.find(trimmed)?.let { match ->
+        val apiLevel = match.groupValues[1].toIntOrNull() ?: return null
+        return apiLevel.takeIf { it >= 0 }
+    }
+
+    if (cleaned.startsWith("android", ignoreCase = true) &&
+        cleaned.length > 7 &&
+        cleaned[7].isWhitespace()
+    ) {
+        val beforeParen = cleaned.substring(7).trim().substringBefore('(').trim()
+        val ver = beforeParen.removeSuffix("+").trim().lowercase(Locale.ROOT)
+        if (ver.isEmpty()) return null
+        val normalizedVersion = if (ver.endsWith(".0")) {
+            val major = ver.removeSuffix(".0")
+            if (major.toIntOrNull()?.let { it >= 10 } == true) major else ver
+        } else {
+            ver
+        }
+        return when (normalizedVersion) {
+            "17" -> 37
             "16" -> 36
             "15" -> 35
             "14" -> 34
@@ -75,7 +95,7 @@ internal fun parseMinApiLevel(rawMinApi: String?): Int? {
             "4.2" -> 17
             "4.1" -> 16
             "4.0", "4.0.3", "4.0.4" -> 15
-            else -> ver.toIntOrNull()?.takeIf { it >= 16 }?.let { it + 20 }
+            else -> normalizedVersion.toIntOrNull()?.takeIf { it >= 16 }?.let { it + 20 }
         }
     }
 

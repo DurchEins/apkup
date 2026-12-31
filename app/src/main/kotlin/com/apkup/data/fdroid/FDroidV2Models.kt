@@ -88,6 +88,7 @@ data class FDroidV2Manifest(
     val versionName: String? = null,
     val versionCode: Long = 0L,
     val usesSdk: FDroidV2UsesSdk? = null,
+    val maxSdkVersion: Int? = null,
     val signer: FDroidV2Signer? = null,
     val nativecode: List<String?>? = null
 )
@@ -213,6 +214,10 @@ fun FDroidV2Index.toIzzyIndexResponse(preferredLocale: Locale = Locale.getDefaul
                 ?.takeIf { it.isNotEmpty() }
             val whatsNew = ver.whatsNew.getPreferredText(preferredLocale).takeIf { it.isNotEmpty() }
 
+            val resolvedMaxSdkVersion = manifest.maxSdkVersion?.takeIf { it > 0 }
+                ?: manifest.usesSdk?.maxSdkVersion?.takeIf { it > 0 }
+                ?: 0
+
             IzzyPackageInfo(
                 versionName = versionName,
                 versionCode = manifest.versionCode,
@@ -226,7 +231,7 @@ fun FDroidV2Index.toIzzyIndexResponse(preferredLocale: Locale = Locale.getDefaul
                 nativecode = nativeCode,
                 added = ver.added,
                 sig = "",
-                maxSdkVersion = manifest.usesSdk?.maxSdkVersion ?: 0,
+                maxSdkVersion = resolvedMaxSdkVersion,
                 releaseChannels = releaseChannels,
                 whatsNew = whatsNew
             )

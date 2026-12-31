@@ -39,6 +39,24 @@ object DownloadStorageManager {
     @Volatile
     internal var legacyDownloadsDirOverrideForTest: File? = null
 
+    internal interface SafExportBridge {
+        fun getTreeDocumentId(treeUriString: String): String
+        fun lastPathSegment(treeUriString: String): String? = null
+        fun createDocument(
+            treeUriString: String,
+            parentDocId: String,
+            mimeType: String,
+            displayName: String
+        ): String?
+        fun openOutputStream(documentUriString: String): OutputStream?
+        fun deleteDocument(documentUriString: String): Boolean
+        fun persistedWritePermissions(): List<Pair<String, Boolean>>? = null
+        fun onReleasePersistedPermission(folderUri: String, flags: Int): Boolean = false
+    }
+
+    @Volatile
+    internal var safBridgeForTest: SafExportBridge? = null
+
     fun getDownloadDir(context: Context): File {
         val base = context.filesDir ?: context.cacheDir ?: File(System.getProperty("java.io.tmpdir") ?: ".", "apkup_cache")
         return File(base, DOWNLOADS_DIR_NAME).apply { mkdirs() }
@@ -50,8 +68,19 @@ object DownloadStorageManager {
 
     fun deleteStagingDir(context: Context, updateId: Int) {
         runCatching {
-            val dir = File(getDownloadDir(context), "download_staging_$updateId")
+            val base = context.filesDir ?: context.cacheDir ?: return@runCatching
+            val dir = File(File(base, DOWNLOADS_DIR_NAME), "download_staging_$updateId")
             if (dir.exists()) dir.deleteRecursively()
+        }
+    }
+
+    fun deleteStagingDirIfNotReady(context: Context, updateId: Int) {
+        runCatching {
+            val base = context.filesDir ?: context.cacheDir ?: return@runCatching
+            val dir = File(File(base, DOWNLOADS_DIR_NAME), "download_staging_$updateId")
+            if (dir.exists() && !File(dir, Downloader.READY_MARKER_FILE).exists()) {
+                dir.deleteRecursively()
+            }
         }
     }
 
@@ -72,7 +101,10 @@ object DownloadStorageManager {
 
                     val marker = File(child, Downloader.READY_MARKER_FILE)
                     if (marker.exists()) {
-                        val parts = runCatching { marker.readText().trim().split("|", ":") }.getOrDefault(emptyList())
+                        val headerLine = runCatching {
+                            marker.useLines { lines -> lines.firstOrNull()?.trim().orEmpty() }
+                        }.getOrDefault("")
+                        val parts = headerLine.split("|", ":")
                         val timestamp = parts.getOrNull(1)?.toLongOrNull() ?: marker.lastModified()
                         if (now - timestamp > maxAgeMs) {
                             runCatching { child.deleteRecursively() }
@@ -138,15 +170,25 @@ object DownloadStorageManager {
     internal fun resolveSafFolderDisplayName(treeUriString: String): String {
         if (treeUriString.isBlank()) return "Download/$PUBLIC_EXPORT_SUBFOLDER/"
         return runCatching {
-            val uri = Uri.parse(treeUriString)
-            val docId = DocumentsContract.getTreeDocumentId(uri)
-            docId.substringAfter(':', docId).ifBlank { uri.lastPathSegment ?: treeUriString }
+            val bridge = safBridgeForTest
+            if (bridge != null) {
+                val docId = bridge.getTreeDocumentId(treeUriString)
+                docId.substringAfter(':', docId).ifBlank { bridge.lastPathSegment(treeUriString) ?: treeUriString }
+            } else {
+                val uri = Uri.parse(treeUriString)
+                val docId = DocumentsContract.getTreeDocumentId(uri)
+                docId.substringAfter(':', docId).ifBlank { uri.lastPathSegment ?: treeUriString }
+            }
         }.getOrElse { treeUriString }
     }
 
     fun hasPersistedSafWritePermission(context: Context, folderUri: String): Boolean {
         if (folderUri.isBlank()) return false
         return runCatching {
+            val testPerms = safBridgeForTest?.persistedWritePermissions()
+            if (testPerms != null) {
+                return@runCatching testPerms.any { (uri, isWrite) -> uri == folderUri && isWrite }
+            }
             val targetUri = Uri.parse(folderUri)
             context.contentResolver?.persistedUriPermissions.orEmpty()
                 .any { it.uri == targetUri && it.isWritePermission }
@@ -156,9 +198,13 @@ object DownloadStorageManager {
     fun releasePersistedSafPermission(context: Context, folderUri: String) {
         if (folderUri.isBlank()) return
         runCatching {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            if (safBridgeForTest?.onReleasePersistedPermission(folderUri, flags) == true) {
+                return@runCatching
+            }
             context.contentResolver?.releasePersistableUriPermission(
                 Uri.parse(folderUri),
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                flags
             )
         }
     }
@@ -223,23 +269,43 @@ object DownloadStorageManager {
         var safErrorReason: String? = null
         if (customFolderUri.isNotBlank()) {
             val safResult = runCatching {
-                val treeUri = Uri.parse(customFolderUri)
-                val parentDocId = DocumentsContract.getTreeDocumentId(treeUri)
-                val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocId)
-                val createdUri = DocumentsContract.createDocument(
-                    context.contentResolver,
-                    parentDocUri,
-                    mimeType,
-                    fileName
-                ) ?: throw IOException("Failed to create SAF document for $fileName")
+                val bridge = safBridgeForTest
+                if (bridge != null) {
+                    val parentDocId = bridge.getTreeDocumentId(customFolderUri)
+                    val createdUri = bridge.createDocument(
+                        treeUriString = customFolderUri,
+                        parentDocId = parentDocId,
+                        mimeType = mimeType,
+                        displayName = fileName
+                    ) ?: throw IOException("Failed to create SAF document for $fileName")
 
-                try {
-                    context.contentResolver.openOutputStream(createdUri, "w")?.use { out ->
-                        writeApkOrBundleToStream(validFiles, out)
-                    } ?: throw IOException("Could not open SAF output stream")
-                } catch (err: Throwable) {
-                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, createdUri) }
-                    throw err
+                    try {
+                        bridge.openOutputStream(createdUri)?.use { out ->
+                            writeApkOrBundleToStream(validFiles, out)
+                        } ?: throw IOException("Could not open SAF output stream")
+                    } catch (err: Throwable) {
+                        runCatching { bridge.deleteDocument(createdUri) }
+                        throw err
+                    }
+                } else {
+                    val treeUri = Uri.parse(customFolderUri)
+                    val parentDocId = DocumentsContract.getTreeDocumentId(treeUri)
+                    val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocId)
+                    val createdUri = DocumentsContract.createDocument(
+                        context.contentResolver,
+                        parentDocUri,
+                        mimeType,
+                        fileName
+                    ) ?: throw IOException("Failed to create SAF document for $fileName")
+
+                    try {
+                        context.contentResolver.openOutputStream(createdUri, "w")?.use { out ->
+                            writeApkOrBundleToStream(validFiles, out)
+                        } ?: throw IOException("Could not open SAF output stream")
+                    } catch (err: Throwable) {
+                        runCatching { DocumentsContract.deleteDocument(context.contentResolver, createdUri) }
+                        throw err
+                    }
                 }
 
                 ApkExportResult(
@@ -319,7 +385,7 @@ object DownloadStorageManager {
         }
     }
 
-    private fun resolveUniqueLegacyFile(dir: File, fileName: String): File {
+    internal fun resolveUniqueLegacyFile(dir: File, fileName: String): File {
         val candidate = File(dir, fileName)
         if (!candidate.exists()) return candidate
         val dot = fileName.lastIndexOf('.')

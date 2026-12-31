@@ -21,6 +21,7 @@ import com.apkup.data.ui.isCompatibleFormFactor
 import com.apkup.data.ui.isSystemWebViewPackage
 import com.apkup.data.ui.isVerifiableVersionUpgrade
 import com.apkup.data.ui.matchesSignature
+import com.apkup.data.ui.parseMinApiLevel
 import com.apkup.data.ui.resolveInstallOrigin
 import com.apkup.data.ui.supportsArchitecture
 import com.apkup.data.ui.supportsMinApi
@@ -1097,6 +1098,230 @@ class UpdateProcessingTest {
         } finally {
             tempCacheDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun inactiveSourcesDoNotMaskCompleteFailureAndRecordSourceHealthIgnoresZeroZero() {
+        com.apkup.util.SourceHealthTracker.clear()
+
+        // Active source fails while inactive sources report 0/0 -> isCompleteFailure MUST be true
+        val completeFailure = combineSourceResults(
+            results = listOf(
+                SourceUpdateResult<AppUpdate>(emptyList(), successfulRequests = 0, failedRequests = 1, failureSummary = "offline", sourceName = "Play"),
+                SourceUpdateResult(emptyList(), successfulRequests = 0, failedRequests = 0, sourceName = "GitHub"),
+                SourceUpdateResult(emptyList(), successfulRequests = 0, failedRequests = 0, sourceName = "Codeberg"),
+                SourceUpdateResult(emptyList(), successfulRequests = 0, failedRequests = 0, sourceName = "Custom F-Droid")
+            ),
+            packageName = { it.packageName },
+            versionCode = { it.versionCode },
+            sourcePriority = { 0 }
+        )
+        assertTrue(completeFailure.hasFailures)
+        assertTrue("Inactive 0/0 sources must not mask total failure", completeFailure.isCompleteFailure)
+
+        // All sources inactive 0/0 without errors -> isCompleteFailure MUST be false
+        val allInactive = combineSourceResults(
+            results = listOf(
+                SourceUpdateResult<AppUpdate>(emptyList(), successfulRequests = 0, failedRequests = 0, sourceName = "GitHub"),
+                SourceUpdateResult(emptyList(), successfulRequests = 0, failedRequests = 0, sourceName = "GitLab")
+            ),
+            packageName = { it.packageName },
+            versionCode = { it.versionCode },
+            sourcePriority = { 0 }
+        )
+        assertFalse(allInactive.hasFailures)
+        assertFalse(allInactive.isCompleteFailure)
+
+        // recordSourceHealthOutcome ignores 0/0 no-op without recording success or clearing prior error
+        val testSource = "GitHub (inactive-guard-test)"
+        com.apkup.repository.recordSourceHealthOutcome(
+            sourceName = testSource,
+            result = SourceUpdateResult<AppUpdate>(emptyList(), successfulRequests = 0, failedRequests = 0),
+            elapsedMs = 12L
+        )
+        assertFalse(
+            "0/0 no-op must not register a synthetic health entry",
+            com.apkup.util.SourceHealthTracker.entriesFlow.value.containsKey(testSource)
+        )
+
+        com.apkup.repository.recordSourceHealthOutcome(
+            sourceName = testSource,
+            result = SourceUpdateResult<AppUpdate>(emptyList(), successfulRequests = 0, failedRequests = 1, failureSummary = "timeout"),
+            elapsedMs = 50L
+        )
+        assertTrue(com.apkup.util.SourceHealthTracker.entriesFlow.value[testSource]?.hasRecentError == true)
+
+        com.apkup.repository.recordSourceHealthOutcome(
+            sourceName = testSource,
+            result = SourceUpdateResult<AppUpdate>(emptyList(), successfulRequests = 0, failedRequests = 0),
+            elapsedMs = 5L
+        )
+        assertTrue(
+            "Subsequent 0/0 no-op must not clear previous health error",
+            com.apkup.util.SourceHealthTracker.entriesFlow.value[testSource]?.hasRecentError == true
+        )
+        com.apkup.util.SourceHealthTracker.clear()
+    }
+
+    @Test
+    fun restoreCachedResultFiltersSystemAppsRemovedWatchlistAndMatchesLiveScanPrimaryComparator() {
+        val prefs = com.apkup.prefs.Prefs(com.apkup.prefs.InMemoryPrefsBackend())
+        prefs.showSystemApps.put(false)
+        val gson = com.google.gson.Gson()
+        val httpClient = okhttp3.OkHttpClient()
+        val tempCacheDir = java.nio.file.Files.createTempDirectory("apkup_cache_restore_9").toFile()
+        try {
+            val fakeContext = android.content.ContextWrapper(null)
+            val mappingManager = com.apkup.repository.RepoMappingManager(context = null, prefs = prefs, gson = gson)
+            val apkMirrorService = object : com.apkup.service.ApkMirrorService {
+                override suspend fun appExists(
+                    request: com.apkup.data.apkmirror.AppExistsRequest
+                ): com.apkup.data.apkmirror.AppExistsResponse =
+                    com.apkup.data.apkmirror.AppExistsResponse(_data = emptyList(), status = 200)
+            }
+            val updatesRepo = com.apkup.repository.UpdatesRepository(
+                appsRepository = com.apkup.repository.AppsRepository(context = fakeContext, prefs = prefs),
+                apkMirrorRepository = com.apkup.repository.ApkMirrorRepository(apkMirrorService, null, httpClient, prefs),
+                playRepository = com.apkup.repository.PlayRepository(
+                    fakeContext,
+                    com.apkup.util.play.PlayHttpClient(okhttp3.Cache(tempCacheDir, 1024L * 1024L)),
+                    gson,
+                    prefs
+                ),
+                izzyOnDroidRepository = com.apkup.repository.IzzyOnDroidRepository(null, httpClient, gson, prefs, mappingManager),
+                gitHubRepository = com.apkup.repository.GitHubRepository(null, httpClient, gson, prefs, mappingManager),
+                gitLabRepository = com.apkup.repository.GitLabRepository(null, httpClient, gson, prefs, mappingManager),
+                prefs = prefs,
+                repoMappingManager = mappingManager
+            )
+
+            val systemApp = AppInstalled(
+                name = "System Tool",
+                packageName = "com.android.sysapp",
+                version = "1.0.0",
+                versionCode = 10L,
+                isSystemApp = true
+            )
+            val userApp = AppInstalled(
+                name = "User App",
+                packageName = "com.example.userapp",
+                version = "1.0.0",
+                versionCode = 100L,
+                installerPackageName = "com.android.vending"
+            )
+
+            val sysUpdate = AppUpdate(
+                name = "System Tool",
+                packageName = "com.android.sysapp",
+                version = "2.0.0",
+                oldVersion = "1.0.0",
+                versionCode = 20L,
+                oldVersionCode = 10L,
+                source = PlaySource,
+                link = Link.Url("https://example.com/sys.apk")
+            )
+            val removedWatchedUpdate = AppUpdate(
+                name = "Removed Watch",
+                packageName = "com.example.removedwatch",
+                version = "3.0.0",
+                oldVersion = "",
+                versionCode = 300L,
+                oldVersionCode = -1L,
+                source = com.apkup.data.ui.GitHubSource,
+                link = Link.Url("https://github.com/org/watch/releases/download/v3.0.0/app.apk")
+            )
+            val playAltLowerVersion = AppUpdate(
+                name = "User App",
+                packageName = "com.example.userapp",
+                version = "2.0.0",
+                oldVersion = "1.0.0",
+                versionCode = 200L,
+                oldVersionCode = 100L,
+                source = PlaySource,
+                link = Link.Url("https://play.google.com/store/apps/details?id=com.example.userapp"),
+                installOrigin = InstallOrigin.PLAY_STORE
+            )
+            val githubPrimaryHigherVersion = AppUpdate(
+                name = "User App",
+                packageName = "com.example.userapp",
+                version = "2.1.0",
+                oldVersion = "1.0.0",
+                versionCode = 210L,
+                oldVersionCode = 100L,
+                source = com.apkup.data.ui.GitHubSource,
+                link = Link.Url("https://github.com/org/userapp/releases/download/v2.1.0/app.apk"),
+                installOrigin = InstallOrigin.PLAY_STORE,
+                alternativeUpdates = listOf(playAltLowerVersion, )
+            )
+
+            updatesRepo.saveSnapshotToCache(
+                result = UpdateCheckResult(
+                    updates = listOf(sysUpdate, removedWatchedUpdate, githubPrimaryHigherVersion),
+                    successfulRequests = 1,
+                    failedRequests = 0,
+                    totalApps = 3
+                ),
+                timestampMillis = 1_730_761_200_000L
+            )
+
+            // 1. With installedApps == null: removed watched app must be filtered out;
+            //    unpinned GitHub (vCode 210) MUST stay primary over unpinned Play (vCode 200) matching live scan!
+            val restoredNoInstalled = updatesRepo.restoreCachedResult(installedApps = null)!!.second.updates
+            assertFalse(
+                "Removed watched app must not survive restoreCachedResult(null)",
+                restoredNoInstalled.any { it.packageName == "com.example.removedwatch" }
+            )
+            val userNoInstalled = restoredNoInstalled.single { it.packageName == "com.example.userapp" }
+            assertEquals("Higher versionCode unpinned primary must match live scan", com.apkup.data.ui.GitHubSource, userNoInstalled.source)
+            assertEquals(210L, userNoInstalled.versionCode)
+            assertEquals(listOf(PlaySource, com.apkup.data.ui.GitHubSource), userNoInstalled.alternativeUpdates.map { it.source })
+
+            // 2. With installedApps & showSystemApps=false: system app is filtered out
+            val restoredWithInstalled = updatesRepo.restoreCachedResult(listOf(systemApp, userApp))!!.second.updates
+            assertEquals(listOf("com.example.userapp"), restoredWithInstalled.map { it.packageName })
+            assertEquals(com.apkup.data.ui.GitHubSource, restoredWithInstalled.single().source)
+
+            // 3. When user pins PlaySource later, PlaySource IS promoted even though versionCode is lower (200 < 210)
+            prefs.pinnedAppSources.put(mapOf("com.example.userapp" to com.apkup.data.ui.SourcePriorityKeys.PLAY))
+            val restoredPinned = updatesRepo.restoreCachedResult(listOf(systemApp, userApp))!!.second.updates
+            val pinnedWinner = restoredPinned.single { it.packageName == "com.example.userapp" }
+            assertEquals("Pinned alternative source must be promoted to primary", PlaySource, pinnedWinner.source)
+            assertEquals(200L, pinnedWinner.versionCode)
+
+            // 4. With showSystemApps=true, system app is restored
+            prefs.showSystemApps.put(true)
+            val restoredWithSystem = updatesRepo.restoreCachedResult(listOf(systemApp, userApp))!!.second.updates
+            assertTrue(restoredWithSystem.any { it.packageName == "com.android.sysapp" })
+        } finally {
+            tempCacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun parseMinApiLevelHandlesModernFormatsAndRejectsInvalidMinorAndNegativeValues() {
+        assertEquals(29, parseMinApiLevel("Android 10.0+"))
+        assertEquals(30, parseMinApiLevel("Android 11.0+"))
+        assertEquals(34, parseMinApiLevel("Android 14.0+"))
+        assertEquals(35, parseMinApiLevel("Android 15.0+"))
+        assertEquals(36, parseMinApiLevel("Android 16.0+"))
+        assertEquals(37, parseMinApiLevel("Android 17.0+"))
+        assertEquals(34, parseMinApiLevel("Android 14+ (API 34)"))
+        assertEquals(29, parseMinApiLevel("Android 10+ (Q, API 29)"))
+        assertEquals(34, parseMinApiLevel("API 34"))
+        assertEquals(34, parseMinApiLevel("API: 34+"))
+        assertEquals(32, parseMinApiLevel("Android 12.1+"))
+        assertEquals(32, parseMinApiLevel("Android 12L+"))
+
+        // Must NOT strip .1 or .2 on modern Android versions
+        org.junit.Assert.assertNull(parseMinApiLevel("Android 14.1+"))
+        org.junit.Assert.assertNull(parseMinApiLevel("Android 10.2+"))
+
+        // Must reject negative numbers
+        org.junit.Assert.assertNull(parseMinApiLevel("-1"))
+        org.junit.Assert.assertNull(parseMinApiLevel("API -5"))
+        org.junit.Assert.assertNull(parseMinApiLevel("Android -1"))
+        org.junit.Assert.assertNull(parseMinApiLevel("Android 14 (API -34)"))
+        org.junit.Assert.assertNull(parseMinApiLevel("Android Auto"))
     }
 
     private data class VersionCandidate(

@@ -420,7 +420,7 @@ class ApkMirrorRepository(
 
     companion object {
         private val VERSION_SUFFIX_REGEX = Regex(
-            """\s([0-9][0-9A-Za-z._+-]*(?:\s+(?:alpha|beta|rc|dev|preview|canary|nightly)(?:\s*[0-9]+)?)*)$""",
+            """\s[vV]?([0-9][0-9A-Za-z._+-]*(?:\s+(?:alpha|beta|rc|dev|preview|canary|nightly)(?:\s*[0-9]+)?)*)$""",
             RegexOption.IGNORE_CASE
         )
 

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -70,10 +72,28 @@ fun OpenSourceLicensesBottomSheet(
 ) {
 	val context = LocalContext.current
 	val sheetState = rememberExpandedModalSheetState()
-	val libraries = remember(context) { OpenSourceLicensesLoader.loadThirdPartyNotices(context) }
-	val gplText = remember(context) { OpenSourceLicensesLoader.loadProjectGplText(context) }
+	val librariesState by produceState<List<ThirdPartyLibraryNotice>?>(
+		initialValue = OpenSourceLicensesLoader.cachedThirdPartyNoticesOrNull(),
+		key1 = context
+	) {
+		if (value == null) {
+			value = OpenSourceLicensesLoader.loadThirdPartyNoticesAsync(context)
+		}
+	}
+	val libraries = librariesState.orEmpty()
+	val isLoadingLibraries = librariesState == null
 	var query by rememberSaveable { mutableStateOf("") }
 	var showFullGpl by rememberSaveable { mutableStateOf(false) }
+	val gplTextState by produceState<String?>(
+		initialValue = OpenSourceLicensesLoader.cachedProjectGplTextOrNull(),
+		key1 = context,
+		key2 = showFullGpl
+	) {
+		if (showFullGpl && value == null) {
+			value = OpenSourceLicensesLoader.loadProjectGplTextAsync(context)
+		}
+	}
+	val gplText = gplTextState.orEmpty()
 	var expandedCoord by rememberSaveable { mutableStateOf<String?>(null) }
 
 	val filteredLibraries = remember(libraries, query) {
@@ -206,25 +226,23 @@ fun OpenSourceLicensesBottomSheet(
 								horizontalArrangement = Arrangement.SpaceBetween,
 								verticalAlignment = Alignment.CenterVertically
 							) {
-								if (gplText.isNotBlank()) {
-									TextButton(
-										onClick = { showFullGpl = !showFullGpl },
-										contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-									) {
-										Text(
-											text = stringResource(
-												if (showFullGpl) R.string.about_oss_hide_gpl else R.string.about_oss_show_gpl
-											),
-											style = MaterialTheme.typography.labelMedium,
-											fontWeight = FontWeight.SemiBold
-										)
-										Spacer(Modifier.width(4.dp))
-										Icon(
-											imageVector = if (showFullGpl) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-											contentDescription = null,
-											modifier = Modifier.size(16.dp)
-										)
-									}
+								TextButton(
+									onClick = { showFullGpl = !showFullGpl },
+									contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+								) {
+									Text(
+										text = stringResource(
+											if (showFullGpl) R.string.about_oss_hide_gpl else R.string.about_oss_show_gpl
+										),
+										style = MaterialTheme.typography.labelMedium,
+										fontWeight = FontWeight.SemiBold
+									)
+									Spacer(Modifier.width(4.dp))
+									Icon(
+										imageVector = if (showFullGpl) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+										contentDescription = null,
+										modifier = Modifier.size(16.dp)
+									)
 								}
 								TextButton(
 									onClick = { context.openUrl("https://github.com/rumboalla/apkupdater") },
@@ -242,13 +260,25 @@ fun OpenSourceLicensesBottomSheet(
 									)
 								}
 							}
-							if (gplText.isNotBlank()) {
-								AnimatedVisibility(visible = showFullGpl) {
-									Surface(
-										shape = RoundedCornerShape(12.dp),
-										color = MaterialTheme.colorScheme.surfaceContainerLowest,
-										modifier = Modifier.fillMaxWidth()
-									) {
+							AnimatedVisibility(visible = showFullGpl) {
+								Surface(
+									shape = RoundedCornerShape(12.dp),
+									color = MaterialTheme.colorScheme.surfaceContainerLowest,
+									modifier = Modifier.fillMaxWidth()
+								) {
+									if (gplTextState == null) {
+										Box(
+											modifier = Modifier
+												.fillMaxWidth()
+												.padding(16.dp),
+											contentAlignment = Alignment.Center
+										) {
+											CircularProgressIndicator(
+												modifier = Modifier.size(20.dp),
+												strokeWidth = 2.dp
+											)
+										}
+									} else if (gplText.isNotBlank()) {
 										Text(
 											text = gplText,
 											style = MaterialTheme.typography.bodySmall.copy(
@@ -266,18 +296,31 @@ fun OpenSourceLicensesBottomSheet(
 					}
 				}
 
-				items(
-					items = filteredLibraries,
-					key = { "${it.coordinate}:${it.version}" }
-				) { lib ->
-					LibraryLicenseCard(
-						library = lib,
-						expanded = expandedCoord == lib.coordinate,
-						onToggleExpand = {
-							expandedCoord = if (expandedCoord == lib.coordinate) null else lib.coordinate
-						},
-						onOpenUrl = { url -> context.openUrl(url) }
-					)
+				if (isLoadingLibraries) {
+					item(key = "loading_libraries") {
+						Box(
+							modifier = Modifier
+								.fillMaxWidth()
+								.padding(vertical = 24.dp),
+							contentAlignment = Alignment.Center
+						) {
+							CircularProgressIndicator(modifier = Modifier.size(28.dp))
+						}
+					}
+				} else {
+					items(
+						items = filteredLibraries,
+						key = { "${it.coordinate}:${it.version}" }
+					) { lib ->
+						LibraryLicenseCard(
+							library = lib,
+							expanded = expandedCoord == lib.coordinate,
+							onToggleExpand = {
+								expandedCoord = if (expandedCoord == lib.coordinate) null else lib.coordinate
+							},
+							onOpenUrl = { url -> context.openUrl(url) }
+						)
+					}
 				}
 			}
 
@@ -308,10 +351,7 @@ private fun LibraryLicenseCard(
 			width = if (ApkUpTheme.isHighContrast) 1.5.dp else 1.dp,
 			color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
 		),
-		modifier = Modifier
-			.fillMaxWidth()
-			.clip(RoundedCornerShape(14.dp))
-			.clickable(onClick = onToggleExpand)
+		modifier = Modifier.fillMaxWidth()
 	) {
 		Column(
 			modifier = Modifier
@@ -320,7 +360,14 @@ private fun LibraryLicenseCard(
 			verticalArrangement = Arrangement.spacedBy(6.dp)
 		) {
 			Row(
-				modifier = Modifier.fillMaxWidth(),
+				modifier = Modifier
+					.fillMaxWidth()
+					.heightIn(min = 48.dp)
+					.clip(RoundedCornerShape(10.dp))
+					.expandableTriggerSemantics(
+						expanded = expanded,
+						onClick = onToggleExpand
+					),
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(8.dp)
 			) {

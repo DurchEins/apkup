@@ -539,6 +539,92 @@ class ApkIntegrityVerifierSplitAndApksigTest {
         )
     }
 
+    @Test
+    fun `verifyStagedApkSetOffline enforces VERSION_DOWNGRADE and respects allowSameVersionCode and allowDowngrade flags`() {
+        val pkg = "com.example.downgradeguard"
+        val installed = VerifiedInstalledAppInfo(
+            longVersionCode = (1L shl 32) or 100L,
+            activeSignersSha256 = setOf(keyA.sha256),
+            hasMultipleSigners = false
+        )
+
+        val lowerMinorApk = buildSignedApk(
+            fileName = "lower_minor.apk",
+            packageName = pkg,
+            versionCode = 99,
+            versionCodeMajor = 1,
+            signers = listOf(keyA)
+        )
+        val lowerMajorApk = buildSignedApk(
+            fileName = "lower_major.apk",
+            packageName = pkg,
+            versionCode = 500,
+            versionCodeMajor = 0,
+            signers = listOf(keyA)
+        )
+        val sameVersionApk = buildSignedApk(
+            fileName = "same_ver.apk",
+            packageName = pkg,
+            versionCode = 100,
+            versionCodeMajor = 1,
+            signers = listOf(keyA)
+        )
+
+        // 1. Lower minor or lower major longVersionCode with default allowDowngrade = false -> VERSION_DOWNGRADE
+        assertEquals(
+            ApkIntegrityException.Reason.VERSION_DOWNGRADE,
+            assertThrows(ApkIntegrityException::class.java) {
+                ApkIntegrityVerifier.verifyStagedApkSetOffline(
+                    expectedPackageName = pkg,
+                    stagedFiles = listOf(lowerMinorApk to null),
+                    installedApp = installed
+                )
+            }.reason
+        )
+        assertEquals(
+            ApkIntegrityException.Reason.VERSION_DOWNGRADE,
+            assertThrows(ApkIntegrityException::class.java) {
+                ApkIntegrityVerifier.verifyStagedApkSetOffline(
+                    expectedPackageName = pkg,
+                    stagedFiles = listOf(lowerMajorApk to null),
+                    installedApp = installed
+                )
+            }.reason
+        )
+
+        // 2. Identical longVersionCode rejected when allowSameVersionCode = false, accepted when allowSameVersionCode = true
+        assertEquals(
+            ApkIntegrityException.Reason.VERSION_DOWNGRADE,
+            assertThrows(ApkIntegrityException::class.java) {
+                ApkIntegrityVerifier.verifyStagedApkSetOffline(
+                    expectedPackageName = pkg,
+                    stagedFiles = listOf(sameVersionApk to null),
+                    allowSameVersionCode = false,
+                    allowDowngrade = false,
+                    installedApp = installed
+                )
+            }.reason
+        )
+        val sameAllowed = ApkIntegrityVerifier.verifyStagedApkSetOffline(
+            expectedPackageName = pkg,
+            stagedFiles = listOf(sameVersionApk to null),
+            allowSameVersionCode = true,
+            allowDowngrade = false,
+            installedApp = installed
+        )
+        assertEquals((1L shl 32) or 100L, sameAllowed.base.manifest.longVersionCode)
+
+        // 3. Lower longVersionCode permitted only when allowDowngrade = true (while still enforcing signer match!)
+        val downgradeAllowed = ApkIntegrityVerifier.verifyStagedApkSetOffline(
+            expectedPackageName = pkg,
+            stagedFiles = listOf(lowerMajorApk to null),
+            allowSameVersionCode = false,
+            allowDowngrade = true,
+            installedApp = installed
+        )
+        assertEquals(500L, downgradeAllowed.base.manifest.longVersionCode)
+    }
+
     private fun buildUnsignedApk(
         fileName: String,
         packageName: String,

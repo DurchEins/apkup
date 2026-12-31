@@ -23,30 +23,54 @@ class DownloadCleanupWorker(
 ) : CoroutineWorker(context, workerParams) {
 
     companion object {
-        private const val UNIQUE_WORK_NAME = "DownloadCleanupWorker"
+        internal const val UNIQUE_WORK_NAME = "DownloadCleanupWorker"
 
-        fun schedule(workManager: WorkManager) {
-            val request = PeriodicWorkRequestBuilder<DownloadCleanupWorker>(24, TimeUnit.HOURS)
+        internal fun buildPeriodicWorkRequest(): androidx.work.PeriodicWorkRequest =
+            PeriodicWorkRequestBuilder<DownloadCleanupWorker>(24, TimeUnit.HOURS)
                 .build()
-            workManager.enqueueUniquePeriodicWork(
+
+        internal fun schedule(
+            enqueuePeriodic: (String, ExistingPeriodicWorkPolicy, androidx.work.PeriodicWorkRequest) -> Unit
+        ) {
+            enqueuePeriodic(
                 UNIQUE_WORK_NAME,
                 ExistingPeriodicWorkPolicy.KEEP,
-                request
+                buildPeriodicWorkRequest()
             )
+        }
+
+        fun schedule(workManager: WorkManager) {
+            schedule { name, policy, request ->
+                workManager.enqueueUniquePeriodicWork(name, policy, request)
+            }
+        }
+
+        internal fun executeCleanup(
+            appContext: Context,
+            prefsProvider: () -> Prefs,
+            managerProvider: () -> RollbackBackupManager
+        ): Result {
+            DownloadStorageManager.cleanExpiredDownloads(appContext)
+            runCatching {
+                val prefs = prefsProvider()
+                val manager = managerProvider()
+                val maxBudgetBytes = RollbackBackupManager.budgetMbToBytes(prefs.rollbackMaxBudgetMb.get())
+                val maxAgeDays = RollbackBackupManager.normalizeMaxAgeDays(prefs.rollbackMaxAgeDays.get())
+                manager.cleanExpiredBackups(maxAgeDays = maxAgeDays, maxTotalBytes = maxBudgetBytes)
+            }
+            return Result.success()
         }
     }
 
-    override suspend fun doWork(): Result {
-        DownloadStorageManager.cleanExpiredDownloads(applicationContext)
-        runCatching {
-            val prefs = KoinJavaComponent.getKoin().getOrNull<Prefs>()
+    override suspend fun doWork(): Result = executeCleanup(
+        appContext = applicationContext,
+        prefsProvider = {
+            KoinJavaComponent.getKoin().getOrNull<Prefs>()
                 ?: Prefs(com.apkup.prefs.TinkSecurePrefsBackend.create(applicationContext))
-            val manager = KoinJavaComponent.getKoin().getOrNull<RollbackBackupManager>()
+        },
+        managerProvider = {
+            KoinJavaComponent.getKoin().getOrNull<RollbackBackupManager>()
                 ?: RollbackBackupManager(applicationContext)
-            val maxBudgetBytes = RollbackBackupManager.budgetMbToBytes(prefs.rollbackMaxBudgetMb.get())
-            val maxAgeDays = RollbackBackupManager.normalizeMaxAgeDays(prefs.rollbackMaxAgeDays.get())
-            manager.cleanExpiredBackups(maxAgeDays = maxAgeDays, maxTotalBytes = maxBudgetBytes)
         }
-        return Result.success()
-    }
+    )
 }

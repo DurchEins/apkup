@@ -181,14 +181,15 @@ class ApkMirrorEmpiricalChallengerTest {
                 tempDir
             )
 
-            // Both entries flattened to base.apk. The file content is the second one.
+            // Colliding entries are disambiguated via uniqueSafePartFileName instead of overwriting
             val baseFile = File(tempDir, "base.apk")
             assertTrue(baseFile.exists())
-            assertEquals("SECOND_OVERWRITING_VERSION", baseFile.readText())
+            assertEquals("FIRST_VERSION", baseFile.readText())
 
-            // Deduplicated list contains unique File references
-            assertEquals(1, extracted.size)
+            assertEquals(2, extracted.size)
             assertEquals("base.apk", extracted[0].name)
+            assertEquals(2, extracted.map { it.name.lowercase() }.toSet().size)
+            assertEquals(setOf("FIRST_VERSION", "SECOND_OVERWRITING_VERSION"), extracted.map { it.readText() }.toSet())
         } finally {
             tempDir.deleteRecursively()
         }
@@ -801,14 +802,13 @@ class ApkMirrorEmpiricalChallengerTest {
 
         try {
             val extracted = ApkmExtractor.extractApkm(archiveFile, destDir)
-            assertEquals(2, extracted.size)
+            // Colliding non-empty base.apk entries are disambiguated (not overwritten); zero-byte split is removed
+            assertEquals(3, extracted.size)
             assertEquals("base.apk", extracted[0].name)
-            assertEquals("BASE_V2", extracted[0].readText())
-
-            assertEquals("split.apk", extracted[1].name)
-            assertEquals("SPLIT_VALID", extracted[1].readText())
-
-            assertEquals(2, destDir.listFiles()?.size ?: 0)
+            assertEquals("BASE_V1", extracted[0].readText())
+            assertEquals(setOf("BASE_V1", "BASE_V2", "SPLIT_VALID"), extracted.map { it.readText() }.toSet())
+            assertEquals(3, extracted.map { it.name.lowercase() }.toSet().size)
+            assertEquals(3, destDir.listFiles()?.size ?: 0)
         } finally {
             assertTrue(archiveFile.delete())
             destDir.deleteRecursively()

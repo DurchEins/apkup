@@ -331,4 +331,69 @@ class DeepLinkParserTest {
         assertEquals(DeepLinkAction.OpenApp, DeepLinkParser.parse("https://durcheins.github.io/apkup/open"))
         assertEquals(DeepLinkAction.OpenApp, DeepLinkParser.parse("https://durcheins.github.io/apkup/open/"))
     }
+
+    @Test
+    fun `obtainium add path percent-decodes encoded HTTPS target URLs and rejects broken percent sequences`() {
+        val percentEncodedAdd = DeepLinkParser.parse(
+            "obtainium://add/https%3A%2F%2Fgithub.com%2FTeamNewPipe%2FNewPipe#frag"
+        ) as DeepLinkAction.AddAppOrRepo
+        assertEquals("github", percentEncodedAdd.repoBinding.type)
+        assertEquals("TeamNewPipe/NewPipe", percentEncodedAdd.repoBinding.repo)
+
+        val brokenPercentAdd = DeepLinkParser.parse(
+            "obtainium://add/https%3A%2F%2Fgithub.com%2F%ZZ%2Frepo"
+        )
+        assertEquals(
+            DeepLinkRejectReason.EMPTY_OR_MALFORMED,
+            (brokenPercentAdd as DeepLinkAction.Invalid).reason
+        )
+
+        val emptyAfterSlash = DeepLinkParser.parse("obtainium://add/   #frag")
+        assertEquals(
+            DeepLinkRejectReason.EMPTY_OR_MALFORMED,
+            (emptyAfterSlash as DeepLinkAction.Invalid).reason
+        )
+    }
+
+    @Test
+    fun `parseObtainiumJsonPayload enforces inner 256 KB UTF-8 byte cap and rejects structurally invalid JSON payloads`() {
+        // Multibyte UTF-8 characters ('€' = 1 UTF-16 char, 3 UTF-8 bytes):
+        // 90_000 chars -> outer URI length ~90_100 (< MAX_OUTER_URI_LENGTH 266_240),
+        // while decoded UTF-8 byte length is ~270_100 (> MAX_OBTAINIUM_PAYLOAD_BYTES 262_144).
+        val utf8HeavyJson = """{"id":"org.example.utf8","url":"https://github.com/a/b","pad":"${"€".repeat(90_000)}"}"""
+        assertTrue(utf8HeavyJson.length < 120_000)
+        assertTrue(utf8HeavyJson.toByteArray(Charsets.UTF_8).size > DeepLinkParser.MAX_OBTAINIUM_PAYLOAD_BYTES)
+
+        val byteCapRejected = DeepLinkParser.parse("obtainium://app/$utf8HeavyJson")
+        assertEquals(
+            DeepLinkRejectReason.PAYLOAD_TOO_LARGE,
+            (byteCapRejected as DeepLinkAction.Invalid).reason
+        )
+
+        // Structural JSON rejections across arrays, objects, and primitives
+        val invalidJsonPayloads = listOf(
+            "[]",
+            "[{}]",
+            "[123]",
+            """{"apps":"not-an-array"}""",
+            """{"apps":[]}""",
+            """{"apps":[{}]}""",
+            """{"apps":[42]}""",
+            """{"name":"MissingUrlAndId"}""",
+            """{"id":"org.example.onlyid"}""",
+            """{"url":"   "}""",
+            "\"top-level-primitive\"",
+            "12345",
+            "true"
+        )
+        for (payload in invalidJsonPayloads) {
+            val encoded = URLEncoder.encode(payload, "UTF-8").replace("+", "%20")
+            val res = DeepLinkParser.parse("obtainium://apps/$encoded")
+            assertEquals(
+                "Expected INVALID_JSON for Obtainium payload: $payload",
+                DeepLinkRejectReason.INVALID_JSON,
+                (res as DeepLinkAction.Invalid).reason
+            )
+        }
+    }
 }

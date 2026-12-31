@@ -280,7 +280,7 @@ class CodebergRepository(
         emit(
             SourceUpdateResult(
                 updates = updates,
-                successfulRequests = if (successfulRequests == 0 && failedRequests == 0) 1 else successfulRequests,
+                successfulRequests = successfulRequests,
                 failedRequests = failedRequests,
                 failureSummary = if (failedRequests > 0) (firstFailureReason ?: "Codeberg request failed") else null
             )

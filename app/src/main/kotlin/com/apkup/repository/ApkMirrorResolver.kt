@@ -57,7 +57,8 @@ class ApkMirrorResolver(
     private val cloudflareCooldownMs: Long = DEFAULT_CLOUDFLARE_COOLDOWN_MS,
     private val supportedAbis: List<String> = defaultSupportedAbis(),
     private val deviceArchitecture: String = resolvePrimaryArch(supportedAbis),
-    private val deviceApi: Int = Build.VERSION.SDK_INT
+    private val deviceApi: Int = Build.VERSION.SDK_INT,
+    private val deviceDpi: Int = defaultDeviceDpi()
 ) {
     companion object {
         private const val TAG = "ApkMirrorResolver"
@@ -110,6 +111,35 @@ class ApkMirrorResolver(
         @Suppress("SENSELESS_COMPARISON")
         private fun defaultSupportedAbis(): List<String> =
             (Build.SUPPORTED_ABIS as Array<String>?).orEmpty().toList()
+
+        private fun defaultDeviceDpi(): Int =
+            runCatching { android.content.res.Resources.getSystem()?.displayMetrics?.densityDpi ?: 0 }
+                .getOrDefault(0)
+
+        private val MIN_API_CELL_REGEX = Regex(
+            """^(?:android\s+\d|api\s*:?\s*-?\d)""",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val DPI_CELL_REGEX = Regex(
+            """^(?:no\s*dpi|any\s*dpi|\d{2,4}(?:\s*-\s*\d{2,4})?\s*dpi)(?:\s*,\s*(?:no\s*dpi|any\s*dpi|\d{2,4}(?:\s*-\s*\d{2,4})?\s*dpi))*$""",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val WEAR_FORM_FACTOR_REGEX = Regex(
+            """(?:^|[^a-z0-9])(?:wear[\s_-]?os|android[\s_-]wear)(?:$|[^a-z0-9])""",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val TV_FORM_FACTOR_REGEX = Regex(
+            """(?:^|[^a-z0-9])(?:android[\s_-]tv|google[\s_-]tv)(?:$|[^a-z0-9])""",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val AUTOMOTIVE_FORM_FACTOR_REGEX = Regex(
+            """(?:^|[^a-z0-9])android[\s_-]automotive(?:$|[^a-z0-9])""",
+            RegexOption.IGNORE_CASE
+        )
 
         private fun resolvePrimaryArch(abis: List<String>): String = when {
             abis.any { canonicalizeAbi(it) == "arm64-v8a" } -> "arm64-v8a"
@@ -234,16 +264,43 @@ class ApkMirrorResolver(
             val isStandaloneApk: Boolean,
             val archText: String?,
             val minApiText: String?,
+            val dpiText: String?,
+            val isPlatformCompatible: Boolean,
             val index: Int
         ) {
-            val hasMetadata: Boolean get() = archText != null || minApiText != null
+            val hasMetadata: Boolean
+                get() = archText != null || minApiText != null || dpiText != null || !isPlatformCompatible
         }
 
         private fun isMinApiCell(text: String): Boolean {
-            if (text.isBlank()) return false
-            val lower = text.trim().lowercase(Locale.ROOT)
-            if (!lower.startsWith("android") && !lower.startsWith("api")) return false
-            return parseMinApiLevel(text) != null
+            val trimmed = text.trim()
+            if (trimmed.isEmpty()) return false
+            return MIN_API_CELL_REGEX.containsMatchIn(trimmed)
+        }
+
+        private fun isDpiCell(text: String): Boolean {
+            val trimmed = text.trim()
+            if (trimmed.isEmpty()) return false
+            return DPI_CELL_REGEX.matches(trimmed)
+        }
+
+        private fun isVariantPlatformCompatible(rowText: String, href: String): Boolean {
+            if (WEAR_FORM_FACTOR_REGEX.containsMatchIn(rowText) ||
+                WEAR_FORM_FACTOR_REGEX.containsMatchIn(href)
+            ) {
+                return false
+            }
+            if (TV_FORM_FACTOR_REGEX.containsMatchIn(rowText) ||
+                TV_FORM_FACTOR_REGEX.containsMatchIn(href)
+            ) {
+                return false
+            }
+            if (AUTOMOTIVE_FORM_FACTOR_REGEX.containsMatchIn(rowText) ||
+                AUTOMOTIVE_FORM_FACTOR_REGEX.containsMatchIn(href)
+            ) {
+                return false
+            }
+            return true
         }
 
         private fun isKnownAbiCell(text: String): Boolean {
@@ -270,7 +327,8 @@ class ApkMirrorResolver(
             supportedAbis: List<String> = defaultSupportedAbis(),
             deviceArchitecture: String = resolvePrimaryArch(supportedAbis),
             deviceApi: Int = Build.VERSION.SDK_INT,
-            packageName: String? = null
+            packageName: String? = null,
+            deviceDpi: Int = defaultDeviceDpi()
         ): String? {
             val doc = Jsoup.parse(html)
             val rows = doc.select("div.table-row, tr")
@@ -285,10 +343,12 @@ class ApkMirrorResolver(
                 val normalizedHref = VARIANT_HREF_VALUE_REGEX.matchEntire(unescapedHref)
                     ?.groupValues?.get(1) ?: unescapedHref
                 val isStandalone = normalizedHref.contains("android-apk-download", ignoreCase = true)
+                val platformCompatible = isVariantPlatformCompatible(row.text(), normalizedHref)
 
                 val cells = row.select("div.table-cell, td")
                 var archText: String? = null
                 var minApiText: String? = null
+                var dpiText: String? = null
 
                 for (cell in cells) {
                     if (cell.select("a[href]").any { it === variantAnchor }) continue
@@ -297,6 +357,7 @@ class ApkMirrorResolver(
                     when {
                         minApiText == null && isMinApiCell(text) -> minApiText = text
                         archText == null && isKnownAbiCell(text) -> archText = text
+                        dpiText == null && isDpiCell(text) -> dpiText = text
                     }
                 }
 
@@ -306,6 +367,8 @@ class ApkMirrorResolver(
                         isStandaloneApk = isStandalone,
                         archText = archText,
                         minApiText = minApiText,
+                        dpiText = dpiText,
+                        isPlatformCompatible = platformCompatible,
                         index = rowIndex
                     )
                 )
@@ -315,6 +378,7 @@ class ApkMirrorResolver(
                 val requireAllBitnessForWebView = packageName?.let(::isSystemWebViewPackage) == true
                 val preferredAbi = canonicalizeAbi(deviceArchitecture)
                 val compatible = candidates.filter { candidate ->
+                    if (!candidate.isPlatformCompatible) return@filter false
                     val archOk = candidate.archText == null || supportsArchitecture(
                         appArchitectures = listOf(candidate.archText),
                         supportedAbis = supportedAbis,
@@ -328,14 +392,16 @@ class ApkMirrorResolver(
                 }
                 if (compatible.isEmpty()) return null
                 return compatible.maxWithOrNull(
-                    compareBy<VariantRowCandidate> { it.isStandaloneApk }
-                        .thenBy { scoreVariantAbi(it.archText, preferredAbi) }
+                    compareBy<VariantRowCandidate> { scoreVariantAbi(it.archText, preferredAbi) }
+                        .thenBy { ApkMirrorRepository.scoreApkMirrorDpi(it.dpiText?.split(','), deviceDpi) }
+                        .thenBy { it.isStandaloneApk }
                         .thenBy { -it.index }
                 )?.href
             }
 
             val matches = VARIANT_DOWNLOAD_PAGE_REGEX.findAll(html)
                 .map { Parser.unescapeEntities(it.groupValues[1], true) }
+                .filter { isVariantPlatformCompatible("", it) }
                 .toList()
             if (matches.isEmpty()) return null
             // Prefer standalone APK variant over bundle when both are offered on a release page
@@ -615,25 +681,71 @@ class ApkMirrorResolver(
                 // Step 1: Request variant (or release) URL
                 var step1Result = executeStep1(variantUrl, callTag, packageName = packageName)
                 currentCoroutineContext().ensureActive()
-                if (step1Result is Step1Result.Cloudflare && cloudflareBypass != null) {
-                    val solved = cloudflareBypass.solve(variantUrl)
+                val solvedStep1Urls = mutableSetOf<String>()
+                while (step1Result is Step1Result.Cloudflare && cloudflareBypass != null) {
+                    val currentCf = step1Result
+                    val blockedUrl = currentCf.blockedUrl
+                    if (!isTrustedApkMirrorUrl(blockedUrl)) {
+                        step1Result = Step1Result.Failure(SecurityException("Untrusted APKMirror URL: $blockedUrl"))
+                        break
+                    }
+                    if (!solvedStep1Urls.add(blockedUrl) || solvedStep1Urls.size > 2) {
+                        break
+                    }
+                    val solved = cloudflareBypass.solve(blockedUrl)
                     currentCoroutineContext().ensureActive()
-                    if (solved) {
-                        val capturedHtml = cloudflareBypass.getResolvedHtml(variantUrl)
-                        if (!capturedHtml.isNullOrBlank()) {
-                            val intermediateHref = extractDownloadButtonHref(capturedHtml)
-                            if (intermediateHref != null) {
-                                val intermediateUrl = canonicalizeUrl(intermediateHref, variantUrl)
-                                if (isTrustedApkMirrorUrl(intermediateUrl)) {
-                                    val isApkmCandidate = isApkmBundleHtml(variantUrl, intermediateUrl, capturedHtml)
-                                    step1Result = Step1Result.Success(intermediateUrl, isApkmCandidate)
+                    if (!solved) {
+                        break
+                    }
+
+                    var resolvedFromBypass: Step1Result? = null
+                    val capturedHtml = cloudflareBypass.getResolvedHtml(blockedUrl)
+                    if (!capturedHtml.isNullOrBlank()) {
+                        val intermediateHref = extractDownloadButtonHref(capturedHtml)
+                        if (intermediateHref != null) {
+                            val intermediateUrl = canonicalizeUrl(intermediateHref, blockedUrl)
+                            if (isTrustedApkMirrorUrl(intermediateUrl)) {
+                                val isApkmCandidate = isApkmBundleHtml(blockedUrl, intermediateUrl, capturedHtml)
+                                resolvedFromBypass = Step1Result.Success(
+                                    intermediateUrl = intermediateUrl,
+                                    isApkmCandidate = isApkmCandidate,
+                                    resolvedVariantUrl = blockedUrl
+                                )
+                            }
+                        } else if (currentCf.allowReleaseHop) {
+                            val variantHref = extractVariantPageHref(
+                                html = capturedHtml,
+                                supportedAbis = supportedAbis,
+                                deviceArchitecture = deviceArchitecture,
+                                deviceApi = deviceApi,
+                                packageName = packageName,
+                                deviceDpi = deviceDpi
+                            )
+                            if (variantHref != null) {
+                                val hopUrl = canonicalizeUrl(variantHref, blockedUrl)
+                                if (isTrustedApkMirrorUrl(hopUrl)) {
+                                    delayFn(minDelayMs)
+                                    currentCoroutineContext().ensureActive()
+                                    lastRequestTimeMs = clock()
+                                    resolvedFromBypass = executeStep1(
+                                        variantUrl = hopUrl,
+                                        callTag = callTag,
+                                        allowReleaseHop = false,
+                                        packageName = packageName
+                                    )
+                                    currentCoroutineContext().ensureActive()
                                 }
                             }
                         }
-                        if (step1Result !is Step1Result.Success) {
-                            step1Result = executeStep1(variantUrl, callTag, packageName = packageName)
-                        }
                     }
+
+                    step1Result = resolvedFromBypass ?: executeStep1(
+                        variantUrl = blockedUrl,
+                        callTag = callTag,
+                        allowReleaseHop = currentCf.allowReleaseHop,
+                        packageName = packageName
+                    )
+                    currentCoroutineContext().ensureActive()
                 }
                 if (step1Result !is Step1Result.Success) {
                     val result = when (step1Result) {
@@ -652,7 +764,11 @@ class ApkMirrorResolver(
                 lastRequestTimeMs = clock()
 
                 // Step 2: Request intermediate landing page
-                var step2Result = executeStep2(step1Result.intermediateUrl, referer = variantUrl, callTag = callTag)
+                var step2Result = executeStep2(
+                    intermediateUrl = step1Result.intermediateUrl,
+                    referer = step1Result.resolvedVariantUrl,
+                    callTag = callTag
+                )
                 currentCoroutineContext().ensureActive()
                 if (step2Result is Step2Result.Cloudflare && cloudflareBypass != null) {
                     val solved = cloudflareBypass.solve(step1Result.intermediateUrl)
@@ -669,7 +785,11 @@ class ApkMirrorResolver(
                             }
                         }
                         if (step2Result !is Step2Result.Success) {
-                            step2Result = executeStep2(step1Result.intermediateUrl, referer = variantUrl, callTag = callTag)
+                            step2Result = executeStep2(
+                                intermediateUrl = step1Result.intermediateUrl,
+                                referer = step1Result.resolvedVariantUrl,
+                                callTag = callTag
+                            )
                         }
                     }
                 }
@@ -785,7 +905,10 @@ class ApkMirrorResolver(
             call.execute().use { response ->
                 val body = readBoundedString(response.body.byteStream())
                 if (isCloudflareChallenge(response, body)) {
-                    return Step1Result.Cloudflare
+                    return Step1Result.Cloudflare(
+                        blockedUrl = variantUrl,
+                        allowReleaseHop = allowReleaseHop
+                    )
                 }
                 if (!response.isSuccessful) {
                     return Step1Result.Failure(IOException("Variant page returned HTTP ${response.code}"))
@@ -798,7 +921,11 @@ class ApkMirrorResolver(
                         return Step1Result.Failure(SecurityException("Untrusted intermediate URL: $intermediateUrl"))
                     }
                     val isApkmCandidate = isApkmBundleHtml(variantUrl, intermediateUrl, body)
-                    return Step1Result.Success(intermediateUrl, isApkmCandidate)
+                    return Step1Result.Success(
+                        intermediateUrl = intermediateUrl,
+                        isApkmCandidate = isApkmCandidate,
+                        resolvedVariantUrl = variantUrl
+                    )
                 }
 
                 // Keyless fallback support: if variantUrl was a release overview page, hop once to its variant page
@@ -808,7 +935,8 @@ class ApkMirrorResolver(
                         supportedAbis = supportedAbis,
                         deviceArchitecture = deviceArchitecture,
                         deviceApi = deviceApi,
-                        packageName = packageName
+                        packageName = packageName,
+                        deviceDpi = deviceDpi
                     )
                 } else {
                     null
@@ -979,8 +1107,15 @@ class ApkMirrorResolver(
     }
 
     private sealed interface Step1Result {
-        data class Success(val intermediateUrl: String, val isApkmCandidate: Boolean) : Step1Result
-        data object Cloudflare : Step1Result
+        data class Success(
+            val intermediateUrl: String,
+            val isApkmCandidate: Boolean,
+            val resolvedVariantUrl: String
+        ) : Step1Result
+        data class Cloudflare(
+            val blockedUrl: String,
+            val allowReleaseHop: Boolean
+        ) : Step1Result
         data class Failure(val error: Throwable) : Step1Result
     }
 

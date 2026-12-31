@@ -82,7 +82,7 @@ class CustomFDroidReposRepository(
             }
         if (activeRepos.isEmpty()) {
             onBatchSuccess(apps.map { it.packageName })
-            emit(SourceUpdateResult(updates = emptyList(), successfulRequests = apps.size, failedRequests = 0))
+            emit(SourceUpdateResult(updates = emptyList(), successfulRequests = 0, failedRequests = 0))
             return@flow
         }
 
