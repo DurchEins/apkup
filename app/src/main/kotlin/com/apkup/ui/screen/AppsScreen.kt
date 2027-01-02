@@ -251,14 +251,15 @@ import org.koin.compose.viewmodel.koinViewModel
 fun AppsScreen(
 	viewModel: AppsViewModel = koinViewModel(),
 	updatesViewModel: UpdatesViewModel = koinViewModel(),
-	settingsViewModel: SettingsViewModel = koinViewModel()
+	settingsViewModel: SettingsViewModel = koinViewModel(),
+	onOpenSettings: () -> Unit = {}
 ) {
 	viewModel.state().collectAsStateWithLifecycle().value.onLoading {
 		AppsScreenLoading()
 	}.onError {
 		AppsScreenError()
 	}.onSuccess {
-		AppsScreenSuccess(viewModel, updatesViewModel, settingsViewModel, it)
+		AppsScreenSuccess(viewModel, updatesViewModel, settingsViewModel, it, onOpenSettings = onOpenSettings)
 	}
 }
 
@@ -268,7 +269,8 @@ fun AppsScreenSuccess(
 	viewModel: AppsViewModel,
 	updatesViewModel: UpdatesViewModel,
 	settingsViewModel: SettingsViewModel = koinViewModel(),
-	state: AppsUiState.Success
+	state: AppsUiState.Success,
+	onOpenSettings: () -> Unit = {}
 ) = Column(
 	modifier = Modifier
 		.fillMaxSize()
@@ -1422,7 +1424,8 @@ fun AppsScreenSuccess(
 				historySheetAppName = null
 			},
 			initialPackageName = historySheetPackageFilter,
-			initialAppName = historySheetAppName
+			initialAppName = historySheetAppName,
+			onOpenSettings = onOpenSettings
 		)
 	}
 

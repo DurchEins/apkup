@@ -24,6 +24,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.PushbackInputStream
+import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -66,7 +67,8 @@ class Downloader(
         fun markStagingReady(
             stagingDir: File,
             versionCode: Long,
-            nowMillis: Long = System.currentTimeMillis()
+            nowMillis: Long = System.currentTimeMillis(),
+            precomputedSha256ByName: Map<String, String> = emptyMap()
         ) {
             runCatching {
                 val apkFiles = stagingDir.listFiles { file ->
@@ -77,7 +79,8 @@ class Downloader(
                 val manifestLines = buildList {
                     add("$versionCode:$nowMillis")
                     for (apk in apkFiles) {
-                        val sha256 = ApkIntegrityVerifier.computeFileSha256(apk)
+                        val sha256 = ApkIntegrityVerifier.normalizeSha256Hex(precomputedSha256ByName[apk.name])
+                            ?: ApkIntegrityVerifier.computeFileSha256(apk)
                         add("${apk.name}|${apk.length()}|$sha256")
                     }
                 }
@@ -200,8 +203,15 @@ class Downloader(
 
     private val activeCalls = ConcurrentHashMap<String, CopyOnWriteArrayList<Call>>()
 
-    fun markStagingReady(stagingDir: File, versionCode: Long) =
-        Companion.markStagingReady(stagingDir, versionCode)
+    fun markStagingReady(
+        stagingDir: File,
+        versionCode: Long,
+        precomputedSha256ByName: Map<String, String> = emptyMap()
+    ) = Companion.markStagingReady(
+        stagingDir = stagingDir,
+        versionCode = versionCode,
+        precomputedSha256ByName = precomputedSha256ByName
+    )
 
     fun getReadyStagingFiles(cacheDir: File, updateId: Int, versionCode: Long): List<File>? =
         Companion.getReadyStagingFiles(cacheDir, updateId, versionCode)
@@ -324,6 +334,7 @@ class Downloader(
         targetFile: File,
         callTag: String? = null,
         onContentLength: ((contentLength: Long) -> Unit)? = null,
+        onSha256Computed: ((sha256Hex: String) -> Unit)? = null,
         onBytesRead: ((bytesReadInChunk: Int) -> Unit)? = null
     ): Boolean = try {
         downloadToFileOrThrow(
@@ -331,6 +342,7 @@ class Downloader(
             targetFile = targetFile,
             callTag = callTag,
             onContentLength = onContentLength,
+            onSha256Computed = onSha256Computed,
             onBytesRead = onBytesRead
         )
         true
@@ -347,6 +359,7 @@ class Downloader(
         targetFile: File,
         callTag: String? = null,
         onContentLength: ((contentLength: Long) -> Unit)? = null,
+        onSha256Computed: ((sha256Hex: String) -> Unit)? = null,
         onBytesRead: ((bytesReadInChunk: Int) -> Unit)? = null
     ): Unit = withContext(Dispatchers.IO) {
         var call: Call? = null
@@ -411,6 +424,7 @@ class Downloader(
 
             try {
                 var totalBytesWritten = 0L
+                val inlineDigest = if (onSha256Computed != null) MessageDigest.getInstance("SHA-256") else null
                 stream.use { input ->
                     targetFile.outputStream().use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -426,6 +440,7 @@ class Downloader(
                                     )
                                 }
                                 output.write(buffer, 0, read)
+                                inlineDigest?.update(buffer, 0, read)
                                 onBytesRead?.invoke(read)
                             }
                             read = input.read(buffer)
@@ -446,6 +461,10 @@ class Downloader(
                     )
                 }
                 downloadCompletedSuccessfully = true
+                if (inlineDigest != null && onSha256Computed != null) {
+                    val hex = inlineDigest.digest().joinToString("") { "%02x".format(it) }
+                    onSha256Computed(hex)
+                }
             } finally {
                 runCatching { stream.close() }
                 runCatching { body.close() }
@@ -494,6 +513,7 @@ class Downloader(
         stagingDir: File,
         callTag: String,
         maxConcurrency: Int = 4,
+        onFileSha256Computed: ((file: File, sha256Hex: String) -> Unit)? = null,
         onProgress: ((currentBytes: Long, totalBytes: Long) -> Unit)? = null
     ): List<File> {
         if (playFiles.isEmpty()) {
@@ -538,6 +558,11 @@ class Downloader(
                                 onBytesRead = { chunk ->
                                     val updatedDownloaded = downloadedBytes.addAndGet(chunk.toLong())
                                     onProgress?.invoke(updatedDownloaded, totalBytes.get())
+                                },
+                                onSha256Computed = if (onFileSha256Computed != null) {
+                                    { sha -> onFileSha256Computed(targetFile, sha) }
+                                } else {
+                                    null
                                 }
                             )
                         }
@@ -551,16 +576,20 @@ class Downloader(
         return plannedTargets.map { it.second }
     }
 
-    suspend fun cleanupOrphanStagingFilesOnIo(cacheDir: File) {
+    suspend fun cleanupOrphanStagingFilesOnIo(
+        cacheDir: File,
+        unreadyMinAgeMs: Long = 0L
+    ) {
         withContext(Dispatchers.IO) {
-            cleanupOrphanStagingFiles(cacheDir)
+            cleanupOrphanStagingFiles(cacheDir, unreadyMinAgeMs = unreadyMinAgeMs)
         }
     }
 
     @JvmOverloads
     fun cleanupOrphanStagingFiles(
         cacheDir: File,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        unreadyMinAgeMs: Long = 0L
     ) {
         runCatching {
             val stagingDirs = cacheDir.listFiles { file ->
@@ -572,15 +601,22 @@ class Downloader(
             } ?: emptyArray()
 
             for (dir in stagingDirs) {
+                if (DownloadStorageManager.isDirLeased(dir.name)) {
+                    continue
+                }
                 if (dir.name.startsWith("download_staging_")) {
                     val marker = File(dir, READY_MARKER_FILE)
                     if (marker.exists()) {
                         val firstLine = marker.useLines { it.firstOrNull()?.trim().orEmpty() }
-                        val timestamp = firstLine.split(":").getOrNull(1)?.toLongOrNull() ?: marker.lastModified()
+                        val timestamp = firstLine.split("|", ":").getOrNull(1)?.toLongOrNull() ?: marker.lastModified()
                         if (nowMillis - timestamp <= READY_CACHE_TTL_MS) {
                             continue
                         }
+                    } else if (unreadyMinAgeMs > 0L && nowMillis - dir.lastModified() <= unreadyMinAgeMs) {
+                        continue
                     }
+                } else if (unreadyMinAgeMs > 0L && nowMillis - dir.lastModified() <= unreadyMinAgeMs) {
+                    continue
                 }
                 dir.deleteRecursively()
             }

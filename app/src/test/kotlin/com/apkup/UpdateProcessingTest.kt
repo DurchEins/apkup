@@ -41,6 +41,7 @@ import com.apkup.worker.filterNotifiableUpdates
 import com.google.gson.JsonSyntaxException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.delay
@@ -131,7 +132,7 @@ class UpdateProcessingTest {
             request = { batch ->
                 batchSizes.add(batch.size)
                 if (batch.first() == 0) throw SocketTimeoutException("simulated timeout")
-                delay(5)
+                kotlinx.coroutines.yield()
                 listOf(batch.first())
             }
         )
@@ -153,6 +154,7 @@ class UpdateProcessingTest {
 
         val active = AtomicInteger(0)
         val maximumActive = AtomicInteger(0)
+        val sixWayBarrier = com.apkup.testutil.ConcurrencyBarrier(parties = APKMIRROR_REQUEST_CONCURRENCY)
         val result = requestConcurrentBatches<Int, Int>(
             items = (0 until 12).toList(),
             batchSize = 1,
@@ -160,9 +162,13 @@ class UpdateProcessingTest {
             request = { batch ->
                 val nowActive = active.incrementAndGet()
                 maximumActive.updateAndGet { previous -> maxOf(previous, nowActive) }
-                delay(25)
-                active.decrementAndGet()
-                batch
+                try {
+                    assertTrue(sixWayBarrier.arriveAndOverlap())
+                    kotlinx.coroutines.yield()
+                    batch
+                } finally {
+                    active.decrementAndGet()
+                }
             }
         )
 
@@ -205,18 +211,31 @@ class UpdateProcessingTest {
     @Test
     fun unknownHostStopsSchedulingMoreBatchesButKeepsInFlightSuccesses() = runBlocking {
         val attempted = AtomicInteger(0)
-        val result = requestConcurrentBatches<Int, Int>(
-            items = (0 until 12).toList(),
-            batchSize = 1,
-            concurrency = 2,
-            request = { batch ->
-                attempted.incrementAndGet()
-                if (batch.single() == 0) throw UnknownHostException()
-                delay(30)
-                batch
-            },
-            stopSchedulingAfterFailure = { it is UnknownHostException }
-        )
+        val batch1Entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val batch0Failed = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val singleExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val result = try {
+            requestConcurrentBatches<Int, Int>(
+                items = (0 until 12).toList(),
+                batchSize = 1,
+                concurrency = 2,
+                dispatcher = singleExec.asCoroutineDispatcher(),
+                request = { batch ->
+                    attempted.incrementAndGet()
+                    if (batch.single() == 0) {
+                        batch1Entered.await()
+                        throw UnknownHostException()
+                    }
+                    batch1Entered.complete(Unit)
+                    batch0Failed.await()
+                    batch
+                },
+                onFailure = { batch0Failed.complete(Unit) },
+                stopSchedulingAfterFailure = { it is UnknownHostException }
+            )
+        } finally {
+            singleExec.shutdownNow()
+        }
 
         assertTrue(attempted.get() <= 2)
         assertEquals(1, result.failedRequests)
@@ -1322,6 +1341,14 @@ class UpdateProcessingTest {
         org.junit.Assert.assertNull(parseMinApiLevel("Android -1"))
         org.junit.Assert.assertNull(parseMinApiLevel("Android 14 (API -34)"))
         org.junit.Assert.assertNull(parseMinApiLevel("Android Auto"))
+    }
+
+    @Test
+    fun isCompatibleFormFactorRejectsAutomotiveStandaloneOnPhoneAndTv() {
+        assertFalse(isCompatibleFormFactor(listOf("automotive_standalone"), isAndroidTv = false))
+        assertFalse(isCompatibleFormFactor(listOf("automotive_standalone"), isAndroidTv = true))
+        assertFalse(isCompatibleFormFactor(listOf("automotive_standalone", "leanback"), isAndroidTv = true))
+        assertTrue(isCompatibleFormFactor(emptyList(), isAndroidTv = false))
     }
 
     private data class VersionCandidate(

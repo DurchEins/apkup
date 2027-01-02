@@ -147,6 +147,10 @@ class Wave5SourcesHardeningTest {
         // Concurrent cold calls on a fresh repo also avoid extra mints under sessionMutex
         val emptyPrefs = Prefs(InMemoryPrefsBackend())
         val coldMintCalls = AtomicInteger(0)
+        val coldMintEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseColdMint = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val allColdDispatched = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val coldDispatched = AtomicInteger(0)
         val coldRepo = PlayRepository(
             context = fakeContext,
             playHttpClient = playHttpClient,
@@ -154,7 +158,8 @@ class Wave5SourcesHardeningTest {
             prefs = emptyPrefs,
             playSessionsOverride = object : PlaySessions {
                 override suspend fun session(): PlaySession {
-                    delay(30L)
+                    coldMintEntered.complete(Unit)
+                    releaseColdMint.await()
                     val n = coldMintCalls.incrementAndGet()
                     return anonymousSession("cold-$n", Locale.US, now.get())
                 }
@@ -164,9 +169,21 @@ class Wave5SourcesHardeningTest {
             deviceProfileOverride = DeviceRegistry.default
         )
 
-        val concurrentSessions = (1..12).map {
-            async(Dispatchers.Default) { coldRepo.auth() }
-        }.awaitAll()
+        val coldJobs = (1..12).map {
+            async(Dispatchers.Default) {
+                if (coldDispatched.incrementAndGet() == 12) {
+                    allColdDispatched.complete(Unit)
+                }
+                coldRepo.auth()
+            }
+        }
+        kotlinx.coroutines.withTimeout(5_000L) {
+            coldMintEntered.await()
+            allColdDispatched.await()
+        }
+        kotlinx.coroutines.yield()
+        releaseColdMint.complete(Unit)
+        val concurrentSessions = coldJobs.awaitAll()
         assertEquals(1, coldMintCalls.get())
         assertTrue(concurrentSessions.all { it.gsfId == "cold-1" })
         assertEquals("cold-1", emptyPrefs.playAuthData.get().gsfId)
@@ -296,6 +313,11 @@ class Wave5SourcesHardeningTest {
             cache = Cache(tempFolder.newFolder("play_ttl_cache"), 512L * 1024L),
             okHttpClientOverride = OkHttpClient()
         )
+        val holdNextMint = java.util.concurrent.atomic.AtomicBoolean(false)
+        val remintEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseRemint = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val allRefreshDispatched = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val refreshDispatched = AtomicInteger(0)
         val repo = PlayRepository(
             context = fakeContext,
             playHttpClient = playHttpClient,
@@ -303,7 +325,10 @@ class Wave5SourcesHardeningTest {
             prefs = prefs,
             playSessionsOverride = object : PlaySessions {
                 override suspend fun session(): PlaySession {
-                    delay(20L)
+                    if (holdNextMint.get()) {
+                        remintEntered.complete(Unit)
+                        releaseRemint.await()
+                    }
                     val n = mintCalls.incrementAndGet()
                     return anonymousSession("ttl-session-$n", Locale.US, now.get())
                 }
@@ -329,9 +354,22 @@ class Wave5SourcesHardeningTest {
 
         // Exactly at TTL expiry (1 hour) -> invalidates and remints once even across concurrent callers
         now.addAndGet(1L)
-        val concurrentRefreshed = (1..8).map {
-            async(Dispatchers.Default) { repo.auth() }
-        }.awaitAll()
+        holdNextMint.set(true)
+        val refreshJobs = (1..8).map {
+            async(Dispatchers.Default) {
+                if (refreshDispatched.incrementAndGet() == 8) {
+                    allRefreshDispatched.complete(Unit)
+                }
+                repo.auth()
+            }
+        }
+        kotlinx.coroutines.withTimeout(5_000L) {
+            remintEntered.await()
+            allRefreshDispatched.await()
+        }
+        kotlinx.coroutines.yield()
+        releaseRemint.complete(Unit)
+        val concurrentRefreshed = refreshJobs.awaitAll()
         assertEquals(2, mintCalls.get())
         assertEquals(invalidationsAfterInit + 1, invalidations.get())
         assertTrue(concurrentRefreshed.all { it.gsfId == "ttl-session-2" })
@@ -2094,5 +2132,85 @@ class Wave5SourcesHardeningTest {
             .body(bytes.toResponseBody("application/java-archive".toMediaType()))
         if (etag != null) builder.header("ETag", etag)
         return builder.build()
+    }
+
+    @Test
+    fun `streamParseV2IndexFile isolates malformed version and metadata fields without dropping whole app`() {
+        val dir = tempFolder.newFolder("v2_field_isolation")
+        val v2File = File(dir, "index-v2.json")
+        v2File.writeText(
+            """
+            {
+              "repo": {"timestamp": 1700000000000, "name": {"en-US": "Isolated Repo"}},
+              "packages": {
+                "com.example.resilient": {
+                  "metadata": {
+                    "added": "not-a-timestamp",
+                    "lastUpdated": {"bad": 1},
+                    "name": {"en-US": "Resilient App"},
+                    "summary": {"en-US": "Survives bad metadata fields"},
+                    "categories": {"unexpected": "object"},
+                    "sourceCode": "https://github.com/org/resilient"
+                  },
+                  "versions": {
+                    "corruptVersionCode": {
+                      "added": 1700000000000,
+                      "file": {"name": "/bad.apk", "sha256": "${"a".repeat(64)}", "size": 100},
+                      "manifest": {"versionName": "9.0", "versionCode": "NaN"}
+                    },
+                    "nonObjectVersion": "oops",
+                    "goodVersion": {
+                      "added": 1700000000000,
+                      "file": {"name": "/good_10.apk", "sha256": "${"b".repeat(64)}", "size": 2048},
+                      "manifest": {"versionName": "1.0.10", "versionCode": 10}
+                    }
+                  }
+                },
+                "com.example.unusablemeta": {
+                  "metadata": "string-not-object",
+                  "versions": {
+                    "onlyGood": {
+                      "file": {"name": "/meta_fallback.apk", "sha256": "${"c".repeat(64)}", "size": 1024},
+                      "manifest": {"versionName": "2.0", "versionCode": 20}
+                    }
+                  }
+                }
+              }
+            }
+            """.trimIndent()
+        )
+
+        val parsed = FDroidIndexEngine.streamParseV2IndexFile(
+            file = v2File,
+            installedPackages = setOf("com.example.resilient", "com.example.unusablemeta"),
+            gson = gson,
+            preferredLocale = Locale.US
+        )
+
+        val appInfo = parsed.apps.firstOrNull { it.packageName == "com.example.resilient" }
+        assertNotNull(appInfo)
+        assertEquals("Resilient App", appInfo!!.name)
+        assertEquals("Survives bad metadata fields", appInfo.summary)
+        assertEquals("https://github.com/org/resilient", appInfo.source)
+
+        val resilientVersions = parsed.packages["com.example.resilient"]
+        assertNotNull(resilientVersions)
+        assertEquals(1, resilientVersions!!.size)
+        assertEquals(10L, resilientVersions.single().versionCode)
+        assertEquals("good_10.apk", resilientVersions.single().apkName)
+
+        val fallbackVersions = parsed.packages["com.example.unusablemeta"]
+        assertNotNull("Valid versions must survive even if metadata is non-object", fallbackVersions)
+        assertEquals(20L, fallbackVersions!!.single().versionCode)
+    }
+
+    @Test
+    fun `scoreApkMirrorDpi handles spaced universal DPIs and comma-separated lists`() {
+        assertEquals(2000, ApkMirrorRepository.scoreApkMirrorDpi(listOf("no dpi"), deviceDpi = 480))
+        assertEquals(2000, ApkMirrorRepository.scoreApkMirrorDpi(listOf("any dpi"), deviceDpi = 480))
+        assertEquals(2000, ApkMirrorRepository.scoreApkMirrorDpi(listOf("  No   DPI  "), deviceDpi = 480))
+        assertEquals(2000, ApkMirrorRepository.scoreApkMirrorDpi(listOf("240dpi, no dpi"), deviceDpi = 480))
+        assertEquals(4000, ApkMirrorRepository.scoreApkMirrorDpi(listOf("no dpi, 480dpi"), deviceDpi = 480))
+        assertEquals(1000, ApkMirrorRepository.scoreApkMirrorDpi(listOf(" , "), deviceDpi = 480))
     }
 }

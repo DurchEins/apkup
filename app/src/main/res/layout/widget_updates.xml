@@ -36,8 +36,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:gravity="start|center_vertical"
+                android:orientation="vertical">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -53,7 +53,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginTop="2dp"
                     android:background="@drawable/widget_updates_badge_bg"
                     android:ellipsize="end"
                     android:importantForAccessibility="no"
@@ -73,7 +73,6 @@
             android:layout_height="0dp"
             android:layout_marginTop="4dp"
             android:layout_weight="1"
-            android:accessibilityLiveRegion="polite"
             android:ellipsize="end"
             android:gravity="center_vertical"
             android:importantForAccessibility="no"
@@ -90,7 +89,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:importantForAccessibility="no"
-            android:maxLines="2"
+            android:maxLines="1"
             android:text="@string/widget_updates_tap_to_check"
             android:textColor="@color/widget_on_surface_variant"
             android:textSize="12sp" />

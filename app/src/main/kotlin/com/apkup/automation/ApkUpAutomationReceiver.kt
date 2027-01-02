@@ -5,10 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.workDataOf
 import com.apkup.appfunctions.AgentAutomationPolicy
 import com.apkup.appfunctions.filterVisibleUpdates
 import com.apkup.data.ui.AppInstalled
@@ -314,18 +311,9 @@ class ApkUpAutomationReceiver : BroadcastReceiver(), KoinComponent {
                     AutomationInstallWorker.enqueuePackage(WorkManager.getInstance(appContext), pkg)
                 },
                 onScheduleInstallAll = {
-                    val request = OneTimeWorkRequestBuilder<ShizukuAutoUpdateWorker>()
-                        .setInputData(
-                            workDataOf(
-                                ShizukuAutoUpdateWorker.KEY_FORCE_IMMEDIATE to true,
-                                ShizukuAutoUpdateWorker.KEY_FROM_AUTOMATION to true
-                            )
-                        )
-                        .build()
-                    WorkManager.getInstance(appContext).enqueueUniqueWork(
-                        "AutomationInstallAll",
-                        ExistingWorkPolicy.KEEP,
-                        request
+                    ShizukuAutoUpdateWorker.enqueueImmediate(
+                        workManager = WorkManager.getInstance(appContext),
+                        fromAutomation = true
                     )
                 }
             )

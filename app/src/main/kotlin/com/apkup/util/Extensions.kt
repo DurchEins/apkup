@@ -68,31 +68,51 @@ fun ByteArray.toSha256(): String = MessageDigest
     .digest(this)
     .joinToString(separator = "", transform = { "%02x".format(it) })
 
-fun PackageInfo.getSignature(): ByteArray = runCatching {
-    val info = signingInfo
-    if (info != null) {
-        if (info.hasMultipleSigners()) {
-            val sorted = info.apkContentsSigners
-                ?.map { it.toByteArray() }
+internal fun selectActiveCertificateBytes(
+    hasSigningInfo: Boolean,
+    hasMultipleSigners: Boolean = false,
+    apkContentsSigners: List<ByteArray>? = null,
+    signingCertificateHistory: List<ByteArray>? = null,
+    legacySignatures: List<ByteArray>? = null
+): ByteArray {
+    if (hasSigningInfo) {
+        if (hasMultipleSigners) {
+            val sorted = apkContentsSigners
                 ?.sortedBy { it.toSha256() }
                 .orEmpty()
-            when {
+            return when {
                 sorted.isEmpty() -> ByteArray(0)
                 sorted.size == 1 -> sorted.first()
                 else -> {
-                    val out = java.io.ByteArrayOutputStream()
+                    val out = ByteArrayOutputStream()
                     sorted.forEach { out.write(it) }
                     out.toByteArray()
                 }
             }
-        } else {
-            info.apkContentsSigners?.firstOrNull()?.toByteArray()
-                ?: info.signingCertificateHistory?.lastOrNull()?.toByteArray()
-                ?: ByteArray(0)
         }
+        return apkContentsSigners?.firstOrNull()
+            ?: signingCertificateHistory?.lastOrNull()
+            ?: ByteArray(0)
+    }
+    return legacySignatures?.firstOrNull() ?: ByteArray(0)
+}
+
+fun PackageInfo.getSignature(): ByteArray = runCatching {
+    val info = signingInfo
+    if (info != null) {
+        val multi = info.hasMultipleSigners()
+        selectActiveCertificateBytes(
+            hasSigningInfo = true,
+            hasMultipleSigners = multi,
+            apkContentsSigners = info.apkContentsSigners?.map { it.toByteArray() },
+            signingCertificateHistory = if (multi) null else info.signingCertificateHistory?.map { it.toByteArray() }
+        )
     } else {
         @Suppress("DEPRECATION")
-        signatures?.firstOrNull()?.toByteArray() ?: ByteArray(0)
+        selectActiveCertificateBytes(
+            hasSigningInfo = false,
+            legacySignatures = signatures?.map { it.toByteArray() }
+        )
     }
 }.getOrDefault(ByteArray(0))
 

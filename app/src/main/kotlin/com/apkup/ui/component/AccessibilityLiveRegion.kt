@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.delay
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -223,6 +224,38 @@ fun ThrottledProgressAnnouncementRegion(
 
     StatusAnnouncementRegion(
         announcement = currentAnnouncement,
+        modifier = modifier,
+        mode = mode
+    )
+}
+
+/**
+ * Debounced live region for incremental search/filter result announcements so TalkBack is
+ * not spammed on every keystroke, while still reporting the settled result count politely.
+ */
+@Composable
+fun DebouncedStatusAnnouncementRegion(
+    announcement: String?,
+    debounceMillis: Long = 350L,
+    modifier: Modifier = Modifier,
+    mode: LiveRegionMode = LiveRegionMode.Polite
+) {
+    var settledAnnouncement by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(announcement, debounceMillis) {
+        val normalized = announcement?.trim().orEmpty()
+        if (normalized.isEmpty()) {
+            settledAnnouncement = null
+            return@LaunchedEffect
+        }
+        if (debounceMillis > 0L) {
+            delay(debounceMillis)
+        }
+        settledAnnouncement = normalized
+    }
+
+    StatusAnnouncementRegion(
+        announcement = settledAnnouncement,
         modifier = modifier,
         mode = mode
     )

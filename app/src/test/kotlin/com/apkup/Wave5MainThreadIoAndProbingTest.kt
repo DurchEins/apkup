@@ -465,4 +465,95 @@ class Wave5MainThreadIoAndProbingTest {
         assertFalse(promptTriggered)
         assertTrue(succeeded)
     }
+
+    @Test
+    fun `resolveRollbackRecoveryActions maps actionable rollback failure reasons and validates package names`() {
+        assertEquals(
+            listOf(
+                com.apkup.data.ui.InstallRecoveryAction.OPEN_INSTALL_SETTINGS,
+                com.apkup.data.ui.InstallRecoveryAction.OPEN_APP_INFO
+            ),
+            com.apkup.ui.component.resolveRollbackRecoveryActions(
+                com.apkup.util.RollbackFailureReason.PERMISSION_REQUIRED,
+                "com.example.app"
+            )
+        )
+        assertEquals(
+            listOf(
+                com.apkup.data.ui.InstallRecoveryAction.OPEN_INSTALLER_SETTINGS,
+                com.apkup.data.ui.InstallRecoveryAction.OPEN_IN_PLAY_STORE
+            ),
+            com.apkup.ui.component.resolveRollbackRecoveryActions(
+                com.apkup.util.RollbackFailureReason.PLAY_ORIGIN_BLOCKED,
+                "com.example.app"
+            )
+        )
+        assertEquals(
+            listOf(com.apkup.data.ui.InstallRecoveryAction.OPEN_INSTALLER_SETTINGS),
+            com.apkup.ui.component.resolveRollbackRecoveryActions(
+                com.apkup.util.RollbackFailureReason.PLAY_ORIGIN_BLOCKED,
+                "not valid pkg"
+            )
+        )
+        assertEquals(
+            listOf(com.apkup.data.ui.InstallRecoveryAction.OPEN_INSTALLER_SETTINGS),
+            com.apkup.ui.component.resolveRollbackRecoveryActions(
+                com.apkup.util.RollbackFailureReason.LOW_TARGET_SDK_BLOCKED,
+                "com.example.app"
+            )
+        )
+        assertEquals(
+            listOf(com.apkup.data.ui.InstallRecoveryAction.OPEN_STORAGE_SETTINGS),
+            com.apkup.ui.component.resolveRollbackRecoveryActions(
+                com.apkup.util.RollbackFailureReason.STORAGE_FULL,
+                "com.example.app"
+            )
+        )
+        assertTrue(
+            com.apkup.ui.component.resolveRollbackRecoveryActions(
+                com.apkup.util.RollbackFailureReason.DOWNGRADE_BLOCKED,
+                "com.example.app"
+            ).isEmpty()
+        )
+    }
+
+    @Test
+    fun `runNonRootRollbackWithPreflight forwards failure reason and technical details via onFailureWithDetails`() = runBlocking {
+        val apkFile = tempFolder.newFile("rollback_fail.apk")
+        var capturedReason: com.apkup.util.RollbackFailureReason? = null
+        var capturedDetails: String? = null
+
+        runNonRootRollbackWithPreflight(
+            canProceedWithInstall = { true },
+            onMissingInstallPermission = { throw AssertionError("Permission should be granted") },
+            resolveBackupTarget = { apkFile },
+            executeRollback = {
+                RollbackInstallResult(
+                    success = false,
+                    usedRoot = false,
+                    details = "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]",
+                    failureReason = com.apkup.util.RollbackFailureReason.STORAGE_FULL
+                )
+            },
+            onSuccess = { throw AssertionError("Rollback should fail") },
+            onFailureWithDetails = { reason, details ->
+                capturedReason = reason
+                capturedDetails = details
+            }
+        )
+
+        assertEquals(com.apkup.util.RollbackFailureReason.STORAGE_FULL, capturedReason)
+        assertEquals("Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]", capturedDetails)
+
+        val formatted = com.apkup.ui.component.formatRollbackTechnicalDetails(
+            packageName = "com.example.app",
+            versionName = "1.2.3",
+            reason = capturedReason,
+            details = capturedDetails.orEmpty()
+        )
+        assertTrue(formatted.contains("com.example.app"))
+        assertTrue(formatted.contains("1.2.3"))
+        assertTrue(formatted.contains("STORAGE_FULL"))
+        assertTrue(formatted.contains("INSTALL_FAILED_INSUFFICIENT_STORAGE"))
+    }
 }

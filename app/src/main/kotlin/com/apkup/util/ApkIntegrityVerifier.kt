@@ -5,6 +5,8 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import java.io.File
+import java.io.FilterInputStream
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.Callable
@@ -16,7 +18,9 @@ class ApkIntegrityException(
     message: String,
     val reason: Reason,
     cause: Throwable? = null,
-    val isInternalVerifierError: Boolean = false
+    val isInternalVerifierError: Boolean = false,
+    val installedSignersSha256: Set<String> = emptySet(),
+    val archiveSignersSha256: Set<String> = emptySet()
 ) : SecurityException(message, cause) {
 
     enum class Reason {
@@ -34,16 +38,135 @@ internal data class VerifiedInstalledAppInfo(
     val hasMultipleSigners: Boolean
 )
 
-internal data class VerifiedApkArtifact(
+data class VerifiedApkArtifact(
     val file: File,
     val manifest: ParsedApkManifest,
-    val signers: VerifiedApkSigners
-)
+    val signers: VerifiedApkSigners,
+    val sha256: String,
+    val sizeBytes: Long
+) {
+    internal val canonicalPath: String by lazy {
+        runCatching { file.canonicalPath }.getOrElse { file.absolutePath }
+    }
+}
 
-internal data class VerifiedStagedBundle(
+/**
+ * Immutable result of a single-pass, fail-closed verification of a staged base + split APK bundle.
+ *
+ * Carries per-file pinned SHA-256 digests and byte lengths so privileged (`Shizuku`, `Root`) and
+ * standard (`PackageInstaller`) streams can enforce cryptographic TOCTOU verification inline via
+ * [StreamingSha256InputStream] right before committing the session — without repeating full
+ * `apksig` or `ZipFile` passes.
+ */
+data class VerifiedApkBundle(
+    val expectedPackageName: String,
     val base: VerifiedApkArtifact,
-    val splits: List<VerifiedApkArtifact>
-)
+    val splits: List<VerifiedApkArtifact>,
+    val compatibility: ApkCompatibilityResult? = null,
+    val allowDowngrade: Boolean = false,
+    val verifyAgainstInstalled: Boolean = true
+) {
+    val allArtifacts: List<VerifiedApkArtifact>
+        get() = listOf(base) + splits
+
+    val bundledAbis: Set<String>
+        get() = allArtifacts.flatMapTo(LinkedHashSet()) { it.manifest.bundledAbis }
+
+    private val artifactsByCanonicalPath: Map<String, VerifiedApkArtifact> by lazy {
+        allArtifacts.associateBy { it.canonicalPath }
+    }
+
+    fun findArtifactFor(file: File): VerifiedApkArtifact? {
+        val key = runCatching { file.canonicalPath }.getOrElse { file.absolutePath }
+        return artifactsByCanonicalPath[key]
+    }
+
+    /**
+     * Strictly verifies that [parts] match this verified bundle 1:1 (same package, same downgrade
+     * policy, installed-app check satisfied, exact file count, and every part backed by a unique
+     * verified artifact file).
+     */
+    fun matchesParts(
+        packageName: String,
+        parts: List<InstallPart>,
+        allowDowngrade: Boolean = false,
+        requireInstalledVerification: Boolean = true
+    ): Boolean {
+        if (expectedPackageName != packageName) return false
+        if (allowDowngrade && !this.allowDowngrade) return false
+        if (!allowDowngrade && this.allowDowngrade) return false
+        if (requireInstalledVerification && !verifyAgainstInstalled) return false
+        if (parts.size != allArtifacts.size) return false
+
+        val matchedPaths = HashSet<String>(parts.size)
+        for (part in parts) {
+            val backing = part.backingFile ?: return false
+            if (!backing.isFile || backing.length() <= 0L) return false
+            val artifact = findArtifactFor(backing) ?: return false
+            if (!matchedPaths.add(artifact.canonicalPath)) return false
+            val expectedPartHash = ApkIntegrityVerifier.normalizeSha256Hex(part.expectedSha256)
+            if (expectedPartHash != null && !expectedPartHash.equals(artifact.sha256, ignoreCase = true)) {
+                return false
+            }
+        }
+        return matchedPaths.size == allArtifacts.size
+    }
+}
+
+internal typealias VerifiedStagedBundle = VerifiedApkBundle
+
+/**
+ * Streaming SHA-256 + exact-byte-count wrapper used during `pm install-write` (Shizuku / Root)
+ * and `PackageInstaller.Session.openWrite` to eliminate TOCTOU tampering windows between
+ * single-pass verification and session commit.
+ */
+class StreamingSha256InputStream(
+    delegate: InputStream
+) : FilterInputStream(delegate) {
+    private val digest: MessageDigest = MessageDigest.getInstance("SHA-256")
+    var bytesRead: Long = 0L
+        private set
+
+    override fun read(): Int {
+        val b = super.read()
+        if (b >= 0) {
+            digest.update(b.toByte())
+            bytesRead++
+        }
+        return b
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        val count = super.read(b, off, len)
+        if (count > 0) {
+            digest.update(b, off, count)
+            bytesRead += count
+        }
+        return count
+    }
+
+    fun finishSha256Hex(): String =
+        digest.digest().joinToString("") { "%02x".format(it) }
+
+    fun verifyMatchesOrThrow(
+        expectedSha256Raw: String,
+        expectedSizeBytes: Long,
+        partName: String
+    ) {
+        if (expectedSizeBytes >= 0L && bytesRead != expectedSizeBytes) {
+            throw ApkIntegrityException(
+                "TOCTOU size mismatch while streaming '$partName': expected $expectedSizeBytes bytes, streamed $bytesRead bytes",
+                ApkIntegrityException.Reason.HASH_MISMATCH
+            )
+        }
+        val actualSha256 = finishSha256Hex()
+        ApkIntegrityVerifier.verifySha256Digest(
+            actualSha256Raw = actualSha256,
+            expectedSha256Raw = expectedSha256Raw,
+            fileName = partName
+        )
+    }
+}
 
 /**
  * 100% Fail-Closed APK & Split-APK Integrity Verifier (F-01, F-02, CRIT-01, CRIT-02, Issue #72).
@@ -238,7 +361,41 @@ object ApkIntegrityVerifier {
         allowDowngrade: Boolean = false,
         verifyAgainstInstalled: Boolean = true
     ) {
-        validateBasicStagedInputs(expectedPackageName, stagedFiles)
+        verifyAndInspectStagedBundle(
+            context = context,
+            expectedPackageName = expectedPackageName,
+            stagedFiles = stagedFiles,
+            allowSameVersionCode = allowSameVersionCode,
+            allowDowngrade = allowDowngrade,
+            verifyAgainstInstalled = verifyAgainstInstalled
+        )
+    }
+
+    /**
+     * Single-pass fail-closed verification + compatibility inspection of staged APK files.
+     *
+     * Returns an immutable [VerifiedApkBundle] carrying pinned per-file SHA-256 digests, byte
+     * sizes, parsed manifests, `apksig` signers, and [ApkCompatibilityResult] (reusing the single
+     * `PackageManager.getPackageArchiveInfo` call on the base APK and the native ABIs collected
+     * during manifest ZIP scanning). Returns `null` only in pure-JVM unit tests without an
+     * Android `PackageManager`.
+     */
+    fun verifyAndInspectStagedBundle(
+        context: Context?,
+        expectedPackageName: String,
+        stagedFiles: List<Pair<File, String?>>,
+        precomputedSha256ByFile: Map<File, String> = emptyMap(),
+        allowSameVersionCode: Boolean = true,
+        allowDowngrade: Boolean = false,
+        verifyAgainstInstalled: Boolean = true,
+        deviceSdkInt: Int = Build.VERSION.SDK_INT,
+        deviceSupportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
+    ): VerifiedApkBundle? {
+        val resolvedHashes = validateBasicStagedInputs(
+            expectedPackageName = expectedPackageName,
+            stagedFiles = stagedFiles,
+            precomputedSha256ByFile = precomputedSha256ByFile
+        )
 
         val isAndroidRuntime = Build.FINGERPRINT != null
         val ctx = context ?: if (isAndroidRuntime) {
@@ -247,7 +404,7 @@ object ApkIntegrityVerifier {
                 ApkIntegrityException.Reason.INVALID_ARCHIVE
             )
         } else {
-            return
+            return null
         }
 
         val pm: PackageManager? = runCatching { ctx.packageManager }.getOrNull()
@@ -270,7 +427,7 @@ object ApkIntegrityVerifier {
                     )
                 }
             }
-            return
+            return null
         }
 
         val installedInfo = if (verifyAgainstInstalled) {
@@ -296,9 +453,11 @@ object ApkIntegrityVerifier {
         val verifiedBundle = verifyStagedApkSetOffline(
             expectedPackageName = expectedPackageName,
             stagedFiles = stagedFiles,
+            precomputedSha256ByFile = resolvedHashes,
             allowSameVersionCode = allowSameVersionCode,
             allowDowngrade = allowDowngrade,
             installedApp = installedSummary,
+            verifyAgainstInstalled = verifyAgainstInstalled,
             platformSdkVersion = ApksigVerifier.defaultPlatformSdkVersion()
         )
 
@@ -323,7 +482,8 @@ object ApkIntegrityVerifier {
         if (pmBaseSigners.isEmpty()) {
             throw ApkIntegrityException(
                 "Downloaded APK '${baseFile.name}' has no valid X.509 signing certificates",
-                ApkIntegrityException.Reason.SIGNATURE_MISMATCH
+                ApkIntegrityException.Reason.SIGNATURE_MISMATCH,
+                installedSignersSha256 = installedSummary?.activeSignersSha256.orEmpty()
             )
         }
         val pmLineageSigners = extractLineageSignersSha256(baseArchiveInfo)
@@ -335,7 +495,9 @@ object ApkIntegrityVerifier {
                     apksigSigners = verifiedBundle.base.signers,
                     pmLineageSigners = pmLineageSigners
                 ),
-                ApkIntegrityException.Reason.SIGNATURE_MISMATCH
+                ApkIntegrityException.Reason.SIGNATURE_MISMATCH,
+                installedSignersSha256 = installedSummary?.activeSignersSha256.orEmpty(),
+                archiveSignersSha256 = verifiedBundle.base.signers.activeSignersSha256
             )
         }
 
@@ -354,6 +516,22 @@ object ApkIntegrityVerifier {
                 )
             }
         }
+
+        val compatibility = baseArchiveInfo.applicationInfo?.let { appInfo ->
+            ApkCompatibilityChecker.evaluate(
+                minSdkVersion = appInfo.minSdkVersion,
+                targetSdkVersion = appInfo.targetSdkVersion,
+                bundledAbis = verifiedBundle.bundledAbis,
+                deviceSdkInt = deviceSdkInt,
+                deviceSupportedAbis = deviceSupportedAbis
+            )
+        } ?: ApkCompatibilityResult(
+            isCompatible = false,
+            failureReason = ApkCompatibilityResult.FailureReason.UNREADABLE_ARCHIVE,
+            deviceAbis = deviceSupportedAbis
+        )
+
+        return verifiedBundle.copy(compatibility = compatibility)
     }
 
     /**
@@ -363,15 +541,21 @@ object ApkIntegrityVerifier {
     internal fun verifyStagedApkSetOffline(
         expectedPackageName: String,
         stagedFiles: List<Pair<File, String?>>,
+        precomputedSha256ByFile: Map<File, String> = emptyMap(),
         allowSameVersionCode: Boolean = true,
         allowDowngrade: Boolean = false,
         installedApp: VerifiedInstalledAppInfo? = null,
+        verifyAgainstInstalled: Boolean = installedApp != null,
         platformSdkVersion: Int = ApksigVerifier.defaultPlatformSdkVersion()
     ): VerifiedStagedBundle {
-        validateBasicStagedInputs(expectedPackageName, stagedFiles)
+        val resolvedHashes = validateBasicStagedInputs(
+            expectedPackageName = expectedPackageName,
+            stagedFiles = stagedFiles,
+            precomputedSha256ByFile = precomputedSha256ByFile
+        )
 
         val filesOnly = stagedFiles.map { it.first }
-        val artifacts = verifyEachArtifact(filesOnly, platformSdkVersion)
+        val artifacts = verifyEachArtifact(filesOnly, resolvedHashes, platformSdkVersion)
 
         for (artifact in artifacts) {
             if (artifact.manifest.packageName != expectedPackageName) {
@@ -419,7 +603,9 @@ object ApkIntegrityVerifier {
             ) {
                 throw ApkIntegrityException(
                     "Split APK '${split.file.name}' signing certificate does not match ${base.file.name}",
-                    ApkIntegrityException.Reason.SIGNATURE_MISMATCH
+                    ApkIntegrityException.Reason.SIGNATURE_MISMATCH,
+                    installedSignersSha256 = installedApp?.activeSignersSha256.orEmpty(),
+                    archiveSignersSha256 = split.signers.activeSignersSha256
                 )
             }
         }
@@ -449,18 +635,28 @@ object ApkIntegrityVerifier {
             if (!compatible) {
                 throw ApkIntegrityException(
                     "Signing certificate mismatch for $expectedPackageName! Installed signer(s) do not match downloaded APK.",
-                    ApkIntegrityException.Reason.SIGNATURE_MISMATCH
+                    ApkIntegrityException.Reason.SIGNATURE_MISMATCH,
+                    installedSignersSha256 = installedApp.activeSignersSha256,
+                    archiveSignersSha256 = base.signers.activeSignersSha256
                 )
             }
         }
 
-        return VerifiedStagedBundle(base = base, splits = splits)
+        return VerifiedApkBundle(
+            expectedPackageName = expectedPackageName,
+            base = base,
+            splits = splits,
+            compatibility = null,
+            allowDowngrade = allowDowngrade,
+            verifyAgainstInstalled = verifyAgainstInstalled
+        )
     }
 
     private fun validateBasicStagedInputs(
         expectedPackageName: String,
-        stagedFiles: List<Pair<File, String?>>
-    ) {
+        stagedFiles: List<Pair<File, String?>>,
+        precomputedSha256ByFile: Map<File, String> = emptyMap()
+    ): Map<File, String> {
         if (!isValidPackageName(expectedPackageName)) {
             throw ApkIntegrityException(
                 "Invalid target package name: '$expectedPackageName'",
@@ -473,6 +669,7 @@ object ApkIntegrityVerifier {
                 ApkIntegrityException.Reason.INVALID_ARCHIVE
             )
         }
+        val resolvedHashes = LinkedHashMap<File, String>(stagedFiles.size)
         for ((file, expectedHash) in stagedFiles) {
             if (!file.isFile || file.length() <= 0L) {
                 throw ApkIntegrityException(
@@ -480,18 +677,25 @@ object ApkIntegrityVerifier {
                     ApkIntegrityException.Reason.INVALID_ARCHIVE
                 )
             }
+            val precomputed = normalizeSha256Hex(precomputedSha256ByFile[file])
             if (!expectedHash.isNullOrBlank()) {
-                verifyFileSha256(file, expectedHash)
+                val actual = precomputed ?: computeFileSha256(file)
+                verifySha256Digest(actual, expectedHash, file.name)
+                resolvedHashes[file] = actual
+            } else if (precomputed != null) {
+                resolvedHashes[file] = precomputed
             }
         }
+        return resolvedHashes
     }
 
     private fun verifyEachArtifact(
         files: List<File>,
+        resolvedHashes: Map<File, String>,
         platformSdkVersion: Int
     ): List<VerifiedApkArtifact> {
         if (files.size <= 1) {
-            return files.map { file -> verifySingleArtifact(file, platformSdkVersion) }
+            return files.map { file -> verifySingleArtifact(file, resolvedHashes[file], platformSdkVersion) }
         }
         val poolSize = minOf(MAX_PARALLEL_VERIFICATIONS, files.size)
         val semaphore = Semaphore(poolSize)
@@ -501,7 +705,7 @@ object ApkIntegrityVerifier {
                 executor.submit(Callable {
                     semaphore.acquire()
                     try {
-                        verifySingleArtifact(file, platformSdkVersion)
+                        verifySingleArtifact(file, resolvedHashes[file], platformSdkVersion)
                     } finally {
                         semaphore.release()
                     }
@@ -525,10 +729,21 @@ object ApkIntegrityVerifier {
         }
     }
 
-    private fun verifySingleArtifact(file: File, platformSdkVersion: Int): VerifiedApkArtifact {
+    private fun verifySingleArtifact(
+        file: File,
+        precomputedSha256: String?,
+        platformSdkVersion: Int
+    ): VerifiedApkArtifact {
         val manifest = BinaryAndroidManifestParser.parseFromApkFile(file)
         val signers = ApksigVerifier.verifyApkSignature(file, platformSdkVersion)
-        return VerifiedApkArtifact(file = file, manifest = manifest, signers = signers)
+        val sha256 = precomputedSha256 ?: computeFileSha256(file)
+        return VerifiedApkArtifact(
+            file = file,
+            manifest = manifest,
+            signers = signers,
+            sha256 = sha256,
+            sizeBytes = file.length()
+        )
     }
 
     fun extractActiveSignersSha256(info: PackageInfo): Set<String> {

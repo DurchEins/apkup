@@ -15,7 +15,8 @@ data class ParsedApkManifest(
     val versionCode: Int? = null,
     val versionCodeMajor: Int? = null,
     val longVersionCode: Long? = null,
-    val revisionCode: Int? = null
+    val revisionCode: Int? = null,
+    val bundledAbis: Set<String> = emptySet()
 ) {
     val isBase: Boolean
         get() = splitName.isNullOrBlank()
@@ -69,6 +70,7 @@ object BinaryAndroidManifestParser {
                 var exactManifestCount = 0
                 var caseInsensitiveManifestCount = 0
                 var entryCount = 0
+                val bundledAbis = LinkedHashSet<String>()
 
                 val entries = zip.entries()
                 while (entries.hasMoreElements()) {
@@ -86,6 +88,12 @@ object BinaryAndroidManifestParser {
                             "Unsafe ZIP entry path '$name' in '${apkFile.name}'",
                             ApkIntegrityException.Reason.INVALID_ARCHIVE
                         )
+                    }
+                    if (!entry.isDirectory && name.startsWith("lib/") && name.endsWith(".so", ignoreCase = true)) {
+                        val parts = name.split('/')
+                        if (parts.size >= 3 && parts[1].isNotBlank()) {
+                            bundledAbis.add(parts[1])
+                        }
                     }
                     if (name.equals("AndroidManifest.xml", ignoreCase = true)) {
                         caseInsensitiveManifestCount++
@@ -120,7 +128,7 @@ object BinaryAndroidManifestParser {
                     "Staged file '${apkFile.name}' is not a valid Android APK (missing AndroidManifest.xml)",
                     ApkIntegrityException.Reason.INVALID_ARCHIVE
                 )
-                parseManifestBytes(bytes, apkFile.name)
+                parseManifestBytes(bytes, apkFile.name).copy(bundledAbis = bundledAbis.toSet())
             }
         } catch (integrity: ApkIntegrityException) {
             throw integrity

@@ -40,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -51,7 +52,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +104,42 @@ fun OpenSourceLicensesBottomSheet(
 	val filteredLibraries = remember(libraries, query) {
 		filterThirdPartyNotices(libraries, query)
 	}
+	val searchAnnouncement = if (!isLoadingLibraries && query.isNotBlank()) {
+		if (filteredLibraries.isEmpty()) {
+			stringResource(R.string.a11y_search_no_results)
+		} else {
+			stringResource(R.string.a11y_search_results_count, filteredLibraries.size)
+		}
+	} else {
+		null
+	}
+	val loadingLibrariesCd = stringResource(R.string.a11y_oss_loading_libraries)
+	val librariesLoadedAnnouncement = stringResource(R.string.a11y_oss_libraries_loaded, libraries.size)
+	val loadingGplCd = stringResource(R.string.a11y_oss_loading_gpl)
+	val gplLoadedAnnouncement = stringResource(R.string.a11y_oss_gpl_loaded)
+	var wasLoadingLibraries by remember { mutableStateOf(isLoadingLibraries) }
+	var wasLoadingGpl by remember { mutableStateOf(false) }
+	var ossStatusAnnouncement by remember { mutableStateOf<String?>(null) }
+
+	LaunchedEffect(isLoadingLibraries, libraries.size) {
+		if (isLoadingLibraries) {
+			ossStatusAnnouncement = loadingLibrariesCd
+			wasLoadingLibraries = true
+		} else if (wasLoadingLibraries) {
+			ossStatusAnnouncement = librariesLoadedAnnouncement
+			wasLoadingLibraries = false
+		}
+	}
+	LaunchedEffect(showFullGpl, gplTextState) {
+		val loadingGplNow = showFullGpl && gplTextState == null
+		if (loadingGplNow) {
+			ossStatusAnnouncement = loadingGplCd
+			wasLoadingGpl = true
+		} else if (wasLoadingGpl && showFullGpl && gplTextState != null) {
+			ossStatusAnnouncement = gplLoadedAnnouncement
+			wasLoadingGpl = false
+		}
+	}
 
 	val isAccessibleUi = ApkUpTheme.isAccessibleUi
 	ApkUpModalBottomSheet(
@@ -106,19 +147,7 @@ fun OpenSourceLicensesBottomSheet(
 		paneTitle = stringResource(R.string.about_oss_licenses_title),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-		contentColor = MaterialTheme.colorScheme.onSurface,
-		dragHandle = if (isAccessibleUi) null else {
-			{
-				Box(
-					modifier = Modifier
-						.padding(vertical = 12.dp)
-						.width(36.dp)
-						.height(4.dp)
-						.clip(CircleShape)
-						.background(MaterialTheme.colorScheme.outlineVariant)
-				)
-			}
-		}
+		contentColor = MaterialTheme.colorScheme.onSurface
 	) {
 		Column(
 			modifier = Modifier
@@ -128,6 +157,10 @@ fun OpenSourceLicensesBottomSheet(
 				.padding(top = if (isAccessibleUi) 16.dp else 0.dp, bottom = 18.dp),
 			verticalArrangement = Arrangement.spacedBy(10.dp)
 		) {
+			StatusAnnouncementRegion(
+				announcement = ossStatusAnnouncement,
+				mode = LiveRegionMode.Polite
+			)
 			Row(
 				modifier = Modifier.fillMaxWidth(),
 				verticalAlignment = Alignment.CenterVertically,
@@ -167,6 +200,7 @@ fun OpenSourceLicensesBottomSheet(
 				onQueryChange = { query = it },
 				label = stringResource(R.string.about_oss_search_hint),
 				shape = RoundedCornerShape(28.dp),
+				resultsAnnouncement = searchAnnouncement,
 				modifier = Modifier.fillMaxWidth()
 			)
 
@@ -274,7 +308,12 @@ fun OpenSourceLicensesBottomSheet(
 											contentAlignment = Alignment.Center
 										) {
 											CircularProgressIndicator(
-												modifier = Modifier.size(20.dp),
+												modifier = Modifier
+													.size(20.dp)
+													.semantics {
+														contentDescription = loadingGplCd
+														progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+													},
 												strokeWidth = 2.dp
 											)
 										}
@@ -304,7 +343,29 @@ fun OpenSourceLicensesBottomSheet(
 								.padding(vertical = 24.dp),
 							contentAlignment = Alignment.Center
 						) {
-							CircularProgressIndicator(modifier = Modifier.size(28.dp))
+							CircularProgressIndicator(
+								modifier = Modifier
+									.size(28.dp)
+									.semantics {
+										contentDescription = loadingLibrariesCd
+										progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+									}
+							)
+						}
+					}
+				} else if (filteredLibraries.isEmpty() && query.isNotBlank()) {
+					item(key = "empty_libraries_search") {
+						Surface(
+							shape = RoundedCornerShape(14.dp),
+							color = MaterialTheme.colorScheme.surfaceContainerHigh,
+							modifier = Modifier.fillMaxWidth()
+						) {
+							Text(
+								text = stringResource(R.string.about_oss_search_empty),
+								style = MaterialTheme.typography.bodyMedium,
+								color = MaterialTheme.colorScheme.onSurfaceVariant,
+								modifier = Modifier.padding(16.dp)
+							)
 						}
 					}
 				} else {

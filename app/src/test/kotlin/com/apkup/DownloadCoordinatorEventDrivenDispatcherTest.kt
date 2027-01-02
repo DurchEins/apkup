@@ -185,10 +185,8 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
 
         // Release slow download and confirm everything drains cleanly.
         releaseSlow.countDown()
-        withTimeout(15_000L) {
-            while (!installedIds.contains(slowUpdate.id) || coordinator.activeTasksFlow.value.isNotEmpty()) {
-                delay(15)
-            }
+        com.apkup.testutil.awaitCondition(timeoutMs = 15_000L) {
+            installedIds.contains(slowUpdate.id) && coordinator.activeTasksFlow.value.isEmpty()
         }
         assertTrue(installedIds.containsAll(listOf(slowUpdate.id, fastUpdate2.id, fastUpdate3.id)))
         assertFalse(installedIds.contains(saveOnlyUpdate.id))
@@ -256,10 +254,8 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
             "All 3 staggered downloads must overlap in-flight simultaneously",
             allThreeInFlight.await(5, TimeUnit.SECONDS)
         )
-        withTimeout(10_000L) {
-            while (installedIds.size < 3 || coordinator.activeTasksFlow.value.isNotEmpty()) {
-                delay(10)
-            }
+        com.apkup.testutil.awaitCondition(timeoutMs = 10_000L) {
+            installedIds.size >= 3 && coordinator.activeTasksFlow.value.isEmpty()
         }
 
         assertEquals(
@@ -320,8 +316,8 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
             }
 
             val enqueuer = launch(Dispatchers.Default) {
-                while (!installedIds.contains(firstId)) {
-                    delay(1)
+                com.apkup.testutil.awaitCondition(timeoutMs = 5_000L, stepDelayMs = 1L) {
+                    installedIds.contains(firstId)
                 }
                 coordinator.enqueue(followUpUpdate)
             }
@@ -334,10 +330,8 @@ class DownloadCoordinatorEventDrivenDispatcherTest {
                 coordinator.drainActiveQueue {}
             }
 
-            withTimeout(15_000L) {
-                while (!installedIds.contains(followUpId) || coordinator.activeTasksFlow.value.isNotEmpty()) {
-                    delay(10)
-                }
+            com.apkup.testutil.awaitCondition(timeoutMs = 15_000L) {
+                installedIds.contains(followUpId) && coordinator.activeTasksFlow.value.isEmpty()
             }
             assertTrue("firstId=$firstId must be installed on iter=$i", installedIds.contains(firstId))
             assertTrue("followUpId=$followUpId must be installed on iter=$i", installedIds.contains(followUpId))

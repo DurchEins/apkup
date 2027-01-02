@@ -2261,4 +2261,35 @@ class ApkMirrorResolverTest {
             )
         )
     }
+
+    @Test
+    fun testExtractVariantPageHrefScoresSpacedUniversalDpiOverMismatchedDpi() {
+        val spacedDpiHtml = """
+            <div class="variants-table">
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-240dpi-android-apk-download/">501</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">240dpi</div>
+              </div>
+              <div class="table-row">
+                <div class="table-cell"><a href="/apk/vendor/app/app-1-0-release/app-1-0-spaced-nodpi-android-apk-download/">502</a></div>
+                <div class="table-cell">arm64-v8a</div>
+                <div class="table-cell">Android 10+</div>
+                <div class="table-cell">no dpi</div>
+              </div>
+            </div>
+        """.trimIndent()
+
+        assertEquals(
+            "/apk/vendor/app/app-1-0-release/app-1-0-spaced-nodpi-android-apk-download/",
+            ApkMirrorResolver.extractVariantPageHref(
+                html = spacedDpiHtml,
+                supportedAbis = listOf("arm64-v8a"),
+                deviceArchitecture = "arm64-v8a",
+                deviceApi = 34,
+                deviceDpi = 480
+            )
+        )
+    }
 }

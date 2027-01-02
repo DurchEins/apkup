@@ -156,4 +156,93 @@ class NotificationPermissionCoordinatorTest {
         assertFalse(NotificationPermissionSessionState.tryConsumeUpdatesBlockedSnack())
         assertFalse(NotificationPermissionSessionState.tryConsumeUpdatesBlockedSnack())
     }
+
+    @Test
+    fun `muted confirmation channel resolves to CHANNEL_BLOCKED on API 33+ and triggers OPEN_SETTINGS_FALLBACK`() {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        var blockState = com.apkup.util.SessionInstaller.NotificationBlockState.CONFIRM_CHANNEL_BLOCKED
+        val machine = NotificationPermissionStateMachine(
+            sdkInt = Build.VERSION_CODES.TIRAMISU,
+            areNotificationsEnabledProvider = { true },
+            hasRequestedBeforeProvider = { prefs.hasRequestedNotificationPermission.get() },
+            markRequested = { prefs.hasRequestedNotificationPermission.put(true) },
+            shouldShowRationaleProvider = { false },
+            confirmNotificationBlockStateProvider = { blockState }
+        )
+
+        assertEquals(NotificationPermissionStatus.CHANNEL_BLOCKED, machine.evaluateStatus())
+        assertEquals(NotificationPermissionAction.OPEN_SETTINGS_FALLBACK, machine.decideRequestAction())
+        assertEquals(NotificationPermissionStatus.CHANNEL_BLOCKED, machine.onPermissionResult(granted = true))
+
+        val coordinator = com.apkup.ui.component.NotificationPermissionCoordinator(
+            statusProvider = { machine.evaluateStatus() },
+            requestAction = {},
+            refreshAction = {},
+            openSettingsAction = {}
+        )
+        assertTrue(coordinator.isChannelBlocked)
+        assertFalse(coordinator.isGranted)
+        assertFalse(coordinator.isPermanentlyDenied)
+
+        // Unmuting the channel restores GRANTED
+        blockState = com.apkup.util.SessionInstaller.NotificationBlockState.ALLOWED
+        assertEquals(NotificationPermissionStatus.GRANTED, machine.evaluateStatus())
+        assertTrue(coordinator.isGranted)
+        assertFalse(coordinator.isChannelBlocked)
+    }
+
+    @Test
+    fun `muted confirmation channel also resolves to CHANNEL_BLOCKED on Android 12 and below`() {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        var blockState = com.apkup.util.SessionInstaller.NotificationBlockState.CONFIRM_CHANNEL_BLOCKED
+        val machine = NotificationPermissionStateMachine(
+            sdkInt = Build.VERSION_CODES.S_V2,
+            areNotificationsEnabledProvider = { true },
+            hasRequestedBeforeProvider = { prefs.hasRequestedNotificationPermission.get() },
+            markRequested = { prefs.hasRequestedNotificationPermission.put(true) },
+            shouldShowRationaleProvider = { false },
+            confirmNotificationBlockStateProvider = { blockState }
+        )
+
+        assertEquals(NotificationPermissionStatus.CHANNEL_BLOCKED, machine.evaluateStatus())
+        assertEquals(NotificationPermissionAction.OPEN_SETTINGS_FALLBACK, machine.decideRequestAction())
+        assertEquals(NotificationPermissionStatus.CHANNEL_BLOCKED, machine.onPermissionResult(granted = false))
+        assertFalse(prefs.hasRequestedNotificationPermission.get())
+
+        // Unmuting restores NOT_REQUIRED on API < 33
+        blockState = com.apkup.util.SessionInstaller.NotificationBlockState.ALLOWED
+        assertEquals(NotificationPermissionStatus.NOT_REQUIRED, machine.evaluateStatus())
+        assertEquals(NotificationPermissionAction.NO_OP, machine.decideRequestAction())
+    }
+
+    @Test
+    fun `shouldShowSettingsWarningBadge flags CONFIRM_CHANNEL_BLOCKED and APP_NOTIFICATIONS_DISABLED`() {
+        assertFalse(
+            com.apkup.ui.screen.shouldShowSettingsWarningBadge(
+                isBatteryIgnoring = true,
+                notificationBlockState = com.apkup.util.SessionInstaller.NotificationBlockState.ALLOWED,
+                hasInstallPermission = true,
+                shizukuIssue = false,
+                rootIssue = false
+            )
+        )
+        assertTrue(
+            com.apkup.ui.screen.shouldShowSettingsWarningBadge(
+                isBatteryIgnoring = true,
+                notificationBlockState = com.apkup.util.SessionInstaller.NotificationBlockState.CONFIRM_CHANNEL_BLOCKED,
+                hasInstallPermission = true,
+                shizukuIssue = false,
+                rootIssue = false
+            )
+        )
+        assertTrue(
+            com.apkup.ui.screen.shouldShowSettingsWarningBadge(
+                isBatteryIgnoring = true,
+                notificationBlockState = com.apkup.util.SessionInstaller.NotificationBlockState.APP_NOTIFICATIONS_DISABLED,
+                hasInstallPermission = true,
+                shizukuIssue = false,
+                rootIssue = false
+            )
+        )
+    }
 }

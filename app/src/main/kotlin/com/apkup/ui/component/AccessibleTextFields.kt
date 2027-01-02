@@ -1,6 +1,8 @@
 package com.apkup.ui.component
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -103,7 +105,8 @@ fun ApkUpSearchField(
     shape: Shape? = null,
     containerColor: Color? = null,
     clearFocusOnClear: Boolean = variant == ApkUpSearchFieldVariant.DockedPill,
-    onSearch: (() -> Unit)? = null
+    onSearch: (() -> Unit)? = null,
+    resultsAnnouncement: String? = null
 ) {
     val focusManager = LocalFocusManager.current
     val resolvedOnSearch = {
@@ -139,109 +142,120 @@ fun ApkUpSearchField(
         null
     }
 
-    when (variant) {
-        ApkUpSearchFieldVariant.Outlined -> {
-            val resolvedShape = shape ?: MaterialTheme.shapes.medium
-            val colors = if (containerColor != null) {
-                OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = containerColor,
-                    unfocusedContainerColor = containerColor
-                )
-            } else {
-                OutlinedTextFieldDefaults.colors()
-            }
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = modifier.heightIn(min = 56.dp),
-                label = {
-                    Text(
-                        text = label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+    val renderSearchInput: @Composable (Modifier) -> Unit = { fieldModifier ->
+        when (variant) {
+            ApkUpSearchFieldVariant.Outlined -> {
+                val resolvedShape = shape ?: MaterialTheme.shapes.medium
+                val colors = if (containerColor != null) {
+                    OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = containerColor,
+                        unfocusedContainerColor = containerColor
                     )
-                },
-                placeholder = placeholder?.let { hint ->
-                    {
+                } else {
+                    OutlinedTextFieldDefaults.colors()
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = fieldModifier.heightIn(min = 56.dp),
+                    label = {
                         Text(
-                            text = hint,
+                            text = label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                    }
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = null
-                    )
-                },
-                trailingIcon = trailingClearIcon,
-                singleLine = true,
-                shape = resolvedShape,
-                colors = colors,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { resolvedOnSearch() })
-            )
-        }
+                    },
+                    placeholder = placeholder?.let { hint ->
+                        {
+                            Text(
+                                text = hint,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null
+                        )
+                    },
+                    trailingIcon = trailingClearIcon,
+                    singleLine = true,
+                    shape = resolvedShape,
+                    colors = colors,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { resolvedOnSearch() })
+                )
+            }
 
-        ApkUpSearchFieldVariant.DockedPill -> {
-            val pillShape = shape ?: RoundedCornerShape(28.dp)
-            val resolvedContainerColor = containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow
-            val accessibleBorder = if (ApkUpTheme.isAccessibleUi || ApkUpTheme.isHighContrast) {
-                Modifier.border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outline,
-                    shape = pillShape
-                )
-            } else {
-                Modifier
-            }
-            TextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = modifier
-                    .heightIn(min = 56.dp)
-                    .clip(pillShape)
-                    .then(accessibleBorder),
-                label = {
-                    Text(
-                        text = label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+            ApkUpSearchFieldVariant.DockedPill -> {
+                val pillShape = shape ?: RoundedCornerShape(28.dp)
+                val resolvedContainerColor = containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow
+                val accessibleBorder = if (ApkUpTheme.isAccessibleUi || ApkUpTheme.isHighContrast) {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outline,
+                        shape = pillShape
                     )
-                },
-                placeholder = placeholder?.let { hint ->
-                    {
+                } else {
+                    Modifier
+                }
+                TextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = fieldModifier
+                        .heightIn(min = 56.dp)
+                        .clip(pillShape)
+                        .then(accessibleBorder),
+                    label = {
                         Text(
-                            text = hint,
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                    }
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                    },
+                    placeholder = placeholder?.let { hint ->
+                        {
+                            Text(
+                                text = hint,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    trailingIcon = trailingClearIcon,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { resolvedOnSearch() }),
+                    shape = pillShape,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = resolvedContainerColor,
+                        unfocusedContainerColor = resolvedContainerColor,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent
                     )
-                },
-                trailingIcon = trailingClearIcon,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { resolvedOnSearch() }),
-                shape = pillShape,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = resolvedContainerColor,
-                    unfocusedContainerColor = resolvedContainerColor,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent
                 )
-            )
+            }
         }
+    }
+
+    if (resultsAnnouncement != null) {
+        Box(modifier = modifier) {
+            renderSearchInput(Modifier.fillMaxWidth())
+            DebouncedStatusAnnouncementRegion(announcement = resultsAnnouncement)
+        }
+    } else {
+        renderSearchInput(modifier)
     }
 }

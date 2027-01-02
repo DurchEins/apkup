@@ -499,15 +499,9 @@ p {
 }
 
 .pill-danger {
-  background: rgba(239, 68, 68, 0.14);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.32);
-}
-
-[data-theme="light"] .pill-danger {
-  background: rgba(220, 38, 38, 0.1);
-  color: #b91c1c;
-  border: 1px solid rgba(220, 38, 38, 0.25);
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid var(--danger-btn-border);
 }
 
 .pill-neutral {
@@ -634,9 +628,9 @@ p {
 }
 
 .btn-danger {
-  background: #dc2626;
-  color: #fff;
-  border: 1px solid #ef4444;
+  background: var(--danger-btn-bg);
+  color: var(--danger-btn-ink);
+  border: 1px solid var(--danger-btn-border);
   font-weight: 700;
   transition-property: background-color, transform;
   transition-duration: 150ms;
@@ -645,7 +639,7 @@ p {
 
 @media (hover: hover) {
   .btn-danger:hover {
-    background: #b91c1c;
+    background: var(--danger-btn-hover);
   }
 }
 

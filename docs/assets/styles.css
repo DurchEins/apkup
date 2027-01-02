@@ -19,6 +19,14 @@
   --tertiary-soft-ink: #d1fae5;
   --danger: #ffb4ab;
   --danger-soft: #5c1919;
+  --danger-btn-bg: #dc2626;
+  --danger-btn-ink: #ffffff;
+  --danger-btn-hover: #b91c1c;
+  --danger-btn-border: #f87171;
+  --badge-purple-bg: #3b1764;
+  --badge-purple-ink: #e9d5ff;
+  --badge-blue-bg: #0c3b5e;
+  --badge-blue-ink: #bae6fd;
   --outline: #2a2e37;
   --outline-strong: #3f4552;
   --control-border: #767d8b;
@@ -48,6 +56,14 @@
   --tertiary-soft-ink: #0a2e25;
   --danger: #ba1a1a;
   --danger-soft: #ffdad6;
+  --danger-btn-bg: #dc2626;
+  --danger-btn-ink: #ffffff;
+  --danger-btn-hover: #b91c1c;
+  --danger-btn-border: #b91c1c;
+  --badge-purple-bg: #f3e8ff;
+  --badge-purple-ink: #6b21a8;
+  --badge-blue-bg: #e0f2fe;
+  --badge-blue-ink: #0369a1;
   --outline: #d6d0c4;
   --outline-strong: #bdb5a6;
   --control-border: #7c7469;
@@ -78,6 +94,14 @@
   --tertiary-soft-ink: #ecfdf5;
   --danger: #ffd2cd;
   --danger-soft: #4c0004;
+  --danger-btn-bg: #ff8a80;
+  --danger-btn-ink: #1a0002;
+  --danger-btn-hover: #ffb4ab;
+  --danger-btn-border: #ffd2cd;
+  --badge-purple-bg: #2e104d;
+  --badge-purple-ink: #f3e8ff;
+  --badge-blue-bg: #082a45;
+  --badge-blue-ink: #e0f2fe;
   --outline: #8b95a5;
   --outline-strong: #b8c0cc;
   --control-border: #b8c0cc;
@@ -108,6 +132,14 @@
   --tertiary-soft-ink: #04261c;
   --danger: #7a0007;
   --danger-soft: #ffe2de;
+  --danger-btn-bg: #8c0009;
+  --danger-btn-ink: #ffffff;
+  --danger-btn-hover: #690005;
+  --danger-btn-border: #7a0007;
+  --badge-purple-bg: #f3e8ff;
+  --badge-purple-ink: #4a0475;
+  --badge-blue-bg: #e0f2fe;
+  --badge-blue-ink: #003d66;
   --outline: #57524b;
   --outline-strong: #3f3a34;
   --control-border: #3f3a34;
@@ -633,15 +665,9 @@ p {
 }
 
 .pill-danger {
-  background: rgba(239, 68, 68, 0.14);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.32);
-}
-
-[data-theme="light"] .pill-danger {
-  background: rgba(220, 38, 38, 0.1);
-  color: #b91c1c;
-  border: 1px solid rgba(220, 38, 38, 0.25);
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid var(--danger-btn-border);
 }
 
 .pill-neutral {
@@ -768,9 +794,9 @@ p {
 }
 
 .btn-danger {
-  background: #dc2626;
-  color: #fff;
-  border: 1px solid #ef4444;
+  background: var(--danger-btn-bg);
+  color: var(--danger-btn-ink);
+  border: 1px solid var(--danger-btn-border);
   font-weight: 700;
   transition-property: background-color, transform;
   transition-duration: 150ms;
@@ -779,7 +805,7 @@ p {
 
 @media (hover: hover) {
   .btn-danger:hover {
-    background: #b91c1c;
+    background: var(--danger-btn-hover);
   }
 }
 
@@ -3483,23 +3509,13 @@ p {
   }
 
   .pill-purple {
-    background: rgba(168, 85, 247, 0.16);
-    color: #c084fc;
+    background: var(--badge-purple-bg);
+    color: var(--badge-purple-ink);
   }
 
   .pill-blue {
-    background: rgba(56, 189, 248, 0.16);
-    color: #38bdf8;
-  }
-
-  [data-theme='light'] .pill-purple {
-    background: rgba(107, 33, 168, 0.12);
-    color: #6b21a8;
-  }
-
-  [data-theme='light'] .pill-blue {
-    background: rgba(3, 105, 161, 0.12);
-    color: #0369a1;
+    background: var(--badge-blue-bg);
+    color: var(--badge-blue-ink);
   }
 
   .cl-banner {
@@ -4276,24 +4292,20 @@ p {
   }
 
   .btn-danger-outline {
-    background: rgba(220, 38, 38, 0.12);
-    color: #fca5a5;
-    border: 1px solid rgba(239, 68, 68, 0.55);
+    background: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid var(--danger-btn-border);
     font-weight: 700;
-    transition-property: background-color, border-color, transform;
+    transition-property: background-color, border-color, color, transform;
     transition-duration: 150ms;
     transition-timing-function: ease-out;
   }
 
-  [data-theme='light'] .btn-danger-outline {
-    color: #b91c1c;
-    background: rgba(220, 38, 38, 0.08);
-  }
-
   @media (hover: hover) {
     .btn-danger-outline:hover {
-      background: rgba(220, 38, 38, 0.22);
-      border-color: #ef4444;
+      background: var(--danger-btn-hover);
+      color: var(--danger-btn-ink);
+      border-color: var(--danger-btn-border);
     }
   }
 
@@ -4336,14 +4348,10 @@ p {
     align-self: flex-start;
     padding: 3px 9px;
     border-radius: 999px;
-    background: rgba(239, 68, 68, 0.16);
-    color: #f87171;
+    background: var(--danger-soft);
+    color: var(--danger);
     font-size: 0.75rem;
     font-weight: 700;
-  }
-
-  [data-theme='light'] .kao-fact-date {
-    color: #b91c1c;
   }
 
   .kao-fact-card h3 {
@@ -4410,8 +4418,8 @@ p {
   .kao-trap-alert {
     padding: 14px 16px;
     border-radius: var(--radius-md);
-    border: 1px solid rgba(239, 68, 68, 0.65);
-    background: rgba(220, 38, 38, 0.14);
+    border: 1px solid var(--danger-btn-border);
+    background: var(--danger-soft);
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -4419,13 +4427,9 @@ p {
 
   .kao-trap-alert h3 {
     margin: 0;
-    color: #fca5a5;
+    color: var(--danger);
     font-size: 0.95rem;
     font-weight: 700;
-  }
-
-  [data-theme='light'] .kao-trap-alert h3 {
-    color: #b91c1c;
   }
 
   .kao-trap-alert p {
@@ -4465,17 +4469,13 @@ p {
   }
 
   .kao-td-bad {
-    color: #f87171;
+    color: var(--danger);
     font-weight: 600;
   }
 
   .kao-td-good {
-    color: var(--tertiary-soft-ink);
+    color: var(--tertiary);
     font-weight: 600;
-  }
-
-  [data-theme='light'] .kao-td-bad {
-    color: #b91c1c;
   }
 
   .kao-code {
@@ -4723,22 +4723,15 @@ p {
     font-size: 0.78rem;
     padding: 8px 10px;
     border-radius: var(--radius-sm, 8px);
-    background: var(--bg);
-    border: 1px solid rgba(239, 68, 68, 0.45);
-    color: #fca5a5;
+    background: var(--danger-soft);
+    border: 1px solid var(--danger-btn-border);
+    color: var(--danger);
   }
 
   .kao-trap-result.is-good {
-    border-color: rgba(34, 197, 94, 0.45);
-    color: #86efac;
-  }
-
-  [data-theme='light'] .kao-trap-result {
-    color: #b91c1c;
-  }
-
-  [data-theme='light'] .kao-trap-result.is-good {
-    color: #166534;
+    background: var(--tertiary-soft);
+    border-color: var(--tertiary);
+    color: var(--tertiary-soft-ink);
   }
 
   /* 8. Table Row Status Highlight */
@@ -4813,18 +4806,12 @@ p {
     left: 11px;
     opacity: 0;
     transform: scale(0.25);
-    color: #4ade80;
+    color: var(--tertiary);
   }
 
   .kao-copy-btn.is-copied {
-    border-color: rgba(34, 197, 94, 0.55);
-    color: #4ade80;
-  }
-
-  [data-theme='light'] .kao-icon-done,
-  [data-theme='light'] .kao-copy-btn.is-copied {
-    color: #065f46;
-    border-color: rgba(4, 120, 87, 0.5);
+    border-color: var(--tertiary);
+    color: var(--tertiary);
   }
 
   .kao-copy-btn.is-copied .kao-icon-default {
@@ -4849,9 +4836,9 @@ p {
     z-index: 40;
     padding: 8px 14px;
     border-radius: 999px;
-    background: #dc2626;
-    color: #fff;
-    border: 1px solid #ef4444;
+    background: var(--danger-btn-bg);
+    color: var(--danger-btn-ink);
+    border: 1px solid var(--danger-btn-border);
     font-size: 0.78rem;
     font-weight: 700;
     text-decoration: none;
@@ -4863,7 +4850,7 @@ p {
 
   @media (hover: hover) {
     .kao-quick-jump:hover {
-      background: #b91c1c;
+      background: var(--danger-btn-hover);
     }
   }
 
@@ -4954,23 +4941,15 @@ p {
     border-radius: var(--radius-md);
     font-size: 0.82rem;
     font-weight: 700;
-    border: 1px solid rgba(239, 68, 68, 0.5);
-    background: rgba(220, 38, 38, 0.12);
-    color: #fca5a5;
+    border: 1px solid var(--danger-btn-border);
+    background: var(--danger-soft);
+    color: var(--danger);
   }
 
   .kao-checker-result.is-safe {
-    border-color: rgba(34, 197, 94, 0.5);
-    background: rgba(34, 197, 94, 0.12);
-    color: #86efac;
-  }
-
-  [data-theme='light'] .kao-checker-result {
-    color: #b91c1c;
-  }
-
-  [data-theme='light'] .kao-checker-result.is-safe {
-    color: #166534;
+    border-color: var(--tertiary);
+    background: var(--tertiary-soft);
+    color: var(--tertiary-soft-ink);
   }
 
   /* 9b. Reset Micro-Button */
@@ -4995,8 +4974,8 @@ p {
 
   @media (hover: hover) {
     .kao-reset-btn:hover {
-      border-color: #ef4444;
-      color: #f87171;
+      border-color: var(--danger-btn-border);
+      color: var(--danger);
     }
   }
 
@@ -5043,15 +5022,11 @@ p {
     display: inline-flex;
     padding: 5px 11px;
     border-radius: 999px;
-    background: rgba(34, 197, 94, 0.16);
-    border: 1px solid rgba(34, 197, 94, 0.5);
-    color: #86efac;
+    background: var(--tertiary-soft);
+    border: 1px solid var(--tertiary);
+    color: var(--tertiary-soft-ink);
     font-size: 0.76rem;
     font-weight: 700;
-  }
-
-  [data-theme='light'] .kao-dev-toast {
-    color: #166534;
   }
 
   /* 1b. Subtle .ics Calendar Reminder Link */

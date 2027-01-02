@@ -20,10 +20,13 @@ import com.apkup.prefs.Prefs
 import com.apkup.util.AutoUpdateAbortReason
 import com.apkup.util.BatchSafetyStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -91,7 +94,198 @@ class ShizukuAutoUpdateWorkerPolicyTest {
 
         val cancelled = mutableListOf<String>()
         ShizukuAutoUpdateWorker.cancel { cancelled += it }
-        assertEquals(listOf(ShizukuAutoUpdateWorker.WORK_NAME), cancelled)
+        assertEquals(
+            listOf(
+                ShizukuAutoUpdateWorker.WORK_NAME,
+                ShizukuAutoUpdateWorker.LEGACY_NOTIFICATION_INSTALL_ALL_WORK_NAME,
+                ShizukuAutoUpdateWorker.LEGACY_AUTOMATION_INSTALL_ALL_WORK_NAME
+            ),
+            cancelled
+        )
+    }
+
+    @Test
+    fun `enqueueImmediate unifies manual notification and automation triggers onto ShizukuAutoUpdateWorker REPLACE`() {
+        val calls = mutableListOf<Triple<String, ExistingWorkPolicy, OneTimeWorkRequest>>()
+        ShizukuAutoUpdateWorker.enqueueImmediate(fromAutomation = false) { name, policy, req ->
+            calls += Triple(name, policy, req)
+        }
+        ShizukuAutoUpdateWorker.enqueueImmediate(fromAutomation = true) { name, policy, req ->
+            calls += Triple(name, policy, req)
+        }
+
+        assertEquals(2, calls.size)
+        calls.forEach { (name, policy, req) ->
+            assertEquals(ShizukuAutoUpdateWorker.WORK_NAME, name)
+            assertEquals(ExistingWorkPolicy.REPLACE, policy)
+            assertTrue(req.workSpec.input.getBoolean(ShizukuAutoUpdateWorker.KEY_FORCE_IMMEDIATE, false))
+        }
+        assertFalse(calls[0].third.workSpec.input.getBoolean(ShizukuAutoUpdateWorker.KEY_FROM_AUTOMATION, true))
+        assertTrue(calls[1].third.workSpec.input.getBoolean(ShizukuAutoUpdateWorker.KEY_FROM_AUTOMATION, false))
+    }
+
+    @Test
+    fun `ShizukuAutoUpdateRunner serializes concurrent runs via Mutex and skips foreground-leased updates`() = kotlinx.coroutines.runBlocking {
+        val storageDir = java.nio.file.Files.createTempDirectory("shizuku_runner_mutex_test").toFile()
+        com.apkup.util.DownloadStorageManager.clearStagingLeasesForTests()
+        try {
+            val prefs = Prefs(InMemoryPrefsBackend()).apply {
+                useShizukuInstaller.put(true)
+                autoInstallUpdates.put(true)
+            }
+            val activeConcurrent = java.util.concurrent.atomic.AtomicInteger(0)
+            val maxConcurrent = java.util.concurrent.atomic.AtomicInteger(0)
+            val firstEnteredGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val releaseFirstGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val installedOrder = java.util.concurrent.CopyOnWriteArrayList<String>()
+
+            val apkBytes = java.io.ByteArrayOutputStream().use { baos ->
+                java.util.zip.ZipOutputStream(baos).use { zos ->
+                    zos.putNextEntry(java.util.zip.ZipEntry("AndroidManifest.xml"))
+                    zos.write(byteArrayOf(1, 2, 3, 4))
+                    zos.closeEntry()
+                    zos.putNextEntry(java.util.zip.ZipEntry("classes.dex"))
+                    zos.write(byteArrayOf(5, 6, 7, 8))
+                    zos.closeEntry()
+                }
+                baos.toByteArray()
+            }
+
+            val client = okhttp3.OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    okhttp3.Response.Builder()
+                        .request(chain.request())
+                        .protocol(okhttp3.Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(
+                            apkBytes.toResponseBody("application/vnd.android.package-archive".toMediaType())
+                        )
+                        .build()
+                }
+                .build()
+
+            val shizukuBridge = object : com.apkup.util.ShizukuBridge {
+                override fun isPackageInstalled(): Boolean = true
+                override fun pingBinder(): Boolean = true
+                override fun isPermissionGranted(): Boolean = true
+                override fun requestPermission(requestCode: Int) = Unit
+                override fun observeEvents(
+                    onPermissionResult: (Boolean) -> Unit,
+                    onBinderChanged: () -> Unit
+                ): () -> Unit = {}
+                override suspend fun awaitPermissionResult(timeoutMs: Long): Boolean = true
+                override fun executeShizukuInstall(
+                    id: Int,
+                    packageName: String,
+                    parts: List<com.apkup.util.InstallPart>,
+                    allowDowngrade: Boolean
+                ): Boolean {
+                    val concurrentNow = activeConcurrent.incrementAndGet()
+                    maxConcurrent.updateAndGet { prev -> maxOf(prev, concurrentNow) }
+                    try {
+                        installedOrder += packageName
+                        if (packageName == "com.example.run1") {
+                            firstEnteredGate.complete(Unit)
+                            kotlinx.coroutines.runBlocking {
+                                kotlinx.coroutines.withTimeout(5_000L) { releaseFirstGate.await() }
+                            }
+                        }
+                        return true
+                    } finally {
+                        activeConcurrent.decrementAndGet()
+                    }
+                }
+            }
+
+            val installer = com.apkup.util.SessionInstaller(
+                context = null,
+                installLog = com.apkup.util.InstallLog(),
+                prefs = prefs,
+                shizukuBridgeOverride = shizukuBridge,
+                deviceSdkIntOverride = 35,
+                targetSdkResolverOverride = { 35 }
+            )
+            val notifier = object : com.apkup.util.AutoUpdateNotifier {
+                override fun showUpdateNotification(count: Int) = Unit
+                override fun showAutoUpdateSummaryNotification(
+                    updatedAppNames: List<String>,
+                    manualRequiredAppNames: List<String>
+                ) = Unit
+            }
+            val downloader = com.apkup.util.Downloader(client, client)
+            val resolver = com.apkup.repository.ApkMirrorResolver(client = client, minDelayMs = 0L)
+
+            val runnerA = ShizukuAutoUpdateRunner(
+                storageBaseDir = storageDir,
+                prefs = prefs,
+                downloader = downloader,
+                apkMirrorResolver = resolver,
+                installer = installer,
+                notification = notifier,
+                pairipProtectedChecker = { _, _ -> false },
+                compatibilityCheckerOverride = { com.apkup.util.ApkCompatibilityResult(isCompatible = true) }
+            )
+            val runnerB = ShizukuAutoUpdateRunner(
+                storageBaseDir = storageDir,
+                prefs = prefs,
+                downloader = downloader,
+                apkMirrorResolver = resolver,
+                installer = installer,
+                notification = notifier,
+                pairipProtectedChecker = { _, _ -> false },
+                compatibilityCheckerOverride = { com.apkup.util.ApkCompatibilityResult(isCompatible = true) }
+            )
+
+            // Hold a foreground lease on update id=77 with an in-progress partial file
+            val fgDir = java.io.File(storageDir, "download_staging_77").apply { mkdirs() }
+            val fgPart = java.io.File(fgDir, "base.apk.part").apply { writeBytes("ACTIVE_FG".toByteArray()) }
+            com.apkup.util.DownloadStorageManager.acquireStagingLease(77)
+
+            try {
+                val job1 = async(kotlinx.coroutines.Dispatchers.IO) {
+                    runnerA.execute(
+                        listOf(
+                            sampleUpdate(77, "com.example.leased"),
+                            sampleUpdate(101, "com.example.run1")
+                        ),
+                        forceImmediate = true
+                    )
+                }
+                kotlinx.coroutines.withTimeout(5_000L) { firstEnteredGate.await() }
+
+                val job2 = async(kotlinx.coroutines.Dispatchers.IO) {
+                    runnerB.execute(
+                        listOf(sampleUpdate(102, "com.example.run2")),
+                        forceImmediate = true
+                    )
+                }
+
+                // While job1 is still inside execute, job2 must be blocked on executionMutex
+                assertEquals(1, activeConcurrent.get())
+                releaseFirstGate.complete(Unit)
+
+                val summary1 = job1.await()
+                val summary2 = job2.await()
+
+                assertEquals(
+                    "Concurrent ShizukuAutoUpdateRunner.execute calls must never overlap",
+                    1,
+                    maxConcurrent.get()
+                )
+                assertEquals(listOf("com.example.run1"), summary1.updatedPackages)
+                assertFalse("Leased foreground update must be skipped, not marked manual", "com.example.leased" in summary1.manualRequiredPackages)
+                assertEquals(listOf("com.example.run2"), summary2.updatedPackages)
+                assertEquals(listOf("com.example.run1", "com.example.run2"), installedOrder.toList())
+                assertTrue("Foreground leased staging dir must never be deleted by background runner", fgPart.exists())
+            } finally {
+                com.apkup.util.DownloadStorageManager.releaseStagingLease(77)
+                installer.close()
+            }
+        } finally {
+            com.apkup.util.DownloadStorageManager.clearStagingLeasesForTests()
+            storageDir.deleteRecursively()
+        }
     }
 
     @Test

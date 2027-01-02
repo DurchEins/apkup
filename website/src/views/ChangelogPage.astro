@@ -434,23 +434,13 @@ const months = parseChangelog(loadReleasedMarkdown(findLatestChangelogPath(clLan
   }
 
   .pill-purple {
-    background: rgba(168, 85, 247, 0.16);
-    color: #c084fc;
+    background: var(--badge-purple-bg);
+    color: var(--badge-purple-ink);
   }
 
   .pill-blue {
-    background: rgba(56, 189, 248, 0.16);
-    color: #38bdf8;
-  }
-
-  :global([data-theme='light']) .pill-purple {
-    background: rgba(107, 33, 168, 0.12);
-    color: #6b21a8;
-  }
-
-  :global([data-theme='light']) .pill-blue {
-    background: rgba(3, 105, 161, 0.12);
-    color: #0369a1;
+    background: var(--badge-blue-bg);
+    color: var(--badge-blue-ink);
   }
 
   .cl-banner {

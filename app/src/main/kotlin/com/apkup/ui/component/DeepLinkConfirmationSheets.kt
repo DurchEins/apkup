@@ -564,10 +564,20 @@ fun AddAppDeepLinkSheet(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val pickerAnnouncement = if (pickerQuery.isNotBlank()) {
+                            if (filteredApps.isEmpty()) {
+                                stringResource(R.string.a11y_search_no_results)
+                            } else {
+                                stringResource(R.string.a11y_search_results_count, filteredApps.size)
+                            }
+                        } else {
+                            null
+                        }
                         ApkUpSearchField(
                             query = pickerQuery,
                             onQueryChange = { pickerQuery = it },
                             label = stringResource(R.string.apps_search_placeholder),
+                            resultsAnnouncement = pickerAnnouncement,
                             modifier = Modifier.fillMaxWidth()
                         )
                         filteredApps.forEach { app ->

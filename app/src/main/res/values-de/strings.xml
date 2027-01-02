@@ -1252,4 +1252,18 @@
     <string name="rollback_error_aborted">Die Rollback-Installation wurde abgebrochen.</string>
     <string name="rollback_error_timeout">Zeitüberschreitung bei der Rollback-Installation. Bitte erneut versuchen.</string>
     <string name="rollback_error_installer_error">Der Android-Installer konnte dieses Backup nicht wiederherstellen.</string>
+    <string name="a11y_search_results_count">%1$d Ergebnisse gefunden</string>
+    <string name="a11y_search_no_results">Keine passenden Ergebnisse</string>
+    <string name="a11y_oss_loading_libraries">Open-Source-Lizenzen werden geladen</string>
+    <string name="a11y_oss_libraries_loaded">%1$d Open-Source-Lizenzen geladen</string>
+    <string name="a11y_oss_loading_gpl">GNU-GPL-Lizenztext wird geladen</string>
+    <string name="a11y_oss_gpl_loaded">GNU-GPL-Lizenztext geladen</string>
+    <string name="about_oss_search_empty">Keine passenden Lizenzen gefunden.</string>
+    <string name="settings_language_search_empty">Keine passenden Sprachen gefunden.</string>
+    <string name="settings_play_region_search_empty">Keine passenden Regionen gefunden.</string>
+    <string name="settings_notifications_confirm_channel_blocked">Installations-Bestätigungskanal ist stummgeschaltet</string>
+    <string name="warning_notifications_channel_title">Installations-Bestätigungen stummgeschaltet</string>
+    <string name="warning_notifications_channel_subtitle">Aktiviere den Bestätigungskanal, damit ApkUp dich bei erforderlichen Installations-Freigaben benachrichtigen kann.</string>
+    <string name="notification_channel_blocked_title">Bestätigungskanal stummgeschaltet</string>
+    <string name="notification_channel_blocked_automation_desc">Der Benachrichtigungskanal für Installations-Bestätigungen ist deaktiviert. Aktiviere ihn in den Systemeinstellungen, damit Hintergrund-Updates um Freigabe bitten können.</string>
 </resources>

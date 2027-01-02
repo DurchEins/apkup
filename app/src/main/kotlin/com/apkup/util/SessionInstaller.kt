@@ -94,6 +94,14 @@ interface ShizukuBridge {
         parts: List<InstallPart>,
         allowDowngrade: Boolean = false
     ): Boolean
+
+    fun executeShizukuInstall(
+        id: Int,
+        packageName: String,
+        parts: List<InstallPart>,
+        allowDowngrade: Boolean = false,
+        verifiedBundle: VerifiedApkBundle?
+    ): Boolean = executeShizukuInstall(id, packageName, parts, allowDowngrade)
 }
 
 class SessionInstaller internal constructor(
@@ -260,13 +268,17 @@ class SessionInstaller internal constructor(
             return NotificationBlockState.ALLOWED
         }
 
-        fun openNotificationSettings(context: Context): Boolean =
-            openNotificationSettingsWithStarter(context) { ctx, action, pkgName, channelId ->
+        @JvmOverloads
+        fun openNotificationSettings(
+            context: Context,
+            channelId: String? = null
+        ): Boolean =
+            openNotificationSettingsWithStarter(context, preferredChannelId = channelId) { ctx, action, pkgName, targetChannelId ->
                 val intent = when (action) {
                     Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS -> Intent(action).apply {
                         putExtra(Settings.EXTRA_APP_PACKAGE, pkgName)
-                        if (!channelId.isNullOrBlank()) {
-                            putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                        if (!targetChannelId.isNullOrBlank()) {
+                            putExtra(Settings.EXTRA_CHANNEL_ID, targetChannelId)
                         }
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
@@ -282,6 +294,7 @@ class SessionInstaller internal constructor(
         internal fun openNotificationSettingsWithStarter(
             context: Context,
             channelBlockStateOverride: (() -> NotificationBlockState)? = null,
+            preferredChannelId: String? = null,
             starter: (context: Context, action: String, packageName: String, channelId: String?) -> Unit
         ): Boolean {
             val pkgName = runCatching { context.packageName }.getOrNull()?.takeIf { it.isNotBlank() }
@@ -289,16 +302,24 @@ class SessionInstaller internal constructor(
             val blockState = channelBlockStateOverride?.invoke()
                 ?: resolveConfirmNotificationBlockState(context)
 
-            if (blockState == NotificationBlockState.CONFIRM_CHANNEL_BLOCKED) {
-                val openedChannel = runCatching {
-                    starter(
-                        context,
-                        Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS,
-                        pkgName,
+            if (blockState != NotificationBlockState.APP_NOTIFICATIONS_DISABLED) {
+                val targetChannelId = preferredChannelId?.takeIf { it.isNotBlank() }
+                    ?: if (blockState == NotificationBlockState.CONFIRM_CHANNEL_BLOCKED) {
                         CONFIRM_NOTIFICATION_CHANNEL_ID
-                    )
-                }.isSuccess
-                if (openedChannel) return true
+                    } else {
+                        null
+                    }
+                if (targetChannelId != null) {
+                    val openedChannel = runCatching {
+                        starter(
+                            context,
+                            Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS,
+                            pkgName,
+                            targetChannelId
+                        )
+                    }.isSuccess
+                    if (openedChannel) return true
+                }
             }
 
             val openedPrimary = runCatching {
@@ -425,7 +446,8 @@ class SessionInstaller internal constructor(
             stagedFiles: List<Pair<String, File>>,
             createArgs: Array<String>,
             processStarter: (Array<String>) -> PrivilegedProcessHandle,
-            timeoutMs: Long = TimeUnit.SECONDS.toMillis(SHIZUKU_CMD_TIMEOUT_SECONDS)
+            timeoutMs: Long = TimeUnit.SECONDS.toMillis(SHIZUKU_CMD_TIMEOUT_SECONDS),
+            expectedDigests: Map<String, Pair<Long, String>> = emptyMap()
         ): Boolean {
             var sessionId: String? = null
             try {
@@ -445,19 +467,31 @@ class SessionInstaller internal constructor(
                 sessionId = createdSessionId
 
                 stagedFiles.forEach { (safeEntryName, file) ->
+                    val pinnedDigest = expectedDigests[safeEntryName]
+                    val declaredSize = pinnedDigest?.first?.takeIf { it > 0L } ?: file.length()
                     val writeHandle = processStarter(
-                        arrayOf("pm", "install-write", "-S", file.length().toString(), createdSessionId, safeEntryName, "-")
+                        arrayOf("pm", "install-write", "-S", declaredSize.toString(), createdSessionId, safeEntryName, "-")
                     )
                     try {
-                        val result = file.inputStream().use { fileIn ->
-                            PrivilegedProcessRunner.run(
+                        val result = file.inputStream().use { rawFileIn ->
+                            val verifyingIn = if (pinnedDigest != null) StreamingSha256InputStream(rawFileIn) else null
+                            val runRes = PrivilegedProcessRunner.run(
                                 handle = writeHandle,
-                                input = fileIn,
+                                input = verifyingIn ?: rawFileIn,
                                 timeoutMs = timeoutMs,
                                 maxStdoutChars = MAX_PROCESS_OUTPUT_CHARS,
                                 maxStderrChars = MAX_PROCESS_OUTPUT_CHARS,
                                 threadPrefix = "shizuku-write"
                             )
+                            if (verifyingIn != null && !runRes.timedOut && runRes.exitCode == 0 && runRes.pipeError == null) {
+                                // Enforce cryptographic TOCTOU check BEFORE pm install-commit
+                                verifyingIn.verifyMatchesOrThrow(
+                                    expectedSha256Raw = pinnedDigest!!.second,
+                                    expectedSizeBytes = pinnedDigest.first,
+                                    partName = safeEntryName
+                                )
+                            }
+                            runRes
                         }
                         if (result.timedOut) {
                             val timeoutDesc = if (timeoutMs >= 1_000L && timeoutMs % 1_000L == 0L) {
@@ -667,8 +701,31 @@ class SessionInstaller internal constructor(
         id: Int,
         packageName: String,
         parts: List<InstallPart>,
-        emitProgress: Boolean
+        emitProgress: Boolean,
+        verifiedBundle: VerifiedApkBundle? = null
     ): Pair<List<InstallPart>, File?> {
+        if (verifiedBundle != null && verifiedBundle.matchesParts(
+                packageName = packageName,
+                parts = parts,
+                allowDowngrade = false,
+                requireInstalledVerification = true
+            )
+        ) {
+            val usedNames = HashSet<String>(parts.size)
+            val pinnedParts = parts.mapIndexed { index, part ->
+                val f = part.backingFile!!
+                val artifact = verifiedBundle.findArtifactFor(f)!!
+                InstallPart(
+                    name = ApkIntegrityVerifier.uniqueSafePartFileName(part.name, index, usedNames),
+                    sizeBytes = artifact.sizeBytes,
+                    expectedSha256 = artifact.sha256,
+                    backingFile = f,
+                    openStream = { f.inputStream() }
+                )
+            }
+            return pinnedParts to null
+        }
+
         val needsVerificationStaging = context != null || parts.any { !it.expectedSha256.isNullOrBlank() }
         if (!needsVerificationStaging) {
             if (Build.FINGERPRINT != null) {
@@ -837,7 +894,8 @@ class SessionInstaller internal constructor(
         packageName: String,
         parts: List<InstallPart>,
         isSelfUpdate: Boolean = false,
-        allowPlayOriginFallback: Boolean = false
+        allowPlayOriginFallback: Boolean = false,
+        verifiedBundle: VerifiedApkBundle? = null
     ): Boolean = installMutex.withLock {
         installLog.beginInstall(id)
         if (parts.isEmpty()) {
@@ -855,7 +913,7 @@ class SessionInstaller internal constructor(
 
         val (verifiedParts, tempVerifyDir) = try {
             withContext(Dispatchers.IO) {
-                prepareAndVerifyParts(id, packageName, parts, emitProgress = false)
+                prepareAndVerifyParts(id, packageName, parts, emitProgress = false, verifiedBundle = verifiedBundle)
             }
         } catch (sec: ApkIntegrityException) {
             handleIntegrityAbort(id, packageName, sec, showSnack = !isSelfUpdate, isSelfUpdate = isSelfUpdate)
@@ -870,7 +928,13 @@ class SessionInstaller internal constructor(
                 if (shizukuStatus == ShizukuAvailability.READY) {
                     val shizukuResult = withContext(Dispatchers.IO) {
                         runCatching {
-                            shizukuBridge.executeShizukuInstall(id, packageName, verifiedParts)
+                            shizukuBridge.executeShizukuInstall(
+                                id = id,
+                                packageName = packageName,
+                                parts = verifiedParts,
+                                allowDowngrade = false,
+                                verifiedBundle = verifiedBundle
+                            )
                         }
                     }
                     val failure = shizukuResult.exceptionOrNull()
@@ -940,7 +1004,8 @@ class SessionInstaller internal constructor(
                         parts = verifiedParts,
                         emitSnackOnResult = true,
                         isSelfUpdate = isSelfUpdate,
-                        onFallbackNoticeRes = { pendingRootFallbackRes = it }
+                        onFallbackNoticeRes = { pendingRootFallbackRes = it },
+                        verifiedBundle = verifiedBundle
                     )
                 }?.let { rootOutcome ->
                     return@withLock rootOutcome
@@ -1039,13 +1104,15 @@ class SessionInstaller internal constructor(
     suspend fun installPartsSilently(
         id: Int,
         packageName: String,
-        parts: List<InstallPart>
-    ): Boolean = installPartsSilentlyDetailed(id, packageName, parts).success
+        parts: List<InstallPart>,
+        verifiedBundle: VerifiedApkBundle? = null
+    ): Boolean = installPartsSilentlyDetailed(id, packageName, parts, verifiedBundle).success
 
     suspend fun installPartsSilentlyDetailed(
         id: Int,
         packageName: String,
-        parts: List<InstallPart>
+        parts: List<InstallPart>,
+        verifiedBundle: VerifiedApkBundle? = null
     ): SilentInstallResult {
         if (parts.isEmpty()) {
             return SilentInstallResult(
@@ -1081,7 +1148,7 @@ class SessionInstaller internal constructor(
             installLog.beginInstall(id)
             val (verifiedParts, tempVerifyDir) = try {
                 withContext(Dispatchers.IO) {
-                    prepareAndVerifyParts(id, packageName, parts, emitProgress = false)
+                    prepareAndVerifyParts(id, packageName, parts, emitProgress = false, verifiedBundle = verifiedBundle)
                 }
             } catch (sec: ApkIntegrityException) {
                 handleIntegrityAbort(id, packageName, sec, showSnack = false)
@@ -1108,7 +1175,13 @@ class SessionInstaller internal constructor(
                 if (shizukuUsable) {
                     val shizukuResult = withContext(Dispatchers.IO) {
                         runCatching {
-                            shizukuBridge.executeShizukuInstall(id, packageName, verifiedParts)
+                            shizukuBridge.executeShizukuInstall(
+                                id = id,
+                                packageName = packageName,
+                                parts = verifiedParts,
+                                allowDowngrade = false,
+                                verifiedBundle = verifiedBundle
+                            )
                         }
                     }
                     val shizukuError = shizukuResult.exceptionOrNull()
@@ -1167,7 +1240,13 @@ class SessionInstaller internal constructor(
                 if (prefs.useRootInstaller.get()) {
                     installLog.beginInstall(id)
                     val rootDetailed = withContext(Dispatchers.IO) {
-                        tryRootInstallDetailed(id, packageName, verifiedParts, emitSnackOnResult = false)
+                        tryRootInstallDetailed(
+                            id = id,
+                            packageName = packageName,
+                            parts = verifiedParts,
+                            emitSnackOnResult = false,
+                            verifiedBundle = verifiedBundle
+                        )
                     }
                     if (rootDetailed != null) {
                         if (rootDetailed.success) {
@@ -1230,7 +1309,8 @@ class SessionInstaller internal constructor(
         parts: List<InstallPart>,
         emitSnackOnResult: Boolean,
         isSelfUpdate: Boolean = false,
-        onFallbackNoticeRes: ((Int) -> Unit)? = null
+        onFallbackNoticeRes: ((Int) -> Unit)? = null,
+        verifiedBundle: VerifiedApkBundle? = null
     ): Boolean? {
         val result = tryRootInstallDetailed(
             id = id,
@@ -1238,7 +1318,8 @@ class SessionInstaller internal constructor(
             parts = parts,
             emitSnackOnResult = emitSnackOnResult,
             isSelfUpdate = isSelfUpdate,
-            onFallbackNoticeRes = onFallbackNoticeRes
+            onFallbackNoticeRes = onFallbackNoticeRes,
+            verifiedBundle = verifiedBundle
         ) ?: return null
         if (result.success) return true
         val terminalReason = result.failureReason
@@ -1251,7 +1332,8 @@ class SessionInstaller internal constructor(
         parts: List<InstallPart>,
         emitSnackOnResult: Boolean,
         isSelfUpdate: Boolean = false,
-        onFallbackNoticeRes: ((Int) -> Unit)? = null
+        onFallbackNoticeRes: ((Int) -> Unit)? = null,
+        verifiedBundle: VerifiedApkBundle? = null
     ): RootInstallResult? {
         if (!prefs.useRootInstaller.get()) return null
         if (!rootInstaller.isRootAvailable()) {
@@ -1270,17 +1352,19 @@ class SessionInstaller internal constructor(
 
         val preservedInstaller = context?.let { resolvePreservedInstallerPackage(it, packageName) }
             ?: BuildConfig.APPLICATION_ID
-        val needsLowTargetBypass = context?.let { ctx ->
-            val firstFile = parts.firstNotNullOfOrNull { it.backingFile }
-            if (firstFile != null) {
-                ApkCompatibilityChecker.checkStagedTarget(ctx, firstFile.parentFile ?: firstFile).needsLowTargetSdkBypass
-            } else false
-        } ?: false
+        val needsLowTargetBypass = verifiedBundle?.compatibility?.needsLowTargetSdkBypass
+            ?: context?.let { ctx ->
+                val firstFile = parts.firstNotNullOfOrNull { it.backingFile }
+                if (firstFile != null) {
+                    ApkCompatibilityChecker.checkStagedTarget(ctx, firstFile.parentFile ?: firstFile).needsLowTargetSdkBypass
+                } else false
+            } ?: false
         val rootResult = rootInstaller.executeRootInstall(
             packageName = packageName,
             parts = parts,
             installerPackageName = preservedInstaller,
-            bypassLowTargetSdkBlock = needsLowTargetBypass
+            bypassLowTargetSdkBlock = needsLowTargetBypass,
+            verifiedBundle = verifiedBundle
         )
         AppJournal.record(
             "Root",
@@ -1689,7 +1773,15 @@ class SessionInstaller internal constructor(
             packageName: String,
             parts: List<InstallPart>,
             allowDowngrade: Boolean
-        ): Boolean = installWithShizuku(id, packageName, parts, allowDowngrade)
+        ): Boolean = installWithShizuku(id, packageName, parts, allowDowngrade, verifiedBundle = null)
+
+        override fun executeShizukuInstall(
+            id: Int,
+            packageName: String,
+            parts: List<InstallPart>,
+            allowDowngrade: Boolean,
+            verifiedBundle: VerifiedApkBundle?
+        ): Boolean = installWithShizuku(id, packageName, parts, allowDowngrade, verifiedBundle = verifiedBundle)
     }
 
     /**
@@ -1769,7 +1861,8 @@ class SessionInstaller internal constructor(
         id: Int,
         packageName: String,
         parts: List<InstallPart>,
-        allowDowngrade: Boolean = false
+        allowDowngrade: Boolean = false,
+        verifiedBundle: VerifiedApkBundle? = null
     ): Boolean {
         val ctx = requireNotNull(context) { "Android Context required for native Shizuku install" }
         if (!ApkIntegrityVerifier.isValidPackageName(packageName)) {
@@ -1823,19 +1916,49 @@ class SessionInstaller internal constructor(
                 }
             }
 
-            // Re-verify staged files right before privileged shell install (eliminates any TOCTOU window)
-            ApkIntegrityVerifier.verifyStagedApkFiles(
-                context = ctx,
-                expectedPackageName = packageName,
-                stagedFiles = stagedFiles.map { (_, f) -> f to null },
-                allowDowngrade = allowDowngrade
-            )
+            val canReuseVerifiedBundle = verifiedBundle != null &&
+                verifiedBundle.matchesParts(
+                    packageName = packageName,
+                    parts = parts,
+                    allowDowngrade = allowDowngrade,
+                    requireInstalledVerification = true
+                )
+
+            // Re-verify staged files right before privileged shell install when no VerifiedApkBundle
+            // is available; when VerifiedApkBundle is supplied, enforce TOCTOU integrity inline via
+            // StreamingSha256InputStream during pm install-write right before pm install-commit.
+            if (!canReuseVerifiedBundle) {
+                ApkIntegrityVerifier.verifyStagedApkFiles(
+                    context = ctx,
+                    expectedPackageName = packageName,
+                    stagedFiles = stagedFiles.map { (_, f) -> f to null },
+                    allowDowngrade = allowDowngrade
+                )
+            }
+
+            val expectedDigests = buildMap<String, Pair<Long, String>> {
+                stagedFiles.forEachIndexed { idx, (safeEntryName, f) ->
+                    val pinned = if (canReuseVerifiedBundle) verifiedBundle!!.findArtifactFor(f) else null
+                    val sha = pinned?.sha256 ?: ApkIntegrityVerifier.normalizeSha256Hex(parts.getOrNull(idx)?.expectedSha256)
+                    if (sha != null) {
+                        put(safeEntryName, (pinned?.sizeBytes ?: f.length()) to sha)
+                    }
+                }
+            }
 
             // Bind the full install session to the expected package without inheriting old APKs.
             val installerPkg = resolvePreservedInstallerPackage(ctx, packageName)
-            val needsLowTargetBypass = stagedFiles.firstOrNull()?.second?.let { f ->
-                ApkCompatibilityChecker.checkStagedTarget(ctx, f.parentFile ?: f).needsLowTargetSdkBypass
-            } ?: false
+            val needsLowTargetBypass = if (canReuseVerifiedBundle) {
+                verifiedBundle!!.compatibility?.needsLowTargetSdkBypass
+                    ?: stagedFiles.firstOrNull()?.second?.let { f ->
+                        ApkCompatibilityChecker.checkStagedTarget(ctx, f.parentFile ?: f).needsLowTargetSdkBypass
+                    }
+                    ?: false
+            } else {
+                stagedFiles.firstOrNull()?.second?.let { f ->
+                    ApkCompatibilityChecker.checkStagedTarget(ctx, f.parentFile ?: f).needsLowTargetSdkBypass
+                } ?: false
+            }
             val createArgs = buildShizukuInstallCreateArgs(
                 packageName = packageName,
                 totalBytes = totalBytes,
@@ -1849,7 +1972,8 @@ class SessionInstaller internal constructor(
                 stagedFiles = stagedFiles,
                 createArgs = createArgs,
                 processStarter = { cmd -> wrapShizukuProcess(shizukuService.newProcess(cmd, null, null)) },
-                timeoutMs = TimeUnit.SECONDS.toMillis(SHIZUKU_CMD_TIMEOUT_SECONDS)
+                timeoutMs = TimeUnit.SECONDS.toMillis(SHIZUKU_CMD_TIMEOUT_SECONDS),
+                expectedDigests = expectedDigests
             )
         } finally {
             runCatching { tempDir.deleteRecursively() }
@@ -2708,14 +2832,25 @@ class SessionInstaller internal constructor(
 
             val syntheticId = (packageName.hashCode() and 0x7FFFFFFF).coerceAtLeast(1)
             var shizukuErr: String? = null
-            var shizukuReason: InstallFailureReason? = null
             if (prefs.useShizukuInstaller.get() && ensureShizukuReadyAndAuthorized() == ShizukuAvailability.READY) {
                 val shizukuRes = runCatching {
                     shizukuBridge.executeShizukuInstall(syntheticId, packageName, parts, allowDowngrade = true)
                 }
                 val shizukuEx = shizukuRes.exceptionOrNull()
+                if (shizukuEx is ShizukuPmFailureException) {
+                    val pmDetail = shizukuEx.message.orEmpty()
+                    AppJournal.record(
+                        "Rollback",
+                        "Shizuku pm rollback failed for $packageName (${shizukuEx.reason}): $pmDetail"
+                    )
+                    return@withLock RollbackInstallResult(
+                        success = false,
+                        usedRoot = false,
+                        details = pmDetail,
+                        failureReason = mapInstallReasonToRollbackReason(shizukuEx.reason, pmDetail)
+                    )
+                }
                 shizukuErr = shizukuEx?.message
-                shizukuReason = (shizukuEx as? ShizukuPmFailureException)?.reason
                 if (shizukuRes.getOrDefault(false)) {
                     return@withLock RollbackInstallResult(success = true, usedRoot = false)
                 }
@@ -2775,7 +2910,6 @@ class SessionInstaller internal constructor(
                     pkgInstallerDetail.orEmpty()
                 )
                 !canRequestPackageInstalls() -> RollbackFailureReason.PERMISSION_REQUIRED
-                shizukuReason != null -> mapInstallReasonToRollbackReason(shizukuReason, shizukuErr.orEmpty())
                 else -> RollbackFailureReason.INSTALLER_ERROR
             }
             val detailMsg = if (!ok) {
@@ -2908,9 +3042,11 @@ internal fun writeVerifiedPartsToSession(
             ?.length()
             ?: part.sizeBytes.takeIf { it > 0L }
             ?: -1L
-        rawStream.use { input ->
+        val expectedSha256 = ApkIntegrityVerifier.normalizeSha256Hex(part.expectedSha256)
+        rawStream.use { rawInput ->
+            val verifyingInput = if (expectedSha256 != null) StreamingSha256InputStream(rawInput) else null
             openWrite(safePartName, partSize).use { output ->
-                totalBytes += input.copyToAndNotify(
+                totalBytes += (verifyingInput ?: rawInput).copyToAndNotify(
                     out = output,
                     id = id,
                     installLog = installLog,
@@ -2918,6 +3054,14 @@ internal fun writeVerifiedPartsToSession(
                     maxTotalBytes = maxTotalBytes
                 )
                 fsync(output)
+            }
+            if (verifyingInput != null) {
+                // Enforce cryptographic TOCTOU check BEFORE PackageInstaller.Session.commit
+                verifyingInput.verifyMatchesOrThrow(
+                    expectedSha256Raw = expectedSha256!!,
+                    expectedSizeBytes = partSize,
+                    partName = safePartName
+                )
             }
         }
     }

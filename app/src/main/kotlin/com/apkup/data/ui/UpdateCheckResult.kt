@@ -186,6 +186,7 @@ internal fun matchesSignature(appSignatures: List<String>?, installedSignature: 
 
 internal fun isCompatibleFormFactor(capabilities: List<String>?, isAndroidTv: Boolean = false): Boolean {
     if (capabilities?.contains("wear_standalone") == true) return false
+    if (capabilities?.contains("automotive_standalone") == true) return false
     return if (isAndroidTv) {
         capabilities?.contains("leanback_standalone") == true || capabilities?.contains("leanback") == true
     } else {

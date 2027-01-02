@@ -289,4 +289,54 @@ class UpdatesWidgetProviderTest {
         )
         assertEquals(1, countVisibleWidgetUpdates(snapshot, prefs))
     }
+
+    @Test
+    fun `widget layout, provider metadata, and night outline color satisfy 4c758abe accessibility requirements`() {
+        val candidates = listOf(java.io.File("app"), java.io.File("."))
+        val appDir = candidates.firstOrNull { java.io.File(it, "src/main/res/layout/widget_updates.xml").isFile }
+            ?: error("Could not locate app/ directory")
+
+        val layoutXml = java.io.File(appDir, "src/main/res/layout/widget_updates.xml").readText(Charsets.UTF_8)
+        assertTrue(
+            "widget_updates.xml header container must stack vertically",
+            layoutXml.contains("""android:gravity="start|center_vertical"""") &&
+                layoutXml.contains("""android:orientation="vertical"""")
+        )
+        assertTrue(
+            "widget_updates.xml preview badge must use layout_marginTop=2dp",
+            layoutXml.contains("""android:layout_marginTop="2dp"""")
+        )
+        assertEquals(
+            "Only widget_open_area should declare accessibilityLiveRegion=polite (not widget_status_title)",
+            1,
+            Regex("""android:accessibilityLiveRegion="polite"""").findAll(layoutXml).count()
+        )
+        val lastCheckedIdx = layoutXml.indexOf("""android:id="@+id/widget_last_checked"""")
+        assertTrue("Expected widget_last_checked in widget_updates.xml", lastCheckedIdx >= 0)
+        val lastCheckedTag = layoutXml.substring(lastCheckedIdx, layoutXml.indexOf("/>", lastCheckedIdx))
+        assertTrue("widget_last_checked must clamp to maxLines=1", lastCheckedTag.contains("""android:maxLines="1""""))
+
+        val infoXml = java.io.File(appDir, "src/main/res/xml/updates_widget_info.xml").readText(Charsets.UTF_8)
+        assertTrue("minWidth must be 200dp", infoXml.contains("""android:minWidth="200dp""""))
+        assertTrue("minResizeWidth must be 200dp", infoXml.contains("""android:minResizeWidth="200dp""""))
+        assertTrue("minHeight must be 192dp", infoXml.contains("""android:minHeight="192dp""""))
+        assertTrue("minResizeHeight must be 192dp", infoXml.contains("""android:minResizeHeight="192dp""""))
+
+        val nightColorsXml = java.io.File(appDir, "src/main/res/values-night/colors.xml").readText(Charsets.UTF_8)
+        val colorRegex = Regex("""<color\s+name="([^"]+)">\s*#([0-9A-Fa-f]{6})\s*</color>""")
+        val colors = colorRegex.findAll(nightColorsXml).associate { it.groupValues[1] to it.groupValues[2].toLong(16).toInt() }
+        val outline = requireNotNull(colors["widget_outline"]) { "Missing night widget_outline" }
+        val primaryContainer = requireNotNull(colors["widget_primary_container"]) { "Missing night widget_primary_container" }
+        fun luminance(rgb: Int): Double {
+            fun ch(c: Int): Double {
+                val s = (c and 0xFF) / 255.0
+                return if (s <= 0.04045) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * ch(rgb ushr 16) + 0.7152 * ch(rgb ushr 8) + 0.0722 * ch(rgb)
+        }
+        val l1 = luminance(outline)
+        val l2 = luminance(primaryContainer)
+        val ratio = (maxOf(l1, l2) + 0.05) / (minOf(l1, l2) + 0.05)
+        assertTrue("Night widget_outline vs widget_primary_container contrast ($ratio) must be >= 3.5:1", ratio >= 3.5)
+    }
 }

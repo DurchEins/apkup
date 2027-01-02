@@ -751,18 +751,16 @@ class Wave5InstallerHardeningTest {
             coordinator.enqueue(firstUpdate)
             // Enqueue followUp concurrently right around drainActiveQueue exit window.
             val enqueuer = launch(Dispatchers.Default) {
-                while (!installedIds.contains(firstId)) {
-                    delay(1)
+                com.apkup.testutil.awaitCondition(timeoutMs = 5_000L, stepDelayMs = 1L) {
+                    installedIds.contains(firstId)
                 }
                 coordinator.enqueue(followUpUpdate)
             }
             enqueuer.join()
 
             try {
-                withTimeout(15_000L) {
-                    while (!installedIds.contains(followUpId) || coordinator.activeTasksFlow.value.isNotEmpty()) {
-                        delay(10)
-                    }
+                com.apkup.testutil.awaitCondition(timeoutMs = 15_000L) {
+                    installedIds.contains(followUpId) && coordinator.activeTasksFlow.value.isEmpty()
                 }
             } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
                 throw AssertionError(
@@ -854,10 +852,8 @@ class Wave5InstallerHardeningTest {
         )
 
         coordinator.enqueue(cachedUpdate)
-        withTimeout(5_000L) {
-            while (coordinator.activeTasksFlow.value.isNotEmpty() || installedPackages.isEmpty()) {
-                delay(15)
-            }
+        com.apkup.testutil.awaitCondition(timeoutMs = 5_000L) {
+            coordinator.activeTasksFlow.value.isEmpty() && installedPackages.isNotEmpty()
         }
 
         assertEquals(0, networkCalls.get())
@@ -919,10 +915,8 @@ class Wave5InstallerHardeningTest {
 
         coordinator.enqueue(uncachedUpdate)
         val status = statusDeferred.await()
-        withTimeout(5_000L) {
-            while (coordinator.activeTasksFlow.value.isNotEmpty()) {
-                delay(15)
-            }
+        com.apkup.testutil.awaitCondition(timeoutMs = 5_000L) {
+            coordinator.activeTasksFlow.value.isEmpty()
         }
 
         assertEquals(0, networkCalls.get())
@@ -1047,12 +1041,10 @@ class Wave5InstallerHardeningTest {
 
         // Enqueue while worker is held: even with a valid .ready cache, isQueued must stay true and isInstalling false.
         coordinator.enqueue(cachedUpdate)
-        withTimeout(3_000L) {
-            while (!vm.state().value.updates().first { it.packageName == cachedUpdate.packageName }.isQueued) {
-                delay(10)
-            }
+        com.apkup.testutil.awaitCondition(timeoutMs = 3_000L) {
+            vm.state().value.updates().first { it.packageName == cachedUpdate.packageName }.isQueued
         }
-        delay(100)
+        kotlinx.coroutines.yield()
         val queuedUiItem = vm.state().value.updates().first { it.packageName == cachedUpdate.packageName }
         assertTrue("Task must remain queued until executeDownloadAndInstall starts", queuedUiItem.isQueued)
         assertFalse("UpdatesViewModel must not show isInstalling = true while task is still queued", queuedUiItem.isInstalling)
@@ -1062,10 +1054,8 @@ class Wave5InstallerHardeningTest {
             coordinator.executeDownloadAndInstall(cachedUpdate)
         }
         withTimeout(5_000L) { installStarted.await() }
-        withTimeout(3_000L) {
-            while (!vm.state().value.updates().first { it.packageName == cachedUpdate.packageName }.isInstalling) {
-                delay(10)
-            }
+        com.apkup.testutil.awaitCondition(timeoutMs = 3_000L) {
+            vm.state().value.updates().first { it.packageName == cachedUpdate.packageName }.isInstalling
         }
         val activeUiItem = vm.state().value.updates().first { it.packageName == cachedUpdate.packageName }
         assertTrue("UpdatesViewModel must set isInstalling = true once executeDownloadAndInstall starts", activeUiItem.isInstalling)
@@ -1628,7 +1618,7 @@ class Wave5InstallerHardeningTest {
                     if (coordinator.activeTasksFlow.value.values.any { it.isWaitingForInstall }) {
                         sawWaitingState.set(true)
                     }
-                    delay(20)
+                    kotlinx.coroutines.yield()
                     true
                 } finally {
                     activeInstalls.decrementAndGet()
@@ -1675,11 +1665,8 @@ class Wave5InstallerHardeningTest {
 
         // Wait until first installation starts, then wait until remaining downloads finish and enter waiting state
         withTimeout(5_000L) { firstInstallStarted.await() }
-        val waitDeadline = System.currentTimeMillis() + 5_000L
-        while (coordinator.activeTasksFlow.value.values.count { it.isWaitingForInstall } < 4 &&
-            System.currentTimeMillis() < waitDeadline
-        ) {
-            delay(20)
+        com.apkup.testutil.awaitCondition(timeoutMs = 5_000L) {
+            coordinator.activeTasksFlow.value.values.count { it.isWaitingForInstall } >= 4
         }
         assertEquals(
             "Exactly 1 app should be actively installing while remaining 4 wait",
@@ -1717,9 +1704,8 @@ class Wave5InstallerHardeningTest {
 
         // Release install #1 and wait for the rest of the batch to finish in taskOrder
         releaseFirstInstall.complete(Unit)
-        val doneDeadline = System.currentTimeMillis() + 5_000L
-        while (coordinator.activeTasksFlow.value.isNotEmpty() && System.currentTimeMillis() < doneDeadline) {
-            delay(20)
+        com.apkup.testutil.awaitCondition(timeoutMs = 5_000L) {
+            coordinator.activeTasksFlow.value.isEmpty()
         }
 
         assertTrue("All batch tasks should complete cleanly", coordinator.activeTasksFlow.value.isEmpty())
@@ -1733,10 +1719,11 @@ class Wave5InstallerHardeningTest {
     }
 
     @Test
-    fun `SessionInstaller starts timeout only after acquiring installMutex`() = runBlocking {
+    fun `SessionInstaller starts timeout only after acquiring installMutex`() = kotlinx.coroutines.test.runTest {
         val prefs = Prefs(InMemoryPrefsBackend())
         val installLog = InstallLog()
         val firstAcquired = CompletableDeferred<Unit>()
+        val secondQueuedOnMutex = CompletableDeferred<Unit>()
         val installer = SessionInstaller(
             context = null,
             installLog = installLog,
@@ -1746,11 +1733,12 @@ class Wave5InstallerHardeningTest {
                 when (id) {
                     1 -> {
                         firstAcquired.complete(Unit)
+                        secondQueuedOnMutex.await()
                         delay(160L)
                         true
                     }
                     2 -> {
-                        // Waited ~160ms for lock, then runs 140ms (total > 220ms, own session < 220ms)
+                        // Waited 160ms virtual time for lock, then runs 140ms (total 300ms > 220ms, own session < 220ms)
                         delay(140L)
                         true
                     }
@@ -1764,9 +1752,12 @@ class Wave5InstallerHardeningTest {
         )
 
         val part = { listOf(InstallPart("base.apk", 3L) { ByteArrayInputStream("APK".toByteArray()) }) }
-        val job1 = async(Dispatchers.IO) { installer.installParts(1, "com.example.one", part()) }
-        withTimeout(2_000L) { firstAcquired.await() }
-        val job2 = async(Dispatchers.IO) { installer.installParts(2, "com.example.two", part()) }
+        val job1 = async { installer.installParts(1, "com.example.one", part()) }
+        firstAcquired.await()
+        val job2 = async(start = CoroutineStart.UNDISPATCHED) {
+            installer.installParts(2, "com.example.two", part())
+        }
+        secondQueuedOnMutex.complete(Unit)
 
         assertTrue("First install should succeed within timeout", job1.await())
         assertTrue("Queued second install must not burn timeout while waiting for installMutex", job2.await())
@@ -2046,11 +2037,8 @@ class Wave5InstallerHardeningTest {
         coordinator.enqueueBatch(batch)
 
         withTimeout(5_000L) { firstInstallEntered.await() }
-        val waitDeadline = System.currentTimeMillis() + 3_000L
-        while (coordinator.activeTasksFlow.value.values.count { it.isWaitingForInstall } < 2 &&
-            System.currentTimeMillis() < waitDeadline
-        ) {
-            delay(20)
+        com.apkup.testutil.awaitCondition(timeoutMs = 3_000L) {
+            coordinator.activeTasksFlow.value.values.count { it.isWaitingForInstall } >= 2
         }
 
         // Cancel waiting task 912 while 911 is actively installing
@@ -2060,9 +2048,8 @@ class Wave5InstallerHardeningTest {
         assertTrue("Waiting task 913 must remain intact", coordinator.activeTasksFlow.value[913]?.isWaitingForInstall == true)
 
         releaseFirstInstall.complete(Unit)
-        val finishDeadline = System.currentTimeMillis() + 5_000L
-        while (coordinator.activeTasksFlow.value.isNotEmpty() && System.currentTimeMillis() < finishDeadline) {
-            delay(20)
+        com.apkup.testutil.awaitCondition(timeoutMs = 5_000L) {
+            coordinator.activeTasksFlow.value.isEmpty()
         }
 
         assertTrue(coordinator.activeTasksFlow.value.isEmpty())

@@ -232,20 +232,25 @@ class MainViewModel(
 
             val appCtx = context.applicationContext ?: context
             val cacheDir = appCtx.cacheDir ?: File(System.getProperty("java.io.tmpdir") ?: ".", "apkup_cache")
-            val stagingDir = File(cacheDir, "self_update_staging").apply {
-                deleteRecursively()
-                mkdirs()
-            }
+            val stagingDir = File(cacheDir, com.apkup.util.DownloadStorageManager.SELF_UPDATE_STAGING_DIR_NAME)
             val targetFile = File(stagingDir, "self_update.apk")
 
-            _selfUpdateState.value = SelfUpdateState.Downloading(info, 0)
-            var downloadedBytes = 0L
-            val totalBytes = info.apkSize
             var inInstallPhase = false
             var statusCollectorJob: kotlinx.coroutines.Job? = null
             var statusDeferred: CompletableDeferred<AppInstallStatus>? = null
 
+            com.apkup.util.DownloadStorageManager.acquireStagingLease(
+                com.apkup.util.DownloadStorageManager.SELF_UPDATE_STAGING_DIR_NAME
+            )
             try {
+            stagingDir.apply {
+                deleteRecursively()
+                mkdirs()
+            }
+
+            _selfUpdateState.value = SelfUpdateState.Downloading(info, 0)
+            var downloadedBytes = 0L
+            val totalBytes = info.apkSize
             dl.downloadToFileOrThrow(
                 url = info.downloadUrl,
                 targetFile = targetFile,
@@ -341,6 +346,9 @@ class MainViewModel(
             } finally {
                 statusCollectorJob?.cancel()
                 runCatching { stagingDir.deleteRecursively() }
+                com.apkup.util.DownloadStorageManager.releaseStagingLease(
+                    com.apkup.util.DownloadStorageManager.SELF_UPDATE_STAGING_DIR_NAME
+                )
             }
         } finally {
             selfUpdateInstallMutex.unlock()

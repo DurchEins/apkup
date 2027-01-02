@@ -85,6 +85,14 @@ function auditTokens() {
     ['accent-soft-ink', 'accent-soft'],
     ['tertiary-soft-ink', 'tertiary-soft'],
     ['danger', 'danger-soft'],
+    ['danger', 'bg'],
+    ['danger', 'surface-low'],
+    ['tertiary', 'bg'],
+    ['tertiary', 'surface-low'],
+    ['danger-btn-ink', 'danger-btn-bg'],
+    ['danger-btn-ink', 'danger-btn-hover'],
+    ['badge-purple-ink', 'badge-purple-bg'],
+    ['badge-blue-ink', 'badge-blue-bg'],
   ];
 
   // Explicit Wiki search token pairs: text contrast (>= 4.5:1 AA / >= 7.0:1 AAA)
@@ -104,10 +112,12 @@ function auditTokens() {
     { fg: 'accent', bg: 'surface', usage: '.has-search-hits summary/super accent bar on --surface' },
   ];
 
-  // Explicit checklist checkbox non-text contrast pairs (>= 3.0:1 WCAG 1.4.11)
+  // Explicit checklist checkbox & danger button border non-text contrast pairs (>= 3.0:1 WCAG 1.4.11)
   const checklistNonTextPairs = [
     { fg: 'danger', bg: 'bg', usage: '#kao-steps-list .sl-num unchecked checkbox border on --bg' },
     { fg: 'tertiary', bg: 'bg', usage: '#kao-steps-list li.is-done .sl-num checked checkbox border on --bg' },
+    { fg: 'danger-btn-border', bg: 'bg', usage: '.btn-danger / .pill-danger border on --bg' },
+    { fg: 'danger-btn-border', bg: 'surface-low', usage: '.btn-danger / .pill-danger border on --surface-low' },
   ];
 
   for (const [themeName, vars] of Object.entries(themes)) {
@@ -208,6 +218,34 @@ function checkGoogleLockChecklistStyles() {
     errors.push(
       "src/views/GoogleLockPage.astro: Missing :global([data-a11y='true']) #kao-steps-list .sl-num with border-width: 1.5px"
     );
+  }
+
+  // Ensure danger/badge classes use semantic AAA tokens instead of hardcoded hex/rgba text colors
+  const globalCss = readFileSync(join(srcDir, 'styles', 'global.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const changelogRaw = readFileSync(join(srcDir, 'views', 'ChangelogPage.astro'), 'utf8');
+  const changelogCss = (changelogRaw.match(/<style[\s\S]*?<\/style>/g) || []).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  const requiredTokenRules = [
+    { label: 'global.css .pill-danger', source: globalCss, re: /(?:^|\n)\s*\.pill-danger\s*\{([^}]*)\}/, tokens: ['--danger-soft', '--danger'] },
+    { label: 'global.css .btn-danger', source: globalCss, re: /(?:^|\n)\s*\.btn-danger\s*\{([^}]*)\}/, tokens: ['--danger-btn-bg', '--danger-btn-ink'] },
+    { label: 'GoogleLockPage.astro .kao-td-bad', source: css, re: /(?:^|\n)\s*\.kao-td-bad\s*\{([^}]*)\}/, tokens: ['--danger'] },
+    { label: 'GoogleLockPage.astro .kao-trap-result', source: css, re: /(?:^|\n)\s*\.kao-trap-result\s*\{([^}]*)\}/, tokens: ['--danger'] },
+    { label: 'GoogleLockPage.astro .kao-checker-result', source: css, re: /(?:^|\n)\s*\.kao-checker-result\s*\{([^}]*)\}/, tokens: ['--danger'] },
+    { label: 'GoogleLockPage.astro .kao-quick-jump', source: css, re: /(?:^|\n)\s*\.kao-quick-jump\s*\{([^}]*)\}/, tokens: ['--danger-btn-bg', '--danger-btn-ink'] },
+    { label: 'ChangelogPage.astro .pill-purple', source: changelogCss, re: /(?:^|\n)\s*\.pill-purple\s*\{([^}]*)\}/, tokens: ['--badge-purple-bg', '--badge-purple-ink'] },
+    { label: 'ChangelogPage.astro .pill-blue', source: changelogCss, re: /(?:^|\n)\s*\.pill-blue\s*\{([^}]*)\}/, tokens: ['--badge-blue-bg', '--badge-blue-ink'] },
+  ];
+  for (const rule of requiredTokenRules) {
+    const m = rule.source.match(rule.re);
+    if (!m) {
+      errors.push(`${rule.label}: Missing CSS rule`);
+      continue;
+    }
+    for (const tok of rule.tokens) {
+      if (!m[1].includes(`var(${tok})`)) {
+        errors.push(`${rule.label}: Must reference var(${tok}) for WCAG AAA high-contrast support`);
+      }
+    }
   }
 }
 

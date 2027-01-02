@@ -4400,4 +4400,210 @@ class GitHubGitLabTest {
             assertTrue(result.updates.isEmpty())
         }
     }
+
+    // =========================================================================
+    // WAVE 2 REGRESSION TESTS (aab8d149, 82bd9f3c)
+    // =========================================================================
+
+    @Test
+    fun testGitLabExtractBestApkLinkDecodesPercentEncodedFilenamesAndRejectsUnsafeDirectUrlWithoutFallthrough() {
+        val prefs = Prefs(InMemoryPrefsBackend())
+        val mappingManager = RepoMappingManager(context = null, prefs = prefs, gson = gson)
+        val repo = GitLabRepository(
+            context = null,
+            okHttpClient = OkHttpClient(),
+            gson = gson,
+            prefs = prefs,
+            repoMappingManager = mappingManager
+        )
+
+        // 1. %20 encoded spaces in direct_asset_url enable ABI + FOSS flavor detection
+        val encodedLinksRelease = GitLabReleaseDto(
+            tag_name = "v5.0.0",
+            assets = GitLabAssetsDto(
+                count = 3,
+                links = listOf(
+                    GitLabLinkDto(
+                        name = "Download x86",
+                        url = "https://gitlab.com/org/app/releases/download",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/App%20x86_64%20foss.apk"
+                    ),
+                    GitLabLinkDto(
+                        name = "Download arm64 gplay",
+                        url = "https://gitlab.com/org/app/releases/download",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/App%20arm64-v8a%20gplay.apk"
+                    ),
+                    GitLabLinkDto(
+                        name = "Download arm64 foss",
+                        url = "https://gitlab.com/org/app/releases/download",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/App%20arm64-v8a%20foss.apk?inline=false#dl"
+                    )
+                )
+            )
+        )
+        val bestEncoded = repo.extractBestApkLink(
+            release = encodedLinksRelease,
+            expectedHost = "gitlab.com",
+            preferFossFlavor = true,
+            supportedAbis = arrayOf("arm64-v8a")
+        )
+        assertNotNull(bestEncoded)
+        assertEquals("Download arm64 foss", bestEncoded?.name)
+
+        // 2. '+' is preserved literally and invalid '%ZZ' escape does not crash
+        val plusAndInvalidPercentRelease = GitLabReleaseDto(
+            tag_name = "v5.0.1",
+            assets = GitLabAssetsDto(
+                count = 2,
+                links = listOf(
+                    GitLabLinkDto(
+                        name = "Plus APK",
+                        url = "https://gitlab.com/org/app/uploads/App-1.0%2B2+3-arm64-v8a.apk",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/App-1.0%2B2+3-arm64-v8a.apk"
+                    ),
+                    GitLabLinkDto(
+                        name = "Invalid Escape APK",
+                        url = "https://gitlab.com/org/app/uploads/App%ZZ-universal.apk",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/App%ZZ-universal.apk"
+                    )
+                )
+            )
+        )
+        val bestPlus = repo.extractBestApkLink(
+            release = plusAndInvalidPercentRelease,
+            expectedHost = "gitlab.com",
+            assetFilterRegex = """^App-1\.0\+2\+3-arm64-v8a\.apk$""",
+            supportedAbis = arrayOf("arm64-v8a")
+        )
+        assertNotNull(bestPlus)
+        assertEquals("Plus APK", bestPlus?.name)
+
+        // Malformed %ZZ escape does not crash Rfc3986Decoder and is cleanly rejected by URI validation
+        assertEquals("App%ZZ-universal.apk", Rfc3986Decoder.decodeFileName("App%ZZ-universal.apk"))
+        val bestInvalidEscape = repo.extractBestApkLink(
+            release = plusAndInvalidPercentRelease,
+            expectedHost = "gitlab.com",
+            requiredSubstring = "App%ZZ",
+            supportedAbis = arrayOf("arm64-v8a")
+        )
+        assertNull("Malformed %ZZ URI must be cleanly rejected without crashing", bestInvalidEscape)
+
+        // 3. Rejected direct_asset_url (%2F or %00) MUST reject link even when safeUrl or safeName looks valid
+        val unsafeDirectUrlRelease = GitLabReleaseDto(
+            tag_name = "v5.0.2",
+            assets = GitLabAssetsDto(
+                count = 3,
+                links = listOf(
+                    GitLabLinkDto(
+                        name = "app-arm64-v8a.apk",
+                        url = "https://gitlab.com/org/app/uploads/good-arm64-v8a.apk",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/foo%2Fbar-arm64-v8a.apk"
+                    ),
+                    GitLabLinkDto(
+                        name = "Download Nul",
+                        url = "https://gitlab.com/org/app/uploads/good-arm64-v8a.apk",
+                        direct_asset_url = "https://gitlab.com/org/app/uploads/app%00-arm64-v8a.apk"
+                    ),
+                    // Valid non-.apk redirect segment "download" in direct_asset_url still falls through to url filename
+                    GitLabLinkDto(
+                        name = "Download Universal",
+                        url = "https://gitlab.com/org/app/uploads/App%20universal.apk",
+                        direct_asset_url = "https://gitlab.com/org/app/releases/download"
+                    )
+                )
+            )
+        )
+        val safeSelected = repo.extractBestApkLink(
+            release = unsafeDirectUrlRelease,
+            expectedHost = "gitlab.com",
+            supportedAbis = arrayOf("arm64-v8a")
+        )
+        assertNotNull(safeSelected)
+        assertEquals("Download Universal", safeSelected?.name)
+
+        // 4. Markdown fallback decodes %20 for ABI matching and drops %2F / %00 links
+        val encodedMarkdownRelease = GitLabReleaseDto(
+            tag_name = "v5.0.3",
+            description = """
+                - [slash](https://gitlab.com/org/app/uploads/foo%2Fbar-arm64-v8a.apk)
+                - [nul](https://gitlab.com/org/app/uploads/app%00-arm64-v8a.apk)
+                - [good](https://gitlab.com/org/app/uploads/My%20App%20arm64-v8a%20foss.apk)
+                - [x86](https://gitlab.com/org/app/uploads/My%20App%20x86_64.apk)
+            """.trimIndent(),
+            assets = GitLabAssetsDto(count = 0, links = emptyList())
+        )
+        val bestMarkdown = repo.extractBestApkLink(
+            release = encodedMarkdownRelease,
+            expectedHost = "gitlab.com",
+            preferFossFlavor = true,
+            supportedAbis = arrayOf("arm64-v8a")
+        )
+        assertNotNull(bestMarkdown)
+        assertEquals("My App arm64-v8a foss.apk", bestMarkdown?.name)
+        assertEquals(
+            "https://gitlab.com/org/app/uploads/My%20App%20arm64-v8a%20foss.apk",
+            bestMarkdown?.direct_asset_url
+        )
+    }
+
+    @Test
+    fun testReleaseAssetFilterRejectsRiscv64AndMipsOnArmAndX86AcceptsOnRiscv64AndAvoidsMipsisFalsePositive() {
+        fun asset(name: String) = GitHubAssetDto(
+            name = name,
+            browser_download_url = "https://github.com/org/repo/releases/download/v1.0/$name",
+            size = 16_000
+        )
+
+        val rareAbiApks = listOf(
+            "app-riscv64.apk",
+            "app-riscv-64.apk",
+            "app-riscv_64.apk",
+            "app-mips.apk",
+            "app-mipsel.apk",
+            "app-mips64.apk",
+            "app-mips64el.apk"
+        )
+
+        // Rejected when alone on arm64-v8a and x86_64; universal wins if also present
+        for (apkName in rareAbiApks) {
+            assertNull(
+                "Expected '$apkName' to be rejected on arm64-v8a",
+                ReleaseAssetFilter.findBestApk(listOf(asset(apkName)), { it.name }, supportedAbis = arrayOf("arm64-v8a"))
+            )
+            assertNull(
+                "Expected '$apkName' to be rejected on x86_64",
+                ReleaseAssetFilter.findBestApk(listOf(asset(apkName)), { it.name }, supportedAbis = arrayOf("x86_64"))
+            )
+            assertEquals(
+                "app-universal.apk",
+                ReleaseAssetFilter.findBestApk(
+                    listOf(asset(apkName), asset("app-universal.apk")),
+                    { it.name },
+                    supportedAbis = arrayOf("arm64-v8a")
+                )?.name
+            )
+        }
+
+        // Positive match on riscv64 device beats universal
+        for (riscvName in listOf("app-riscv64.apk", "app-riscv-64.apk", "app-riscv_64.apk")) {
+            assertEquals(
+                riscvName,
+                ReleaseAssetFilter.findBestApk(
+                    listOf(asset("app-universal.apk"), asset(riscvName)),
+                    { it.name },
+                    supportedAbis = arrayOf("riscv64")
+                )?.name
+            )
+        }
+
+        // False-positive guard: "mipsis-1.0.apk" must NOT be mistaken for mips ABI
+        assertEquals(
+            "mipsis-1.0.apk",
+            ReleaseAssetFilter.findBestApk(
+                listOf(asset("mipsis-1.0.apk")),
+                { it.name },
+                supportedAbis = arrayOf("arm64-v8a")
+            )?.name
+        )
+    }
 }

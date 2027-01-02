@@ -27,12 +27,16 @@ class NotificationInstallAllReceiverTest {
 
         assertTrue(cancelled)
         assertEquals(42, NotificationInstallAllReceiver.UPDATE_NOTIFICATION_ID)
-        assertEquals("NotificationInstallAll", capturedName)
+        assertEquals(ShizukuAutoUpdateWorker.WORK_NAME, capturedName)
         assertEquals(ExistingWorkPolicy.REPLACE, capturedPolicy)
         assertNotNull(capturedRequest)
         assertTrue(
             "Request must carry KEY_FORCE_IMMEDIATE = true",
             capturedRequest!!.workSpec.input.getBoolean(ShizukuAutoUpdateWorker.KEY_FORCE_IMMEDIATE, false)
+        )
+        assertEquals(
+            false,
+            capturedRequest!!.workSpec.input.getBoolean(ShizukuAutoUpdateWorker.KEY_FROM_AUTOMATION, true)
         )
     }
 

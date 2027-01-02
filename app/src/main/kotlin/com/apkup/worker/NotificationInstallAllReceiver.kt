@@ -5,9 +5,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
-import androidx.work.workDataOf
 
 class NotificationInstallAllReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -27,20 +26,20 @@ class NotificationInstallAllReceiver : BroadcastReceiver() {
 
     companion object {
         internal const val UPDATE_NOTIFICATION_ID = 42
-        internal const val UNIQUE_WORK_NAME = "NotificationInstallAll"
+        internal const val UNIQUE_WORK_NAME = ShizukuAutoUpdateWorker.WORK_NAME
 
-        internal fun buildImmediateAutoUpdateRequest() =
-            OneTimeWorkRequestBuilder<ShizukuAutoUpdateWorker>()
-                .setInputData(workDataOf(ShizukuAutoUpdateWorker.KEY_FORCE_IMMEDIATE to true))
-                .build()
+        internal fun buildImmediateAutoUpdateRequest(): OneTimeWorkRequest =
+            ShizukuAutoUpdateWorker.buildImmediateAutoUpdateRequest(fromAutomation = false)
 
         internal fun handleInstallAllBroadcast(
             cancelNotification: () -> Unit,
-            enqueueWork: (String, ExistingWorkPolicy, androidx.work.OneTimeWorkRequest) -> Unit
+            enqueueWork: (String, ExistingWorkPolicy, OneTimeWorkRequest) -> Unit
         ) {
             runCatching { cancelNotification() }
-            val request = buildImmediateAutoUpdateRequest()
-            enqueueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+            ShizukuAutoUpdateWorker.enqueueImmediate(
+                fromAutomation = false,
+                enqueueUnique = enqueueWork
+            )
         }
     }
 }

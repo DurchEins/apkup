@@ -375,6 +375,46 @@ class SessionInstallerBalTest {
             ),
             fallbackAppInfoCalls
         )
+
+        // 4. Explicit preferredChannelId opens channel settings when app notifications are allowed
+        val explicitChannelCalls = mutableListOf<Triple<String, String, String?>>()
+        assertTrue(
+            SessionInstaller.openNotificationSettingsWithStarter(
+                context = fakeCtx,
+                channelBlockStateOverride = { SessionInstaller.NotificationBlockState.ALLOWED },
+                preferredChannelId = SessionInstaller.CONFIRM_NOTIFICATION_CHANNEL_ID
+            ) { _, action, pkg, channelId ->
+                explicitChannelCalls += Triple(action, pkg, channelId)
+            }
+        )
+        assertEquals(
+            listOf(
+                Triple(
+                    Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS,
+                    "com.apkup",
+                    SessionInstaller.CONFIRM_NOTIFICATION_CHANNEL_ID
+                )
+            ),
+            explicitChannelCalls
+        )
+
+        // 5. Explicit preferredChannelId skips channel settings when app notifications are globally disabled
+        val appDisabledExplicitCalls = mutableListOf<Triple<String, String, String?>>()
+        assertTrue(
+            SessionInstaller.openNotificationSettingsWithStarter(
+                context = fakeCtx,
+                channelBlockStateOverride = { SessionInstaller.NotificationBlockState.APP_NOTIFICATIONS_DISABLED },
+                preferredChannelId = SessionInstaller.CONFIRM_NOTIFICATION_CHANNEL_ID
+            ) { _, action, pkg, channelId ->
+                appDisabledExplicitCalls += Triple(action, pkg, channelId)
+            }
+        )
+        assertEquals(
+            listOf(
+                Triple(Settings.ACTION_APP_NOTIFICATION_SETTINGS, "com.apkup", null)
+            ),
+            appDisabledExplicitCalls
+        )
     }
 
     @Test

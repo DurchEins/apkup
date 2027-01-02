@@ -523,6 +523,78 @@ class SessionInstallerPlayOriginGuardTest {
     }
 
     @Test
+    fun `executeRollbackInstall returns immediately on ShizukuPmFailureException without falling back to PackageInstaller`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            useShizukuInstaller.put(true)
+            recordOriginalInstallOriginIfAbsent("org.foss.app", InstallOrigin.FDROID)
+        }
+        val standardInstallerCalls = AtomicInteger(0)
+        val shizuku = FakeShizukuBridge(ready = true) {
+            throw com.apkup.util.ShizukuPmFailureException(
+                reason = InstallFailureReason.VERSION_DOWNGRADE,
+                message = "Failure [INSTALL_FAILED_VERSION_DOWNGRADE]"
+            )
+        }
+        val installer = SessionInstaller(
+            context = null,
+            installLog = InstallLog(),
+            prefs = prefs,
+            shizukuBridgeOverride = shizuku,
+            packageInstallerFallbackOverride = { _, _, _ ->
+                standardInstallerCalls.incrementAndGet()
+                true
+            },
+            deviceSdkIntOverride = 35,
+            targetSdkResolverOverride = { 35 }
+        ).also { installersToClose += it }
+
+        val backupApk = writeBackupApk("base.apk")
+        val rollback = installer.executeRollbackInstall(
+            packageName = "org.foss.app",
+            backupTarget = backupApk
+        )
+
+        assertFalse("Shizuku pm failure must terminate rollback immediately", rollback.success)
+        assertFalse(rollback.usedRoot)
+        assertEquals(com.apkup.util.RollbackFailureReason.DOWNGRADE_BLOCKED, rollback.failureReason)
+        assertTrue(rollback.details.contains("INSTALL_FAILED_VERSION_DOWNGRADE"))
+        assertEquals("PackageInstaller must NOT be called after ShizukuPmFailureException", 0, standardInstallerCalls.get())
+    }
+
+    @Test
+    fun `executeRollbackInstall still falls back to PackageInstaller on non-terminal Shizuku RuntimeException for non-Play app`() = runBlocking {
+        val prefs = Prefs(InMemoryPrefsBackend()).apply {
+            useShizukuInstaller.put(true)
+            recordOriginalInstallOriginIfAbsent("org.foss.app", InstallOrigin.FDROID)
+        }
+        val standardInstallerCalls = AtomicInteger(0)
+        val shizuku = FakeShizukuBridge(ready = true) {
+            throw RuntimeException("Shizuku binder disconnected")
+        }
+        val installer = SessionInstaller(
+            context = null,
+            installLog = InstallLog(),
+            prefs = prefs,
+            shizukuBridgeOverride = shizuku,
+            packageInstallerFallbackOverride = { _, _, _ ->
+                standardInstallerCalls.incrementAndGet()
+                true
+            },
+            deviceSdkIntOverride = 35,
+            targetSdkResolverOverride = { 35 }
+        ).also { installersToClose += it }
+
+        val backupApk = writeBackupApk("base.apk")
+        val rollback = installer.executeRollbackInstall(
+            packageName = "org.foss.app",
+            backupTarget = backupApk
+        )
+
+        assertTrue("Non-terminal Shizuku exception should fall back for non-Play app", rollback.success)
+        assertEquals(1, standardInstallerCalls.get())
+    }
+
+    @Test
     fun `DownloadCoordinator blocks Play Store fallback by default and forwards bypassPairipGuard as allowPlayOriginFallback`() = runBlocking {
         val baseDir = tempFolder.newFolder("coord_play_origin_base")
         val cacheDir = tempFolder.newFolder("coord_play_origin_cache")

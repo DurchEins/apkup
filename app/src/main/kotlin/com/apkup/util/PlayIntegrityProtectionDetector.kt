@@ -30,6 +30,13 @@ object PlayIntegrityProtectionDetector {
         val splitDirsHash: Int
     )
 
+    internal data class InstallSourceSnapshot(
+        val installingPackageName: String? = null,
+        val updateOwnerPackageName: String? = null,
+        val initiatingPackageName: String? = null,
+        val originatingPackageName: String? = null
+    )
+
     private val cacheLock = Any()
     private val installedPairipCache = object : LinkedHashMap<InstalledPairipCacheKey, Boolean>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<InstalledPairipCacheKey, Boolean>?): Boolean {
@@ -45,6 +52,11 @@ object PlayIntegrityProtectionDetector {
             installedPairipCache.clear()
         }
     }
+
+    internal fun cachedPairipEntryCountForTest(): Int =
+        synchronized(cacheLock) {
+            installedPairipCache.size
+        }
 
     private fun isPathSep(c: Char): Boolean = c == '/' || c == '\\'
 
@@ -183,18 +195,50 @@ object PlayIntegrityProtectionDetector {
      * Returns `true` if [packageName] currently reports Google Play (`com.android.vending`) as its
      * installer/update owner or was originally recorded as a Play Store app in [prefs].
      */
-    fun isPlayStoreOriginApp(context: Context, prefs: Prefs, packageName: String): Boolean {
+    fun isPlayStoreOriginApp(context: Context, prefs: Prefs, packageName: String): Boolean =
+        isPlayStoreOriginApp(
+            context = context,
+            prefs = prefs,
+            packageName = packageName,
+            sdkInt = Build.VERSION.SDK_INT
+        )
+
+    internal fun isPlayStoreOriginApp(
+        context: Context,
+        prefs: Prefs,
+        packageName: String,
+        sdkInt: Int = Build.VERSION.SDK_INT,
+        installSourceProvider: ((String) -> InstallSourceSnapshot?)? = null
+    ): Boolean {
         val cleanPkg = packageName.trim()
         if (!ApkIntegrityVerifier.isValidPackageName(cleanPkg)) return false
 
         val liveIsPlay = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val info = context.packageManager.getInstallSourceInfo(cleanPkg)
-                info.installingPackageName == PLAY_STORE_PACKAGE ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-                        info.updateOwnerPackageName == PLAY_STORE_PACKAGE) ||
-                    info.initiatingPackageName == PLAY_STORE_PACKAGE ||
-                    info.originatingPackageName == PLAY_STORE_PACKAGE
+            if (sdkInt >= Build.VERSION_CODES.R) {
+                val snapshot = if (installSourceProvider != null) {
+                    installSourceProvider(cleanPkg)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val info = context.packageManager.getInstallSourceInfo(cleanPkg)
+                    InstallSourceSnapshot(
+                        installingPackageName = info.installingPackageName,
+                        updateOwnerPackageName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            info.updateOwnerPackageName
+                        } else {
+                            null
+                        },
+                        initiatingPackageName = info.initiatingPackageName,
+                        originatingPackageName = info.originatingPackageName
+                    )
+                } else {
+                    null
+                }
+                snapshot != null && (
+                    snapshot.installingPackageName == PLAY_STORE_PACKAGE ||
+                        (sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                            snapshot.updateOwnerPackageName == PLAY_STORE_PACKAGE) ||
+                        snapshot.initiatingPackageName == PLAY_STORE_PACKAGE ||
+                        snapshot.originatingPackageName == PLAY_STORE_PACKAGE
+                    )
             } else {
                 @Suppress("DEPRECATION")
                 context.packageManager.getInstallerPackageName(cleanPkg) == PLAY_STORE_PACKAGE

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.PushPin
@@ -143,26 +144,15 @@ fun SourcePriorityAndHealthBottomSheet(
                 } else null
             )
 
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val tabs = listOf(
+            ApkUpAdaptiveSingleChoiceSelector(
+                options = listOf(
                     stringResource(R.string.settings_source_tab_priority),
                     stringResource(R.string.settings_source_tab_health)
-                )
-                tabs.forEachIndexed { idx, label ->
-                    SegmentedButton(
-                        selected = selectedTab == idx,
-                        onClick = { selectedTab = idx },
-                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabs.size),
-                        icon = {}
-                    ) {
-                        Text(
-                            text = label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
+                ),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             if (selectedTab == 0) {
                 SourcePriorityTabContent(
@@ -493,6 +483,17 @@ fun PinAppSourceBottomSheet(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
+                },
+                trailingAction = {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.a11y_close_action)
+                        )
+                    }
                 }
             )
 
@@ -690,7 +691,18 @@ fun SourceHealthBottomSheet(
             ModalSheetHeader(
                 title = stringResource(R.string.settings_source_health_title),
                 titleFontWeight = FontWeight.SemiBold,
-                titleColor = MaterialTheme.colorScheme.onSurface
+                titleColor = MaterialTheme.colorScheme.onSurface,
+                trailingAction = {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.a11y_close_action)
+                        )
+                    }
+                }
             )
             SourceHealthTabContent()
             Spacer(modifier = Modifier.height(4.dp))
@@ -875,19 +887,16 @@ fun PreReleaseBottomSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberExpandedModalSheetState()
-    val isAccessibleSheet = ApkUpTheme.isAccessibleUi
     ApkUpModalBottomSheet(
         onDismissRequest = onDismiss,
         paneTitle = stringResource(R.string.prerelease_sheet_title),
         sheetState = sheetState,
-        dragHandle = if (isAccessibleSheet) null else {
-            { androidx.compose.material3.BottomSheetDefaults.DragHandle() }
-        },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
@@ -897,7 +906,18 @@ fun PreReleaseBottomSheet(
                 title = stringResource(R.string.prerelease_sheet_title),
                 subtitle = stringResource(R.string.prerelease_sheet_desc),
                 titleFontWeight = FontWeight.SemiBold,
-                titleColor = MaterialTheme.colorScheme.onSurface
+                titleColor = MaterialTheme.colorScheme.onSurface,
+                trailingAction = {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.a11y_close_action)
+                        )
+                    }
+                }
             )
 
             Surface(
@@ -1027,6 +1047,7 @@ fun UpdateWindowBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
@@ -1036,7 +1057,18 @@ fun UpdateWindowBottomSheet(
                 title = stringResource(R.string.settings_update_window_title),
                 subtitle = stringResource(R.string.settings_update_window_desc),
                 titleFontWeight = FontWeight.SemiBold,
-                titleColor = MaterialTheme.colorScheme.onSurface
+                titleColor = MaterialTheme.colorScheme.onSurface,
+                trailingAction = {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.a11y_close_action)
+                        )
+                    }
+                }
             )
 
             Surface(
@@ -1068,62 +1100,74 @@ fun UpdateWindowBottomSheet(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val modes = listOf(
-                    com.apkup.data.ui.UpdateWindowMode.QUIET_PAUSE to stringResource(R.string.settings_update_window_mode_quiet),
-                    com.apkup.data.ui.UpdateWindowMode.ALLOW_ONLY to stringResource(R.string.settings_update_window_mode_allow)
-                )
-                modes.forEach { (mKey, mLabel) ->
-                    val selected = mode == mKey
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (selected && enabled) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .selectable(
-                                selected = selected,
-                                enabled = enabled,
-                                role = Role.RadioButton
-                            ) { onModeChanged(mKey) }
+            val isLargeFont = ApkUpTheme.isLargeFontScale
+            val modes = listOf(
+                com.apkup.data.ui.UpdateWindowMode.QUIET_PAUSE to stringResource(R.string.settings_update_window_mode_quiet),
+                com.apkup.data.ui.UpdateWindowMode.ALLOW_ONLY to stringResource(R.string.settings_update_window_mode_allow)
+            )
+            val renderModeOption: @Composable (Pair<String, String>, Modifier) -> Unit = { (mKey, mLabel), itemModifier ->
+                val selected = mode == mKey
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected && enabled) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    modifier = itemModifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .selectable(
+                            selected = selected,
+                            enabled = enabled,
+                            role = Role.RadioButton
+                        ) { onModeChanged(mKey) }
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = mLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = when {
-                                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                    selected -> MaterialTheme.colorScheme.onPrimaryContainer
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = mLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = when {
+                                !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            if (isLargeFont) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    modes.forEach { entry ->
+                        renderModeOption(entry, Modifier.fillMaxWidth())
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    modes.forEach { entry ->
+                        renderModeOption(entry, Modifier.weight(1f))
                     }
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val startFormatted = com.apkup.data.ui.UpdateWindowEvaluator.formatMinutesOfDay(startMinutes)
-                val endFormatted = com.apkup.data.ui.UpdateWindowEvaluator.formatMinutesOfDay(endMinutes)
+            val startFormatted = com.apkup.data.ui.UpdateWindowEvaluator.formatMinutesOfDay(startMinutes)
+            val endFormatted = com.apkup.data.ui.UpdateWindowEvaluator.formatMinutesOfDay(endMinutes)
+            val renderStartButton: @Composable (Modifier) -> Unit = { btnMod ->
                 OutlinedButton(
                     onClick = {
                         android.app.TimePickerDialog(
@@ -1135,11 +1179,13 @@ fun UpdateWindowBottomSheet(
                         ).show()
                     },
                     enabled = enabled,
-                    modifier = Modifier.weight(1f),
+                    modifier = btnMod.heightIn(min = 48.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text(stringResource(R.string.settings_update_window_from, startFormatted))
                 }
+            }
+            val renderEndButton: @Composable (Modifier) -> Unit = { btnMod ->
                 OutlinedButton(
                     onClick = {
                         android.app.TimePickerDialog(
@@ -1151,10 +1197,27 @@ fun UpdateWindowBottomSheet(
                         ).show()
                     },
                     enabled = enabled,
-                    modifier = Modifier.weight(1f),
+                    modifier = btnMod.heightIn(min = 48.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text(stringResource(R.string.settings_update_window_until, endFormatted))
+                }
+            }
+            if (isLargeFont) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    renderStartButton(Modifier.fillMaxWidth())
+                    renderEndButton(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    renderStartButton(Modifier.weight(1f))
+                    renderEndButton(Modifier.weight(1f))
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -1213,7 +1276,18 @@ fun RollbackSettingsBottomSheet(
             ModalSheetHeader(
                 title = stringResource(R.string.settings_rollback_backups_title),
                 titleFontWeight = FontWeight.SemiBold,
-                titleColor = MaterialTheme.colorScheme.onSurface
+                titleColor = MaterialTheme.colorScheme.onSurface,
+                trailingAction = {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.a11y_close_action)
+                        )
+                    }
+                }
             )
             RollbackSettingsContent(
                 enabled = enabled,
