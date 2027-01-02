@@ -57,6 +57,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.io.File
@@ -103,7 +105,10 @@ internal class ShizukuAutoUpdateRunner(
         private const val TAG = "ShizukuAutoUpdateRunner"
         internal const val DEFAULT_MAX_CHUNK_DURATION_MS = 7L * 60_000L
         internal const val DEFAULT_MAX_PREFETCH_AHEAD = 2
+        private val executionMutex = Mutex()
     }
+
+    private class ForegroundStagingLeaseConflictException : Exception()
 
     private sealed class PreparedAutoUpdate {
         abstract val index: Int
@@ -117,7 +122,15 @@ internal class ShizukuAutoUpdateRunner(
             val readyFiles: List<File>,
             val expectedSha256: String?,
             val verifiedBundle: com.apkup.util.VerifiedApkBundle? = null
-        ) : PreparedAutoUpdate()
+        ) : PreparedAutoUpdate() {
+            private val leaseReleased = AtomicBoolean(false)
+
+            fun releaseLeaseOnce() {
+                if (leaseReleased.compareAndSet(false, true)) {
+                    DownloadStorageManager.releaseStagingLease(effectiveUpdate.id)
+                }
+            }
+        }
 
         data class PairipSkipped(
             override val index: Int,
@@ -177,12 +190,12 @@ internal class ShizukuAutoUpdateRunner(
         updates: List<AppUpdate>,
         forceImmediate: Boolean = false,
         fromAutomation: Boolean = false
-    ): AutoUpdateExecutionSummary {
+    ): AutoUpdateExecutionSummary = executionMutex.withLock {
         val installableUpdates = updates.filterNot {
             it.isWatchedApp() || prefs.isVersionMarkedIncompatible(it.packageName, it.versionCode, it.version)
         }
         if (installableUpdates.isEmpty()) {
-            return AutoUpdateExecutionSummary(
+            return@withLock AutoUpdateExecutionSummary(
                 updatedPackages = emptyList(),
                 manualRequiredPackages = emptyList(),
                 shizukuWasReady = installer.isSilentInstallerReady()
@@ -205,14 +218,17 @@ internal class ShizukuAutoUpdateRunner(
             } else {
                 notification.showUpdateNotification(installableUpdates.size)
             }
-            return AutoUpdateExecutionSummary(
+            return@withLock AutoUpdateExecutionSummary(
                 updatedPackages = emptyList(),
                 manualRequiredPackages = installableUpdates.map { it.packageName },
                 shizukuWasReady = false
             )
         }
 
-        downloader.cleanupOrphanStagingFiles(storageBaseDir)
+        downloader.cleanupOrphanStagingFiles(
+            cacheDir = storageBaseDir,
+            unreadyMinAgeMs = DownloadStorageManager.ABANDONED_TEMP_MAX_AGE_MS
+        )
 
         val updatedAppNames = mutableListOf<String>()
         val manualRequiredAppNames = mutableListOf<String>()
@@ -236,7 +252,14 @@ internal class ShizukuAutoUpdateRunner(
             clockMs = clockMs
         )
 
-        val channel = Channel<PreparedAutoUpdate>(capacity = maxPrefetchAhead.coerceAtLeast(0))
+        val channel = Channel<PreparedAutoUpdate>(
+            capacity = maxPrefetchAhead.coerceAtLeast(0),
+            onUndeliveredElement = { undelivered ->
+                if (undelivered is PreparedAutoUpdate.Ready) {
+                    undelivered.releaseLeaseOnce()
+                }
+            }
+        )
         val stopProducing = AtomicBoolean(false)
 
         coroutineScope {
@@ -246,7 +269,12 @@ internal class ShizukuAutoUpdateRunner(
                         if (stopProducing.get()) break
                         currentCoroutineContext().ensureActive()
                         val prepared = prepareSingleAutoUpdate(index, update)
-                        if (stopProducing.get()) break
+                        if (stopProducing.get()) {
+                            if (prepared is PreparedAutoUpdate.Ready) {
+                                prepared.releaseLeaseOnce()
+                            }
+                            break
+                        }
                         channel.send(prepared)
                     }
                 } finally {
@@ -256,152 +284,159 @@ internal class ShizukuAutoUpdateRunner(
 
             try {
                 for (item in channel) {
-                    if (processedCount > 0 && maxChunkDurationMs > 0L && (clockMs() - startedAtMs) >= maxChunkDurationMs) {
-                        stopProducing.set(true)
-                        producerJob.cancel()
-                        remainingPackagesForContinuation += installableUpdates.drop(item.index).map { it.packageName }
-                        AppJournal.record(
-                            "AutoUpdate",
-                            "Batch chunk time budget reached after ${updatedPackages.size} installed (${remainingPackagesForContinuation.size} remaining); scheduling continuation."
-                        )
-                        break
-                    }
-                    processedCount++
+                    try {
+                        if (processedCount > 0 && maxChunkDurationMs > 0L && (clockMs() - startedAtMs) >= maxChunkDurationMs) {
+                            stopProducing.set(true)
+                            producerJob.cancel()
+                            remainingPackagesForContinuation += installableUpdates.drop(item.index).map { it.packageName }
+                            AppJournal.record(
+                                "AutoUpdate",
+                                "Batch chunk time budget reached after ${updatedPackages.size} installed (${remainingPackagesForContinuation.size} remaining); scheduling continuation."
+                            )
+                            break
+                        }
+                        processedCount++
 
-                    when (item) {
-                        is PreparedAutoUpdate.PairipSkipped -> {
-                            pairipSkippedAppNames += item.appLabel
-                            pairipSkippedPackages += item.update.packageName
-                        }
-                        is PreparedAutoUpdate.ManualRequired -> {
-                            if (item.isCloudflareBlocked) {
-                                cloudflareBlockedAppNames += item.appLabel
+                        when (item) {
+                            is PreparedAutoUpdate.PairipSkipped -> {
+                                pairipSkippedAppNames += item.appLabel
+                                pairipSkippedPackages += item.update.packageName
                             }
-                            manualRequiredAppNames += item.appLabel
-                            manualRequiredPackages += item.update.packageName
-                        }
-                        is PreparedAutoUpdate.Skipped -> Unit
-                        is PreparedAutoUpdate.Ready -> {
-                            val update = item.originalUpdate
-                            val effectiveUpdate = item.effectiveUpdate
-                            val appLabel = item.appLabel
-                            val stagingDir = item.stagingDir
-                            val readyFiles = item.readyFiles
-                            val expectedSha256 = item.expectedSha256
-                            try {
-                                val parts = readyFiles.map { file ->
-                                    val pinned = item.verifiedBundle?.findArtifactFor(file)
-                                    InstallPart(
-                                        name = file.name,
-                                        sizeBytes = pinned?.sizeBytes ?: file.length(),
-                                        expectedSha256 = pinned?.sha256 ?: expectedSha256,
-                                        backingFile = file,
-                                        openStream = { file.inputStream() }
-                                    )
+                            is PreparedAutoUpdate.ManualRequired -> {
+                                if (item.isCloudflareBlocked) {
+                                    cloudflareBlockedAppNames += item.appLabel
                                 }
-                                if (deferMode != AutoUpdateDeferMode.OFF &&
-                                    appInUseSession.isPackageInUse(update.packageName, deferMode)
-                                ) {
-                                    // Keep verified .ready APK in persistent 24h storage so deferred retry installs immediately once closed
-                                    deferredPackages += update.packageName
-                                    AppJournal.record(
-                                        "AutoUpdate",
-                                        "Deferred ${update.packageName} v${update.version}: app is currently in use (mode=$deferMode)"
-                                    )
-                                } else {
-                                    val activeRollbackManager = rollbackBackupManager ?: context?.let { com.apkup.util.RollbackBackupManager(it) }
-                                    if (activeRollbackManager != null && prefs.enableRollbackBackups.get()) {
-                                        val maxBudgetBytes = com.apkup.util.RollbackBackupManager.budgetMbToBytes(
-                                            prefs.rollbackMaxBudgetMb.get()
+                                manualRequiredAppNames += item.appLabel
+                                manualRequiredPackages += item.update.packageName
+                            }
+                            is PreparedAutoUpdate.Skipped -> Unit
+                            is PreparedAutoUpdate.Ready -> {
+                                val update = item.originalUpdate
+                                val effectiveUpdate = item.effectiveUpdate
+                                val appLabel = item.appLabel
+                                val stagingDir = item.stagingDir
+                                val readyFiles = item.readyFiles
+                                val expectedSha256 = item.expectedSha256
+                                try {
+                                    val parts = readyFiles.map { file ->
+                                        val pinned = item.verifiedBundle?.findArtifactFor(file)
+                                        InstallPart(
+                                            name = file.name,
+                                            sizeBytes = pinned?.sizeBytes ?: file.length(),
+                                            expectedSha256 = pinned?.sha256 ?: expectedSha256,
+                                            backingFile = file,
+                                            openStream = { file.inputStream() }
                                         )
-                                        val maxAgeDays = com.apkup.util.RollbackBackupManager.normalizeMaxAgeDays(
-                                            prefs.rollbackMaxAgeDays.get()
-                                        )
-                                        activeRollbackManager
-                                            .backupInstalledPackageBeforeUpdate(
-                                                packageName = update.packageName,
-                                                maxTotalBytes = maxBudgetBytes,
-                                                maxAgeDays = maxAgeDays
-                                            )
                                     }
-                                    prefs.recordOriginalInstallOriginIfAbsent(effectiveUpdate.packageName, effectiveUpdate.installOrigin)
-                                    val silentResult = installer.installPartsSilentlyDetailed(
-                                        id = effectiveUpdate.id,
-                                        packageName = effectiveUpdate.packageName,
-                                        parts = parts,
-                                        verifiedBundle = item.verifiedBundle
-                                    )
-                                    if (silentResult.success) {
-                                        runCatching { stagingDir.deleteRecursively() }
-                                        failureStore?.clearFailureForPackage(effectiveUpdate.packageName, effectiveUpdate.id)
-                                        val repoBinding = repoMappingManager?.getBinding(effectiveUpdate.packageName)
-                                            ?: prefs.readCustomRepoBindingsSafe()[effectiveUpdate.packageName]
-                                        val installMode = if (installer.isShizukuReady()) {
-                                            UpdateInstallMode.AUTO_SHIZUKU
-                                        } else {
-                                            UpdateInstallMode.AUTO_ROOT
-                                        }
-                                        prefs.recordUpdateHistory(
-                                            buildUpdateHistoryEntry(
-                                                update = effectiveUpdate,
-                                                installMode = installMode,
-                                                repoBinding = repoBinding
-                                            )
+                                    if (deferMode != AutoUpdateDeferMode.OFF &&
+                                        appInUseSession.isPackageInUse(update.packageName, deferMode)
+                                    ) {
+                                        // Keep verified .ready APK in persistent 24h storage so deferred retry installs immediately once closed
+                                        deferredPackages += update.packageName
+                                        AppJournal.record(
+                                            "AutoUpdate",
+                                            "Deferred ${update.packageName} v${update.version}: app is currently in use (mode=$deferMode)"
                                         )
-                                        updatedAppNames += appLabel
-                                        updatedPackages += effectiveUpdate.packageName
-                                        pruneUpdatedAppsFromSnapshot(setOf(effectiveUpdate.packageName))
                                     } else {
-                                        // Preserve downloaded .ready APK files in persistent 24h storage for instant manual retry
-                                        failureStore?.recordBackgroundFailure(
-                                            update = effectiveUpdate,
-                                            reason = silentResult.failureReason ?: InstallFailureReason.SESSION_ERROR,
-                                            technicalDetail = silentResult.technicalDetail
+                                        val activeRollbackManager = rollbackBackupManager ?: context?.let { com.apkup.util.RollbackBackupManager(it) }
+                                        if (activeRollbackManager != null && prefs.enableRollbackBackups.get()) {
+                                            val maxBudgetBytes = com.apkup.util.RollbackBackupManager.budgetMbToBytes(
+                                                prefs.rollbackMaxBudgetMb.get()
+                                            )
+                                            val maxAgeDays = com.apkup.util.RollbackBackupManager.normalizeMaxAgeDays(
+                                                prefs.rollbackMaxAgeDays.get()
+                                            )
+                                            activeRollbackManager
+                                                .backupInstalledPackageBeforeUpdate(
+                                                    packageName = update.packageName,
+                                                    maxTotalBytes = maxBudgetBytes,
+                                                    maxAgeDays = maxAgeDays
+                                                )
+                                        }
+                                        prefs.recordOriginalInstallOriginIfAbsent(effectiveUpdate.packageName, effectiveUpdate.installOrigin)
+                                        val silentResult = installer.installPartsSilentlyDetailed(
+                                            id = effectiveUpdate.id,
+                                            packageName = effectiveUpdate.packageName,
+                                            parts = parts,
+                                            verifiedBundle = item.verifiedBundle
                                         )
-                                        manualRequiredAppNames += appLabel
-                                        manualRequiredPackages += update.packageName
+                                        if (silentResult.success) {
+                                            runCatching { stagingDir.deleteRecursively() }
+                                            failureStore?.clearFailureForPackage(effectiveUpdate.packageName, effectiveUpdate.id)
+                                            val repoBinding = repoMappingManager?.getBinding(effectiveUpdate.packageName)
+                                                ?: prefs.readCustomRepoBindingsSafe()[effectiveUpdate.packageName]
+                                            val installMode = if (installer.isShizukuReady()) {
+                                                UpdateInstallMode.AUTO_SHIZUKU
+                                            } else {
+                                                UpdateInstallMode.AUTO_ROOT
+                                            }
+                                            prefs.recordUpdateHistory(
+                                                buildUpdateHistoryEntry(
+                                                    update = effectiveUpdate,
+                                                    installMode = installMode,
+                                                    repoBinding = repoBinding
+                                                )
+                                            )
+                                            updatedAppNames += appLabel
+                                            updatedPackages += effectiveUpdate.packageName
+                                            pruneUpdatedAppsFromSnapshot(setOf(effectiveUpdate.packageName))
+                                        } else {
+                                            // Preserve downloaded .ready APK files in persistent 24h storage for instant manual retry
+                                            failureStore?.recordBackgroundFailure(
+                                                update = effectiveUpdate,
+                                                reason = silentResult.failureReason ?: InstallFailureReason.SESSION_ERROR,
+                                                technicalDetail = silentResult.technicalDetail
+                                            )
+                                            manualRequiredAppNames += appLabel
+                                            manualRequiredPackages += update.packageName
+                                        }
                                     }
+                                } catch (cancellation: CancellationException) {
+                                    if (!downloader.hasReadyCachedApk(storageBaseDir, update.id, update.versionCode)) {
+                                        runCatching { stagingDir.deleteRecursively() }
+                                    }
+                                    throw cancellation
+                                } catch (error: Throwable) {
+                                    runCatching {
+                                        Log.w(TAG, "Background auto-update install failed for ${update.packageName}: ${error.message}")
+                                    }
+                                    if (!downloader.hasReadyCachedApk(storageBaseDir, update.id, update.versionCode)) {
+                                        runCatching { stagingDir.deleteRecursively() }
+                                    }
+                                    failureStore?.recordBackgroundFailure(
+                                        update = effectiveUpdate,
+                                        reason = classifyThrowableFailureReason(error, isInstallPhase = true),
+                                        technicalDetail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+                                    )
+                                    manualRequiredAppNames += appLabel
+                                    manualRequiredPackages += update.packageName
                                 }
-                            } catch (cancellation: CancellationException) {
-                                if (!downloader.hasReadyCachedApk(storageBaseDir, update.id, update.versionCode)) {
-                                    runCatching { stagingDir.deleteRecursively() }
-                                }
-                                throw cancellation
-                            } catch (error: Throwable) {
-                                runCatching {
-                                    Log.w(TAG, "Background auto-update install failed for ${update.packageName}: ${error.message}")
-                                }
-                                if (!downloader.hasReadyCachedApk(storageBaseDir, update.id, update.versionCode)) {
-                                    runCatching { stagingDir.deleteRecursively() }
-                                }
-                                failureStore?.recordBackgroundFailure(
-                                    update = effectiveUpdate,
-                                    reason = classifyThrowableFailureReason(error, isInstallPhase = true),
-                                    technicalDetail = "${error.javaClass.simpleName}: ${error.message.orEmpty()}"
-                                )
-                                manualRequiredAppNames += appLabel
-                                manualRequiredPackages += update.packageName
                             }
                         }
-                    }
 
-                    if (item.index + 1 < installableUpdates.size &&
-                        maxChunkDurationMs > 0L &&
-                        (clockMs() - startedAtMs) >= maxChunkDurationMs
-                    ) {
-                        stopProducing.set(true)
-                        producerJob.cancel()
-                        remainingPackagesForContinuation += installableUpdates.drop(item.index + 1).map { it.packageName }
-                        AppJournal.record(
-                            "AutoUpdate",
-                            "Batch chunk time budget reached after ${updatedPackages.size} installed (${remainingPackagesForContinuation.size} remaining); scheduling continuation."
-                        )
-                        break
+                        if (item.index + 1 < installableUpdates.size &&
+                            maxChunkDurationMs > 0L &&
+                            (clockMs() - startedAtMs) >= maxChunkDurationMs
+                        ) {
+                            stopProducing.set(true)
+                            producerJob.cancel()
+                            remainingPackagesForContinuation += installableUpdates.drop(item.index + 1).map { it.packageName }
+                            AppJournal.record(
+                                "AutoUpdate",
+                                "Batch chunk time budget reached after ${updatedPackages.size} installed (${remainingPackagesForContinuation.size} remaining); scheduling continuation."
+                            )
+                            break
+                        }
+                    } finally {
+                        if (item is PreparedAutoUpdate.Ready) {
+                            item.releaseLeaseOnce()
+                        }
                     }
                 }
             } finally {
                 stopProducing.set(true)
                 producerJob.cancel()
+                channel.cancel()
                 producerJob.join()
             }
         }
@@ -416,7 +451,7 @@ internal class ShizukuAutoUpdateRunner(
             )
         }
 
-        return AutoUpdateExecutionSummary(
+        AutoUpdateExecutionSummary(
             updatedPackages = updatedPackages.toList(),
             manualRequiredPackages = manualRequiredPackages,
             shizukuWasReady = true,
@@ -441,6 +476,17 @@ internal class ShizukuAutoUpdateRunner(
         }
 
         var effectiveUpdate = update
+        if (!DownloadStorageManager.tryAcquireStagingLeaseIfUnleased(effectiveUpdate.id)) {
+            AppJournal.record(
+                "AutoUpdate",
+                "Skipped background auto-update for ${effectiveUpdate.packageName}: staging directory is currently leased by foreground task"
+            )
+            return PreparedAutoUpdate.Skipped(index)
+        }
+        var leasedUpdateId: Int? = effectiveUpdate.id
+        var leaseTransferred = false
+
+        try {
         var stagingDir = File(storageBaseDir, "download_staging_${effectiveUpdate.id}").apply { mkdirs() }
 
         if (effectiveUpdate.source == ApkMirrorSource) {
@@ -454,12 +500,28 @@ internal class ShizukuAutoUpdateRunner(
                     prefs.isVersionMarkedIncompatible(pkg, vc)
                 }
                 if (preFallback != null) {
+                    if (preFallback.id != effectiveUpdate.id) {
+                        if (!DownloadStorageManager.tryAcquireStagingLeaseIfUnleased(preFallback.id)) {
+                            if (!downloader.hasReadyCachedApk(storageBaseDir, effectiveUpdate.id, effectiveUpdate.versionCode)) {
+                                runCatching { stagingDir.deleteRecursively() }
+                            }
+                            AppJournal.record(
+                                "AutoUpdate",
+                                "Skipped background auto-update for ${preFallback.packageName}: fallback staging directory is currently leased by foreground task"
+                            )
+                            return PreparedAutoUpdate.Skipped(index)
+                        }
+                    }
                     AppJournal.record(
                         "AutoUpdate",
                         "APKMirror unavailable/cooldown for ${effectiveUpdate.packageName}; switching silent auto-update to ${preFallback.source.name} v${preFallback.version}"
                     )
                     if (!downloader.hasReadyCachedApk(storageBaseDir, effectiveUpdate.id, effectiveUpdate.versionCode)) {
                         runCatching { stagingDir.deleteRecursively() }
+                    }
+                    if (preFallback.id != effectiveUpdate.id) {
+                        leasedUpdateId?.let { DownloadStorageManager.releaseStagingLease(it) }
+                        leasedUpdateId = preFallback.id
                     }
                     effectiveUpdate = preFallback
                     stagingDir = File(storageBaseDir, "download_staging_${effectiveUpdate.id}").apply { mkdirs() }
@@ -523,11 +585,25 @@ internal class ShizukuAutoUpdateRunner(
                         }
                     } else null
                     if (runtimeFallback != null) {
+                        if (runtimeFallback.id != effectiveUpdate.id) {
+                            if (!DownloadStorageManager.tryAcquireStagingLeaseIfUnleased(runtimeFallback.id)) {
+                                runCatching { stagingDir.deleteRecursively() }
+                                AppJournal.record(
+                                    "AutoUpdate",
+                                    "Skipped background auto-update for ${runtimeFallback.packageName}: runtime fallback staging directory is currently leased by foreground task"
+                                )
+                                throw ForegroundStagingLeaseConflictException()
+                            }
+                        }
                         AppJournal.record(
                             "AutoUpdate",
                             "APKMirror blocked during silent download for ${effectiveUpdate.packageName}; retrying via ${runtimeFallback.source.name} v${runtimeFallback.version}"
                         )
                         runCatching { stagingDir.deleteRecursively() }
+                        if (runtimeFallback.id != effectiveUpdate.id) {
+                            leasedUpdateId?.let { DownloadStorageManager.releaseStagingLease(it) }
+                            leasedUpdateId = runtimeFallback.id
+                        }
                         effectiveUpdate = runtimeFallback
                         stagingDir = File(storageBaseDir, "download_staging_${effectiveUpdate.id}").apply { mkdirs() }
                         precomputedSha256ByFile.clear()
@@ -641,7 +717,7 @@ internal class ShizukuAutoUpdateRunner(
                 }
             }
 
-            return PreparedAutoUpdate.Ready(
+            val ready = PreparedAutoUpdate.Ready(
                 index = index,
                 originalUpdate = update,
                 effectiveUpdate = effectiveUpdate,
@@ -651,6 +727,10 @@ internal class ShizukuAutoUpdateRunner(
                 expectedSha256 = expectedSha256,
                 verifiedBundle = verifiedBundle
             )
+            leaseTransferred = true
+            return ready
+        } catch (_: ForegroundStagingLeaseConflictException) {
+            return PreparedAutoUpdate.Skipped(index)
         } catch (cancellation: CancellationException) {
             if (!downloader.hasReadyCachedApk(storageBaseDir, effectiveUpdate.id, effectiveUpdate.versionCode)) {
                 runCatching { stagingDir.deleteRecursively() }
@@ -718,6 +798,11 @@ internal class ShizukuAutoUpdateRunner(
                 appLabel = appLabel,
                 isCloudflareBlocked = isCf
             )
+        }
+        } finally {
+            if (!leaseTransferred) {
+                leasedUpdateId?.let { DownloadStorageManager.releaseStagingLease(it) }
+            }
         }
     }
 
@@ -869,6 +954,8 @@ class ShizukuAutoUpdateWorker(
 
     companion object {
         const val WORK_NAME = "ShizukuAutoUpdateWorker"
+        internal const val LEGACY_NOTIFICATION_INSTALL_ALL_WORK_NAME = "NotificationInstallAll"
+        internal const val LEGACY_AUTOMATION_INSTALL_ALL_WORK_NAME = "AutomationInstallAll"
         const val KEY_FORCE_IMMEDIATE = "force_immediate"
         const val KEY_FROM_AUTOMATION = "from_automation"
         const val KEY_CONTINUATION_CHUNK = "continuation_chunk"
@@ -1094,8 +1181,41 @@ class ShizukuAutoUpdateWorker(
             }
         }
 
+        internal fun buildImmediateAutoUpdateRequest(
+            fromAutomation: Boolean = false
+        ): OneTimeWorkRequest = OneTimeWorkRequestBuilder<ShizukuAutoUpdateWorker>()
+            .setInputData(
+                androidx.work.workDataOf(
+                    KEY_FORCE_IMMEDIATE to true,
+                    KEY_FROM_AUTOMATION to fromAutomation
+                )
+            )
+            .build()
+
+        internal fun enqueueImmediate(
+            fromAutomation: Boolean = false,
+            enqueueUnique: (String, ExistingWorkPolicy, OneTimeWorkRequest) -> Unit
+        ) {
+            enqueueUnique(
+                WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
+                buildImmediateAutoUpdateRequest(fromAutomation = fromAutomation)
+            )
+        }
+
+        fun enqueueImmediate(
+            workManager: WorkManager,
+            fromAutomation: Boolean = false
+        ) {
+            enqueueImmediate(fromAutomation = fromAutomation) { name, policy, request ->
+                workManager.enqueueUniqueWork(name, policy, request)
+            }
+        }
+
         internal fun cancel(cancelUnique: (String) -> Unit) {
             cancelUnique(WORK_NAME)
+            cancelUnique(LEGACY_NOTIFICATION_INSTALL_ALL_WORK_NAME)
+            cancelUnique(LEGACY_AUTOMATION_INSTALL_ALL_WORK_NAME)
         }
 
         fun cancel(workManager: WorkManager) {

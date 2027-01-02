@@ -258,7 +258,10 @@ class UpdatesViewModel(
 
 	init {
 		viewModelScope.launch(Dispatchers.IO) {
-			downloader.cleanupOrphanStagingFilesOnIo(getCacheDir())
+			downloader.cleanupOrphanStagingFilesOnIo(
+				cacheDir = getCacheDir(),
+				unreadyMinAgeMs = DownloadStorageManager.ABANDONED_TEMP_MAX_AGE_MS
+			)
 		}
 		subscribeToInstallStatus()
 		subscribeToInstallProgress { progress ->

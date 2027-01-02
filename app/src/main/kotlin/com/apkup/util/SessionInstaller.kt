@@ -268,13 +268,17 @@ class SessionInstaller internal constructor(
             return NotificationBlockState.ALLOWED
         }
 
-        fun openNotificationSettings(context: Context): Boolean =
-            openNotificationSettingsWithStarter(context) { ctx, action, pkgName, channelId ->
+        @JvmOverloads
+        fun openNotificationSettings(
+            context: Context,
+            channelId: String? = null
+        ): Boolean =
+            openNotificationSettingsWithStarter(context, preferredChannelId = channelId) { ctx, action, pkgName, targetChannelId ->
                 val intent = when (action) {
                     Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS -> Intent(action).apply {
                         putExtra(Settings.EXTRA_APP_PACKAGE, pkgName)
-                        if (!channelId.isNullOrBlank()) {
-                            putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                        if (!targetChannelId.isNullOrBlank()) {
+                            putExtra(Settings.EXTRA_CHANNEL_ID, targetChannelId)
                         }
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
@@ -290,6 +294,7 @@ class SessionInstaller internal constructor(
         internal fun openNotificationSettingsWithStarter(
             context: Context,
             channelBlockStateOverride: (() -> NotificationBlockState)? = null,
+            preferredChannelId: String? = null,
             starter: (context: Context, action: String, packageName: String, channelId: String?) -> Unit
         ): Boolean {
             val pkgName = runCatching { context.packageName }.getOrNull()?.takeIf { it.isNotBlank() }
@@ -297,16 +302,24 @@ class SessionInstaller internal constructor(
             val blockState = channelBlockStateOverride?.invoke()
                 ?: resolveConfirmNotificationBlockState(context)
 
-            if (blockState == NotificationBlockState.CONFIRM_CHANNEL_BLOCKED) {
-                val openedChannel = runCatching {
-                    starter(
-                        context,
-                        Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS,
-                        pkgName,
+            if (blockState != NotificationBlockState.APP_NOTIFICATIONS_DISABLED) {
+                val targetChannelId = preferredChannelId?.takeIf { it.isNotBlank() }
+                    ?: if (blockState == NotificationBlockState.CONFIRM_CHANNEL_BLOCKED) {
                         CONFIRM_NOTIFICATION_CHANNEL_ID
-                    )
-                }.isSuccess
-                if (openedChannel) return true
+                    } else {
+                        null
+                    }
+                if (targetChannelId != null) {
+                    val openedChannel = runCatching {
+                        starter(
+                            context,
+                            Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS,
+                            pkgName,
+                            targetChannelId
+                        )
+                    }.isSuccess
+                    if (openedChannel) return true
+                }
             }
 
             val openedPrimary = runCatching {
@@ -2819,14 +2832,25 @@ class SessionInstaller internal constructor(
 
             val syntheticId = (packageName.hashCode() and 0x7FFFFFFF).coerceAtLeast(1)
             var shizukuErr: String? = null
-            var shizukuReason: InstallFailureReason? = null
             if (prefs.useShizukuInstaller.get() && ensureShizukuReadyAndAuthorized() == ShizukuAvailability.READY) {
                 val shizukuRes = runCatching {
                     shizukuBridge.executeShizukuInstall(syntheticId, packageName, parts, allowDowngrade = true)
                 }
                 val shizukuEx = shizukuRes.exceptionOrNull()
+                if (shizukuEx is ShizukuPmFailureException) {
+                    val pmDetail = shizukuEx.message.orEmpty()
+                    AppJournal.record(
+                        "Rollback",
+                        "Shizuku pm rollback failed for $packageName (${shizukuEx.reason}): $pmDetail"
+                    )
+                    return@withLock RollbackInstallResult(
+                        success = false,
+                        usedRoot = false,
+                        details = pmDetail,
+                        failureReason = mapInstallReasonToRollbackReason(shizukuEx.reason, pmDetail)
+                    )
+                }
                 shizukuErr = shizukuEx?.message
-                shizukuReason = (shizukuEx as? ShizukuPmFailureException)?.reason
                 if (shizukuRes.getOrDefault(false)) {
                     return@withLock RollbackInstallResult(success = true, usedRoot = false)
                 }
@@ -2886,7 +2910,6 @@ class SessionInstaller internal constructor(
                     pkgInstallerDetail.orEmpty()
                 )
                 !canRequestPackageInstalls() -> RollbackFailureReason.PERMISSION_REQUIRED
-                shizukuReason != null -> mapInstallReasonToRollbackReason(shizukuReason, shizukuErr.orEmpty())
                 else -> RollbackFailureReason.INSTALLER_ERROR
             }
             val detailMsg = if (!ok) {

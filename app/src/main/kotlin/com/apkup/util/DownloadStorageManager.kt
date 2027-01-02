@@ -11,6 +11,8 @@ import android.provider.MediaStore
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -33,8 +35,79 @@ data class ApkExportResult(
 object DownloadStorageManager {
     private const val DOWNLOADS_DIR_NAME = "downloads"
     private const val PUBLIC_EXPORT_SUBFOLDER = "ApkUp"
-    private const val ABANDONED_TEMP_MAX_AGE_MS = 2L * 60L * 60L * 1_000L
+    internal const val ABANDONED_TEMP_MAX_AGE_MS = 2L * 60L * 60L * 1_000L
+    internal const val SELF_UPDATE_STAGING_DIR_NAME = "self_update_staging"
     private val UNSAFE_FILENAME_CHARS = Regex("""[^a-zA-Z0-9._+\- ]""")
+    private val activeStagingLeases = ConcurrentHashMap<String, AtomicInteger>()
+
+    fun stagingDirName(updateId: Int): String = "download_staging_$updateId"
+
+    fun acquireStagingLease(dirName: String) {
+        if (dirName.isBlank()) return
+        activeStagingLeases.compute(dirName) { _, existing ->
+            if (existing == null) AtomicInteger(1) else existing.apply { incrementAndGet() }
+        }
+    }
+
+    fun acquireStagingLease(updateId: Int) {
+        acquireStagingLease(stagingDirName(updateId))
+    }
+
+    /**
+     * Atomically acquires a lease on [dirName] only if no other owner currently holds a lease on it.
+     * Returns `true` if the lease was acquired, or `false` if already leased.
+     */
+    fun tryAcquireStagingLeaseIfUnleased(dirName: String): Boolean {
+        if (dirName.isBlank()) return false
+        var acquired = false
+        activeStagingLeases.compute(dirName) { _, existing ->
+            if (existing == null || existing.get() <= 0) {
+                acquired = true
+                AtomicInteger(1)
+            } else {
+                existing
+            }
+        }
+        return acquired
+    }
+
+    fun tryAcquireStagingLeaseIfUnleased(updateId: Int): Boolean =
+        tryAcquireStagingLeaseIfUnleased(stagingDirName(updateId))
+
+    fun releaseStagingLease(dirName: String) {
+        if (dirName.isBlank()) return
+        activeStagingLeases.compute(dirName) { _, existing ->
+            if (existing == null) {
+                null
+            } else {
+                val remaining = existing.decrementAndGet()
+                if (remaining <= 0) null else existing
+            }
+        }
+    }
+
+    fun releaseStagingLease(updateId: Int) {
+        releaseStagingLease(stagingDirName(updateId))
+    }
+
+    fun isDirLeased(dirName: String): Boolean {
+        if (dirName.isBlank()) return false
+        return (activeStagingLeases[dirName]?.get() ?: 0) > 0
+    }
+
+    fun activeUpdateIds(): Set<Int> {
+        val result = HashSet<Int>()
+        activeStagingLeases.forEach { (name, count) ->
+            if (count.get() > 0 && name.startsWith("download_staging_")) {
+                name.removePrefix("download_staging_").toIntOrNull()?.let { result.add(it) }
+            }
+        }
+        return result
+    }
+
+    internal fun clearStagingLeasesForTests() {
+        activeStagingLeases.clear()
+    }
 
     @Volatile
     internal var legacyDownloadsDirOverrideForTest: File? = null
@@ -87,17 +160,20 @@ object DownloadStorageManager {
     fun cleanExpiredDownloads(
         context: Context,
         maxAgeMs: Long = Downloader.READY_CACHE_TTL_MS,
-        activeUpdateIds: Set<Int> = emptySet()
+        activeUpdateIds: Set<Int> = emptySet(),
+        nowMillis: Long = System.currentTimeMillis()
     ) {
-        val now = System.currentTimeMillis()
+        val now = nowMillis
+        val effectiveActiveIds = activeUpdateIds + activeUpdateIds()
 
         // 1. Clean filesDir/downloads staging folders & stale .tmp files
         val downloadsDir = context.filesDir?.let { File(it, DOWNLOADS_DIR_NAME) }
         if (downloadsDir != null && downloadsDir.isDirectory) {
             downloadsDir.listFiles()?.forEach { child ->
                 if (child.isDirectory && child.name.startsWith("download_staging_")) {
+                    if (isDirLeased(child.name)) return@forEach
                     val id = child.name.removePrefix("download_staging_").toIntOrNull()
-                    if (id != null && id in activeUpdateIds) return@forEach
+                    if (id != null && id in effectiveActiveIds) return@forEach
 
                     val marker = File(child, Downloader.READY_MARKER_FILE)
                     if (marker.exists()) {
@@ -131,6 +207,7 @@ object DownloadStorageManager {
                 "download_staging_"
             )
             cacheDir.listFiles()?.forEach { child ->
+                if (isDirLeased(child.name)) return@forEach
                 val matchesTransient = transientPrefixes.any { prefix -> child.name.startsWith(prefix) }
                 if (matchesTransient && now - child.lastModified() > ABANDONED_TEMP_MAX_AGE_MS) {
                     runCatching { child.deleteRecursively() }

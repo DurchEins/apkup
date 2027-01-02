@@ -40,7 +40,10 @@ enum class NotificationPermissionStatus {
     DENIED_CAN_ASK_AGAIN,
 
     /** API 33+, notifications disabled, already requested before, and system will not show dialog again. */
-    PERMANENTLY_DENIED
+    PERMANENTLY_DENIED,
+
+    /** App notifications are allowed, but the install confirmation channel is muted (IMPORTANCE_NONE). */
+    CHANNEL_BLOCKED
 }
 
 enum class NotificationPermissionAction {
@@ -59,14 +62,25 @@ internal class NotificationPermissionStateMachine(
     private val areNotificationsEnabledProvider: () -> Boolean,
     private val hasRequestedBeforeProvider: () -> Boolean,
     private val markRequested: () -> Unit,
-    private val shouldShowRationaleProvider: () -> Boolean
+    private val shouldShowRationaleProvider: () -> Boolean,
+    private val confirmNotificationBlockStateProvider: () -> SessionInstaller.NotificationBlockState = {
+        SessionInstaller.NotificationBlockState.ALLOWED
+    }
 ) {
     fun evaluateStatus(): NotificationPermissionStatus {
         if (sdkInt < Build.VERSION_CODES.TIRAMISU) {
-            return NotificationPermissionStatus.NOT_REQUIRED
+            return if (confirmNotificationBlockStateProvider() == SessionInstaller.NotificationBlockState.CONFIRM_CHANNEL_BLOCKED) {
+                NotificationPermissionStatus.CHANNEL_BLOCKED
+            } else {
+                NotificationPermissionStatus.NOT_REQUIRED
+            }
         }
         if (areNotificationsEnabledProvider()) {
-            return NotificationPermissionStatus.GRANTED
+            return if (confirmNotificationBlockStateProvider() == SessionInstaller.NotificationBlockState.CONFIRM_CHANNEL_BLOCKED) {
+                NotificationPermissionStatus.CHANNEL_BLOCKED
+            } else {
+                NotificationPermissionStatus.GRANTED
+            }
         }
         if (shouldShowRationaleProvider()) {
             return NotificationPermissionStatus.DENIED_CAN_ASK_AGAIN
@@ -89,7 +103,8 @@ internal class NotificationPermissionStateMachine(
                 NotificationPermissionAction.LAUNCH_RUNTIME_DIALOG
             }
 
-            NotificationPermissionStatus.PERMANENTLY_DENIED -> {
+            NotificationPermissionStatus.PERMANENTLY_DENIED,
+            NotificationPermissionStatus.CHANNEL_BLOCKED -> {
                 NotificationPermissionAction.OPEN_SETTINGS_FALLBACK
             }
         }
@@ -97,10 +112,18 @@ internal class NotificationPermissionStateMachine(
 
     fun onPermissionResult(granted: Boolean): NotificationPermissionStatus {
         if (sdkInt < Build.VERSION_CODES.TIRAMISU) {
-            return NotificationPermissionStatus.NOT_REQUIRED
+            return if (confirmNotificationBlockStateProvider() == SessionInstaller.NotificationBlockState.CONFIRM_CHANNEL_BLOCKED) {
+                NotificationPermissionStatus.CHANNEL_BLOCKED
+            } else {
+                NotificationPermissionStatus.NOT_REQUIRED
+            }
         }
         if (granted || areNotificationsEnabledProvider()) {
-            return NotificationPermissionStatus.GRANTED
+            return if (confirmNotificationBlockStateProvider() == SessionInstaller.NotificationBlockState.CONFIRM_CHANNEL_BLOCKED) {
+                NotificationPermissionStatus.CHANNEL_BLOCKED
+            } else {
+                NotificationPermissionStatus.GRANTED
+            }
         }
         markRequested()
         return if (shouldShowRationaleProvider()) {
@@ -149,6 +172,9 @@ class NotificationPermissionCoordinator internal constructor(
 
     val isPermanentlyDenied: Boolean
         get() = status == NotificationPermissionStatus.PERMANENTLY_DENIED
+
+    val isChannelBlocked: Boolean
+        get() = status == NotificationPermissionStatus.CHANNEL_BLOCKED
 
     fun requestPermission() {
         requestAction()
@@ -199,6 +225,9 @@ fun rememberNotificationPermissionCoordinator(
                 } else {
                     false
                 }
+            },
+            confirmNotificationBlockStateProvider = {
+                SessionInstaller.resolveConfirmNotificationBlockState(context)
             }
         )
     }
@@ -260,7 +289,7 @@ fun rememberNotificationPermissionCoordinator(
                 }
 
                 NotificationPermissionAction.OPEN_SETTINGS_FALLBACK -> {
-                    status = NotificationPermissionStatus.PERMANENTLY_DENIED
+                    status = stateMachine.evaluateStatus()
                     currentOnPermanentlyDenied(openNotificationSettings)
                 }
             }

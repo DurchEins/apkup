@@ -576,16 +576,20 @@ class Downloader(
         return plannedTargets.map { it.second }
     }
 
-    suspend fun cleanupOrphanStagingFilesOnIo(cacheDir: File) {
+    suspend fun cleanupOrphanStagingFilesOnIo(
+        cacheDir: File,
+        unreadyMinAgeMs: Long = 0L
+    ) {
         withContext(Dispatchers.IO) {
-            cleanupOrphanStagingFiles(cacheDir)
+            cleanupOrphanStagingFiles(cacheDir, unreadyMinAgeMs = unreadyMinAgeMs)
         }
     }
 
     @JvmOverloads
     fun cleanupOrphanStagingFiles(
         cacheDir: File,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        unreadyMinAgeMs: Long = 0L
     ) {
         runCatching {
             val stagingDirs = cacheDir.listFiles { file ->
@@ -597,15 +601,22 @@ class Downloader(
             } ?: emptyArray()
 
             for (dir in stagingDirs) {
+                if (DownloadStorageManager.isDirLeased(dir.name)) {
+                    continue
+                }
                 if (dir.name.startsWith("download_staging_")) {
                     val marker = File(dir, READY_MARKER_FILE)
                     if (marker.exists()) {
                         val firstLine = marker.useLines { it.firstOrNull()?.trim().orEmpty() }
-                        val timestamp = firstLine.split(":").getOrNull(1)?.toLongOrNull() ?: marker.lastModified()
+                        val timestamp = firstLine.split("|", ":").getOrNull(1)?.toLongOrNull() ?: marker.lastModified()
                         if (nowMillis - timestamp <= READY_CACHE_TTL_MS) {
                             continue
                         }
+                    } else if (unreadyMinAgeMs > 0L && nowMillis - dir.lastModified() <= unreadyMinAgeMs) {
+                        continue
                     }
+                } else if (unreadyMinAgeMs > 0L && nowMillis - dir.lastModified() <= unreadyMinAgeMs) {
+                    continue
                 }
                 dir.deleteRecursively()
             }

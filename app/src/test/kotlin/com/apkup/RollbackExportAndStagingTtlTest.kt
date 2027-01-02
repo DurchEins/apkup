@@ -256,4 +256,86 @@ class RollbackExportAndStagingTtlTest {
         assertFalse("self_update_staging dir must be deleted", selfUpdateStaging.exists())
         assertTrue("Unrelated cache directory must remain untouched", unrelatedDir.exists())
     }
+
+    @Test
+    fun `DownloadStorageManager active staging leases protect foreground downloads from orphan and expired cleanups`() {
+        com.apkup.util.DownloadStorageManager.clearStagingLeasesForTests()
+        try {
+            val filesDir = tempFolder.newFolder("lease_files")
+            val cacheDir = tempFolder.newFolder("lease_cache")
+            val fakeContext = object : ContextWrapper(null) {
+                override fun getApplicationContext(): Context = this
+                override fun getFilesDir(): File = filesDir
+                override fun getCacheDir(): File = cacheDir
+            }
+            val downloadsDir = File(filesDir, "downloads").apply { mkdirs() }
+            val okHttp = OkHttpClient.Builder().build()
+            val downloader = Downloader(okHttp, okHttp)
+
+            val leasedDir = File(downloadsDir, "download_staging_901").apply { mkdirs() }
+            val leasedPart = File(leasedDir, "base.apk.part").apply { writeBytes("ACTIVE".toByteArray()) }
+            val youngUnreadyDir = File(downloadsDir, "download_staging_902").apply { mkdirs() }
+            val oldUnreadyDir = File(downloadsDir, "download_staging_903").apply { mkdirs() }
+            val leasedSelfUpdate = File(cacheDir, com.apkup.util.DownloadStorageManager.SELF_UPDATE_STAGING_DIR_NAME).apply { mkdirs() }
+
+            val now = 2_000_000_000_000L
+            leasedDir.setLastModified(now - com.apkup.util.DownloadStorageManager.ABANDONED_TEMP_MAX_AGE_MS - 60_000L)
+            leasedSelfUpdate.setLastModified(now - com.apkup.util.DownloadStorageManager.ABANDONED_TEMP_MAX_AGE_MS - 60_000L)
+            youngUnreadyDir.setLastModified(now - 60_000L)
+            oldUnreadyDir.setLastModified(now - com.apkup.util.DownloadStorageManager.ABANDONED_TEMP_MAX_AGE_MS - 60_000L)
+
+            // Refcounting + exclusive tryAcquire semantics
+            com.apkup.util.DownloadStorageManager.acquireStagingLease(901)
+            com.apkup.util.DownloadStorageManager.acquireStagingLease(901)
+            assertFalse(
+                "tryAcquireStagingLeaseIfUnleased must fail while foreground holds lease",
+                com.apkup.util.DownloadStorageManager.tryAcquireStagingLeaseIfUnleased(901)
+            )
+            assertTrue(com.apkup.util.DownloadStorageManager.isDirLeased("download_staging_901"))
+            assertTrue(901 in com.apkup.util.DownloadStorageManager.activeUpdateIds())
+
+            com.apkup.util.DownloadStorageManager.acquireStagingLease(
+                com.apkup.util.DownloadStorageManager.SELF_UPDATE_STAGING_DIR_NAME
+            )
+
+            // 1. cleanExpiredDownloads skips leased dirs even when older than 2h threshold
+            com.apkup.util.DownloadStorageManager.cleanExpiredDownloads(fakeContext, nowMillis = now)
+            assertTrue("Leased download_staging_901 must survive cleanExpiredDownloads", leasedPart.exists())
+            assertTrue("Leased self_update_staging must survive cleanExpiredDownloads", leasedSelfUpdate.exists())
+            assertTrue("Young unready dir must survive cleanExpiredDownloads", youngUnreadyDir.exists())
+            assertFalse("Stale unready dir must be deleted by cleanExpiredDownloads", oldUnreadyDir.exists())
+
+            // 2. cleanupOrphanStagingFiles with unreadyMinAgeMs skips leased AND young unready dirs
+            val oldUnreadyDir2 = File(downloadsDir, "download_staging_904").apply {
+                mkdirs()
+                setLastModified(now - com.apkup.util.DownloadStorageManager.ABANDONED_TEMP_MAX_AGE_MS - 60_000L)
+            }
+            downloader.cleanupOrphanStagingFiles(
+                cacheDir = downloadsDir,
+                nowMillis = now,
+                unreadyMinAgeMs = com.apkup.util.DownloadStorageManager.ABANDONED_TEMP_MAX_AGE_MS
+            )
+            assertTrue("Leased dir must survive cleanupOrphanStagingFiles", leasedPart.exists())
+            assertTrue("Young unready dir within unreadyMinAgeMs must survive", youngUnreadyDir.exists())
+            assertFalse("Old unready dir past unreadyMinAgeMs must be deleted", oldUnreadyDir2.exists())
+
+            // 3. Even with unreadyMinAgeMs = 0L, leased dirs are STILL skipped
+            downloader.cleanupOrphanStagingFiles(cacheDir = downloadsDir, nowMillis = now, unreadyMinAgeMs = 0L)
+            assertTrue("Leased dir must survive cleanupOrphanStagingFiles even when unreadyMinAgeMs=0", leasedPart.exists())
+            assertFalse("Unleased young dir is deleted when unreadyMinAgeMs=0", youngUnreadyDir.exists())
+
+            // 4. Releasing 1 of 2 refcounts keeps lease active; releasing 2nd clears it
+            com.apkup.util.DownloadStorageManager.releaseStagingLease(901)
+            assertTrue(com.apkup.util.DownloadStorageManager.isDirLeased("download_staging_901"))
+            com.apkup.util.DownloadStorageManager.releaseStagingLease(901)
+            assertFalse(com.apkup.util.DownloadStorageManager.isDirLeased("download_staging_901"))
+            assertTrue(com.apkup.util.DownloadStorageManager.tryAcquireStagingLeaseIfUnleased(901))
+            com.apkup.util.DownloadStorageManager.releaseStagingLease(901)
+            com.apkup.util.DownloadStorageManager.releaseStagingLease(
+                com.apkup.util.DownloadStorageManager.SELF_UPDATE_STAGING_DIR_NAME
+            )
+        } finally {
+            com.apkup.util.DownloadStorageManager.clearStagingLeasesForTests()
+        }
+    }
 }

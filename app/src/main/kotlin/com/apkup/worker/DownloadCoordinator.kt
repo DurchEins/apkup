@@ -249,7 +249,15 @@ class DownloadCoordinator(
         val stagingDir: File,
         val allowPlayOriginFallback: Boolean = false,
         val verifiedBundle: com.apkup.util.VerifiedApkBundle? = null
-    )
+    ) {
+        private val leaseReleased = AtomicBoolean(false)
+
+        fun releaseLeaseOnce() {
+            if (leaseReleased.compareAndSet(false, true)) {
+                DownloadStorageManager.releaseStagingLease(update.id)
+            }
+        }
+    }
 
     private val taskOrder = CopyOnWriteArrayList<Int>()
     private val knownUpdatesById = ConcurrentHashMap<Int, AppUpdate>()
@@ -274,6 +282,10 @@ class DownloadCoordinator(
     }
 
     internal fun close() {
+        synchronized(installStateLock) {
+            pendingInstalls.values.forEach { it.releaseLeaseOnce() }
+            pendingInstalls.clear()
+        }
         scope.cancel()
     }
 
@@ -434,7 +446,7 @@ class DownloadCoordinator(
     fun cancelTask(id: Int) {
         activeDownloadJobs.remove(id)?.cancel()
         synchronized(installStateLock) {
-            pendingInstalls.remove(id)
+            pendingInstalls.remove(id)?.releaseLeaseOnce()
             if (activeInstallTaskId == id) {
                 activeInstallJob?.cancel()
             }
@@ -464,6 +476,7 @@ class DownloadCoordinator(
                 activeDownloadJobs.remove(id)?.cancel()
             }
             synchronized(installStateLock) {
+                pendingInstalls.values.forEach { it.releaseLeaseOnce() }
                 pendingInstalls.clear()
                 activeInstallJob?.cancel()
                 activeInstallJob = null
@@ -590,6 +603,7 @@ class DownloadCoordinator(
         synchronized(enqueueLock) {
             allIds = (taskOrder.toList() + knownUpdatesById.keys.toList()).distinct()
             synchronized(installStateLock) {
+                pendingInstalls.values.forEach { it.releaseLeaseOnce() }
                 pendingInstalls.clear()
                 activeInstallJob?.cancel()
                 activeInstallJob = null
@@ -779,11 +793,14 @@ class DownloadCoordinator(
             if (!activeTasks.containsKey(prepared.update.id)) {
                 false
             } else {
-                pendingInstalls[prepared.update.id] = prepared
+                pendingInstalls.put(prepared.update.id, prepared)?.releaseLeaseOnce()
                 true
             }
         }
-        if (!enqueued) return
+        if (!enqueued) {
+            prepared.releaseLeaseOnce()
+            return
+        }
         mutateTask(prepared.update.id) {
             it.copy(
                 isQueued = false,
@@ -809,12 +826,18 @@ class DownloadCoordinator(
                 if (candidate != null && activeTasks.containsKey(candidate.update.id)) {
                     nextTask = candidate
                     val job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
-                        executeVerifiedInstall(candidate)
+                        try {
+                            executeVerifiedInstall(candidate)
+                        } finally {
+                            candidate.releaseLeaseOnce()
+                        }
                     }
+                    job.invokeOnCompletion { candidate.releaseLeaseOnce() }
                     activeInstallTaskId = candidate.update.id
                     activeInstallJob = job
                     childJob = job
                 } else {
+                    candidate?.releaseLeaseOnce()
                     nextTask = candidate
                 }
             }
@@ -843,7 +866,11 @@ class DownloadCoordinator(
         bypassPairipGuard: Boolean = false
     ) {
         val prepared = executeDownloadAndVerify(update, bypassPairipGuardOverride = bypassPairipGuard) ?: return
-        executeVerifiedInstall(prepared)
+        try {
+            executeVerifiedInstall(prepared)
+        } finally {
+            prepared.releaseLeaseOnce()
+        }
     }
 
     private fun localizedSourceLabel(source: Source): String = when (source) {
@@ -898,6 +925,8 @@ class DownloadCoordinator(
         update: AppUpdate,
         bypassPairipGuardOverride: Boolean = false
     ): PreparedInstallTask? {
+        var leaseTransferred = false
+        DownloadStorageManager.acquireStagingLease(update.id)
         val storageDir = DownloadStorageManager.getDownloadDir(appContext)
         val stagingDir = DownloadStorageManager.getStagingDir(appContext, update.id)
         var effectiveUpdate = update
@@ -1291,7 +1320,7 @@ class DownloadCoordinator(
                 return null
             }
 
-            return PreparedInstallTask(
+            val prepared = PreparedInstallTask(
                 update = effectiveUpdate,
                 readyFiles = readyFiles,
                 expectedSha256 = expectedSha256,
@@ -1299,6 +1328,8 @@ class DownloadCoordinator(
                 allowPlayOriginFallback = bypassPairipGuard,
                 verifiedBundle = verifiedBundle
             )
+            leaseTransferred = true
+            return prepared
         } catch (cancelled: CancellationException) {
             if (!File(stagingDir, Downloader.READY_MARKER_FILE).exists()) {
                 runCatching { stagingDir.deleteRecursively() }
@@ -1497,6 +1528,10 @@ class DownloadCoordinator(
             installLog.emitStatus(genericFailStatus)
             refreshNotification(force = true)
             return null
+        } finally {
+            if (!leaseTransferred) {
+                DownloadStorageManager.releaseStagingLease(update.id)
+            }
         }
     }
 
