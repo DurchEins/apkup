@@ -134,7 +134,8 @@ const readme = readFileSync(readmePath, 'utf8');
 const startIdx = readme.indexOf(START_MARKER);
 const endIdx = readme.indexOf(END_MARKER);
 if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
-  throw new Error('Could not find SPONSORS_WALL markers in README.md');
+  console.log('README.md has no SPONSORS_WALL markers; skipping README wall sync.');
+  process.exit(0);
 }
 
 const updated =

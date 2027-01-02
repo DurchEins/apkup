@@ -50,12 +50,10 @@ jobs:
             rm -rf /tmp/apkup-wiki
           fi
 
-      - name: Update Sponsors SVG/Wall
+      - name: Update Sponsors SVG
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          node website/scripts/update-sponsors-svg.mjs
-          node website/scripts/update-sponsors-wall.mjs
+        run: node website/scripts/update-sponsors-svg.mjs
 
       - name: Install dependencies & build docs/
         working-directory: website
