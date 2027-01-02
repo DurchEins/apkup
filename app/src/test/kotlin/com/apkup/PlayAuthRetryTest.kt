@@ -641,6 +641,10 @@ class PlayAuthRetryTest {
         val dispenserCalls = AtomicInteger(0)
         var cachedSession: AnonymousSession? = null
         val sessionMutex = Mutex()
+        val dispenserEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseDispenser = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val allDispatched = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val dispatched = AtomicInteger(0)
 
         suspend fun getOrRefreshAuth(): AnonymousSession {
             val memory = cachedSession
@@ -654,18 +658,29 @@ class PlayAuthRetryTest {
                     return@withLock doubleCheck
                 }
                 dispenserCalls.incrementAndGet()
-                delay(50L) // Simulate network latency
+                dispenserEntered.complete(Unit)
+                releaseDispenser.await()
                 val fresh = createTestAuth("dispenser-token-1")
                 cachedSession = fresh
                 fresh
             }
         }
 
-        val results = (1..10).map {
+        val jobs = (1..10).map {
             async {
+                if (dispatched.incrementAndGet() == 10) {
+                    allDispatched.complete(Unit)
+                }
                 getOrRefreshAuth()
             }
-        }.awaitAll()
+        }
+        withTimeout(5_000L) {
+            dispenserEntered.await()
+            allDispatched.await()
+        }
+        kotlinx.coroutines.yield()
+        releaseDispenser.complete(Unit)
+        val results = jobs.awaitAll()
 
         assertEquals("All 10 callers should receive the exact same auth token", 10, results.size)
         results.forEach {
@@ -679,25 +694,39 @@ class PlayAuthRetryTest {
         val dispenserCalls = AtomicInteger(0)
         val sessionMutex = Mutex()
         var currentActiveSession = createTestAuth("token-initial")
+        val dispenserEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseDispenser = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val allDispatched = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val dispatched = AtomicInteger(0)
 
         suspend fun refreshAuthIfNeeded(failedToken: String): AnonymousSession = sessionMutex.withLock {
             if (currentActiveSession.gsfId != failedToken) {
                 return@withLock currentActiveSession
             }
             dispenserCalls.incrementAndGet()
-            delay(50L) // Simulate dispenser latency
+            dispenserEntered.complete(Unit)
+            releaseDispenser.await()
             val newSession = createTestAuth("token-refreshed-after-429")
             currentActiveSession = newSession
             newSession
         }
 
-        val workers = (1..3).map {
+        val workerJobs = (1..3).map {
             async {
+                if (dispatched.incrementAndGet() == 3) {
+                    allDispatched.complete(Unit)
+                }
                 val failedToken = "token-initial"
-                val resolvedAuth = refreshAuthIfNeeded(failedToken)
-                resolvedAuth
+                refreshAuthIfNeeded(failedToken)
             }
-        }.awaitAll()
+        }
+        withTimeout(5_000L) {
+            dispenserEntered.await()
+            allDispatched.await()
+        }
+        kotlinx.coroutines.yield()
+        releaseDispenser.complete(Unit)
+        val workers = workerJobs.awaitAll()
 
         assertEquals(3, workers.size)
         workers.forEach {
@@ -711,24 +740,37 @@ class PlayAuthRetryTest {
         val dispenserCalls = AtomicInteger(0)
         val sessionMutex = Mutex()
         var activeSession: AnonymousSession? = null
+        val inFlightEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseDispenser = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val followersDispatched = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val followersArrived = AtomicInteger(0)
 
         suspend fun authenticate(): AnonymousSession = sessionMutex.withLock {
             activeSession?.let { return@withLock it }
             dispenserCalls.incrementAndGet()
-            delay(100L) // Slow initial dispenser call
+            inFlightEntered.complete(Unit)
+            releaseDispenser.await()
             val fresh = createTestAuth("token-shared")
             activeSession = fresh
             fresh
         }
 
         val job1 = async { authenticate() }
+        withTimeout(5_000L) { inFlightEntered.await() }
 
-        delay(20L)
-        val job2 = async { authenticate() }
-        val job3 = async { authenticate() }
-        val job4 = async { authenticate() }
+        val followerJobs = (1..3).map {
+            async {
+                if (followersArrived.incrementAndGet() == 3) {
+                    followersDispatched.complete(Unit)
+                }
+                authenticate()
+            }
+        }
+        withTimeout(5_000L) { followersDispatched.await() }
+        kotlinx.coroutines.yield()
+        releaseDispenser.complete(Unit)
 
-        val allResults = listOf(job1, job2, job3, job4).awaitAll()
+        val allResults = (listOf(job1) + followerJobs).awaitAll()
 
         allResults.forEach {
             assertEquals("token-shared", it.gsfId)
@@ -742,6 +784,8 @@ class PlayAuthRetryTest {
         val deliveryAttemptsPerWorker = AtomicInteger(0)
         val sessionMutex = Mutex()
         var sharedSession = createTestAuth("stale-account")
+        val allObservedStale = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val staleObservers = AtomicInteger(0)
 
         suspend fun safeRefreshAuth(failedToken: String): AnonymousSession = sessionMutex.withLock {
             if (sharedSession.gsfId != failedToken) {
@@ -758,7 +802,10 @@ class PlayAuthRetryTest {
             for (attempt in 1..2) {
                 deliveryAttemptsPerWorker.incrementAndGet()
                 if (workerAuth.gsfId == "stale-account") {
-                    delay(10L) // brief backoff
+                    if (staleObservers.incrementAndGet() == 3) {
+                        allObservedStale.complete(Unit)
+                    }
+                    allObservedStale.await()
                     workerAuth = safeRefreshAuth(workerAuth.gsfId)
                     continue
                 }
@@ -791,6 +838,10 @@ class PlayAuthRetryTest {
         var cachedSession: AnonymousSession? = null
         val sessionMutex = Mutex()
         val concurrentCount = 60
+        val dispenserEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseDispenser = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val allDispatched = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val dispatched = AtomicInteger(0)
 
         suspend fun getOrRefreshAuth(): AnonymousSession {
             val memory = cachedSession
@@ -804,7 +855,8 @@ class PlayAuthRetryTest {
                     return@withLock doubleCheck
                 }
                 dispenserCalls.incrementAndGet()
-                delay(60L) // Simulate network dispenser latency under load
+                dispenserEntered.complete(Unit)
+                releaseDispenser.await()
                 val fresh = createTestAuth("dispenser-cold-start-shared-token")
                 cachedSession = fresh
                 fresh
@@ -814,9 +866,16 @@ class PlayAuthRetryTest {
         withTimeout(15_000L) {
             val jobs = (1..concurrentCount).map {
                 async {
+                    if (dispatched.incrementAndGet() == concurrentCount) {
+                        allDispatched.complete(Unit)
+                    }
                     getOrRefreshAuth()
                 }
             }
+            dispenserEntered.await()
+            allDispatched.await()
+            kotlinx.coroutines.yield()
+            releaseDispenser.complete(Unit)
             val results = jobs.awaitAll()
 
             assertEquals("All $concurrentCount callers must complete successfully", concurrentCount, results.size)
@@ -833,13 +892,18 @@ class PlayAuthRetryTest {
         val sessionMutex = Mutex()
         var currentActiveSession = createTestAuth("stale-token-causing-429")
         val concurrentCount = 60
+        val dispenserEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseDispenser = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val allDispatched = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val dispatched = AtomicInteger(0)
 
         suspend fun refreshAuthIfNeeded(failedToken: String): AnonymousSession = sessionMutex.withLock {
             if (currentActiveSession.gsfId != failedToken) {
                 return@withLock currentActiveSession
             }
             dispenserCalls.incrementAndGet()
-            delay(60L) // Simulate token dispenser processing
+            dispenserEntered.complete(Unit)
+            releaseDispenser.await()
             val newSession = createTestAuth("fresh-token-post-429-stampede")
             currentActiveSession = newSession
             newSession
@@ -848,9 +912,16 @@ class PlayAuthRetryTest {
         withTimeout(15_000L) {
             val workers = (1..concurrentCount).map {
                 async {
+                    if (dispatched.incrementAndGet() == concurrentCount) {
+                        allDispatched.complete(Unit)
+                    }
                     refreshAuthIfNeeded("stale-token-causing-429")
                 }
             }
+            dispenserEntered.await()
+            allDispatched.await()
+            kotlinx.coroutines.yield()
+            releaseDispenser.complete(Unit)
             val resolvedAuths = workers.awaitAll()
 
             assertEquals(concurrentCount, resolvedAuths.size)

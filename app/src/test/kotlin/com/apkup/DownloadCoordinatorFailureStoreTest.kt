@@ -133,10 +133,7 @@ class DownloadCoordinatorFailureStoreTest {
     )
 
     private suspend fun awaitCondition(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!predicate() && System.currentTimeMillis() < deadline) {
-            delay(15)
-        }
+        com.apkup.testutil.awaitCondition(timeoutMs = timeoutMs, predicate = predicate)
     }
 
     @Test

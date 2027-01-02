@@ -263,14 +263,14 @@ class InstallFailureSnackbarAndClassificationTest {
     fun `SessionInstaller emits INSTALL_TIMEOUT with technicalDetail when PackageInstaller times out`() = runBlocking {
         val installLog = InstallLog()
         val prefs = Prefs(InMemoryPrefsBackend())
+        val neverCompletes = kotlinx.coroutines.CompletableDeferred<Boolean>()
         val installer = SessionInstaller(
             context = null,
             installLog = installLog,
             prefs = prefs,
             packageInstallerTimeoutMs = 40L,
             packageInstallerRunnerOverride = { _, _, _ ->
-                delay(5_000L)
-                true
+                neverCompletes.await()
             }
         )
 

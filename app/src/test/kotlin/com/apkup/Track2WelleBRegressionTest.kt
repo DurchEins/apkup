@@ -294,6 +294,7 @@ class Track2WelleBRegressionTest {
     fun `#25 AppDiskUsageCalculator runs bounded parallel queries and cancels cooperatively`() = runBlocking {
         val inFlight = AtomicInteger(0)
         val maxInFlight = AtomicInteger(0)
+        val fourConcurrentReached = CompletableDeferred<Unit>()
         val packages = (1..12).map { "com.example.pkg$it" }
         val result = AppDiskUsageCalculator.queryAllWithConcurrency(
             packageNames = packages,
@@ -302,18 +303,24 @@ class Track2WelleBRegressionTest {
             val now = inFlight.incrementAndGet()
             maxInFlight.updateAndGet { maxOf(it, now) }
             try {
-                delay(20L)
+                if (now >= 4) {
+                    fourConcurrentReached.complete(Unit)
+                }
+                fourConcurrentReached.await()
+                kotlinx.coroutines.yield()
                 AppDiskUsage(100L, 100L, 0L, 0L, isFullStats = false)
             } finally {
                 inFlight.decrementAndGet()
             }
         }
         assertEquals(12, result.size)
+        assertEquals("Concurrency must saturate all 4 permits", 4, maxInFlight.get())
         assertTrue("Concurrency must stay bounded to <= 4 (was ${maxInFlight.get()})", maxInFlight.get() <= 4)
 
         // Cooperative cancellation stops before scanning remaining packages
         val startedCount = AtomicInteger(0)
         val firstStarted = CompletableDeferred<Unit>()
+        val neverCompletes = CompletableDeferred<Unit>()
         val job = async {
             AppDiskUsageCalculator.queryAllWithConcurrency(
                 packageNames = (1..50).map { "com.example.cancel$it" },
@@ -321,7 +328,7 @@ class Track2WelleBRegressionTest {
             ) { _ ->
                 startedCount.incrementAndGet()
                 firstStarted.complete(Unit)
-                delay(5_000L)
+                neverCompletes.await()
                 AppDiskUsage(10L, 10L, 0L, 0L, isFullStats = false)
             }
         }

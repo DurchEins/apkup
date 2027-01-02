@@ -762,9 +762,8 @@ class GuidedInstallSetupAndErrorRecoveryTest {
                 )
             )
 
-            val deadline = System.currentTimeMillis() + 3_000L
-            while (coordinator.failedUpdatesFlow.value.size < 3 && System.currentTimeMillis() < deadline) {
-                delay(15)
+            com.apkup.testutil.awaitCondition(timeoutMs = 3_000L) {
+                coordinator.failedUpdatesFlow.value.size >= 3
             }
 
             val blockedFailure = coordinator.failedUpdatesFlow.value["org.example.blocked"]?.failure
@@ -828,11 +827,9 @@ class GuidedInstallSetupAndErrorRecoveryTest {
         )
         try {
             val captured = mutableListOf<AppInstallStatus>()
-            val collectJob = launch {
+            val collectJob = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                 captured += installLog.status().first { it.id == 901 }
             }
-            // Give collector a moment to subscribe to SharedFlow
-            delay(20)
 
             val result = sessionInstaller.installStreamProviders(
                 id = 901,
