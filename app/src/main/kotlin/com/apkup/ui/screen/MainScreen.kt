@@ -117,7 +117,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.util.Consumer
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -210,12 +209,18 @@ fun MainScreen(
         runCatching {
             val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as? PowerManager
             val isBatteryIgnoring = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
-            val areNotificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+            val notificationBlockState = SessionInstaller.resolveConfirmNotificationBlockState(context)
             val hasInstallPermission = context.packageManager.canRequestPackageInstalls()
             val shizukuIssue = shizukuEnabled &&
                 (!shizukuSetupStatus.isBinderRunning || !shizukuSetupStatus.isPermissionGranted)
             val rootIssue = rootEnabled && rootAvailable == false
-            val hasWarning = !isBatteryIgnoring || !areNotificationsEnabled || !hasInstallPermission || shizukuIssue || rootIssue
+            val hasWarning = shouldShowSettingsWarningBadge(
+                isBatteryIgnoring = isBatteryIgnoring,
+                notificationBlockState = notificationBlockState,
+                hasInstallPermission = hasInstallPermission,
+                shizukuIssue = shizukuIssue,
+                rootIssue = rootIssue
+            )
             badger.changeSettingsBadge(if (hasWarning) "!" else "")
         }
     }
@@ -1524,8 +1529,10 @@ fun AccessibleDockedBottomBar(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false
+                                maxLines = 2,
+                                softWrap = true,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -1657,8 +1664,10 @@ fun ApkUpNavigationRail(
                         text = stringResource(screen.resourceId),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false
+                        maxLines = 2,
+                        softWrap = true,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
                     )
                 }
             )
@@ -1878,7 +1887,12 @@ fun NavHost(
                 .background(MaterialTheme.colorScheme.background)
                 .apkUpPaneTitle(stringResource(R.string.tab_apps))
         ) {
-            AppsScreen(appsViewModel, updatesViewModel, settingsViewModel)
+            AppsScreen(
+                viewModel = appsViewModel,
+                updatesViewModel = updatesViewModel,
+                settingsViewModel = settingsViewModel,
+                onOpenSettings = { mainViewModel.navigateTo(navController, Screen.Settings.route) }
+            )
         }
     }
     composable(Screen.Updates.route) {
@@ -1908,3 +1922,16 @@ fun NavHost(
     }
     }
 }
+
+internal fun shouldShowSettingsWarningBadge(
+    isBatteryIgnoring: Boolean,
+    notificationBlockState: SessionInstaller.NotificationBlockState,
+    hasInstallPermission: Boolean,
+    shizukuIssue: Boolean,
+    rootIssue: Boolean
+): Boolean =
+    !isBatteryIgnoring ||
+        notificationBlockState != SessionInstaller.NotificationBlockState.ALLOWED ||
+        !hasInstallPermission ||
+        shizukuIssue ||
+        rootIssue

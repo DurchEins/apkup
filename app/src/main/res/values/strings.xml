@@ -1263,4 +1263,18 @@
     <string name="rollback_error_aborted">Rollback installation was cancelled.</string>
     <string name="rollback_error_timeout">Rollback installation timed out. Please try again.</string>
     <string name="rollback_error_installer_error">The Android installer could not restore this backup.</string>
+    <string name="a11y_search_results_count">%1$d results found</string>
+    <string name="a11y_search_no_results">No matching results</string>
+    <string name="a11y_oss_loading_libraries">Loading open-source licenses</string>
+    <string name="a11y_oss_libraries_loaded">%1$d open-source licenses loaded</string>
+    <string name="a11y_oss_loading_gpl">Loading GNU GPL license text</string>
+    <string name="a11y_oss_gpl_loaded">GNU GPL license text loaded</string>
+    <string name="about_oss_search_empty">No matching licenses found.</string>
+    <string name="settings_language_search_empty">No matching languages found.</string>
+    <string name="settings_play_region_search_empty">No matching regions found.</string>
+    <string name="settings_notifications_confirm_channel_blocked">Install confirmation channel is muted</string>
+    <string name="warning_notifications_channel_title">Install confirmation alerts muted</string>
+    <string name="warning_notifications_channel_subtitle">Unmute the confirmation channel so ApkUp can prompt you when an installation needs approval.</string>
+    <string name="notification_channel_blocked_title">Confirmation channel muted</string>
+    <string name="notification_channel_blocked_automation_desc">The install confirmation notification channel is turned off. Unmute it in system settings so background updates can request approval.</string>
 </resources>

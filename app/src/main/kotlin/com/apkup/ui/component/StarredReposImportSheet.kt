@@ -185,43 +185,32 @@ fun StarredReposImportSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            StarredForge.entries.forEachIndexed { index, forge ->
-                                SegmentedButton(
-                                    selected = selectedForge == forge,
-                                    onClick = {
-                                        if (selectedForge != forge) {
-                                            fetchJob?.cancel()
-                                            fetchJob = null
-                                            apkProbeJob?.cancel()
-                                            apkProbeJob = null
-                                            fetchRequestId++
-                                            isLoading = false
-                                            isProbingApk = false
-                                            onlyWithApkRelease = false
-                                            selectedForge = forge
-                                            fetchResult = null
-                                            selectedSlugs.clear()
-                                            customPackageBySlug.clear()
-                                            expandedManualSlug.clear()
-                                            apkProbeBySlug.clear()
-                                            detectingPkgSlugs.clear()
-                                            detectHintBySlug.clear()
-                                        }
-                                    },
-                                    shape = SegmentedButtonDefaults.itemShape(
-                                        index = index,
-                                        count = StarredForge.entries.size
-                                    )
-                                ) {
-                                    Text(
-                                        text = forge.displayName,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                        ApkUpAdaptiveSingleChoiceSelector(
+                            options = StarredForge.entries.map { it.displayName },
+                            selectedIndex = StarredForge.entries.indexOf(selectedForge).coerceAtLeast(0),
+                            onSelect = { index ->
+                                val forge = StarredForge.entries[index]
+                                if (selectedForge != forge) {
+                                    fetchJob?.cancel()
+                                    fetchJob = null
+                                    apkProbeJob?.cancel()
+                                    apkProbeJob = null
+                                    fetchRequestId++
+                                    isLoading = false
+                                    isProbingApk = false
+                                    onlyWithApkRelease = false
+                                    selectedForge = forge
+                                    fetchResult = null
+                                    selectedSlugs.clear()
+                                    customPackageBySlug.clear()
+                                    expandedManualSlug.clear()
+                                    apkProbeBySlug.clear()
+                                    detectingPkgSlugs.clear()
+                                    detectHintBySlug.clear()
                                 }
-                            }
-                        }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
@@ -433,10 +422,20 @@ fun StarredReposImportSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
+                                val starredSearchAnnouncement = if (searchQuery.isNotBlank() || onlyWithApkRelease) {
+                                    if (filteredCandidates.isEmpty()) {
+                                        stringResource(R.string.a11y_search_no_results)
+                                    } else {
+                                        stringResource(R.string.a11y_search_results_count, filteredCandidates.size)
+                                    }
+                                } else {
+                                    null
+                                }
                                 ApkUpSearchField(
                                     query = searchQuery,
                                     onQueryChange = { searchQuery = it },
                                     label = stringResource(R.string.starred_import_search_hint),
+                                    resultsAnnouncement = starredSearchAnnouncement,
                                     modifier = Modifier.fillMaxWidth()
                                 )
 
@@ -650,10 +649,20 @@ fun StarredReposImportSheet(
             title = { DialogTitle(text = stringResource(R.string.starred_import_pick_app_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val pickerSearchAnnouncement = if (pickerQuery.isNotBlank()) {
+                        if (filteredApps.isEmpty()) {
+                            stringResource(R.string.a11y_search_no_results)
+                        } else {
+                            stringResource(R.string.a11y_search_results_count, filteredApps.size)
+                        }
+                    } else {
+                        null
+                    }
                     ApkUpSearchField(
                         query = pickerQuery,
                         onQueryChange = { pickerQuery = it },
                         label = stringResource(R.string.apps_search_placeholder),
+                        resultsAnnouncement = pickerSearchAnnouncement,
                         modifier = Modifier.fillMaxWidth()
                     )
                     LazyColumn(

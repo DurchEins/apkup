@@ -202,7 +202,6 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.os.PowerManager
-import androidx.core.app.NotificationManagerCompat
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -239,6 +238,7 @@ import com.apkup.data.ui.detectAutomationPreset
 import com.apkup.data.ui.resolveCurrentInstallMethod
 import com.apkup.data.ui.resolveSilentInstallMethod
 import com.apkup.ui.component.ApkUpActionSurface
+import com.apkup.ui.component.ApkUpAdaptiveSingleChoiceSelector
 import com.apkup.ui.component.ApkUpAlertDialog
 import com.apkup.ui.component.ApkUpModalBottomSheet
 import com.apkup.ui.component.DialogTitle
@@ -689,9 +689,10 @@ fun Settings(
 		val isBatteryIgnoring = remember(configRefreshKey) {
 			powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
 		}
-		val areNotificationsEnabled = remember(configRefreshKey) {
-			NotificationManagerCompat.from(context).areNotificationsEnabled()
+		val notificationBlockState = remember(configRefreshKey) {
+			SessionInstaller.resolveConfirmNotificationBlockState(context)
 		}
+		val areNotificationsAllowed = notificationBlockState == SessionInstaller.NotificationBlockState.ALLOWED
 		var hasUsageStatsPermission by remember { mutableStateOf(false) }
 		var pendingUsageAccessReturn by rememberSaveable { mutableStateOf(false) }
 		var showUsageRestrictedHelp by rememberSaveable { mutableStateOf(false) }
@@ -766,7 +767,7 @@ fun Settings(
 		val activeIssues = remember(
 			resources,
 			isBatteryIgnoring,
-			areNotificationsEnabled,
+			notificationBlockState,
 			hasInstallPermission,
 			shizukuEnabled,
 			shizukuStatus.isBinderRunning,
@@ -778,7 +779,7 @@ fun Settings(
 				context = context,
 				resources = resources,
 				isBatteryIgnoring = isBatteryIgnoring,
-				areNotificationsEnabled = areNotificationsEnabled,
+				notificationBlockState = notificationBlockState,
 				hasInstallPermission = hasInstallPermission,
 				shizukuEnabled = shizukuEnabled,
 				shizukuBinderRunning = shizukuStatus.isBinderRunning,
@@ -792,7 +793,7 @@ fun Settings(
 			)
 		}
 
-		val allPermissionsGranted = isBatteryIgnoring && areNotificationsEnabled && hasInstallPermission
+		val allPermissionsGranted = isBatteryIgnoring && areNotificationsAllowed && hasInstallPermission
 		var isPermissionsExpanded by rememberSaveable { mutableStateOf(!allPermissionsGranted) }
 		LaunchedEffect(allPermissionsGranted) {
 			isPermissionsExpanded = !allPermissionsGranted
@@ -901,7 +902,7 @@ fun Settings(
 				onTogglePermissionsExpanded = { isPermissionsExpanded = !isPermissionsExpanded },
 				allPermissionsGranted = allPermissionsGranted,
 				isBatteryIgnoring = isBatteryIgnoring,
-				areNotificationsEnabled = areNotificationsEnabled,
+				notificationBlockState = notificationBlockState,
 				hasInstallPermission = hasInstallPermission,
 				hasUsageStatsPermission = hasUsageStatsPermission,
 				showUsageRestrictedHelp = showUsageRestrictedHelp,
@@ -1138,7 +1139,7 @@ private fun buildActiveSetupWarnings(
 	context: Context,
 	resources: android.content.res.Resources,
 	isBatteryIgnoring: Boolean,
-	areNotificationsEnabled: Boolean,
+	notificationBlockState: SessionInstaller.NotificationBlockState,
 	hasInstallPermission: Boolean,
 	shizukuEnabled: Boolean,
 	shizukuBinderRunning: Boolean,
@@ -1163,17 +1164,32 @@ private fun buildActiveSetupWarnings(
 			)
 		)
 	}
-	if (!areNotificationsEnabled) {
-		list.add(
-			SetupWarningItem(
-				id = "notifications",
-				title = resources.getString(R.string.warning_notifications_title),
-				subtitle = resources.getString(R.string.warning_notifications_subtitle),
-				shortName = resources.getString(R.string.settings_notifications),
-				actionText = resources.getString(R.string.warning_action_enable),
-				onClick = onOpenNotificationSettings
+	when (notificationBlockState) {
+		SessionInstaller.NotificationBlockState.APP_NOTIFICATIONS_DISABLED -> {
+			list.add(
+				SetupWarningItem(
+					id = "notifications",
+					title = resources.getString(R.string.warning_notifications_title),
+					subtitle = resources.getString(R.string.warning_notifications_subtitle),
+					shortName = resources.getString(R.string.settings_notifications),
+					actionText = resources.getString(R.string.warning_action_enable),
+					onClick = onOpenNotificationSettings
+				)
 			)
-		)
+		}
+		SessionInstaller.NotificationBlockState.CONFIRM_CHANNEL_BLOCKED -> {
+			list.add(
+				SetupWarningItem(
+					id = "notifications",
+					title = resources.getString(R.string.warning_notifications_channel_title),
+					subtitle = resources.getString(R.string.warning_notifications_channel_subtitle),
+					shortName = resources.getString(R.string.settings_notifications),
+					actionText = resources.getString(R.string.warning_action_enable),
+					onClick = onOpenNotificationSettings
+				)
+			)
+		}
+		SessionInstaller.NotificationBlockState.ALLOWED -> Unit
 	}
 	if (!isBatteryIgnoring) {
 		list.add(
@@ -1302,22 +1318,15 @@ private fun SettingsBackupPreviewDialogs(
 						text = stringResource(R.string.backup_diff_fdroid, diff.customFDroidCurrent, targetFDroid),
 						style = MaterialTheme.typography.bodyMedium
 					)
-					SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-						SegmentedButton(
-							selected = backupMergeMode,
-							onClick = { onBackupMergeModeChange(true) },
-							shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-						) {
-							Text(stringResource(R.string.backup_mode_merge), maxLines = 1, overflow = TextOverflow.Ellipsis)
-						}
-						SegmentedButton(
-							selected = !backupMergeMode,
-							onClick = { onBackupMergeModeChange(false) },
-							shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-						) {
-							Text(stringResource(R.string.backup_mode_replace), maxLines = 1, overflow = TextOverflow.Ellipsis)
-						}
-					}
+					ApkUpAdaptiveSingleChoiceSelector(
+						options = listOf(
+							stringResource(R.string.backup_mode_merge),
+							stringResource(R.string.backup_mode_replace)
+						),
+						selectedIndex = if (backupMergeMode) 0 else 1,
+						onSelect = { onBackupMergeModeChange(it == 0) },
+						modifier = Modifier.fillMaxWidth()
+					)
 				}
 			},
 			confirmButton = {
@@ -2236,7 +2245,7 @@ private fun SettingsAdvancedSection(
 	onTogglePermissionsExpanded: () -> Unit,
 	allPermissionsGranted: Boolean,
 	isBatteryIgnoring: Boolean,
-	areNotificationsEnabled: Boolean,
+	notificationBlockState: SessionInstaller.NotificationBlockState,
 	hasInstallPermission: Boolean,
 	hasUsageStatsPermission: Boolean,
 	showUsageRestrictedHelp: Boolean,
@@ -2390,7 +2399,7 @@ private fun SettingsAdvancedSection(
 						onTogglePermissionsExpanded = onTogglePermissionsExpanded,
 						allPermissionsGranted = allPermissionsGranted,
 						isBatteryIgnoring = isBatteryIgnoring,
-						areNotificationsEnabled = areNotificationsEnabled,
+						notificationBlockState = notificationBlockState,
 						hasInstallPermission = hasInstallPermission,
 						hasUsageStatsPermission = hasUsageStatsPermission,
 						showUsageRestrictedHelp = showUsageRestrictedHelp,
@@ -2445,7 +2454,7 @@ private fun SettingsAdvancedPermissionsBlock(
 	onTogglePermissionsExpanded: () -> Unit,
 	allPermissionsGranted: Boolean,
 	isBatteryIgnoring: Boolean,
-	areNotificationsEnabled: Boolean,
+	notificationBlockState: SessionInstaller.NotificationBlockState,
 	hasInstallPermission: Boolean,
 	hasUsageStatsPermission: Boolean,
 	showUsageRestrictedHelp: Boolean,
@@ -2568,14 +2577,20 @@ private fun SettingsAdvancedPermissionsBlock(
 				PermissionSettingItem(
 					title = stringResource(R.string.settings_notifications),
 					subtitle = stringResource(
-						if (areNotificationsEnabled) R.string.settings_notifications_enabled
-						else R.string.settings_notifications_disabled
+						when (notificationBlockState) {
+							SessionInstaller.NotificationBlockState.ALLOWED -> R.string.settings_notifications_enabled
+							SessionInstaller.NotificationBlockState.CONFIRM_CHANNEL_BLOCKED -> R.string.settings_notifications_confirm_channel_blocked
+							SessionInstaller.NotificationBlockState.APP_NOTIFICATIONS_DISABLED -> R.string.settings_notifications_disabled
+						}
 					),
 					iconRes = R.drawable.ic_notifications,
-					isGranted = areNotificationsEnabled,
+					isGranted = notificationBlockState == SessionInstaller.NotificationBlockState.ALLOWED,
 					statusText = stringResource(
-						if (areNotificationsEnabled) R.string.settings_status_active
-						else R.string.settings_status_disabled
+						when (notificationBlockState) {
+							SessionInstaller.NotificationBlockState.ALLOWED -> R.string.settings_status_active
+							SessionInstaller.NotificationBlockState.CONFIRM_CHANNEL_BLOCKED -> R.string.settings_status_blocked
+							SessionInstaller.NotificationBlockState.APP_NOTIFICATIONS_DISABLED -> R.string.settings_status_disabled
+						}
 					),
 					onClick = openNotificationSettings
 				)
@@ -4438,7 +4453,9 @@ private fun SettingsPrimaryOverlaySheets(
 			selectedTabIndex = automationTabIndex,
 			onSelectTabIndex = onAutomationTabIndexChange,
 			bgChecksEnabled = bgChecksEnabled,
-			showNotificationBlockedWarning = bgChecksEnabled && notificationCoordinator.isPermanentlyDenied,
+			showNotificationBlockedWarning = bgChecksEnabled &&
+				(notificationCoordinator.isPermanentlyDenied || notificationCoordinator.isChannelBlocked),
+			isNotificationChannelBlocked = notificationCoordinator.isChannelBlocked,
 			onOpenNotificationSettings = { notificationCoordinator.openNotificationSettings() },
 			intervalHours = intervalHours,
 			windowEnabled = windowEnabled,
@@ -5051,17 +5068,7 @@ private fun ApiTokenBottomSheet(
 		paneTitle = title,
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-		contentColor = MaterialTheme.colorScheme.onSurface,
-		dragHandle = {
-			Box(
-				modifier = Modifier
-					.padding(vertical = 12.dp)
-					.width(36.dp)
-					.height(4.dp)
-					.clip(CircleShape)
-					.background(MaterialTheme.colorScheme.outlineVariant)
-			)
-		}
+		contentColor = MaterialTheme.colorScheme.onSurface
 	) {
 		Column(
 			modifier = Modifier
@@ -6109,29 +6116,19 @@ private fun IgnoredAppsAndVersionsBottomSheet(
 				}
 			)
 
-			SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-				val tabLabels = listOf(
-					stringResource(R.string.settings_ignored_tab_apps, ignoredPackages.size),
-					stringResource(R.string.settings_ignored_tab_versions, ignoredVersions.size)
-				)
-				tabLabels.forEachIndexed { idx, label ->
-					SegmentedButton(
-						selected = selectedTabIndex == idx,
-						onClick = {
-							selectedTabIndex = idx
-							if (idx != 0) isAddingMore = false
-						},
-						shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabLabels.size),
-						icon = {}
-					) {
-						Text(
-							text = label,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis
-						)
-					}
-				}
-			}
+			val tabLabels = listOf(
+				stringResource(R.string.settings_ignored_tab_apps, ignoredPackages.size),
+				stringResource(R.string.settings_ignored_tab_versions, ignoredVersions.size)
+			)
+			ApkUpAdaptiveSingleChoiceSelector(
+				options = tabLabels,
+				selectedIndex = selectedTabIndex,
+				onSelect = { idx ->
+					selectedTabIndex = idx
+					if (idx != 0) isAddingMore = false
+				},
+				modifier = Modifier.fillMaxWidth()
+			)
 
 			if (selectedTabIndex == 0) {
 				HiddenAppsTabContent(
@@ -6337,15 +6334,6 @@ private fun HiddenAppsTabContent(
 				)
 			}
 
-			ApkUpSearchField(
-				query = searchQuery,
-				onQueryChange = { searchQuery = it },
-				label = stringResource(R.string.hidden_apps_search),
-				shape = RoundedCornerShape(16.dp),
-				containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-				modifier = Modifier.fillMaxWidth()
-			)
-
 			val candidates = remember(installedApps, ignoredPackages, searchQuery) {
 				val ignoredSet = ignoredPackages.toSet()
 				installedApps.filterNot { it.packageName in ignoredSet }
@@ -6355,6 +6343,25 @@ private fun HiddenAppsTabContent(
 							 it.packageName.contains(searchQuery, ignoreCase = true)
 					}
 			}
+			val hiddenSearchAnnouncement = if (searchQuery.isNotBlank()) {
+				if (candidates.isEmpty()) {
+					stringResource(R.string.a11y_search_no_results)
+				} else {
+					stringResource(R.string.a11y_search_results_count, candidates.size)
+				}
+			} else {
+				null
+			}
+
+			ApkUpSearchField(
+				query = searchQuery,
+				onQueryChange = { searchQuery = it },
+				label = stringResource(R.string.hidden_apps_search),
+				shape = RoundedCornerShape(16.dp),
+				containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+				resultsAnnouncement = hiddenSearchAnnouncement,
+				modifier = Modifier.fillMaxWidth()
+			)
 
 			Row(
 				modifier = Modifier.fillMaxWidth(),
@@ -6814,6 +6821,7 @@ internal fun AutomationAndInstallBottomSheet(
 	onSelectTabIndex: (Int) -> Unit,
 	bgChecksEnabled: Boolean,
 	showNotificationBlockedWarning: Boolean = false,
+	isNotificationChannelBlocked: Boolean = false,
 	onOpenNotificationSettings: () -> Unit = {},
 	intervalHours: Int,
 	windowEnabled: Boolean,
@@ -6924,22 +6932,12 @@ internal fun AutomationAndInstallBottomSheet(
 				AutomationPreset.BALANCED to stringResource(R.string.settings_automation_preset_balanced),
 				AutomationPreset.FULL_AUTO to stringResource(R.string.settings_automation_preset_full_auto)
 			)
-			SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-				presetOptions.forEachIndexed { idx, (preset, label) ->
-					SegmentedButton(
-						selected = activePreset == preset,
-						onClick = { onApplyPreset(preset) },
-						shape = SegmentedButtonDefaults.itemShape(index = idx, count = presetOptions.size),
-						icon = {}
-					) {
-						Text(
-							text = label,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis
-						)
-					}
-				}
-			}
+			ApkUpAdaptiveSingleChoiceSelector(
+				options = presetOptions.map { it.second },
+				selectedIndex = presetOptions.indexOfFirst { it.first == activePreset },
+				onSelect = { idx -> onApplyPreset(presetOptions[idx].first) },
+				modifier = Modifier.fillMaxWidth()
+			)
 
 			// Fallback-Hinweis, falls Ausgewogen/Vollauto ohne Shizuku läuft
 			if ((activePreset == AutomationPreset.BALANCED || activePreset == AutomationPreset.FULL_AUTO) && !shizukuStatus.isReady) {
@@ -6975,13 +6973,25 @@ internal fun AutomationAndInstallBottomSheet(
 						verticalArrangement = Arrangement.spacedBy(8.dp)
 					) {
 						Text(
-							text = stringResource(R.string.notification_permission_blocked_title),
+							text = stringResource(
+								if (isNotificationChannelBlocked) {
+									R.string.notification_channel_blocked_title
+								} else {
+									R.string.notification_permission_blocked_title
+								}
+							),
 							style = MaterialTheme.typography.labelLarge,
 							fontWeight = FontWeight.SemiBold,
 							color = MaterialTheme.colorScheme.onErrorContainer
 						)
 						Text(
-							text = stringResource(R.string.notification_permission_blocked_automation_desc),
+							text = stringResource(
+								if (isNotificationChannelBlocked) {
+									R.string.notification_channel_blocked_automation_desc
+								} else {
+									R.string.notification_permission_blocked_automation_desc
+								}
+							),
 							style = MaterialTheme.typography.bodySmall,
 							color = MaterialTheme.colorScheme.onErrorContainer
 						)
@@ -7005,22 +7015,12 @@ internal fun AutomationAndInstallBottomSheet(
 				stringResource(R.string.settings_automation_tab_search_network),
 				stringResource(R.string.settings_automation_tab_install)
 			)
-			SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-				tabTitles.forEachIndexed { idx, label ->
-					SegmentedButton(
-						selected = selectedTabIndex == idx,
-						onClick = { onSelectTabIndex(idx) },
-						shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabTitles.size),
-						icon = {}
-					) {
-						Text(
-							text = label,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis
-						)
-					}
-				}
-			}
+			ApkUpAdaptiveSingleChoiceSelector(
+				options = tabTitles,
+				selectedIndex = selectedTabIndex,
+				onSelect = onSelectTabIndex,
+				modifier = Modifier.fillMaxWidth()
+			)
 
 			if (selectedTabIndex == 0) {
 				// TAB 0: Suche & Netz
@@ -7275,18 +7275,12 @@ internal fun AutomationAndInstallBottomSheet(
 							SilentInstallMethod.SHIZUKU to "Shizuku",
 							SilentInstallMethod.ROOT to "Root (su)"
 						)
-						SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-							methodOptions.forEachIndexed { idx, (method, label) ->
-								SegmentedButton(
-									selected = currentInstallMethod == method,
-									onClick = { onSelectInstallMethod(method) },
-									shape = SegmentedButtonDefaults.itemShape(index = idx, count = methodOptions.size),
-									icon = {}
-								) {
-									Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-								}
-							}
-						}
+						ApkUpAdaptiveSingleChoiceSelector(
+							options = methodOptions.map { it.second },
+							selectedIndex = methodOptions.indexOfFirst { it.first == currentInstallMethod },
+							onSelect = { idx -> onSelectInstallMethod(methodOptions[idx].first) },
+							modifier = Modifier.fillMaxWidth()
+						)
 
 						val setupMinHeight = if (isAccessibleSheet) 48.dp else 40.dp
 						Row(
@@ -7478,28 +7472,14 @@ internal fun AutoUpdateDeferModeSection(
 				liveRegion = LiveRegionMode.Polite
 			}
 		)
-		SingleChoiceSegmentedButtonRow(
+		ApkUpAdaptiveSingleChoiceSelector(
+			options = deferOptions.map { it.second },
+			selectedIndex = deferOptions.indexOfFirst { it.first == normalized },
+			onSelect = { idx -> onSelectMode(deferOptions[idx].first) },
 			modifier = Modifier
 				.fillMaxWidth()
 				.heightIn(min = if (isAccessible) 48.dp else 40.dp)
-		) {
-			deferOptions.forEachIndexed { idx, (mode, label) ->
-				SegmentedButton(
-					selected = normalized == mode,
-					onClick = { onSelectMode(mode) },
-					shape = SegmentedButtonDefaults.itemShape(index = idx, count = deferOptions.size),
-					icon = {}
-				) {
-					Text(
-						text = label,
-						style = MaterialTheme.typography.labelMedium,
-						maxLines = 2,
-						overflow = TextOverflow.Ellipsis,
-						textAlign = TextAlign.Center
-					)
-				}
-			}
-		}
+		)
 	}
 }
 
@@ -7540,17 +7520,7 @@ private fun AppLanguageBottomSheet(
 		paneTitle = stringResource(R.string.settings_language_sheet_title),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-		contentColor = MaterialTheme.colorScheme.onSurface,
-		dragHandle = {
-			Box(
-				modifier = Modifier
-					.padding(vertical = 12.dp)
-					.width(36.dp)
-					.height(4.dp)
-					.clip(CircleShape)
-					.background(MaterialTheme.colorScheme.outlineVariant)
-			)
-		}
+		contentColor = MaterialTheme.colorScheme.onSurface
 	) {
 		Column(
 			modifier = Modifier
@@ -7580,15 +7550,36 @@ private fun AppLanguageBottomSheet(
 							modifier = Modifier.size(22.dp)
 						)
 					}
+				},
+				trailingAction = {
+					IconButton(
+						onClick = onDismiss,
+						modifier = Modifier.size(48.dp)
+					) {
+						Icon(
+							imageVector = Icons.Filled.Close,
+							contentDescription = stringResource(R.string.a11y_close_action)
+						)
+					}
 				}
 			)
 
+			val languageSearchAnnouncement = if (searchQuery.isNotBlank()) {
+				if (filteredItems.isEmpty()) {
+					stringResource(R.string.a11y_search_no_results)
+				} else {
+					stringResource(R.string.a11y_search_results_count, filteredItems.size)
+				}
+			} else {
+				null
+			}
 			ApkUpSearchField(
 				query = searchQuery,
 				onQueryChange = { searchQuery = it },
 				label = stringResource(R.string.settings_language_title),
 				shape = RoundedCornerShape(28.dp),
 				containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+				resultsAnnouncement = languageSearchAnnouncement,
 				modifier = Modifier.fillMaxWidth()
 			)
 
@@ -7651,6 +7642,22 @@ private fun AppLanguageBottomSheet(
 					}
 				}
 
+				if (filteredItems.isEmpty() && searchQuery.isNotBlank()) {
+					item(key = "language_search_empty") {
+						Surface(
+							shape = RoundedCornerShape(14.dp),
+							color = MaterialTheme.colorScheme.surfaceContainerHigh,
+							modifier = Modifier.fillMaxWidth()
+						) {
+							Text(
+								text = stringResource(R.string.settings_language_search_empty),
+								style = MaterialTheme.typography.bodyMedium,
+								color = MaterialTheme.colorScheme.onSurfaceVariant,
+								modifier = Modifier.padding(16.dp)
+							)
+						}
+					}
+				}
 				items(filteredItems, key = { (option, _) -> option.tag }) { (option, localizedSubtitle) ->
 					val isSelected = normalizedSelected == option.tag
 					Surface(
@@ -7759,17 +7766,7 @@ internal fun PlayStoreSettingsBottomSheet(
 		paneTitle = stringResource(R.string.source_play),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-		contentColor = MaterialTheme.colorScheme.onSurface,
-		dragHandle = {
-			Box(
-				modifier = Modifier
-					.padding(vertical = 12.dp)
-					.width(36.dp)
-					.height(4.dp)
-					.clip(CircleShape)
-					.background(MaterialTheme.colorScheme.outlineVariant)
-			)
-		}
+		contentColor = MaterialTheme.colorScheme.onSurface
 	) {
 		Column(
 			modifier = Modifier
@@ -7797,6 +7794,17 @@ internal fun PlayStoreSettingsBottomSheet(
 							contentDescription = null,
 							tint = MaterialTheme.colorScheme.primary,
 							modifier = Modifier.size(22.dp)
+						)
+					}
+				},
+				trailingAction = {
+					IconButton(
+						onClick = onDismiss,
+						modifier = Modifier.size(48.dp)
+					) {
+						Icon(
+							imageVector = Icons.Filled.Close,
+							contentDescription = stringResource(R.string.a11y_close_action)
 						)
 					}
 				}
@@ -7845,12 +7853,22 @@ internal fun PlayStoreSettingsBottomSheet(
 				color = MaterialTheme.colorScheme.onSurfaceVariant
 			)
 
+			val regionSearchAnnouncement = if (searchQuery.isNotBlank()) {
+				if (filteredRegions.isEmpty()) {
+					stringResource(R.string.a11y_search_no_results)
+				} else {
+					stringResource(R.string.a11y_search_results_count, filteredRegions.size)
+				}
+			} else {
+				null
+			}
 			ApkUpSearchField(
 				query = searchQuery,
 				onQueryChange = { searchQuery = it },
 				label = stringResource(R.string.settings_play_region_search_label),
 				shape = RoundedCornerShape(28.dp),
 				containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+				resultsAnnouncement = regionSearchAnnouncement,
 				modifier = Modifier.fillMaxWidth()
 			)
 
@@ -7917,6 +7935,22 @@ internal fun PlayStoreSettingsBottomSheet(
 					}
 				}
 
+				if (filteredRegions.isEmpty() && searchQuery.isNotBlank()) {
+					item(key = "play_region_search_empty") {
+						Surface(
+							shape = RoundedCornerShape(14.dp),
+							color = MaterialTheme.colorScheme.surfaceContainerHigh,
+							modifier = Modifier.fillMaxWidth()
+						) {
+							Text(
+								text = stringResource(R.string.settings_play_region_search_empty),
+								style = MaterialTheme.typography.bodyMedium,
+								color = MaterialTheme.colorScheme.onSurfaceVariant,
+								modifier = Modifier.padding(16.dp)
+							)
+						}
+					}
+				}
 				items(filteredRegions, key = { (code, _) -> code }) { (code, displayName) ->
 					val isSelected = normalizedSelected == code
 					Surface(
@@ -7984,17 +8018,7 @@ internal fun ApkMirrorSettingsBottomSheet(
 		paneTitle = stringResource(R.string.source_apkmirror),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-		contentColor = MaterialTheme.colorScheme.onSurface,
-		dragHandle = {
-			Box(
-				modifier = Modifier
-					.padding(vertical = 12.dp)
-					.width(36.dp)
-					.height(4.dp)
-					.clip(CircleShape)
-					.background(MaterialTheme.colorScheme.outlineVariant)
-			)
-		}
+		contentColor = MaterialTheme.colorScheme.onSurface
 	) {
 		Column(
 			modifier = Modifier
@@ -8167,17 +8191,7 @@ internal fun FDroidReposBottomSheet(
 		paneTitle = stringResource(R.string.fdroid_repos_sheet_title),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-		contentColor = MaterialTheme.colorScheme.onSurface,
-		dragHandle = {
-			Box(
-				modifier = Modifier
-					.padding(vertical = 12.dp)
-					.width(36.dp)
-					.height(4.dp)
-					.clip(CircleShape)
-					.background(MaterialTheme.colorScheme.outlineVariant)
-			)
-		}
+		contentColor = MaterialTheme.colorScheme.onSurface
 	) {
 		FDroidReposSheetContent(
 			repos = repos,
@@ -8866,17 +8880,7 @@ internal fun ObtainiumImportBottomSheet(
 		paneTitle = stringResource(R.string.obtainium_import_title),
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-		contentColor = MaterialTheme.colorScheme.onSurface,
-		dragHandle = {
-			Box(
-				modifier = Modifier
-					.padding(vertical = 12.dp)
-					.width(36.dp)
-					.height(4.dp)
-					.clip(CircleShape)
-					.background(MaterialTheme.colorScheme.outlineVariant)
-			)
-		}
+		contentColor = MaterialTheme.colorScheme.onSurface
 	) {
 		Column(
 			modifier = Modifier
@@ -9537,27 +9541,17 @@ internal fun ImportExportBackupSheetContent(
 			modifier = Modifier.semantics { heading() }
 		)
 
-		SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-			val tabLabels = listOf(
-				stringResource(R.string.settings_backup_tab_import_export),
-				stringResource(R.string.settings_backup_tab_rollbacks),
-				stringResource(R.string.settings_backup_tab_diagnostics)
-			)
-			tabLabels.forEachIndexed { index, label ->
-				SegmentedButton(
-					selected = selectedTabIndex == index,
-					onClick = { updateTab(index) },
-					shape = SegmentedButtonDefaults.itemShape(index = index, count = tabLabels.size),
-					icon = {}
-				) {
-					Text(
-						text = label,
-						maxLines = 1,
-						overflow = TextOverflow.Ellipsis
-					)
-				}
-			}
-		}
+		val tabLabels = listOf(
+			stringResource(R.string.settings_backup_tab_import_export),
+			stringResource(R.string.settings_backup_tab_rollbacks),
+			stringResource(R.string.settings_backup_tab_diagnostics)
+		)
+		ApkUpAdaptiveSingleChoiceSelector(
+			options = tabLabels,
+			selectedIndex = selectedTabIndex,
+			onSelect = updateTab,
+			modifier = Modifier.fillMaxWidth()
+		)
 
 		when (selectedTabIndex) {
 			0 -> {

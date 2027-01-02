@@ -1,5 +1,8 @@
 package com.apkup.ui.component
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,6 +55,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -105,17 +109,21 @@ import com.apkup.data.ui.CustomFDroidSource
 import com.apkup.data.ui.FDroidSource
 import com.apkup.data.ui.GitHubSource
 import com.apkup.data.ui.GitLabSource
+import com.apkup.data.ui.InstallRecoveryAction
 import com.apkup.data.ui.IzzyOnDroidSource
 import com.apkup.data.ui.PlaySource
 import com.apkup.data.ui.UpdateHistoryEntry
 import com.apkup.data.ui.UpdateInstallMode
 import com.apkup.data.ui.cleanChangelogSpeechText
 import com.apkup.repository.RepoMappingManager
+import com.apkup.util.ApkIntegrityVerifier
 import com.apkup.util.RollbackFailureReason
+import com.apkup.util.SessionInstaller
 import com.apkup.util.UpdateHistoryFilterMode
 import com.apkup.util.effectivePreviousVersionUrl
 import com.apkup.util.filterUpdateHistoryEntries
 import com.apkup.util.getAppName
+import com.apkup.util.openAppInPlayStore
 import com.apkup.util.openSafeHttpsUri
 import com.apkup.viewmodel.UpdatesViewModel
 import org.koin.compose.koinInject
@@ -123,12 +131,19 @@ import org.koin.compose.viewmodel.koinViewModel
 import java.text.DateFormat
 import java.util.Date
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class RollbackDialogFailureState(
+    val message: String,
+    val reason: RollbackFailureReason? = null,
+    val technicalDetails: String = ""
+)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun UpdateHistoryBottomSheet(
     onDismiss: () -> Unit,
     initialPackageName: String? = null,
     initialAppName: String? = null,
+    onOpenSettings: (() -> Unit)? = null,
     updatesViewModel: UpdatesViewModel = koinViewModel(),
     repoMappingManager: RepoMappingManager = koinInject(),
     rollbackManager: com.apkup.util.RollbackBackupManager = koinInject()
@@ -153,7 +168,9 @@ fun UpdateHistoryBottomSheet(
         }
     }
     var selectedRollbackPair by remember { mutableStateOf<Pair<String, com.apkup.util.RollbackBackupMeta>?>(null) }
-    var rollbackStatusHint by remember { mutableStateOf<String?>(null) }
+    var rollbackFailureState by remember { mutableStateOf<RollbackDialogFailureState?>(null) }
+    var rollbackInlineNotice by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var isRollbackRunning by remember { mutableStateOf(false) }
     var pendingExportPkg by remember { mutableStateOf<String?>(null) }
     var showExportMenu by remember { mutableStateOf(false) }
 
@@ -276,9 +293,6 @@ fun UpdateHistoryBottomSheet(
         onDismissRequest = onDismiss,
         paneTitle = stringResource(R.string.update_history_title),
         sheetState = sheetState,
-        dragHandle = if (ApkUpTheme.isAccessibleUi) null else {
-            { androidx.compose.material3.BottomSheetDefaults.DragHandle() }
-        },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
@@ -443,11 +457,21 @@ fun UpdateHistoryBottomSheet(
                     }
                 }
             } else {
+                val historySearchAnnouncement = if (searchQuery.isNotBlank()) {
+                    if (filteredEntries.isEmpty()) {
+                        stringResource(R.string.a11y_search_no_results)
+                    } else {
+                        stringResource(R.string.a11y_search_results_count, filteredEntries.size)
+                    }
+                } else {
+                    null
+                }
                 ApkUpSearchField(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
                     label = stringResource(R.string.update_history_search_hint),
                     shape = RoundedCornerShape(16.dp),
+                    resultsAnnouncement = historySearchAnnouncement,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -583,7 +607,9 @@ fun UpdateHistoryBottomSheet(
                             backupMeta = backupMeta,
                             onRequestRollback = if (backupMeta != null) {
                                 {
-                                    rollbackStatusHint = null
+                                    rollbackFailureState = null
+                                    rollbackInlineNotice = null
+                                    isRollbackRunning = false
                                     selectedRollbackPair = displayAppName to backupMeta
                                 }
                             } else null,
@@ -643,7 +669,13 @@ fun UpdateHistoryBottomSheet(
             }
         }
         ApkUpAlertDialog(
-            onDismissRequest = { selectedRollbackPair = null },
+            onDismissRequest = {
+                if (!isRollbackRunning) {
+                    selectedRollbackPair = null
+                    rollbackFailureState = null
+                    rollbackInlineNotice = null
+                }
+            },
             paneTitle = stringResource(R.string.rollback_dialog_title, appLabel, meta.versionName),
             title = {
                 DialogTitle(
@@ -712,63 +744,224 @@ fun UpdateHistoryBottomSheet(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    rollbackStatusHint?.let { hint ->
-                        Text(
-                            text = hint,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    if (isRollbackRunning) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    rollbackFailureState?.let { failure ->
+                        val recoveryActions = remember(failure.reason, meta.packageName, onOpenSettings) {
+                            resolveRollbackRecoveryActions(failure.reason, meta.packageName)
+                                .filter { action ->
+                                    action != InstallRecoveryAction.OPEN_INSTALLER_SETTINGS || onOpenSettings != null
+                                }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = failure.message,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                if (recoveryActions.isNotEmpty() || failure.technicalDetails.isNotBlank()) {
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        recoveryActions.forEach { action ->
+                                            val actionLabel = when (action) {
+                                                InstallRecoveryAction.OPEN_INSTALL_SETTINGS ->
+                                                    stringResource(R.string.install_failure_action_install_settings)
+                                                InstallRecoveryAction.OPEN_APP_INFO ->
+                                                    stringResource(R.string.install_failure_action_app_info)
+                                                InstallRecoveryAction.OPEN_STORAGE_SETTINGS ->
+                                                    stringResource(R.string.install_failure_action_storage_settings)
+                                                InstallRecoveryAction.OPEN_IN_PLAY_STORE ->
+                                                    stringResource(R.string.install_failure_action_open_play_store)
+                                                InstallRecoveryAction.OPEN_INSTALLER_SETTINGS ->
+                                                    stringResource(R.string.install_failure_action_installer_settings)
+                                                else -> null
+                                            }
+                                            if (actionLabel != null) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        rollbackInlineNotice = null
+                                                        when (action) {
+                                                            InstallRecoveryAction.OPEN_INSTALL_SETTINGS -> {
+                                                                if (!SessionInstaller.openInstallPermissionSettings(context)) {
+                                                                    rollbackInlineNotice = resources.getString(R.string.permission_open_settings_failed) to true
+                                                                }
+                                                            }
+                                                            InstallRecoveryAction.OPEN_APP_INFO -> {
+                                                                if (!SessionInstaller.openAppInfoSettings(context)) {
+                                                                    rollbackInlineNotice = resources.getString(R.string.permission_open_settings_failed) to true
+                                                                }
+                                                            }
+                                                            InstallRecoveryAction.OPEN_STORAGE_SETTINGS -> {
+                                                                if (!SessionInstaller.openStorageSettings(context)) {
+                                                                    rollbackInlineNotice = resources.getString(R.string.permission_open_settings_failed) to true
+                                                                }
+                                                            }
+                                                            InstallRecoveryAction.OPEN_IN_PLAY_STORE -> {
+                                                                context.openAppInPlayStore(meta.packageName)
+                                                            }
+                                                            InstallRecoveryAction.OPEN_INSTALLER_SETTINGS -> {
+                                                                selectedRollbackPair = null
+                                                                rollbackFailureState = null
+                                                                rollbackInlineNotice = null
+                                                                onDismiss()
+                                                                onOpenSettings?.invoke()
+                                                            }
+                                                            else -> Unit
+                                                        }
+                                                    },
+                                                    enabled = !isRollbackRunning,
+                                                    modifier = Modifier.heightIn(min = 48.dp)
+                                                ) {
+                                                    Text(actionLabel)
+                                                }
+                                            }
+                                        }
+                                        if (failure.technicalDetails.isNotBlank()) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val detailsText = formatRollbackTechnicalDetails(
+                                                        packageName = meta.packageName,
+                                                        versionName = meta.versionName,
+                                                        reason = failure.reason,
+                                                        details = failure.technicalDetails
+                                                    )
+                                                    val copied = runCatching {
+                                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                                        cm?.setPrimaryClip(ClipData.newPlainText("ApkUp Rollback Details", detailsText))
+                                                        cm != null
+                                                    }.getOrDefault(false)
+                                                    rollbackInlineNotice = if (copied) {
+                                                        resources.getString(R.string.install_failure_copied_snack) to false
+                                                    } else {
+                                                        resources.getString(R.string.permission_open_settings_failed) to true
+                                                    }
+                                                },
+                                                enabled = !isRollbackRunning,
+                                                modifier = Modifier.heightIn(min = 48.dp)
+                                            ) {
+                                                Text(stringResource(R.string.install_failure_copy_action))
+                                            }
+                                        }
+                                    }
+                                }
+                                rollbackInlineNotice?.let { (notice, isError) ->
+                                    Text(
+                                        text = notice,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isError) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.onErrorContainer
+                                        },
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
                     }
                     if (isRootActive) {
                         Button(
                             onClick = {
+                                if (isRollbackRunning) return@Button
+                                isRollbackRunning = true
+                                rollbackFailureState = null
+                                rollbackInlineNotice = null
                                 scope.launch {
-                                    val target = rollbackManager.getBackupTargetFileOrDirAsync(meta.packageName)
-                                    if (target == null) {
-                                        rollbackStatusHint = resources.getString(R.string.rollback_error_missing_backup)
-                                        return@launch
-                                    }
-                                    val res = updatesViewModel.executeRollback(meta.packageName, target, cleanReinstallWithRoot = false)
-                                    if (res.success) {
-                                        selectedRollbackPair = null
-                                        showSheetSnack(
-                                            resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
-                                            SnackVisualType.SUCCESS
-                                        )
-                                    } else {
-                                        rollbackStatusHint = resources.getString(
-                                            resolveRollbackFailureMessageRes(res.failureReason, fallbackRes = R.string.rollback_failed_root_hint)
-                                        )
+                                    try {
+                                        val target = rollbackManager.getBackupTargetFileOrDirAsync(meta.packageName)
+                                        if (target == null) {
+                                            rollbackFailureState = RollbackDialogFailureState(
+                                                message = resources.getString(R.string.rollback_error_missing_backup),
+                                                reason = RollbackFailureReason.MISSING_BACKUP
+                                            )
+                                            return@launch
+                                        }
+                                        val res = updatesViewModel.executeRollback(meta.packageName, target, cleanReinstallWithRoot = false)
+                                        if (res.success) {
+                                            selectedRollbackPair = null
+                                            rollbackFailureState = null
+                                            rollbackInlineNotice = null
+                                            showSheetSnack(
+                                                resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
+                                                SnackVisualType.SUCCESS
+                                            )
+                                        } else {
+                                            rollbackFailureState = RollbackDialogFailureState(
+                                                message = resources.getString(
+                                                    resolveRollbackFailureMessageRes(
+                                                        res.failureReason,
+                                                        fallbackRes = R.string.rollback_failed_root_hint
+                                                    )
+                                                ),
+                                                reason = res.failureReason,
+                                                technicalDetails = res.details
+                                            )
+                                        }
+                                    } finally {
+                                        isRollbackRunning = false
                                     }
                                 }
                             },
+                            enabled = !isRollbackRunning,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
                             Text(stringResource(R.string.rollback_btn_root_inplace))
                         }
                         OutlinedButton(
                             onClick = {
+                                if (isRollbackRunning) return@OutlinedButton
+                                isRollbackRunning = true
+                                rollbackFailureState = null
+                                rollbackInlineNotice = null
                                 scope.launch {
-                                    val target = rollbackManager.getBackupTargetFileOrDirAsync(meta.packageName)
-                                    if (target == null) {
-                                        rollbackStatusHint = resources.getString(R.string.rollback_error_missing_backup)
-                                        return@launch
-                                    }
-                                    val res = updatesViewModel.executeRollback(meta.packageName, target, cleanReinstallWithRoot = true)
-                                    if (res.success) {
-                                        selectedRollbackPair = null
-                                        showSheetSnack(
-                                            resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
-                                            SnackVisualType.SUCCESS
-                                        )
-                                    } else {
-                                        rollbackStatusHint = resources.getString(
-                                            resolveRollbackFailureMessageRes(res.failureReason)
-                                        )
+                                    try {
+                                        val target = rollbackManager.getBackupTargetFileOrDirAsync(meta.packageName)
+                                        if (target == null) {
+                                            rollbackFailureState = RollbackDialogFailureState(
+                                                message = resources.getString(R.string.rollback_error_missing_backup),
+                                                reason = RollbackFailureReason.MISSING_BACKUP
+                                            )
+                                            return@launch
+                                        }
+                                        val res = updatesViewModel.executeRollback(meta.packageName, target, cleanReinstallWithRoot = true)
+                                        if (res.success) {
+                                            selectedRollbackPair = null
+                                            rollbackFailureState = null
+                                            rollbackInlineNotice = null
+                                            showSheetSnack(
+                                                resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
+                                                SnackVisualType.SUCCESS
+                                            )
+                                        } else {
+                                            rollbackFailureState = RollbackDialogFailureState(
+                                                message = resources.getString(
+                                                    resolveRollbackFailureMessageRes(res.failureReason)
+                                                ),
+                                                reason = res.failureReason,
+                                                technicalDetails = res.details
+                                            )
+                                        }
+                                    } finally {
+                                        isRollbackRunning = false
                                     }
                                 }
                             },
+                            enabled = !isRollbackRunning,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
                             Text(stringResource(R.string.rollback_btn_root_clean))
@@ -807,7 +1000,7 @@ fun UpdateHistoryBottomSheet(
                                 }
                                 runCatching { context.startActivity(uninstallIntent) }
                             },
-                            enabled = !isUninstalled,
+                            enabled = !isUninstalled && !isRollbackRunning,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
                             Text(
@@ -820,46 +1013,60 @@ fun UpdateHistoryBottomSheet(
                         Button(
                             onClick = {
                                 fun startNonRootRollback() {
+                                    if (isRollbackRunning) return
+                                    isRollbackRunning = true
+                                    rollbackFailureState = null
+                                    rollbackInlineNotice = null
                                     scope.launch {
-                                        runNonRootRollbackWithPreflight(
-                                            canProceedWithInstall = {
-                                                withContext(Dispatchers.IO) {
-                                                    updatesViewModel.canProceedWithInstall()
+                                        try {
+                                            runNonRootRollbackWithPreflight(
+                                                canProceedWithInstall = {
+                                                    withContext(Dispatchers.IO) {
+                                                        updatesViewModel.canProceedWithInstall()
+                                                    }
+                                                },
+                                                onMissingInstallPermission = {
+                                                    updatesViewModel.triggerInstallPermissionPrompt {
+                                                        startNonRootRollback()
+                                                    }
+                                                },
+                                                resolveBackupTarget = {
+                                                    rollbackManager.getBackupTargetFileOrDirAsync(meta.packageName)
+                                                },
+                                                executeRollback = { target ->
+                                                    updatesViewModel.executeRollback(
+                                                        meta.packageName,
+                                                        target,
+                                                        cleanReinstallWithRoot = false
+                                                    )
+                                                },
+                                                onSuccess = {
+                                                    selectedRollbackPair = null
+                                                    rollbackFailureState = null
+                                                    rollbackInlineNotice = null
+                                                    showSheetSnack(
+                                                        resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
+                                                        SnackVisualType.SUCCESS
+                                                    )
+                                                },
+                                                onFailureWithDetails = { reason, details ->
+                                                    rollbackFailureState = RollbackDialogFailureState(
+                                                        message = resources.getString(
+                                                            resolveRollbackFailureMessageRes(reason)
+                                                        ),
+                                                        reason = reason,
+                                                        technicalDetails = details
+                                                    )
                                                 }
-                                            },
-                                            onMissingInstallPermission = {
-                                                updatesViewModel.triggerInstallPermissionPrompt {
-                                                    startNonRootRollback()
-                                                }
-                                            },
-                                            resolveBackupTarget = {
-                                                rollbackManager.getBackupTargetFileOrDirAsync(meta.packageName)
-                                            },
-                                            executeRollback = { target ->
-                                                updatesViewModel.executeRollback(
-                                                    meta.packageName,
-                                                    target,
-                                                    cleanReinstallWithRoot = false
-                                                )
-                                            },
-                                            onSuccess = {
-                                                selectedRollbackPair = null
-                                                showSheetSnack(
-                                                    resources.getString(R.string.rollback_success_snack, appLabel, meta.versionName),
-                                                    SnackVisualType.SUCCESS
-                                                )
-                                            },
-                                            onFailure = { reason ->
-                                                rollbackStatusHint = resources.getString(
-                                                    resolveRollbackFailureMessageRes(reason)
-                                                )
-                                            }
-                                        )
+                                            )
+                                        } finally {
+                                            isRollbackRunning = false
+                                        }
                                     }
                                 }
                                 startNonRootRollback()
                             },
-                            enabled = isUninstalled,
+                            enabled = isUninstalled && !isRollbackRunning,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
                             Text(stringResource(R.string.rollback_btn_step2_install, meta.versionName))
@@ -868,7 +1075,14 @@ fun UpdateHistoryBottomSheet(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { selectedRollbackPair = null }) {
+                TextButton(
+                    onClick = {
+                        selectedRollbackPair = null
+                        rollbackFailureState = null
+                        rollbackInlineNotice = null
+                    },
+                    enabled = !isRollbackRunning
+                ) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
@@ -1312,13 +1526,56 @@ internal fun resolveRollbackFailureMessageRes(
     null -> fallbackRes
 }
 
+internal fun resolveRollbackRecoveryActions(
+    reason: RollbackFailureReason?,
+    packageName: String
+): List<InstallRecoveryAction> = when (reason) {
+    RollbackFailureReason.PERMISSION_REQUIRED -> listOf(
+        InstallRecoveryAction.OPEN_INSTALL_SETTINGS,
+        InstallRecoveryAction.OPEN_APP_INFO
+    )
+    RollbackFailureReason.PLAY_ORIGIN_BLOCKED -> buildList {
+        add(InstallRecoveryAction.OPEN_INSTALLER_SETTINGS)
+        if (ApkIntegrityVerifier.isValidPackageName(packageName.trim())) {
+            add(InstallRecoveryAction.OPEN_IN_PLAY_STORE)
+        }
+    }
+    RollbackFailureReason.LOW_TARGET_SDK_BLOCKED -> listOf(
+        InstallRecoveryAction.OPEN_INSTALLER_SETTINGS
+    )
+    RollbackFailureReason.STORAGE_FULL -> listOf(
+        InstallRecoveryAction.OPEN_STORAGE_SETTINGS
+    )
+    else -> emptyList()
+}
+
+internal fun formatRollbackTechnicalDetails(
+    packageName: String,
+    versionName: String,
+    reason: RollbackFailureReason?,
+    details: String
+): String = buildString {
+    append("Package: ").append(packageName)
+    if (versionName.isNotBlank()) {
+        append("\nTarget version: ").append(versionName)
+    }
+    if (reason != null) {
+        append("\nReason: ").append(reason.name)
+    }
+    val trimmed = details.trim()
+    if (trimmed.isNotBlank()) {
+        append("\nDetails: ").append(trimmed)
+    }
+}
+
 internal suspend fun runNonRootRollbackWithPreflight(
     canProceedWithInstall: suspend () -> Boolean,
     onMissingInstallPermission: () -> Unit,
     resolveBackupTarget: suspend () -> java.io.File?,
     executeRollback: suspend (java.io.File) -> com.apkup.util.RollbackInstallResult,
     onSuccess: () -> Unit,
-    onFailure: (RollbackFailureReason?) -> Unit
+    onFailure: (RollbackFailureReason?) -> Unit = {},
+    onFailureWithDetails: ((RollbackFailureReason?, String) -> Unit)? = null
 ) {
     if (!canProceedWithInstall()) {
         onMissingInstallPermission()
@@ -1326,6 +1583,7 @@ internal suspend fun runNonRootRollbackWithPreflight(
     }
     val target = resolveBackupTarget()
     if (target == null) {
+        onFailureWithDetails?.invoke(RollbackFailureReason.MISSING_BACKUP, "")
         onFailure(RollbackFailureReason.MISSING_BACKUP)
         return
     }
@@ -1333,6 +1591,7 @@ internal suspend fun runNonRootRollbackWithPreflight(
     if (res.success) {
         onSuccess()
     } else {
+        onFailureWithDetails?.invoke(res.failureReason, res.details)
         onFailure(res.failureReason)
     }
 }

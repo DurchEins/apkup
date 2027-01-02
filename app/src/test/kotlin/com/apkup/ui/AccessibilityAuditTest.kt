@@ -564,7 +564,11 @@ class AccessibilityAuditTest {
                 foundStatusTitle = true
                 val marginTopDp = parseDimenValue(attrs.getNamedItem("android:layout_marginTop")?.nodeValue, "dp")
                 assertTrue("Expected widget_status_title layout_marginTop <= 4dp, was ${marginTopDp}dp", marginTopDp <= 4f)
-                assertEquals("polite", attrs.getNamedItem("android:accessibilityLiveRegion")?.nodeValue)
+                assertEquals(
+                    "widget_status_title must not duplicate accessibilityLiveRegion (kept solely on widget_open_area per 4c758abe)",
+                    null,
+                    attrs.getNamedItem("android:accessibilityLiveRegion")?.nodeValue
+                )
                 assertEquals(null, attrs.getNamedItem("android:autoSizeTextType"))
                 assertEquals(null, attrs.getNamedItem("android:autoSizeMinTextSize"))
                 assertEquals(null, attrs.getNamedItem("android:autoSizeMaxTextSize"))
@@ -575,7 +579,7 @@ class AccessibilityAuditTest {
             if (id == "@+id/widget_last_checked") {
                 foundLastChecked = true
                 val maxLines = attrs.getNamedItem("android:maxLines")?.nodeValue?.toIntOrNull() ?: 0
-                assertTrue("widget_last_checked must allow >= 2 lines for 200% text scaling, was $maxLines", maxLines >= 2)
+                assertEquals("widget_last_checked must clamp to 1 line per 4c758abe", 1, maxLines)
             }
         }
         assertEquals("Expected 4 TextView children inside widget_open_area", 4, openAreaTextViewCount)
@@ -1892,6 +1896,96 @@ class AccessibilityAuditTest {
         )) {
             val content = stripKotlinCommentsPreservingNewlines(File(kotlinRoot, relPath).readText())
             assertFalse("$relPath must not shrink text with AutoResizeText(", content.contains("AutoResizeText("))
+        }
+    }
+
+    @Test
+    fun `Wave 2 accessibility guardrails hold for modal close actions, adaptive single-choice selectors, and live search announcements`() {
+        val kotlinRoot = locateKotlinMainRoot()
+        val resDir = locateResRoot()
+
+        // 4a1024c7: ApkUpModalBottomSheet accessible dragHandle default + persistent close actions
+        val designSource = File(kotlinRoot, "com/apkup/ui/component/DesignComponents.kt").readText()
+        assertTrue(
+            "ApkUpModalBottomSheet must default dragHandle based on ApkUpTheme.isAccessibleUi",
+            designSource.contains("dragHandle: @Composable (() -> Unit)? = if (ApkUpTheme.isAccessibleUi) null else")
+        )
+        val settingsSource = File(kotlinRoot, "com/apkup/ui/screen/SettingsScreen.kt").readText()
+        val installFailureSource = File(kotlinRoot, "com/apkup/ui/component/InstallFailureDetailsSheet.kt").readText()
+        val supportSource = File(kotlinRoot, "com/apkup/ui/component/SupportCommunitySheet.kt").readText()
+        val sourcePrioritySource = File(kotlinRoot, "com/apkup/ui/component/SourcePriorityComponents.kt").readText()
+
+        assertFalse("SettingsScreen.kt must not contain unguarded dragHandle = { blocks", Regex("""(?m)^\s*dragHandle\s*=\s*\{""").containsMatchIn(settingsSource))
+        assertFalse("InstallFailureDetailsSheet.kt must not hardcode dragHandle", installFailureSource.contains("dragHandle ="))
+        assertTrue("InstallFailureDetailsSheet must expose non-destructive Close button", installFailureSource.contains("R.string.a11y_close_action"))
+        assertTrue("SupportCommunitySheet must expose Close button", supportSource.contains("R.string.a11y_close_action"))
+        assertTrue(
+            "SourcePriorityComponents must expose Close button on all 5 sheets",
+            Regex("""R\.string\.a11y_close_action""").findAll(sourcePrioritySource).count() >= 5
+        )
+        assertTrue(
+            "SettingsScreen AppLanguage & PlayStore sheets must expose Close button",
+            Regex("""R\.string\.a11y_close_action""").findAll(settingsSource).count() >= 3
+        )
+
+        // 9f268909: ApkUpAdaptiveSingleChoiceSelector + scrollable PreRelease/UpdateWindow + 2-line nav labels
+        assertTrue("DesignComponents must define ApkUpAdaptiveSingleChoiceSelector", designSource.contains("fun ApkUpAdaptiveSingleChoiceSelector("))
+        val updatesSource = File(kotlinRoot, "com/apkup/ui/screen/UpdatesScreen.kt").readText()
+        val starredSource = File(kotlinRoot, "com/apkup/ui/component/StarredReposImportSheet.kt").readText()
+        assertTrue("SettingsScreen must use ApkUpAdaptiveSingleChoiceSelector", Regex("""ApkUpAdaptiveSingleChoiceSelector\s*\(""").findAll(settingsSource).count() >= 7)
+        assertTrue("SourcePriorityComponents must use ApkUpAdaptiveSingleChoiceSelector", sourcePrioritySource.contains("ApkUpAdaptiveSingleChoiceSelector("))
+        assertTrue("UpdatesScreen must use ApkUpAdaptiveSingleChoiceSelector", updatesSource.contains("ApkUpAdaptiveSingleChoiceSelector("))
+        assertTrue("StarredReposImportSheet must use ApkUpAdaptiveSingleChoiceSelector", starredSource.contains("ApkUpAdaptiveSingleChoiceSelector("))
+
+        val preReleaseStart = sourcePrioritySource.indexOf("fun PreReleaseBottomSheet(")
+        val updateWindowStart = sourcePrioritySource.indexOf("fun UpdateWindowBottomSheet(")
+        assertTrue("PreReleaseBottomSheet must be vertically scrollable", sourcePrioritySource.substring(preReleaseStart, updateWindowStart).contains("verticalScroll(rememberScrollState())"))
+        val rollbackStart = sourcePrioritySource.indexOf("fun RollbackSettingsBottomSheet(")
+        assertTrue("UpdateWindowBottomSheet must be vertically scrollable", sourcePrioritySource.substring(updateWindowStart, rollbackStart).contains("verticalScroll(rememberScrollState())"))
+
+        val mainSource = File(kotlinRoot, "com/apkup/ui/screen/MainScreen.kt").readText()
+        val accessibleBarStart = mainSource.indexOf("fun AccessibleDockedBottomBar(")
+        val capsuleStart = mainSource.indexOf("fun FloatingCapsuleDock(")
+        assertTrue("AccessibleDockedBottomBar labels must allow maxLines = 2", mainSource.substring(accessibleBarStart, capsuleStart).contains("maxLines = 2"))
+        val railStart = mainSource.indexOf("fun ApkUpNavigationRail(")
+        val badgeBoxStart = mainSource.indexOf("private fun NavigationBadgeBox(")
+        assertTrue("ApkUpNavigationRail labels must allow maxLines = 2", mainSource.substring(railStart, badgeBoxStart).contains("maxLines = 2"))
+
+        // 7c64590e: DebouncedStatusAnnouncementRegion + ApkUpSearchField resultsAnnouncement + OSS progress semantics + EN/DE strings
+        val liveRegionSource = File(kotlinRoot, "com/apkup/ui/component/AccessibilityLiveRegion.kt").readText()
+        assertTrue("AccessibilityLiveRegion must define DebouncedStatusAnnouncementRegion", liveRegionSource.contains("fun DebouncedStatusAnnouncementRegion("))
+        val textFieldsSource = File(kotlinRoot, "com/apkup/ui/component/AccessibleTextFields.kt").readText()
+        assertTrue("ApkUpSearchField must accept resultsAnnouncement and wrap conditionally", textFieldsSource.contains("resultsAnnouncement: String? = null") && textFieldsSource.contains("if (resultsAnnouncement != null)"))
+
+        val ossSource = File(kotlinRoot, "com/apkup/ui/component/OpenSourceLicensesBottomSheet.kt").readText()
+        val historySource = File(kotlinRoot, "com/apkup/ui/component/UpdateHistoryBottomSheet.kt").readText()
+        val deepLinkSource = File(kotlinRoot, "com/apkup/ui/component/DeepLinkConfirmationSheets.kt").readText()
+        assertTrue("OpenSourceLicensesBottomSheet must announce search & loading states", ossSource.contains("resultsAnnouncement =") && ossSource.contains("ProgressBarRangeInfo.Indeterminate") && ossSource.contains("R.string.about_oss_search_empty"))
+        assertTrue("UpdateHistoryBottomSheet must announce search results", historySource.contains("resultsAnnouncement ="))
+        assertTrue("StarredReposImportSheet must announce both search fields", Regex("""resultsAnnouncement\s*=""").findAll(starredSource).count() >= 2)
+        assertTrue("DeepLinkConfirmationSheets must announce search results", deepLinkSource.contains("resultsAnnouncement ="))
+        assertTrue("SettingsScreen must announce all 3 sheet search fields", Regex("""resultsAnnouncement\s*=""").findAll(settingsSource).count() >= 3)
+
+        val enXml = File(resDir, "values/strings.xml").readText()
+        val deXml = File(resDir, "values-de/strings.xml").readText()
+        for (key in listOf(
+            "a11y_search_results_count",
+            "a11y_search_no_results",
+            "a11y_oss_loading_libraries",
+            "a11y_oss_libraries_loaded",
+            "a11y_oss_loading_gpl",
+            "a11y_oss_gpl_loaded",
+            "about_oss_search_empty",
+            "settings_language_search_empty",
+            "settings_play_region_search_empty",
+            "settings_notifications_confirm_channel_blocked",
+            "warning_notifications_channel_title",
+            "warning_notifications_channel_subtitle",
+            "notification_channel_blocked_title",
+            "notification_channel_blocked_automation_desc"
+        )) {
+            assertTrue("Missing $key in values/strings.xml", enXml.contains("""name="$key""""))
+            assertTrue("Missing $key in values-de/strings.xml", deXml.contains("""name="$key""""))
         }
     }
 }

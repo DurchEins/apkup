@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +38,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -55,14 +58,18 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
@@ -764,7 +771,9 @@ fun ApkUpModalBottomSheet(
 	contentColor: Color = contentColorFor(containerColor),
 	tonalElevation: Dp = 0.dp,
 	scrimColor: Color = BottomSheetDefaults.ScrimColor,
-	dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
+	dragHandle: @Composable (() -> Unit)? = if (ApkUpTheme.isAccessibleUi) null else {
+		{ BottomSheetDefaults.DragHandle() }
+	},
 	contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.modalWindowInsets },
 	properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
 	content: @Composable ColumnScope.() -> Unit
@@ -784,6 +793,68 @@ fun ApkUpModalBottomSheet(
 		properties = properties,
 		content = content
 	)
+}
+
+/**
+ * Adaptive single-choice selector that renders a Material 3 [SingleChoiceSegmentedButtonRow]
+ * at normal font scales and switches to a wrapping [FlowRow] of 48dp [FilterChip]s at
+ * [ApkUpTheme.isLargeFontScale] (>= 1.5x) so labels never clip or truncate at 200% font scale
+ * (WCAG 1.4.4).
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun ApkUpAdaptiveSingleChoiceSelector(
+	options: List<String>,
+	selectedIndex: Int,
+	onSelect: (Int) -> Unit,
+	modifier: Modifier = Modifier,
+	enabled: Boolean = true
+) {
+	if (ApkUpTheme.isLargeFontScale) {
+		FlowRow(
+			modifier = modifier.selectableGroup(),
+			horizontalArrangement = Arrangement.spacedBy(8.dp),
+			verticalArrangement = Arrangement.spacedBy(6.dp)
+		) {
+			options.forEachIndexed { index, label ->
+				val isSelected = index == selectedIndex
+				FilterChip(
+					selected = isSelected,
+					onClick = { onSelect(index) },
+					enabled = enabled,
+					label = {
+						Text(
+							text = label,
+							style = MaterialTheme.typography.labelLarge,
+							maxLines = 2,
+							overflow = TextOverflow.Ellipsis
+						)
+					},
+					modifier = Modifier
+						.heightIn(min = 48.dp)
+						.semantics { role = Role.RadioButton }
+				)
+			}
+		}
+	} else {
+		SingleChoiceSegmentedButtonRow(modifier = modifier) {
+			options.forEachIndexed { index, label ->
+				SegmentedButton(
+					shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+					onClick = { onSelect(index) },
+					selected = index == selectedIndex,
+					enabled = enabled
+				) {
+					Text(
+						text = label,
+						maxLines = 2,
+						overflow = TextOverflow.Ellipsis,
+						textAlign = TextAlign.Center
+					)
+				}
+			}
+		}
+	}
 }
 
 /**

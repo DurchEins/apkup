@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -28,11 +29,13 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -95,22 +98,13 @@ fun InstallFailureDetailsSheet(
         },
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 12.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            )
-        }
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         InstallFailureDetailsSheetContent(
             failures = failures,
             displayedUpdates = displayedUpdates,
             allUpdates = allUpdates,
+            onCloseSheet = onDismiss,
             onCopyDetails = { failure ->
                 val resolvedFailure = if (failure.userMessage.isNullOrBlank()) {
                     failure.copy(userMessage = resources.getString(resolveFailureGuidanceRes(failure.reason)))
@@ -152,6 +146,7 @@ internal fun InstallFailureDetailsSheetContent(
     failures: List<UpdateFailure>,
     displayedUpdates: List<AppUpdate>,
     allUpdates: List<AppUpdate>,
+    onCloseSheet: () -> Unit = {},
     onCopyDetails: (UpdateFailure) -> Unit,
     onDismissFailure: (UpdateFailure) -> Unit,
     onDismissAll: () -> Unit,
@@ -210,6 +205,15 @@ internal fun InstallFailureDetailsSheetContent(
                 ) {
                     Text(text = stringResource(R.string.install_failure_dismiss_all))
                 }
+            }
+            IconButton(
+                onClick = onCloseSheet,
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.a11y_close_action)
+                )
             }
         }
 

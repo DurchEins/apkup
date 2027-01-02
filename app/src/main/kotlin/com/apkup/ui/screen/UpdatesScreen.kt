@@ -219,6 +219,7 @@ import com.apkup.data.ui.resolveJumpToErrorAction
 import com.apkup.repository.RepoMappingManager
 import com.apkup.service.DownloadTaskState
 import com.apkup.ui.component.ApkUpActionSurface
+import com.apkup.ui.component.ApkUpAdaptiveSingleChoiceSelector
 import com.apkup.ui.component.ApkUpAlertDialog
 import com.apkup.ui.component.ApkUpBasicAlertDialog
 import com.apkup.ui.component.ApkUpDialog
@@ -305,7 +306,10 @@ fun UpdatesScreen(
 	}
 
 	if (showHistorySheet) {
-		UpdateHistoryBottomSheet(onDismiss = { showHistorySheet = false })
+		UpdateHistoryBottomSheet(
+			onDismiss = { showHistorySheet = false },
+			onOpenSettings = onOpenSettings
+		)
 	}
 }
 
@@ -5210,39 +5214,16 @@ internal fun UpdateDetailsSheetContent(
 			verticalAlignment = Alignment.CenterVertically
 		) {
 			if (sourceVariants.size > 1) {
-				SingleChoiceSegmentedButtonRow(
+				val variantLabels = sourceVariants.map { sourceName(it.source) }
+				ApkUpAdaptiveSingleChoiceSelector(
+					options = variantLabels,
+					selectedIndex = selectedSourceIndex,
+					onSelect = { idx -> if (!isUpdateBusy) onSelectSourceIndex(idx) },
+					enabled = !isUpdateBusy,
 					modifier = Modifier
 						.weight(1f)
 						.heightIn(min = sourceRowMinHeight)
-				) {
-					sourceVariants.forEachIndexed { index, variant ->
-						val isSelected = index == selectedSourceIndex
-						SegmentedButton(
-							selected = isSelected,
-							onClick = { if (!isUpdateBusy) onSelectSourceIndex(index) },
-							enabled = !isUpdateBusy,
-							shape = SegmentedButtonDefaults.itemShape(
-								index = index,
-								count = sourceVariants.size
-							),
-							icon = {
-								Icon(
-									painter = painterResource(variant.source.resourceId),
-									contentDescription = null,
-									modifier = Modifier.size(15.dp)
-								)
-							},
-							label = {
-								Text(
-									text = sourceName(variant.source),
-									style = MaterialTheme.typography.labelMedium,
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis
-								)
-							}
-						)
-					}
-				}
+				)
 			} else {
 				Surface(
 					shape = CircleShape,
