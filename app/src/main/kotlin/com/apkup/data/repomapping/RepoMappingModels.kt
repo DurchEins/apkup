@@ -161,7 +161,10 @@ object ReleaseAssetFilter {
         "x86_64" to setOf("x86_64", "x86-64", "x64", "amd64"),
         "arm64-v8a" to setOf("arm64-v8a", "arm64_v8a", "arm64-v8", "arm64", "aarch64", "armv8", "armv8a", "v8a"),
         "armeabi-v7a" to setOf("armeabi-v7a", "armv7", "armv7a", "armeabi", "v7a", "arm32"),
-        "x86" to setOf("x86", "i386", "i686")
+        "x86" to setOf("x86", "i386", "i686"),
+        "riscv64" to setOf("riscv64", "riscv-64", "riscv_64"),
+        "mips64" to setOf("mips64", "mips64el"),
+        "mips" to setOf("mips", "mipsel")
     )
 
     private data class AbiAliasPattern(

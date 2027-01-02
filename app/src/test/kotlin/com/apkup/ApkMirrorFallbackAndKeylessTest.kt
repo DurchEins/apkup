@@ -641,4 +641,66 @@ class ApkMirrorFallbackAndKeylessTest {
         )
         assertNull("Trailing lone 'v' without version digits must be rejected", ApkMirrorRepository.parseKeylessSearchHtml(noDigitHtml, myApp))
     }
+
+    @Test
+    fun parseKeylessSearchHtmlFiltersAndroidAutomotiveButPreservesAndroidAutoPhoneApp() {
+        val mapsApp = AppInstalled(
+            name = "Google Maps",
+            packageName = "com.google.android.apps.maps",
+            version = "11.100.0",
+            versionCode = 100L,
+            persistedOriginalOrigin = InstallOrigin.APKMIRROR.name
+        )
+        val automotiveOnlyHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/maps/maps-11-120-0-release/" title="Google Maps 11.120.0 (Android Automotive)">Google Maps 11.120.0 (Android Automotive)</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/maps/maps-11-121-0-android-automotive-os-release/" title="Google Maps 11.121.0">Google Maps 11.121.0</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        assertNull(
+            "Android Automotive keyless releases must be filtered out",
+            ApkMirrorRepository.parseKeylessSearchHtml(automotiveOnlyHtml, mapsApp)
+        )
+
+        val mixedAutomotiveAndPhoneHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/maps/maps-11-130-0-release/" title="Google Maps 11.130.0 (Android Automotive OS)">Google Maps 11.130.0 (Android Automotive OS)</a>
+              </h5>
+            </div>
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/maps/maps-11-125-0-release/" title="Google Maps 11.125.0 (Android 10+)">Google Maps 11.125.0 (Android 10+)</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        val selectedPhone = ApkMirrorRepository.parseKeylessSearchHtml(mixedAutomotiveAndPhoneHtml, mapsApp)
+        assertNotNull(selectedPhone)
+        assertEquals("11.125.0", selectedPhone!!.version)
+
+        // Android Auto phone app (com.google.android.projection.gearhead) MUST NOT be filtered out!
+        val androidAutoApp = AppInstalled(
+            name = "Android Auto",
+            packageName = "com.google.android.projection.gearhead",
+            version = "13.0.0",
+            versionCode = 130L,
+            persistedOriginalOrigin = InstallOrigin.APKMIRROR.name
+        )
+        val androidAutoHtml = """
+            <div class="appRow">
+              <h5 class="appRowTitle">
+                <a href="/apk/google-inc/android-auto/android-auto-13-4-0-release/" title="Android Auto 13.4.0 (Android 10+)">Android Auto 13.4.0</a>
+              </h5>
+            </div>
+        """.trimIndent()
+        val autoUpdate = ApkMirrorRepository.parseKeylessSearchHtml(androidAutoHtml, androidAutoApp)
+        assertNotNull("Android Auto phone app must never be filtered by Automotive check", autoUpdate)
+        assertEquals("13.4.0", autoUpdate!!.version)
+    }
 }

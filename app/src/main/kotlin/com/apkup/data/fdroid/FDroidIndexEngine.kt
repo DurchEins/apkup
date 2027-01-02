@@ -327,16 +327,12 @@ object FDroidIndexEngine {
                                             reader.skipValue()
                                         } else if (reader.peek() == JsonToken.NULL) {
                                             reader.nextNull()
-                                        } else {
-                                            val pkgElem = JsonParser.parseReader(reader)
-                                            if (pkgElem != null && pkgElem.isJsonObject) {
-                                                val entry = runCatching {
-                                                    gson.fromJson(pkgElem, FDroidV2PackageEntry::class.java)
-                                                }.getOrNull()
-                                                if (entry != null) {
-                                                    matchedPackages[pkgName] = entry
-                                                }
+                                        } else if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                                            readV2PackageEntry(reader, gson)?.let { entry ->
+                                                matchedPackages[pkgName] = entry
                                             }
+                                        } else {
+                                            reader.skipValue()
                                         }
                                     }
                                     reader.endObject()
@@ -365,6 +361,115 @@ object FDroidIndexEngine {
                 }
             }
         }
+    }
+
+    private fun parseV2PackageMetadata(elem: JsonElement?, gson: Gson): FDroidV2PackageMetadata? {
+        if (elem == null || !elem.isJsonObject) return null
+        val fast = runCatching { gson.fromJson(elem, FDroidV2PackageMetadata::class.java) }.getOrNull()
+        if (fast != null) return fast
+
+        val obj = elem.asJsonObject
+        fun safeLong(key: String): Long =
+            obj.get(key)?.takeIf { it.isJsonPrimitive }?.let { runCatching { it.asLong }.getOrNull() } ?: 0L
+
+        fun safeString(key: String): String? =
+            obj.get(key)?.takeIf { it.isJsonPrimitive }?.let { runCatching { it.asString }.getOrNull() }
+
+        fun safeElement(key: String): JsonElement? =
+            obj.get(key)?.takeIf { !it.isJsonNull }
+
+        val categories: List<String?> = obj.get("categories")
+            ?.takeIf { it.isJsonArray }
+            ?.asJsonArray
+            ?.mapNotNull { item ->
+                item?.takeIf { it.isJsonPrimitive }?.let { runCatching { it.asString }.getOrNull() }
+            }
+            ?: emptyList()
+
+        return FDroidV2PackageMetadata(
+            added = safeLong("added"),
+            lastUpdated = safeLong("lastUpdated"),
+            name = safeElement("name"),
+            summary = safeElement("summary"),
+            description = safeElement("description"),
+            categories = categories,
+            sourceCode = safeString("sourceCode"),
+            issueTracker = safeString("issueTracker"),
+            webSite = safeString("webSite"),
+            icon = safeElement("icon")
+        )
+    }
+
+    private fun readV2PackageEntry(reader: JsonReader, gson: Gson): FDroidV2PackageEntry? {
+        var metadata: FDroidV2PackageMetadata? = null
+        val versions = LinkedHashMap<String, FDroidV2VersionEntry?>()
+        reader.beginObject()
+        while (reader.hasNext()) {
+            when (reader.nextName()) {
+                "metadata" -> {
+                    if (reader.peek() == JsonToken.NULL) {
+                        reader.nextNull()
+                    } else if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                        val metaElem = runCatching { JsonParser.parseReader(reader) }.getOrNull()
+                        metadata = parseV2PackageMetadata(metaElem, gson)
+                    } else {
+                        reader.skipValue()
+                    }
+                }
+                "versions" -> {
+                    if (reader.peek() == JsonToken.NULL) {
+                        reader.nextNull()
+                    } else if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                        reader.beginObject()
+                        while (reader.hasNext()) {
+                            val versionKey = reader.nextName()
+                            if (reader.peek() == JsonToken.NULL) {
+                                reader.nextNull()
+                            } else if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                                val verElem = runCatching { JsonParser.parseReader(reader) }.getOrNull()
+                                val parsedVer = if (verElem != null && verElem.isJsonObject) {
+                                    runCatching { gson.fromJson(verElem, FDroidV2VersionEntry::class.java) }.getOrNull()
+                                } else {
+                                    null
+                                }
+                                if (parsedVer != null) {
+                                    versions[versionKey] = parsedVer
+                                }
+                            } else {
+                                reader.skipValue()
+                            }
+                        }
+                        reader.endObject()
+                    } else {
+                        reader.skipValue()
+                    }
+                }
+                else -> reader.skipValue()
+            }
+        }
+        reader.endObject()
+        if (metadata == null && versions.isEmpty()) return null
+        return FDroidV2PackageEntry(metadata = metadata, versions = versions)
+    }
+
+    private fun parseV2PackageObject(obj: JsonObject, gson: Gson): FDroidV2PackageEntry? {
+        val metadata = parseV2PackageMetadata(obj.get("metadata"), gson)
+        val versions = LinkedHashMap<String, FDroidV2VersionEntry?>()
+        val versionsElem = obj.get("versions")
+        if (versionsElem != null && versionsElem.isJsonObject) {
+            for ((versionKey, verElem) in versionsElem.asJsonObject.entrySet()) {
+                if (verElem != null && verElem.isJsonObject) {
+                    val parsedVer = runCatching {
+                        gson.fromJson(verElem, FDroidV2VersionEntry::class.java)
+                    }.getOrNull()
+                    if (parsedVer != null) {
+                        versions[versionKey] = parsedVer
+                    }
+                }
+            }
+        }
+        if (metadata == null && versions.isEmpty()) return null
+        return FDroidV2PackageEntry(metadata = metadata, versions = versions)
     }
 
     /**
@@ -744,9 +849,7 @@ object FDroidIndexEngine {
 
         fun captureMatchedPackage(pkgName: String, elem: JsonElement) {
             if ((installedPackages == null || pkgName in installedPackages) && elem.isJsonObject) {
-                runCatching {
-                    gson.fromJson(elem, FDroidV2PackageEntry::class.java)
-                }.getOrNull()?.let { matchedPackages[pkgName] = it }
+                parseV2PackageObject(elem.asJsonObject, gson)?.let { matchedPackages[pkgName] = it }
             }
         }
 

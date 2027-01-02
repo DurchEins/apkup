@@ -439,6 +439,11 @@ class ApkMirrorRepository(
             RegexOption.IGNORE_CASE
         )
 
+        private val AUTOMOTIVE_FORM_FACTOR_REGEX = Regex(
+            """(?:^|[^a-z0-9])android[\s_-]automotive(?:$|[^a-z0-9])""",
+            RegexOption.IGNORE_CASE
+        )
+
         private val GENERIC_PACKAGE_SEGMENTS = setOf(
             "com", "org", "net", "io", "co", "me", "tv", "de", "uk", "eu", "ru", "jp", "cn",
             "kr", "br", "fr", "it", "es", "nl", "ch", "at", "au", "ca", "in", "gov", "edu",
@@ -572,6 +577,11 @@ class ApkMirrorRepository(
             ) {
                 inferredCapabilities.add("leanback_standalone")
             }
+            if (AUTOMOTIVE_FORM_FACTOR_REGEX.containsMatchIn(rawTitle) ||
+                AUTOMOTIVE_FORM_FACTOR_REGEX.containsMatchIn(encodedPath)
+            ) {
+                inferredCapabilities.add("automotive_standalone")
+            }
             return isCompatibleFormFactor(inferredCapabilities, isAndroidTv = false)
         }
 
@@ -652,12 +662,16 @@ class ApkMirrorRepository(
 
         internal fun scoreApkMirrorDpi(dpis: List<String?>?, deviceDpi: Int): Int {
             val cleaned = dpis.orEmpty()
-                .mapNotNull { it?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty) }
+                .filterNotNull()
+                .flatMap { it.split(',') }
+                .map { it.trim().lowercase(Locale.ROOT) }
+                .filter { it.isNotEmpty() }
             if (cleaned.isEmpty()) return 1000
             var best = 0
             for (token in cleaned) {
+                val compact = token.filterNot(Char::isWhitespace)
                 val score = when {
-                    token == "nodpi" || token == "anydpi" -> 2000
+                    compact == "nodpi" || compact == "anydpi" -> 2000
                     deviceDpi <= 0 -> 1500
                     else -> {
                         val numeric = token.removeSuffix("dpi").trim()

@@ -17,6 +17,7 @@ import com.apkup.data.ui.Link
 import com.apkup.data.ui.SourceUpdateResult
 import com.apkup.data.ui.isMeaningfulVersionUpgrade
 import com.apkup.prefs.Prefs
+import com.apkup.util.Rfc3986Decoder
 import com.google.gson.Gson
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
@@ -376,25 +377,38 @@ class GitLabRepository(
         return candidate
     }
 
-    private fun extractApkFilenameFromUrl(rawUrl: String): String {
+    private fun extractApkFilenameFromUrl(rawUrl: String): String? {
         val pathOnly = rawUrl.trim().substringBefore('#').substringBefore('?')
-        return pathOnly.substringAfterLast('/')
+        if (pathOnly.isEmpty()) return null
+        val rawSegment = pathOnly.trimEnd('/').substringAfterLast('/')
+        if (rawSegment.isEmpty()) return null
+        return Rfc3986Decoder.decodeFileName(rawSegment)
     }
 
     private fun resolveGitLabLinkApkFilename(link: GitLabLinkDto): String {
+        val directUrl = link.safeDirectAssetUrl.trim()
+        val directFilename = if (directUrl.isNotEmpty()) {
+            extractApkFilenameFromUrl(directUrl) ?: return ""
+        } else {
+            null
+        }
+        val fallbackUrl = link.safeUrl.trim()
+        val urlFilename = if (fallbackUrl.isNotEmpty()) {
+            extractApkFilenameFromUrl(fallbackUrl) ?: if (directUrl.isEmpty()) return "" else null
+        } else {
+            null
+        }
         val trimmedName = link.safeName.trim()
         if (trimmedName.endsWith(".apk", ignoreCase = true)) {
             return trimmedName
         }
-        val directFilename = extractApkFilenameFromUrl(link.safeDirectAssetUrl)
-        if (directFilename.endsWith(".apk", ignoreCase = true)) {
+        if (directFilename != null && directFilename.endsWith(".apk", ignoreCase = true)) {
             return directFilename
         }
-        val urlFilename = extractApkFilenameFromUrl(link.safeUrl)
-        if (urlFilename.endsWith(".apk", ignoreCase = true)) {
+        if (urlFilename != null && urlFilename.endsWith(".apk", ignoreCase = true)) {
             return urlFilename
         }
-        return trimmedName.ifBlank { directFilename.ifBlank { urlFilename } }
+        return trimmedName.ifBlank { directFilename.orEmpty().ifBlank { urlFilename.orEmpty() } }
     }
 
     internal fun extractBestApkLink(
@@ -497,18 +511,20 @@ class GitLabRepository(
         val sameHostMatches = (absoluteMatches + relativeUploadMatches).distinct()
 
         if (sameHostMatches.isNotEmpty()) {
-            val virtualLinks = sameHostMatches.map { url ->
-                val filename = extractApkFilenameFromUrl(url)
+            val virtualLinks = sameHostMatches.mapNotNull { url ->
+                val filename = extractApkFilenameFromUrl(url) ?: return@mapNotNull null
                 GitLabLinkDto(name = filename, url = url, direct_asset_url = url)
             }
-            return ReleaseAssetFilter.findBestApk(
-                assets = virtualLinks,
-                getFilename = { it.safeName },
-                supportedAbis = supportedAbis,
-                requiredSubstring = requiredSubstring,
-                assetFilterRegex = assetFilterRegex,
-                preferFossFlavor = preferFossFlavor
-            )
+            if (virtualLinks.isNotEmpty()) {
+                return ReleaseAssetFilter.findBestApk(
+                    assets = virtualLinks,
+                    getFilename = { it.safeName },
+                    supportedAbis = supportedAbis,
+                    requiredSubstring = requiredSubstring,
+                    assetFilterRegex = assetFilterRegex,
+                    preferFossFlavor = preferFossFlavor
+                )
+            }
         }
 
         return null

@@ -402,4 +402,79 @@ class FDroidIndexEngineEdgeCasesTest {
 
     private fun sha256Hex(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(Locale.ROOT, it) }
+
+    @Test
+    fun `streamApplyV2DiffPatch isolates single malformed metadata or version field without dropping app`() {
+        val dir = tempFolder.newFolder("v2_diff_field_isolation")
+        val baseFile = File(dir, "base.json").apply {
+            writeText(
+                """
+                {
+                  "repo": {"timestamp": 1000, "name": {"en-US": "Base Repo"}},
+                  "packages": {
+                    "org.example.partial": {
+                      "metadata": {
+                        "added": "bad-long",
+                        "name": {"en-US": "Partial App"},
+                        "summary": {"en-US": "Kept summary"},
+                        "categories": {"bad": true},
+                        "sourceCode": "https://example.org/partial"
+                      },
+                      "versions": {
+                        "badVer": {
+                          "file": {"name": "/bad.apk", "sha256": "${"a".repeat(64)}"},
+                          "manifest": {"versionName": "1.0", "versionCode": "oops"}
+                        },
+                        "v1": {
+                          "file": {"name": "/partial_1.apk", "sha256": "${"b".repeat(64)}", "size": 512},
+                          "manifest": {"versionName": "1.0.0", "versionCode": 1}
+                        }
+                      }
+                    }
+                  }
+                }
+                """.trimIndent(),
+                Charsets.UTF_8
+            )
+        }
+        val diffFile = File(dir, "diff.json").apply {
+            writeText(
+                """
+                {
+                  "repo": {"timestamp": 2000},
+                  "packages": {
+                    "org.example.partial": {
+                      "versions": {
+                        "v2": {
+                          "file": {"name": "/partial_2.apk", "sha256": "${"c".repeat(64)}", "size": 1024},
+                          "manifest": {"versionName": "2.0.0", "versionCode": 2}
+                        }
+                      }
+                    }
+                  }
+                }
+                """.trimIndent(),
+                Charsets.UTF_8
+            )
+        }
+        val outFile = File(dir, "out.json")
+
+        val res = FDroidIndexEngine.streamApplyV2DiffPatch(
+            baseIndexFile = baseFile,
+            diffFile = diffFile,
+            outputFile = outFile,
+            gson = gson,
+            installedPackages = setOf("org.example.partial"),
+            preferredLocale = Locale.US
+        )
+
+        val appInfo = res.index.apps.firstOrNull { it.packageName == "org.example.partial" }
+        assertNotNull(appInfo)
+        assertEquals("Partial App", appInfo!!.name)
+        assertEquals("Kept summary", appInfo.summary)
+        assertEquals("https://example.org/partial", appInfo.source)
+
+        val versionCodes = res.index.packages["org.example.partial"].orEmpty().map { it.versionCode }.sorted()
+        assertEquals(listOf(1L, 2L), versionCodes)
+    }
 }
